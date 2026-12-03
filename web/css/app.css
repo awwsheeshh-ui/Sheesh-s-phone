@@ -526,3 +526,16 @@ h2{margin:2px 0 0;font-size:22px}
 .launcher-context-menu button:active{background:#ffffff20}
 .launcher-context-menu button.danger{color:#ff9aab}
 .app-icon.move-armed,.home-todo-widget.move-armed,.home-clock-widget.move-armed,.home-countdown-widget.move-armed{outline:2px solid #c7b8f3;outline-offset:4px}
+
+
+/* Apply the circular analog preset on every launcher page, not only page one. */
+.app-grid>.home-clock-widget[data-type="analog"]{
+  grid-column:span 2!important;width:150px!important;height:150px!important;
+  min-height:150px!important;max-height:150px!important;max-width:100%!important;
+  aspect-ratio:1/1!important;border-radius:50%!important;padding:10px!important;
+  margin:8px auto!important;justify-self:center!important;align-self:center!important;
+  overflow:hidden!important;box-sizing:border-box!important;
+}
+.app-grid>.home-clock-widget[data-type="analog"][data-widget-size="small"]{width:112px!important;height:112px!important;min-height:112px!important;max-height:112px!important}
+.app-grid>.home-clock-widget[data-type="analog"][data-widget-size="large"]{width:190px!important;height:190px!important;min-height:190px!important;max-height:190px!important}
+#editorBack,#taskBack{display:none!important}
