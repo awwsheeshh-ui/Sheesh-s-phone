@@ -10,9 +10,23 @@ function normalizeBytes(value) {
   if (value instanceof ArrayBuffer) return new Uint8Array(value);
   if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
   if (Array.isArray(value)) return Uint8Array.from(value);
+  if (typeof value === 'string') {
+    const raw = value.replace(/^data:[^,]+;base64,/, '');
+    const binary = atob(raw);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+  if (value?.arrayBuffer && typeof value.arrayBuffer === 'function') return value.arrayBuffer();
   if (value?.data !== undefined) return normalizeBytes(value.data);
   if (value?.bytes !== undefined) return normalizeBytes(value.bytes);
+  if (value?.content !== undefined) return normalizeBytes(value.content);
+  if (value?.buffer instanceof ArrayBuffer) return new Uint8Array(value.buffer);
   throw new TypeError('Telegram returned an unsupported image byte format');
+}
+async function resolveBytes(value) {
+  const normalized = normalizeBytes(value);
+  return normalized instanceof Promise ? new Uint8Array(await normalized) : normalized;
 }
 
 function toBase64(value) {
@@ -53,9 +67,11 @@ export default async function (_input, ctx) {
 
   const items = [];
   let failedCount = 0;
+  const failedItems = [];
   for (const row of rows) {
     try {
-      const bytes = await api.getFileContent(row.fileId);
+      const bytes = await resolveBytes(await api.getFileContent(row.fileId));
+      if (!bytes.length) throw new Error('Telegram returned an empty image');
       const base64 = toBase64(bytes);
       items.push({
         id: row.id,
@@ -68,6 +84,7 @@ export default async function (_input, ctx) {
       });
     } catch (error) {
       failedCount++;
+      failedItems.push({ id: row.id, messageId: row.messageId, error: String(error?.message || error).slice(0, 180) });
       console.warn('Gallery media could not be loaded', row.id, error);
     }
   }
@@ -77,6 +94,7 @@ export default async function (_input, ctx) {
     count: items.length,
     indexedCount: rows.length,
     failedCount,
+    failedItems,
     isAdmin,
     channelStatus,
     channelError,

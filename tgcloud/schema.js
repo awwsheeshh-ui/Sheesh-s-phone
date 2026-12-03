@@ -29,3 +29,10 @@ export const galleryUploadSessions = table('gallery_upload_sessions', {
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
   startedAt: integer('started_at').notNull().default(sql`(unixepoch())`),
 });
+
+
+export const userShytLyf = table('user_shyt_lyf', {
+  userId: integer('user_id').primaryKey(),
+  data: json('data').notNull(),
+  updatedAt: integer('updated_at').notNull().default(sql`(unixepoch())`),
+});

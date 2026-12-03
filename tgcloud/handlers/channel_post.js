@@ -1,4 +1,5 @@
 import { db } from 'sdk';
+import { and, eq } from 'sdk/db';
 import { galleryItems } from '../schema.js';
 
 const STORAGE_CHANNEL_ID = -1006010068271;
@@ -54,19 +55,23 @@ export default async function (message) {
   }
 
   for (const record of records) {
-    const set = {
-      fileId: record.fileId,
-      mediaType: record.mediaType,
-      mimeType: record.mimeType,
-      caption: record.caption,
-      createdAt: record.createdAt,
-    };
-    if (record.userId) set.userId = record.userId;
-    await db.insert(galleryItems).values(record)
-      .onConflictDoUpdate({
-        target: [galleryItems.channelId, galleryItems.messageId, galleryItems.fileUniqueId],
-        set,
-      })
-      .run();
+    const where = and(
+      eq(galleryItems.channelId, record.channelId),
+      eq(galleryItems.messageId, record.messageId),
+    );
+    const existing = await db.select().from(galleryItems).where(where).get();
+    if (existing) {
+      await db.update(galleryItems).set({
+        fileId: record.fileId,
+        fileUniqueId: record.fileUniqueId,
+        userId: record.userId || existing.userId,
+        mediaType: record.mediaType,
+        mimeType: record.mimeType,
+        caption: record.caption,
+        createdAt: record.createdAt,
+      }).where(where).run();
+    } else {
+      await db.insert(galleryItems).values(record).run();
+    }
   }
 }
