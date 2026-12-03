@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "tgcloud/**"
+      - "web/**"
       - "tgcloud.jsonc"
       - "package.json"
       - "package-lock.json"
@@ -38,3 +39,8 @@ jobs:
         env:
           TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
         run: npx tgcloud push
+
+      - name: Apply database migrations
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        run: npx tgcloud migrate
