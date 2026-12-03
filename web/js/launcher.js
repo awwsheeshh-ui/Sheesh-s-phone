@@ -55,8 +55,6 @@
       w.innerHTML=gear+face+'<div class="hcw-date"></div>';
       if(settingsPanel)w.appendChild(settingsPanel);
       w.dataset.renderedType=type;
-    }else if(!w.querySelector('.widget-settings-trigger')){
-      w.insertAdjacentHTML('afterbegin',gear);
     }
     w.dataset.font=clockCfg.font||'sans';
     const dateEl=w.querySelector('.hcw-date');
