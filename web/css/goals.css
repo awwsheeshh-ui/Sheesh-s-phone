@@ -1,33 +1,33 @@
-#lyfPanel.lyf-goals-mode{padding:calc(env(safe-area-inset-top) + 8px) 14px 0;background:#111014;color:#f3f1fa;display:flex;flex-direction:column}
-#lyfPanel.lyf-goals-mode.hidden{display:none!important}
+#goalsView{padding:calc(env(safe-area-inset-top) + 8px) 14px 0;background:#111014;color:#f3f1fa;display:flex;flex-direction:column}
+#goalsView.hidden{display:none!important}
 .goals-top{display:flex;align-items:center;gap:11px;min-height:48px;flex-shrink:0}
 .goals-top>div{flex:1;min-width:0}.goals-top h2{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .goals-menu,.goals-skip,.goals-save{border:0;border-radius:12px;background:#282431;color:#eee9ff;padding:9px 12px;font-size:14px}
 .goals-save{background:#6652e8;font-size:20px;padding:5px 13px}
 .goals-scroll{flex:1;overflow-y:auto;min-height:0;padding:0 1px 40px;-webkit-overflow-scrolling:touch}
-#lyfPanel.lyf-goals-mode .lg-shell{padding:4px 2px 32px}
-#lyfPanel.lyf-goals-mode .lg-head{padding-top:14px}
-#lyfPanel.lyf-goals-mode .lg-head h2{font-size:29px}
-#lyfPanel.lyf-goals-mode .lg-form{padding:4px 2px 30px}
-#lyfPanel.lyf-goals-mode .lg-form>label{display:flex;flex-direction:column;gap:8px;color:#d8d3e6;font-size:11px}
-#lyfPanel.lyf-goals-mode .lg-form input:not([type=radio]),#lyfPanel.lyf-goals-mode .lg-form textarea,#lyfPanel.lyf-goals-mode .lg-form select{box-sizing:border-box;width:100%;border:1px solid #34303f;border-radius:12px;background:#191722;color:#f5f1ff;padding:13px;font:inherit;font-size:13px;outline:none}
-#lyfPanel.lyf-goals-mode .lg-form textarea{min-height:88px;resize:vertical}
-#lyfPanel.lyf-goals-mode .lg-title-field input{font-weight:750;letter-spacing:.3px}
-#lyfPanel.lyf-goals-mode .lg-goal-icon{align-self:center;position:relative;width:72px;height:72px;border:0;border-radius:17px;background:#282531;color:#c5b8ff;font-size:32px;margin:12px 0 2px}
-#lyfPanel.lyf-goals-mode .lg-goal-icon small{position:absolute;right:5px;bottom:3px;font-size:12px}
-#lyfPanel.lyf-goals-mode .lg-form-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:10px 12px;border:1px solid #ffffff0c;border-radius:13px;background:#1c1a22;color:#eeeaf6;font-size:12px;text-align:left}
-#lyfPanel.lyf-goals-mode .lg-form-row b{font-size:11px;color:#b7acd8;font-weight:600}
-#lyfPanel.lyf-goals-mode .lg-form-row input,#lyfPanel.lyf-goals-mode .lg-form-row select{max-width:58%;background:transparent;border:0;color:#e9e4f3;font-size:11px;text-align:right}
-#lyfPanel.lyf-goals-mode .lg-form-label{display:flex;flex-direction:column;gap:8px;color:#cfc9dc;font-size:11px}
-#lyfPanel.lyf-goals-mode .lg-submit{width:100%;border:0;border-radius:13px;background:#6652e8;color:white;padding:14px;font-weight:750}
-#lyfPanel.lyf-goals-mode .lg-area-list{display:flex;flex-direction:column;gap:7px;padding:18px 2px}
-#lyfPanel.lyf-goals-mode .lg-area-option{display:flex;align-items:center;gap:12px;width:100%;padding:15px;border:1px solid #ffffff0c;border-radius:14px;background:#201e27;color:#e9e5f0;text-align:left;font-size:13px}
-#lyfPanel.lyf-goals-mode .lg-area-option span{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:#ffffff0b;color:#a99aff;font-size:17px}
-#lyfPanel.lyf-goals-mode .lg-area-option b{margin-left:auto;color:#888197;font-size:19px}
-#lyfPanel.lyf-goals-mode .lg-history{display:flex;align-items:end;gap:8px;min-height:105px;padding-top:10px}
-#lyfPanel.lyf-goals-mode .lg-history>span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:end;height:90px;gap:5px}
-#lyfPanel.lyf-goals-mode .lg-history i{display:block;width:100%;max-width:20px;min-height:4px;border-radius:5px 5px 2px 2px;background:#8b7cf6}
-#lyfPanel.lyf-goals-mode .lg-history small{font-size:8px;color:#8f899f;writing-mode:vertical-rl}
-@media(max-width:360px){#lyfPanel.lyf-goals-mode .lg-field-grid{grid-template-columns:1fr}}
+#goalsView .lg-shell{padding:4px 2px 32px}
+#goalsView .lg-head{padding-top:14px}
+#goalsView .lg-head h2{font-size:29px}
+#goalsView .lg-form{padding:4px 2px 30px}
+#goalsView .lg-form>label{display:flex;flex-direction:column;gap:8px;color:#d8d3e6;font-size:11px}
+#goalsView .lg-form input:not([type=radio]),#goalsView .lg-form textarea,#goalsView .lg-form select{box-sizing:border-box;width:100%;border:1px solid #34303f;border-radius:12px;background:#191722;color:#f5f1ff;padding:13px;font:inherit;font-size:13px;outline:none}
+#goalsView .lg-form textarea{min-height:88px;resize:vertical}
+#goalsView .lg-title-field input{font-weight:750;letter-spacing:.3px}
+#goalsView .lg-goal-icon{align-self:center;position:relative;width:72px;height:72px;border:0;border-radius:17px;background:#282531;color:#c5b8ff;font-size:32px;margin:12px 0 2px}
+#goalsView .lg-goal-icon small{position:absolute;right:5px;bottom:3px;font-size:12px}
+#goalsView .lg-form-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:10px 12px;border:1px solid #ffffff0c;border-radius:13px;background:#1c1a22;color:#eeeaf6;font-size:12px;text-align:left}
+#goalsView .lg-form-row b{font-size:11px;color:#b7acd8;font-weight:600}
+#goalsView .lg-form-row input,#goalsView .lg-form-row select{max-width:58%;background:transparent;border:0;color:#e9e4f3;font-size:11px;text-align:right}
+#goalsView .lg-form-label{display:flex;flex-direction:column;gap:8px;color:#cfc9dc;font-size:11px}
+#goalsView .lg-submit{width:100%;border:0;border-radius:13px;background:#6652e8;color:white;padding:14px;font-weight:750}
+#goalsView .lg-area-list{display:flex;flex-direction:column;gap:7px;padding:18px 2px}
+#goalsView .lg-area-option{display:flex;align-items:center;gap:12px;width:100%;padding:15px;border:1px solid #ffffff0c;border-radius:14px;background:#201e27;color:#e9e5f0;text-align:left;font-size:13px}
+#goalsView .lg-area-option span{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:#ffffff0b;color:#a99aff;font-size:17px}
+#goalsView .lg-area-option b{margin-left:auto;color:#888197;font-size:19px}
+#goalsView .lg-history{display:flex;align-items:end;gap:8px;min-height:105px;padding-top:10px}
+#goalsView .lg-history>span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:end;height:90px;gap:5px}
+#goalsView .lg-history i{display:block;width:100%;max-width:20px;min-height:4px;border-radius:5px 5px 2px 2px;background:#8b7cf6}
+#goalsView .lg-history small{font-size:8px;color:#8f899f;writing-mode:vertical-rl}
+@media(max-width:360px){#goalsView .lg-field-grid{grid-template-columns:1fr}}
 
 .goals-art{background:linear-gradient(145deg,#a99aff,#6755d9)!important;color:#fff}
