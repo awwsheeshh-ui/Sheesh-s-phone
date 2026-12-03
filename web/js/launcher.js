@@ -30,8 +30,9 @@
     w.id='homeClockWidget';
     w.className='home-clock-widget';
     w.dataset.launcherId='widget-clock';
-    w.innerHTML='<button type="button" class="widget-settings-trigger" data-config-widget="clock" aria-label="Customize">'+gearSvg+'<div class="hcw-time" id="hcwTime">--:--</div><div class="hcw-date" id="hcwDate"></div>';
+    w.innerHTML='<button type="button" class="widget-settings-trigger" data-config-widget="clock" aria-label="Customize">'+gearSvg+'</button><div class="hcw-time" id="hcwTime">--:--</div><div class="hcw-date" id="hcwDate"></div>';
     applyClockStyle(w);
+    applyPresetSize(w,clockCfg.size||'medium');
     updateClock(w);
     w.querySelector('[data-config-widget="clock"]')?.addEventListener('click',e=>{e.stopPropagation();toggleInlineSettings('clock',w)});
     return w;
@@ -78,7 +79,8 @@
     w.id='homeCountdownWidget';
     w.className='home-countdown-widget';
     w.dataset.launcherId='widget-countdown';
-    w.innerHTML='<button type="button" class="widget-settings-trigger" data-config-widget="countdown" aria-label="Customize">'+gearSvg+'<div class="hcd-title"></div><div class="hcd-days"></div><div class="hcd-label">days left</div>';
+    w.innerHTML='<button type="button" class="widget-settings-trigger" data-config-widget="countdown" aria-label="Customize">'+gearSvg+'</button><div class="hcd-title"></div><div class="hcd-days"></div><div class="hcd-label">days left</div>';
+    applyPresetSize(w,countdown.size||'medium');
     updateCountdown(w);
     w.querySelector('[data-config-widget="countdown"]')?.addEventListener('click',e=>{e.stopPropagation();toggleInlineSettings('countdown',w)});
     return w;
@@ -91,6 +93,7 @@
     if(title) title.textContent=countdown.title||'Countdown';
     if(daysEl) daysEl.textContent=String(days);
   }
+  function applyPresetSize(el,size){const presets={small:{cols:2,height:112},medium:{cols:4,height:150},large:{cols:4,height:205}};const p=presets[size]||presets.medium;el.dataset.widgetSize=size;el.style.gridColumn='span '+p.cols;el.style.height=p.height+'px';el.style.minHeight=p.height+'px';el.style.maxHeight=p.height+'px';el.style.minWidth='0';el.style.width='100%';}
   function toggleInlineSettings(type,el){
     const old=el.querySelector('.widget-inline-settings');if(old){old.remove();return}
     const panel=document.createElement('div');panel.className='widget-inline-settings';
