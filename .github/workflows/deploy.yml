@@ -42,7 +42,18 @@ jobs:
       - name: Deploy TGCloud project
         env:
           TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
-        run: npx tgcloud push
+        run: |
+          for attempt in 1 2 3 4; do
+            output=$(npx tgcloud push 2>&1) && { echo "$output"; exit 0; }
+            echo "$output"
+            wait_seconds=$(printf '%s' "$output" | grep -oE 'retry after [0-9]+' | grep -oE '[0-9]+' | head -1)
+            if [ -z "$wait_seconds" ]; then wait_seconds=$((30 * attempt)); fi
+            wait_seconds=$((wait_seconds + 5))
+            echo "TGCloud deploy attempt $attempt was rate-limited or failed; retrying in $wait_seconds seconds."
+            sleep "$wait_seconds"
+          done
+          echo "TGCloud deployment failed after 4 attempts."
+          exit 1
 
       - name: Sync Telegram webhook update types
         env:
