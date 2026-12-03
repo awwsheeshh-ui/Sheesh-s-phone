@@ -44,6 +44,13 @@
     w.dataset.style=clockCfg.style||'default';
     w.dataset.font=clockCfg.font||'sans';
     w.style.color=clockCfg.color||'#eef0f6';
+    const isAnalog=type==='analog';
+    w.style.background=isAnalog?'transparent':'';
+    w.style.border=isAnalog?'0':'';
+    w.style.boxShadow=isAnalog?'none':'';
+    w.style.padding=isAnalog?'0':'';
+    w.style.borderRadius=isAnalog?'0':'';
+    w.style.gap=isAnalog?'0':'';
     const gear='';
     if(w.dataset.renderedType!==type){
       const settingsPanel=w.querySelector('.widget-inline-settings');
@@ -168,7 +175,7 @@
     const p=presets[size]||presets.medium;
     el.dataset.widgetSize=size;
     const isRoundClock=el.classList.contains('home-clock-widget')&&(clockCfg.type||'digital')==='analog';
-    el.style.gridColumn='span '+(isRoundClock?4:p.cols);
+    el.style.gridColumn='span '+(isRoundClock?(size==='large'?4:2):p.cols);
     el.style.height=p.height+'px';el.style.minHeight=p.height+'px';el.style.maxHeight=p.height+'px';
     el.style.minWidth='0';el.style.width=isRoundClock?p.height+'px':'100%';
     el.style.maxWidth=isRoundClock?p.height+'px':'100%';

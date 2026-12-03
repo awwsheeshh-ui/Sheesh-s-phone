@@ -1,5 +1,5 @@
 import { api, db, EndpointError } from 'sdk';
-import { desc, eq } from 'sdk/db';
+import { desc, eq, and } from 'sdk/db';
 import { galleryItems } from '../schema.js';
 
 const STORAGE_CHANNEL_ID = -1006010068271;
@@ -35,7 +35,7 @@ export default async function (_input, ctx) {
   }
 
   const rows = await db.select().from(galleryItems)
-    .where(eq(galleryItems.channelId, STORAGE_CHANNEL_ID))
+    .where(and(eq(galleryItems.channelId, STORAGE_CHANNEL_ID), eq(galleryItems.userId, user.id)))
     .orderBy(desc(galleryItems.createdAt), desc(galleryItems.id))
     .limit(MAX_ITEMS)
     .all();

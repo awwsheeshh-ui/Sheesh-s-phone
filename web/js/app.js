@@ -122,11 +122,13 @@
   document.getElementById('galleryViewer')?.addEventListener('click',e=>{if(e.target.id==='galleryViewer')e.currentTarget.classList.add('hidden')});
 
   function openApp(name) {
+    if(name!=='notes')closeSecretNotes();
     if(name==='browser'){try{if(tg?.openLink)tg.openLink('https://www.google.com');else window.open('https://www.google.com','_blank','noopener')}catch(_){window.open('https://www.google.com','_blank','noopener')}return}
+    trackRecentApp(name);
     [galleryView, aboutView, notesView, todoView, widgetsView, calculatorView, clockView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); if(!galleryLoaded)loadGallery(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
-    if (name === 'notes') { notesView?.classList.remove('hidden'); try { renderNotes(); } catch(_){} }
+    if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
     if (name === 'widgets') widgetsView?.classList.remove('hidden');
     if (name === 'calculator') calculatorView?.classList.remove('hidden');
     if (name === 'clock') { clockView?.classList.remove('hidden'); try{startClockApp()}catch(_){} }
@@ -134,6 +136,8 @@
     try { tg?.BackButton?.show(); } catch (_) {}
   }
   function closeApp() {
+    closeSecretNotes();
+    if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
     [galleryView, aboutView, notesView, todoView, widgetsView, calculatorView, clockView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
@@ -145,9 +149,59 @@
     if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden'); return; }
     closeApp();
   });
-  document.getElementById('navRecent')?.addEventListener('click', () => recentApps?.classList.toggle('hidden'));
-  document.querySelectorAll('[data-reopen]').forEach(btn => {
-    btn.addEventListener('click', () => { recentApps?.classList.add('hidden'); openApp(btn.dataset.reopen); });
+  const recentAppsList = recentApps?.querySelector('.recent-apps-list');
+  const recentStorageKey = 'shytphone-recent-apps-v1';
+  let recentOrder = [];
+  try { recentOrder = JSON.parse(localStorage.getItem(recentStorageKey) || '[]'); } catch (_) {}
+  if (!Array.isArray(recentOrder)) recentOrder = [];
+  const recentTemplates = new Map([...(recentAppsList?.children || [])].map(card => {
+    const name = card.querySelector('[data-reopen]')?.dataset.reopen;
+    return [name, card.cloneNode(true)];
+  }).filter(([name]) => !!name));
+  function renderRecentApps() {
+    if (!recentAppsList) return;
+    recentAppsList.replaceChildren();
+    recentOrder.forEach(name => {
+      const template = recentTemplates.get(name);
+      if (template) recentAppsList.appendChild(template.cloneNode(true));
+    });
+    if (!recentAppsList.children.length) {
+      const empty = document.createElement('div');
+      empty.className = 'recent-empty';
+      empty.textContent = 'No recent apps';
+      recentAppsList.appendChild(empty);
+    }
+  }
+  function trackRecentApp(name) {
+    if (!recentTemplates.has(name)) return;
+    recentOrder = [name, ...recentOrder.filter(item => item !== name)].slice(0, 8);
+    try { localStorage.setItem(recentStorageKey, JSON.stringify(recentOrder)); } catch (_) {}
+    renderRecentApps();
+  }
+  renderRecentApps();
+  document.getElementById('navRecent')?.addEventListener('click', () => {
+    renderRecentApps();
+    recentApps?.classList.toggle('hidden');
+  });
+  recentApps?.addEventListener('click', e => {
+    const dismiss = e.target.closest('[data-dismiss-recent]');
+    if (dismiss) {
+      const name = dismiss.dataset.dismissRecent;
+      recentOrder = recentOrder.filter(item => item !== name);
+      try { localStorage.setItem(recentStorageKey, JSON.stringify(recentOrder)); } catch (_) {}
+      renderRecentApps();
+      return;
+    }
+    const open = e.target.closest('[data-reopen]');
+    if (open) {
+      recentApps?.classList.add('hidden');
+      openApp(open.dataset.reopen);
+    }
+  });
+  document.getElementById('recentClear')?.addEventListener('click', () => {
+    recentOrder = [];
+    try { localStorage.setItem(recentStorageKey, '[]'); } catch (_) {}
+    renderRecentApps();
   });
   try {
     tg?.BackButton?.onClick(() => {
@@ -171,11 +225,70 @@
   }, { passive: true });
 
   // ==================== NOTES ====================
-  const NOTES_KEY = 'shytphone-notes-v1';
   let notes = [];
-  try { notes = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); if (!Array.isArray(notes)) notes = []; } catch { notes = []; }
-  function saveNotes() { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); }
+  let notesLoaded = false, notesSaveTimer = null, notesSaveBusy = false, notesSaveAgain = false, notesLegacyImport = false;
   let notesSecretMode=false, notesQuery='';
+  function callNotesEndpoint(input, callback) {
+    if (!tg?.Serverless?.call) { callback(new Error('Open Shytphone inside Telegram to sync Notes.')); return; }
+    try {
+      tg.Serverless.call('notes', input, (error, response) => {
+        if (response === undefined && error && !(error instanceof Error) && !error.message && !error.error) {
+          callback(null, error?.result ?? error);
+        } else if (error) callback(error instanceof Error ? error : new Error(error.message || error.error || String(error)));
+        else callback(null, response?.result ?? response);
+      });
+    } catch (error) { callback(error); }
+  }
+  function loadNotesFromCloud() {
+    if (notesLoaded) return;
+    const status = document.getElementById('notesStatus');
+    if (status) status.textContent = 'Loading your private notes…';
+    callNotesEndpoint({ action: 'load' }, (error, result) => {
+      if (error) {
+        if (status) status.textContent = 'Could not load your notes. Check Telegram connection and reopen Notes.';
+        console.warn('Notes load failed', error);
+        return;
+      }
+      notes = Array.isArray(result?.notes) ? result.notes : [];
+      if (!notes.length) {
+        let legacy = [];
+        try { legacy = JSON.parse(localStorage.getItem('shytphone-notes-v1') || '[]'); } catch (_) {}
+        if (Array.isArray(legacy) && legacy.length && confirm('Import notes saved on this device into this Telegram account? They will become private to this account.')) {
+          notes = legacy;
+          notesLegacyImport = true;
+        }
+      }
+      notesLoaded = true;
+      if (status) status.textContent = '';
+      renderNotes();
+      if (notesLegacyImport) saveNotes();
+    });
+  }
+  function flushNotesToCloud() {
+    if (!notesLoaded) return;
+    if (notesSaveTimer) { clearTimeout(notesSaveTimer); notesSaveTimer = null; }
+    if (notesSaveBusy) { notesSaveAgain = true; return; }
+    notesSaveBusy = true;
+    const snapshot = notes.map(n => ({ ...n }));
+    callNotesEndpoint({ action: 'save', notes: snapshot }, (error) => {
+      notesSaveBusy = false;
+      if (error) {
+        const status = document.getElementById('notesStatus');
+        if (status) status.textContent = 'Notes could not sync. Keep Shytphone open and try again.';
+        console.warn('Notes save failed', error);
+      } else {
+        if (notesLegacyImport) { try { localStorage.removeItem('shytphone-notes-v1'); } catch (_) {} notesLegacyImport = false; }
+        const status = document.getElementById('notesStatus');
+        if (status) status.textContent = '';
+      }
+      if (notesSaveAgain) { notesSaveAgain = false; flushNotesToCloud(); }
+    });
+  }
+  function saveNotes() {
+    if (!notesLoaded) return;
+    if (notesSaveTimer) clearTimeout(notesSaveTimer);
+    notesSaveTimer = setTimeout(flushNotesToCloud, 450);
+  }
   const notesViewModeKey='shytphone-notes-view-mode-v1';
   let notesViewMode=localStorage.getItem(notesViewModeKey)||'grid';
   function renderNotes() {
@@ -202,6 +315,7 @@
   const TEXT_COLORS = ['#f2f0fa','#ff8a8a','#f5d89c','#a8e6cf','#7eb8f7','#c7b8f3','#f8a4c8','#8fd4a8'];
 
   function openNoteEditor(id) {
+    if (!notesLoaded) { loadNotesFromCloud(); return; }
     let n = notes.find(x => x.id === id);
     if (!n) { n = { id: uid(), title: '', content: '', pinned: false, archived: false, secret:notesSecretMode, created: Date.now(), updated: Date.now() }; notes.unshift(n); saveNotes(); }
     currentNoteId = n.id;
@@ -214,11 +328,13 @@
     try { tg?.BackButton?.show(); } catch (_) {}
   }
   function saveCurrentNote() {
-    if (!currentNoteId) return;
+    if (!currentNoteId || !notesLoaded) return;
     const n = notes.find(x => x.id === currentNoteId);
     if (!n) return;
     n.title = (editorTitle?.innerText || '').trim();
-    n.content = editorContent?.innerHTML || '';
+    const savedContent = editorContent?.cloneNode(true);
+    savedContent?.querySelectorAll('.note-img-wrap').forEach(wrap => { wrap.removeAttribute('data-bound'); wrap.classList.remove('selected'); });
+    n.content = savedContent?.innerHTML || '';
     n.updated = Date.now();
     const plain = (editorContent?.innerText || '').trim();
     if (!n.title && !plain) notes = notes.filter(x => x.id !== currentNoteId);
@@ -241,7 +357,8 @@
   const notesTitleLongPress=document.getElementById('notesTitleLongPress');
   let secretTitleTimer=null,secretTitleTriggered=false;
   function toggleSecretNotes(){
-    const key='shytphone-secret-notes-passcode-v1';
+    const accountId=tg?.initDataUnsafe?.user?.id||'local';
+    const key='shytphone-secret-notes-passcode-v2-'+accountId;
     let saved=localStorage.getItem(key);
     if(!saved){
       const first=prompt('Create a 4-digit passcode for Secret Notes');
@@ -257,6 +374,26 @@
     notesQuery='';if(notesSearchInput)notesSearchInput.value='';
     renderNotes();
   }
+  function closeSecretNotes(){
+    if(!notesSecretMode)return;
+    if(currentNoteId&&!noteEditor?.classList.contains('hidden')){saveCurrentNote();noteEditor?.classList.add('hidden');currentNoteId=null}
+    notesSecretMode=false;
+    notesQuery='';
+    if(notesSearchInput)notesSearchInput.value='';
+    renderNotes();
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='hidden'){
+      if(currentNoteId)saveCurrentNote();
+      closeSecretNotes();
+      flushNotesToCloud();
+    }
+  });
+  window.addEventListener('pagehide',()=>{
+    if(currentNoteId)saveCurrentNote();
+    closeSecretNotes();
+    flushNotesToCloud();
+  });
   notesTitleLongPress?.addEventListener('pointerdown',e=>{
     secretTitleTriggered=false;
     secretTitleTimer=setTimeout(()=>{secretTitleTriggered=true;toggleSecretNotes()},650);
@@ -297,11 +434,37 @@
     linkifyNote(editorContent);
   });
   document.getElementById('fmtImage')?.addEventListener('click', () => noteImageInput?.click());
-  noteImageInput?.addEventListener('change', () => {
+  function compressNoteImage(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read this image.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('This image format could not be opened.'));
+        img.onload = () => {
+          const scale = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) { reject(new Error('Image editor is unavailable.')); return; }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const webp = canvas.toDataURL('image/webp', 0.72);
+          resolve(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.7));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  noteImageInput?.addEventListener('change', async () => {
     const file = noteImageInput.files?.[0]; if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => { insertNoteImage(reader.result); noteImageInput.value = ''; };
-    reader.readAsDataURL(file);
+    try {
+      const src = await compressNoteImage(file);
+      insertNoteImage(src);
+      saveCurrentNote();
+    } catch (error) { alert(error.message || 'Could not attach image.'); }
+    finally { noteImageInput.value = ''; }
   });
 
   function insertNoteImage(src) {
@@ -310,6 +473,9 @@
     document.execCommand('insertHTML', false, html);
     bindNoteImages(editorContent);
   }
+  editorTitle?.addEventListener('input', saveCurrentNote);
+  editorContent?.addEventListener('input', saveCurrentNote);
+
   function bindNoteImages(root) {
     if (!root) return;
     root.querySelectorAll('.note-img-wrap').forEach(wrap => {

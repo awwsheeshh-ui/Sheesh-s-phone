@@ -6,7 +6,11 @@ const STORAGE_CHANNEL_ID = -1006010068271;
 export default async function (message) {
   if (Number(message?.chat?.id) !== STORAGE_CHANNEL_ID) return;
 
-  const caption = String(message.caption || '').slice(0, 1000);
+  const rawCaption = String(message.caption || '');
+  const ownerMatch = rawCaption.match(/\[shytphone_user:(\d+)\]/);
+  const parsedOwner = ownerMatch ? Number(ownerMatch[1]) : null;
+  const userId = Number.isSafeInteger(parsedOwner) && parsedOwner > 0 ? parsedOwner : null;
+  const caption = rawCaption.replace(/\n?\[shytphone_user:\d+\]/g, '').trim().slice(0, 1000);
   const createdAt = Number(message.date) || Math.floor(Date.now() / 1000);
   const messageId = Number(message.message_id);
   const records = [];
@@ -21,6 +25,7 @@ export default async function (message) {
       messageId,
       fileId: photo.file_id,
       fileUniqueId: photo.file_unique_id,
+      userId,
       mediaType: 'photo',
       mimeType: 'image/jpeg',
       caption,
@@ -40,6 +45,7 @@ export default async function (message) {
       messageId,
       fileId: doc.file_id,
       fileUniqueId: doc.file_unique_id,
+      userId,
       mediaType: 'image',
       mimeType: String(doc.mime_type),
       caption,

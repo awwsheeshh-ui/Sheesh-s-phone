@@ -539,3 +539,67 @@ h2{margin:2px 0 0;font-size:22px}
 .app-grid>.home-clock-widget[data-type="analog"][data-widget-size="small"]{width:112px!important;height:112px!important;min-height:112px!important;max-height:112px!important}
 .app-grid>.home-clock-widget[data-type="analog"][data-widget-size="large"]{width:190px!important;height:190px!important;min-height:190px!important;max-height:190px!important}
 #editorBack,#taskBack{display:none!important}
+
+
+/* Analog mode is the clock itself, not a card containing a clock. */
+.app-grid>.home-clock-widget[data-type="analog"],
+#homeGrid>.home-clock-widget[data-type="analog"],
+.widget-editor-preview .home-clock-widget[data-type="analog"]{
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;outline:0!important;
+  border-radius:0!important;padding:0!important;margin:8px auto!important;gap:0!important;
+  overflow:visible!important;box-sizing:border-box!important;
+}
+.app-grid>.home-clock-widget[data-type="analog"][data-widget-size="small"],
+#homeGrid>.home-clock-widget[data-type="analog"][data-widget-size="small"]{width:112px!important;height:112px!important;min-height:112px!important;max-height:112px!important;max-width:112px!important;grid-column:span 2!important}
+.app-grid>.home-clock-widget[data-type="analog"][data-widget-size="medium"],
+#homeGrid>.home-clock-widget[data-type="analog"][data-widget-size="medium"]{width:154px!important;height:154px!important;min-height:154px!important;max-height:154px!important;max-width:154px!important;grid-column:span 2!important}
+.app-grid>.home-clock-widget[data-type="analog"][data-widget-size="large"],
+#homeGrid>.home-clock-widget[data-type="analog"][data-widget-size="large"]{width:196px!important;height:196px!important;min-height:196px!important;max-height:196px!important;max-width:196px!important;grid-column:span 4!important}
+.home-clock-widget[data-type="analog"] .hcw-analog-face{
+  display:block!important;width:100%!important;height:auto!important;max-width:100%!important;aspect-ratio:1/1!important;
+  margin:0!important;border:2px solid currentColor!important;border-radius:50%!important;
+  background:transparent!important;box-shadow:none!important;box-sizing:border-box!important;flex:0 0 auto!important;
+}
+.home-clock-widget[data-type="analog"] .hcw-date{display:none!important}
+.home-clock-widget[data-type="analog"] .hcw-tick{width:3px;height:7px;top:5px}
+.home-clock-widget[data-type="analog"] .hcw-tick.t3{right:5px;top:calc(50% - 3px)}
+.home-clock-widget[data-type="analog"] .hcw-tick.t6{bottom:5px;top:auto}
+.home-clock-widget[data-type="analog"] .hcw-tick.t9{left:5px;top:calc(50% - 3px)}
+.widget-editor-preview .home-clock-widget[data-type="analog"]{flex:0 0 auto}
+
+/* Notes sync indicator */
+.notes-status{min-height:15px;margin:0 4px 6px;font-size:11px;color:var(--muted)}
+.notes-status:empty{display:none}
+
+/* Phone-style recent apps overview */
+.recent-apps{align-items:center!important;justify-content:center!important;padding:calc(env(safe-area-inset-top) + 22px) 0 calc(86px + env(safe-area-inset-bottom))!important;background:#070910d9!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.recent-apps-inner{width:100%;max-width:100%;display:flex!important;flex-direction:column!important;gap:18px!important;padding:20px 0 12px!important;background:transparent!important;border-radius:0!important;overflow:hidden}
+.recent-apps-top{display:flex;align-items:center;justify-content:space-between;padding:0 20px;color:var(--text)}
+.recent-apps-top h2{font-size:23px;margin:3px 0 0}
+.recent-apps-top button{border:1px solid #ffffff20;border-radius:18px;padding:8px 13px;background:#ffffff12;color:var(--text);font-size:12px}
+.recent-apps-list{display:flex;gap:14px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding:4px 20px 18px;scrollbar-width:none}
+.recent-apps-list::-webkit-scrollbar{display:none}
+.recent-card{position:relative;flex:0 0 68vw;max-width:250px;scroll-snap-align:center;border-radius:23px;background:#1b1e29;border:1px solid #ffffff20;box-shadow:0 12px 30px #0007;overflow:hidden}
+.recent-card-open{display:flex!important;width:100%;height:100%;flex-direction:column!important;align-items:stretch!important;gap:10px!important;padding:10px!important;background:transparent!important;color:var(--text);text-align:left}
+.recent-card-screen{height:255px;border-radius:16px;background:linear-gradient(155deg,#262b3b,#11141c);padding:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:min-content;gap:9px;overflow:hidden}
+.recent-card-screen .screen-bar{grid-column:1/-1;font-size:15px;font-weight:750;margin:0 0 6px}
+.recent-card-screen i{display:block;min-height:56px;border-radius:10px;background:#ffffff13;border:1px solid #ffffff0c}
+.recent-card-screen i.short{min-height:36px}
+.recent-card-screen.notes{display:block;background:linear-gradient(160deg,#242538,#151720)}
+.recent-card-screen.notes i{height:45px;min-height:45px;margin-top:9px;background:#e9b5cf22}
+.recent-card-screen.todo{display:block;background:linear-gradient(160deg,#302238,#191720)}
+.recent-card-screen.todo i{height:35px;min-height:35px;margin-top:10px;background:#e889b033}
+.recent-card-screen.gallery{grid-template-columns:repeat(2,1fr);align-content:start}
+.recent-card-screen.gallery i{min-height:104px;background:linear-gradient(145deg,#7c6ca2,#313348)}
+.recent-card-screen.calculator{grid-template-columns:repeat(4,1fr);align-content:end}
+.recent-card-screen.calculator strong{grid-column:1/-1;text-align:right;font-size:34px;padding:12px}
+.recent-card-screen.calculator i{min-height:42px;border-radius:50%;background:#ffffff18}
+.recent-card-screen.clock{place-items:center;background:radial-gradient(circle,#282c3d,#11141c)}
+.mini-clock{width:145px;height:145px;border-radius:50%;border:2px solid #d8d5e8;display:block;position:relative}
+.mini-clock:before{content:"";position:absolute;left:50%;top:22%;height:30%;width:2px;background:#d8d5e8;transform-origin:bottom;transform:rotate(35deg)}
+.recent-card-label{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:650;padding:0 4px 3px}
+.recent-icon{width:30px;height:30px;border-radius:9px;display:grid;place-items:center}
+.recent-card-close{position:absolute;top:16px;right:16px;width:29px;height:29px;border-radius:50%;background:#080a10b8!important;color:white!important;font-size:21px!important;display:grid!important;place-items:center;padding:0!important;z-index:2}
+
+.recent-empty{flex:1;min-width:75vw;min-height:190px;display:grid;place-items:center;border:1px dashed #ffffff25;border-radius:22px;color:var(--muted);font-size:14px}
