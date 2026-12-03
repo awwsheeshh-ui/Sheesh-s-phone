@@ -14,7 +14,7 @@
   const defaultTodoStyle={bg:'#e889b0',alpha:1,size:'medium',radius:20};
   let todoStyle={...defaultTodoStyle,...read(TODO_STYLE_KEY,{})};
   let countdown=read(COUNTDOWN_KEY,{title:'My countdown',date:'2027-01-01T00:00'});
-  let clockCfg=read(CLOCK_KEY,{style:'default',font:'sans',color:'#eef0f6',showDate:true});
+  let clockCfg=read(CLOCK_KEY,{type:'digital',style:'default',font:'sans',color:'#eef0f6',showDate:true,size:'medium'});
   const setPage=n=>{activePage=Math.max(0,Math.min(pages.length-1,n));document.getElementById('pages').style.transform='translateX(-'+activePage*100+'%)';window.__launcherPageIndex=activePage};
   const itemId=(el)=>el.dataset.launcherId||(el.dataset.launcherId=el.id||'widget-item');
   grids.forEach((g,gi)=>[...g.children].forEach((el,i)=>{if(!el.dataset.launcherId)el.dataset.launcherId=el.id||((el.dataset.open||'item')+'-'+gi+'-'+i)}));
@@ -25,34 +25,68 @@
   styleTodo();
   function ensureClock(){
     let w=document.getElementById('homeClockWidget');
-    if(w) return w;
-    w=document.createElement('div');
-    w.id='homeClockWidget';
-    w.className='home-clock-widget';
-    w.dataset.launcherId='widget-clock';
-    w.innerHTML='<button type="button" class="widget-settings-trigger" data-config-widget="clock" aria-label="Customize">'+gearSvg+'</button><div class="hcw-time" id="hcwTime">--:--</div><div class="hcw-date" id="hcwDate"></div>';
+    if(!w){
+      w=document.createElement('div');
+      w.id='homeClockWidget';w.className='home-clock-widget';w.dataset.launcherId='widget-clock';
+    }
     applyClockStyle(w);
     applyPresetSize(w,clockCfg.size||'medium');
     updateClock(w);
-    w.querySelector('[data-config-widget="clock"]')?.addEventListener('click',e=>{e.stopPropagation();toggleInlineSettings('clock',w)});
+    if(!w.dataset.clockReady){
+      w.querySelector('[data-config-widget="clock"]')?.addEventListener('click',e=>{e.stopPropagation();toggleInlineSettings('clock',w)});
+      w.dataset.clockReady='true';
+    }
     return w;
   }
   function applyClockStyle(w){
-    if(!w) return;
+    if(!w)return;
+    const type=clockCfg.type||'digital';
+    w.dataset.type=type;
     w.dataset.style=clockCfg.style||'default';
     w.dataset.font=clockCfg.font||'sans';
     w.style.color=clockCfg.color||'#eef0f6';
+    const gear='<button type="button" class="widget-settings-trigger" data-config-widget="clock" aria-label="Customize clock widget">'+gearSvg+'</button>';
+    const existing=w.querySelector('.hcw-time');
+    if(!existing || w.dataset.renderedType!==type){
+      let face='';
+      if(type==='analog')face='<div class="hcw-analog-face" aria-label="Analog clock"><span class="hcw-tick t12"></span><span class="hcw-tick t3"></span><span class="hcw-tick t6"></span><span class="hcw-tick t9"></span><span class="hcw-hand h-hour"></span><span class="hcw-hand h-minute"></span><span class="hcw-hand h-second"></span><span class="hcw-pin"></span></div>';
+      else if(type==='flip')face='<div class="hcw-flip"><span class="flip-hour">--</span><i>:</i><span class="flip-minute">--</span></div>';
+      else if(type==='text')face='<div class="hcw-text-time">It is <strong class="hcw-time">--:--</strong></div>';
+      else face='<div class="hcw-time">--:--</div>';
+      w.innerHTML=gear+face+'<div class="hcw-date"></div>';
+      w.dataset.renderedType=type;
+    }else if(!w.querySelector('.widget-settings-trigger')){
+      w.insertAdjacentHTML('afterbegin',gear);
+    }
+    w.dataset.font=clockCfg.font||'sans';
     const dateEl=w.querySelector('.hcw-date');
-    if(dateEl) dateEl.style.display=clockCfg.showDate===false?'none':'';
+    if(dateEl)dateEl.style.display=clockCfg.showDate===false?'none':'';
   }
   function updateClock(w){
     w=w||document.getElementById('homeClockWidget');
-    if(!w) return;
-    const d=new Date();
+    if(!w)return;
+    const d=new Date(),type=w.dataset.type||clockCfg.type||'digital';
+    const time=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    const date=d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
     const t=w.querySelector('.hcw-time');
+    if(t)t.textContent=time;
+    if(type==='analog'){
+      const h=w.querySelector('.h-hour'),m=w.querySelector('.h-minute'),sec=w.querySelector('.h-second');
+      const hours=d.getHours()%12,mins=d.getMinutes(),secs=d.getSeconds();
+      if(h)h.style.transform='rotate('+((hours+mins/60)*30)+'deg)';
+      if(m)m.style.transform='rotate('+((mins+secs/60)*6)+'deg)';
+      if(sec)sec.style.transform='rotate('+(secs*6)+'deg)';
+    }else if(type==='flip'){
+      const h=w.querySelector('.flip-hour'),m=w.querySelector('.flip-minute');
+      if(h)h.textContent=String(d.getHours()).padStart(2,'0');
+      if(m)m.textContent=String(d.getMinutes()).padStart(2,'0');
+    }else if(type==='text'){
+      const hour=d.getHours(),period=hour<12?'morning':hour<17?'afternoon':hour<21?'evening':'night';
+      const t=w.querySelector('.hcw-text-time');
+      if(t)t.innerHTML='It is <strong class="hcw-time">'+time+'</strong> in the '+period;
+    }
     const dateEl=w.querySelector('.hcw-date');
-    if(t) t.textContent=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-    if(dateEl) dateEl.textContent=d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+    if(dateEl)dateEl.textContent=date;
   }
   function openManager(){
     if(!manager)return;
@@ -106,17 +140,51 @@
       panel.querySelector('[data-count="size"]').value=countdown.size||'medium';
       panel.addEventListener('input',e=>{const p=e.target.dataset.count;if(!p)return;if(p==='size'){countdown.size=e.target.value;applyPresetSize(el,countdown.size);write(COUNTDOWN_KEY,countdown)}else{countdown[p]=e.target.value;write(COUNTDOWN_KEY,countdown);updateCountdown(el)}});
     }else if(type==='clock'){
-      panel.innerHTML='<div class="inline-settings-title">Clock style</div>'+'<label>Size <select data-clock="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>'+
+      panel.innerHTML='<div class="inline-settings-title">Clock widget</div>'+
+        '<div class="clock-settings-preview" data-clock-preview><span class="preview-time">12:45</span><small>LIVE PREVIEW</small></div>'+
+        '<label>Clock type <select data-clock="type"><option value="digital">Digital</option><option value="analog">Analog</option><option value="text">Text clock</option><option value="flip">Flip clock</option></select></label>'+
+        '<label>Size <select data-clock="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>'+
         '<label>Style <select data-clock="style"><option value="default">Default</option><option value="neon">Neon</option><option value="minimal">Minimal</option><option value="bold">Bold</option></select></label>'+
         '<label>Font <select data-clock="font"><option value="sans">Sans</option><option value="mono">Mono</option><option value="serif">Serif</option></select></label>'+
         '<label>Colour <input type="color" data-clock="color" value="'+(clockCfg.color||'#eef0f6')+'"></label>'+
         '<label><input type="checkbox" data-clock="showDate" '+(clockCfg.showDate!==false?'checked':'')+'> Show date</label>';
+      panel.querySelector('[data-clock="type"]').value=clockCfg.type||'digital';
       panel.querySelector('[data-clock="size"]').value=clockCfg.size||'medium';
       panel.querySelector('[data-clock="style"]').value=clockCfg.style||'default';
       panel.querySelector('[data-clock="font"]').value=clockCfg.font||'sans';
-      const apply=()=>{write(CLOCK_KEY,clockCfg);applyClockStyle(el);updateClock(el)};
-      panel.addEventListener('input',e=>{const p=e.target.dataset.clock;if(!p)return;if(p==='showDate')clockCfg.showDate=e.target.checked;else if(p==='size'){clockCfg.size=e.target.value;applyPresetSize(el,clockCfg.size);apply()}else clockCfg[p]=e.target.value;apply()});
-      panel.addEventListener('change',e=>{const p=e.target.dataset.clock;if(!p)return;if(p==='showDate')clockCfg.showDate=e.target.checked;else clockCfg[p]=e.target.value;apply()});
+      const preview=panel.querySelector('[data-clock-preview]');
+      const updatePreview=()=>{
+        if(preview){
+          preview.dataset.type=clockCfg.type||'digital';
+          preview.dataset.style=clockCfg.style||'default';
+          preview.dataset.font=clockCfg.font||'sans';
+          preview.style.color=clockCfg.color||'#eef0f6';
+          const now=new Date();
+          preview.querySelector('.preview-time').textContent=clockCfg.type==='text'
+            ? now.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+            : now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+          preview.querySelector('small').textContent=(clockCfg.type||'digital').toUpperCase()+' · LIVE PREVIEW';
+        }
+      };
+      const apply=()=>{
+        write(CLOCK_KEY,clockCfg);applyClockStyle(el);updateClock(el);updatePreview();
+      };
+      panel.addEventListener('input',e=>{
+        const p=e.target.dataset.clock;if(!p)return;
+        if(p==='showDate')clockCfg.showDate=e.target.checked;
+        else if(p==='size'){clockCfg.size=e.target.value;applyPresetSize(el,clockCfg.size)}
+        else clockCfg[p]=e.target.value;
+        apply();
+      });
+      panel.addEventListener('change',e=>{
+        const p=e.target.dataset.clock;if(!p)return;
+        if(p==='showDate')clockCfg.showDate=e.target.checked;
+        else if(p==='size')clockCfg.size=e.target.value;
+        else clockCfg[p]=e.target.value;
+        if(p==='size')applyPresetSize(el,clockCfg.size);
+        apply();
+      });
+      updatePreview();
     }
     el.appendChild(panel);
   }
@@ -201,5 +269,5 @@
   if(read(LAYOUT_KEY,null)?.flat().includes('widget-countdown')){const w=ensureCountdown();const saved=read(LAYOUT_KEY,[]);saved.forEach((ids,i)=>{if(ids.includes('widget-countdown'))grids[i].appendChild(w)})}
   if(read(LAYOUT_KEY,null)?.flat().includes('widget-clock')){const w=ensureClock();const saved=read(LAYOUT_KEY,[]);saved.forEach((ids,i)=>{if(ids.includes('widget-clock'))grids[i].appendChild(w)})}
   setInterval(()=>{const w=document.getElementById('homeCountdownWidget');if(w)updateCountdown(w)},30000);
-  setInterval(()=>updateClock(),15000); updateClock();
+  setInterval(()=>updateClock(),1000); updateClock();
 })();
