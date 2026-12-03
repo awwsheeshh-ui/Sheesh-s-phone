@@ -1014,3 +1014,14 @@ body.keyboard-open .system-nav{opacity:0;visibility:hidden;pointer-events:none;t
 }
 #shytLyfView .lg-shell,
 #shytLyfView #lyfPanel{min-height:0}
+
+
+/* Keep launcher drag support without blocking home-page swipe gestures.
+   pan-y lets the page scroll vertically and leaves horizontal swipes to the
+   launcher pager's touch handler. */
+#viewport .app-grid>.app-icon,
+#viewport .app-grid>.home-todo-widget,
+#viewport .app-grid>.home-countdown-widget,
+#viewport .app-grid>.home-clock-widget{
+  touch-action:pan-y!important;
+}
