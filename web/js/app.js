@@ -174,12 +174,18 @@
   let notes = [];
   try { notes = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); if (!Array.isArray(notes)) notes = []; } catch { notes = []; }
   function saveNotes() { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); }
+  let notesSecretMode=false, notesQuery='';
+  const notesViewModeKey='shytphone-notes-view-mode-v1';
+  let notesViewMode=localStorage.getItem(notesViewModeKey)||'grid';
   function renderNotes() {
     const grid = document.getElementById('notesGrid');
     const empty = document.getElementById('notesEmpty');
     if (!grid) return;
-    const sorted = [...notes].filter(n=>!n.archived).sort((a,b) => (b.pinned?1:0)-(a.pinned?1:0) || (b.updated||0)-(a.updated||0));
+    const query=notesQuery.trim().toLowerCase();
+    const sorted = [...notes].filter(n=>!n.archived&&!!n.secret===notesSecretMode).filter(n=>!query||((n.title||'')+' '+(n.content||'').replace(/<[^>]+>/g,' ')).toLowerCase().includes(query)).sort((a,b) => (b.pinned?1:0)-(a.pinned?1:0) || (b.updated||0)-(a.updated||0));
     empty.style.display = sorted.length ? 'none' : '';
+    grid.classList.toggle('list-view',notesViewMode==='list');
+    const title=document.getElementById('notesTitleText');if(title)title.textContent=notesSecretMode?'Secret Notes':'Notes';
     grid.innerHTML = sorted.map(n => `<div class="note-card ${n.pinned ? 'pinned' : ''}" data-id="${n.id}"><div class="note-card-title">${escapeHtml(n.title || 'Untitled')}</div><div class="note-card-body">${escapeHtml((n.content || '').replace(/<[^>]+>/g, ' ').slice(0, 120))}</div></div>`).join('');
     grid.querySelectorAll('.note-card').forEach(card => card.addEventListener('click', () => openNoteEditor(card.dataset.id)));
   }
@@ -196,7 +202,7 @@
 
   function openNoteEditor(id) {
     let n = notes.find(x => x.id === id);
-    if (!n) { n = { id: uid(), title: '', content: '', pinned: false, archived: false, created: Date.now(), updated: Date.now() }; notes.unshift(n); saveNotes(); }
+    if (!n) { n = { id: uid(), title: '', content: '', pinned: false, archived: false, secret:notesSecretMode, created: Date.now(), updated: Date.now() }; notes.unshift(n); saveNotes(); }
     currentNoteId = n.id;
     if (editorTitle) editorTitle.innerHTML = n.title || '';
     if (editorContent) editorContent.innerHTML = n.content || '';
@@ -218,6 +224,45 @@
     saveNotes(); renderNotes();
   }
   document.getElementById('notesFab')?.addEventListener('click', () => openNoteEditor(null));
+  const notesSearchBtn=document.getElementById('notesSearchBtn');
+  const notesSearchInput=document.getElementById('notesSearchInput');
+  notesSearchBtn?.addEventListener('click',()=>{
+    if(!notesSearchInput)return;
+    notesSearchInput.classList.toggle('hidden');
+    if(!notesSearchInput.classList.contains('hidden'))notesSearchInput.focus();
+    else{notesSearchInput.value='';notesQuery='';renderNotes()}
+  });
+  notesSearchInput?.addEventListener('input',()=>{notesQuery=notesSearchInput.value;renderNotes()});
+  document.getElementById('notesViewToggle')?.addEventListener('click',()=>{
+    notesViewMode=notesViewMode==='grid'?'list':'grid';
+    localStorage.setItem(notesViewModeKey,notesViewMode);renderNotes();
+  });
+  const notesTitleLongPress=document.getElementById('notesTitleLongPress');
+  let secretTitleTimer=null,secretTitleTriggered=false;
+  function toggleSecretNotes(){
+    const key='shytphone-secret-notes-passcode-v1';
+    let saved=localStorage.getItem(key);
+    if(!saved){
+      const first=prompt('Create a 4-digit passcode for Secret Notes');
+      if(!first)return;
+      if(!/^\\d{4}$/.test(first)){alert('Use exactly 4 digits.');return}
+      const again=prompt('Confirm your 4-digit passcode');
+      if(first!==again){alert('Passcodes did not match.');return}
+      saved=first;localStorage.setItem(key,saved);
+    }
+    const entered=prompt('Enter Secret Notes passcode');
+    if(entered!==saved){if(entered!==null)alert('Incorrect passcode.');return}
+    notesSecretMode=!notesSecretMode;
+    notesQuery='';if(notesSearchInput)notesSearchInput.value='';
+    renderNotes();
+  }
+  notesTitleLongPress?.addEventListener('pointerdown',e=>{
+    secretTitleTriggered=false;
+    secretTitleTimer=setTimeout(()=>{secretTitleTriggered=true;toggleSecretNotes()},650);
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(type=>notesTitleLongPress?.addEventListener(type,()=>clearTimeout(secretTitleTimer)));
+  notesTitleLongPress?.addEventListener('click',e=>{if(secretTitleTriggered){e.preventDefault();e.stopPropagation();secretTitleTriggered=false}else if(notesSecretMode){notesSecretMode=false;renderNotes()}});
+
   document.getElementById('editorBack')?.addEventListener('click', () => { saveCurrentNote(); noteEditor.classList.add('hidden'); currentNoteId = null; });
   document.getElementById('editorDelete')?.addEventListener('click', () => {
     if (!currentNoteId) return;
