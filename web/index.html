@@ -252,6 +252,21 @@
     </div>
   </section>
 
+  <div class="system-nav" id="systemNavigation" aria-label="Phone navigation">
+    <button type="button" id="navRecents" aria-label="Recent apps" title="Recent apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2h10a3 3 0 0 1 3 3v10"/></svg></button>
+    <button type="button" id="navHome" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button>
+    <button type="button" id="navBack" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+  </div>
+  <div class="recent-apps hidden" id="recentApps">
+    <div class="recent-head"><span>Recent apps</span><button type="button" id="recentClose" aria-label="Close recent apps">×</button></div>
+    <div class="recent-list">
+      <button type="button" data-reopen="gallery"><span class="recent-icon gallery-art">▧</span><span>Gallery</span></button>
+      <button type="button" data-reopen="notes"><span class="recent-icon notes-art">▤</span><span>Notes</span></button>
+      <button type="button" data-reopen="todo"><span class="recent-icon todo-art">✓</span><span>To-Do</span></button>
+      <button type="button" data-reopen="about"><span class="recent-icon settings-art">⚙</span><span>Settings</span></button>
+    </div>
+  </div>
+
   <div class="list-sheet hidden" id="listSheet">
     <div class="list-sheet-backdrop" id="listSheetBackdrop"></div>
     <div class="list-sheet-panel"><div class="list-sheet-title">Lists</div><div class="list-sheet-items" id="listSheetItems"></div></div>
