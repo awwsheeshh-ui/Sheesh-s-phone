@@ -1,4 +1,5 @@
 (() => {
+  window.__shytphoneLauncherV2 = true;
   const LAYOUT_KEY='shytphone-launcher-layout-v3';
   const TODO_STYLE_KEY='shytphone-widget-todo-v2';
   const COUNTDOWN_KEY='shytphone-countdown-v1';
@@ -59,34 +60,67 @@
   ensureTodoGear();
   function beginDrag(item,e){
     const rect=item.getBoundingClientRect(),placeholder=document.createElement('div');
-    placeholder.className='launcher-placeholder';placeholder.style.width=rect.width+'px';placeholder.style.height=rect.height+'px';placeholder.style.gridColumn=getComputedStyle(item).gridColumn;
+    placeholder.className='launcher-placeholder';
+    placeholder.style.height=rect.height+'px';
+    placeholder.style.gridColumn=getComputedStyle(item).gridColumn;
+    placeholder.style.gridRow=getComputedStyle(item).gridRow;
     item.parentElement.insertBefore(placeholder,item.nextSibling);
-    const ghost=item.cloneNode(true);ghost.classList.add('launcher-ghost');ghost.style.width=rect.width+'px';ghost.style.height=rect.height+'px';document.body.appendChild(ghost);
+    const ghost=item.cloneNode(true);
+    ghost.classList.add('launcher-ghost');
+    ghost.style.width=rect.width+'px';
+    ghost.style.height=rect.height+'px';
+    ghost.style.margin='0';
+    document.body.appendChild(ghost);
     drag={item,placeholder,ghost,sourceGrid:item.parentElement,offsetX:e.clientX-rect.left,offsetY:e.clientY-rect.top,pointerId:e.pointerId};
-    item.classList.add('launcher-source-hidden');moveGhost(e);
+    item.style.display='none';
+    moveGhost(e);
     try{item.setPointerCapture(e.pointerId)}catch(_){}
     window.__shytphoneDragging=true;
   }
-  function moveGhost(e){if(!drag)return;drag.ghost.style.left=(e.clientX-drag.offsetX)+'px';drag.ghost.style.top=(e.clientY-drag.offsetY)+'px'}
+  function moveGhost(e){
+    if(!drag)return;
+    drag.ghost.style.left=(e.clientX-drag.offsetX)+'px';
+    drag.ghost.style.top=(e.clientY-drag.offsetY)+'px';
+  }
   function movePlaceholder(e){
     const viewport=document.getElementById('viewport').getBoundingClientRect();
-    if(e.clientX<viewport.left+24&&activePage>0){setPage(activePage-1);grids[activePage].appendChild(drag.placeholder)}
-    else if(e.clientX>viewport.right-24&&activePage<grids.length-1){setPage(activePage+1);grids[activePage].appendChild(drag.placeholder)}
-    const grid=grids[activePage];if(!grid.contains(drag.placeholder))grid.appendChild(drag.placeholder);
-    const others=[...grid.children].filter(x=>x!==drag.placeholder&&x!==drag.item&&!x.classList.contains('launcher-ghost'));
-    let inserted=false;
-    for(const el of others){const r=el.getBoundingClientRect();const vertical=e.clientY<r.top+r.height/2;const horizontal=e.clientX<r.left+r.width/2;if(e.clientY<r.bottom&&((vertical&&e.clientY>=r.top)||(e.clientX<r.right&&horizontal))){grid.insertBefore(drag.placeholder,el);inserted=true;break}}
-    if(!inserted)grid.appendChild(drag.placeholder);
+    if(e.clientX<viewport.left+26&&activePage>0){setPage(activePage-1)}
+    else if(e.clientX>viewport.right-26&&activePage<grids.length-1){setPage(activePage+1)}
+    const grid=grids[activePage];
+    if(!grid.contains(drag.placeholder))grid.appendChild(drag.placeholder);
+    const candidates=[...grid.children].filter(x=>x!==drag.placeholder&&x!==drag.item&&!x.classList.contains('launcher-ghost')&&getComputedStyle(x).display!=='none');
+    if(!candidates.length){grid.appendChild(drag.placeholder);return}
+    let nearest=null,min=Infinity;
+    for(const el of candidates){
+      const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+      const dist=Math.pow((e.clientX-cx)/Math.max(1,r.width),2)+Math.pow((e.clientY-cy)/Math.max(1,r.height),2);
+      if(dist<min){min=dist;nearest=el}
+    }
+    if(!nearest){grid.appendChild(drag.placeholder);return}
+    const r=nearest.getBoundingClientRect();
+    const sameRow=Math.abs(e.clientY-(r.top+r.height/2))<r.height*.42;
+    const before=sameRow?e.clientX<r.left+r.width/2:e.clientY<r.top+r.height/2;
+    grid.insertBefore(drag.placeholder,before?nearest:nearest.nextSibling);
   }
-  function finishDrag(){if(!drag)return;const d=drag;d.placeholder.parentElement.insertBefore(d.item,d.placeholder);d.placeholder.remove();d.ghost.remove();d.item.classList.remove('launcher-source-hidden');saveLayout();suppressClickUntil=Date.now()+650;drag=null;window.__shytphoneDragging=false;window.__launcherSuppressSwipeUntil=Date.now()+500}
+  function finishDrag(){if(!drag)return;const d=drag;d.item.style.display='';d.placeholder.parentElement.insertBefore(d.item,d.placeholder);d.placeholder.remove();d.ghost.remove();d.item.classList.remove('launcher-source-hidden');saveLayout();suppressClickUntil=Date.now()+650;drag=null;window.__shytphoneDragging=false;window.__launcherSuppressSwipeUntil=Date.now()+500}
   document.addEventListener('pointerdown',e=>{
-    if(e.button!==0)return;const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget');if(!item||e.target.closest('.widget-settings-trigger,.htw-actions button,input,textarea'))return;
-    const state={item,x:e.clientX,y:e.clientY,event:e};drag={pending:state};
-    pressTimer=setTimeout(()=>{if(drag?.pending===state){beginDrag(item,state.event)}},180);
-  });
+    if(e.button!==0)return;
+    const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget');
+    if(!item||e.target.closest('.widget-settings-trigger,.htw-actions button,.htw-check,.htw-resize,input,textarea'))return;
+    const state={item,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,pointerId:e.pointerId};
+    drag={pending:state};
+    pressTimer=setTimeout(()=>{
+      if(drag?.pending===state)beginDrag(item,{clientX:state.lastX,clientY:state.lastY,pointerId:state.pointerId});
+    },260);
+  },true);
   document.addEventListener('pointermove',e=>{
-    if(drag?.pending){if(Math.hypot(e.clientX-drag.pending.x,e.clientY-drag.pending.y)>10){clearTimeout(pressTimer);drag=null}return}
-    if(!drag)return;moveGhost(e);movePlaceholder(e);e.preventDefault();
+    if(drag?.pending){
+      drag.pending.lastX=e.clientX;drag.pending.lastY=e.clientY;
+      if(Math.hypot(e.clientX-drag.pending.x,e.clientY-drag.pending.y)>18){clearTimeout(pressTimer);drag=null}
+      return;
+    }
+    if(!drag)return;
+    moveGhost(e);movePlaceholder(e);e.preventDefault();
   },{passive:false});
   document.addEventListener('pointerup',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag()});
   document.addEventListener('pointercancel',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag()});
