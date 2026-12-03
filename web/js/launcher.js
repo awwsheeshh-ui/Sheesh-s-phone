@@ -137,8 +137,8 @@
     ghost.querySelectorAll('button').forEach(b=>b.disabled=true);
     document.body.appendChild(ghost);
     drag={item,ghost,placeholder,sourceGrid,originalNext:item.nextSibling,ox:e.clientX-rect.left,oy:e.clientY-rect.top,pointerId:e.pointerId};
-    item.classList.add('launcher-source-hidden');
     try{item.setPointerCapture(e.pointerId)}catch(_){}
+    item.classList.add('launcher-source-hidden');
     window.__shytphoneDragging=true;
   }
   function moveGhost(e){if(!drag||drag.pending)return;drag.ghost.style.left=(e.clientX-drag.ox)+'px';drag.ghost.style.top=(e.clientY-drag.oy)+'px'}
