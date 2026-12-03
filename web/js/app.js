@@ -48,25 +48,54 @@
   tickClock(); setInterval(tickClock, 30000);
 
   // Gallery (unchanged core)
-  let galleryItems = [], galleryLoaded = false, galleryBusy = false;
+  let galleryItems = [], galleryLoaded = false, galleryBusy = false, gallerySelection = new Set(), galleryLongPressTimer = null, galleryLongPressed = false;
   function galleryStatus(message, kind='info') {
     const el=document.getElementById('galleryStatus');
     if(el){el.textContent=message;el.dataset.kind=kind;el.classList.toggle('hidden',!message)}
+  }
+  function updateGallerySelectionBar(){
+    const bar=document.getElementById('gallerySelectionBar');
+    const count=document.getElementById('gallerySelectionCount');
+    const n=gallerySelection.size;
+    bar?.classList.toggle('hidden',n===0);
+    if(count)count.textContent=n+' selected';
+    document.querySelectorAll('.gallery-item').forEach(card=>{
+      const selected=gallerySelection.has(String(card.dataset.galleryId));
+      card.classList.toggle('selected',selected);
+      const mark=card.querySelector('.gallery-select-mark');if(mark)mark.textContent=selected?'✓':'';
+    });
+  }
+  function toggleGallerySelection(id,forceOn=false){
+    const key=String(id);
+    if(forceOn)gallerySelection.add(key);
+    else if(gallerySelection.has(key))gallerySelection.delete(key);
+    else gallerySelection.add(key);
+    updateGallerySelectionBar();
   }
   function renderGallery() {
     const grid=document.getElementById('galleryGrid');
     const empty=document.getElementById('galleryEmpty');
     if(!grid)return;
     grid.replaceChildren();
-    if(!galleryItems.length){empty?.classList.remove('hidden');return}
+    if(!galleryItems.length){empty?.classList.remove('hidden');updateGallerySelectionBar();return}
     empty?.classList.add('hidden');
     galleryItems.forEach(item=>{
       if(!item?.dataUrl)return;
-      const card=document.createElement('button');card.type='button';card.className='gallery-item';
+      const card=document.createElement('button');card.type='button';card.className='gallery-item';card.dataset.galleryId=String(item.id);
       const img=document.createElement('img');img.loading='lazy';img.alt=item.caption||'Stored image';img.src=item.dataUrl;
-      card.appendChild(img);
+      const mark=document.createElement('span');mark.className='gallery-select-mark';mark.textContent=gallerySelection.has(String(item.id))?'✓':'';
+      card.append(img,mark);
       if(item.caption){const cap=document.createElement('span');cap.textContent=item.caption;card.appendChild(cap)}
-      card.addEventListener('click',()=>{
+      card.addEventListener('pointerdown',()=>{
+        if(gallerySelection.size)return;
+        galleryLongPressed=false;clearTimeout(galleryLongPressTimer);
+        galleryLongPressTimer=setTimeout(()=>{galleryLongPressed=true;toggleGallerySelection(item.id,true)},520);
+      });
+      ['pointerup','pointercancel','pointerleave'].forEach(type=>card.addEventListener(type,()=>clearTimeout(galleryLongPressTimer)));
+      card.addEventListener('contextmenu',e=>e.preventDefault());
+      card.addEventListener('click',e=>{
+        if(galleryLongPressed){galleryLongPressed=false;e.preventDefault();return}
+        if(gallerySelection.size){toggleGallerySelection(item.id);return}
         const viewer=document.getElementById('galleryViewer');
         document.getElementById('galleryViewerImage').src=item.dataUrl;
         document.getElementById('galleryViewerCaption').textContent=item.caption||'';
@@ -74,7 +103,31 @@
       });
       grid.appendChild(card);
     });
+    updateGallerySelectionBar();
   }
+  function deleteSelectedGallery(){
+    const ids=[...gallerySelection].map(Number);if(!ids.length||galleryBusy)return;
+    const button=document.getElementById('gallerySelectionDelete');if(button)button.disabled=true;
+    galleryStatus('Deleting selected photos from your Gallery and storage channel…');
+    const finish=()=>{if(button)button.disabled=false};
+    try{
+      tg.Serverless.call('gallery_delete',{ids},(error,response)=>{
+        finish();
+        let result=response===undefined?error:(response?.result??response);
+        if(response===undefined&&(error instanceof Error||error?.message||error?.error)){galleryStatus(error.message||error.error||'Could not delete photos.','error');return}
+        if(error&&response!==undefined){galleryStatus(error.message||String(error),'error');return}
+        if(typeof result==='string'){try{result=JSON.parse(result)}catch(_){}}
+        if(result?.error||result?.ok===false||result?.message){galleryStatus(String(result.error||result.message||'Could not delete photos.'),'error');return}
+        const deleted=(Array.isArray(result?.deleted)?result.deleted:[]).map(String);
+        galleryItems=galleryItems.filter(item=>!deleted.includes(String(item.id)));
+        gallerySelection.clear();renderGallery();
+        const failed=Array.isArray(result?.failed)?result.failed:[];
+        galleryStatus(deleted.length+' photo(s) deleted from Gallery'+(failed.length?' · '+failed.length+' could not be deleted':''),failed.length?'warning':'info');
+      });
+    }catch(error){finish();galleryStatus(error?.message||'Could not delete photos.','error')}
+  }
+  document.getElementById('gallerySelectionCancel')?.addEventListener('click',()=>{gallerySelection.clear();renderGallery()});
+  document.getElementById('gallerySelectionDelete')?.addEventListener('click',deleteSelectedGallery);
   function loadGallery() {
     if(galleryBusy)return;
     if(!tg?.Serverless?.call){galleryStatus('Open Shytphone inside Telegram to connect storage.','warning');return}
@@ -134,6 +187,7 @@
     }
   }
   document.getElementById('gallerySync')?.addEventListener('click',()=>loadGallery());
+  document.getElementById('galleryViewer')?.addEventListener('contextmenu',e=>e.preventDefault());
   document.getElementById('galleryViewerClose')?.addEventListener('click',()=>document.getElementById('galleryViewer')?.classList.add('hidden'));
   document.getElementById('galleryViewer')?.addEventListener('click',e=>{if(e.target.id==='galleryViewer')e.currentTarget.classList.add('hidden')});
 
@@ -1087,7 +1141,7 @@
         journalEntries=Array.isArray(result?.entries)?result.entries:[];
         if(status)status.textContent='YOUR PRIVATE NOTEBOOK';
       }
-      journalLoaded=true;renderJournal();checkJournalReminders();
+      journalLoaded=true;renderJournal();
     });
   }
   function persistJournal(){
@@ -1129,51 +1183,72 @@
     });
     if(empty&&entries.length===0)empty.classList.remove('hidden');
   }
-  function journalTemplateText(template){
-    return ({gratitude:'Today I am grateful for…\\n\\nA small thing that made me smile…\\n\\nSomething I want to remember…',checklist:'☐\\n☐\\n☐',study:'Topic: \\n\\nKey ideas:\\n\\nQuestions to revisit:\\n',plans:'Today’s focus:\\n\\n1. \\n2. \\n3. \\n\\nNotes:'})[template]||'';
-  }
   function clearJournalSketch(){
     const canvas=journalEl('journalSketch');if(!canvas)return;
     const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);journalSketchDirty=true;
   }
+  function journalSetTheme(theme){
+    const paper=journalEl('journalPaper');if(!paper)return;
+    const themes=['cream','rose','lavender','sage','ocean','midnight','graphite'];
+    const value=themes.includes(theme)?theme:'cream';
+    paper.className='journal-paper theme-'+value;
+    paper.dataset.theme=value;
+    journalEl('journalThemePicker')?.classList.add('hidden');
+  }
+  function journalTodayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+  function journalDateLabel(value){
+    const parts=String(value||journalTodayKey()).split('-').map(Number);
+    const d=parts.length===3?new Date(parts[0],parts[1]-1,parts[2]):new Date();
+    return d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  }
+  function renderJournalMoodStickers(stickers=[]){
+    const layer=journalEl('journalStickerLayer');if(!layer)return;
+    const paper=journalEl('journalPaper');if(paper)layer.style.height=Math.max(paper.scrollHeight,paper.clientHeight)+'px';
+    layer.replaceChildren();
+    (Array.isArray(stickers)?stickers:[]).forEach((sticker,index)=>{
+      const node=document.createElement('button');node.type='button';node.className='journal-mood-sticker';
+      node.textContent=sticker.emoji||'🙂';node.style.left=(Number(sticker.x)||10)+'%';node.style.top=(Number(sticker.y)||15)+'%';
+      node.dataset.stickerIndex=String(index);node.setAttribute('aria-label','Move mood sticker');layer.appendChild(node);
+    });
+  }
   function openJournalEditor(id=null){
     currentJournalId=id;
-    const entry=journalEntries.find(e=>e.id===id)||{id:uid(),title:'',content:'',date:new Date().toISOString().slice(0,10),mood:'🙂',template:'lined',notebook:'daily',tags:[],reminder:'',attachment:null,sketch:''};
+    const entry=journalEntries.find(e=>e.id===id)||{id:uid(),title:'',content:'',date:journalTodayKey(),mood:'🙂',template:'lined',notebook:'daily',tags:[],reminder:'',attachment:null,sketch:'',moodStickers:[],theme:'cream',fontSize:16};
     journalAttachmentData=entry.attachment||null;
     journalEl('journalEditorLabel').textContent=id?'EDIT PAGE':'NEW PAGE';
     journalEl('journalTitle').value=entry.title||'';
-    journalEl('journalEntryDate').value=entry.date||new Date().toISOString().slice(0,10);
+    journalEl('journalEntryDate').value=entry.date||journalTodayKey();
+    journalEl('journalAutoDate').textContent=journalDateLabel(entry.date);
     journalEl('journalMood').value=entry.mood||'🙂';
     journalEl('journalEntryNotebook').value=entry.notebook||'daily';
-    journalEl('journalTemplate').value=entry.template||'lined';
-    journalEl('journalPaper').dataset.template=entry.template||'lined';
     journalEl('journalContent').value=entry.content||'';
+    journalEl('journalContent').style.fontSize=(Number(entry.fontSize)||16)+'px';
+    journalEl('journalFontSize').value=String(Number(entry.fontSize)||16);
+    journalSetTheme(entry.theme||'cream');
     journalEl('journalTags').value=(entry.tags||[]).join(', ');
-    journalEl('journalReminder').value=entry.reminder||'';
     const attachmentLabel=journalEl('journalAttachmentName');attachmentLabel.replaceChildren();
-    if(entry.attachment?.dataUrl){const link=document.createElement('a');link.href=entry.attachment.dataUrl;link.target='_blank';link.rel='noopener';link.textContent='Open attachment · '+entry.attachment.name;attachmentLabel.appendChild(link)}
+    if(entry.attachment?.dataUrl){const link=document.createElement('a');link.href=entry.attachment.dataUrl;link.target='_blank';link.rel='noopener';link.textContent='Open image · '+entry.attachment.name;attachmentLabel.appendChild(link)}
     journalEl('journalDelete').style.display=id?'':'none';
+    renderJournalMoodStickers(entry.moodStickers||[]);
+    journalEl('journalSketchWrap')?.classList.add('hidden');
     clearJournalSketch();journalSketchDirty=false;
     if(entry.sketch){const img=new Image();img.onload=()=>{const c=journalEl('journalSketch');c.getContext('2d').drawImage(img,0,0,c.width,c.height)};img.src=entry.sketch}
+    journalEl('journalFormatToolbar')?.classList.remove('open');
     journalEditor?.classList.remove('hidden');
-    setTimeout(()=>journalEl('journalTitle')?.focus(),80);
+    setTimeout(()=>journalEl('journalContent')?.focus(),80);
   }
   function saveJournalEntry(){
     if(!journalLoaded)return;
-    const title=journalEl('journalTitle').value.trim();
     const content=journalEl('journalContent').value;
-    if(!title&&!content&&!journalAttachmentData){journalEditor?.classList.add('hidden');return}
     const old=journalEntries.find(e=>e.id===currentJournalId);
+    const title=content.split(/\r?\n/).map(x=>x.trim()).find(Boolean)?.slice(0,180)||old?.title||'';
+    if(!title&&!content.trim()&&!journalAttachmentData){journalEditor?.classList.add('hidden');return}
     const canvas=journalEl('journalSketch');
     const sketch=journalSketchDirty?canvas.toDataURL('image/png'):old?.sketch||'';
-    const entry={id:currentJournalId||uid(),title,content,date:journalEl('journalEntryDate').value||new Date().toISOString().slice(0,10),mood:journalEl('journalMood').value,template:journalEl('journalTemplate').value,notebook:journalEl('journalEntryNotebook').value||'daily',tags:journalEl('journalTags').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,20),reminder:journalEl('journalReminder').value,attachment:journalAttachmentData,sketch,updatedAt:Date.now(),remindedAt:old?.remindedAt||0};
+    const moodStickers=[...journalEl('journalStickerLayer').querySelectorAll('.journal-mood-sticker')].map(node=>({emoji:node.textContent,x:parseFloat(node.style.left)||0,y:parseFloat(node.style.top)||0}));
+    const entry={id:currentJournalId||uid(),title,content,date:journalEl('journalEntryDate').value||journalTodayKey(),mood:journalEl('journalMood').value||'🙂',template:old?.template||'lined',notebook:journalEl('journalEntryNotebook').value||'daily',tags:journalEl('journalTags').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,20),reminder:'',attachment:journalAttachmentData,sketch,moodStickers,theme:journalEl('journalPaper').dataset.theme||'cream',fontSize:Number(journalEl('journalFontSize').value)||16,updatedAt:Date.now(),remindedAt:old?.remindedAt||0};
     const index=journalEntries.findIndex(e=>e.id===entry.id);if(index>=0)journalEntries[index]=entry;else journalEntries.push(entry);
     persistJournal();renderJournal();journalEditor?.classList.add('hidden');currentJournalId=null;journalSketchDirty=false;
-  }
-  function checkJournalReminders(){
-    const now=Date.now();let changed=false;
-    journalEntries.forEach(e=>{const at=e.reminder?new Date(e.reminder).getTime():0;if(at&&at<=now&&!e.remindedAt){e.remindedAt=now;changed=true;const toast=document.createElement('div');toast.className='journal-reminder-toast';toast.textContent='Journal reminder: '+(e.title||'A page is waiting for you');document.body.appendChild(toast);setTimeout(()=>toast.remove(),7000)}});
-    if(changed)persistJournal();
   }
   journalEl('journalNew')?.addEventListener('click',()=>openJournalEditor());
   journalEl('journalEditorBack')?.addEventListener('click',()=>{saveJournalEntry()});
@@ -1185,7 +1260,23 @@
   });
   journalEl('journalDateFilter')?.addEventListener('change',renderJournal);
   journalEl('journalNotebook')?.addEventListener('change',renderJournal);
-  journalEl('journalTemplate')?.addEventListener('change',e=>{const value=e.target.value;if(!journalEl('journalContent').value.trim())journalEl('journalContent').value=journalTemplateText(value);journalEl('journalPaper').dataset.template=value});
+  journalEl('journalThemeButton')?.addEventListener('click',()=>journalEl('journalThemePicker')?.classList.toggle('hidden'));
+  journalEl('journalThemePicker')?.addEventListener('click',e=>{const button=e.target.closest('[data-journal-theme]');if(!button)return;journalSetTheme(button.dataset.journalTheme)});
+  journalEl('journalFontSize')?.addEventListener('change',e=>{journalEl('journalContent').style.fontSize=e.target.value+'px'});
+  journalEl('journalSketchToggle')?.addEventListener('click',()=>journalEl('journalSketchWrap')?.classList.toggle('hidden'));
+  journalEl('journalImageAttach')?.addEventListener('click',()=>journalEl('journalAttachment')?.click());
+  journalEl('journalStickerLayer')?.addEventListener('pointerdown',e=>{
+    const node=e.target.closest('.journal-mood-sticker');if(!node)return;
+    e.preventDefault();node.setPointerCapture(e.pointerId);
+    const move=ev=>{if(!node.hasPointerCapture(ev.pointerId))return;const paper=journalEl('journalPaper'),rect=paper.getBoundingClientRect();const x=Math.max(2,Math.min(94,(ev.clientX-rect.left)/rect.width*100));const y=Math.max(2,Math.min(94,(ev.clientY-rect.top+paper.scrollTop)/Math.max(paper.scrollHeight,rect.height)*100));node.style.left=x+'%';node.style.top=y+'%'};
+    const finish=ev=>{try{node.releasePointerCapture(ev.pointerId)}catch(_){}node.removeEventListener('pointermove',move);node.removeEventListener('pointerup',finish);node.removeEventListener('pointercancel',finish)};
+    node.addEventListener('pointermove',move);node.addEventListener('pointerup',finish);node.addEventListener('pointercancel',finish);
+  });
+  document.querySelectorAll('[data-mood-sticker]').forEach(btn=>btn.addEventListener('click',()=>{
+    const layer=journalEl('journalStickerLayer'),paper=journalEl('journalPaper'),count=layer.querySelectorAll('.journal-mood-sticker').length,node=document.createElement('button');
+    if(paper)layer.style.height=Math.max(paper.scrollHeight,paper.clientHeight)+'px';
+    node.type='button';node.className='journal-mood-sticker';node.textContent=btn.dataset.moodSticker;node.style.left=(12+(count%4)*20)+'%';node.style.top=(20+Math.floor(count/4)*13)+'%';node.dataset.stickerIndex=String(count);node.setAttribute('aria-label','Move mood sticker');layer.appendChild(node);
+  }));
   journalEl('journalFormatFab')?.addEventListener('click',()=>journalEl('journalFormatToolbar')?.classList.toggle('open'));
   journalEl('journalFormatToolbar')?.addEventListener('mousedown',e=>e.preventDefault());
   journalEl('journalFormatToolbar')?.querySelectorAll('[data-journal-format]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -1213,16 +1304,21 @@
   journalEl('journalSketch')?.addEventListener('pointermove',e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const c=e.currentTarget,r=c.getBoundingClientRect(),ctx=c.getContext('2d');ctx.lineTo((e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height);ctx.stroke()});
   journalEl('journalSketch')?.addEventListener('pointerup',e=>{try{e.currentTarget.releasePointerCapture(e.pointerId)}catch(_){}});
   journalEl('journalSketch')?.addEventListener('pointercancel',e=>{try{e.currentTarget.releasePointerCapture(e.pointerId)}catch(_){}});
-  journalEl('journalStickers')?.addEventListener('click',()=>{});
-  document.querySelectorAll('[data-journal-sticker]').forEach(btn=>btn.addEventListener('click',()=>{
-    const input=journalEl('journalContent'),sticker=btn.dataset.journalSticker,start=input.selectionStart,end=input.selectionEnd;
-    input.value=input.value.slice(0,start)+sticker+input.value.slice(end);input.focus();input.setSelectionRange(start+sticker.length,start+sticker.length);
-  }));
+
   journalEl('journalExport')?.addEventListener('click',()=>{
     const text=journalEntries.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(e=>'# '+(e.title||'Untitled')+'\\n'+(e.date||'')+' · '+(e.mood||'')+'\\n\\n'+(e.content||'')).join('\\n\\n---\\n\\n');
     const blob=new Blob([text],{type:'text/markdown'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='shytphone-journal.md';a.click();URL.revokeObjectURL(url);
   });
-  setInterval(checkJournalReminders,30000);
+
+
+  function syncKeyboardNav(){
+    const active=document.activeElement;
+    const typing=!!active?.matches?.('input:not([type="hidden"]):not([type="button"]):not([type="checkbox"]):not([type="radio"]),textarea,[contenteditable="true"]');
+    document.body.classList.toggle('keyboard-open',typing);
+  }
+  document.addEventListener('focusin',syncKeyboardNav);
+  document.addEventListener('focusout',()=>setTimeout(syncKeyboardNav,120));
+  window.visualViewport?.addEventListener('resize',syncKeyboardNav);
 
   // Calculator
   (function initCalc() {

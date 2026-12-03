@@ -100,7 +100,7 @@
   </section>
 
   <!-- APP VIEWS -->
-  <section class="app-view hidden" id="galleryView"><div class="gallery-header"><button class="back-btn" data-close>←</button><div class="gallery-title"><p class="eyebrow">YOUR STORAGE</p><h2>Gallery</h2></div><button class="gallery-sync" id="gallerySync" aria-label="Sync gallery"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></div><div class="gallery-status" id="galleryStatus">Your private Gallery · DM the bot /gallery to add photos</div><div class="gallery-grid" id="galleryGrid"></div><div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Open your Shytphone bot chat, send <b>/gallery</b>, then send photos or image files. Send <b>/done</b> when finished, then sync here.</p></div><div class="gallery-viewer hidden" id="galleryViewer"><button id="galleryViewerClose" aria-label="Close">×</button><img id="galleryViewerImage" alt="Gallery image"><p id="galleryViewerCaption"></p></div></section>
+  <section class="app-view hidden" id="galleryView"><div class="gallery-header"><button class="back-btn" data-close>←</button><div class="gallery-title"><p class="eyebrow">YOUR STORAGE</p><h2>Gallery</h2></div><button class="gallery-sync" id="gallerySync" aria-label="Sync gallery"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></div><div class="gallery-status" id="galleryStatus">Your private Gallery · DM the bot /gallery to add photos</div><div class="gallery-selection-bar hidden" id="gallerySelectionBar"><span id="gallerySelectionCount">0 selected</span><button type="button" id="gallerySelectionCancel">Cancel</button><button type="button" id="gallerySelectionDelete">Delete</button></div><div class="gallery-grid" id="galleryGrid"></div><div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Open your Shytphone bot chat, send <b>/gallery</b>, then send photos or image files. Send <b>/done</b> when finished, then sync here.</p></div><div class="gallery-viewer hidden" id="galleryViewer"><button id="galleryViewerClose" aria-label="Close">×</button><img id="galleryViewerImage" alt="Gallery image"><p id="galleryViewerCaption"></p></div></section>
   <section class="app-view hidden" id="aboutView">
     <div class="about-wrap">
       <button class="back-btn" data-close>←</button>
@@ -143,21 +143,39 @@
     </div>
     <div class="journal-editor hidden" id="journalEditor">
       <div class="journal-editor-top"><button type="button" id="journalEditorBack">←</button><span id="journalEditorLabel">NEW PAGE</span><button type="button" id="journalSave">Save</button></div>
-      <div class="journal-paper" id="journalPaper">
-        <input id="journalTitle" placeholder="Give this page a title…" maxlength="180">
-        <div class="journal-meta-row"><input type="date" id="journalEntryDate"><select id="journalMood"><option value="🙂">🙂 Good</option><option value="😌">😌 Calm</option><option value="😐">😐 Okay</option><option value="😔">😔 Low</option><option value="⚡">⚡ Energized</option><option value="🤔">🤔 Thoughtful</option></select></div>
-        <select id="journalEntryNotebook" class="journal-template"><option value="daily">Daily journal</option><option value="ideas">Ideas</option><option value="study">Study notes</option><option value="plans">Plans</option></select>
-        <select id="journalTemplate" class="journal-template"><option value="lined">Lined paper</option><option value="plain">Plain paper</option><option value="dotted">Dotted paper</option><option value="checklist">Checklist</option><option value="gratitude">Gratitude page</option><option value="study">Study notes</option></select>
-        <textarea id="journalContent" placeholder="Write freely…"></textarea>
-        <div class="journal-stickers"><span>Quick stickers</span><button type="button" data-journal-sticker="★">★</button><button type="button" data-journal-sticker="♡">♡</button><button type="button" data-journal-sticker="✦">✦</button><button type="button" data-journal-sticker="☀">☀</button><button type="button" data-journal-sticker="🌱">🌱</button></div>
+      <div class="journal-paper theme-cream" id="journalPaper">
+        <div class="journal-paper-date" id="journalAutoDate"></div>
+        <input id="journalTitle" type="hidden" maxlength="180">
+        <input id="journalEntryDate" type="hidden">
+        <input id="journalMood" type="hidden" value="🙂">
+        <input id="journalEntryNotebook" type="hidden" value="daily">
+        <button type="button" class="journal-theme-button" id="journalThemeButton" aria-label="Choose page theme" title="Page theme">◐</button>
+        <div class="journal-theme-picker hidden" id="journalThemePicker">
+          <button type="button" data-journal-theme="cream"><i class="theme-swatch cream"></i><span>Warm paper</span></button>
+          <button type="button" data-journal-theme="rose"><i class="theme-swatch rose"></i><span>Rose</span></button>
+          <button type="button" data-journal-theme="lavender"><i class="theme-swatch lavender"></i><span>Lavender</span></button>
+          <button type="button" data-journal-theme="sage"><i class="theme-swatch sage"></i><span>Sage</span></button>
+          <button type="button" data-journal-theme="ocean"><i class="theme-swatch ocean"></i><span>Ocean</span></button>
+          <button type="button" data-journal-theme="midnight"><i class="theme-swatch midnight"></i><span>Midnight</span></button>
+          <button type="button" data-journal-theme="graphite"><i class="theme-swatch graphite"></i><span>Graphite</span></button>
+        </div>
+        <textarea id="journalContent" placeholder="Start writing…"></textarea>
+        <div class="journal-sketch-wrap hidden" id="journalSketchWrap"><div class="journal-sketch-actions"><span>Sketch pad</span><button type="button" id="journalClearSketch">Clear</button></div><canvas id="journalSketch" width="900" height="320"></canvas></div>
+        <div class="journal-sticker-layer" id="journalStickerLayer" aria-label="Movable mood stickers"></div>
         <input id="journalTags" placeholder="Tags · comma separated">
-        <label class="journal-reminder-label">Reminder <input type="datetime-local" id="journalReminder"></label>
-        <label class="journal-attach">Attach a PDF or image <input type="file" id="journalAttachment" accept="application/pdf,image/*"></label>
+        <input type="file" id="journalAttachment" accept="image/*" hidden>
         <div class="journal-attachment-name" id="journalAttachmentName"></div>
-        <div class="journal-sketch-head"><strong>Sketch / handwritten idea</strong><button type="button" id="journalClearSketch">Clear</button></div>
-        <canvas id="journalSketch" width="900" height="320"></canvas>
       </div>
-      <div class="journal-editor-actions"><button type="button" id="journalDelete">Delete page</button><button type="button" id="journalSaveBottom">Save page</button></div><div class="journal-format-wrap"><div class="journal-format-toolbar" id="journalFormatToolbar"><button type="button" data-journal-format="bold"><b>B</b></button><button type="button" data-journal-format="italic"><i>I</i></button><button type="button" data-journal-format="underline"><u>U</u></button><button type="button" data-journal-format="heading">H</button><button type="button" data-journal-format="bullet">• List</button><button type="button" data-journal-format="check">☐ Task</button><button type="button" data-journal-format="date">Date</button></div><button type="button" class="journal-format-fab" id="journalFormatFab" aria-label="Formatting tools">Aa</button></div>
+      <div class="journal-editor-actions"><button type="button" id="journalDelete">Delete page</button><button type="button" id="journalSaveBottom">Save page</button></div>
+      <div class="journal-format-wrap">
+        <div class="journal-format-toolbar" id="journalFormatToolbar">
+          <div class="journal-tool-group"><button type="button" data-journal-format="bold"><b>B</b></button><button type="button" data-journal-format="italic"><i>I</i></button><button type="button" data-journal-format="underline"><u>U</u></button><button type="button" data-journal-format="bullet">• List</button><button type="button" data-journal-format="check">☐ Task</button><button type="button" data-journal-format="date">Date</button></div>
+          <label class="journal-size-control">Text size <select id="journalFontSize"><option value="14">Small</option><option value="16">Regular</option><option value="18">Medium</option><option value="21">Large</option><option value="25">Extra large</option><option value="30">Huge</option></select></label>
+          <div class="journal-tool-group journal-mood-tools"><span>Mood stickers</span><button type="button" data-mood-sticker="🙂">🙂</button><button type="button" data-mood-sticker="😌">😌</button><button type="button" data-mood-sticker="😔">😔</button><button type="button" data-mood-sticker="⚡">⚡</button><button type="button" data-mood-sticker="🤔">🤔</button><button type="button" data-mood-sticker="🥰">🥰</button></div>
+          <div class="journal-tool-group"><button type="button" id="journalSketchToggle">✎ Sketch</button><button type="button" id="journalImageAttach">▧ Image</button></div>
+        </div>
+        <button type="button" class="journal-format-fab" id="journalFormatFab" aria-label="Writing toolkit">Aa</button>
+      </div>
     </div>
   </section>
 

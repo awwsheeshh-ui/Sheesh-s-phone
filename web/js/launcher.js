@@ -237,7 +237,7 @@
     const roundSize={small:144,medium:194,large:236};
     const clockDiameter=roundSize[size]||roundSize.medium;
     const height=(isRoundClock||isRoundCountdown)?clockDiameter:p.height;
-    el.style.gridColumn='span '+((isRoundClock||isRoundCountdown)?(size==='small'?2:4):p.cols);
+    el.style.gridColumn='span '+((isRoundClock||isRoundCountdown)?2:p.cols);
     el.style.height=height+'px';el.style.minHeight=height+'px';el.style.maxHeight=height+'px';
     el.style.minWidth='0';el.style.width=(isRoundClock||isRoundCountdown)?height+'px':'100%';
     el.style.maxWidth=(isRoundClock||isRoundCountdown)?height+'px':'100%';
