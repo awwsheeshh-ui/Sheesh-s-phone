@@ -46,8 +46,7 @@
     w.dataset.font=clockCfg.font||'sans';
     w.style.color=clockCfg.color||'#eef0f6';
     const gear='<button type="button" class="widget-settings-trigger" data-config-widget="clock" aria-label="Customize clock widget">'+gearSvg+'</button>';
-    const existing=w.querySelector('.hcw-time');
-    if(!existing || w.dataset.renderedType!==type){
+    if(w.dataset.renderedType!==type || !w.querySelector('.widget-settings-trigger')){
       let face='';
       if(type==='analog')face='<div class="hcw-analog-face" aria-label="Analog clock"><span class="hcw-tick t12"></span><span class="hcw-tick t3"></span><span class="hcw-tick t6"></span><span class="hcw-tick t9"></span><span class="hcw-hand h-hour"></span><span class="hcw-hand h-minute"></span><span class="hcw-hand h-second"></span><span class="hcw-pin"></span></div>';
       else if(type==='flip')face='<div class="hcw-flip"><span class="flip-hour">--</span><i>:</i><span class="flip-minute">--</span></div>';
