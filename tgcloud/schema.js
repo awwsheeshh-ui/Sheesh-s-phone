@@ -41,3 +41,156 @@ export const userJournal = table('user_journal', {
   entries: json('entries').notNull(),
   updatedAt: integer('updated_at').notNull().default(sql`(unixepoch())`),
 });
+
+// Standalone Goals sync state. Legacy tables above are intentionally retained.
+export const userGoals = table('user_goals', {
+  userId: integer('user_id').primaryKey(),
+  goals: json('goals').notNull(),
+  tasks: json('tasks').notNull(),
+  revision: integer('revision').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const userTodos = table('user_todos', {
+  userId: integer('user_id').primaryKey(),
+  data: json('data').notNull(),
+  revision: integer('revision').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+// A PIN is an interface lock, not encryption of the notes themselves.
+export const userNoteSettings = table('user_note_settings', {
+  userId: integer('user_id').primaryKey(),
+  salt: text('salt').notNull(),
+  pinHash: text('pin_hash').notNull(),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const userPreferences = table('user_preferences', {
+  userId: integer('user_id').primaryKey(),
+  data: json('data').notNull(),
+  revision: integer('revision').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+// Derived, per-record projections of the authoritative legacy/snapshot rows.
+// Versions make multi-call backfills safe: incomplete generations are ignored.
+export const normalizedSnapshots = table('normalized_snapshots', {
+  userId: integer('user_id').notNull(),
+  feature: text('feature').notNull(),
+  version: integer('version').notNull(),
+  counts: json('counts').notNull(),
+  completedAt: integer('completed_at').notNull(),
+}, t => ({ uniqueSnapshot: uniqueIndex('uidx_normalized_snapshot').on(t.userId, t.feature, t.version) }));
+
+export const noteItems = table('note_items', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_note_items_snapshot').on(t.userId, t.version, t.position) }));
+
+export const journalEntries = table('journal_entries', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_journal_entries_snapshot').on(t.userId, t.version, t.position) }));
+
+export const todoItems = table('todo_items', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_todo_items_snapshot').on(t.userId, t.version, t.position) }));
+
+export const todoLists = table('todo_lists', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_todo_lists_snapshot').on(t.userId, t.version, t.position) }));
+
+export const goalItems = table('goal_items', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_goal_items_snapshot').on(t.userId, t.version, t.position) }));
+
+export const goalTasks = table('goal_tasks', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_goal_tasks_snapshot').on(t.userId, t.version, t.position) }));
+
+export const shytLyfGoals = table('shyt_lyf_goals', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_shyt_lyf_goals_snapshot').on(t.userId, t.version, t.position) }));
+
+export const shytLyfHabits = table('shyt_lyf_habits', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_shyt_lyf_habits_snapshot').on(t.userId, t.version, t.position) }));
+
+export const shytLyfPlan = table('shyt_lyf_plan', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_shyt_lyf_plan_snapshot').on(t.userId, t.version, t.position) }));
+
+export const shytLyfCheckins = table('shyt_lyf_checkins', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_shyt_lyf_checkins_snapshot').on(t.userId, t.version, t.position) }));
+
+export const shytLyfJournal = table('shyt_lyf_journal', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_shyt_lyf_journal_snapshot').on(t.userId, t.version, t.position) }));
+
+export const shytLyfEvents = table('shyt_lyf_events', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_shyt_lyf_events_snapshot').on(t.userId, t.version, t.position) }));
+
+export const userBookmarks = table('user_bookmarks', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_user_bookmarks_snapshot').on(t.userId, t.version, t.position) }));
+
+export const userWidgets = table('user_widgets', {
+  userId: integer('user_id').notNull(),
+  version: integer('version').notNull(),
+  position: integer('position').notNull(),
+  itemId: text('item_id').notNull(),
+  data: json('data').notNull(),
+}, t => ({ uniqueItem: uniqueIndex('uidx_user_widgets_snapshot').on(t.userId, t.version, t.position) }));

@@ -1,6 +1,9 @@
 import { db, EndpointError } from 'sdk';
 import { eq } from 'sdk/db';
 import { userNotes } from '../schema.js';
+import { saveLegacy } from '../lib/legacy-sync.js';
+import { tryProjectSnapshot } from '../lib/projections.js';
+import { sanitizeRichHtml } from '../lib/sanitize.js';
 
 export default async function (input, ctx) {
   const user = ctx?.initData?.user;
@@ -12,7 +15,9 @@ export default async function (input, ctx) {
   if (action === 'load') {
     const row = await db.select().from(userNotes)
       .where(eq(userNotes.userId, user.id)).get();
-    return { notes: Array.isArray(row?.notes) ? row.notes : [] };
+    const notes = Array.isArray(row?.notes) ? row.notes.map(note => note && typeof note.content === 'string' ? { ...note, content: sanitizeRichHtml(note.content) } : note) : [];
+    if (row) await tryProjectSnapshot('notes', user.id, row.updatedAt, notes);
+    return { notes, updatedAt: row?.updatedAt || 0 };
   }
 
   if (action === 'save') {
@@ -31,15 +36,11 @@ export default async function (input, ctx) {
         throw new EndpointError('One of your notes is too large or invalid.');
       }
     }
-    await db.insert(userNotes).values({
-      userId: user.id,
-      notes,
-      updatedAt: Date.now(),
-    }).onConflictDoUpdate({
-      target: userNotes.userId,
-      set: { notes, updatedAt: Date.now() },
-    }).run();
-    return { ok: true, count: notes.length };
+    if (input.expectedUpdatedAt !== undefined && (!Number.isSafeInteger(input.expectedUpdatedAt) || input.expectedUpdatedAt < 0)) throw new EndpointError('Invalid sync version.');
+    const sanitized = notes.map(note => ({ ...note, content: sanitizeRichHtml(note.content) }));
+    const result = await saveLegacy(userNotes, 'notes', user.id, sanitized, input.expectedUpdatedAt);
+    if (result.ok) await tryProjectSnapshot('notes', user.id, result.updatedAt, sanitized);
+    return { ...result, count: notes.length };
   }
 
   throw new EndpointError('Unknown notes action.');

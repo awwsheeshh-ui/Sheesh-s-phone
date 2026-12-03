@@ -2,16 +2,17 @@ import { db } from 'sdk';
 import { and, eq } from 'sdk/db';
 import { galleryItems } from '../schema.js';
 
-const STORAGE_CHANNEL_ID = -1006010068271;
+import { STORAGE_CHANNEL_ID, GALLERY_MAX_FILE_BYTES } from '../lib/config.js';
+import { stripOwnerMarkers, isAllowedImageSize } from '../lib/gallery.js';
 
 export default async function (message) {
   if (Number(message?.chat?.id) !== STORAGE_CHANNEL_ID) return;
 
   const rawCaption = String(message.caption || '');
-  const ownerMatch = rawCaption.match(/\[shytphone_user:(\d+)\]/);
-  const parsedOwner = ownerMatch ? Number(ownerMatch[1]) : null;
-  const userId = Number.isSafeInteger(parsedOwner) && parsedOwner > 0 ? parsedOwner : null;
-  const caption = rawCaption.replace(/\n?\[shytphone_user:\d+\]/g, '').trim().slice(0, 1000);
+  // Captions on channel posts are not proof of ownership. The private-message
+  // handler assigns ownership only after the bot copies a verified user's media.
+  const userId = null;
+  const caption = stripOwnerMarkers(rawCaption).slice(0, 1000);
   const createdAt = Number(message.date) || Math.floor(Date.now() / 1000);
   const messageId = Number(message.message_id);
   const records = [];
@@ -20,7 +21,7 @@ export default async function (message) {
   // variant per post instead of saving each size as a separate gallery item.
   const photoSizes = Array.isArray(message.photo) ? message.photo : [];
   const photo = photoSizes[photoSizes.length - 1];
-  if (photo?.file_id && photo?.file_unique_id) {
+  if (photo?.file_id && photo?.file_unique_id && isAllowedImageSize(photo.file_size, GALLERY_MAX_FILE_BYTES)) {
     records.push({
       channelId: STORAGE_CHANNEL_ID,
       messageId,
@@ -39,7 +40,7 @@ export default async function (message) {
     doc?.file_id &&
     doc?.file_unique_id &&
     String(doc.mime_type || '').startsWith('image/') &&
-    (!doc.file_size || Number(doc.file_size) <= 8 * 1024 * 1024)
+    isAllowedImageSize(doc.file_size, GALLERY_MAX_FILE_BYTES)
   ) {
     records.push({
       channelId: STORAGE_CHANNEL_ID,

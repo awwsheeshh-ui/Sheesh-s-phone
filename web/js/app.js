@@ -9,8 +9,8 @@
   }
   const scopedStorage={
     getItem:key=>localStorage.getItem(accountScope+key),
-    setItem:(key,value)=>localStorage.setItem(accountScope+key,String(value)),
-    removeItem:key=>localStorage.removeItem(accountScope+key)
+    setItem:(key,value)=>{localStorage.setItem(accountScope+key,String(value));window.ShytphonePreferences?.changed(key)},
+    removeItem:key=>{localStorage.removeItem(accountScope+key);window.ShytphonePreferences?.changed(key)}
   };
   try { tg?.ready(); tg?.expand(); } catch (_) {}
 
@@ -35,8 +35,47 @@
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
   function escapeHtml(s) {
-    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
+
+  function downloadSyncBackup(name,key){
+    const data=scopedStorage.getItem(key);if(data===null)return;
+    const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download='shytphone-'+name+'-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  function showSyncBackup(button,key){document.getElementById(button)?.classList.toggle('hidden',scopedStorage.getItem(key)===null)}
+
+  // Parse in an inert template and rebuild only the elements and attributes the
+  // editor supports before placing saved, untrusted rich text into the document.
+  function sanitizeNoteHtml(html) {
+    const template=document.createElement('template');template.innerHTML=String(html||'');
+    const allowed=new Set(['DIV','P','BR','B','STRONG','I','EM','U','S','STRIKE','SPAN','A','UL','OL','LI','BLOCKQUOTE','IMG']);
+    function clean(parent){
+      for(const node of [...parent.childNodes]){
+        if(node.nodeType===3)continue;
+        if(node.nodeType!==1){node.remove();continue}
+        if(!allowed.has(node.tagName)){node.remove();continue}
+        const href=node.getAttribute('href')||'',src=node.getAttribute('src')||'',classes=node.getAttribute('class')||'',style=node.getAttribute('style')||'';
+        for(const attr of [...node.attributes])node.removeAttribute(attr.name);
+        if(node.tagName==='A' && /^https?:\/\//i.test(href)){node.setAttribute('href',href);node.setAttribute('rel','noopener noreferrer');node.setAttribute('target','_blank')}
+        if(node.tagName==='IMG'){
+          if(/^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(src))node.setAttribute('src',src);else{node.remove();continue}
+          node.setAttribute('alt','');
+        }
+        const safeClasses=classes.split(/\s+/).filter(x=>['note-img-wrap','note-img-resize','float-right','block'].includes(x));
+        if(safeClasses.length)node.className=safeClasses.join(' ');
+        if(safeClasses.includes('note-img-wrap'))node.setAttribute('contenteditable','false');
+        for(const decl of style.split(';')){
+          const [prop,...rest]=decl.split(':');const value=rest.join(':').trim();
+          if(prop?.trim().toLowerCase()==='width' && /^(?:[2-9]?[0-9]|100)%$/.test(value))node.style.width=value;
+          if(prop?.trim().toLowerCase()==='color' && /^(?:#[0-9a-f]{3,8}|rgb\([\d\s,.%]+\))$/i.test(value))node.style.color=value;
+        }
+        clean(node);
+      }
+    }
+    clean(template.content);return template.innerHTML;
+  }
+  function safeNoteLink(href){try{const u=new URL(href);return ['http:','https:'].includes(u.protocol)?u.href:''}catch(_){return ''}}
 
   function tickClock() {
     const el = document.getElementById('clock');
@@ -49,7 +88,7 @@
   tickClock(); setInterval(tickClock, 30000);
 
   // Gallery (unchanged core)
-  let galleryItems = [], galleryLoaded = false, galleryBusy = false, gallerySelection = new Set(), galleryLongPressTimer = null, galleryLongPressed = false;
+  let galleryItems = [], galleryLoaded = false, galleryBusy = false, galleryNextOffset = null, gallerySelection = new Set(), galleryLongPressTimer = null, galleryLongPressed = false;
   function galleryStatus(message, kind='info') {
     const el=document.getElementById('galleryStatus');
     if(el){el.textContent=message;el.dataset.kind=kind;el.classList.toggle('hidden',!message)}
@@ -129,7 +168,7 @@
   }
   document.getElementById('gallerySelectionCancel')?.addEventListener('click',()=>{gallerySelection.clear();renderGallery()});
   document.getElementById('gallerySelectionDelete')?.addEventListener('click',deleteSelectedGallery);
-  function loadGallery() {
+  function loadGallery(append = false) {
     if(galleryBusy)return;
     if(!tg?.Serverless?.call){galleryStatus('Open Shytphone inside Telegram to connect storage.','warning');return}
     galleryBusy=true;
@@ -146,7 +185,7 @@
     try {
       // TGCloud Serverless uses an error-first callback: (error, result).
       // The previous working Gallery implementation used this signature.
-      tg.Serverless.call('gallery',{},(error,response)=>{
+      tg.Serverless.call('gallery',{offset:append ? galleryNextOffset : 0},(error,response)=>{
         if(settled)return;
         settled=true;clearTimeout(timeoutId);finish();
         // The original working code used (err, result). Also accept a one-argument
@@ -172,7 +211,10 @@
           const keys=result&&typeof result==='object'?Object.keys(result).join(', '):typeof result;
           galleryStatus('Gallery response format unexpected ('+keys+'). Tap Sync to retry.','error');return
         }
-        galleryItems=result.items.filter(item=>item&&typeof item.dataUrl==='string'&&item.dataUrl.startsWith('data:image/'));
+        const incoming=result.items.filter(item=>item&&typeof item.dataUrl==='string'&&item.dataUrl.startsWith('data:image/'));
+        galleryItems=append ? [...galleryItems,...incoming.filter(item=>!galleryItems.some(existing=>existing.id===item.id))] : incoming;
+        galleryNextOffset=Number.isSafeInteger(result.nextOffset)?result.nextOffset:null;
+        document.getElementById('galleryMore')?.classList.toggle('hidden',galleryNextOffset===null);
         galleryLoaded=true;renderGallery();
         const notes=[];
         if(result.isAdmin===false)notes.push('Bot is not an admin in the storage channel');
@@ -188,6 +230,7 @@
     }
   }
   document.getElementById('gallerySync')?.addEventListener('click',()=>loadGallery());
+  document.getElementById('galleryMore')?.addEventListener('click',()=>{if(galleryNextOffset!==null)loadGallery(true)});
   document.getElementById('galleryViewer')?.addEventListener('contextmenu',e=>e.preventDefault());
   document.getElementById('galleryViewerClose')?.addEventListener('click',()=>document.getElementById('galleryViewer')?.classList.add('hidden'));
   document.getElementById('galleryViewer')?.addEventListener('click',e=>{if(e.target.id==='galleryViewer')e.currentTarget.classList.add('hidden')});
@@ -200,10 +243,10 @@
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
     if (name === 'journal') { journalView?.classList.remove('hidden'); if(!journalLoaded)loadJournal(); else renderJournal(); }
-    if (name === 'widgets') widgetsView?.classList.remove('hidden');
+    if (name === 'widgets') { widgetsView?.classList.remove('hidden'); window.ShytphoneWidgets?.open(); }
     if (name === 'calculator') calculatorView?.classList.remove('hidden');
     if (name === 'clock') { clockView?.classList.remove('hidden'); try{startClockApp()}catch(_){} }
-    if (name === 'todo') { todoView?.classList.remove('hidden'); todoTab = 'today'; try { renderTodos(); } catch(_){} }
+    if (name === 'todo') { todoView?.classList.remove('hidden'); todoTab = 'today'; try { renderTodos(); loadTodosCloud(); } catch(_){} }
     if (name === 'shytlyf') { shytLyfView?.classList.remove('hidden'); if(!lyfLoaded)loadShytLyfFromCloud(); else renderShytLyf(); }
     if (name === 'goals') { goalsView?.classList.remove('hidden'); window.ShytphoneGoals?.open(); }
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
@@ -219,12 +262,17 @@
   document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => openApp(btn.dataset.open)));
   document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', closeApp));
   document.getElementById('navHome')?.addEventListener('click', closeApp);
-  document.getElementById('navBack')?.addEventListener('click', () => {
+  function navigateBack() {
+    if (listSheet && !listSheet.classList.contains('hidden')) { listSheet.classList.add('hidden'); return; }
+    if (shytLyfView && !shytLyfView.classList.contains('hidden') && document.querySelector('#lyfPanel [data-goal-cancel]')) { document.querySelector('#lyfPanel [data-goal-cancel]').click(); return; }
+    if (shytLyfView && !shytLyfView.classList.contains('hidden') && lyfTab !== 'today') { lyfTab='today'; renderShytLyf(); return; }
     if (!taskEditor?.classList.contains('hidden')) { try{saveCurrentTask()}catch(_){} closeTaskEditor(); return; }
     if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden'); return; }
     if (journalEditor && !journalEditor.classList.contains('hidden')) { saveJournalEntry(); journalEditor.classList.add('hidden'); return; }
+    if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return;
     closeApp();
-  });
+  }
+  document.getElementById('navBack')?.addEventListener('click', navigateBack);
   const recentAppsList = recentApps?.querySelector('.recent-apps-list');
   const recentStorageKey = 'shytphone-recent-apps-v1';
   let recentOrder = [];
@@ -280,11 +328,7 @@
     renderRecentApps();
   });
   try {
-    tg?.BackButton?.onClick(() => {
-      if (!taskEditor?.classList.contains('hidden')) { try{saveCurrentTask()}catch(_){} closeTaskEditor(); return; }
-      if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden'); return; }
-      closeApp();
-    });
+    tg?.BackButton?.onClick(navigateBack);
   } catch (_) {}
 
   let pageIdx = window.__launcherPageIndex || 0, startX = 0;
@@ -303,6 +347,8 @@
   // ==================== NOTES ====================
   let notes = [];
   let notesLoaded = false, notesSaveTimer = null, notesSaveBusy = false, notesSaveAgain = false, notesLegacyImport = false;
+  let notesVersion=0,notesCloudReady=false,notesGeneration=0;
+  const notesBackupKey='shytphone-notes-unsynced-v1';
   let notesSecretMode=false, notesQuery='';
   function callNotesEndpoint(input, callback) {
     if (!tg?.Serverless?.call) { callback(new Error('Open Shytphone inside Telegram to sync Notes.')); return; }
@@ -325,6 +371,14 @@
         console.warn('Notes load failed', error);
         return;
       }
+      let backup=null;try{const raw=scopedStorage.getItem(notesBackupKey);if(raw!==null)backup=JSON.parse(raw)}catch(_){}
+      if(Array.isArray(backup)){
+        notes=backup;notesLoaded=true;notesCloudReady=false;
+        if(status)status.textContent='Unsynced device copy. Keep this device data; cloud notes have not been overwritten.';
+        document.getElementById('notesSyncResolve')?.classList.remove('hidden');
+        renderNotes();return;
+      }
+      notesVersion=Number.isSafeInteger(result?.updatedAt)?result.updatedAt:0;notesCloudReady=true;
       notes = Array.isArray(result?.notes) ? result.notes : [];
       if (!notes.length) {
         let legacy = [];
@@ -341,18 +395,21 @@
     });
   }
   function flushNotesToCloud() {
-    if (!notesLoaded) return;
+    if (!notesLoaded || !notesCloudReady) return;
     if (notesSaveTimer) { clearTimeout(notesSaveTimer); notesSaveTimer = null; }
     if (notesSaveBusy) { notesSaveAgain = true; return; }
     notesSaveBusy = true;
-    const snapshot = notes.map(n => ({ ...n }));
-    callNotesEndpoint({ action: 'save', notes: snapshot }, (error) => {
+    const snapshot = notes.map(n => ({ ...n })),generation=notesGeneration;
+    callNotesEndpoint({ action: 'save', notes: snapshot, expectedUpdatedAt: notesVersion }, (error,result) => {
       notesSaveBusy = false;
-      if (error) {
+      if (error || !result?.ok) {
+        if(result?.conflict){notesCloudReady=false;document.getElementById('notesSyncResolve')?.classList.remove('hidden')}
         const status = document.getElementById('notesStatus');
-        if (status) status.textContent = 'Notes could not sync. Keep Shytphone open and try again.';
+        if (status) status.textContent = result?.conflict?'Notes changed on another device. Your unsynced copy is saved here.':'Notes could not sync. Your unsynced copy is saved here.';
         console.warn('Notes save failed', error);
       } else {
+        notesVersion=result.updatedAt;
+        if(generation===notesGeneration)scopedStorage.removeItem(notesBackupKey);
         if (notesLegacyImport) { try { scopedStorage.removeItem('shytphone-notes-v1'); } catch (_) {} notesLegacyImport = false; }
         const status = document.getElementById('notesStatus');
         if (status) status.textContent = '';
@@ -360,23 +417,43 @@
       if (notesSaveAgain) { notesSaveAgain = false; flushNotesToCloud(); }
     });
   }
+  const notesConflictBackup='shytphone-notes-conflict-backup-v1';
+  showSyncBackup('notesSyncBackup',notesConflictBackup);
+  document.getElementById('notesSyncBackup')?.addEventListener('click',()=>downloadSyncBackup('notes',notesConflictBackup));
+  document.getElementById('notesSyncResolve')?.addEventListener('click',()=>{
+    if(notesSaveBusy)return;
+    const useDevice=confirm('Use Notes from this device? The cloud copy will be backed up on this device before it is replaced.');
+    if(!useDevice&&!confirm('Use cloud Notes instead? This device copy will be backed up before it is replaced. Cancel keeps both unchanged.'))return;
+    const generation=notesGeneration;
+    callNotesEndpoint({action:'load'},(error,result)=>{
+      if(error||!Array.isArray(result?.notes)||!Number.isSafeInteger(result?.updatedAt)){alert('Could not load the cloud copy. Nothing was changed.');return}
+      if(generation!==notesGeneration||!noteEditor?.classList.contains('hidden')){alert('A note changed while resolving. Close the editor and try again.');return}
+      try{scopedStorage.setItem(notesConflictBackup,JSON.stringify(useDevice?result.notes:notes))}catch(_){alert('Could not save a backup on this device. Nothing was changed.');return}
+      showSyncBackup('notesSyncBackup',notesConflictBackup);notesVersion=result.updatedAt;notesCloudReady=true;
+      document.getElementById('notesSyncResolve')?.classList.add('hidden');
+      if(useDevice)flushNotesToCloud();else{notes=result.notes;scopedStorage.removeItem(notesBackupKey);renderNotes()}
+    });
+  });
   function saveNotes() {
     if (!notesLoaded) return;
+    notesGeneration++;scopedStorage.setItem(notesBackupKey,JSON.stringify(notes));
     if (notesSaveTimer) clearTimeout(notesSaveTimer);
     notesSaveTimer = setTimeout(flushNotesToCloud, 450);
   }
   const notesViewModeKey='shytphone-notes-view-mode-v1';
   let notesViewMode=scopedStorage.getItem(notesViewModeKey)||'grid';
+  let notesArchiveMode=false;
+  document.getElementById('notesArchiveToggle')?.addEventListener('click',e=>{notesArchiveMode=!notesArchiveMode;e.currentTarget.textContent=notesArchiveMode?'Notes':'Archive';renderNotes()});
   function renderNotes() {
     const grid = document.getElementById('notesGrid');
     const empty = document.getElementById('notesEmpty');
     if (!grid) return;
     const query=notesQuery.trim().toLowerCase();
-    const sorted = [...notes].filter(n=>!n.archived&&!!n.secret===notesSecretMode).filter(n=>!query||((n.title||'')+' '+(n.content||'').replace(/<[^>]+>/g,' ')).toLowerCase().includes(query)).sort((a,b) => (b.pinned?1:0)-(a.pinned?1:0) || (b.updated||0)-(a.updated||0));
+    const sorted = [...notes].filter(n=>!!n.archived===notesArchiveMode&&!!n.secret===notesSecretMode).filter(n=>!query||((n.title||'')+' '+(n.content||'').replace(/<[^>]+>/g,' ')).toLowerCase().includes(query)).sort((a,b) => (b.pinned?1:0)-(a.pinned?1:0) || (b.updated||0)-(a.updated||0));
     empty.style.display = sorted.length ? 'none' : '';
     grid.classList.toggle('list-view',notesViewMode==='list');
     const title=document.getElementById('notesTitleText');if(title)title.textContent=notesSecretMode?'Secret Notes':'Notes';
-    grid.innerHTML = sorted.map(n => `<div class="note-card ${n.pinned ? 'pinned' : ''}" data-id="${n.id}"><div class="note-card-title">${escapeHtml(n.title || 'Untitled')}</div><div class="note-card-body">${escapeHtml((n.content || '').replace(/<[^>]+>/g, ' ').slice(0, 120))}</div></div>`).join('');
+    grid.innerHTML = sorted.map(n => `<div class="note-card ${n.pinned ? 'pinned' : ''}" data-id="${escapeHtml(n.id)}"><div class="note-card-title">${escapeHtml(n.title || 'Untitled')}</div><div class="note-card-body">${escapeHtml((n.content || '').replace(/<[^>]+>/g, ' ').slice(0, 120))}</div></div>`).join('');
     grid.querySelectorAll('.note-card').forEach(card => card.addEventListener('click', () => openNoteEditor(card.dataset.id)));
   }
   let currentNoteId = null;
@@ -395,8 +472,8 @@
     let n = notes.find(x => x.id === id);
     if (!n) { n = { id: uid(), title: '', content: '', pinned: false, archived: false, secret:notesSecretMode, created: Date.now(), updated: Date.now() }; notes.unshift(n); saveNotes(); }
     currentNoteId = n.id;
-    if (editorTitle) editorTitle.innerHTML = n.title || '';
-    if (editorContent) editorContent.innerHTML = n.content || '';
+    if (editorTitle) editorTitle.textContent = n.title || '';
+    if (editorContent) editorContent.innerHTML = sanitizeNoteHtml(n.content);
     document.getElementById('editorPin')?.classList.toggle('active-pin', !!n.pinned);
     noteEditor.classList.remove('hidden');
     bindNoteImages(editorContent);
@@ -410,10 +487,10 @@
     n.title = (editorTitle?.innerText || '').trim();
     const savedContent = editorContent?.cloneNode(true);
     savedContent?.querySelectorAll('.note-img-wrap').forEach(wrap => { wrap.removeAttribute('data-bound'); wrap.classList.remove('selected'); });
-    n.content = savedContent?.innerHTML || '';
+    n.content = sanitizeNoteHtml(savedContent?.innerHTML || '');
     n.updated = Date.now();
     const plain = (editorContent?.innerText || '').trim();
-    if (!n.title && !plain) notes = notes.filter(x => x.id !== currentNoteId);
+    if (!n.title && !plain && !savedContent?.querySelector('img')) notes = notes.filter(x => x.id !== currentNoteId);
     saveNotes(); renderNotes();
   }
   document.getElementById('notesFab')?.addEventListener('click', () => openNoteEditor(null));
@@ -432,23 +509,51 @@
   });
   const notesTitleLongPress=document.getElementById('notesTitleLongPress');
   let secretTitleTimer=null,secretTitleTriggered=false;
-  function toggleSecretNotes(){
-    const accountId=tg?.initDataUnsafe?.user?.id||'local';
-    const key='shytphone-secret-notes-passcode-v2-'+accountId;
-    let saved=scopedStorage.getItem(key);
-    if(!saved){
-      const first=prompt('Create a 4-digit passcode for Secret Notes');
-      if(!first)return;
-      if(!/^\d{4}$/.test(first)){alert('Use exactly 4 digits.');return}
-      const again=prompt('Confirm your 4-digit passcode');
-      if(first!==again){alert('Passcodes did not match.');return}
-      saved=first;scopedStorage.setItem(key,saved);
-    }
-    const entered=prompt('Enter Secret Notes passcode');
-    if(entered!==saved){if(entered!==null)alert('Incorrect passcode.');return}
-    notesSecretMode=!notesSecretMode;
-    notesQuery='';if(notesSearchInput)notesSearchInput.value='';
-    renderNotes();
+  function noteSettingsCall(input){
+    return new Promise((resolve,reject)=>{
+      if(!tg?.Serverless?.call){reject(new Error('Open Shytphone in Telegram to unlock Secret Notes.'));return}
+      try{tg.Serverless.call('note_settings',input,(error,response)=>{
+        if(response===undefined){if(error instanceof Error||error?.message||error?.error){reject(error);return}response=error;error=null}
+        if(error){reject(error);return}const result=response?.result??response;
+        if(result?.error)reject(new Error(result.error));else resolve(result);
+      })}catch(error){reject(error)}
+    });
+  }
+  async function derivePin(pin,salt){
+    const bytes=Uint8Array.from(salt.match(/../g).map(x=>parseInt(x,16)));
+    const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
+    const hash=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:bytes,iterations:210000},key,256);
+    return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  }
+  let secretUnlockBusy=false;
+  async function toggleSecretNotes(){
+    if(secretUnlockBusy)return;
+    if(notesSecretMode){closeSecretNotes();return}
+    secretUnlockBusy=true;
+    try{
+      if(!window.crypto?.subtle)throw new Error('Secure PIN verification is not available in this browser.');
+      const accountId=tg?.initDataUnsafe?.user?.id||'local';
+      const legacyKey='shytphone-secret-notes-passcode-v2-'+accountId;
+      let settings=(await noteSettingsCall({action:'load'}))?.settings;
+      if(!settings){
+        const legacy=scopedStorage.getItem(legacyKey);
+        const first=prompt(legacy?'Enter your existing device PIN to sync it to your account':'Create a 4-digit passcode for Secret Notes. This is a UI lock, not encryption.');
+        if(first===null)return;
+        if(!/^\d{4}$/.test(first)){alert('Use exactly 4 digits.');return}
+        if(legacy && first!==legacy){alert('Incorrect passcode.');return}
+        if(!legacy && prompt('Confirm your 4-digit passcode')!==first){alert('Passcodes did not match.');return}
+        const salt=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
+        settings={salt,pinHash:await derivePin(first,salt)};
+        const result=await noteSettingsCall({action:'create',...settings});
+        if(!result?.ok){alert('A PIN was set on another device. Please try again.');return}
+        scopedStorage.removeItem(legacyKey);
+      }
+      const entered=prompt('Enter Secret Notes passcode');if(entered===null)return;
+      if(!/^\d{4}$/.test(entered)||await derivePin(entered,settings.salt)!==settings.pinHash){alert('Incorrect passcode.');return}
+      scopedStorage.removeItem(legacyKey);
+      if(notesView?.classList.contains('hidden') || document.visibilityState==='hidden')return;
+      notesSecretMode=true;notesQuery='';if(notesSearchInput)notesSearchInput.value='';renderNotes();
+    }catch(error){console.warn('Secret Notes unlock failed',error);alert(error?.message||'Could not unlock Secret Notes. Check your connection and retry.')}finally{secretUnlockBusy=false}
   }
   function closeSecretNotes(){
     if(!notesSecretMode)return;
@@ -464,6 +569,8 @@
       closeSecretNotes();
       flushNotesToCloud();
       flushLyfToCloud();
+      if(journalEditor && !journalEditor.classList.contains('hidden')) saveJournalEntry();
+      if(journalSaveTimer) flushJournal();
     }
   });
   window.addEventListener('pagehide',()=>{
@@ -471,13 +578,15 @@
     closeSecretNotes();
     flushNotesToCloud();
     flushLyfToCloud();
+    if(journalEditor && !journalEditor.classList.contains('hidden')) saveJournalEntry();
+    if(journalSaveTimer) flushJournal();
   });
   notesTitleLongPress?.addEventListener('pointerdown',e=>{
     secretTitleTriggered=false;
     secretTitleTimer=setTimeout(()=>{secretTitleTriggered=true;toggleSecretNotes()},650);
   });
   ['pointerup','pointercancel','pointerleave'].forEach(type=>notesTitleLongPress?.addEventListener(type,()=>clearTimeout(secretTitleTimer)));
-  notesTitleLongPress?.addEventListener('click',e=>{if(secretTitleTriggered){e.preventDefault();e.stopPropagation();secretTitleTriggered=false}else if(notesSecretMode){notesSecretMode=false;renderNotes()}});
+  notesTitleLongPress?.addEventListener('click',e=>{if(secretTitleTriggered){e.preventDefault();e.stopPropagation();secretTitleTriggered=false}else if(notesSecretMode){closeSecretNotes()}});
 
   document.getElementById('editorBack')?.addEventListener('click', () => { saveCurrentNote(); noteEditor.classList.add('hidden'); currentNoteId = null; });
   document.getElementById('editorDelete')?.addEventListener('click', () => {
@@ -604,19 +713,20 @@
         a.dataset.linkBound = '1';
         a.addEventListener('click', e => {
           e.preventDefault(); e.stopPropagation();
-          const href = a.getAttribute('href'); if (!href) return;
+          const href = safeNoteLink(a.getAttribute('href')); if (!href) return;
           try { if (tg?.openLink) tg.openLink(href); else window.open(href, '_blank'); } catch { window.open(href, '_blank'); }
         });
       }
     });
   }
   editorContent?.addEventListener('blur', () => linkifyNote(editorContent));
-  editorContent?.addEventListener('paste', () => setTimeout(() => linkifyNote(editorContent), 50));
+  editorContent?.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') || ''); });
+  editorTitle?.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') || ''); });
   editorContent?.addEventListener('click', e => {
     const a = e.target.closest('a');
     if (a) {
       e.preventDefault();
-      const href = a.getAttribute('href');
+      const href = safeNoteLink(a.getAttribute('href'));
       if (href) { try { if (tg?.openLink) tg.openLink(href); else window.open(href, '_blank'); } catch { window.open(href, '_blank'); } }
     }
   });
@@ -653,7 +763,64 @@
   let todoTab = 'today', activeListFilter = 'all', currentTaskId = null;
   let expandedTodos = new Set();
   function canEdit48h(t) { return true; }
-  function saveTodos() { scopedStorage.setItem(TODO_KEY, JSON.stringify(todos)); try { renderHomeWidget(); } catch(_){} }
+  const todoSyncKey='shytphone-todos-sync-v1';
+  let todoSyncMeta;try{todoSyncMeta=JSON.parse(scopedStorage.getItem(todoSyncKey)||'null')}catch(_){todoSyncMeta=null}
+  let todoRevision=Number.isSafeInteger(todoSyncMeta?.revision)?todoSyncMeta.revision:0;
+  let todoDirty=todoSyncMeta?!!todoSyncMeta.dirty:(!!todos.length||JSON.stringify(todoLists)!==JSON.stringify(DEFAULT_LISTS));
+  let todoCloudLoaded=false,todoCloudLoading=false,todoCloudBusy=false,todoConflict=false,todoGeneration=0,todoTimer=null;
+  function todoMeta(){scopedStorage.setItem(todoSyncKey,JSON.stringify({revision:todoRevision,dirty:todoDirty}))}
+  function callTodos(input,callback){
+    if(!tg?.Serverless?.call){callback(new Error('Telegram unavailable'));return}
+    try{tg.Serverless.call('todos',input,(error,response)=>{
+      if(response===undefined){if(error instanceof Error||error?.message||error?.error){callback(error);return}response=error;error=null}
+      if(error){callback(error);return}const result=response?.result??response;
+      if(result?.error){callback(new Error(result.error));return}callback(null,result);
+    })}catch(error){callback(error)}
+  }
+  function todoWarnConflict(){todoConflict=true;document.getElementById('todoSyncResolve')?.classList.remove('hidden');const msg='To-Do has newer changes on another device. Your local tasks are still saved here; use Resolve To-Do sync conflict to choose a copy.';console.warn(msg);try{tg?.showAlert?.(msg)}catch(_){}}
+  function resolveTodoConflict(){
+    if(!todoConflict||todoCloudBusy)return;
+    const useDevice=confirm('Use tasks from this device? The cloud copy will be backed up on this device before it is replaced.');
+    if(!useDevice&&!confirm('Use cloud tasks instead? This device copy will be backed up before it is replaced. Cancel keeps both unchanged.'))return;
+    const generation=todoGeneration;
+    callTodos({action:'load'},(error,result)=>{
+      if(error||!Number.isSafeInteger(result?.revision)||(result.data&&(!Array.isArray(result.data.todos)||!Array.isArray(result.data.lists)))){alert('Could not load the cloud copy. Nothing was changed.');return}
+      if(generation!==todoGeneration||currentTaskId){alert('A task changed while resolving. Close the editor and try again.');return}
+      const remote=result.data||{todos:[],lists:DEFAULT_LISTS};
+      try{scopedStorage.setItem('shytphone-todos-conflict-backup-v1',JSON.stringify(useDevice?remote:{todos,lists:todoLists}))}catch(_){alert('Could not save a backup on this device. Nothing was changed.');return}
+      showSyncBackup('todoSyncBackup','shytphone-todos-conflict-backup-v1');todoRevision=result.revision;todoConflict=false;todoCloudLoaded=true;document.getElementById('todoSyncResolve')?.classList.add('hidden');
+      if(useDevice){todoDirty=true;todoMeta();flushTodosCloud()}else{todos=remote.todos;todoLists=remote.lists;todoDirty=false;scopedStorage.setItem(TODO_KEY,JSON.stringify(todos));scopedStorage.setItem(LISTS_KEY,JSON.stringify(todoLists));todoMeta();renderTodos()}
+    });
+  }
+  document.getElementById('todoSyncResolve')?.addEventListener('click',resolveTodoConflict);
+  showSyncBackup('todoSyncBackup','shytphone-todos-conflict-backup-v1');
+  document.getElementById('todoSyncBackup')?.addEventListener('click',()=>downloadSyncBackup('todos','shytphone-todos-conflict-backup-v1'));
+  function loadTodosCloud(){
+    if(todoCloudLoaded){flushTodosCloud();return}if(todoCloudLoading||!tg?.Serverless?.call)return;
+    todoCloudLoading=true;callTodos({action:'load'},(error,result)=>{
+      todoCloudLoading=false;
+      if(error||!result||!Number.isSafeInteger(result.revision)){console.warn('To-Do load failed',error||result);return}
+      todoCloudLoaded=true;
+      if(todoDirty){if(todoRevision!==result.revision){todoWarnConflict();return}flushTodosCloud();return}
+      if(currentTaskId){todoCloudLoaded=false;return}
+      if(result.data){if(!Array.isArray(result.data.todos)||!Array.isArray(result.data.lists)){todoCloudLoaded=false;return}todos=result.data.todos;todoLists=result.data.lists;scopedStorage.setItem(TODO_KEY,JSON.stringify(todos));scopedStorage.setItem(LISTS_KEY,JSON.stringify(todoLists))}
+      todoRevision=result.revision;todoMeta();renderTodos();
+    });
+  }
+  function flushTodosCloud(){
+    if(todoTimer){clearTimeout(todoTimer);todoTimer=null}
+    if(!todoCloudLoaded||todoCloudBusy||!todoDirty||todoConflict)return;
+    todoCloudBusy=true;const generation=todoGeneration;
+    callTodos({action:'save',data:JSON.parse(JSON.stringify({todos,lists:todoLists})),revision:todoRevision},(error,result)=>{
+      todoCloudBusy=false;if(error){console.warn('To-Do sync failed',error);return}
+      if(result?.conflict){todoWarnConflict();return}
+      if(!result?.ok||!Number.isSafeInteger(result.revision))return;
+      todoRevision=result.revision;todoDirty=todoGeneration!==generation;todoMeta();if(todoDirty)flushTodosCloud();
+    });
+  }
+  function saveTodos() { scopedStorage.setItem(TODO_KEY, JSON.stringify(todos));scopedStorage.setItem(LISTS_KEY,JSON.stringify(todoLists));todoDirty=true;todoGeneration++;todoMeta();if(todoTimer)clearTimeout(todoTimer);todoTimer=setTimeout(flushTodosCloud,500);try { renderHomeWidget(); } catch(_){} }
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(currentTaskId)saveCurrentTask();flushTodosCloud()}});
+  window.addEventListener('pagehide',()=>{if(currentTaskId)saveCurrentTask();flushTodosCloud()});
   function todayStr() { const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); }
   function isToday(d) { return d === todayStr(); }
   function isPast(d) { return d && d < todayStr(); }
@@ -675,7 +842,7 @@
     else if(repeat==='weekdays'){do{next.setDate(next.getDate()+1)}while(next.getDay()===0||next.getDay()===6)}
     else if(repeat==='weekly')next.setDate(next.getDate()+7);
     else if(repeat==='monthly')next.setMonth(next.getMonth()+1);
-    createTask({...task,id:uid(),completed:false,completedAt:0,due:next.toISOString().slice(0,10),created:Date.now(),updated:Date.now(),subtasks:(task.subtasks||[]).map(x=>({...x,done:false})),remindAt:''});
+    createTask({...task,id:uid(),completed:false,completedAt:0,due:[next.getFullYear(),String(next.getMonth()+1).padStart(2,'0'),String(next.getDate()).padStart(2,'0')].join('-'),created:Date.now(),updated:Date.now(),subtasks:(task.subtasks||[]).map(x=>({...x,done:false})),remindAt:''});
   }
   let todoSearchQuery='',todoPriorityFilter='all',todoSortMode='smart';
   function getFilteredTodos() {
@@ -715,14 +882,14 @@
     const list = todoLists.find(l => l.id === t.listId);
     const dueLabel = t.due ? (isToday(t.due) ? 'Today' : isPast(t.due) ? 'Overdue' : t.due) : '';
     const dueClass = t.due && isPast(t.due) && !t.completed ? 'overdue' : '';
-    const prio = t.priority && t.priority !== 'none' ? `<span class="prio-${t.priority}">${t.priority}</span>` : '';
+    const prio = ['high','medium','low'].includes(t.priority) ? `<span class="prio-${t.priority}">${t.priority}</span>` : '';
     const extraMeta=[...(t.repeat&&t.repeat!=='none'?['↻ '+t.repeat]:[]),...(t.remindAt?['Reminder']:[]),...(t.duration?[t.duration+' min']:[]),...(t.tags||[]).map(x=>'#'+x)].map(x=>`<span class="todo-extra-meta">${escapeHtml(x)}</span>`).join('');
     const starSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="${t.starred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2z"/></svg>`;
     const subs = t.subtasks || [];
     const expanded = expandedTodos.has(t.id);
     const subHtml = subs.length ? `<div class="todo-subs">${subs.map((s, i) => `<div class="todo-sub-row ${s.done ? 'done' : ''}" data-sub="${i}"><button class="todo-sub-check ${s.done ? 'checked' : ''}" aria-label="Toggle subtask"></button><span class="todo-sub-text">${escapeHtml(s.text)}</span></div>`).join('')}</div>` : '';
     const expandHint = subs.length ? `<span class="todo-expand-hint">${expanded ? '▾' : '▸'} ${subs.filter(s=>s.done).length}/${subs.length}</span>` : '';
-    return `<div class="todo-item ${t.completed ? 'done' : ''} ${expanded ? 'expanded' : ''}" data-id="${t.id}"><div class="todo-item-main"><button class="todo-check ${t.completed ? 'checked' : ''}" aria-label="Toggle"></button><div class="todo-item-body"><div class="todo-item-title">${escapeHtml(t.title || 'Untitled')} ${expandHint}</div><div class="todo-item-meta">${list ? `<span style="color:${list.color}">${escapeHtml(list.name)}</span>` : ''}${dueLabel ? `<span class="due ${dueClass}">${dueLabel}</span>` : ''}${prio}${extraMeta}</div></div><button class="todo-star-btn ${t.starred ? 'starred' : ''}" aria-label="Star">${starSvg}</button></div>${subHtml}</div>`;
+    return `<div class="todo-item ${t.completed ? 'done' : ''} ${expanded ? 'expanded' : ''}" data-id="${escapeHtml(t.id)}"><div class="todo-item-main"><button class="todo-check ${t.completed ? 'checked' : ''}" aria-label="Toggle"></button><div class="todo-item-body"><div class="todo-item-title">${escapeHtml(t.title || 'Untitled')} ${expandHint}</div><div class="todo-item-meta">${list ? `<span style="color:${/^#[0-9a-f]{3,8}$/i.test(list.color||'')?list.color:'#c7b8f3'}">${escapeHtml(list.name)}</span>` : ''}${dueLabel ? `<span class="due ${dueClass}">${escapeHtml(dueLabel)}</span>` : ''}${prio}${extraMeta}</div></div><button class="todo-star-btn ${t.starred ? 'starred' : ''}" aria-label="Star">${starSvg}</button></div>${subHtml}</div>`;
   }
   function renderTodos() {
     try { renderHomeWidget(); } catch(_) {}
@@ -758,7 +925,7 @@
       const id = el.dataset.id; const t = todos.find(x => x.id === id);
       el.querySelector('.todo-item-body')?.addEventListener('click', e => {
         e.stopPropagation();
-        if (t && t.subtasks && t.subtasks.length) {
+        if (e.target.closest('.todo-expand-hint')) {
           if (expandedTodos.has(id)) expandedTodos.delete(id); else expandedTodos.add(id);
           renderTodos();
         } else openTaskEditor(id);
@@ -790,7 +957,7 @@
     document.getElementById('taskPriority').value = t.priority || 'none';
     document.getElementById('taskCheck').classList.toggle('checked', !!t.completed);
     document.getElementById('taskStar').classList.toggle('active-pin', !!t.starred);
-    document.getElementById('taskList').innerHTML = todoLists.map(l => `<option value="${l.id}" ${l.id === t.listId ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('');
+    document.getElementById('taskList').innerHTML = todoLists.map(l => `<option value="${escapeHtml(l.id)}" ${l.id === t.listId ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('');
     const reminderEl=document.getElementById('taskReminder');if(reminderEl)reminderEl.value=t.remindAt||'';
     const repeatEl=document.getElementById('taskRepeat');if(repeatEl)repeatEl.value=t.repeat||'none';
     const durationEl=document.getElementById('taskDuration');if(durationEl)durationEl.value=t.duration||'';
@@ -820,6 +987,19 @@
       tags: (document.getElementById('taskTags')?.value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,8)
     });
   }
+  function openListSheet(){
+    const target=document.getElementById('listSheetItems');if(!target||!listSheet)return;
+    target.replaceChildren();
+    for(const item of [{id:'all',name:'All lists'},...todoLists]){
+      const button=document.createElement('button');button.type='button';button.className='list-sheet-item'+(activeListFilter===item.id?' active':'');
+      button.textContent=item.name;button.addEventListener('click',()=>{activeListFilter=item.id;listSheet.classList.add('hidden');renderTodos()});target.appendChild(button);
+    }
+    const add=document.createElement('button');add.type='button';add.className='list-sheet-item';add.textContent='＋ Create list';
+    add.addEventListener('click',()=>{if(todoLists.length>=50){alert('You can have up to 50 lists.');return}const name=prompt('List name');if(!name?.trim())return;todoLists.push({id:uid(),name:name.trim().slice(0,100),color:'#c7b8f3'});saveTodos();openListSheet()});target.appendChild(add);
+    listSheet.classList.remove('hidden');
+  }
+  document.getElementById('todoFilterBtn')?.addEventListener('click',openListSheet);
+  document.getElementById('listSheetBackdrop')?.addEventListener('click',()=>listSheet?.classList.add('hidden'));
   document.getElementById('todoFab')?.addEventListener('click', () => { const t = createTask({ due: todoTab === 'upcoming' ? '' : todayStr() }); openTaskEditor(t.id); });
   document.getElementById('taskBack')?.addEventListener('click', () => { saveCurrentTask(); closeTaskEditor(); });
   document.getElementById('taskCheck')?.addEventListener('click', () => document.getElementById('taskCheck').classList.toggle('checked'));
@@ -860,7 +1040,7 @@
     const label=document.getElementById('browserPageLabel');if(label)label.textContent=new URL(url).hostname;
     if(push){browserHistory.splice(browserHistoryIndex+1);browserHistory.push(url);if(browserHistory.length>60)browserHistory.shift();browserHistoryIndex=browserHistory.length-1;scopedStorage.setItem('shytphone-browser-history-v1',JSON.stringify(browserHistory))}
   }
-  function openBrowser(){if(browserHistoryIndex>=0&&browserHistory[browserHistoryIndex])navigateBrowser(browserHistory[browserHistoryIndex],false);else{const frame=document.getElementById('browserFrame');if(frame)frame.src='about:blank';const label=document.getElementById('browserPageLabel');if(label)label.textContent='New tab';renderBrowserBookmarks()}}
+  function openBrowser(){renderBrowserBookmarks();if(browserHistoryIndex>=0&&browserHistory[browserHistoryIndex])navigateBrowser(browserHistory[browserHistoryIndex],false);else{const frame=document.getElementById('browserFrame');if(frame)frame.src='about:blank';const label=document.getElementById('browserPageLabel');if(label)label.textContent='New tab';renderBrowserBookmarks()}}
   function renderBrowserBookmarks(){const rail=document.getElementById('browserQuicklinks');if(!rail)return;const defaults=[['Google','https://www.google.com'],['Wikipedia','https://www.wikipedia.org'],['YouTube','https://www.youtube.com']];rail.innerHTML=defaults.map(([name,url])=>'<button data-url="'+url+'">'+name+'</button>').join('')+browserBookmarks.map(b=>'<button data-url="'+escapeHtml(b.url)+'">'+escapeHtml(b.title||new URL(b.url).hostname)+'</button>').join('')+'<button id="browserBookmarkCurrent">＋ Bookmark current</button>';rail.querySelector('#browserBookmarkCurrent')?.addEventListener('click',()=>{const url=browserHistory[browserHistoryIndex];if(!url)return;const title=prompt('Bookmark name',new URL(url).hostname);if(!title?.trim())return;if(!browserBookmarks.some(b=>b.url===url)){browserBookmarks.push({url,title:title.trim()});scopedStorage.setItem('shytphone-browser-bookmarks-v1',JSON.stringify(browserBookmarks))}renderBrowserBookmarks()})}
   document.getElementById('browserGo')?.addEventListener('click',()=>navigateBrowser(document.getElementById('browserAddress')?.value));
   document.getElementById('browserAddress')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();navigateBrowser(e.currentTarget.value)}});
@@ -875,7 +1055,10 @@
   const LYF_KEY='shytphone-shyt-lyf-v1';
   let lyfData=(()=>{try{const x=JSON.parse(scopedStorage.getItem(LYF_KEY)||'{}');return {vision:String(x.vision||''),goals:Array.isArray(x.goals)?x.goals:[],habits:Array.isArray(x.habits)?x.habits:[],plan:Array.isArray(x.plan)?x.plan:[],journal:Array.isArray(x.journal)?x.journal:[],events:Array.isArray(x.events)?x.events:[],checkins:Array.isArray(x.checkins)?x.checkins:[],settings:{agentName:String(x.settings?.agentName||'Shyt Lyf'),habitLabel:String(x.settings?.habitLabel||'Habits'),shareTitle:String(x.settings?.shareTitle||'My journey'),shareQuote:String(x.settings?.shareQuote||'Small steps, every day.')}}}catch(_){return {vision:'',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{agentName:'Shyt Lyf',habitLabel:'Habits',shareTitle:'My journey',shareQuote:'Small steps, every day.'}}}})();
   let lyfTab='today',lyfPlanDate=todayStr(),lyfFocusInterval=null,lyfFocusEnds=0,lyfQuoteIndex=0;
-  let lyfLoaded=false,lyfSaveTimer=null,lyfSaveBusy=false,lyfSaveAgain=false;
+  let lyfLoaded=false,lyfSaveTimer=null,lyfSaveBusy=false,lyfSaveAgain=false,lyfCloudReady=false,lyfGeneration=0;
+  const lyfMetaKey='shytphone-shyt-lyf-sync-v1';let lyfMeta;try{lyfMeta=JSON.parse(scopedStorage.getItem(lyfMetaKey)||'null')}catch(_){lyfMeta=null}
+  let lyfVersion=Number.isSafeInteger(lyfMeta?.version)?lyfMeta.version:0,lyfDirty=!!lyfMeta?.dirty;
+  const saveLyfMeta=()=>scopedStorage.setItem(lyfMetaKey,JSON.stringify({version:lyfVersion,dirty:lyfDirty}));
   function callLyfEndpoint(input,callback){
     if(!tg?.Serverless?.call){callback(new Error('Open Shytphone inside Telegram to sync Shyt Lyf.'));return}
     try{tg.Serverless.call('shytlyf',input,(error,response)=>{
@@ -884,31 +1067,61 @@
       else callback(null,response?.result??response);
     })}catch(error){callback(error)}
   }
+  const lyfConflictBackup='shytphone-shyt-lyf-conflict-backup-v1';
+  showSyncBackup('lyfSyncBackup',lyfConflictBackup);
+  document.getElementById('lyfSyncBackup')?.addEventListener('click',()=>downloadSyncBackup('shyt-lyf',lyfConflictBackup));
+  document.getElementById('lyfSyncResolve')?.addEventListener('click',()=>{
+    if(lyfSaveBusy)return;
+    const useDevice=confirm('Use Shyt Lyf from this device? The cloud copy will be backed up on this device before it is replaced.');
+    if(!useDevice&&!confirm('Use cloud Shyt Lyf instead? This device copy will be backed up before it is replaced. Cancel keeps both unchanged.'))return;
+    const generation=lyfGeneration;
+    callLyfEndpoint({action:'load'},(error,result)=>{
+      if(error||!Number.isSafeInteger(result?.updatedAt)||(result.data!==null&&(!result.data||typeof result.data!=='object'||Array.isArray(result.data)))){alert('Could not load the cloud copy. Nothing was changed.');return}
+      if(generation!==lyfGeneration||document.querySelector('#lyfPanel .lyf-goal-editor-page')){alert('Shyt Lyf changed while resolving. Close the editor and try again.');return}
+      const remote=result.data||{vision:'',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{agentName:'Shyt Lyf',habitLabel:'Habits',shareTitle:'My journey',shareQuote:'Small steps, every day.'}};
+      try{scopedStorage.setItem(lyfConflictBackup,JSON.stringify(useDevice?remote:lyfData))}catch(_){alert('Could not save a backup on this device. Nothing was changed.');return}
+      showSyncBackup('lyfSyncBackup',lyfConflictBackup);lyfVersion=result.updatedAt;lyfCloudReady=true;lyfLoaded=true;
+      document.getElementById('lyfSyncResolve')?.classList.add('hidden');
+      if(useDevice){lyfDirty=true;saveLyfMeta();flushLyfToCloud()}else{
+        lyfData={vision:String(remote.vision||''),goals:Array.isArray(remote.goals)?remote.goals:[],habits:Array.isArray(remote.habits)?remote.habits:[],plan:Array.isArray(remote.plan)?remote.plan:[],journal:Array.isArray(remote.journal)?remote.journal:[],events:Array.isArray(remote.events)?remote.events:[],checkins:Array.isArray(remote.checkins)?remote.checkins:[],settings:{agentName:String(remote.settings?.agentName||'Shyt Lyf'),habitLabel:String(remote.settings?.habitLabel||'Habits'),shareTitle:String(remote.settings?.shareTitle||'My journey'),shareQuote:String(remote.settings?.shareQuote||'Small steps, every day.')}};
+        scopedStorage.setItem(LYF_KEY,JSON.stringify(lyfData));lyfDirty=false;saveLyfMeta();renderShytLyf();
+      }
+    });
+  });
   function loadShytLyfFromCloud(){
     const panel=document.getElementById('lyfPanel');if(panel)panel.innerHTML='<div class="lyf-empty">Loading your private journey…</div>';
     callLyfEndpoint({action:'load'},(error,result)=>{
-      if(error){console.warn('Shyt Lyf cloud load failed',error);lyfLoaded=true;renderShytLyf();return}
+      if(error){console.warn('Shyt Lyf cloud load failed',error);if(panel)panel.innerHTML='<div class="lyf-empty">Could not load your journey. Check your connection and reopen Shyt Lyf to retry.</div>';return}
+      const remoteVersion=Number.isSafeInteger(result?.updatedAt)?result.updatedAt:0;
+      if(lyfDirty){
+        lyfLoaded=true;
+        if(lyfVersion!==remoteVersion){lyfCloudReady=false;document.getElementById('lyfSyncResolve')?.classList.remove('hidden');renderShytLyf();const msg='Shyt Lyf changed on another device. Your unsynced copy is kept on this device.';console.warn(msg);try{tg?.showAlert?.(msg)}catch(_){};return}
+        lyfCloudReady=true;renderShytLyf();flushLyfToCloud();return;
+      }
+      lyfVersion=remoteVersion;lyfCloudReady=true;saveLyfMeta();
       if(result?.data&&typeof result.data==='object'){
         const x=result.data;lyfData={vision:String(x.vision||''),goals:Array.isArray(x.goals)?x.goals:[],habits:Array.isArray(x.habits)?x.habits:[],plan:Array.isArray(x.plan)?x.plan:[],journal:Array.isArray(x.journal)?x.journal:[],events:Array.isArray(x.events)?x.events:[],checkins:Array.isArray(x.checkins)?x.checkins:[],settings:{agentName:String(x.settings?.agentName||'Shyt Lyf'),habitLabel:String(x.settings?.habitLabel||'Habits'),shareTitle:String(x.settings?.shareTitle||'My journey'),shareQuote:String(x.settings?.shareQuote||'Small steps, every day.')}};
         scopedStorage.setItem(LYF_KEY,JSON.stringify(lyfData));
       }
       lyfLoaded=true;renderShytLyf();
-      if(!result?.data&&(lyfData.goals.length||lyfData.habits.length||lyfData.plan.length||lyfData.journal.length))flushLyfToCloud();
+      if(!result?.data&&scopedStorage.getItem(LYF_KEY)){lyfDirty=true;saveLyfMeta();flushLyfToCloud()}
     });
   }
   function flushLyfToCloud(){
-    if(!lyfLoaded)return;
+    if(!lyfLoaded||!lyfCloudReady||!lyfDirty)return;
     if(lyfSaveTimer){clearTimeout(lyfSaveTimer);lyfSaveTimer=null}
     if(lyfSaveBusy){lyfSaveAgain=true;return}
-    lyfSaveBusy=true;const snapshot=JSON.parse(JSON.stringify(lyfData));
-    callLyfEndpoint({action:'save',data:snapshot},error=>{
+    lyfSaveBusy=true;const snapshot=JSON.parse(JSON.stringify(lyfData)),generation=lyfGeneration;
+    callLyfEndpoint({action:'save',data:snapshot,expectedUpdatedAt:lyfVersion},(error,result)=>{
       lyfSaveBusy=false;
-      if(error)console.warn('Shyt Lyf cloud save failed',error);
+      if(error||!result?.ok){if(result?.conflict){lyfCloudReady=false;document.getElementById('lyfSyncResolve')?.classList.remove('hidden');try{tg?.showAlert?.('Shyt Lyf changed on another device. Your unsynced copy is kept here.')}catch(_){}}console.warn('Shyt Lyf cloud save failed',error||result)}
+      else{lyfVersion=result.updatedAt;lyfDirty=lyfGeneration!==generation;saveLyfMeta()}
       if(lyfSaveAgain){lyfSaveAgain=false;flushLyfToCloud()}
     });
   }
   const lyfSave=()=>{
     scopedStorage.setItem(LYF_KEY,JSON.stringify(lyfData));
+    lyfDirty=true;lyfGeneration++;saveLyfMeta();
     if(!lyfLoaded)return;
     if(lyfSaveTimer)clearTimeout(lyfSaveTimer);
     lyfSaveTimer=setTimeout(flushLyfToCloud,500);
@@ -941,12 +1154,12 @@
     if(!shytLyfView)return;
     const d=new Date();const date=document.getElementById('lyfDateLabel');if(date)date.textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'}).toUpperCase();
     const stats=lyfStats();const stat=document.getElementById('lyfStats');
-    if(stat)stat.innerHTML='<div><strong>'+stats.habitPct+'%</strong><span>'+(lyfData.settings.habitLabel||'Habits')+' today</span></div><div><strong>'+stats.checked+'/'+stats.total+'</strong><span>Checked today</span></div>';
+    if(stat)stat.innerHTML='<div><strong>'+stats.habitPct+'%</strong><span>'+escapeHtml(lyfData.settings.habitLabel||'Habits')+' today</span></div><div><strong>'+stats.checked+'/'+stats.total+'</strong><span>Checked today</span></div>';
     const greeting=document.getElementById('lyfGreeting');if(greeting)greeting.textContent='Welcome to '+(lyfData.settings.agentName||'Shyt Lyf')+'.';
     document.getElementById('lyfTabs')?.querySelectorAll('[data-lyf-tab]').forEach(b=>b.classList.toggle('active',b.dataset.lyfTab===lyfTab));
     const panel=document.getElementById('lyfPanel');if(!panel)return;
     if(lyfTab==='today')renderLyfToday(panel);
-    else if(lyfTab==='goals'){lyfTab='today';renderLyfToday(panel);}
+    else if(lyfTab==='goals')renderLyfGoals(panel);
     else if(lyfTab==='habits')renderLyfHabits(panel);
     else if(lyfTab==='plan')renderLyfPlan(panel);
     else if(lyfTab==='settings')renderLyfSettings(panel);
@@ -955,18 +1168,18 @@
   function renderLyfToday(panel){
     const today=lyfToday(),items=lyfData.plan.filter(x=>x.date===today);
     const journal=lyfData.journal.find(x=>x.date===today);
-    panel.innerHTML='<section class="lyf-section"><div class="lyf-section-head"><h3>Today\'s roadmap</h3><button data-lyf-action="add-plan">＋ Add</button></div>'+(items.length?items.map(x=>'<label class="lyf-plan-row '+(x.done?'done':'')+'"><input type="checkbox" data-plan-check="'+x.id+'" '+(x.done?'checked':'')+'><span>'+escapeHtml(x.title)+(x.time?' · '+escapeHtml(x.time):'')+(x.minutes?' · '+x.minutes+' min':'')+(x.goalId?' · '+escapeHtml(lyfData.goals.find(g=>g.id===x.goalId)?.title||'Goal'):'')+'</span><button type="button" data-focus="'+x.id+'">Focus</button></label>').join(''):'<p class="lyf-muted">A fresh day. Add a small step to get started.</p>')+'</section><section class="lyf-section"><h3>Daily journal</h3><textarea id="lyfJournalInput" placeholder="What happened today? What did you learn?">'+escapeHtml(journal?.text||'')+'</textarea><button class="lyf-primary" data-lyf-action="save-journal">Save entry</button></section>';
+    panel.innerHTML='<section class="lyf-section"><div class="lyf-section-head"><h3>Today\'s roadmap</h3><button data-lyf-action="add-plan">＋ Add</button></div>'+(items.length?items.map(x=>'<label class="lyf-plan-row '+(x.done?'done':'')+'"><input type="checkbox" data-plan-check="'+escapeHtml(x.id)+'" '+(x.done?'checked':'')+'><span>'+escapeHtml(x.title)+(x.time?' · '+escapeHtml(x.time):'')+(x.minutes?' · '+escapeHtml(x.minutes)+' min':'')+(x.goalId?' · '+escapeHtml(lyfData.goals.find(g=>g.id===x.goalId)?.title||'Goal'):'')+'</span><button type="button" data-focus="'+escapeHtml(x.id)+'">Focus</button></label>').join(''):'<p class="lyf-muted">A fresh day. Add a small step to get started.</p>')+'</section><section class="lyf-section"><h3>Daily journal</h3><textarea id="lyfJournalInput" placeholder="What happened today? What did you learn?">'+escapeHtml(journal?.text||'')+'</textarea><button class="lyf-primary" data-lyf-action="save-journal">Save entry</button></section>';
     panel.querySelector('[data-lyf-action="add-plan"]')?.addEventListener('click',()=>{const title=prompt('What is one step for today?');if(!title?.trim())return;const time=prompt('Time block (HH:MM), optional','')||'';const minutes=Number(prompt('Estimated focus time in minutes, optional','25'))||0;lyfData.plan.unshift({id:uid(),title:title.trim(),date:today,time,minutes,done:false});lyfEvent('plan','Added today\'s step',title.trim());renderShytLyf()});
     panel.querySelectorAll('[data-focus]').forEach(b=>b.addEventListener('click',()=>startLyfFocus(lyfData.plan.find(x=>x.id===b.dataset.focus))));
     panel.querySelectorAll('[data-plan-check]').forEach(el=>el.addEventListener('change',()=>{const item=lyfData.plan.find(x=>x.id===el.dataset.planCheck);if(item){item.done=el.checked;lyfSave();if(item.done)lyfEvent('achievement','Completed a planned step',item.title);renderShytLyf()}}));
     panel.querySelector('[data-lyf-action="save-journal"]')?.addEventListener('click',()=>{const text=panel.querySelector('#lyfJournalInput').value.trim();const old=lyfData.journal.find(x=>x.date===today);if(old)old.text=text;else lyfData.journal.unshift({id:uid(),date:today,text});lyfEvent('journal','Saved a journal entry');lyfSave();renderShytLyf()});
   }
   function renderLyfGoals(panel){
-    panel.innerHTML='<section class="lyf-section lyf-vision"><div class="lyf-section-head"><h3>Life vision</h3><button data-lyf-action="edit-vision">Edit</button></div><p>'+escapeHtml(lyfData.vision||'Describe the kind of life you are building.')+'</p></section><div class="lyf-section-head"><h3>Your goals</h3><button data-lyf-action="add-goal">＋ New goal</button></div>'+lyfData.goals.map(g=>'<article class="lyf-goal-card"><div class="lyf-goal-top"><div><span class="lyf-area">'+escapeHtml(g.area||'Personal')+'</span><h3>'+escapeHtml(g.title)+'</h3><p>'+escapeHtml(g.why||'')+'</p></div><button data-goal-done="'+g.id+'">'+(g.done?'↺':'✓')+'</button></div><div class="lyf-progress"><i style="width:'+Math.min(100,Math.max(0,Number(g.progress)||0))+'%"></i></div><div class="lyf-goal-foot"><span>'+Math.round(Number(g.progress)||0)+'% complete</span><span>'+((g.targetDate&&lyfDate(g.targetDate))||'No deadline')+'</span></div><div class="lyf-goal-actions"><button data-goal-progress="'+g.id+'">Update progress</button><button data-goal-milestone="'+g.id+'">＋ Milestone</button><button data-goal-subgoal="'+g.id+'">＋ Subgoal</button></div><div class="lyf-milestones">'+(g.milestones||[]).map(m=>'<label><input type="checkbox" data-milestone="'+g.id+'" data-mid="'+m.id+'" '+(m.done?'checked':'')+'><span>'+escapeHtml(m.title)+'</span></label>').join('')+'</div><div class="lyf-subgoals">'+(g.subgoals||[]).map(x=>'<div>↳ '+escapeHtml(x)+'</div>').join('')+'</div></article>').join('')+(lyfData.goals.length?'':'<div class="lyf-empty"><strong>Start with a direction.</strong><p>Turn something you want into a goal, then break it into milestones and smaller steps.</p></div>');
+    panel.innerHTML='<section class="lyf-section lyf-vision"><div class="lyf-section-head"><h3>Life vision</h3><button data-lyf-action="edit-vision">Edit</button></div><p>'+escapeHtml(lyfData.vision||'Describe the kind of life you are building.')+'</p></section><div class="lyf-section-head"><h3>Your goals</h3><button data-lyf-action="add-goal">＋ New goal</button></div>'+lyfData.goals.map(g=>'<article class="lyf-goal-card"><div class="lyf-goal-top"><div><span class="lyf-area">'+escapeHtml(g.area||'Personal')+'</span><h3>'+escapeHtml(g.title)+'</h3><p>'+escapeHtml(g.why||'')+'</p></div><button data-goal-done="'+escapeHtml(g.id)+'">'+(g.done?'↺':'✓')+'</button></div><div class="lyf-progress"><i style="width:'+Math.min(100,Math.max(0,Number(g.progress)||0))+'%"></i></div><div class="lyf-goal-foot"><span>'+Math.round(Number(g.progress)||0)+'% complete</span><span>'+((g.targetDate&&lyfDate(g.targetDate))||'No deadline')+'</span></div><div class="lyf-goal-actions"><button data-goal-progress="'+escapeHtml(g.id)+'">Update progress</button><button data-goal-milestone="'+escapeHtml(g.id)+'">＋ Milestone</button><button data-goal-subgoal="'+escapeHtml(g.id)+'">＋ Subgoal</button></div><div class="lyf-milestones">'+(g.milestones||[]).map(m=>'<label><input type="checkbox" data-milestone="'+escapeHtml(g.id)+'" data-mid="'+escapeHtml(m.id)+'" '+(m.done?'checked':'')+'><span>'+escapeHtml(m.title)+'</span></label>').join('')+'</div><div class="lyf-subgoals">'+(g.subgoals||[]).map(x=>'<div>↳ '+escapeHtml(x)+'</div>').join('')+'</div></article>').join('')+(lyfData.goals.length?'':'<div class="lyf-empty"><strong>Start with a direction.</strong><p>Turn something you want into a goal, then break it into milestones and smaller steps.</p></div>');
     panel.querySelector('[data-lyf-action="edit-vision"]')?.addEventListener('click',()=>{const v=prompt('Your life vision',lyfData.vision||'');if(v===null)return;lyfData.vision=v.trim();lyfEvent('vision','Updated life vision');lyfSave();renderShytLyf()});
     panel.querySelector('[data-lyf-action="add-goal"]')?.addEventListener('click',()=>{
       const habits=lyfData.habits||[],tasks=lyfData.plan||[];
-      const options='<option value="">No linked item</option>'+tasks.map(x=>'<option value="task:'+x.id+'">To-Do · '+escapeHtml(x.title)+'</option>').join('')+habits.map(x=>'<option value="habit:'+x.id+'">Habit · '+escapeHtml(x.title)+'</option>').join('');
+      const options='<option value="">No linked item</option>'+tasks.map(x=>'<option value="task:'+escapeHtml(x.id)+'">To-Do · '+escapeHtml(x.title)+'</option>').join('')+habits.map(x=>'<option value="habit:'+escapeHtml(x.id)+'">Habit · '+escapeHtml(x.title)+'</option>').join('');
       panel.innerHTML='<div class="lyf-goal-editor-page"><div class="lyf-goal-editor-head"><button type="button" data-goal-cancel>← Goals</button><div><p class="eyebrow">PLAN YOUR NEXT CHAPTER</p><h2>Create a goal</h2></div></div><form id="lyfGoalForm" class="lyf-goal-form"><label>Goal name<input name="title" required maxlength="120" placeholder="What do you want to achieve?"></label><label>Why does it matter?<textarea name="why" rows="3" placeholder="Your reason and motivation"></textarea></label><div class="lyf-goal-form-grid"><label>Life area<select name="area"><option>Study</option><option>Health</option><option>Personal</option><option>Career</option><option>Relationships</option><option>Finance</option><option>Other</option></select></label><label>Target date<input name="targetDate" type="date"></label></div><label>Link to a To-Do or habit<select name="linkedItem">'+options+'</select></label><label>First milestone<input name="milestone" maxlength="120" placeholder="Optional first step"></label><button class="lyf-primary" type="submit">Create goal</button></form></div>';
       panel.querySelector('[data-goal-cancel]')?.addEventListener('click',()=>renderLyfGoals(panel));
       panel.querySelector('#lyfGoalForm')?.addEventListener('submit',e=>{
@@ -986,14 +1199,14 @@
   }
   function renderLyfHabits(panel){
     const today=lyfToday();
-    panel.innerHTML='<div class="lyf-section-head"><h3>'+escapeHtml(lyfData.settings.habitLabel||'Habits')+'</h3><button data-lyf-action="add-habit">＋ New habit</button></div>'+lyfData.habits.map(h=>{const checked=(h.checkins||[]).includes(today);const streak=(h.checkins||[]).slice().sort().reverse().reduce((n,d,i,arr)=>{if(i===0&&d===today)return n+1;if(i===0)return n;const prev=new Date(arr[i-1]+'T12:00:00'),cur=new Date(d+'T12:00:00');return prev-cur===86400000*n?n+1:n},0);return '<article class="lyf-habit-card"><div><h3>'+escapeHtml(h.title)+'</h3><p>'+escapeHtml(h.frequency||'Daily')+' · '+streak+' day streak'+(h.goalId?' · '+escapeHtml(lyfData.goals.find(g=>g.id===h.goalId)?.title||''):'')+'</p></div><button class="'+(checked?'checked':'')+'" data-habit-check="'+h.id+'">'+(checked?'✓':'○')+'</button></article>'}).join('')+(lyfData.habits.length?'':'<div class="lyf-empty"><strong>Build consistency, one habit at a time.</strong><p>Add a habit and check it off each day.</p></div>');
+    panel.innerHTML='<div class="lyf-section-head"><h3>'+escapeHtml(lyfData.settings.habitLabel||'Habits')+'</h3><button data-lyf-action="add-habit">＋ New habit</button></div>'+lyfData.habits.map(h=>{const checked=(h.checkins||[]).includes(today);const days=new Set(h.checkins||[]);let streak=0;const cursor=new Date(today+'T00:00:00Z');while(days.has(cursor.toISOString().slice(0,10))){streak++;cursor.setUTCDate(cursor.getUTCDate()-1)}return '<article class="lyf-habit-card"><div><h3>'+escapeHtml(h.title)+'</h3><p>'+escapeHtml(h.frequency||'Daily')+' · '+streak+' day streak'+(h.goalId?' · '+escapeHtml(lyfData.goals.find(g=>g.id===h.goalId)?.title||''):'')+'</p></div><button class="'+(checked?'checked':'')+'" data-habit-check="'+escapeHtml(h.id)+'">'+(checked?'✓':'○')+'</button></article>'}).join('')+(lyfData.habits.length?'':'<div class="lyf-empty"><strong>Build consistency, one habit at a time.</strong><p>Add a habit and check it off each day.</p></div>');
     panel.querySelector('[data-lyf-action="add-habit"]')?.addEventListener('click',()=>{const title=prompt('Habit name');if(!title?.trim())return;const frequency=prompt('Schedule (Daily, Weekdays, 3× weekly, etc.)','Daily')||'Daily';const goalName=prompt('Link to a goal (optional): '+lyfData.goals.map(g=>g.title).join(', '),'')||'';const linked=lyfData.goals.find(g=>g.title.toLowerCase()===goalName.toLowerCase());lyfData.habits.push({id:uid(),title:title.trim(),frequency,goalId:linked?.id||'',created:Date.now(),checkins:[]});lyfEvent('habit','Started a habit',title.trim());lyfSave();renderShytLyf()});
     panel.querySelectorAll('[data-habit-check]').forEach(b=>b.addEventListener('click',()=>{const h=lyfData.habits.find(x=>x.id===b.dataset.habitCheck);if(!h)return;h.checkins=h.checkins||[];h.checkins=h.checkins.includes(today)?h.checkins.filter(x=>x!==today):[...h.checkins,today];lyfEvent('habit',h.checkins.includes(today)?'Checked off habit':'Changed habit check-in',h.title);lyfSave();renderShytLyf()}));
   }
   function renderLyfPlan(panel){
     const items=lyfData.plan.filter(x=>x.date===lyfPlanDate);
     const inbox=lyfData.plan.filter(x=>!x.date&&!x.done);
-    panel.innerHTML='<section class="lyf-section"><div class="lyf-section-head"><h3>Task inbox</h3><button data-lyf-action="add-inbox">＋ Capture</button></div>'+(inbox.map(x=>'<label class="lyf-plan-row"><input type="checkbox" data-inbox-check="'+x.id+'"><span>'+escapeHtml(x.title)+'</span></label>').join('')||'<p class="lyf-muted">Capture ideas and tasks here before scheduling them.</p>')+'</section><section class="lyf-section"><div class="lyf-section-head"><h3>Daily roadmap</h3><button data-lyf-action="add-plan">＋ Add step</button></div><input class="lyf-date-input" type="date" id="lyfPlanDate" value="'+lyfPlanDate+'">'+(items.map(x=>'<label class="lyf-plan-row '+(x.done?'done':'')+'"><input type="checkbox" data-plan-check="'+x.id+'" '+(x.done?'checked':'')+'><span>'+escapeHtml(x.title)+(x.time?' · '+escapeHtml(x.time):'')+(x.minutes?' · '+x.minutes+' min':'')+(x.goalId?' · '+escapeHtml(lyfData.goals.find(g=>g.id===x.goalId)?.title||'Goal'):'')+'</span><button type="button" data-focus="'+x.id+'">Focus</button><button type="button" data-plan-delete="'+x.id+'">×</button></label>').join('')||'<p class="lyf-muted">Nothing planned for this date.</p>')+'</section><section class="lyf-section"><h3>Journey journal</h3><p class="lyf-muted">Your entries are kept by date in your personal Shytphone space.</p><button data-lyf-tab-link="today">Open today</button></section>';
+    panel.innerHTML='<section class="lyf-section"><div class="lyf-section-head"><h3>Task inbox</h3><button data-lyf-action="add-inbox">＋ Capture</button></div>'+(inbox.map(x=>'<label class="lyf-plan-row"><input type="checkbox" data-inbox-check="'+escapeHtml(x.id)+'"><span>'+escapeHtml(x.title)+'</span></label>').join('')||'<p class="lyf-muted">Capture ideas and tasks here before scheduling them.</p>')+'</section><section class="lyf-section"><div class="lyf-section-head"><h3>Daily roadmap</h3><button data-lyf-action="add-plan">＋ Add step</button></div><input class="lyf-date-input" type="date" id="lyfPlanDate" value="'+escapeHtml(lyfPlanDate)+'">'+(items.map(x=>'<label class="lyf-plan-row '+(x.done?'done':'')+'"><input type="checkbox" data-plan-check="'+escapeHtml(x.id)+'" '+(x.done?'checked':'')+'><span>'+escapeHtml(x.title)+(x.time?' · '+escapeHtml(x.time):'')+(x.minutes?' · '+escapeHtml(x.minutes)+' min':'')+(x.goalId?' · '+escapeHtml(lyfData.goals.find(g=>g.id===x.goalId)?.title||'Goal'):'')+'</span><button type="button" data-focus="'+escapeHtml(x.id)+'">Focus</button><button type="button" data-plan-delete="'+escapeHtml(x.id)+'">×</button></label>').join('')||'<p class="lyf-muted">Nothing planned for this date.</p>')+'</section><section class="lyf-section"><h3>Journey journal</h3><p class="lyf-muted">Your entries are kept by date in your personal Shytphone space.</p><button data-lyf-tab-link="today">Open today</button></section>';
     panel.querySelector('[data-lyf-action="add-inbox"]')?.addEventListener('click',()=>{const title=prompt('Capture a task or idea');if(!title?.trim())return;lyfData.plan.unshift({id:uid(),title:title.trim(),date:'',done:false});lyfEvent('inbox','Captured an idea',title.trim());lyfSave();renderShytLyf()});
     panel.querySelectorAll('[data-inbox-check]').forEach(el=>el.addEventListener('change',()=>{const x=lyfData.plan.find(i=>i.id===el.dataset.inboxCheck);if(x){x.date=lyfPlanDate;lyfSave();renderShytLyf()}}));
     panel.querySelector('#lyfPlanDate')?.addEventListener('change',e=>{lyfPlanDate=e.target.value||todayStr();renderShytLyf()});
@@ -1090,7 +1303,7 @@
       const subs = (t.subtasks || []).filter(s => s.text).slice(0, 4);
       const completedSubs=subs.filter(s=>s.done).length;
       const subLine = subs.length ? `<div class="htw-subtask-block"><div class="htw-subtask-progress"><span>${completedSubs}/${subs.length} steps</span><i><b style="width:${Math.round(completedSubs/subs.length*100)}%"></b></i></div><div class="htw-item-subs">${subs.map(s => `<div class="htw-subtask-row ${s.done?'done':''}"><span class="htw-subtask-dot">${s.done?'✓':''}</span><span>${escapeHtml(s.text)}</span></div>`).join('')}</div></div>` : '';
-      return `<div class="htw-item ${t.completed ? 'done' : ''}" data-id="${t.id}"><button class="htw-check ${t.completed ? 'checked' : ''}" aria-label="Toggle"></button><div class="htw-item-content"><div class="htw-item-title">${escapeHtml(t.title || 'Untitled')}</div>${subLine}</div></div>`;
+      return `<div class="htw-item ${t.completed ? 'done' : ''}" data-id="${escapeHtml(t.id)}"><button class="htw-check ${t.completed ? 'checked' : ''}" aria-label="Toggle"></button><div class="htw-item-content"><div class="htw-item-title">${escapeHtml(t.title || 'Untitled')}</div>${subLine}</div></div>`;
     }).join('');
     htwList.querySelectorAll('.htw-check').forEach(btn => {
       btn.addEventListener('click', e => {
@@ -1116,7 +1329,7 @@
   document.getElementById('htwRefresh')?.addEventListener('click', e => { e.stopPropagation(); renderHomeWidget(); });
 
   // ==================== JOURNAL ====================
-  let journalEntries=[],journalLoaded=false,journalBusy=false,journalSaveTimer=null,journalSaving=false,journalSaveAgain=false;
+  let journalEntries=[],journalLoaded=false,journalCloudReady=false,journalVersion=0,journalGeneration=0,journalBusy=false,journalSaveTimer=null,journalSaving=false,journalSaveAgain=false;
   let currentJournalId=null,journalAttachmentData=null,journalSketchDirty=false;
   const journalLocalKey='shytphone-journal-local-v1';
   const journalEl=id=>document.getElementById(id);
@@ -1138,29 +1351,59 @@
       if(error){
         try{journalEntries=JSON.parse(scopedStorage.getItem(journalLocalKey)||'[]')}catch(_){journalEntries=[]}
         if(status)status.textContent='PRIVATE NOTEBOOK · DEVICE COPY';
+        document.getElementById('journalSyncResolve')?.classList.remove('hidden');
       }else{
-        journalEntries=Array.isArray(result?.entries)?result.entries:[];
-        if(status)status.textContent='YOUR PRIVATE NOTEBOOK';
+        let deviceCopy=null;
+        try{const saved=scopedStorage.getItem(journalLocalKey);if(saved!==null)deviceCopy=JSON.parse(saved)}catch(_){}
+        if(Array.isArray(deviceCopy)){
+          // Never overwrite unsynced offline edits with a later cloud load, or
+          // upload the device copy over an independently changed cloud copy.
+          journalEntries=deviceCopy;journalCloudReady=false;
+          if(status)status.textContent='UNSYNCED DEVICE COPY · EXPORT BEFORE CLEARING APP DATA';
+          document.getElementById('journalSyncResolve')?.classList.remove('hidden');
+        }else{
+          journalCloudReady=true;journalVersion=Number.isSafeInteger(result?.updatedAt)?result.updatedAt:0;journalEntries=Array.isArray(result?.entries)?result.entries:[];
+          if(status)status.textContent='YOUR PRIVATE NOTEBOOK';
+        }
       }
       journalLoaded=true;renderJournal();
     });
   }
+  const journalConflictBackup='shytphone-journal-conflict-backup-v1';
+  showSyncBackup('journalSyncBackup',journalConflictBackup);
+  document.getElementById('journalSyncBackup')?.addEventListener('click',()=>downloadSyncBackup('journal',journalConflictBackup));
+  document.getElementById('journalSyncResolve')?.addEventListener('click',()=>{
+    if(journalSaving)return;
+    const useDevice=confirm('Use Journal from this device? The cloud copy will be backed up on this device before it is replaced.');
+    if(!useDevice&&!confirm('Use cloud Journal instead? This device copy will be backed up before it is replaced. Cancel keeps both unchanged.'))return;
+    const generation=journalGeneration;
+    callJournalEndpoint({action:'load'},(error,result)=>{
+      if(error||!Array.isArray(result?.entries)||!Number.isSafeInteger(result?.updatedAt)){alert('Could not load the cloud copy. Nothing was changed.');return}
+      if(generation!==journalGeneration||!journalEditor?.classList.contains('hidden')){alert('A page changed while resolving. Close the editor and try again.');return}
+      try{scopedStorage.setItem(journalConflictBackup,JSON.stringify(useDevice?result.entries:journalEntries))}catch(_){alert('Could not save a backup on this device. Nothing was changed.');return}
+      showSyncBackup('journalSyncBackup',journalConflictBackup);journalVersion=result.updatedAt;journalCloudReady=true;
+      document.getElementById('journalSyncResolve')?.classList.add('hidden');
+      if(useDevice)flushJournal();else{journalEntries=result.entries;scopedStorage.removeItem(journalLocalKey);renderJournal()}
+    });
+  });
   function persistJournal(){
     if(!journalLoaded)return;
+    journalGeneration++;scopedStorage.setItem(journalLocalKey,JSON.stringify(journalEntries));
     if(journalSaveTimer)clearTimeout(journalSaveTimer);
     journalSaveTimer=setTimeout(flushJournal,450);
   }
   function flushJournal(){
     if(!journalLoaded)return;
+    if(journalSaveTimer){clearTimeout(journalSaveTimer);journalSaveTimer=null}
     if(journalSaving){journalSaveAgain=true;return}
     journalSaving=true;
-    const snapshot=journalEntries.map(x=>({...x}));
-    if(!tg?.Serverless?.call){scopedStorage.setItem(journalLocalKey,JSON.stringify(snapshot));journalSaving=false;return}
-    callJournalEndpoint({action:'save',entries:snapshot},error=>{
+    const snapshot=journalEntries.map(x=>({...x})),generation=journalGeneration;
+    if(!journalCloudReady){scopedStorage.setItem(journalLocalKey,JSON.stringify(snapshot));journalSaving=false;return}
+    callJournalEndpoint({action:'save',entries:snapshot,expectedUpdatedAt:journalVersion},(error,result)=>{
       journalSaving=false;
       const status=journalEl('journalTodayLabel');
-      if(error){if(status)status.textContent='SYNC FAILED · YOUR CURRENT EDITS ARE STILL HERE';console.warn('Journal sync failed',error)}
-      else if(status)status.textContent='PRIVATE NOTEBOOK · SYNCED';
+      if(error||!result?.ok){scopedStorage.setItem(journalLocalKey,JSON.stringify(journalEntries));journalCloudReady=false;document.getElementById('journalSyncResolve')?.classList.remove('hidden');if(status)status.textContent=result?.conflict?'CONFLICT · UNSYNCED DEVICE COPY':'SYNC FAILED · UNSYNCED DEVICE COPY';console.warn('Journal sync failed',error||result)}
+      else{journalVersion=result.updatedAt;if(generation===journalGeneration)scopedStorage.removeItem(journalLocalKey);if(status)status.textContent='PRIVATE NOTEBOOK · SYNCED'}
       if(journalSaveAgain){journalSaveAgain=false;flushJournal()}
     });
   }
@@ -1307,7 +1550,7 @@
   journalEl('journalSketch')?.addEventListener('pointercancel',e=>{try{e.currentTarget.releasePointerCapture(e.pointerId)}catch(_){}});
 
   journalEl('journalExport')?.addEventListener('click',()=>{
-    const text=journalEntries.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(e=>'# '+(e.title||'Untitled')+'\\n'+(e.date||'')+' · '+(e.mood||'')+'\\n\\n'+(e.content||'')).join('\\n\\n---\\n\\n');
+    const text=journalEntries.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(e=>'# '+(e.title||'Untitled')+'\n'+(e.date||'')+' · '+(e.mood||'')+'\n\n'+(e.content||'')).join('\n\n---\n\n');
     const blob=new Blob([text],{type:'text/markdown'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='shytphone-journal.md';a.click();URL.revokeObjectURL(url);
   });
 

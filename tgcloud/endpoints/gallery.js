@@ -2,8 +2,9 @@ import { api, db, EndpointError } from 'sdk';
 import { desc, eq, and } from 'sdk/db';
 import { galleryItems } from '../schema.js';
 
-const STORAGE_CHANNEL_ID = -1006010068271;
+import { STORAGE_CHANNEL_ID, GALLERY_MAX_FILE_BYTES } from '../lib/config.js';
 const MAX_ITEMS = 8;
+let cachedAccess = null;
 
 const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 function decodeBase64(raw) {
@@ -53,7 +54,7 @@ function toBase64(value) {
   return out;
 }
 
-export default async function (_input, ctx) {
+export default async function (input, ctx) {
   const user = ctx?.initData?.user;
   if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) {
     throw new EndpointError('Open Shytphone from Telegram to view your gallery.');
@@ -62,7 +63,9 @@ export default async function (_input, ctx) {
   let isAdmin = false;
   let channelStatus = null;
   let channelError = null;
-  try {
+  if (cachedAccess && cachedAccess.expires > Date.now()) {
+    ({ isAdmin, channelStatus, channelError } = cachedAccess);
+  } else try {
     const bot = await api.getMe();
     const member = await api.getChatMember({
       chat_id: STORAGE_CHANNEL_ID,
@@ -73,19 +76,22 @@ export default async function (_input, ctx) {
   } catch (error) {
     channelError = String(error?.description || error?.message || 'Channel access check failed').slice(0, 240);
   }
+  if (!channelError) cachedAccess = { isAdmin, channelStatus, channelError, expires: Date.now() + 60000 };
+  const offset = Number.isSafeInteger(input?.offset) && input.offset >= 0 ? Math.min(input.offset, 100000) : 0;
 
   const rows = await db.select().from(galleryItems)
     .where(and(eq(galleryItems.channelId, STORAGE_CHANNEL_ID), eq(galleryItems.userId, user.id)))
     .orderBy(desc(galleryItems.createdAt), desc(galleryItems.id))
     .limit(MAX_ITEMS)
+    .offset(offset)
     .all();
 
   const loaded = await Promise.all(rows.map(async row => {
     try {
       // TGCloud's getFileContent returns the file bytes as a Uint8Array.
       const bytes = await api.getFileContent(row.fileId);
-      if (!(bytes instanceof Uint8Array) || !bytes.length) {
-        throw new Error('Telegram returned empty or invalid image bytes');
+      if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > GALLERY_MAX_FILE_BYTES) {
+        throw new Error('Telegram returned empty, oversized or invalid image bytes');
       }
       const base64 = toBase64(bytes);
       return {
@@ -116,6 +122,7 @@ export default async function (_input, ctx) {
     items,
     count: items.length,
     indexedCount: rows.length,
+    nextOffset: rows.length === MAX_ITEMS ? offset + rows.length : null,
     failedCount,
     failedItems,
     isAdmin,

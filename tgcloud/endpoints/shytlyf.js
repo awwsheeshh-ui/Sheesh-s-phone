@@ -1,6 +1,8 @@
 import { db, EndpointError } from 'sdk';
 import { eq } from 'sdk/db';
 import { userShytLyf } from '../schema.js';
+import { saveLegacy } from '../lib/legacy-sync.js';
+import { tryProjectSnapshot } from '../lib/projections.js';
 
 export default async function (input, ctx) {
   const user = ctx?.initData?.user;
@@ -11,7 +13,8 @@ export default async function (input, ctx) {
   if (action === 'load') {
     const row = await db.select().from(userShytLyf)
       .where(eq(userShytLyf.userId, user.id)).get();
-    return { data: row?.data || null };
+    if (row) await tryProjectSnapshot('shytlyf', user.id, row.updatedAt, row.data);
+    return { data: row?.data || null, updatedAt: row?.updatedAt || 0 };
   }
   if (action === 'save') {
     const data = input?.data;
@@ -25,13 +28,10 @@ export default async function (input, ctx) {
         throw new EndpointError('Invalid Shyt Lyf ' + key + ' data.');
       }
     }
-    await db.insert(userShytLyf).values({
-      userId: user.id, data, updatedAt: Date.now(),
-    }).onConflictDoUpdate({
-      target: userShytLyf.userId,
-      set: { data, updatedAt: Date.now() },
-    }).run();
-    return { ok: true, updatedAt: Date.now() };
+    if (input.expectedUpdatedAt !== undefined && (!Number.isSafeInteger(input.expectedUpdatedAt) || input.expectedUpdatedAt < 0)) throw new EndpointError('Invalid sync version.');
+    const result = await saveLegacy(userShytLyf, 'data', user.id, data, input.expectedUpdatedAt);
+    if (result.ok) await tryProjectSnapshot('shytlyf', user.id, result.updatedAt, data);
+    return result;
   }
   throw new EndpointError('Unknown Shyt Lyf action.');
 }
