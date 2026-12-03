@@ -63,27 +63,47 @@
     if(galleryBusy)return;
     if(!tg?.Serverless?.call){galleryStatus('Open Shytphone inside Telegram to connect storage.','warning');return}
     galleryBusy=true;
-    const sync=document.getElementById('gallerySync');if(sync)sync.classList.add('is-loading');
+    const sync=document.getElementById('gallerySync');
+    if(sync)sync.classList.add('is-loading');
     galleryStatus('Syncing…');
+    let settled=false;
+    const finish=()=>{galleryBusy=false;if(sync)sync.classList.remove('is-loading')};
+    const timeoutId=setTimeout(()=>{
+      if(settled)return;
+      settled=true;finish();
+      galleryStatus('Gallery timed out. Check the storage channel connection and tap Sync to retry.','error');
+    },20000);
     try {
       tg.Serverless.call('gallery',{},response=>{
-        galleryBusy=false;if(sync)sync.classList.remove('is-loading');
+        if(settled)return;
+        settled=true;clearTimeout(timeoutId);finish();
         let result=response;
-        for(let depth=0;depth<4&&result&& !Array.isArray(result.items);depth++){
+        for(let depth=0;depth<6&&result&&!Array.isArray(result.items);depth++){
           if(typeof result==='string'){try{result=JSON.parse(result);continue}catch(_){break}}
           if(result.error||result.ok===false){galleryStatus(String(result.error||result.message||'Gallery request failed'),'error');return}
-          result=result.data??result.result??result.response??result.body??result.payload??result;
-          if(result===response)break;
+          const next=result.data??result.result??result.response??result.body??result.payload;
+          if(next===undefined||next===result)break;
+          result=next;
         }
         if(result?.error){galleryStatus(String(result.error),'error');return}
         if(!result||!Array.isArray(result.items)){
           const keys=result&&typeof result==='object'?Object.keys(result).join(', '):typeof result;
           galleryStatus('Gallery response format unexpected ('+keys+'). Tap Sync to retry.','error');return
         }
-        galleryItems=result.items;galleryLoaded=true;renderGallery();
-        galleryStatus(galleryItems.length?galleryItems.length+' photos.':'No images yet.','info');
+        galleryItems=result.items.filter(item=>item&&typeof item.dataUrl==='string'&&item.dataUrl.startsWith('data:image/'));
+        galleryLoaded=true;renderGallery();
+        const notes=[];
+        if(result.isAdmin===false)notes.push('Bot is not an admin in the storage channel');
+        if(result.channelError)notes.push('Channel: '+String(result.channelError));
+        if(Number(result.failedCount)>0)notes.push(result.failedCount+' image(s) could not be loaded');
+        if(Number(result.indexedCount)===0)notes.push('No images indexed yet');
+        const summary=galleryItems.length?galleryItems.length+' photos loaded':'No images available';
+        galleryStatus(summary+(notes.length?' · '+notes.join(' · '):''),notes.length?'warning':'info');
       });
-    } catch(error){galleryBusy=false;if(sync)sync.classList.remove('is-loading');galleryStatus(error?.message||'Failed','error')}
+    } catch(error){
+      if(!settled){settled=true;clearTimeout(timeoutId);finish();}
+      galleryStatus(error?.message||'Gallery request failed. Tap Sync to retry.','error');
+    }
   }
   document.getElementById('gallerySync')?.addEventListener('click',()=>loadGallery());
   document.getElementById('galleryViewerClose')?.addEventListener('click',()=>document.getElementById('galleryViewer')?.classList.add('hidden'));
@@ -534,32 +554,60 @@
   (function initCalc() {
     const display = document.getElementById('calcDisplay');
     const keys = document.getElementById('calcKeys');
-    if (!display || !keys) return;
-    let cur = '0', prev = null, op = null, reset = false;
-    function show() { display.textContent = cur.length > 12 ? Number(cur).toExponential(6) : cur; }
-    function inputNum(n) {
-      if (reset) { cur = '0'; reset = false; }
-      if (n === '.' && cur.includes('.')) return;
-      cur = cur === '0' && n !== '.' ? n : cur + n; show();
+    if (!display || !keys || keys.dataset.initialized === 'true') return;
+    keys.dataset.initialized = 'true';
+    let current = '0', previous = null, operator = null, waitingForOperand = false, hasError = false;
+    const clean = n => {
+      if (!Number.isFinite(n)) return 'Error';
+      if (Object.is(n, -0)) n = 0;
+      return String(Number(n.toPrecision(12)));
+    };
+    function show() {
+      display.textContent = hasError ? 'Error' : (current.length > 13 ? Number(current).toExponential(6) : current);
+      display.setAttribute('aria-live','polite');
     }
-    function apply() {
-      if (prev === null || op === null) return;
-      const a = parseFloat(prev), b = parseFloat(cur);
-      let r = a;
-      if (op === '+') r = a + b; else if (op === '-') r = a - b; else if (op === '*') r = a * b; else if (op === '/') r = b === 0 ? 'Error' : a / b;
-      cur = String(r === 'Error' ? r : parseFloat(Number(r).toPrecision(12)));
-      prev = null; op = null; reset = true; show();
+    function clearAll() {
+      current='0'; previous=null; operator=null; waitingForOperand=false; hasError=false; show();
     }
-    keys.addEventListener('click', e => {
-      const btn = e.target.closest('button[data-k]'); if (!btn) return;
-      const k = btn.dataset.k;
-      if ('0123456789.'.includes(k)) inputNum(k);
-      else if (k === 'C') { cur = '0'; prev = null; op = null; reset = false; show(); }
-      else if (k === '±') { cur = String(parseFloat(cur) * -1); show(); }
-      else if (k === '%') { cur = String(parseFloat(cur) / 100); show(); }
-      else if ('+-*/'.includes(k)) { if (prev !== null && op && !reset) apply(); prev = cur; op = k; reset = true; }
-      else if (k === '=') apply();
+    function enterDigit(k) {
+      if (hasError) clearAll();
+      if (waitingForOperand) { current=k==='.'?'0.':'0'; waitingForOperand=false; }
+      if (k==='.') { if (!current.includes('.')) current+='.'; }
+      else current=current==='0'?k:current+k;
+      show();
+    }
+    function calculate(a,b,op) {
+      if (op==='+') return a+b;
+      if (op==='-') return a-b;
+      if (op==='*') return a*b;
+      if (op==='/') return b===0?NaN:a/b;
+      return b;
+    }
+    function equals() {
+      if (previous===null || !operator || hasError) return;
+      const result=calculate(Number(previous),Number(current),operator);
+      const formatted=clean(result);
+      if(formatted==='Error'){hasError=true;current='0';}
+      else current=formatted;
+      previous=null;operator=null;waitingForOperand=true;show();
+    }
+    keys.addEventListener('click',e=>{
+      const btn=e.target.closest('button[data-k]');
+      if(!btn)return;
+      const k=btn.dataset.k;
+      if(k==='C'){clearAll();return;}
+      if('0123456789.'.includes(k) && k.length===1){enterDigit(k);return;}
+      if(hasError)return;
+      if(k==='±'){if(Number(current)!==0)current=clean(-Number(current));show();return;}
+      if(k==='%'){current=clean(Number(current)/100);show();return;}
+      if('+-*/'.includes(k)){
+        if(previous!==null && operator && !waitingForOperand) equals();
+        if(hasError)return;
+        previous=current;operator=k;waitingForOperand=true;return;
+      }
+      if(k==='=')equals();
     });
+    show();
   })();
 
   // Clock app
