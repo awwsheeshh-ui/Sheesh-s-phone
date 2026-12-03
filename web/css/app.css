@@ -211,3 +211,62 @@ button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .switch input:checked+span{background:#9b8bd2}
 .switch input:checked+span:before{transform:translateX(20px)}
 .widgets-note{padding:14px}
+
+/* Widget collection, countdown and live per-widget settings */
+.home-todo-widget{overflow:hidden}
+.widget-settings-trigger{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:#ffffff55;color:inherit;flex:0 0 auto}
+.widget-settings-trigger svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.widget-inline-settings{position:absolute;z-index:12;inset:46px 8px 8px;padding:12px;border-radius:14px;background:rgba(27,24,35,.96);color:#f5edf4;overflow:auto;box-shadow:0 8px 26px #0007;backdrop-filter:blur(12px);display:flex;flex-direction:column;gap:9px}
+.inline-settings-title{font-size:13px;font-weight:750;margin-bottom:2px}
+.widget-inline-settings label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#ded8e5}
+.widget-inline-settings input[type=color]{width:100%;height:28px;border:0;background:transparent}
+.widget-inline-settings input[type=range]{width:100%;accent-color:#e99aba}
+.widget-inline-settings input[type=text],.widget-inline-settings input[type=datetime-local]{width:100%;padding:7px;border-radius:8px;background:#ffffff15;color:#fff;border:1px solid #ffffff22;font:inherit}
+.widget-inline-settings output{font-size:10px;color:#e7b7d0}
+.home-countdown-widget{grid-column:span 4;position:relative;min-width:0;min-height:150px;padding:15px 16px;border-radius:20px;background:linear-gradient(145deg,#a9c9ff,#7c91db 58%,#7466b7);color:#171d3c;box-shadow:0 12px 30px #0004;overflow:hidden;touch-action:none;user-select:none}
+.countdown-top{display:flex;justify-content:space-between;align-items:center}
+.countdown-top small,.countdown-top b{display:block}
+.countdown-top small{font-size:9px;letter-spacing:1.5px;opacity:.65}
+.countdown-top b{font-size:16px;margin-top:3px}
+.countdown-time{font-size:23px;font-weight:800;letter-spacing:-.7px;margin-top:19px}
+.countdown-date{font-size:11px;opacity:.68;margin-top:5px}
+.home-countdown-widget .widget-inline-settings{inset:50px 8px 8px}
+.widget-store-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.widget-store-card{min-width:0;padding:12px;border-radius:18px;background:#ffffff0b;border:1px solid #ffffff14}
+.widget-preview{height:112px;border-radius:13px;margin-bottom:12px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.todo-preview{background:linear-gradient(145deg,#f7b0cc,#e889b0);flex-direction:column;align-items:flex-start;padding:15px;gap:8px}
+.preview-tick{width:19px;height:19px;border:2px solid #66384b;border-radius:50%;display:grid;place-items:center;font-size:11px;color:#66384b}
+.preview-lines{width:75%;height:7px;border-radius:8px;background:#66384b55}
+.preview-lines.short{width:48%}
+.countdown-preview{background:linear-gradient(145deg,#a9c9ff,#7466b7);flex-direction:column;color:#171d3c;gap:3px}
+.countdown-preview strong{font-size:32px;line-height:1}
+.countdown-preview small{font-size:9px;letter-spacing:1.3px}
+.preview-calendar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.widget-store-card h3{font-size:15px;margin:0 0 5px}
+.widget-store-card p{font-size:11px;line-height:1.45;color:var(--muted);min-height:48px;margin:0 0 12px}
+.widget-store-card>button{width:100%;padding:9px 6px;border-radius:10px;background:#c7b8f3;color:#252037;font-size:11px;font-weight:700}
+.widget-store-card>button.widget-manage{margin-top:6px;background:#ffffff12;color:#e8e4f1;border:1px solid #ffffff15}
+.launcher-placeholder{border:1.5px dashed #c7b8f388;border-radius:16px;background:#c7b8f318;min-width:0;min-height:70px;box-sizing:border-box}
+.launcher-source-hidden{opacity:.16!important;transform:scale(.96)}
+.launcher-ghost{position:fixed;z-index:9999;pointer-events:none;left:0;top:0;margin:0!important;opacity:.94;transform:scale(1.06);filter:drop-shadow(0 16px 28px #0009);border-radius:16px}
+.gallery-header{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 14px) 15px 12px}
+.gallery-title{flex:1}.gallery-title h2{font-size:23px;margin:0}
+.gallery-sync{width:38px;height:38px;border-radius:12px;background:#ffffff12;display:grid;place-items:center}
+.gallery-sync svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gallery-sync.is-loading svg{animation:gallery-spin .8s linear infinite}
+@keyframes gallery-spin{to{transform:rotate(360deg)}}
+.gallery-status{margin:0 15px 12px;padding:10px 12px;border-radius:11px;background:#ffffff0b;color:#aaa8b8;font-size:11px;line-height:1.45}
+.gallery-status[data-kind=warning]{color:#f1d29b;background:#f1d29b12}
+.gallery-status[data-kind=error]{color:#ffaaaa;background:#ff777712}
+.gallery-status[data-kind=success]{color:#a8e6cf;background:#a8e6cf12}
+.gallery-grid{flex:1;overflow:auto;padding:0 12px 100px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:112px;gap:5px;align-content:start}
+.gallery-item{position:relative;overflow:hidden;border-radius:8px;background:#ffffff0b}
+.gallery-item img{width:100%;height:100%;object-fit:cover;display:block}
+.gallery-item span{position:absolute;bottom:0;left:0;right:0;padding:12px 5px 5px;background:linear-gradient(transparent,#0009);color:#fff;font-size:9px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gallery-empty{position:absolute;left:20px;right:20px;top:48%;transform:translateY(-50%);text-align:center;color:var(--muted);font-size:12px}
+.gallery-empty strong{display:block;color:#e8e6f0;font-size:16px;margin-bottom:5px}
+.gallery-viewer{position:absolute;inset:0;z-index:80;background:#05060aee;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:50px 12px 24px}
+.gallery-viewer.hidden{display:none!important}
+.gallery-viewer>button{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:14px;width:40px;height:40px;border-radius:50%;background:#ffffff18;font-size:26px}
+.gallery-viewer img{max-width:100%;max-height:78%;object-fit:contain}
+.gallery-viewer p{font-size:12px;color:#ddd;margin-top:12px}
