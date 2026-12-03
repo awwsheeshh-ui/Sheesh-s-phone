@@ -8,6 +8,7 @@
   const aboutView = document.getElementById('aboutView');
   const notesView = document.getElementById('notesView');
   const todoView = document.getElementById('todoView');
+  const widgetsView = document.getElementById('widgetsView');
   const noteEditor = document.getElementById('noteEditor');
   const taskEditor = document.getElementById('taskEditor');
   const recentApps = document.getElementById('recentApps');
@@ -31,10 +32,11 @@
 
   // Navigation
   function openApp(name) {
-    [galleryView, aboutView, notesView, todoView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, aboutView, notesView, todoView, widgetsView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'gallery') galleryView?.classList.remove('hidden');
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); try { renderNotes(); } catch(_){} }
+    if (name === 'widgets') widgetsView?.classList.remove('hidden');
     if (name === 'todo') {
       todoView?.classList.remove('hidden');
       todoTab = 'today';
@@ -43,7 +45,7 @@
     try { tg?.BackButton?.show(); } catch (_) {}
   }
   function closeApp() {
-    [galleryView, aboutView, notesView, todoView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, aboutView, notesView, todoView, widgetsView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   document.querySelectorAll('[data-open]').forEach(btn => {
@@ -73,14 +75,16 @@
   } catch (_) {}
 
   // Page swipe
-  let pageIdx = 0;
+  let pageIdx = window.__launcherPageIndex || 0;
   let startX = 0;
   viewport?.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
   viewport?.addEventListener('touchend', e => {
+    if (window.__shytphoneDragging) return;
     const dx = e.changedTouches[0].clientX - startX;
     if (Math.abs(dx) < 50) return;
     if (dx < 0 && pageIdx < 1) pageIdx++;
     if (dx > 0 && pageIdx > 0) pageIdx--;
+    window.__launcherPageIndex = pageIdx;
     pages.style.transform = `translateX(-${pageIdx * 100}%)`;
   }, { passive: true });
 
@@ -475,7 +479,7 @@
   });
 
   // Drag + resize widget
-  if (homeTodoWidget) {
+  if (homeTodoWidget && !window.__shytphoneLauncherV2) {
     let drag = null;
     const sizes = ['s', 'm', 'l'];
     const pageEl = homeTodoWidget.closest('.page') || document.getElementById('pages');
