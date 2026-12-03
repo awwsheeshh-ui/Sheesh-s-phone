@@ -7,7 +7,7 @@
   const todo=document.getElementById('homeTodoWidget');
   const manager=document.getElementById('widgetsView');
   const managerContent=document.getElementById('widgetsContent');
-  let activePage=0, drag=null, pressTimer=null;
+  let activePage=0, drag=null, pressTimer=null, suppressClickUntil=0;
   const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
   const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
   const defaultTodoStyle={bg:'#e889b0',alpha:1,height:170,span:4,radius:20};
@@ -77,7 +77,7 @@
     for(const el of others){const r=el.getBoundingClientRect();const vertical=e.clientY<r.top+r.height/2;const horizontal=e.clientX<r.left+r.width/2;if(e.clientY<r.bottom&&((vertical&&e.clientY>=r.top)||(e.clientX<r.right&&horizontal))){grid.insertBefore(drag.placeholder,el);inserted=true;break}}
     if(!inserted)grid.appendChild(drag.placeholder);
   }
-  function finishDrag(){if(!drag)return;const d=drag;d.placeholder.parentElement.insertBefore(d.item,d.placeholder);d.placeholder.remove();d.ghost.remove();d.item.classList.remove('launcher-source-hidden');saveLayout();drag=null;window.__shytphoneDragging=false;window.__launcherSuppressSwipeUntil=Date.now()+500}
+  function finishDrag(){if(!drag)return;const d=drag;d.placeholder.parentElement.insertBefore(d.item,d.placeholder);d.placeholder.remove();d.ghost.remove();d.item.classList.remove('launcher-source-hidden');saveLayout();suppressClickUntil=Date.now()+650;drag=null;window.__shytphoneDragging=false;window.__launcherSuppressSwipeUntil=Date.now()+500}
   document.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget');if(!item||e.target.closest('.widget-settings-trigger,.htw-actions button,input,textarea'))return;
     const state={item,x:e.clientX,y:e.clientY,event:e};drag={pending:state};
@@ -89,6 +89,7 @@
   },{passive:false});
   document.addEventListener('pointerup',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag()});
   document.addEventListener('pointercancel',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag()});
+  document.addEventListener('click',e=>{if(Date.now()<suppressClickUntil&&e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget')){e.preventDefault();e.stopImmediatePropagation()}},true);
   restoreLayout();
   if(read(LAYOUT_KEY,null)?.flat().includes('widget-countdown')){const w=ensureCountdown();const saved=read(LAYOUT_KEY,[]);saved.forEach((ids,i)=>{if(ids.includes('widget-countdown'))grids[i].appendChild(w)})}
   setInterval(()=>{const w=document.getElementById('homeCountdownWidget');if(w)updateCountdown(w)},30000);
