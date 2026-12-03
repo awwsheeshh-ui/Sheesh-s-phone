@@ -72,9 +72,9 @@
     ghost.style.margin='0';
     document.body.appendChild(ghost);
     drag={item,placeholder,ghost,sourceGrid:item.parentElement,offsetX:e.clientX-rect.left,offsetY:e.clientY-rect.top,pointerId:e.pointerId};
+    try{item.setPointerCapture(e.pointerId)}catch(_){}
     item.style.display='none';
     moveGhost(e);
-    try{item.setPointerCapture(e.pointerId)}catch(_){}
     window.__shytphoneDragging=true;
   }
   function moveGhost(e){
