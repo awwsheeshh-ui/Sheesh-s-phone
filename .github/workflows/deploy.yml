@@ -43,7 +43,16 @@ jobs:
       - name: Sync Telegram webhook update types
         env:
           TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
-        run: npx tgcloud webhook sync
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if npx tgcloud webhook sync; then
+              exit 0
+            fi
+            echo "Webhook sync attempt $attempt failed; retrying with backoff..."
+            sleep $((attempt * 2))
+          done
+          echo "Webhook sync failed after 5 attempts."
+          exit 1
 
       - name: Apply database migrations
         env:
