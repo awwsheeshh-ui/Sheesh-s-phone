@@ -79,7 +79,8 @@
   let startX = 0;
   viewport?.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
   viewport?.addEventListener('touchend', e => {
-    if (window.__shytphoneDragging) return;
+    if (window.__shytphoneDragging || Date.now() < (window.__launcherSuppressSwipeUntil || 0)) return;
+    pageIdx = window.__launcherPageIndex ?? pageIdx;
     const dx = e.changedTouches[0].clientX - startX;
     if (Math.abs(dx) < 50) return;
     if (dx < 0 && pageIdx < 1) pageIdx++;
