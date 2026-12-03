@@ -98,21 +98,24 @@
     const old=el.querySelector('.widget-inline-settings');if(old){old.remove();return}
     const panel=document.createElement('div');panel.className='widget-inline-settings';
     if(type==='todo'){
-      panel.innerHTML='<div class="inline-settings-title">To-Do appearance</div><label>Background <input type="color" data-prop="bg" value="'+todoStyle.bg+'"></label><label>Transparency <output>'+Math.round(todoStyle.alpha*100)+'%</output><input type="range" min="20" max="100" value="'+Math.round(todoStyle.alpha*100)+'" data-prop="alpha"></label><label>Height <output>'+todoStyle.height+' px</output><input type="range" min="90" max="340" step="10" value="'+todoStyle.height+'" data-prop="height"></label><label>Width <output>'+todoStyle.span+'/4 columns</output><input type="range" min="1" max="4" value="'+todoStyle.span+'" data-prop="span"></label><label>Corner radius <output>'+todoStyle.radius+' px</output><input type="range" min="8" max="36" value="'+todoStyle.radius+'" data-prop="radius"></label>';
-      panel.addEventListener('input',e=>{const p=e.target.dataset.prop;if(!p)return;todoStyle[p]=p==='bg'?e.target.value:(p==='alpha'?Number(e.target.value)/100:Number(e.target.value));const out=e.target.parentElement.querySelector('output');if(out)out.textContent=p==='alpha'?e.target.value+'%':p==='span'?e.target.value+'/4 columns':e.target.value+' px';write(TODO_STYLE_KEY,todoStyle);styleTodo()});
+      panel.innerHTML='<div class="inline-settings-title">To-Do appearance</div><label>Size <select data-prop="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label><label>Background <input type="color" data-prop="bg" value="'+todoStyle.bg+'"></label><label>Transparency <output>'+Math.round(todoStyle.alpha*100)+'%</output><input type="range" min="20" max="100" value="'+Math.round(todoStyle.alpha*100)+'" data-prop="alpha"></label><label>Corner radius <output>'+todoStyle.radius+' px</output><input type="range" min="8" max="36" value="'+todoStyle.radius+'" data-prop="radius"></label>';
+      panel.querySelector('[data-prop="size"]').value=todoStyle.size||'medium';
+      panel.addEventListener('input',e=>{const p=e.target.dataset.prop;if(!p)return;todoStyle[p]=p==='bg'||p==='size'?e.target.value:(p==='alpha'?Number(e.target.value)/100:Number(e.target.value));const out=e.target.parentElement.querySelector('output');if(out)out.textContent=p==='alpha'?e.target.value+'%':e.target.value+' px';write(TODO_STYLE_KEY,todoStyle);styleTodo()});
     }else if(type==='countdown'){
-      panel.innerHTML='<div class="inline-settings-title">Countdown settings</div><label>Title <input type="text" data-count="title" value="'+String(countdown.title||'').replace(/"/g,'"')+'"></label><label>Date & time <input type="datetime-local" data-count="date" value="'+countdown.date+'"></label>';
-      panel.addEventListener('input',e=>{const p=e.target.dataset.count;if(!p)return;countdown[p]=e.target.value;write(COUNTDOWN_KEY,countdown);updateCountdown(el)});
+      panel.innerHTML='<div class="inline-settings-title">Countdown settings</div><label>Size <select data-count="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label><label>Title <input type="text" data-count="title" value="'+String(countdown.title||'').replace(/"/g,'&quot;')+'"></label><label>Date & time <input type="datetime-local" data-count="date" value="'+countdown.date+'"></label>';
+      panel.querySelector('[data-count="size"]').value=countdown.size||'medium';
+      panel.addEventListener('input',e=>{const p=e.target.dataset.count;if(!p)return;if(p==='size'){countdown.size=e.target.value;applyPresetSize(el,countdown.size);write(COUNTDOWN_KEY,countdown)}else{countdown[p]=e.target.value;write(COUNTDOWN_KEY,countdown);updateCountdown(el)}});
     }else if(type==='clock'){
-      panel.innerHTML='<div class="inline-settings-title">Clock style</div>'+
+      panel.innerHTML='<div class="inline-settings-title">Clock style</div>'+'<label>Size <select data-clock="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>'+
         '<label>Style <select data-clock="style"><option value="default">Default</option><option value="neon">Neon</option><option value="minimal">Minimal</option><option value="bold">Bold</option></select></label>'+
         '<label>Font <select data-clock="font"><option value="sans">Sans</option><option value="mono">Mono</option><option value="serif">Serif</option></select></label>'+
         '<label>Colour <input type="color" data-clock="color" value="'+(clockCfg.color||'#eef0f6')+'"></label>'+
         '<label><input type="checkbox" data-clock="showDate" '+(clockCfg.showDate!==false?'checked':'')+'> Show date</label>';
+      panel.querySelector('[data-clock="size"]').value=clockCfg.size||'medium';
       panel.querySelector('[data-clock="style"]').value=clockCfg.style||'default';
       panel.querySelector('[data-clock="font"]').value=clockCfg.font||'sans';
       const apply=()=>{write(CLOCK_KEY,clockCfg);applyClockStyle(el);updateClock(el)};
-      panel.addEventListener('input',e=>{const p=e.target.dataset.clock;if(!p)return;if(p==='showDate')clockCfg.showDate=e.target.checked;else clockCfg[p]=e.target.value;apply()});
+      panel.addEventListener('input',e=>{const p=e.target.dataset.clock;if(!p)return;if(p==='showDate')clockCfg.showDate=e.target.checked;else if(p==='size'){clockCfg.size=e.target.value;applyPresetSize(el,clockCfg.size);apply()}else clockCfg[p]=e.target.value;apply()});
       panel.addEventListener('change',e=>{const p=e.target.dataset.clock;if(!p)return;if(p==='showDate')clockCfg.showDate=e.target.checked;else clockCfg[p]=e.target.value;apply()});
     }
     el.appendChild(panel);
