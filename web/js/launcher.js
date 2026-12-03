@@ -18,7 +18,8 @@
   grids.forEach(g=>[...g.children].forEach(itemId));
   const saveLayout=()=>write(LAYOUT_KEY,grids.map(g=>[...g.children].map(itemId)));
   function restoreLayout(){const saved=read(LAYOUT_KEY,null);if(!Array.isArray(saved))return;saved.forEach((ids,i)=>{if(!grids[i])return;ids.forEach(id=>{const el=[...document.querySelectorAll('.app-grid > *')].find(x=>itemId(x)===id);if(el)grids[i].appendChild(el)})})}
-  function styleTodo(){if(!todo)return;todo.style.background=todoStyle.bg;todo.style.opacity=String(todoStyle.alpha);todo.style.height=todoStyle.height+'px';todo.style.minHeight='90px';todo.style.maxHeight='none';todo.style.borderRadius=todoStyle.radius+'px';todo.style.gridColumn='span '+todoStyle.span;todo.style.position='relative';todo.style.left='';todo.style.top='';}
+  function hexRgba(hex,a){const h=String(hex||'#e889b0').replace('#','');const n=parseInt(h.length===3?h.split('').map(c=>c+c).join(''):h,16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'}
+  function styleTodo(){if(!todo)return;todo.style.background=hexRgba(todoStyle.bg,todoStyle.alpha);todo.style.opacity='1';todo.style.height=todoStyle.height+'px';todo.style.minHeight='90px';todo.style.maxHeight='none';todo.style.borderRadius=todoStyle.radius+'px';todo.style.gridColumn='span '+todoStyle.span;todo.style.position='relative';todo.style.left='';todo.style.top='';}
   styleTodo();
   const gearSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.4 13.5 1.1.9-1.8 3.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-3.6l-.3-1.5a7.8 7.8 0 0 1-1.5-.9l-1.4.5L7 14.4l1.1-.9a7.4 7.4 0 0 1 0-1.8L7 10.8l1.8-3.1 1.4.5a7.8 7.8 0 0 1 1.5-.9l.3-1.5h3.6l.2 1.5a7.8 7.8 0 0 1 1.5.9l1.4-.5 1.8 3.1-1.1.9a7.4 7.4 0 0 1 0 1.8Z"/></svg>';
   function ensureTodoGear(){if(!todo||todo.querySelector('.widget-settings-trigger'))return;const b=document.createElement('button');b.className='widget-settings-trigger';b.type='button';b.setAttribute('aria-label','Customize To-Do widget');b.innerHTML=gearSvg;todo.querySelector('.htw-actions')?.appendChild(b);b.addEventListener('click',e=>{e.stopPropagation();toggleInlineSettings('todo',todo)})}
@@ -78,7 +79,7 @@
   }
   function finishDrag(){if(!drag)return;const d=drag;d.placeholder.parentElement.insertBefore(d.item,d.placeholder);d.placeholder.remove();d.ghost.remove();d.item.classList.remove('launcher-source-hidden');saveLayout();drag=null;window.__shytphoneDragging=false;window.__launcherSuppressSwipeUntil=Date.now()+500}
   document.addEventListener('pointerdown',e=>{
-    if(e.button!==0)return;const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget');if(!item||e.target.closest('button,input,textarea'))return;
+    if(e.button!==0)return;const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget');if(!item||e.target.closest('.widget-settings-trigger,.htw-actions button,input,textarea'))return;
     const state={item,x:e.clientX,y:e.clientY,event:e};drag={pending:state};
     pressTimer=setTimeout(()=>{if(drag?.pending===state){beginDrag(item,state.event)}},180);
   });
@@ -88,7 +89,6 @@
   },{passive:false});
   document.addEventListener('pointerup',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag()});
   document.addEventListener('pointercancel',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag()});
-  document.getElementById('htwAdd')?.addEventListener('click',()=>document.querySelector('[data-open="todo"]')?.click());
   restoreLayout();
   if(read(LAYOUT_KEY,null)?.flat().includes('widget-countdown')){const w=ensureCountdown();const saved=read(LAYOUT_KEY,[]);saved.forEach((ids,i)=>{if(ids.includes('widget-countdown'))grids[i].appendChild(w)})}
   setInterval(()=>{const w=document.getElementById('homeCountdownWidget');if(w)updateCountdown(w)},30000);
