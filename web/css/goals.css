@@ -184,3 +184,15 @@
 #goalsView .lg-roadmap-row{gap:12px;min-height:62px}
 #goalsView .lg-task-detail-title #lgTaskDone{width:30px;height:30px;flex-basis:30px}
 @media(max-width:380px){#goalsView .lg-floating-nav{width:calc(100% - 28px);bottom:calc(62px + env(safe-area-inset-bottom) + 8px)}}
+
+/* Compact reference-style Overview / Tasks switcher; task creation belongs to Tasks */
+#goalsView .lg-floating-nav{width:min(76%,310px);max-width:310px;padding:5px;gap:0;border-radius:32px;}
+#goalsView .lg-floating-switch{width:100%;flex:1;gap:3px}
+#goalsView .lg-floating-switch button{min-height:42px;padding:10px 9px;font-size:13px;line-height:1.1}
+#goalsView .lg-floating-add{display:none!important}
+#goalsView .lg-task-page-add{width:38px;height:38px;flex:0 0 38px;border:1px solid #4b435f;border-radius:12px;background:#292633;color:#cfc5f4;font-size:23px;line-height:1}
+#goalsView .lg-crop-frame{height:auto;aspect-ratio:16/9;max-height:250px;border-radius:13px}
+#goalsView .lg-crop-frame img,#goalsView .lg-banner-preview img{width:100%;height:100%;object-fit:cover;aspect-ratio:16/9}
+#goalsView .lg-banner-preview img{height:auto;max-height:250px}
+#goalsView .lg-detail-cover.lg-full-cover{width:calc(100% + 28px);height:clamp(210px,34vh,300px);aspect-ratio:16/9;object-fit:cover}
+@media(max-width:380px){#goalsView .lg-floating-nav{width:min(78%,290px)}#goalsView .lg-floating-switch button{font-size:12px;padding:9px 7px}}
