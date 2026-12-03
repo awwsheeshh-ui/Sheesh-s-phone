@@ -54,8 +54,19 @@ export default async function (message) {
   }
 
   for (const record of records) {
+    const set = {
+      fileId: record.fileId,
+      mediaType: record.mediaType,
+      mimeType: record.mimeType,
+      caption: record.caption,
+      createdAt: record.createdAt,
+    };
+    if (record.userId) set.userId = record.userId;
     await db.insert(galleryItems).values(record)
-      .onConflictDoNothing({ target: [galleryItems.channelId, galleryItems.messageId, galleryItems.fileUniqueId] })
+      .onConflictDoUpdate({
+        target: [galleryItems.channelId, galleryItems.messageId, galleryItems.fileUniqueId],
+        set,
+      })
       .run();
   }
 }

@@ -74,6 +74,7 @@ export default async function (message) {
       mediaType: 'image',
       mimeType: String(doc.mime_type || 'image/jpeg'),
     };
+    if (!copiedMessageId || !media.fileId || !media.fileUniqueId) throw new Error('Telegram did not return a complete copied image reference');
     if (copiedMessageId && media.fileId && media.fileUniqueId) {
       await db.insert(galleryItems).values({
         channelId: STORAGE_CHANNEL_ID,

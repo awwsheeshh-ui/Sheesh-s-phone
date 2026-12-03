@@ -603,3 +603,62 @@ h2{margin:2px 0 0;font-size:22px}
 .recent-card-close{position:absolute;top:16px;right:16px;width:29px;height:29px;border-radius:50%;background:#080a10b8!important;color:white!important;font-size:21px!important;display:grid!important;place-items:center;padding:0!important;z-index:2}
 
 .recent-empty{flex:1;min-width:75vw;min-height:190px;display:grid;place-items:center;border:1px dashed #ffffff25;border-radius:22px;color:var(--muted);font-size:14px}
+
+
+/* Detailed analog watch faces; the dial itself is the widget. */
+.app-grid>.home-clock-widget[data-type="analog"],.widget-editor-preview .home-clock-widget[data-type="analog"]{display:flex!important;align-items:center!important;justify-content:center!important;width:var(--watch-diameter,194px)!important;height:var(--watch-diameter,194px)!important;min-width:var(--watch-diameter,194px)!important;max-width:var(--watch-diameter,194px)!important;min-height:var(--watch-diameter,194px)!important;max-height:var(--watch-diameter,194px)!important;padding:0!important;margin:8px auto!important;gap:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:0!important;overflow:visible!important}
+.app-grid>.home-clock-widget[data-type="analog"][data-widget-size="small"]{--watch-diameter:144px}
+.app-grid>.home-clock-widget[data-type="analog"][data-widget-size="medium"]{--watch-diameter:194px}
+.app-grid>.home-clock-widget[data-type="analog"][data-widget-size="large"]{--watch-diameter:236px}
+.hcw-analog-face{position:relative!important;width:100%!important;height:100%!important;aspect-ratio:1!important;flex:none!important;border-radius:50%!important;overflow:hidden!important;isolation:isolate;box-sizing:border-box!important;margin:0!important;border:7px solid var(--watch-bezel,#aeb7c7)!important;background:radial-gradient(circle at 35% 25%,var(--watch-highlight,#ffffff35),transparent 48%),radial-gradient(circle at 50% 55%,var(--watch-face,#252b39) 0 66%,var(--watch-face-edge,#151a24) 100%)!important;box-shadow:inset 0 0 0 1px #ffffff50,inset 0 4px 14px #ffffff22,inset 0 -10px 22px #0008,0 12px 28px #0009,0 2px 3px #ffffff35!important}
+.hcw-dial-svg{position:absolute;inset:0;width:100%;height:100%}
+.hcw-dial-svg .dial-bezel{fill:none;stroke:var(--watch-bezel-inner,#ffffff70);stroke-width:1.2}
+.hcw-dial-svg .dial-track{fill:none;stroke:var(--watch-track,#ffffff25);stroke-width:1}
+.hcw-dial-svg .dial-tick{stroke:var(--watch-index,#d9dce6);stroke-width:1.4;stroke-linecap:round}
+.hcw-dial-svg .dial-tick.major{stroke-width:2.8}
+.hcw-dial-svg text{fill:var(--watch-numerals,#e9e7df);font:700 12px Georgia,serif;text-anchor:middle;dominant-baseline:middle}
+.hcw-watch-brand{position:absolute;top:27%;left:0;right:0;text-align:center;font:700 7px/1 system-ui;letter-spacing:2px;color:var(--watch-brand,#d7d8df)}
+.hcw-watch-date{position:absolute;top:59%;left:69%;width:15%;height:10%;display:grid;place-items:center;border-radius:3px;background:var(--watch-date-bg,#e6e0cf);color:var(--watch-date-fg,#20232c);font:700 9px ui-monospace,monospace;box-shadow:inset 0 1px 2px #0005}
+.hcw-hand{position:absolute!important;left:50%!important;bottom:50%!important;top:auto!important;z-index:3;border-radius:8px!important;transform-origin:50% 100%!important;margin-left:-1px;filter:drop-shadow(0 1px 1px #0009)}
+.hcw-hand.h-hour{height:25%!important;width:4px!important;background:var(--watch-hands,#e8e2d4)!important;margin-left:-2px}
+.hcw-hand.h-minute{height:36%!important;width:2.5px!important;background:var(--watch-hands,#e8e2d4)!important;margin-left:-1.25px}
+.hcw-hand.h-second{height:40%!important;width:1.2px!important;background:var(--clock-accent,#df7399)!important;margin-left:-.6px}
+.hcw-pin{position:absolute!important;z-index:4;left:50%!important;top:50%!important;width:9px!important;height:9px!important;border-radius:50%!important;background:var(--clock-accent,#df7399)!important;border:2px solid #fff8;box-shadow:0 1px 4px #0009;transform:translate(-50%,-50%)!important}
+.hcw-analog-face .subdial{fill:#0002;stroke:var(--watch-index,#d9dce6);stroke-width:1.5}
+.hcw-analog-face .tachy-ring{fill:none;stroke:var(--clock-accent,#df7399);stroke-width:2;stroke-dasharray:2 4}
+.hcw-analog-face .skeleton-ring{fill:none;stroke:var(--watch-index,#d9dce6);stroke-width:2}
+.hcw-analog-face .skeleton-bridge{stroke:var(--watch-index,#d9dce6);stroke-width:2;opacity:.6}
+.home-clock-widget[data-style="classic"] .hcw-analog-face{--watch-bezel:#c4b58e;--watch-bezel-inner:#fff8df;--watch-face:#eee6d2;--watch-face-edge:#bdb08e;--watch-highlight:#ffffffa0;--watch-track:#8b7c5b;--watch-index:#333849;--watch-numerals:#343847;--watch-brand:#6e6045;--watch-hands:#343847}
+.home-clock-widget[data-style="midnight"] .hcw-analog-face{--watch-bezel:#9ba7bd;--watch-bezel-inner:#e4ecff;--watch-face:#202b40;--watch-face-edge:#0a111f;--watch-highlight:#91b9ff55;--watch-track:#6e7d9c;--watch-index:#d7e4fa;--watch-numerals:#f2f5ff;--watch-brand:#b8c9e9;--watch-hands:#f0f3fa}
+.home-clock-widget[data-style="chronograph"] .hcw-analog-face{--watch-bezel:#b6beca;--watch-bezel-inner:#ffffff;--watch-face:#202632;--watch-face-edge:#080c14;--watch-highlight:#a7c9ff44;--watch-track:#e4e8ef55;--watch-index:#e5e9f1;--watch-numerals:#f1f4fa;--watch-brand:#e889b0;--watch-hands:#f2f1ed}
+.home-clock-widget[data-style="chronograph"] .hcw-watch-brand{top:18%}
+.home-clock-widget[data-style="racing"] .hcw-analog-face{--watch-bezel:#d1d5dd;--watch-bezel-inner:#ffffff;--watch-face:#101318;--watch-face-edge:#050608;--watch-highlight:#ffffff25;--watch-track:#e889b088;--watch-index:#f0f1f3;--watch-numerals:#f4f4f4;--watch-brand:#e889b0;--watch-hands:#f4f4f4}
+.home-clock-widget[data-style="skeleton"] .hcw-analog-face{--watch-bezel:#b7c0cd;--watch-bezel-inner:#ffffff;--watch-face:#303747;--watch-face-edge:#111722;--watch-highlight:#ffffff38;--watch-track:#a9b6ca;--watch-index:#dce5f4;--watch-numerals:#f1f4f9;--watch-brand:#d7e0f0;--watch-hands:#f7f4eb}
+.home-clock-widget[data-style="skeleton"] .hcw-dial-svg .dial-track{stroke-width:2;stroke-dasharray:3 2}
+.home-clock-widget[data-style="skeleton"] .hcw-watch-date{display:none}
+.launcher-context-backdrop{background:#080a12a8!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;align-items:center!important;justify-content:center!important;padding:18px!important}
+.launcher-context-menu{width:min(84vw,330px)!important;border-radius:24px!important;background:linear-gradient(155deg,#292e3c,#171b25)!important;border:1px solid #ffffff24!important;box-shadow:0 22px 65px #000b,inset 0 1px #ffffff15!important;padding:16px!important;gap:9px!important}
+.launcher-context-title{font-size:16px!important;padding:6px 9px 11px!important}
+.launcher-context-menu button{min-height:48px!important;border-radius:14px!important;background:#ffffff0d!important;padding:0 15px!important;font-weight:600}
+.launcher-context-menu button.danger{color:#ff9aa9!important;background:#e35d7418!important}
+.launcher-ghost{z-index:100020!important;pointer-events:none!important;opacity:.98!important;transform:scale(1.045)!important;filter:drop-shadow(0 18px 32px #000c)!important}
+.app-icon .app-art{position:relative;display:grid;place-items:center;overflow:hidden;box-shadow:inset 0 1px #ffffff55,inset 0 -5px 12px #0002,0 8px 18px #0003}
+.app-icon .app-art svg{width:34px!important;height:34px!important;filter:drop-shadow(0 2px 2px #0002)}
+.gallery-art{background:linear-gradient(145deg,#85c6ff,#4c85d8)!important}
+.notes-art{background:linear-gradient(145deg,#ffe6a9,#d4a958)!important;color:#5a421e}
+.settings-art{background:linear-gradient(145deg,#c9c8d8,#77788d)!important;color:#f7f7ff}
+.todo-art{background:linear-gradient(145deg,#ffacd0,#df639c)!important}
+.widgets-art{background:linear-gradient(145deg,#bba6ff,#765bd2)!important}
+.calc-art{background:linear-gradient(145deg,#a9c9ff,#6d83bc)!important}
+.clock-art{background:linear-gradient(145deg,#b8d9e8,#6b92b2)!important}
+.music-art{background:linear-gradient(145deg,#d6b6ff,#8764c8)!important;color:#fff!important}
+.browser-art{background:linear-gradient(145deg,#a7e5d7,#419b91)!important;color:#fff!important}
+.tools-art{background:linear-gradient(145deg,#c7cad6,#71788a)!important;color:#fff!important}
+
+/* A held launcher item must remain under direct pointer control. */
+.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget{touch-action:none!important;user-select:none;-webkit-user-select:none}
+
+
+.widget-editor-preview .home-clock-widget[data-type="analog"][data-widget-size="small"]{--watch-diameter:144px}
+.widget-editor-preview .home-clock-widget[data-type="analog"][data-widget-size="medium"]{--watch-diameter:194px}
+.widget-editor-preview .home-clock-widget[data-type="analog"][data-widget-size="large"]{--watch-diameter:236px}

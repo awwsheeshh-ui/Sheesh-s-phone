@@ -1,5 +1,17 @@
 (() => {
   const tg = window.Telegram?.WebApp;
+  const telegramUserId=Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)||0;
+  const accountScope=telegramUserId>0?'shytphone:user:'+telegramUserId+':':'shytphone:guest:';
+  if(telegramUserId>0&&!localStorage.getItem('shytphone-account-storage-migrated-v1')){
+    const legacyKeys=Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(k=>k&&!k.startsWith('shytphone:user:')&&!k.startsWith('shytphone:guest:')&&k!=='shytphone-account-storage-migrated-v1');
+    legacyKeys.forEach(k=>{const value=localStorage.getItem(k);if(value!==null)localStorage.setItem(accountScope+k,value);localStorage.removeItem(k)});
+    localStorage.setItem('shytphone-account-storage-migrated-v1','1');
+  }
+  const scopedStorage={
+    getItem:key=>localStorage.getItem(accountScope+key),
+    setItem:(key,value)=>localStorage.setItem(accountScope+key,String(value)),
+    removeItem:key=>localStorage.removeItem(accountScope+key)
+  };
   try { tg?.ready(); tg?.expand(); } catch (_) {}
 
   const pages = document.getElementById('pages');
@@ -126,7 +138,7 @@
     if(name==='browser'){try{if(tg?.openLink)tg.openLink('https://www.google.com');else window.open('https://www.google.com','_blank','noopener')}catch(_){window.open('https://www.google.com','_blank','noopener')}return}
     trackRecentApp(name);
     [galleryView, aboutView, notesView, todoView, widgetsView, calculatorView, clockView].forEach(v => v && v.classList.add('hidden'));
-    if (name === 'gallery') { galleryView?.classList.remove('hidden'); if(!galleryLoaded)loadGallery(); }
+    if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
     if (name === 'widgets') widgetsView?.classList.remove('hidden');
@@ -152,7 +164,7 @@
   const recentAppsList = recentApps?.querySelector('.recent-apps-list');
   const recentStorageKey = 'shytphone-recent-apps-v1';
   let recentOrder = [];
-  try { recentOrder = JSON.parse(localStorage.getItem(recentStorageKey) || '[]'); } catch (_) {}
+  try { recentOrder = JSON.parse(scopedStorage.getItem(recentStorageKey) || '[]'); } catch (_) {}
   if (!Array.isArray(recentOrder)) recentOrder = [];
   const recentTemplates = new Map([...(recentAppsList?.children || [])].map(card => {
     const name = card.querySelector('[data-reopen]')?.dataset.reopen;
@@ -175,7 +187,7 @@
   function trackRecentApp(name) {
     if (!recentTemplates.has(name)) return;
     recentOrder = [name, ...recentOrder.filter(item => item !== name)].slice(0, 8);
-    try { localStorage.setItem(recentStorageKey, JSON.stringify(recentOrder)); } catch (_) {}
+    try { scopedStorage.setItem(recentStorageKey, JSON.stringify(recentOrder)); } catch (_) {}
     renderRecentApps();
   }
   renderRecentApps();
@@ -188,7 +200,7 @@
     if (dismiss) {
       const name = dismiss.dataset.dismissRecent;
       recentOrder = recentOrder.filter(item => item !== name);
-      try { localStorage.setItem(recentStorageKey, JSON.stringify(recentOrder)); } catch (_) {}
+      try { scopedStorage.setItem(recentStorageKey, JSON.stringify(recentOrder)); } catch (_) {}
       renderRecentApps();
       return;
     }
@@ -200,7 +212,7 @@
   });
   document.getElementById('recentClear')?.addEventListener('click', () => {
     recentOrder = [];
-    try { localStorage.setItem(recentStorageKey, '[]'); } catch (_) {}
+    try { scopedStorage.setItem(recentStorageKey, '[]'); } catch (_) {}
     renderRecentApps();
   });
   try {
@@ -252,7 +264,7 @@
       notes = Array.isArray(result?.notes) ? result.notes : [];
       if (!notes.length) {
         let legacy = [];
-        try { legacy = JSON.parse(localStorage.getItem('shytphone-notes-v1') || '[]'); } catch (_) {}
+        try { legacy = JSON.parse(scopedStorage.getItem('shytphone-notes-v1') || '[]'); } catch (_) {}
         if (Array.isArray(legacy) && legacy.length && confirm('Import notes saved on this device into this Telegram account? They will become private to this account.')) {
           notes = legacy;
           notesLegacyImport = true;
@@ -277,7 +289,7 @@
         if (status) status.textContent = 'Notes could not sync. Keep Shytphone open and try again.';
         console.warn('Notes save failed', error);
       } else {
-        if (notesLegacyImport) { try { localStorage.removeItem('shytphone-notes-v1'); } catch (_) {} notesLegacyImport = false; }
+        if (notesLegacyImport) { try { scopedStorage.removeItem('shytphone-notes-v1'); } catch (_) {} notesLegacyImport = false; }
         const status = document.getElementById('notesStatus');
         if (status) status.textContent = '';
       }
@@ -290,7 +302,7 @@
     notesSaveTimer = setTimeout(flushNotesToCloud, 450);
   }
   const notesViewModeKey='shytphone-notes-view-mode-v1';
-  let notesViewMode=localStorage.getItem(notesViewModeKey)||'grid';
+  let notesViewMode=scopedStorage.getItem(notesViewModeKey)||'grid';
   function renderNotes() {
     const grid = document.getElementById('notesGrid');
     const empty = document.getElementById('notesEmpty');
@@ -352,21 +364,21 @@
   notesSearchInput?.addEventListener('input',()=>{notesQuery=notesSearchInput.value;renderNotes()});
   document.getElementById('notesViewToggle')?.addEventListener('click',()=>{
     notesViewMode=notesViewMode==='grid'?'list':'grid';
-    localStorage.setItem(notesViewModeKey,notesViewMode);renderNotes();
+    scopedStorage.setItem(notesViewModeKey,notesViewMode);renderNotes();
   });
   const notesTitleLongPress=document.getElementById('notesTitleLongPress');
   let secretTitleTimer=null,secretTitleTriggered=false;
   function toggleSecretNotes(){
     const accountId=tg?.initDataUnsafe?.user?.id||'local';
     const key='shytphone-secret-notes-passcode-v2-'+accountId;
-    let saved=localStorage.getItem(key);
+    let saved=scopedStorage.getItem(key);
     if(!saved){
       const first=prompt('Create a 4-digit passcode for Secret Notes');
       if(!first)return;
       if(!/^\d{4}$/.test(first)){alert('Use exactly 4 digits.');return}
       const again=prompt('Confirm your 4-digit passcode');
       if(first!==again){alert('Passcodes did not match.');return}
-      saved=first;localStorage.setItem(key,saved);
+      saved=first;scopedStorage.setItem(key,saved);
     }
     const entered=prompt('Enter Secret Notes passcode');
     if(entered!==saved){if(entered!==null)alert('Incorrect passcode.');return}
@@ -556,8 +568,8 @@
   ];
   let todoLists = (() => {
     try {
-      const raw = localStorage.getItem(LISTS_KEY);
-      if (!raw) { localStorage.setItem(LISTS_KEY, JSON.stringify(DEFAULT_LISTS)); return [...DEFAULT_LISTS]; }
+      const raw = scopedStorage.getItem(LISTS_KEY);
+      if (!raw) { scopedStorage.setItem(LISTS_KEY, JSON.stringify(DEFAULT_LISTS)); return [...DEFAULT_LISTS]; }
       const p = JSON.parse(raw);
       return Array.isArray(p) && p.length ? p : [...DEFAULT_LISTS];
     } catch { return [...DEFAULT_LISTS]; }
@@ -565,20 +577,20 @@
   const MS_48H = 48 * 60 * 60 * 1000;
   let todos = (() => {
     try {
-      const raw = localStorage.getItem(TODO_KEY);
+      const raw = scopedStorage.getItem(TODO_KEY);
       if (!raw) return [];
       let p = JSON.parse(raw);
       if (!Array.isArray(p)) return [];
       const cutoff = Date.now() - MS_48H;
       const kept = p.filter(t => (t.created || 0) >= cutoff || (t.updated || 0) >= cutoff);
-      if (kept.length !== p.length) localStorage.setItem(TODO_KEY, JSON.stringify(kept));
+      if (kept.length !== p.length) scopedStorage.setItem(TODO_KEY, JSON.stringify(kept));
       return kept;
     } catch { return []; }
   })();
   let todoTab = 'today', activeListFilter = 'all', currentTaskId = null;
   let expandedTodos = new Set();
   function canEdit48h(t) { return Date.now() - (t.updated || t.created || 0) <= MS_48H; }
-  function saveTodos() { localStorage.setItem(TODO_KEY, JSON.stringify(todos)); try { renderHomeWidget(); } catch(_){} }
+  function saveTodos() { scopedStorage.setItem(TODO_KEY, JSON.stringify(todos)); try { renderHomeWidget(); } catch(_){} }
   function todayStr() { return new Date().toISOString().slice(0, 10); }
   function isToday(d) { return d === todayStr(); }
   function isPast(d) { return d && d < todayStr(); }

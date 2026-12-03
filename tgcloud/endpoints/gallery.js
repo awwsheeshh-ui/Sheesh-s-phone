@@ -5,10 +5,21 @@ import { galleryItems } from '../schema.js';
 const STORAGE_CHANNEL_ID = -1006010068271;
 const MAX_ITEMS = 18;
 
-function toBase64(bytes) {
+function normalizeBytes(value) {
+  if (value instanceof Uint8Array) return value;
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  if (Array.isArray(value)) return Uint8Array.from(value);
+  if (value?.data !== undefined) return normalizeBytes(value.data);
+  if (value?.bytes !== undefined) return normalizeBytes(value.bytes);
+  throw new TypeError('Telegram returned an unsupported image byte format');
+}
+
+function toBase64(value) {
+  const bytes = normalizeBytes(value);
   let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  for (let i = 0; i < bytes.length; i += 0x6000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x6000));
   }
   return btoa(binary);
 }
@@ -45,11 +56,12 @@ export default async function (_input, ctx) {
   for (const row of rows) {
     try {
       const bytes = await api.getFileContent(row.fileId);
+      const base64 = toBase64(bytes);
       items.push({
         id: row.id,
         type: row.mediaType,
         mimeType: row.mimeType || 'image/jpeg',
-        dataUrl: 'data:' + (row.mimeType || 'image/jpeg') + ';base64,' + toBase64(bytes),
+        dataUrl: 'data:' + (row.mimeType || 'image/jpeg') + ';base64,' + base64,
         caption: row.caption || '',
         date: row.createdAt,
         messageId: row.messageId,

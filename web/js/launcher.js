@@ -1,4 +1,17 @@
 (() => {
+
+  const telegramUserId=Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)||0;
+  const accountScope=telegramUserId>0?'shytphone:user:'+telegramUserId+':':'shytphone:guest:';
+  if(telegramUserId>0&&!localStorage.getItem('shytphone-account-storage-migrated-v1')){
+    const legacyKeys=Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(k=>k&&!k.startsWith('shytphone:user:')&&!k.startsWith('shytphone:guest:')&&k!=='shytphone-account-storage-migrated-v1');
+    legacyKeys.forEach(k=>{const value=localStorage.getItem(k);if(value!==null)localStorage.setItem(accountScope+k,value);localStorage.removeItem(k)});
+    localStorage.setItem('shytphone-account-storage-migrated-v1','1');
+  }
+  const scopedStorage={
+    getItem:key=>localStorage.getItem(accountScope+key),
+    setItem:(key,value)=>localStorage.setItem(accountScope+key,String(value)),
+    removeItem:key=>localStorage.removeItem(accountScope+key)
+  };
   const LAYOUT_KEY='shytphone-launcher-layout-v3';
   const TODO_STYLE_KEY='shytphone-widget-todo-v2';
   const COUNTDOWN_KEY='shytphone-countdown-v1';
@@ -11,11 +24,13 @@
   const managerContent=document.getElementById('widgetsContent');
   let activePage=0, drag=null, pressTimer=null, suppressClickUntil=0, editorWidgetType=null, editorWidgetElement=null;
   const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-  const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+  const write=(k,v)=>scopedStorage.setItem(k,JSON.stringify(v));
   const defaultTodoStyle={bg:'#e889b0',alpha:1,size:'medium',radius:20};
   let todoStyle={...defaultTodoStyle,...read(TODO_STYLE_KEY,{})};
   let countdown=read(COUNTDOWN_KEY,{title:'My countdown',date:'2027-01-01T00:00'});
-  let clockCfg=read(CLOCK_KEY,{type:'digital',style:'default',font:'sans',color:'#eef0f6',showDate:true,size:'medium'});
+  let clockCfg=read(CLOCK_KEY,{type:'digital',style:'classic',font:'sans',color:'#eef0f6',showDate:true,size:'medium'});
+  if(!['classic','midnight','chronograph','racing','skeleton','neon','minimal','bold','default'].includes(clockCfg.style))clockCfg.style='classic';
+  if(clockCfg.style==='default')clockCfg.style='classic';
   const setPage=n=>{activePage=Math.max(0,Math.min(pages.length-1,n));document.getElementById('pages').style.transform='translateX(-'+activePage*100+'%)';window.__launcherPageIndex=activePage};
   const itemId=(el)=>el.dataset.launcherId||(el.dataset.launcherId=el.id||'widget-item');
   grids.forEach((g,gi)=>[...g.children].forEach((el,i)=>{if(!el.dataset.launcherId)el.dataset.launcherId=el.id||((el.dataset.open||'item')+'-'+gi+'-'+i)}));
@@ -41,10 +56,11 @@
     if(!w)return;
     const type=clockCfg.type||'digital';
     w.dataset.type=type;
-    w.dataset.style=clockCfg.style||'default';
+    w.dataset.style=clockCfg.style||'classic';
     w.dataset.font=clockCfg.font||'sans';
     w.style.color=clockCfg.color||'#eef0f6';
     const isAnalog=type==='analog';
+    w.style.setProperty('--clock-accent',clockCfg.color||'#eef0f6');
     w.style.background=isAnalog?'transparent':'';
     w.style.border=isAnalog?'0':'';
     w.style.boxShadow=isAnalog?'none':'';
@@ -55,7 +71,15 @@
     if(w.dataset.renderedType!==type){
       const settingsPanel=w.querySelector('.widget-inline-settings');
       let face='';
-      if(type==='analog')face='<div class="hcw-analog-face" aria-label="Analog clock"><span class="hcw-tick t12"></span><span class="hcw-tick t3"></span><span class="hcw-tick t6"></span><span class="hcw-tick t9"></span><span class="hcw-hand h-hour"></span><span class="hcw-hand h-minute"></span><span class="hcw-hand h-second"></span><span class="hcw-pin"></span></div>';
+      if(type==='analog'){
+        const ticks=Array.from({length:60},(_,i)=>{
+          const major=i%5===0;
+          return '<line class="dial-tick '+(major?'major':'')+'" x1="100" y1="'+(major?10:13)+'" x2="100" y2="'+(major?23:17)+'" transform="rotate('+(i*6)+' 100 100)"/>';
+        }).join('');
+        const labels='<text x="100" y="37">12</text><text x="163" y="104">3</text><text x="100" y="174">6</text><text x="37" y="104">9</text>';
+        const extras=clockCfg.style==='chronograph'?'<circle class="subdial" cx="100" cy="65" r="16"/><circle class="subdial" cx="65" cy="112" r="13"/><circle class="subdial" cx="135" cy="112" r="13"/>':clockCfg.style==='racing'?'<path class="tachy-ring" d="M100 5 A95 95 0 1 1 99.9 5"/>':clockCfg.style==='skeleton'?'<circle class="skeleton-ring" cx="100" cy="100" r="51"/><path class="skeleton-bridge" d="M100 49V151M49 100H151"/>':'';
+        face='<div class="hcw-analog-face" aria-label="Analog watch"><svg class="hcw-dial-svg" viewBox="0 0 200 200" aria-hidden="true"><circle class="dial-bezel" cx="100" cy="100" r="97"/><circle class="dial-track" cx="100" cy="100" r="88"/>'+extras+ticks+labels+'</svg><span class="hcw-watch-brand">SHYTPHONE</span><span class="hcw-watch-date"></span><span class="hcw-hand h-hour"></span><span class="hcw-hand h-minute"></span><span class="hcw-hand h-second"></span><span class="hcw-pin"></span></div>';
+      }
       else if(type==='flip')face='<div class="hcw-flip"><span class="flip-hour">--</span><i>:</i><span class="flip-minute">--</span></div>';
       else if(type==='text')face='<div class="hcw-text-time">It is <strong class="hcw-time">--:--</strong></div>';
       else face='<div class="hcw-time">--:--</div>';
@@ -66,6 +90,8 @@
     w.dataset.font=clockCfg.font||'sans';
     const dateEl=w.querySelector('.hcw-date');
     if(dateEl)dateEl.style.display=clockCfg.showDate===false?'none':'';
+    const watchDate=w.querySelector('.hcw-watch-date');
+    if(watchDate)watchDate.style.display=clockCfg.showDate===false?'none':'';
   }
   function updateClock(w){
     w=w||document.getElementById('homeClockWidget');
@@ -92,6 +118,8 @@
     }
     const dateEl=w.querySelector('.hcw-date');
     if(dateEl)dateEl.textContent=date;
+    const watchDate=w.querySelector('.hcw-watch-date');
+    if(watchDate)watchDate.textContent=String(d.getDate()).padStart(2,'0');
   }
   function openManager(type=null,el=null){
     if(!manager)return;
@@ -175,13 +203,16 @@
     const p=presets[size]||presets.medium;
     el.dataset.widgetSize=size;
     const isRoundClock=el.classList.contains('home-clock-widget')&&(clockCfg.type||'digital')==='analog';
-    el.style.gridColumn='span '+(isRoundClock?(size==='large'?4:2):p.cols);
-    el.style.height=p.height+'px';el.style.minHeight=p.height+'px';el.style.maxHeight=p.height+'px';
-    el.style.minWidth='0';el.style.width=isRoundClock?p.height+'px':'100%';
-    el.style.maxWidth=isRoundClock?p.height+'px':'100%';
+    const roundSize={small:144,medium:194,large:236};
+    const clockDiameter=roundSize[size]||roundSize.medium;
+    const height=isRoundClock?clockDiameter:p.height;
+    el.style.gridColumn='span '+(isRoundClock?(size==='small'?2:4):p.cols);
+    el.style.height=height+'px';el.style.minHeight=height+'px';el.style.maxHeight=height+'px';
+    el.style.minWidth='0';el.style.width=isRoundClock?height+'px':'100%';
+    el.style.maxWidth=isRoundClock?height+'px':'100%';
     el.style.aspectRatio=isRoundClock?'1 / 1':'';
-    el.style.borderRadius=isRoundClock?'50%':'';
-    el.style.padding=isRoundClock?'10px':'';
+    el.style.borderRadius=isRoundClock?'0':'';
+    el.style.padding=isRoundClock?'0':'';
     el.style.justifySelf=isRoundClock?'center':'stretch';
     el.style.alignItems=isRoundClock?'center':'';
     el.style.textAlign=isRoundClock?'center':'';
@@ -202,19 +233,19 @@
         '<div class="clock-settings-preview" data-clock-preview><span class="preview-time">12:45</span><small>LIVE PREVIEW</small></div>'+
         '<label>Clock type <select data-clock="type"><option value="digital">Digital</option><option value="analog">Analog</option><option value="text">Text clock</option><option value="flip">Flip clock</option></select></label>'+
         '<label>Size <select data-clock="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>'+
-        '<label>Style <select data-clock="style"><option value="default">Default</option><option value="neon">Neon</option><option value="minimal">Minimal</option><option value="bold">Bold</option></select></label>'+
+        '<label>Watch face <select data-clock="style"><option value="classic">Classic ivory</option><option value="midnight">Midnight steel</option><option value="chronograph">Chronograph</option><option value="racing">Racing tachymeter</option><option value="skeleton">Skeleton</option></select></label>'+
         '<label>Font <select data-clock="font"><option value="sans">Sans</option><option value="mono">Mono</option><option value="serif">Serif</option></select></label>'+
         '<label>Colour <input type="color" data-clock="color" value="'+(clockCfg.color||'#eef0f6')+'"></label>'+
         '<label><input type="checkbox" data-clock="showDate" '+(clockCfg.showDate!==false?'checked':'')+'> Show date</label>';
       panel.querySelector('[data-clock="type"]').value=clockCfg.type||'digital';
       panel.querySelector('[data-clock="size"]').value=clockCfg.size||'medium';
-      panel.querySelector('[data-clock="style"]').value=clockCfg.style||'default';
+      panel.querySelector('[data-clock="style"]').value=clockCfg.style||'classic';
       panel.querySelector('[data-clock="font"]').value=clockCfg.font||'sans';
       const preview=panel.querySelector('[data-clock-preview]');
       const updatePreview=()=>{
         if(preview){
           preview.dataset.type=clockCfg.type||'digital';
-          preview.dataset.style=clockCfg.style||'default';
+          preview.dataset.style=clockCfg.style||'classic';
           preview.dataset.font=clockCfg.font||'sans';
           preview.style.color=clockCfg.color||'#eef0f6';
           const now=new Date();
@@ -246,7 +277,6 @@
     }
     el.appendChild(panel);
   }
-  let moveArmed=null;
   let contextMenu=null;
   function closeItemMenu(){contextMenu?.remove();contextMenu=null}
   function showItemMenu(item){
@@ -255,12 +285,11 @@
     const type=item.classList.contains('home-todo-widget')?'todo':item.classList.contains('home-countdown-widget')?'countdown':'clock';
     contextMenu=document.createElement('div');contextMenu.className='launcher-context-backdrop';
     const title=item.querySelector('b')?.textContent|| (type==='todo'?'To-Do widget':type==='countdown'?'Countdown widget':'Clock widget');
-    contextMenu.innerHTML='<div class="launcher-context-menu" role="menu"><div class="launcher-context-title">'+title+'</div><button data-action="move">Move</button>'+(isWidget?'<button data-action="settings">Widget settings</button>':'<button data-action="info">App info</button>')+'<button data-action="remove" class="danger">Remove from home</button><button data-action="cancel">Cancel</button></div>';
+    contextMenu.innerHTML='<div class="launcher-context-menu" role="menu"><div class="launcher-context-title">'+title+'</div>'+(isWidget?'<button data-action="settings">Widget settings</button>':'<button data-action="info">App info</button>')+'<button data-action="remove" class="danger">Remove from home</button><button data-action="cancel">Cancel</button></div>';
     document.body.appendChild(contextMenu);
     contextMenu.addEventListener('click',e=>{if(e.target===contextMenu){closeItemMenu();return}const action=e.target.closest('[data-action]')?.dataset.action;if(!action)return;closeItemMenu();
-      if(action==='move'){moveArmed=item;item.classList.add('move-armed');setTimeout(()=>item.classList.remove('move-armed'),5000)}
       if(action==='settings')openWidgetEditor(type,item);
-      if(action==='info')alert((item.querySelector('b')?.textContent||'App')+'\nShytphone app shortcut');
+      if(action==='info')alert((item.querySelector('b')?.textContent||'App')+'\\nShytphone app shortcut');
       if(action==='remove'){
         if(isWidget){item.remove();saveLayout()}
         else{const ids=[...removedHomeItems];ids.push(itemId(item));removedHomeItems.clear();ids.forEach(x=>removedHomeItems.add(x));write(REMOVED_KEY,[...removedHomeItems]);item.remove();saveLayout()}
@@ -282,7 +311,7 @@
     ghost.style.left=rect.left+'px';ghost.style.top=rect.top+'px';
     ghost.querySelectorAll('button').forEach(b=>b.disabled=true);
     document.body.appendChild(ghost);
-    drag={item,ghost,placeholder,sourceGrid,originalNext:item.nextSibling,ox:e.clientX-rect.left,oy:e.clientY-rect.top,pointerId:e.pointerId};
+    drag={item,ghost,placeholder,sourceGrid,originalNext:item.nextSibling,ox:e.clientX-rect.left,oy:e.clientY-rect.top,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false};
     try{item.setPointerCapture(e.pointerId)}catch(_){}
     item.classList.add('launcher-source-hidden');
     window.__shytphoneDragging=true;
@@ -293,8 +322,13 @@
     const viewport=document.getElementById('viewport')?.getBoundingClientRect();
     if(viewport){
       const edge=Math.min(42,viewport.width*.12);
-      if(e.clientX<viewport.left+edge&&activePage>0){activePage--;setPage(activePage);grids[activePage].appendChild(drag.placeholder)}
-      else if(e.clientX>viewport.right-edge&&activePage<grids.length-1){activePage++;setPage(activePage);grids[activePage].appendChild(drag.placeholder)}
+      const side=e.clientX<viewport.left+edge?'left':e.clientX>viewport.right-edge?'right':null;
+      if(!side)drag.lastEdge=null;
+      else if(side!==drag.lastEdge){
+        drag.lastEdge=side;
+        if(side==='left'&&activePage>0){activePage--;setPage(activePage);grids[activePage].appendChild(drag.placeholder)}
+        else if(side==='right'&&activePage<grids.length-1){activePage++;setPage(activePage);grids[activePage].appendChild(drag.placeholder)}
+      }
     }
     const grid=grids[activePage];if(!grid.contains(drag.placeholder))grid.appendChild(drag.placeholder);
     const others=[...grid.children].filter(x=>x!==drag.placeholder&&x!==drag.item&&!x.classList.contains('launcher-ghost')&&!x.classList.contains('launcher-source-hidden'));
@@ -325,17 +359,37 @@
     if(e.button!==0)return;
     const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget');
     if(!item||e.target.closest('.htw-actions button,input,textarea,select'))return;
-    if(moveArmed===item){moveArmed=null;item.classList.remove('move-armed');beginDrag(item,e);e.preventDefault();return}
     const state={item,x:e.clientX,y:e.clientY,pointerId:e.pointerId};
     drag={pending:state};
-    pressTimer=setTimeout(()=>{if(drag?.pending===state){drag=null;showItemMenu(item);suppressClickUntil=Date.now()+900}},520);
+    pressTimer=setTimeout(()=>{
+      if(drag?.pending===state){
+        beginDrag(item,{clientX:state.x,clientY:state.y,pointerId:state.pointerId});
+        if(drag){drag.startX=state.x;drag.startY=state.y;drag.moved=false}
+      }
+    },360);
   },{passive:true});
   document.addEventListener('pointermove',e=>{
-    if(drag?.pending){if(Math.hypot(e.clientX-drag.pending.x,e.clientY-drag.pending.y)>14){clearTimeout(pressTimer);drag=null}return}
-    if(!drag)return;moveGhost(e);movePlaceholder(e);e.preventDefault();
+    if(drag?.pending){
+      if(Math.hypot(e.clientX-drag.pending.x,e.clientY-drag.pending.y)>14){clearTimeout(pressTimer);drag=null}
+      return;
+    }
+    if(!drag)return;
+    if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>9)drag.moved=true;
+    moveGhost(e);movePlaceholder(e);e.preventDefault();
   },{passive:false});
-  document.addEventListener('pointerup',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag(false)});
-  document.addEventListener('pointercancel',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag(true)});
+  document.addEventListener('pointerup',()=>{
+    clearTimeout(pressTimer);
+    if(drag?.pending){drag=null;return}
+    if(!drag)return;
+    const item=drag.item,wasMoved=drag.moved;
+    finishDrag(!wasMoved);
+    if(!wasMoved){showItemMenu(item);suppressClickUntil=Date.now()+900}
+  });
+  document.addEventListener('pointercancel',()=>{
+    clearTimeout(pressTimer);
+    if(drag?.pending){drag=null;return}
+    finishDrag(true);
+  });
   document.addEventListener('click',e=>{if(Date.now()<suppressClickUntil&&e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget')){e.preventDefault();e.stopImmediatePropagation()}},true);
   restoreLayout();
   if(read(LAYOUT_KEY,null)?.flat().includes('widget-countdown')){const w=ensureCountdown();const saved=read(LAYOUT_KEY,[]);saved.forEach((ids,i)=>{if(ids.includes('widget-countdown'))grids[i].appendChild(w)})}
