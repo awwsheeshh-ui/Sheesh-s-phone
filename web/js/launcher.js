@@ -23,7 +23,7 @@
   const manager=document.getElementById('widgetsView');
   const managerContent=document.getElementById('widgetsContent');
   let activePage=0, drag=null, pressTimer=null, suppressClickUntil=0, editorWidgetType=null, editorWidgetElement=null;
-  const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+  const read=(k,d)=>{try{return JSON.parse(scopedStorage.getItem(k))??d}catch{return d}};
   const write=(k,v)=>scopedStorage.setItem(k,JSON.stringify(v));
   const defaultTodoStyle={bg:'#e889b0',alpha:1,size:'medium',radius:20,layout:'standard'};
   let todoStyle={...defaultTodoStyle,...read(TODO_STYLE_KEY,{})};
