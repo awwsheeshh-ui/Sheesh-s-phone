@@ -30,10 +30,65 @@
   }
   tickClock(); setInterval(tickClock, 30000);
 
+  // ==================== GALLERY ====================
+  let galleryItems = [];
+  let galleryLoaded = false;
+  let galleryBusy = false;
+  function galleryStatus(message, kind='info') {
+    const el=document.getElementById('galleryStatus');
+    if(el){el.textContent=message;el.dataset.kind=kind;el.classList.toggle('hidden',!message)}
+  }
+  function renderGallery() {
+    const grid=document.getElementById('galleryGrid');
+    const empty=document.getElementById('galleryEmpty');
+    if(!grid)return;
+    grid.replaceChildren();
+    if(!galleryItems.length){empty?.classList.remove('hidden');return}
+    empty?.classList.add('hidden');
+    galleryItems.forEach(item=>{
+      if(!item?.dataUrl)return;
+      const card=document.createElement('button');card.type='button';card.className='gallery-item';
+      const img=document.createElement('img');img.loading='lazy';img.alt=item.caption||'Stored image';img.src=item.dataUrl;
+      card.appendChild(img);
+      if(item.caption){const cap=document.createElement('span');cap.textContent=item.caption;card.appendChild(cap)}
+      card.addEventListener('click',()=>{
+        const viewer=document.getElementById('galleryViewer');
+        document.getElementById('galleryViewerImage').src=item.dataUrl;
+        document.getElementById('galleryViewerCaption').textContent=item.caption||'';
+        viewer?.classList.remove('hidden');
+      });
+      grid.appendChild(card);
+    });
+  }
+  function loadGallery(force=false) {
+    if(galleryBusy)return;
+    if(!tg?.Serverless?.call){galleryStatus('Open Shytphone inside Telegram to connect your storage channel.','warning');return}
+    galleryBusy=true;
+    const sync=document.getElementById('gallerySync');if(sync)sync.classList.add('is-loading');
+    galleryStatus('Syncing Telegram storage…');
+    try {
+      tg.Serverless.call('gallery',{},response=>{
+        galleryBusy=false;if(sync)sync.classList.remove('is-loading');
+        const result=response?.data||response?.result||response;
+        if(response?.error||result?.error){galleryStatus(response?.error||result?.error||'Gallery sync failed.','error');return}
+        if(!result||!Array.isArray(result.items)){galleryStatus('Could not read the gallery response. Try again.','error');return}
+        galleryItems=result.items;galleryLoaded=true;renderGallery();
+        if(result.channelError)galleryStatus('Channel access issue: '+result.channelError,'warning');
+        else if(!result.isAdmin)galleryStatus('Make the Shytphone bot an administrator in the storage channel to load images.','warning');
+        else if(result.failedCount)galleryStatus(galleryItems.length+' photos loaded · '+result.failedCount+' could not be opened.','warning');
+        else if(!galleryItems.length)galleryStatus('No images indexed yet. New channel posts will appear after sync.','info');
+        else galleryStatus(galleryItems.length+' photos in your gallery.','success');
+      });
+    } catch(error){galleryBusy=false;if(sync)sync.classList.remove('is-loading');galleryStatus(error?.message||'Gallery sync failed.','error')}
+  }
+  document.getElementById('gallerySync')?.addEventListener('click',()=>loadGallery(true));
+  document.getElementById('galleryViewerClose')?.addEventListener('click',()=>document.getElementById('galleryViewer')?.classList.add('hidden'));
+  document.getElementById('galleryViewer')?.addEventListener('click',e=>{if(e.target.id==='galleryViewer')e.currentTarget.classList.add('hidden')});
+
   // Navigation
   function openApp(name) {
     [galleryView, aboutView, notesView, todoView, widgetsView].forEach(v => v && v.classList.add('hidden'));
-    if (name === 'gallery') galleryView?.classList.remove('hidden');
+    if (name === 'gallery') { galleryView?.classList.remove('hidden'); if(!galleryLoaded)loadGallery(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); try { renderNotes(); } catch(_){} }
     if (name === 'widgets') widgetsView?.classList.remove('hidden');
