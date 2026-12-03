@@ -30,7 +30,7 @@
     w.id='homeClockWidget';
     w.className='home-clock-widget';
     w.dataset.launcherId='widget-clock';
-    w.innerHTML='<button type="button" class="widget-settings-trigger" data-config-widget="clock" aria-label="Customize">⚙</button><div class="hcw-time" id="hcwTime">--:--</div><div class="hcw-date" id="hcwDate"></div>';
+    w.innerHTML='<button type="button" class="widget-settings-trigger" data-config-widget="clock" aria-label="Customize">'+gearSvg+'<div class="hcw-time" id="hcwTime">--:--</div><div class="hcw-date" id="hcwDate"></div>';
     applyClockStyle(w);
     updateClock(w);
     w.querySelector('[data-config-widget="clock"]')?.addEventListener('click',e=>{e.stopPropagation();toggleInlineSettings('clock',w)});
@@ -78,7 +78,7 @@
     w.id='homeCountdownWidget';
     w.className='home-countdown-widget';
     w.dataset.launcherId='widget-countdown';
-    w.innerHTML='<button type="button" class="widget-settings-trigger" data-config-widget="countdown" aria-label="Customize">⚙</button><div class="hcd-title"></div><div class="hcd-days"></div><div class="hcd-label">days left</div>';
+    w.innerHTML='<button type="button" class="widget-settings-trigger" data-config-widget="countdown" aria-label="Customize">'+gearSvg+'<div class="hcd-title"></div><div class="hcd-days"></div><div class="hcd-label">days left</div>';
     updateCountdown(w);
     w.querySelector('[data-config-widget="countdown"]')?.addEventListener('click',e=>{e.stopPropagation();toggleInlineSettings('countdown',w)});
     return w;
@@ -114,34 +114,81 @@
     }
     el.appendChild(panel);
   }
-  let drag=null;
+  const gearSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.4 13.5 1.1.9-1.8 3.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-3.6l-.3-1.5a7.8 7.8 0 0 1-1.5-.9l-1.4.5L7 14.4l1.1-.9a7.4 7.4 0 0 1 0-1.8L7 10.8l1.8-3.1 1.4.5a7.8 7.8 0 0 1 1.5-.9l.3-1.5h3.6l.2 1.5a7.8 7.8 0 0 1 1.5.9l1.4-.5 1.8 3.1-1.1.9a7.4 7.4 0 0 1 0 1.8Z"/></svg>';
+  function ensureTodoGear(){
+    if(!todo||todo.querySelector('.widget-settings-trigger'))return;
+    const b=document.createElement('button');b.type='button';b.className='widget-settings-trigger';b.setAttribute('aria-label','Customize To-Do widget');b.innerHTML=gearSvg;
+    (todo.querySelector('.htw-actions')||todo).appendChild(b);
+    b.addEventListener('click',e=>{e.stopPropagation();toggleInlineSettings('todo',todo)});
+  }
   function beginDrag(item,e){
-    const r=item.getBoundingClientRect();
-    const ghost=item.cloneNode(true);ghost.classList.add('launcher-ghost');ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';ghost.style.left=r.left+'px';ghost.style.top=r.top+'px';document.body.appendChild(ghost);
-    const placeholder=document.createElement('div');placeholder.className='launcher-placeholder';placeholder.style.height=r.height+'px';placeholder.style.gridColumn=getComputedStyle(item).gridColumn;item.parentElement.insertBefore(placeholder,item);item.classList.add('launcher-source-hidden');
-    drag={item,ghost,placeholder,ox:e.clientX-r.left,oy:e.clientY-r.top};window.__shytphoneDragging=true;
+    const rect=item.getBoundingClientRect(), sourceGrid=item.parentElement;
+    activePage=Math.max(0,grids.indexOf(sourceGrid));
+    const placeholder=document.createElement('div');
+    placeholder.className='launcher-placeholder';
+    placeholder.style.width=rect.width+'px';placeholder.style.height=rect.height+'px';
+    placeholder.style.gridColumn=getComputedStyle(item).gridColumn;
+    placeholder.style.margin=getComputedStyle(item).margin;
+    placeholder.style.boxSizing='border-box';
+    sourceGrid.insertBefore(placeholder,item);
+    const ghost=item.cloneNode(true);
+    ghost.classList.add('launcher-ghost');ghost.style.width=rect.width+'px';ghost.style.height=rect.height+'px';
+    ghost.style.left=rect.left+'px';ghost.style.top=rect.top+'px';
+    ghost.querySelectorAll('button').forEach(b=>b.disabled=true);
+    document.body.appendChild(ghost);
+    drag={item,ghost,placeholder,sourceGrid,originalNext:item.nextSibling,ox:e.clientX-rect.left,oy:e.clientY-rect.top,pointerId:e.pointerId};
+    item.classList.add('launcher-source-hidden');
+    try{item.setPointerCapture(e.pointerId)}catch(_){}
+    window.__shytphoneDragging=true;
   }
-  function moveGhost(e){if(!drag)return;drag.ghost.style.left=(e.clientX-drag.ox)+'px';drag.ghost.style.top=(e.clientY-drag.oy)+'px';}
+  function moveGhost(e){if(!drag||drag.pending)return;drag.ghost.style.left=(e.clientX-drag.ox)+'px';drag.ghost.style.top=(e.clientY-drag.oy)+'px'}
   function movePlaceholder(e){
-    if(!drag)return;const grid=grids[activePage];if(!grid.contains(drag.placeholder))grid.appendChild(drag.placeholder);
-    const others=[...grid.children].filter(x=>x!==drag.placeholder&&x!==drag.item&&!x.classList.contains('launcher-ghost'));
-    let inserted=false;
-    for(const el of others){const r=el.getBoundingClientRect();const vertical=e.clientY<r.top+r.height/2;const horizontal=e.clientX<r.left+r.width/2;if(e.clientY<r.bottom&&((vertical&&e.clientY>=r.top)||(e.clientX<r.right&&horizontal))){grid.insertBefore(drag.placeholder,el);inserted=true;break}}
-    if(!inserted)grid.appendChild(drag.placeholder);
+    if(!drag||drag.pending)return;
+    const viewport=document.getElementById('viewport')?.getBoundingClientRect();
+    if(viewport){
+      const edge=Math.min(42,viewport.width*.12);
+      if(e.clientX<viewport.left+edge&&activePage>0){activePage--;setPage(activePage);grids[activePage].appendChild(drag.placeholder)}
+      else if(e.clientX>viewport.right-edge&&activePage<grids.length-1){activePage++;setPage(activePage);grids[activePage].appendChild(drag.placeholder)}
+    }
+    const grid=grids[activePage];if(!grid.contains(drag.placeholder))grid.appendChild(drag.placeholder);
+    const others=[...grid.children].filter(x=>x!==drag.placeholder&&x!==drag.item&&!x.classList.contains('launcher-ghost')&&!x.classList.contains('launcher-source-hidden'));
+    const candidates=others.map(el=>({el,r:el.getBoundingClientRect()})).filter(x=>x.r.width&&x.r.height);
+    let before=null;
+    for(const c of candidates){
+      const cy=c.r.top+c.r.height/2,cx=c.r.left+c.r.width/2;
+      if(e.clientY<cy-4||(Math.abs(e.clientY-cy)<=Math.max(24,c.r.height*.45)&&e.clientX<cx)){before=c.el;break}
+    }
+    if(before)grid.insertBefore(drag.placeholder,before);else grid.appendChild(drag.placeholder);
   }
-  function finishDrag(){if(!drag)return;const d=drag;d.placeholder.parentElement.insertBefore(d.item,d.placeholder);d.placeholder.remove();d.ghost.remove();d.item.classList.remove('launcher-source-hidden');saveLayout();suppressClickUntil=Date.now()+650;drag=null;window.__shytphoneDragging=false;window.__launcherSuppressSwipeUntil=Date.now()+500}
+  function finishDrag(cancel=false){
+    if(!drag)return;
+    if(drag.pending){drag=null;clearTimeout(pressTimer);return}
+    const d=drag;
+    if(cancel&&d.sourceGrid?.isConnected){
+      if(d.originalNext?.parentNode===d.sourceGrid)d.sourceGrid.insertBefore(d.item,d.originalNext);else d.sourceGrid.appendChild(d.item);
+      d.placeholder.remove();
+    }else if(d.placeholder.parentNode){d.placeholder.parentNode.insertBefore(d.item,d.placeholder);d.placeholder.remove()}
+    else d.sourceGrid.appendChild(d.item);
+    d.ghost.remove();d.item.classList.remove('launcher-source-hidden');
+    if(!cancel)saveLayout();
+    suppressClickUntil=Date.now()+650;drag=null;window.__shytphoneDragging=false;window.__launcherSuppressSwipeUntil=Date.now()+500;
+  }
   document.addEventListener('pointerdown',e=>{
-    if(e.button!==0)return;const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget');if(!item||e.target.closest('.widget-settings-trigger,.htw-actions button,input,textarea'))return;
-    const state={item,x:e.clientX,y:e.clientY,event:e};drag={pending:state};
-    pressTimer=setTimeout(()=>{if(drag?.pending===state){beginDrag(item,state.event)}},180);
-  });
+    if(e.button!==0)return;
+    const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget');
+    if(!item||e.target.closest('.widget-settings-trigger,.htw-actions button,input,textarea,select'))return;
+    const state={item,x:e.clientX,y:e.clientY,pointerId:e.pointerId};
+    drag={pending:state};
+    pressTimer=setTimeout(()=>{if(drag?.pending===state)beginDrag(item,{clientX:state.x,clientY:state.y,pointerId:state.pointerId})},260);
+  },{passive:true});
   document.addEventListener('pointermove',e=>{
-    if(drag?.pending){if(Math.hypot(e.clientX-drag.pending.x,e.clientY-drag.pending.y)>10){clearTimeout(pressTimer);drag=null}return}
+    if(drag?.pending){if(Math.hypot(e.clientX-drag.pending.x,e.clientY-drag.pending.y)>14){clearTimeout(pressTimer);drag=null}return}
     if(!drag)return;moveGhost(e);movePlaceholder(e);e.preventDefault();
   },{passive:false});
-  document.addEventListener('pointerup',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag()});
-  document.addEventListener('pointercancel',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag()});
+  document.addEventListener('pointerup',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag(false)});
+  document.addEventListener('pointercancel',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag(true)});
   document.addEventListener('click',e=>{if(Date.now()<suppressClickUntil&&e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget')){e.preventDefault();e.stopImmediatePropagation()}},true);
+  ensureTodoGear();
   restoreLayout();
   if(read(LAYOUT_KEY,null)?.flat().includes('widget-countdown')){const w=ensureCountdown();const saved=read(LAYOUT_KEY,[]);saved.forEach((ids,i)=>{if(ids.includes('widget-countdown'))grids[i].appendChild(w)})}
   if(read(LAYOUT_KEY,null)?.flat().includes('widget-clock')){const w=ensureClock();const saved=read(LAYOUT_KEY,[]);saved.forEach((ids,i)=>{if(ids.includes('widget-clock'))grids[i].appendChild(w)})}
