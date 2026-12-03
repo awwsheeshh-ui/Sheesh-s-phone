@@ -31,3 +31,15 @@
 @media(max-width:360px){#goalsView .lg-field-grid{grid-template-columns:1fr}}
 
 .goals-art{background:linear-gradient(145deg,#a99aff,#6755d9)!important;color:#fff}
+
+
+/* Goal cover upload + refined progress treatment */
+#goalsView .lg-banner-upload{width:100%;min-height:64px;border:1px dashed #625a78;border-radius:14px;background:#1b1924;color:#d9d1f4;margin:8px 0 14px;font-size:13px}
+#goalsView .lg-banner-preview{position:relative;margin:8px 0 14px}
+#goalsView .lg-banner-preview img{display:block;width:100%;height:145px;object-fit:cover;border-radius:14px}
+#goalsView .lg-banner-preview button{position:absolute;right:8px;bottom:8px;border:0;border-radius:9px;padding:7px 10px;background:#17151dcc;color:#fff}
+#goalsView .lg-detail-cover{width:100%;height:155px;object-fit:cover;border-radius:16px;margin-bottom:15px;display:block}
+#goalsView .lg-card .lg-track{height:10px!important;border-radius:99px!important;background:#302b3d!important;overflow:hidden;box-shadow:inset 0 1px 3px #0008}
+#goalsView .lg-card .lg-track i{height:100%;display:block;border-radius:99px;background:linear-gradient(90deg,#7663ed,#b5a5ff)!important;box-shadow:0 0 12px #8b7cf666;transition:width .45s ease}
+#goalsView .lg-big-progress .lg-track{height:14px;border-radius:99px;background:#302b3d;overflow:hidden;box-shadow:inset 0 1px 3px #0008}
+#goalsView .lg-big-progress .lg-track i{height:100%;display:block;border-radius:99px;background:linear-gradient(90deg,#6754e8,#a99aff 75%,#d2c9ff);box-shadow:0 0 16px #8b7cf677;transition:width .5s ease}
