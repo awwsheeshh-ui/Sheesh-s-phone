@@ -3,7 +3,7 @@ import { desc, eq } from 'sdk/db';
 import { galleryItems } from '../schema.js';
 
 const STORAGE_CHANNEL_ID = -1006010068271;
-const MAX_ITEMS = 24;
+const MAX_ITEMS = 18;
 
 function toBase64(bytes) {
   let binary = '';
@@ -18,23 +18,56 @@ export default async function (_input, ctx) {
   if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) {
     throw new EndpointError('Open Shytphone from Telegram to view your gallery.');
   }
+
+  let isAdmin = false;
+  let channelStatus = null;
+  let channelError = null;
+  try {
+    const bot = await api.getMe();
+    const member = await api.getChatMember({
+      chat_id: STORAGE_CHANNEL_ID,
+      user_id: bot.id,
+    });
+    channelStatus = member.status;
+    isAdmin = member.status === 'administrator' || member.status === 'creator';
+  } catch (error) {
+    channelError = String(error?.description || error?.message || 'Channel access check failed').slice(0, 240);
+  }
+
   const rows = await db.select().from(galleryItems)
     .where(eq(galleryItems.channelId, STORAGE_CHANNEL_ID))
     .orderBy(desc(galleryItems.createdAt), desc(galleryItems.id))
-    .limit(MAX_ITEMS).all();
+    .limit(MAX_ITEMS)
+    .all();
 
   const items = [];
+  let failedCount = 0;
   for (const row of rows) {
     try {
       const bytes = await api.getFileContent(row.fileId);
       items.push({
-        id: row.id, type: row.mediaType, mimeType: row.mimeType || 'image/jpeg',
+        id: row.id,
+        type: row.mediaType,
+        mimeType: row.mimeType || 'image/jpeg',
         dataUrl: 'data:' + (row.mimeType || 'image/jpeg') + ';base64,' + toBase64(bytes),
-        caption: row.caption || '', date: row.createdAt, messageId: row.messageId,
+        caption: row.caption || '',
+        date: row.createdAt,
+        messageId: row.messageId,
       });
     } catch (error) {
+      failedCount++;
       console.warn('Gallery media could not be loaded', row.id, error);
     }
   }
-  return { items, count: items.length, channelId: STORAGE_CHANNEL_ID };
+
+  return {
+    items,
+    count: items.length,
+    indexedCount: rows.length,
+    failedCount,
+    isAdmin,
+    channelStatus,
+    channelError,
+    channelId: STORAGE_CHANNEL_ID,
+  };
 }

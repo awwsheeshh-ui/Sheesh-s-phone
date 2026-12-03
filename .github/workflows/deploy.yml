@@ -40,6 +40,11 @@ jobs:
           TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
         run: npx tgcloud push
 
+      - name: Sync Telegram webhook update types
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        run: npx tgcloud webhook sync
+
       - name: Apply database migrations
         env:
           TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}

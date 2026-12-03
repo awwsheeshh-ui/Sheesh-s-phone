@@ -81,7 +81,13 @@
   function renderGallery(items) {
     galleryCount.textContent = items.length ? `${items.length} items` : 'Your moments';
     if (!items.length) {
-      galleryGrid.innerHTML = `<div class="gallery-empty"><span>▧</span><strong>Your gallery starts here</strong><p>Post an image in your storage channel, then tap sync. New posts will appear here.</p></div>`;
+      galleryGrid.innerHTML = `<div class="gallery-empty"><svg class="gallery-logo-svg" viewBox="0 0 48 48" aria-hidden="true">
+  <rect x="4" y="7" width="40" height="34" rx="10" fill="#ffffff" fill-opacity=".16"/>
+  <path d="M16 7.5 19 4h10l3 3.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="34" cy="15" r="2.6" fill="currentColor"/>
+  <circle cx="24" cy="23" r="8" fill="none" stroke="currentColor" stroke-width="2.8"/>
+  <path d="m9 35 9-9 6 6 5-5 10 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg><strong>Your gallery starts here</strong><p>New images posted after the bot is added to your storage channel will appear here.</p></div>`;
       return;
     }
     galleryGrid.innerHTML = items.map(x =>
@@ -91,10 +97,12 @@
 
   async function loadGallery() {
     const button = document.getElementById('syncGallery');
+    if (button.disabled) return;
+    button.disabled = true;
     button.classList.add('busy');
-    galleryStatus.textContent = 'Syncing storage channel…';
+    galleryStatus.textContent = 'Checking storage channel…';
     try {
-      if (!tg?.initData) throw new Error('Open this mini app inside Telegram to load the gallery.');
+      if (!tg?.initData) throw new Error('Open this mini app inside Telegram to sync your gallery.');
       const data = await new Promise((resolve, reject) => {
         const serverless = tg?.Serverless;
         if (!serverless || typeof serverless.call !== 'function') {
@@ -105,13 +113,25 @@
           resolve(result?.result ?? result);
         });
       });
-      if (data?.error) throw new Error(data.error);
-      renderGallery(Array.isArray(data.items) ? data.items : []);
-      galleryStatus.textContent = 'Showing the latest indexed images from your storage channel.';
+      if (!data || data.error) throw new Error(data?.error || 'The Gallery endpoint returned no data.');
+      const items = Array.isArray(data.items) ? data.items : [];
+      renderGallery(items);
+
+      if (!data.isAdmin) {
+        galleryStatus.textContent = data.channelError
+          ? 'Could not verify the bot in your storage channel. Check that it is an administrator and try again.'
+          : 'The bot is not an administrator in the storage channel. Promote it to an administrator, then post a new image.';
+      } else if (!Number(data.indexedCount)) {
+        galleryStatus.textContent = 'Channel access is working. No new images have been indexed yet. Post a fresh image after the bot is an administrator, then sync again. Older channel history cannot be imported automatically.';
+      } else if (Number(data.failedCount) > 0) {
+        galleryStatus.textContent = `Loaded ${items.length} of ${data.indexedCount} indexed images. ${data.failedCount} could not be downloaded.`;
+      } else {
+        galleryStatus.textContent = `Synced ${items.length} indexed images from your storage channel.`;
+      }
     } catch (error) {
-      renderGallery([]);
       galleryStatus.textContent = error.message || 'Could not sync gallery.';
     } finally {
+      button.disabled = false;
       button.classList.remove('busy');
     }
   }
