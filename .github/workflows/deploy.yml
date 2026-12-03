@@ -43,4 +43,4 @@ jobs:
       - name: Apply database migrations
         env:
           TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
-        run: npx tgcloud migrate
+        run: npx tgcloud migrate --safe
