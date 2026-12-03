@@ -26,6 +26,7 @@
   const calculatorView = document.getElementById('calculatorView');
   const clockView = document.getElementById('clockView');
   const shytLyfView = document.getElementById('shytLyfView');
+  const goalsView = document.getElementById('goalsView');
   const browserView = document.getElementById('browserView');
   const noteEditor = document.getElementById('noteEditor');
   const taskEditor = document.getElementById('taskEditor');
@@ -194,7 +195,7 @@
   function openApp(name) {
     if(name!=='notes')closeSecretNotes();
     trackRecentApp(name);
-    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, browserView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, goalsView, browserView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
@@ -204,6 +205,7 @@
     if (name === 'clock') { clockView?.classList.remove('hidden'); try{startClockApp()}catch(_){} }
     if (name === 'todo') { todoView?.classList.remove('hidden'); todoTab = 'today'; try { renderTodos(); } catch(_){} }
     if (name === 'shytlyf') { shytLyfView?.classList.remove('hidden'); if(!lyfLoaded)loadShytLyfFromCloud(); else renderShytLyf(); }
+    if (name === 'goals') { goalsView?.classList.remove('hidden'); window.ShytphoneGoals?.open(); }
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
@@ -211,7 +213,7 @@
     closeSecretNotes();
     if (journalEditor && !journalEditor.classList.contains('hidden')) { try { saveJournalEntry(); } catch (_) {} }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, goalsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => openApp(btn.dataset.open)));
@@ -919,7 +921,7 @@
     const milestones=lyfData.goals.reduce((n,g)=>n+(g.milestones||[]).filter(m=>m.done).length,0);
     const checked=lyfData.habits.filter(h=>(h.checkins||[]).includes(lyfToday())).length;
     const total=lyfData.habits.length;
-    return {active,milestones,habitPct:total?Math.round(checked/total*100):0};
+    return {habitPct:total?Math.round(checked/total*100):0,checked,total};
   }
   function startLyfFocus(item){
     if(!item)return;
@@ -939,12 +941,12 @@
     if(!shytLyfView)return;
     const d=new Date();const date=document.getElementById('lyfDateLabel');if(date)date.textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'}).toUpperCase();
     const stats=lyfStats();const stat=document.getElementById('lyfStats');
-    if(stat)stat.innerHTML='<div><strong>'+stats.active+'</strong><span>Active goals</span></div><div><strong>'+stats.milestones+'</strong><span>Milestones</span></div><div><strong>'+stats.habitPct+'%</strong><span>'+(lyfData.settings.habitLabel||'Habits')+' today</span></div>';
+    if(stat)stat.innerHTML='<div><strong>'+stats.habitPct+'%</strong><span>'+(lyfData.settings.habitLabel||'Habits')+' today</span></div><div><strong>'+stats.checked+'/'+stats.total+'</strong><span>Checked today</span></div>';
     const greeting=document.getElementById('lyfGreeting');if(greeting)greeting.textContent='Welcome to '+(lyfData.settings.agentName||'Shyt Lyf')+'.';
     document.getElementById('lyfTabs')?.querySelectorAll('[data-lyf-tab]').forEach(b=>b.classList.toggle('active',b.dataset.lyfTab===lyfTab));
     const panel=document.getElementById('lyfPanel');if(!panel)return;
     if(lyfTab==='today')renderLyfToday(panel);
-    else if(lyfTab==='goals')renderLyfGoals(panel);
+    else if(lyfTab==='goals'){lyfTab='today';renderLyfToday(panel);}
     else if(lyfTab==='habits')renderLyfHabits(panel);
     else if(lyfTab==='plan')renderLyfPlan(panel);
     else if(lyfTab==='settings')renderLyfSettings(panel);
@@ -953,11 +955,10 @@
   function renderLyfToday(panel){
     const today=lyfToday(),items=lyfData.plan.filter(x=>x.date===today);
     const journal=lyfData.journal.find(x=>x.date===today);
-    panel.innerHTML='<section class="lyf-section"><div class="lyf-section-head"><h3>Today\'s roadmap</h3><button data-lyf-action="add-plan">＋ Add</button></div>'+(items.length?items.map(x=>'<label class="lyf-plan-row '+(x.done?'done':'')+'"><input type="checkbox" data-plan-check="'+x.id+'" '+(x.done?'checked':'')+'><span>'+escapeHtml(x.title)+(x.time?' · '+escapeHtml(x.time):'')+(x.minutes?' · '+x.minutes+' min':'')+(x.goalId?' · '+escapeHtml(lyfData.goals.find(g=>g.id===x.goalId)?.title||'Goal'):'')+'</span><button type="button" data-focus="'+x.id+'">Focus</button></label>').join(''):'<p class="lyf-muted">A fresh day. Add a small step to get started.</p>')+'</section><section class="lyf-section"><div class="lyf-section-head"><h3>Focus goals</h3><button data-lyf-tab-link="goals">View all</button></div>'+(lyfData.goals.filter(g=>!g.done).slice(0,3).map(g=>'<div class="lyf-goal-mini"><strong>'+escapeHtml(g.title)+'</strong><div class="lyf-progress"><i style="width:'+Math.min(100,Math.max(0,Number(g.progress)||0))+'%"></i></div><small>'+Math.round(Number(g.progress)||0)+'% complete</small></div>').join('')||'<p class="lyf-muted">Create your first goal to build a roadmap.</p>')+'</section><section class="lyf-section"><h3>Daily journal</h3><textarea id="lyfJournalInput" placeholder="What happened today? What did you learn?">'+escapeHtml(journal?.text||'')+'</textarea><button class="lyf-primary" data-lyf-action="save-journal">Save entry</button></section>';
-    panel.querySelector('[data-lyf-action="add-plan"]')?.addEventListener('click',()=>{const title=prompt('What is one step for today?');if(!title?.trim())return;const time=prompt('Time block (HH:MM), optional','')||'';const minutes=Number(prompt('Estimated focus time in minutes, optional','25'))||0;const goalName=prompt('Link to a goal (optional): '+lyfData.goals.map(g=>g.title).join(', '),'')||'';const linked=lyfData.goals.find(g=>g.title.toLowerCase()===goalName.toLowerCase());lyfData.plan.unshift({id:uid(),title:title.trim(),date:today,time,minutes,goalId:linked?.id||'',done:false});lyfEvent('plan','Added today\'s step',title.trim());renderShytLyf()});
+    panel.innerHTML='<section class="lyf-section"><div class="lyf-section-head"><h3>Today\'s roadmap</h3><button data-lyf-action="add-plan">＋ Add</button></div>'+(items.length?items.map(x=>'<label class="lyf-plan-row '+(x.done?'done':'')+'"><input type="checkbox" data-plan-check="'+x.id+'" '+(x.done?'checked':'')+'><span>'+escapeHtml(x.title)+(x.time?' · '+escapeHtml(x.time):'')+(x.minutes?' · '+x.minutes+' min':'')+(x.goalId?' · '+escapeHtml(lyfData.goals.find(g=>g.id===x.goalId)?.title||'Goal'):'')+'</span><button type="button" data-focus="'+x.id+'">Focus</button></label>').join(''):'<p class="lyf-muted">A fresh day. Add a small step to get started.</p>')+'</section><section class="lyf-section"><h3>Daily journal</h3><textarea id="lyfJournalInput" placeholder="What happened today? What did you learn?">'+escapeHtml(journal?.text||'')+'</textarea><button class="lyf-primary" data-lyf-action="save-journal">Save entry</button></section>';
+    panel.querySelector('[data-lyf-action="add-plan"]')?.addEventListener('click',()=>{const title=prompt('What is one step for today?');if(!title?.trim())return;const time=prompt('Time block (HH:MM), optional','')||'';const minutes=Number(prompt('Estimated focus time in minutes, optional','25'))||0;lyfData.plan.unshift({id:uid(),title:title.trim(),date:today,time,minutes,done:false});lyfEvent('plan','Added today\'s step',title.trim());renderShytLyf()});
     panel.querySelectorAll('[data-focus]').forEach(b=>b.addEventListener('click',()=>startLyfFocus(lyfData.plan.find(x=>x.id===b.dataset.focus))));
     panel.querySelectorAll('[data-plan-check]').forEach(el=>el.addEventListener('change',()=>{const item=lyfData.plan.find(x=>x.id===el.dataset.planCheck);if(item){item.done=el.checked;lyfSave();if(item.done)lyfEvent('achievement','Completed a planned step',item.title);renderShytLyf()}}));
-    panel.querySelector('[data-lyf-tab-link]')?.addEventListener('click',()=>{lyfTab='goals';renderShytLyf()});
     panel.querySelector('[data-lyf-action="save-journal"]')?.addEventListener('click',()=>{const text=panel.querySelector('#lyfJournalInput').value.trim();const old=lyfData.journal.find(x=>x.date===today);if(old)old.text=text;else lyfData.journal.unshift({id:uid(),date:today,text});lyfEvent('journal','Saved a journal entry');lyfSave();renderShytLyf()});
   }
   function renderLyfGoals(panel){
