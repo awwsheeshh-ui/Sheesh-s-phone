@@ -43,3 +43,30 @@
 #goalsView .lg-card .lg-track i{height:100%;display:block;border-radius:99px;background:linear-gradient(90deg,#7663ed,#b5a5ff)!important;box-shadow:0 0 12px #8b7cf666;transition:width .45s ease}
 #goalsView .lg-big-progress .lg-track{height:14px;border-radius:99px;background:#302b3d;overflow:hidden;box-shadow:inset 0 1px 3px #0008}
 #goalsView .lg-big-progress .lg-track i{height:100%;display:block;border-radius:99px;background:linear-gradient(90deg,#6754e8,#a99aff 75%,#d2c9ff);box-shadow:0 0 16px #8b7cf677;transition:width .5s ease}
+
+#goalsView .lg-icon{width:62px;height:62px;flex:0 0 62px;overflow:hidden;border-radius:15px;background:#282531;display:grid;place-items:center}
+#goalsView .lg-icon img{width:100%;height:100%;object-fit:cover;display:block}
+#goalsView .lg-detail-cover{width:100%;height:190px;object-fit:cover;border-radius:17px;margin-bottom:15px;display:block}
+#goalsView .lg-crop-frame{width:100%;height:170px;overflow:hidden;border-radius:14px;background:#201d2a}
+#goalsView .lg-crop-frame img{width:100%;height:100%;object-fit:cover}
+#goalsView .lg-crop-tools{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px 2px}
+#goalsView .lg-crop-tools label{font-size:10px;color:#aaa2bc;display:grid;gap:5px}
+#goalsView .lg-crop-tools input{width:100%;accent-color:#9b8cff}
+#goalsView .lg-chart-wrap{width:100%;padding-top:10px}
+#goalsView .lg-history-chart{width:100%;height:auto;overflow:visible}
+#goalsView .lg-chart-grid{stroke:#ffffff12;stroke-width:1;stroke-dasharray:3 4}
+#goalsView .lg-chart-axis{stroke:#777087;stroke-width:1;fill:none}
+#goalsView .lg-chart-label{fill:#918aa1;font-size:9px}
+#goalsView .lg-chart-line{fill:none;stroke:#a99aff;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+#goalsView .lg-chart-dot{fill:#d5ceff;stroke:#7867ed;stroke-width:2}
+#goalsView .lg-chart-dates{display:flex;justify-content:space-between;color:#918aa1;font-size:9px}
+#goalsView .lg-task-backdrop{position:absolute;inset:0;z-index:40;background:#08070bcc;display:flex;align-items:flex-end;padding:12px}
+#goalsView .lg-task-composer{width:100%;max-height:88%;overflow:auto;border:1px solid #393346;border-radius:20px;background:#1b1923;padding:12px 15px 20px;box-shadow:0 -12px 40px #0008}
+#goalsView .lg-task-grabber{width:38px;height:4px;border-radius:8px;background:#6b6577;margin:0 auto 14px}
+#goalsView .lg-task-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#goalsView .lg-task-head h3{font-size:17px}
+#goalsView .lg-task-head button{border:0;background:transparent;color:#d8d0ec;font-size:24px}
+#goalsView .lg-task-composer>label{display:grid;gap:6px;margin:10px 0;color:#aaa2bc;font-size:10px}
+#goalsView .lg-task-composer input:not([type=checkbox]),#goalsView .lg-task-composer textarea,#goalsView .lg-task-composer select{width:100%;box-sizing:border-box;border:1px solid #393446;border-radius:10px;background:#24212e;color:#f2eef9;padding:11px;font:inherit;font-size:12px}
+#goalsView .lg-task-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#goalsView .lg-task-composer .lg-task-check{display:flex;align-items:center;gap:9px;font-size:12px}
