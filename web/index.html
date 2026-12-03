@@ -1,1 +1,290 @@
-PLACEHOLDER_WILL_REPLACE
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#11131b">
+<title>Shytphone</title>
+<link rel="stylesheet" href="/css/app.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<main class="device">
+  <div class="statusbar"><span id="clock">9:41</span><span class="status-icons">● ▮ ▰</span></div>
+  <header class="topbar"><span class="carrier">Shytphone</span><span id="topDate">Today</span></header>
+
+  <section class="viewport" id="viewport">
+    <div class="pages" id="pages">
+      <section class="page">
+        <div class="welcome">
+          <p class="eyebrow">YOUR SPACE</p>
+          <h1 id="welcomeName">Good day.</h1>
+          <p class="subline">A little corner of your own.</p>
+        </div>
+        <div class="widget">
+          <div>
+            <span class="widget-label">SHYTPHONE</span>
+            <strong>Welcome home</strong>
+            <small>Your mini digital space</small>
+          </div>
+          <div class="sun-orb">✳</div>
+        </div>
+        
+        <div class="home-todo-widget" id="homeTodoWidget" data-size="m">
+          <div class="htw-header">
+            <span class="htw-title">Today</span>
+            <button type="button" class="htw-add" id="htwAdd" aria-label="Add task">+</button>
+          </div>
+          <div class="htw-list" id="htwList"></div>
+          <div class="htw-empty" id="htwEmpty">No tasks for today</div>
+          <div class="htw-resize" id="htwResize" title="Resize"></div>
+        </div>
+
+        <div class="app-grid">
+          <button class="app-icon" data-open="gallery">
+            <span class="app-art gallery-art"><i></i><i></i><i></i></span><b>Gallery</b>
+          </button>
+          <button class="app-icon" data-open="notes">
+            <span class="app-art notes-art">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 3h9l3 3v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/>
+                <path d="M15 3v4h4"/>
+                <path d="M8 11h8M8 15h6"/>
+              </svg>
+            </span><b>Notes</b>
+          </button>
+          <button class="app-icon" data-open="about">
+            <span class="app-art settings-art">⚙</span><b>Settings</b>
+          </button>
+          <button class="app-icon" data-open="todo">
+            <span class="app-art todo-art">
+              <svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true">
+                <rect x="8" y="6" width="32" height="36" rx="6" fill="#fff" fill-opacity=".92"/>
+                <circle cx="16" cy="16" r="3.2" fill="#56c596"/>
+                <path d="M14.6 16l1.1 1.1 2.2-2.4" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
+                <rect x="22" y="14.5" width="12" height="3" rx="1.5" fill="#c5cdd6"/>
+                <circle cx="16" cy="24" r="3.2" fill="none" stroke="#7eb8f7" stroke-width="1.8"/>
+                <rect x="22" y="22.5" width="12" height="3" rx="1.5" fill="#c5cdd6"/>
+                <circle cx="16" cy="32" r="3.2" fill="none" stroke="#f5b07a" stroke-width="1.8"/>
+                <rect x="22" y="30.5" width="10" height="3" rx="1.5" fill="#c5cdd6"/>
+              </svg>
+            </span><b>To-Do</b>
+          </button>
+        </div>
+        <div class="home-hint">Swipe to explore <span>••</span></div>
+      </section>
+
+      <section class="page">
+        <div class="page-heading">
+          <p class="eyebrow">YOUR PHONE</p>
+          <h1>More space.</h1>
+          <p class="subline">Your apps, one swipe away.</p>
+        </div>
+        <div class="app-grid">
+          <button class="app-icon" data-open="gallery">
+            <span class="app-art gallery-art"><i></i><i></i><i></i></span><b>Gallery</b>
+          </button>
+          <button class="app-icon" data-open="about">
+            <span class="app-art music-art">♫</span><b>Music</b>
+          </button>
+          <button class="app-icon" data-open="about">
+            <span class="app-art browser-art">◉</span><b>Browser</b>
+          </button>
+          <button class="app-icon" data-open="about">
+            <span class="app-art tools-art">✣</span><b>Tools</b>
+          </button>
+        </div>
+        <div class="empty-widget">
+          <span>✦</span>
+          <strong>Make it yours</strong>
+          <p>This is the beginning of Shytphone.</p>
+        </div>
+        <div class="home-hint">Swipe back <span>••</span></div>
+      </section>
+    </div>
+  </section>
+
+  <nav class="bottom-nav">
+    <button id="prevPage" aria-label="Previous screen">‹</button>
+    <div class="page-dots">
+      <button class="dot active" data-goto="0"></button>
+      <button class="dot" data-goto="1"></button>
+    </div>
+    <button id="nextPage" aria-label="Next screen">›</button>
+  </nav>
+
+  <div class="phone-dock">
+    <button class="dock-app phone-app">⌕</button>
+    <button class="dock-app gallery-dock" data-open="gallery">▧</button>
+    <button class="dock-app message-app">✉</button>
+    <button class="dock-app settings-dock" data-open="about">⚙</button>
+  </div>
+  <div class="gesture-bar"></div>
+
+  <section class="app-view hidden" id="galleryView">
+    <div class="app-view-head">
+      <button class="back-button" data-back>‹</button>
+      <div><p class="eyebrow">YOUR LIBRARY</p><h2>Gallery</h2></div>
+      <button class="sync-button" id="syncGallery">↻</button>
+    </div>
+    <div class="gallery-toolbar">
+      <span id="galleryCount">Your moments</span>
+      <span class="gallery-source">STORAGE</span>
+    </div>
+    <div class="gallery-grid" id="galleryGrid">
+      <div class="gallery-empty">
+        <span>▧</span>
+        <strong>Your gallery starts here</strong>
+        <p>Images posted to your storage channel will appear here.</p>
+      </div>
+    </div>
+    <p class="gallery-footnote" id="galleryStatus">Connect your storage channel to begin.</p>
+  </section>
+
+  <section class="app-view hidden" id="aboutView">
+    <div class="app-view-head">
+      <button class="back-button" data-back>‹</button>
+      <div><p class="eyebrow">SHYTPHONE</p><h2>Coming soon</h2></div>
+    </div>
+    <div class="about-card">
+      <span>✦</span>
+      <h3>Under construction</h3>
+      <p>This space will get its own features soon.</p>
+    </div>
+  </section>
+
+  <section class="app-view hidden" id="notesView">
+    <div class="notes-header">
+      <button class="back-button" data-back aria-label="Back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="notes-title-wrap">
+        <p class="eyebrow">KEEP IT</p><h2 id="notesViewTitle">Notes</h2>
+      </div>
+      <button class="icon-btn" id="notesSearchBtn" aria-label="Search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/></svg>
+      </button>
+    </div>
+    <div class="notes-search-bar hidden" id="notesSearchBar">
+      <input type="search" id="notesSearchInput" placeholder="Search your notes…" autocomplete="off">
+      <button class="icon-btn" id="notesSearchClose" aria-label="Close search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="notes-scroll" id="notesScroll">
+      <div class="notes-grid" id="notesGrid"></div>
+      <div class="notes-empty" id="notesEmpty">
+        <div class="empty-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l3 3v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M15 3v4h4"/><path d="M8 11h8M8 15h6"/></svg></div>
+        <strong>No notes yet</strong><p>Tap + to capture a thought, list or reminder.</p>
+      </div>
+    </div>
+    <button class="fab" id="notesFab" aria-label="New note"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <nav class="notes-tabs" id="notesTabs">
+      <button class="notes-tab" data-tab="archive"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z"/><path d="M3 7l2-3h14l2 3"/><path d="M10 12h4"/></svg><span>Archive</span></button>
+      <button class="notes-tab" data-tab="pinned"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6.5l2.5 2.5v1.5H6.5v-1.5L9 10.5z"/></svg><span>Pinned</span></button>
+      <button class="notes-tab active" data-tab="notes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l3 3v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M15 3v4h4"/><path d="M8 11h8M8 15h6"/></svg><span>Notes</span></button>
+    </nav>
+  </section>
+
+  <section class="note-editor hidden" id="noteEditor" data-theme="default">
+    <div class="editor-top">
+      <button class="back-button" id="editorBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="editor-actions">
+        <button class="icon-btn" id="editorPin" title="Pin" aria-label="Pin"><svg class="icon-pin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6.5l2.5 2.5v1.5H6.5v-1.5L9 10.5z"/></svg></button>
+        <button class="icon-btn" id="editorTheme" title="Theme" aria-label="Page theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg></button>
+        <button class="icon-btn danger" id="editorDelete" title="Delete" aria-label="Delete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg></button>
+      </div>
+    </div>
+    <div class="editor-body" id="editorBody">
+      <input class="editor-title" id="editorTitle" placeholder="Title" maxlength="120">
+      <div class="editor-content" id="editorContent" contenteditable="true" data-placeholder="Note"></div>
+    </div>
+    <div class="theme-panel hidden" id="themePanel"><div class="theme-label">Page theme</div><div class="theme-row" id="themeRow"></div></div>
+    <div class="format-fab-wrap" id="formatFabWrap">
+      <div class="format-toolbar" id="formatToolbar">
+        <div class="fmt-row">
+          <button data-cmd="bold" title="Bold"><b>B</b></button>
+          <button data-cmd="italic" title="Italic"><i>I</i></button>
+          <button data-cmd="underline" title="Underline"><u>U</u></button>
+          <button data-cmd="formatBlock" data-value="h2" title="Heading">H</button>
+          <button data-cmd="insertUnorderedList" title="Bullets">•</button>
+          <button data-cmd="insertOrderedList" title="Numbers">1.</button>
+          <button data-cmd="checklist" title="Checklist"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></button>
+        </div>
+        <div class="text-color-row" id="textColorRow"></div>
+      </div>
+      <button class="format-fab" id="formatFab" aria-label="Formatting">Aa</button>
+    </div>
+  </section>
+
+  <section class="app-view hidden" id="todoView">
+    <div class="todo-header">
+      <button class="back-button" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="todo-title-wrap"><p class="eyebrow">PLANNER</p><h2 id="todoViewTitle">Today</h2></div>
+      <button class="icon-btn" id="todoFilterBtn" aria-label="Lists"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h14"/></svg></button>
+    </div>
+    <div class="todo-progress" id="todoProgress">
+      <div class="todo-progress-bar"><div class="todo-progress-fill" id="todoProgressFill"></div></div>
+      <span id="todoProgressText">0 of 0 done</span>
+    </div>
+    <div class="todo-scroll" id="todoScroll">
+      <div class="todo-list" id="todoList"></div>
+      <div class="todo-empty" id="todoEmpty">
+        <div class="empty-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+        <strong>All clear</strong><p>No tasks for this view. Tap + to add one.</p>
+      </div>
+    </div>
+    <button class="fab" id="todoFab" aria-label="New task"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <nav class="todo-tabs" id="todoTabs">
+      <button class="todo-tab" data-tab="completed"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Done</span></button>
+      <button class="todo-tab" data-tab="upcoming"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Upcoming</span></button>
+      <button class="todo-tab active" data-tab="today"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Today</span></button>
+    </nav>
+  </section>
+
+  <section class="task-editor hidden" id="taskEditor">
+    <div class="editor-top">
+      <button class="back-button" id="taskBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="editor-actions">
+        <button class="icon-btn" id="taskStar" title="Important" aria-label="Star"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2z"/></svg></button>
+        <button class="icon-btn danger" id="taskDelete" title="Delete" aria-label="Delete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg></button>
+      </div>
+    </div>
+    <div class="task-editor-body">
+      <div class="task-check-row">
+        <button class="task-check" id="taskCheck" aria-label="Complete"></button>
+        <input class="task-title-input" id="taskTitle" placeholder="Task name" maxlength="200">
+      </div>
+      <div class="task-field"><label>Notes</label><textarea id="taskNotes" placeholder="Add details…" rows="3"></textarea></div>
+      <div class="task-field-row">
+        <div class="task-field"><label>Due date</label><input type="date" id="taskDue"></div>
+        <div class="task-field"><label>Priority</label><select id="taskPriority"><option value="none">None</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div>
+      </div>
+      <div class="task-field"><label>List</label><select id="taskList"></select></div>
+      <div class="task-field"><label>Subtasks</label><div class="subtask-list" id="subtaskList"></div><button class="subtask-add" id="subtaskAdd">+ Add subtask</button></div>
+    </div>
+  </section>
+
+  <div class="system-nav" id="systemNavigation" aria-label="Phone navigation">
+    <button type="button" id="navRecents" aria-label="Recent apps" title="Recent apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2h10a3 3 0 0 1 3 3v10"/></svg></button>
+    <button type="button" id="navHome" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button>
+    <button type="button" id="navBack" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+  </div>
+  <div class="recent-apps hidden" id="recentApps">
+    <div class="recent-head"><span>Recent apps</span><button type="button" id="recentClose" aria-label="Close recent apps">×</button></div>
+    <div class="recent-list">
+      <button type="button" data-reopen="gallery"><span class="recent-icon gallery-art">▧</span><span>Gallery</span></button>
+      <button type="button" data-reopen="notes"><span class="recent-icon notes-art">▤</span><span>Notes</span></button>
+      <button type="button" data-reopen="todo"><span class="recent-icon todo-art">✓</span><span>To-Do</span></button>
+      <button type="button" data-reopen="about"><span class="recent-icon settings-art">⚙</span><span>Settings</span></button>
+    </div>
+  </div>
+
+  <div class="list-sheet hidden" id="listSheet">
+    <div class="list-sheet-backdrop" id="listSheetBackdrop"></div>
+    <div class="list-sheet-panel"><div class="list-sheet-title">Lists</div><div class="list-sheet-items" id="listSheetItems"></div></div>
+  </div>
+</main>
+<script src="/js/app.js"></script>
+</body>
+</html>
