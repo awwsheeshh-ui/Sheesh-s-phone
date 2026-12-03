@@ -62,6 +62,7 @@
     const rect=item.getBoundingClientRect(),placeholder=document.createElement('div');
     placeholder.className='launcher-placeholder';
     placeholder.style.height=rect.height+'px';
+    placeholder.style.margin=getComputedStyle(item).margin;
     placeholder.style.gridColumn=getComputedStyle(item).gridColumn;
     placeholder.style.gridRow=getComputedStyle(item).gridRow;
     item.parentElement.insertBefore(placeholder,item.nextSibling);
