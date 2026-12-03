@@ -27,7 +27,11 @@
     aboutView.classList.toggle('hidden', name !== 'about');
     notesView.classList.toggle('hidden', name !== 'notes');
     if (name === 'gallery') loadGallery();
-    if (name === 'notes') renderNotes();
+    if (name === 'notes') {
+      activeTab = 'notes';
+      updateTabs();
+      renderNotes();
+    }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
 
@@ -124,49 +128,70 @@
   // ============================================================
   //                        NOTES APP
   // ============================================================
-  const STORAGE_KEY = 'shytphone-notes-v1';
-  const COLORS = [
-    { id: 'default', hex: '#2d2f3a' },
-    { id: 'yellow', hex: '#f5d89c' },
-    { id: 'red', hex: '#f8c4c4' },
-    { id: 'green', hex: '#c9e4c5' },
-    { id: 'blue', hex: '#b8d4f0' },
-    { id: 'purple', hex: '#e0c4f0' },
-    { id: 'orange', hex: '#f5c9a0' },
-    { id: 'teal', hex: '#b8e0d8' },
-    { id: 'gray', hex: '#d4d4d8' }
+  const STORAGE_KEY = 'shytphone-notes-v2';
+
+  const THEMES = [
+    { id: 'default', label: 'Dark' },
+    { id: 'notebook', label: 'Notebook' },
+    { id: 'grid', label: 'Grid' },
+    { id: 'dotted', label: 'Dotted' },
+    { id: 'cream', label: 'Cream' },
+    { id: 'dark-lined', label: 'Lined' },
+    { id: 'slate', label: 'Slate' }
+  ];
+
+  const TEXT_COLORS = [
+    '#f5f5fa', '#1a1a1a', '#e74c3c', '#e67e22', '#f1c40f',
+    '#2ecc71', '#3498db', '#9b59b6', '#e91e63', '#00bcd4'
   ];
 
   let notes = loadNotes();
   let currentNoteId = null;
   let searchQuery = '';
+  let activeTab = 'notes'; // notes | pinned | archive
 
   const notesGrid = document.getElementById('notesGrid');
-  const pinnedGrid = document.getElementById('pinnedGrid');
-  const pinnedSection = document.getElementById('pinnedSection');
   const notesEmpty = document.getElementById('notesEmpty');
-  const othersLabel = document.getElementById('othersLabel');
   const notesFab = document.getElementById('notesFab');
   const notesSearchBtn = document.getElementById('notesSearchBtn');
   const notesSearchBar = document.getElementById('notesSearchBar');
   const notesSearchInput = document.getElementById('notesSearchInput');
   const notesSearchClose = document.getElementById('notesSearchClose');
+  const notesViewTitle = document.getElementById('notesViewTitle');
+  const notesTabs = document.getElementById('notesTabs');
 
   const editorTitle = document.getElementById('editorTitle');
   const editorContent = document.getElementById('editorContent');
   const editorBack = document.getElementById('editorBack');
   const editorPin = document.getElementById('editorPin');
-  const editorColor = document.getElementById('editorColor');
+  const editorTheme = document.getElementById('editorTheme');
   const editorDelete = document.getElementById('editorDelete');
-  const colorPanel = document.getElementById('colorPanel');
-  const colorRow = document.getElementById('colorRow');
+  const themePanel = document.getElementById('themePanel');
+  const themeRow = document.getElementById('themeRow');
   const formatFab = document.getElementById('formatFab');
   const formatToolbar = document.getElementById('formatToolbar');
+  const textColorRow = document.getElementById('textColorRow');
 
   function loadNotes() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return [];
+      // migrate from v1 if needed
+      let raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        const old = localStorage.getItem('shytphone-notes-v1');
+        if (old) {
+          const parsed = JSON.parse(old);
+          if (Array.isArray(parsed)) {
+            const migrated = parsed.map(n => ({
+              ...n,
+              theme: n.color && n.color !== 'default' && n.color !== '#2d2f3a' ? 'cream' : 'default',
+              archived: false
+            }));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+            return migrated;
+          }
+        }
+        return [];
+      }
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
     } catch {
@@ -198,8 +223,9 @@
       id: uid(),
       title: '',
       content: '',
-      color: 'default',
+      theme: 'default',
       pinned: false,
+      archived: false,
       created: Date.now(),
       updated: Date.now(),
       ...partial
@@ -223,41 +249,60 @@
   }
 
   function getFilteredNotes() {
+    let list = notes;
+    if (activeTab === 'pinned') list = notes.filter(n => n.pinned && !n.archived);
+    else if (activeTab === 'archive') list = notes.filter(n => n.archived);
+    else list = notes.filter(n => !n.archived);
+
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return notes;
-    return notes.filter(n =>
+    if (!q) return list;
+    return list.filter(n =>
       (n.title || '').toLowerCase().includes(q) ||
       stripHtml(n.content).toLowerCase().includes(q)
     );
   }
 
+  function updateTabs() {
+    notesTabs.querySelectorAll('.notes-tab').forEach(t => {
+      t.classList.toggle('active', t.dataset.tab === activeTab);
+    });
+    const titles = { notes: 'Notes', pinned: 'Pinned', archive: 'Archive' };
+    notesViewTitle.textContent = titles[activeTab] || 'Notes';
+  }
+
   function renderNotes() {
     const list = getFilteredNotes();
-    const pinned = list.filter(n => n.pinned);
-    const others = list.filter(n => !n.pinned);
-
-    pinnedSection.style.display = pinned.length ? '' : 'none';
-    othersLabel.style.display = others.length || pinned.length ? '' : 'none';
-    if (pinned.length && others.length) othersLabel.textContent = 'OTHERS';
-    else othersLabel.textContent = 'NOTES';
-
     notesEmpty.style.display = list.length ? 'none' : '';
 
-    pinnedGrid.innerHTML = pinned.map(cardHtml).join('');
-    notesGrid.innerHTML = others.map(cardHtml).join('');
+    // empty messages per tab
+    if (!list.length) {
+      const msgs = {
+        notes: ['No notes yet', 'Tap + to capture a thought, list or reminder.'],
+        pinned: ['Nothing pinned', 'Pin important notes to find them quickly.'],
+        archive: ['Archive is empty', 'Archived notes will appear here.']
+      };
+      const m = msgs[activeTab] || msgs.notes;
+      notesEmpty.querySelector('strong').textContent = m[0];
+      notesEmpty.querySelector('p').textContent = m[1];
+    }
 
-    // attach click handlers
+    notesGrid.innerHTML = list.map(cardHtml).join('');
+
     notesView.querySelectorAll('.note-card').forEach(el => {
       el.addEventListener('click', () => openEditor(el.dataset.id));
     });
   }
 
   function cardHtml(n) {
-    const color = n.color === 'default' ? '#2d2f3a' : n.color;
+    const theme = n.theme || 'default';
     const title = n.title ? escapeHtml(n.title) : (previewText(n.content, 40) || 'Empty note');
     const preview = n.title ? previewText(n.content) : previewText(n.content, 160);
+    const pinIcon = n.pinned
+      ? `<span class="pin-badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 17v5"/><path d="M9 10.5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6.5l2.5 2.5v1.5H6.5v-1.5L9 10.5z"/></svg></span>`
+      : '';
     return `
-      <button class="note-card ${n.pinned ? 'pinned' : ''}" data-id="${n.id}" data-color="${color}" style="background:${color}">
+      <button class="note-card" data-id="${n.id}" data-theme="${theme}">
+        ${pinIcon}
         <div class="note-title">${title}</div>
         <div class="note-preview">${escapeHtml(preview)}</div>
       </button>`;
@@ -273,13 +318,12 @@
     currentNoteId = id;
     editorTitle.value = note.title || '';
     editorContent.innerHTML = note.content || '';
-    applyEditorColor(note.color || 'default');
-    editorPin.textContent = note.pinned ? '📍' : '📌';
-    colorPanel.classList.add('hidden');
+    applyTheme(note.theme || 'default');
+    editorPin.classList.toggle('active-pin', !!note.pinned);
+    themePanel.classList.add('hidden');
     formatToolbar.classList.remove('open');
     noteEditor.classList.remove('hidden');
     try { tg?.BackButton?.show(); } catch (_) {}
-    // focus content if empty title
     setTimeout(() => {
       if (!note.title && !stripHtml(note.content)) editorTitle.focus();
       else editorContent.focus();
@@ -289,7 +333,7 @@
   function closeEditor() {
     noteEditor.classList.add('hidden');
     currentNoteId = null;
-    colorPanel.classList.add('hidden');
+    themePanel.classList.add('hidden');
     formatToolbar.classList.remove('open');
     renderNotes();
   }
@@ -298,7 +342,6 @@
     if (!currentNoteId) return;
     const title = editorTitle.value.trim();
     const content = editorContent.innerHTML;
-    // don't keep completely empty notes
     if (!title && !stripHtml(content)) {
       deleteNote(currentNoteId);
       return;
@@ -306,24 +349,36 @@
     updateNote(currentNoteId, { title, content });
   }
 
-  function applyEditorColor(color) {
-    const hex = color === 'default' ? '#2d2f3a' : color;
-    noteEditor.dataset.color = hex;
-    // also update the note data
-    if (currentNoteId) updateNote(currentNoteId, { color: hex === '#2d2f3a' ? 'default' : hex });
+  function applyTheme(themeId) {
+    noteEditor.dataset.theme = themeId;
+    if (currentNoteId) updateNote(currentNoteId, { theme: themeId });
   }
 
-  // build color swatches
-  colorRow.innerHTML = COLORS.map(c =>
-    `<button class="color-swatch" data-color="${c.hex}" style="background:${c.hex}" title="${c.id}"></button>`
+  // Theme swatches
+  themeRow.innerHTML = THEMES.map(t =>
+    `<button class="theme-swatch" data-theme="${t.id}" title="${t.label}"><span>${t.label}</span></button>`
   ).join('');
 
-  colorRow.addEventListener('click', e => {
-    const btn = e.target.closest('.color-swatch');
+  themeRow.addEventListener('click', e => {
+    const btn = e.target.closest('.theme-swatch');
     if (!btn) return;
-    applyEditorColor(btn.dataset.color);
-    colorRow.querySelectorAll('.color-swatch').forEach(s => s.classList.toggle('active', s === btn));
-    colorPanel.classList.add('hidden');
+    applyTheme(btn.dataset.theme);
+    themeRow.querySelectorAll('.theme-swatch').forEach(s => s.classList.toggle('active', s === btn));
+    themePanel.classList.add('hidden');
+  });
+
+  // Text color swatches
+  textColorRow.innerHTML = TEXT_COLORS.map(c =>
+    `<button class="text-swatch" data-color="${c}" style="background:${c}" title="Text color"></button>`
+  ).join('');
+
+  textColorRow.addEventListener('click', e => {
+    const btn = e.target.closest('.text-swatch');
+    if (!btn) return;
+    editorContent.focus();
+    document.execCommand('foreColor', false, btn.dataset.color);
+    textColorRow.querySelectorAll('.text-swatch').forEach(s => s.classList.toggle('active', s === btn));
+    scheduleSave();
   });
 
   // ---------- Events ----------
@@ -343,29 +398,37 @@
     if (!note) return;
     const pinned = !note.pinned;
     updateNote(currentNoteId, { pinned });
-    editorPin.textContent = pinned ? '📍' : '📌';
+    editorPin.classList.toggle('active-pin', pinned);
   });
 
-  editorColor.addEventListener('click', () => {
-    colorPanel.classList.toggle('hidden');
+  editorTheme.addEventListener('click', () => {
+    themePanel.classList.toggle('hidden');
     formatToolbar.classList.remove('open');
-    // highlight current
     const note = notes.find(n => n.id === currentNoteId);
-    const current = note?.color === 'default' ? '#2d2f3a' : (note?.color || '#2d2f3a');
-    colorRow.querySelectorAll('.color-swatch').forEach(s => {
-      s.classList.toggle('active', s.dataset.color === current);
+    const current = note?.theme || 'default';
+    themeRow.querySelectorAll('.theme-swatch').forEach(s => {
+      s.classList.toggle('active', s.dataset.theme === current);
     });
   });
 
   editorDelete.addEventListener('click', () => {
     if (!currentNoteId) return;
-    if (confirm('Delete this note?')) {
-      deleteNote(currentNoteId);
+    const note = notes.find(n => n.id === currentNoteId);
+    if (!note) return;
+
+    // If not archived → archive it. If already archived → permanent delete.
+    if (!note.archived) {
+      updateNote(currentNoteId, { archived: true, pinned: false });
       closeEditor();
+    } else {
+      if (confirm('Permanently delete this note?')) {
+        deleteNote(currentNoteId);
+        closeEditor();
+      }
     }
   });
 
-  // auto-save on input
+  // auto-save
   let saveTimer = null;
   function scheduleSave() {
     clearTimeout(saveTimer);
@@ -390,10 +453,19 @@
     renderNotes();
   });
 
-  // ---------- Formatting toolbar ----------
+  // Tabs
+  notesTabs.addEventListener('click', e => {
+    const btn = e.target.closest('.notes-tab');
+    if (!btn) return;
+    activeTab = btn.dataset.tab;
+    updateTabs();
+    renderNotes();
+  });
+
+  // Format toolbar
   formatFab.addEventListener('click', () => {
     formatToolbar.classList.toggle('open');
-    colorPanel.classList.add('hidden');
+    themePanel.classList.add('hidden');
   });
 
   formatToolbar.addEventListener('click', e => {
@@ -406,8 +478,6 @@
 
     if (cmd === 'checklist') {
       insertChecklist();
-    } else if (cmd === 'foreColor') {
-      document.execCommand('foreColor', false, value);
     } else if (cmd === 'formatBlock') {
       document.execCommand('formatBlock', false, value || 'h2');
     } else {
@@ -425,7 +495,6 @@
       const range = sel.getRangeAt(0);
       range.deleteContents();
       range.insertNode(item);
-      // move caret after
       range.setStartAfter(item);
       range.collapse(true);
       sel.removeAllRanges();
@@ -435,16 +504,11 @@
     }
   }
 
-  // close format toolbar when clicking outside
   noteEditor.addEventListener('click', e => {
-    if (!e.target.closest('.format-fab-wrap') && !e.target.closest('#colorPanel')) {
+    if (!e.target.closest('.format-fab-wrap') && !e.target.closest('#themePanel')) {
       formatToolbar.classList.remove('open');
     }
   });
 
-  // prevent losing focus on toolbar buttons
   formatToolbar.addEventListener('mousedown', e => e.preventDefault());
-
-  // initial render if needed
-  // (renderNotes is called when opening the notes view)
 })();
