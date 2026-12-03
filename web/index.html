@@ -46,7 +46,7 @@
               </svg>
             </span><b>To-Do</b>
           </button>
-          <button class="app-icon" data-open="widgets"><span class="app-art widgets-art"><span>▦</span></span><b>Widgets</b></button>
+          <button class="app-icon" data-open="widgets"><span class="app-art widgets-art"><svg viewBox="0 0 48 48" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="14" height="14" rx="3"/><rect x="27" y="7" width="14" height="14" rx="3"/><rect x="7" y="27" width="14" height="14" rx="3"/><path d="M34 27v14m-7-7h14"/></svg></span><b>Widgets</b></button>
 <div class="home-todo-widget" id="homeTodoWidget" data-size="m">
           <div class="htw-header">
             <span class="htw-title">Today</span>
@@ -88,7 +88,7 @@
   </section>
 
   <!-- APP VIEWS -->
-  <section class="app-view hidden" id="galleryView"></section>
+  <section class="app-view hidden" id="galleryView"><div class="gallery-header"><button class="back-btn" data-close>←</button><div class="gallery-title"><p class="eyebrow">YOUR STORAGE</p><h2>Gallery</h2></div><button class="gallery-sync" id="gallerySync" aria-label="Sync gallery"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></div><div class="gallery-status" id="galleryStatus">Loading your stored photos…</div><div class="gallery-grid" id="galleryGrid"></div><div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Post photos or image files in your connected Telegram storage channel, then sync.</p></div><div class="gallery-viewer hidden" id="galleryViewer"><button id="galleryViewerClose" aria-label="Close">×</button><img id="galleryViewerImage" alt="Gallery image"><p id="galleryViewerCaption"></p></div></section>
   <section class="app-view hidden" id="aboutView">
     <div class="about-wrap">
       <button class="back-btn" data-close>←</button>
