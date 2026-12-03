@@ -182,3 +182,32 @@ button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .system-nav button{width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:#e9e6f2;-webkit-tap-highlight-color:transparent;transition:background .15s ease}
 .system-nav button:active{background:#ffffff18}
 .system-nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* Launcher v2: shared app/widget grid and widget manager */
+.app-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row dense;align-content:start;gap:18px 8px;margin-top:14px;min-height:80px;touch-action:pan-y}
+.app-grid>.app-icon{min-width:0;min-height:82px;touch-action:none;user-select:none}
+.app-grid>.home-todo-widget{grid-column:span 4;margin:0;min-height:90px;max-height:none;height:170px;background:color-mix(in srgb,var(--widget-bg,#e889b0) calc(var(--widget-alpha,1)*100%),transparent);touch-action:none;overflow:hidden}
+.home-todo-widget[data-size="s"],.home-todo-widget[data-size="m"],.home-todo-widget[data-size="l"]{min-height:90px;max-height:none}
+.home-todo-widget.is-moved{position:relative;left:auto;top:auto;width:auto;z-index:auto}
+.launcher-dragging{position:relative;z-index:60!important;opacity:.72;transform:scale(1.04);filter:drop-shadow(0 14px 20px #0008)}
+.widgets-art{background:linear-gradient(145deg,#b7a6f5,#7766c8);color:#fff;font-size:28px}
+#widgetsView{padding:calc(env(safe-area-inset-top) + 18px) 16px 72px;background:linear-gradient(160deg,#171a24,#101219)}
+.widgets-head{display:flex;align-items:center;gap:14px;padding-bottom:20px}
+.widgets-head h2{font-size:25px}
+.widgets-content{overflow:auto;padding-bottom:20px}
+.widget-manager-card{padding:18px;border:1px solid #ffffff12;border-radius:20px;background:#ffffff09}
+.widget-manager-top{display:flex;justify-content:space-between;align-items:center}
+.widget-manager-top b,.widget-manager-top small{display:block}
+.widget-manager-top small,.widget-manager-desc,.widgets-note{font-size:12px;color:var(--muted);margin-top:5px}
+.widget-manager-card>label{display:flex;flex-direction:column;gap:9px;margin-top:20px;font-size:13px;color:#d7d4e2}
+.widget-manager-card input[type=color]{width:100%;height:42px;border:0;background:none}
+.widget-manager-card input[type=range]{width:100%;accent-color:#c7b8f3}
+.widget-manager-card output{color:#bdb1e9}
+.widget-reset{margin-top:20px;padding:11px 14px;border-radius:12px;background:#ffffff12;width:100%}
+.switch{position:relative;width:46px;height:26px}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;border-radius:20px;background:#555;transition:.2s}
+.switch span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.2s}
+.switch input:checked+span{background:#9b8bd2}
+.switch input:checked+span:before{transform:translateX(20px)}
+.widgets-note{padding:14px}
