@@ -246,7 +246,7 @@
     if(!saved){
       const first=prompt('Create a 4-digit passcode for Secret Notes');
       if(!first)return;
-      if(!/^\\d{4}$/.test(first)){alert('Use exactly 4 digits.');return}
+      if(!/^\d{4}$/.test(first)){alert('Use exactly 4 digits.');return}
       const again=prompt('Confirm your 4-digit passcode');
       if(first!==again){alert('Passcodes did not match.');return}
       saved=first;localStorage.setItem(key,saved);
