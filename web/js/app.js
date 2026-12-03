@@ -74,10 +74,18 @@
       galleryStatus('Gallery timed out. Check the storage channel connection and tap Sync to retry.','error');
     },20000);
     try {
-      tg.Serverless.call('gallery',{},response=>{
+      // TGCloud Serverless uses an error-first callback: (error, result).
+      // The previous working Gallery implementation used this signature.
+      tg.Serverless.call('gallery',{},(error,response)=>{
         if(settled)return;
         settled=true;clearTimeout(timeoutId);finish();
-        let result=response;
+        if(error){galleryStatus(error.message||String(error),'error');return}
+        // Keep compatibility with SDK wrappers that return the payload as the
+        // first and only argument, while preferring the documented error-first form.
+        if(response===undefined && error && typeof error==='object' && !error.message && !error.error){
+          response=error;error=null;
+        }
+        let result=response?.result??response;
         for(let depth=0;depth<6&&result&&!Array.isArray(result.items);depth++){
           if(typeof result==='string'){try{result=JSON.parse(result);continue}catch(_){break}}
           if(result.error||result.ok===false){galleryStatus(String(result.error||result.message||'Gallery request failed'),'error');return}
