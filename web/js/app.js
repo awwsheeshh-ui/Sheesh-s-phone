@@ -48,9 +48,15 @@
     galleryStatus.textContent='Syncing storage channel…';
     try {
       if(!tg?.initData) throw new Error('Open this mini app inside Telegram to load the gallery.');
-      const response=await fetch('/api/gallery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
-      const data=await response.json();
-      if(!response.ok) throw new Error(data?.message||data?.error||'Gallery could not be loaded.');
+      const data=await new Promise((resolve,reject)=>{
+        const serverless=tg?.Serverless;
+        if(!serverless || typeof serverless.call!=='function') return reject(new Error('Telegram server connection is unavailable. Open Shytphone from its bot.'));
+        serverless.call('gallery',{},(err,result)=>{
+          if(err) return reject(new Error(err.message||'Gallery could not be loaded.'));
+          resolve(result?.result??result);
+        });
+      });
+      if(data?.error) throw new Error(data.error);
       renderGallery(Array.isArray(data.items)?data.items:[]);
       galleryStatus.textContent='Showing the latest indexed images from your storage channel.';
     } catch(error){renderGallery([]);galleryStatus.textContent=error.message||'Could not sync gallery.';}
