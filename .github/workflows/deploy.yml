@@ -1,0 +1,45 @@
+name: Deploy TGCloud
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tgcloud/**"
+      - "tgcloud.jsonc"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/deploy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check TGCloud project files
+        run: |
+          test -d tgcloud
+          test -f tgcloud.jsonc
+
+      - name: Install TGCloud CLI
+        run: npm install --no-save @tgcloud/cli
+
+      - name: Sync with the deployed bot
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        run: npx tgcloud fetch
+
+      - name: Deploy bot code
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        run: npx tgcloud push
