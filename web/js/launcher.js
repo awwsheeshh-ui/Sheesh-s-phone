@@ -8,11 +8,12 @@
   const view=document.getElementById('widgetsView');
   const content=document.getElementById('widgetsContent');
   let activePage=0, drag=null;
+  document.querySelectorAll('.app-grid').forEach((g,gi)=>[...g.children].forEach((el,i)=>{el.dataset.launcherId=el.id||((el.dataset.open||'widget')+'-'+gi+'-'+i)}));
   const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
   const write=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
   const applyPage=()=>{document.getElementById('pages').style.transform='translateX(-'+activePage*100+'%)';window.__launcherPageIndex=activePage};
-  const save=()=>write(KEY,grids.map(g=>[...g.children].map(x=>x.dataset.open||'todo-widget')));
-  const findItem=key=>[...document.querySelectorAll('.app-grid > *')].find(x=>(x.dataset.open||'todo-widget')===key);
+  const save=()=>write(KEY,grids.map(g=>[...g.children].map(x=>x.dataset.launcherId)));
+  const findItem=key=>[...document.querySelectorAll('.app-grid > *')].find(x=>x.dataset.launcherId===key);
   function restore(){
     const saved=read(KEY,null); if(!Array.isArray(saved))return;
     saved.forEach((keys,i)=>{if(!grids[i]||!Array.isArray(keys))return;keys.forEach(key=>{const el=findItem(key);if(el)grids[i].appendChild(el)})});
@@ -31,11 +32,11 @@
   setWidgetStyle(style);
   function renderManager(){
     if(!content)return;
-    content.innerHTML='<div class="widget-manager-card"><div class="widget-manager-top"><div><b>Today · To-Do</b><small>Home screen widget</small></div><label class="switch"><input id="widgetEnabled" type="checkbox" checked><span></span></label></div><p class="widget-manager-desc">Drag this widget on your home screen to move it between app icons and pages.</p><label>Background colour <input id="widgetBg" type="color" value="'+style.bg+'"></label><label>Transparency <output id="widgetAlphaOut">'+Math.round(style.alpha*100)+'%</output><input id="widgetAlpha" type="range" min="25" max="100" value="'+Math.round(style.alpha*100)+'"></label><label>Height <output id="widgetHeightOut">'+style.height+' px</output><input id="widgetHeight" type="range" min="90" max="340" step="10" value="'+style.height+'"></label><label>Corner radius <output id="widgetRadiusOut">'+style.radius+' px</output><input id="widgetRadius" type="range" min="8" max="36" value="'+style.radius+'"></label><button class="widget-reset" id="widgetReset">Reset appearance</button></div><p class="widgets-note">More widgets can be added here as their apps become available.</p>';
+    content.innerHTML='<div class="widget-manager-card"><div class="widget-manager-top"><div><b>Today · To-Do</b><small>Home screen widget</small></div><label class="switch"><input id="widgetEnabled" type="checkbox" checked><span></span></label></div><p class="widget-manager-desc">Drag this widget on your home screen to move it between app icons and pages.</p><label>Background colour <input id="widgetBg" type="color" value="'+style.bg+'"></label><label>Transparency <output id="widgetAlphaOut">'+Math.round(style.alpha*100)+'%</output><input id="widgetAlpha" type="range" min="25" max="100" value="'+Math.round(style.alpha*100)+'"></label><label>Height <output id="widgetHeightOut">'+style.height+' px</output><input id="widgetHeight" type="range" min="90" max="340" step="10" value="'+style.height+'"></label><label>Width <output id="widgetSpanOut">'+(style.span||4)+' / 4 columns</output><input id="widgetSpan" type="range" min="1" max="4" value="'+(style.span||4)+'"></label><label>Corner radius <output id="widgetRadiusOut">'+style.radius+' px</output><input id="widgetRadius" type="range" min="8" max="36" value="'+style.radius+'"></label><button class="widget-reset" id="widgetReset">Reset appearance</button></div><p class="widgets-note">More widgets can be added here as their apps become available.</p>';
     const enabled=content.querySelector('#widgetEnabled'); enabled.checked=!!widget?.isConnected;
     enabled.addEventListener('change',()=>{if(enabled.checked){if(!widget.isConnected)grids[0].appendChild(widget)}else widget.remove();save()});
     const bind=(id,prop,format)=>{const el=content.querySelector('#'+id),out=content.querySelector('#'+id+'Out');el.addEventListener('input',()=>{style={...style,[prop]:id==='widgetAlpha'?Number(el.value)/100:Number(el.value)};if(id==='widgetBg')style.bg=el.value;setWidgetStyle(style);if(out)out.textContent=format(el.value);write(WKEY,style)})};
-    bind('widgetBg','bg',v=>v);bind('widgetAlpha','alpha',v=>v+'%');bind('widgetHeight','height',v=>v+' px');bind('widgetRadius','radius',v=>v+' px');
+    bind('widgetBg','bg',v=>v);bind('widgetAlpha','alpha',v=>v+'%');bind('widgetHeight','height',v=>v+' px');bind('widgetSpan','span',v=>v+' / 4 columns');bind('widgetRadius','radius',v=>v+' px');
     content.querySelector('#widgetReset').addEventListener('click',()=>{style={bg:'#e889b0',alpha:1,height:170,radius:20,span:4};write(WKEY,style);setWidgetStyle(style);renderManager()});
   }
   function openManager(){document.querySelectorAll('.app-view').forEach(v=>v.classList.add('hidden'));view?.classList.remove('hidden');renderManager()}
@@ -52,9 +53,10 @@
     if(!drag)return;drag.lastX=e.clientX;drag.lastY=e.clientY;
     if(!drag.started&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<12)return;
     drag.started=true;window.__shytphoneDragging=true;drag.item.classList.add('launcher-dragging');
-    const edge=28;
-    if(e.clientX<edge&&activePage>0){activePage=0;applyPage()}
-    else if(e.clientX>innerWidth-edge&&activePage<grids.length-1){activePage=1;applyPage()}
+    const bounds=document.getElementById('viewport')?.getBoundingClientRect()||{left:0,right:innerWidth};
+    const edge=30;
+    if(e.clientX<bounds.left+edge&&activePage>0){activePage=0;applyPage()}
+    else if(e.clientX>bounds.right-edge&&activePage<grids.length-1){activePage=1;applyPage()}
     const target=itemAt(e.clientX,e.clientY,drag.item);
     if(target){const r=target.getBoundingClientRect();const after=(e.clientY-r.top)>r.height/2||((e.clientY-r.top)>r.height*.25&&e.clientX>r.left+r.width/2);target.parentElement.insertBefore(drag.item,after?target.nextSibling:target)}
     e.preventDefault();
