@@ -11,7 +11,7 @@
   let activePage=0, drag=null, pressTimer=null, suppressClickUntil=0;
   const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
   const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
-  const defaultTodoStyle={bg:'#e889b0',alpha:1,height:170,span:4,radius:20};
+  const defaultTodoStyle={bg:'#e889b0',alpha:1,size:'medium',radius:20};
   let todoStyle={...defaultTodoStyle,...read(TODO_STYLE_KEY,{})};
   let countdown=read(COUNTDOWN_KEY,{title:'My countdown',date:'2027-01-01T00:00'});
   let clockCfg=read(CLOCK_KEY,{style:'default',font:'sans',color:'#eef0f6',showDate:true});
@@ -21,7 +21,7 @@
   const saveLayout=()=>write(LAYOUT_KEY,grids.map(g=>[...g.children].map(itemId)));
   function restoreLayout(){const saved=read(LAYOUT_KEY,null);if(!Array.isArray(saved))return;saved.forEach((ids,i)=>{if(!grids[i])return;ids.forEach(id=>{const el=[...document.querySelectorAll('.app-grid > *')].find(x=>itemId(x)===id);if(el)grids[i].appendChild(el)})})}
   function hexRgba(hex,a){const h=String(hex||'#e889b0').replace('#','');const n=parseInt(h.length===3?h.split('').map(c=>c+c).join(''):h,16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'}
-  function styleTodo(){if(!todo)return;todo.style.background=hexRgba(todoStyle.bg,todoStyle.alpha);todo.style.opacity='1';todo.style.height=todoStyle.height+'px';todo.style.minHeight='90px';todo.style.maxHeight='none';todo.style.borderRadius=todoStyle.radius+'px';todo.style.gridColumn='span '+todoStyle.span;todo.style.position='relative';todo.style.left='';todo.style.top='';}
+  function styleTodo(){if(!todo)return;const sizes={small:112,medium:172,large:238};const h=sizes[todoStyle.size]||sizes.medium;todo.dataset.widgetSize=todoStyle.size||'medium';todo.style.background=hexRgba(todoStyle.bg,todoStyle.alpha);todo.style.opacity='1';todo.style.height=h+'px';todo.style.minHeight=h+'px';todo.style.maxHeight=h+'px';todo.style.borderRadius=todoStyle.radius+'px';todo.style.gridColumn='span 4';todo.style.position='relative';todo.style.left='';todo.style.top='';}
   styleTodo();
   function ensureClock(){
     let w=document.getElementById('homeClockWidget');
