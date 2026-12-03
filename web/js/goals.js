@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const root=document.getElementById('goalsView');
+  const root=document.getElementById('lyfPanel');
   if(!root)return;
   const tg=window.Telegram?.WebApp;
   const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -26,15 +26,15 @@
   let selectedArea='';
   let currentGoal=null;
   let currentTab='overview';
-  const save=()=>{localStorage.setItem(key,JSON.stringify(goals));localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks))};
+  const save=()=>{localStorage.setItem(key,JSON.stringify(goals));localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks));window.ShytphoneLyf?.saveGoals?.(goals)};
   const pct=g=>Math.max(0,Math.min(100,Number(g.progress)||0));
   const dateLabel=s=>s?new Date(s+'T12:00:00').toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'}):'Not set';
   const remaining=g=>{if(!g.targetDate)return 'No deadline';const n=Math.ceil((new Date(g.targetDate+'T23:59:59')-new Date())/86400000);return n<0?'Overdue':n===0?'Due today':n+' days left'};
   const goalTasks=g=>tasks.filter(t=>t.goalId===g.id);
-  function open(){renderHome();root.classList.remove('hidden');try{tg?.BackButton?.show()}catch(_){}}
-  function close(){root.classList.add('hidden')}
+  function render(){const shared=window.ShytphoneLyf?.getGoals?.();if(Array.isArray(shared))goals=shared;renderHome()}
+  function close(){window.ShytphoneLyf?.showTab('today')}
   function renderHome(){
-    currentGoal=null;
+    currentGoal=null;root.classList.add('lyf-goals-mode');
     const active=goals.filter(g=>!g.done),completed=goals.filter(g=>g.done);
     root.innerHTML='<div class="goals-top"><button class="back-btn" data-goals-close>←</button><div><p class="eyebrow">YOUR DIRECTION</p><h2>My Goals</h2></div><button class="goals-menu" data-goals-filter aria-label="Filter goals">☷</button></div><div class="goals-scroll"><header class="lg-head"><div><span class="lg-eyebrow">MAKE YOUR DAYS COUNT</span><h2>My goals<span>.</span></h2><p>Small steps. A life that feels like yours.</p></div><button class="lg-add" data-goal-create aria-label="Create goal">＋</button></header><div class="lg-summary"><div><strong>'+active.length+'</strong><span>Active</span></div><div><strong>'+completed.length+'</strong><span>Completed</span></div><div><strong>'+(goals.length?Math.round(goals.reduce((n,g)=>n+pct(g),0)/goals.length):0)+'%</strong><span>Average progress</span></div></div><div class="lg-toolbar"><div class="lg-search">⌕ <input id="lgSearch" placeholder="Find a goal..." aria-label="Find a goal"></div><select id="lgFilter"><option value="active">Active goals</option><option value="all">All goals</option><option value="completed">Completed</option></select></div><div class="lg-section-title"><div><span class="lg-eyebrow">YOUR DIRECTION</span><h3>Goals</h3></div><span>'+goals.length+' total</span></div><div id="lgGoalList"></div></div>';
     const list=root.querySelector('#lgGoalList');
@@ -83,5 +83,5 @@
     root.querySelectorAll('[data-add-task]').forEach(b=>b.addEventListener('click',()=>{const v=prompt('Task to move this goal forward');if(!v?.trim())return;tasks.unshift({id:uid(),title:v.trim(),date:'',done:false,goalId:g.id});save();renderDetail(g,'tasks')}));
     root.querySelectorAll('[data-task]').forEach(el=>el.addEventListener('change',()=>{const t=linked.find(x=>x.id===el.dataset.task);if(!t)return;t.done=el.checked;save();renderDetail(g,'tasks')}));
   }
-  window.ShytphoneGoals={open,close};
+  window.ShytphoneGoals={render,close};
 })();
