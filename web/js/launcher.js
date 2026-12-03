@@ -55,8 +55,8 @@
     drag.started=true;window.__shytphoneDragging=true;drag.item.classList.add('launcher-dragging');
     const bounds=document.getElementById('viewport')?.getBoundingClientRect()||{left:0,right:innerWidth};
     const edge=30;
-    if(e.clientX<bounds.left+edge&&activePage>0){activePage=0;applyPage()}
-    else if(e.clientX>bounds.right-edge&&activePage<grids.length-1){activePage=1;applyPage()}
+    if(e.clientX<bounds.left+edge&&activePage>0){activePage=0;applyPage();grids[0].appendChild(drag.item)}
+    else if(e.clientX>bounds.right-edge&&activePage<grids.length-1){activePage=1;applyPage();grids[1].appendChild(drag.item)}
     const target=itemAt(e.clientX,e.clientY,drag.item);
     if(target){const r=target.getBoundingClientRect();const after=(e.clientY-r.top)>r.height/2||((e.clientY-r.top)>r.height*.25&&e.clientX>r.left+r.width/2);target.parentElement.insertBefore(drag.item,after?target.nextSibling:target)}
     e.preventDefault();
