@@ -9,8 +9,8 @@
   }
   const scopedStorage={
     getItem:key=>localStorage.getItem(accountScope+key),
-    setItem:(key,value)=>localStorage.setItem(accountScope+key,String(value)),
-    removeItem:key=>localStorage.removeItem(accountScope+key)
+    setItem:(key,value)=>{localStorage.setItem(accountScope+key,String(value));window.ShytphonePreferences?.changed(key)},
+    removeItem:key=>{localStorage.removeItem(accountScope+key);window.ShytphonePreferences?.changed(key)}
   };
   const LAYOUT_KEY='shytphone-launcher-layout-v3';
   const TODO_STYLE_KEY='shytphone-widget-todo-v2';
@@ -199,8 +199,7 @@
     if(editorWidgetType==='countdown')updateCountdown(clone);
     host.replaceChildren(clone);
   }
-  document.querySelectorAll('[data-open="widgets"]').forEach(b=>b.addEventListener('click',e=>{e.stopImmediatePropagation();openManager()}));
-  document.getElementById('widgetsBack')?.addEventListener('click',()=>manager.classList.add('hidden'));
+  window.ShytphoneWidgets={open:()=>openManager()};
   function ensureCountdown(){
     let w=document.getElementById('homeCountdownWidget');
     if(w){updateCountdown(w);applyPresetSize(w,countdown.size||'medium');return w;}

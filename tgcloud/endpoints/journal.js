@@ -1,6 +1,8 @@
 import { db, EndpointError } from 'sdk';
 import { eq } from 'sdk/db';
 import { userJournal } from '../schema.js';
+import { saveLegacy } from '../lib/legacy-sync.js';
+import { tryProjectSnapshot } from '../lib/projections.js';
 
 export default async function (input, ctx) {
   const user = ctx?.initData?.user;
@@ -12,7 +14,9 @@ export default async function (input, ctx) {
   if (action === 'load') {
     const row = await db.select().from(userJournal)
       .where(eq(userJournal.userId, user.id)).get();
-    return { entries: Array.isArray(row?.entries) ? row.entries : [] };
+    const entries = Array.isArray(row?.entries) ? row.entries : [];
+    if (row) await tryProjectSnapshot('journal', user.id, row.updatedAt, entries);
+    return { entries, updatedAt: row?.updatedAt || 0 };
   }
 
   if (action === 'save') {
@@ -33,15 +37,10 @@ export default async function (input, ctx) {
         throw new EndpointError('One Journal page is too large or invalid.');
       }
     }
-    await db.insert(userJournal).values({
-      userId: user.id,
-      entries,
-      updatedAt: Date.now(),
-    }).onConflictDoUpdate({
-      target: userJournal.userId,
-      set: { entries, updatedAt: Date.now() },
-    }).run();
-    return { ok: true, count: entries.length };
+    if (input.expectedUpdatedAt !== undefined && (!Number.isSafeInteger(input.expectedUpdatedAt) || input.expectedUpdatedAt < 0)) throw new EndpointError('Invalid sync version.');
+    const result = await saveLegacy(userJournal, 'entries', user.id, entries, input.expectedUpdatedAt);
+    if (result.ok) await tryProjectSnapshot('journal', user.id, result.updatedAt, entries);
+    return { ...result, count: entries.length };
   }
 
   throw new EndpointError('Unknown Journal action.');

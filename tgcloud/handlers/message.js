@@ -2,7 +2,8 @@ import { api, db } from 'sdk';
 import { eq } from 'sdk/db';
 import { galleryUploadSessions, galleryItems } from '../schema.js';
 
-const STORAGE_CHANNEL_ID = -1006010068271;
+import { STORAGE_CHANNEL_ID, GALLERY_MAX_FILE_BYTES } from '../lib/config.js';
+import { stripOwnerMarkers, isAllowedImageSize } from '../lib/gallery.js';
 
 export default async function (message) {
   const userId = Number(message?.from?.id);
@@ -49,8 +50,13 @@ export default async function (message) {
     return;
   }
 
+  const mediaSize = isPhoto ? message.photo[message.photo.length - 1]?.file_size : message.document?.file_size;
+  if (!isAllowedImageSize(mediaSize, GALLERY_MAX_FILE_BYTES)) {
+    await api.sendMessage({ chat_id: chatId, text: 'That image is too large. Please send an image no larger than 8 MB.' });
+    return;
+  }
   const marker = '[shytphone_user:' + userId + ']';
-  const originalCaption = String(message.caption || '').slice(0, 850);
+  const originalCaption = stripOwnerMarkers(message.caption).slice(0, 850);
   const caption = (originalCaption ? originalCaption + '\n' : '') + marker;
   try {
     const copied = await api.copyMessage({

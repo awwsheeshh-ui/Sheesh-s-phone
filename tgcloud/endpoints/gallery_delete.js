@@ -2,7 +2,7 @@ import { api, db, EndpointError } from 'sdk';
 import { and, eq } from 'sdk/db';
 import { galleryItems } from '../schema.js';
 
-const STORAGE_CHANNEL_ID = -1006010068271;
+import { STORAGE_CHANNEL_ID } from '../lib/config.js';
 
 export default async function (input, ctx) {
   const user = ctx?.initData?.user;
