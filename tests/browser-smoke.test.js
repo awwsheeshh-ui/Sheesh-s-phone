@@ -145,3 +145,33 @@ test('real DOM: Back from Shyt Lyf goal composer returns to the goal list',()=>{
   assert.equal(window.document.getElementById('lyfGoalForm'),null);assert.ok(window.document.querySelector('[data-lyf-action="add-goal"]'));
   assert.equal(errors.length,0);dom.window.close();
 });
+
+test('Goals subtasks automatically complete and reopen their parent task',()=>{
+  const prefix='shytphone:user:123:';
+  const goals=[{id:'goal1',title:'Study',area:'Education',milestones:[],progressHistory:[]}];
+  const tasks=[{id:'task1',goalId:'goal1',title:'Revise',done:false,subtasks:[{id:'s1',title:'One',done:false},{id:'s2',title:'Two',done:false}]}];
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-goals-v1']:JSON.stringify(goals),[prefix+'shytphone-goal-tasks-v1']:JSON.stringify(tasks),[prefix+'shytphone-goals-sync-v1']:JSON.stringify({revision:1,dirty:false})},call(name,input,cb){
+    if(name==='goals'&&input.action==='load')cb(null,{goals,tasks,revision:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true,revision:2});
+  }});
+  const d=window.document;d.querySelector('[data-open="goals"]').click();d.querySelector('[data-goal-open="goal1"]').click();d.querySelector('[data-tab="tasks"]').click();
+  d.querySelector('[data-task-toggle-expand="task1"]').click();
+  d.querySelector('[data-inline-subtask="task1|s1"]').click();
+  assert.equal(JSON.parse(window.localStorage.getItem(prefix+'shytphone-goal-tasks-v1'))[0].done,false);
+  assert.equal(d.querySelector('[data-sublist="task1"]').hidden,false);
+  d.querySelector('[data-inline-subtask="task1|s2"]').click();
+  assert.equal(JSON.parse(window.localStorage.getItem(prefix+'shytphone-goal-tasks-v1'))[0].done,true);
+  assert.ok(d.querySelector('[data-task-done="task1"]').classList.contains('done'));
+  d.querySelector('[data-inline-subtask="task1|s1"]').click();
+  assert.equal(JSON.parse(window.localStorage.getItem(prefix+'shytphone-goal-tasks-v1'))[0].done,false);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('adding an unfinished subtask reopens a completed Goals task',()=>{
+  const prefix='shytphone:user:123:';const goals=[{id:'g',title:'Goal',milestones:[],progressHistory:[]}];
+  const tasks=[{id:'t',goalId:'g',title:'Task',done:true,subtasks:[{id:'s',title:'Done',done:true}]}];
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-goals-v1']:JSON.stringify(goals),[prefix+'shytphone-goal-tasks-v1']:JSON.stringify(tasks),[prefix+'shytphone-goals-sync-v1']:JSON.stringify({revision:1,dirty:false})},call(name,input,cb){if(name==='goals'&&input.action==='load')cb(null,{goals,tasks,revision:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true,revision:2})}});
+  const d=window.document;d.querySelector('[data-open="goals"]').click();d.querySelector('[data-goal-open="g"]').click();d.querySelector('[data-tab="tasks"]').click();d.querySelector('[data-task-toggle-expand="t"]').click();d.querySelector('[data-subtask-plus="t"]').click();
+  const form=d.querySelector('[data-inline-add="t"]');form.elements.title.value='Next step';form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  const saved=JSON.parse(window.localStorage.getItem(prefix+'shytphone-goal-tasks-v1'))[0];assert.equal(saved.done,false);assert.equal(saved.subtasks.length,2);
+  assert.equal(d.querySelector('[data-sublist="t"]').hidden,false);assert.equal(errors.length,0);dom.window.close();
+});
