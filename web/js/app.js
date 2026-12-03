@@ -589,4 +589,50 @@
     listSheet.classList.add('hidden');
     renderTodos();
   });
+
+  // ==================== SYSTEM NAVIGATION ====================
+  const navBackButton = document.getElementById('navBack');
+  const navHomeButton = document.getElementById('navHome');
+  const navRecentsButton = document.getElementById('navRecents');
+  const recentApps = document.getElementById('recentApps');
+  const recentClose = document.getElementById('recentClose');
+
+  function currentAppName() {
+    if (!todoView.classList.contains('hidden')) return 'todo';
+    if (!notesView.classList.contains('hidden')) return 'notes';
+    if (!galleryView.classList.contains('hidden')) return 'gallery';
+    if (!aboutView.classList.contains('hidden')) return 'about';
+    return null;
+  }
+  function hideRecents() { recentApps?.classList.add('hidden'); }
+  function systemBack() {
+    if (recentApps && !recentApps.classList.contains('hidden')) { hideRecents(); return; }
+    if (listSheet && !listSheet.classList.contains('hidden')) { listSheet.classList.add('hidden'); return; }
+    if (noteEditor && !noteEditor.classList.contains('hidden')) { saveCurrentNote(); closeEditor(); return; }
+    if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); return; }
+    if (currentAppName()) { closeApp(); return; }
+    showPage(page - 1);
+  }
+  function systemHome() {
+    hideRecents();
+    if (noteEditor && !noteEditor.classList.contains('hidden')) { saveCurrentNote(); closeEditor(); }
+    if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
+    closeApp();
+    showPage(0);
+  }
+  navBackButton?.addEventListener('click', systemBack);
+  navHomeButton?.addEventListener('click', systemHome);
+  navRecentsButton?.addEventListener('click', () => recentApps?.classList.toggle('hidden'));
+  recentClose?.addEventListener('click', hideRecents);
+  recentApps?.querySelectorAll('[data-reopen]').forEach(button => {
+    button.addEventListener('click', () => {
+      const app = button.dataset.reopen;
+      hideRecents();
+      if (noteEditor && !noteEditor.classList.contains('hidden')) { saveCurrentNote(); closeEditor(); }
+      if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
+      openApp(app);
+    });
+  });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') systemBack(); });
+
 })();
