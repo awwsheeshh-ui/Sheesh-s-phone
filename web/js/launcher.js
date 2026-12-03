@@ -402,7 +402,10 @@
     suppressClickUntil=Date.now()+650;drag=null;window.__shytphoneDragging=false;window.__launcherSuppressSwipeUntil=Date.now()+500;
   }
   document.addEventListener('pointerdown',e=>{
-    if(e.button!==0)return;
+    // Touch gestures belong to the launcher pager. Starting a long-press
+    // pointer drag on touch can trigger pointercancel during a swipe and
+    // interfere with normal taps on mobile. Keep drag/reorder for mouse.
+    if(e.pointerType==='touch'||e.button!==0)return;
     const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget');
     if(!item||e.target.closest('.htw-actions button,input,textarea,select'))return;
     const state={item,x:e.clientX,y:e.clientY,pointerId:e.pointerId};
