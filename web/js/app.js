@@ -79,12 +79,16 @@
       tg.Serverless.call('gallery',{},(error,response)=>{
         if(settled)return;
         settled=true;clearTimeout(timeoutId);finish();
-        if(error){galleryStatus(error.message||String(error),'error');return}
-        // Keep compatibility with SDK wrappers that return the payload as the
-        // first and only argument, while preferring the documented error-first form.
-        if(response===undefined && error && typeof error==='object' && !error.message && !error.error){
-          response=error;error=null;
+        // The original working code used (err, result). Also accept a one-argument
+        // payload for SDK variants that omit the error parameter on success.
+        if(response===undefined){
+          if(error instanceof Error || (error && (error.message || error.error))){
+            galleryStatus(error.message||error.error||'Gallery request failed','error');return;
+          }
+          response=error;
+          error=null;
         }
+        if(error){galleryStatus(error.message||String(error),'error');return}
         let result=response?.result??response;
         for(let depth=0;depth<6&&result&&!Array.isArray(result.items);depth++){
           if(typeof result==='string'){try{result=JSON.parse(result);continue}catch(_){break}}
