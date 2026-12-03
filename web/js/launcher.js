@@ -14,8 +14,8 @@
   let todoStyle={...defaultTodoStyle,...read(TODO_STYLE_KEY,{})};
   let countdown=read(COUNTDOWN_KEY,{title:'My countdown',date:'2027-01-01T00:00'});
   const setPage=n=>{activePage=Math.max(0,Math.min(pages.length-1,n));document.getElementById('pages').style.transform='translateX(-'+activePage*100+'%)';window.__launcherPageIndex=activePage};
-  const itemId=(el)=>el.dataset.launcherId||(el.dataset.launcherId='item-'+Math.random().toString(36).slice(2));
-  grids.forEach(g=>[...g.children].forEach(itemId));
+  const itemId=(el)=>el.dataset.launcherId||(el.dataset.launcherId=el.id||'widget-item');
+  grids.forEach((g,gi)=>[...g.children].forEach((el,i)=>{if(!el.dataset.launcherId)el.dataset.launcherId=el.id||((el.dataset.open||'item')+'-'+gi+'-'+i)}));
   const saveLayout=()=>write(LAYOUT_KEY,grids.map(g=>[...g.children].map(itemId)));
   function restoreLayout(){const saved=read(LAYOUT_KEY,null);if(!Array.isArray(saved))return;saved.forEach((ids,i)=>{if(!grids[i])return;ids.forEach(id=>{const el=[...document.querySelectorAll('.app-grid > *')].find(x=>itemId(x)===id);if(el)grids[i].appendChild(el)})})}
   function hexRgba(hex,a){const h=String(hex||'#e889b0').replace('#','');const n=parseInt(h.length===3?h.split('').map(c=>c+c).join(''):h,16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'}
