@@ -32,10 +32,6 @@
     applyClockStyle(w);
     applyPresetSize(w,clockCfg.size||'medium');
     updateClock(w);
-    if(!w.dataset.clockReady){
-      w.querySelector('[data-config-widget="clock"]')?.addEventListener('click',e=>{e.stopPropagation();toggleInlineSettings('clock',w)});
-      w.dataset.clockReady='true';
-    }
     return w;
   }
   function applyClockStyle(w){
@@ -47,15 +43,22 @@
     w.style.color=clockCfg.color||'#eef0f6';
     const gear='<button type="button" class="widget-settings-trigger" data-config-widget="clock" aria-label="Customize clock widget">'+gearSvg+'</button>';
     if(w.dataset.renderedType!==type || !w.querySelector('.widget-settings-trigger')){
+      const settingsPanel=w.querySelector('.widget-inline-settings');
       let face='';
       if(type==='analog')face='<div class="hcw-analog-face" aria-label="Analog clock"><span class="hcw-tick t12"></span><span class="hcw-tick t3"></span><span class="hcw-tick t6"></span><span class="hcw-tick t9"></span><span class="hcw-hand h-hour"></span><span class="hcw-hand h-minute"></span><span class="hcw-hand h-second"></span><span class="hcw-pin"></span></div>';
       else if(type==='flip')face='<div class="hcw-flip"><span class="flip-hour">--</span><i>:</i><span class="flip-minute">--</span></div>';
       else if(type==='text')face='<div class="hcw-text-time">It is <strong class="hcw-time">--:--</strong></div>';
       else face='<div class="hcw-time">--:--</div>';
       w.innerHTML=gear+face+'<div class="hcw-date"></div>';
+      if(settingsPanel)w.appendChild(settingsPanel);
       w.dataset.renderedType=type;
     }else if(!w.querySelector('.widget-settings-trigger')){
       w.insertAdjacentHTML('afterbegin',gear);
+    }
+    const gearButton=w.querySelector('[data-config-widget="clock"]');
+    if(gearButton&&!gearButton.dataset.bound){
+      gearButton.dataset.bound='true';
+      gearButton.addEventListener('click',e=>{e.stopPropagation();toggleInlineSettings('clock',w)});
     }
     w.dataset.font=clockCfg.font||'sans';
     const dateEl=w.querySelector('.hcw-date');
