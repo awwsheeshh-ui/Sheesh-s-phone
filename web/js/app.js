@@ -68,9 +68,18 @@
     try {
       tg.Serverless.call('gallery',{},response=>{
         galleryBusy=false;if(sync)sync.classList.remove('is-loading');
-        const result=response?.data||response?.result||response;
-        if(response?.error||result?.error){galleryStatus(response?.error||result?.error||'Failed','error');return}
-        if(!result||!Array.isArray(result.items)){galleryStatus('Bad response','error');return}
+        let result=response;
+        for(let depth=0;depth<4&&result&& !Array.isArray(result.items);depth++){
+          if(typeof result==='string'){try{result=JSON.parse(result);continue}catch(_){break}}
+          if(result.error||result.ok===false){galleryStatus(String(result.error||result.message||'Gallery request failed'),'error');return}
+          result=result.data??result.result??result.response??result.body??result.payload??result;
+          if(result===response)break;
+        }
+        if(result?.error){galleryStatus(String(result.error),'error');return}
+        if(!result||!Array.isArray(result.items)){
+          const keys=result&&typeof result==='object'?Object.keys(result).join(', '):typeof result;
+          galleryStatus('Gallery response format unexpected ('+keys+'). Tap Sync to retry.','error');return
+        }
         galleryItems=result.items;galleryLoaded=true;renderGallery();
         galleryStatus(galleryItems.length?galleryItems.length+' photos.':'No images yet.','info');
       });
