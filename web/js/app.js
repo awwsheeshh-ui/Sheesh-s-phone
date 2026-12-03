@@ -909,7 +909,20 @@
   function renderLyfGoals(panel){
     panel.innerHTML='<section class="lyf-section lyf-vision"><div class="lyf-section-head"><h3>Life vision</h3><button data-lyf-action="edit-vision">Edit</button></div><p>'+escapeHtml(lyfData.vision||'Describe the kind of life you are building.')+'</p></section><div class="lyf-section-head"><h3>Your goals</h3><button data-lyf-action="add-goal">＋ New goal</button></div>'+lyfData.goals.map(g=>'<article class="lyf-goal-card"><div class="lyf-goal-top"><div><span class="lyf-area">'+escapeHtml(g.area||'Personal')+'</span><h3>'+escapeHtml(g.title)+'</h3><p>'+escapeHtml(g.why||'')+'</p></div><button data-goal-done="'+g.id+'">'+(g.done?'↺':'✓')+'</button></div><div class="lyf-progress"><i style="width:'+Math.min(100,Math.max(0,Number(g.progress)||0))+'%"></i></div><div class="lyf-goal-foot"><span>'+Math.round(Number(g.progress)||0)+'% complete</span><span>'+((g.targetDate&&lyfDate(g.targetDate))||'No deadline')+'</span></div><div class="lyf-goal-actions"><button data-goal-progress="'+g.id+'">Update progress</button><button data-goal-milestone="'+g.id+'">＋ Milestone</button><button data-goal-subgoal="'+g.id+'">＋ Subgoal</button></div><div class="lyf-milestones">'+(g.milestones||[]).map(m=>'<label><input type="checkbox" data-milestone="'+g.id+'" data-mid="'+m.id+'" '+(m.done?'checked':'')+'><span>'+escapeHtml(m.title)+'</span></label>').join('')+'</div><div class="lyf-subgoals">'+(g.subgoals||[]).map(x=>'<div>↳ '+escapeHtml(x)+'</div>').join('')+'</div></article>').join('')+(lyfData.goals.length?'':'<div class="lyf-empty"><strong>Start with a direction.</strong><p>Turn something you want into a goal, then break it into milestones and smaller steps.</p></div>');
     panel.querySelector('[data-lyf-action="edit-vision"]')?.addEventListener('click',()=>{const v=prompt('Your life vision',lyfData.vision||'');if(v===null)return;lyfData.vision=v.trim();lyfEvent('vision','Updated life vision');lyfSave();renderShytLyf()});
-    panel.querySelector('[data-lyf-action="add-goal"]')?.addEventListener('click',()=>{const title=prompt('Goal name');if(!title?.trim())return;const why=prompt('Why does this matter?')||'';const area=prompt('Life area (Study, Health, Personal, etc.)','Personal')||'Personal';const targetDate=prompt('Target date (YYYY-MM-DD), optional','')||'';lyfData.goals.unshift({id:uid(),title:title.trim(),why,area,targetDate,progress:0,done:false,created:Date.now(),milestones:[],subgoals:[]});lyfEvent('goal','Created goal',title.trim());lyfSave();renderShytLyf()});
+    panel.querySelector('[data-lyf-action="add-goal"]')?.addEventListener('click',()=>{
+      const habits=lyfData.habits||[],tasks=lyfData.plan||[];
+      const options='<option value="">No linked item</option>'+tasks.map(x=>'<option value="task:'+x.id+'">To-Do · '+escapeHtml(x.title)+'</option>').join('')+habits.map(x=>'<option value="habit:'+x.id+'">Habit · '+escapeHtml(x.title)+'</option>').join('');
+      panel.innerHTML='<div class="lyf-goal-editor-page"><div class="lyf-goal-editor-head"><button type="button" data-goal-cancel>← Goals</button><div><p class="eyebrow">PLAN YOUR NEXT CHAPTER</p><h2>Create a goal</h2></div></div><form id="lyfGoalForm" class="lyf-goal-form"><label>Goal name<input name="title" required maxlength="120" placeholder="What do you want to achieve?"></label><label>Why does it matter?<textarea name="why" rows="3" placeholder="Your reason and motivation"></textarea></label><div class="lyf-goal-form-grid"><label>Life area<select name="area"><option>Study</option><option>Health</option><option>Personal</option><option>Career</option><option>Relationships</option><option>Finance</option><option>Other</option></select></label><label>Target date<input name="targetDate" type="date"></label></div><label>Link to a To-Do or habit<select name="linkedItem">'+options+'</select></label><label>First milestone<input name="milestone" maxlength="120" placeholder="Optional first step"></label><button class="lyf-primary" type="submit">Create goal</button></form></div>';
+      panel.querySelector('[data-goal-cancel]')?.addEventListener('click',()=>renderLyfGoals(panel));
+      panel.querySelector('#lyfGoalForm')?.addEventListener('submit',e=>{
+        e.preventDefault();const form=e.currentTarget,data=new FormData(form),title=String(data.get('title')||'').trim();if(!title)return;
+        const linked=String(data.get('linkedItem')||'').split(':');
+        const goal={id:uid(),title,why:String(data.get('why')||'').trim(),area:String(data.get('area')||'Personal'),targetDate:String(data.get('targetDate')||''),progress:0,done:false,created:Date.now(),milestones:[],subgoals:[],linkedItemType:linked[0]||'',linkedItemId:linked[1]||''};
+        const milestone=String(data.get('milestone')||'').trim();if(milestone)goal.milestones.push({id:uid(),title:milestone,done:false});
+        lyfData.goals.unshift(goal);lyfEvent('goal','Created goal',title);lyfSave();renderShytLyf();
+      });
+      panel.querySelector('input[name="title"]')?.focus();
+    });
     panel.querySelectorAll('[data-goal-progress]').forEach(b=>b.addEventListener('click',()=>{const g=lyfData.goals.find(x=>x.id===b.dataset.goalProgress);if(!g)return;const n=prompt('Progress percentage (0–100)',String(g.progress||0));if(n===null)return;g.progress=Math.min(100,Math.max(0,Number(n)||0));if(g.progress===100)g.done=true;lyfEvent('progress','Updated goal progress',g.title+' · '+g.progress+'%');lyfSave();renderShytLyf()}));
     panel.querySelectorAll('[data-goal-done]').forEach(b=>b.addEventListener('click',()=>{const g=lyfData.goals.find(x=>x.id===b.dataset.goalDone);if(!g)return;g.done=!g.done;g.progress=g.done?100:Math.min(99,g.progress||0);lyfEvent(g.done?'achievement':'goal',g.done?'Achieved a goal':'Reopened a goal',g.title);lyfSave();renderShytLyf()}));
     panel.querySelectorAll('[data-goal-milestone]').forEach(b=>b.addEventListener('click',()=>{const g=lyfData.goals.find(x=>x.id===b.dataset.goalMilestone);const title=prompt('Milestone name');if(!g||!title?.trim())return;g.milestones.push({id:uid(),title:title.trim(),done:false});lyfEvent('milestone','Added milestone',g.title+' · '+title.trim());lyfSave();renderShytLyf()}));
@@ -1019,9 +1032,10 @@
     const list = getTodayTasks();
     if (htwEmpty) htwEmpty.style.display = list.length ? 'none' : '';
     htwList.innerHTML = list.map(t => {
-      const subs = (t.subtasks || []).filter(s => s.text).slice(0, 3);
-      const subLine = subs.length ? `<div class="htw-item-subs">${subs.map(s => (s.done ? '✓ ' : '— ') + escapeHtml(s.text)).join('<br>')}</div>` : '';
-      return `<div class="htw-item ${t.completed ? 'done' : ''}" data-id="${t.id}"><button class="htw-check ${t.completed ? 'checked' : ''}" aria-label="Toggle"></button><div><div class="htw-item-title">${escapeHtml(t.title || 'Untitled')}</div>${subLine}</div></div>`;
+      const subs = (t.subtasks || []).filter(s => s.text).slice(0, 4);
+      const completedSubs=subs.filter(s=>s.done).length;
+      const subLine = subs.length ? `<div class="htw-subtask-block"><div class="htw-subtask-progress"><span>${completedSubs}/${subs.length} steps</span><i><b style="width:${Math.round(completedSubs/subs.length*100)}%"></b></i></div><div class="htw-item-subs">${subs.map(s => `<div class="htw-subtask-row ${s.done?'done':''}"><span class="htw-subtask-dot">${s.done?'✓':''}</span><span>${escapeHtml(s.text)}</span></div>`).join('')}</div></div>` : '';
+      return `<div class="htw-item ${t.completed ? 'done' : ''}" data-id="${t.id}"><button class="htw-check ${t.completed ? 'checked' : ''}" aria-label="Toggle"></button><div class="htw-item-content"><div class="htw-item-title">${escapeHtml(t.title || 'Untitled')}</div>${subLine}</div></div>`;
     }).join('');
     htwList.querySelectorAll('.htw-check').forEach(btn => {
       btn.addEventListener('click', e => {
@@ -1172,6 +1186,23 @@
   journalEl('journalDateFilter')?.addEventListener('change',renderJournal);
   journalEl('journalNotebook')?.addEventListener('change',renderJournal);
   journalEl('journalTemplate')?.addEventListener('change',e=>{const value=e.target.value;if(!journalEl('journalContent').value.trim())journalEl('journalContent').value=journalTemplateText(value);journalEl('journalPaper').dataset.template=value});
+  journalEl('journalFormatFab')?.addEventListener('click',()=>journalEl('journalFormatToolbar')?.classList.toggle('open'));
+  journalEl('journalFormatToolbar')?.addEventListener('mousedown',e=>e.preventDefault());
+  journalEl('journalFormatToolbar')?.querySelectorAll('[data-journal-format]').forEach(btn=>btn.addEventListener('click',()=>{
+    const area=journalEl('journalContent');if(!area)return;
+    const kind=btn.dataset.journalFormat,start=area.selectionStart,end=area.selectionEnd;
+    const selected=area.value.slice(start,end),lineStart=area.value.lastIndexOf('\n',Math.max(0,start-1))+1;
+    let before='',after='',replacement=selected||'Write here';
+    if(kind==='bold'){before='**';after='**'}
+    else if(kind==='italic'){before='_';after='_'}
+    else if(kind==='underline'){before='<u>';after='</u>'}
+    else if(kind==='heading'){const prefix=area.value.slice(lineStart,start);if(!prefix.startsWith('## ')){area.setRangeText('## ',lineStart,lineStart,'end')}area.focus();return}
+    else if(kind==='bullet'){replacement='• '+(selected||'List item').replace(/\n/g,'\n• ')}
+    else if(kind==='check'){replacement='☐ '+(selected||'Task')}
+    else if(kind==='date'){replacement=new Date().toLocaleDateString([], {day:'numeric',month:'short',year:'numeric'})}
+    area.setRangeText(before+replacement+after,start,end,'select');area.focus();
+  }));
+
   journalEl('journalAttachment')?.addEventListener('change',e=>{
     const file=e.target.files?.[0];if(!file)return;
     if(file.size>350000){journalEl('journalAttachmentName').textContent='File too large (max 350 KB)';e.target.value='';return}

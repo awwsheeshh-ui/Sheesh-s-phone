@@ -802,3 +802,94 @@ h2{margin:2px 0 0;font-size:22px}
 .count-style-glass{background:#ffffff18;border:1px solid #ffffff30;color:#fff;backdrop-filter:blur(8px)}
 .count-style-minimal{background:transparent;color:#fff;font-size:34px!important}
 .home-countdown-widget.move-armed{outline:0!important;outline-offset:0!important}
+
+
+/* Shytphone refinement: round wall clocks and true circular countdowns */
+.home-clock-widget[data-type="analog"]{background:transparent!important;border:0!important;box-shadow:none!important;outline:0!important;border-radius:0!important;overflow:visible!important;padding:0!important}
+.home-clock-widget[data-type="analog"] .hcw-analog-face{width:100%!important;height:100%!important;max-width:100%;margin:0!important;border:0!important;border-radius:50%;background:radial-gradient(circle at 34% 25%,#34394a 0%,#171b27 48%,#0d1018 100%);box-shadow:inset 0 2px 7px #ffffff18,inset 0 -8px 20px #0009,0 12px 26px #0007;overflow:hidden}
+.home-clock-widget[data-type="analog"] .dial-bezel{fill:none!important;stroke:none!important;opacity:0!important}
+.home-clock-widget[data-type="analog"] .dial-track{fill:none;stroke:#d8cda8;stroke-width:1.5;opacity:.92}
+.home-clock-widget[data-type="analog"] .dial-tick{stroke:#8d91a0;stroke-width:.8;opacity:.72}
+.home-clock-widget[data-type="analog"] .dial-tick.major{stroke:#e8dfc6;stroke-width:1.8;opacity:1}
+.home-clock-widget[data-type="analog"] .wall-ornament{fill:none;stroke:#bda66e;stroke-width:1.1;opacity:.75}
+.home-clock-widget[data-type="analog"] .wall-rail{fill:none;stroke:#b8c4d5;stroke-width:2.2;opacity:.8}
+.home-clock-widget[data-type="analog"] .wall-inner-ring{fill:none;stroke:#6fa4d9;stroke-width:1.4;opacity:.8}
+.home-clock-widget[data-type="analog"] .wall-minimal-ring{fill:none;stroke:#e6e8ef;stroke-width:1;opacity:.42}
+.home-clock-widget[data-type="analog"] .hcw-watch-brand{font-size:6px;letter-spacing:2px;color:#cdbb87;top:29%;}
+.home-clock-widget[data-type="analog"] .hcw-watch-date{font-size:7px;color:#b8bdca;bottom:23%}
+.home-clock-widget[data-type="analog"] .hcw-hand.h-hour{height:25%;width:3px;background:#e8eaf1;border-radius:5px}
+.home-clock-widget[data-type="analog"] .hcw-hand.h-minute{height:36%;width:2px;background:#d8dce7;border-radius:5px}
+.home-clock-widget[data-type="analog"] .hcw-hand.h-second{height:40%;width:1px;background:#d77f9c}
+.home-clock-widget[data-type="analog"] .hcw-pin{width:8px;height:8px;background:#d77f9c;box-shadow:0 0 0 3px #d77f9c33}
+
+.home-countdown-widget.countdown-round,.home-countdown-widget[data-style="ring"]{grid-column:span 4!important;width:clamp(144px,54vw,236px)!important;max-width:100%!important;aspect-ratio:1/1!important;height:auto!important;min-height:0!important;max-height:none!important;padding:12px!important;margin:12px auto!important;border-radius:50%!important;justify-self:center!important;display:grid!important;place-items:center!important;overflow:hidden;background:radial-gradient(circle at 32% 25%,#354a72 0%,#202e4d 52%,#111a2b 100%)!important;color:#f3f4ff!important;box-shadow:inset 0 2px 8px #ffffff16,inset 0 -12px 24px #0007,0 14px 30px #0006!important}
+.home-countdown-widget[data-style="ring"] .hcd-ring{width:82%;height:82%;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:7px solid #8996d8;box-shadow:0 0 0 8px #8996d822,inset 0 0 18px #ffffff12;text-align:center;padding:10px;box-sizing:border-box}
+.home-countdown-widget[data-style="ring"] .hcd-title{font-size:clamp(11px,3.5vw,16px);letter-spacing:1px;text-transform:uppercase;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#dce2ff}
+.home-countdown-widget[data-style="ring"] .hcd-days{font-size:clamp(32px,9vw,54px);line-height:1;font-weight:850;color:#fff}
+.home-countdown-widget[data-style="ring"] .hcd-label{font-size:clamp(11px,3vw,15px);color:#dce2ff}
+.home-countdown-widget[data-style="classic"]{background:linear-gradient(145deg,#a9c9ff,#7c91db 58%,#7466b7);color:#171d3c}
+.home-countdown-widget[data-style="ticket"]{background:linear-gradient(135deg,#f6d9a5,#e5a76c);color:#35251b;border-radius:18px}
+.home-countdown-widget[data-style="glass"]{background:linear-gradient(145deg,#ffffff24,#9fb6e533);border:1px solid #ffffff55;color:#f5f6ff;backdrop-filter:blur(14px)}
+.home-countdown-widget[data-style="minimal"]{background:#171a22;color:#f2f3f7;border:1px solid #ffffff1a;box-shadow:none}
+.home-countdown-widget[data-style="minimal"] .hcd-days{font-weight:500;letter-spacing:2px}
+
+/* To-Do widget visual presets */
+.home-todo-widget[data-layout="sticky-portrait"]{width:min(100%,250px)!important;min-height:230px!important;height:230px!important;margin:16px auto!important;border-radius:5px!important;transform:rotate(-1deg);box-shadow:5px 9px 20px #0006!important;background-image:linear-gradient(90deg,transparent 0 22px,#9e6b7b55 23px,transparent 24px),repeating-linear-gradient(transparent 0 27px,#6c425322 28px)!important;background-color:#f7c5d8!important;color:#402235!important}
+.home-todo-widget[data-layout="sticky-landscape"]{width:100%!important;min-height:145px!important;height:145px!important;margin:16px 0!important;border-radius:5px!important;transform:rotate(.4deg);box-shadow:5px 9px 20px #0006!important;background-image:repeating-linear-gradient(transparent 0 27px,#6c425322 28px)!important;background-color:#f7c5d8!important;color:#402235!important}
+.home-todo-widget[data-layout="checklist"]{background-color:#f4eedf!important;background-image:linear-gradient(90deg,transparent 0 32px,#dc9d9d 33px,transparent 34px),repeating-linear-gradient(transparent 0 27px,#9aaac044 28px)!important;color:#302c2a!important;border-radius:12px!important}
+.home-todo-widget[data-layout="compact"]{min-height:96px!important;height:112px!important;border-radius:14px!important}
+.home-todo-widget[data-layout="sticky-portrait"] .htw-header,.home-todo-widget[data-layout="sticky-landscape"] .htw-header,.home-todo-widget[data-layout="checklist"] .htw-header{color:inherit!important;padding:16px 18px 9px}
+.home-todo-widget[data-layout="sticky-portrait"] .htw-item,.home-todo-widget[data-layout="sticky-landscape"] .htw-item,.home-todo-widget[data-layout="checklist"] .htw-item{color:inherit!important;border-color:#553b4b22!important}
+.todo-subs{padding:8px 0 6px 40px!important;border-left:2px solid #c7b8f355;margin:5px 0 4px 9px!important;gap:7px!important}
+.todo-sub-row{padding:6px 9px!important;border-radius:9px;background:#ffffff08;min-height:30px}
+.todo-sub-text{font-size:13px!important;line-height:1.35}
+
+/* Journal: full-page writing surface with floating formatting palette */
+.journal-editor{inset:0!important;padding:calc(env(safe-area-inset-top) + 5px) 0 calc(12px + env(safe-area-inset-bottom))!important;background:radial-gradient(ellipse at 12% 0%,#50364d 0%,#252235 36%,#11151f 100%)!important}
+.journal-editor-top{padding:8px 16px 13px!important;flex:0 0 auto}
+.journal-editor-top button{border-radius:13px!important;background:#ffffff14!important;color:#f4eefa!important}
+.journal-editor-top button:last-child{background:linear-gradient(135deg,#f2b7d0,#d98eb8)!important;color:#351d2d!important}
+.journal-paper{position:relative;flex:1;min-height:0;margin:0 9px!important;padding:22px 18px 100px!important;border-radius:18px 18px 8px 8px!important;background-color:#fff7f1!important;color:#3a3035!important;box-shadow:0 18px 44px #0006!important;background-image:linear-gradient(90deg,transparent 0 34px,#e9a4a455 35px,transparent 36px),repeating-linear-gradient(transparent 0 30px,#9baec044 31px)!important;background-size:100% 31px!important}
+.journal-paper[data-template="plain"]{background-image:none!important}.journal-paper[data-template="dotted"]{background-image:radial-gradient(#a2a9b5aa .8px,transparent .8px)!important;background-size:15px 15px!important}.journal-paper[data-template="checklist"]{background-image:linear-gradient(90deg,transparent 0 34px,#e9a4a455 35px,transparent 36px),repeating-linear-gradient(transparent 0 30px,#9baec044 31px)!important}
+#journalTitle{font:800 25px/1.3 Georgia,serif!important;border-bottom:1px solid #9aa6b877!important;padding:8px 0 15px!important;color:#332b31!important}
+#journalContent{min-height:42vh!important;font:16px/31px Georgia,serif!important;padding:14px 0!important;color:#3a3035!important}
+.journal-editor-actions{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:4;justify-content:flex-end!important;pointer-events:none}
+.journal-editor-actions button{pointer-events:auto;box-shadow:0 8px 20px #0005}
+.journal-editor-actions button:first-child{margin-right:auto}
+.journal-format-wrap{position:absolute;right:18px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:8;display:flex;flex-direction:column;align-items:flex-end;gap:9px}
+.journal-format-toolbar{display:none;flex-wrap:wrap;gap:6px;max-width:min(310px,calc(100vw - 36px));padding:10px;border-radius:18px;background:#202333f2;border:1px solid #ffffff20;box-shadow:0 14px 34px #0008;backdrop-filter:blur(18px)}
+.journal-format-toolbar.open{display:flex}
+.journal-format-toolbar button{min-width:34px;height:34px;padding:0 9px;border-radius:10px;background:#ffffff12;color:#f5eef7;font-size:13px}
+.journal-format-fab{width:48px;height:48px;border-radius:16px;background:linear-gradient(145deg,#f4c0d7,#d98fb7);color:#3b2031;font-weight:850;box-shadow:0 10px 26px #0007}
+.journal-format-fab:active{transform:scale(.95)}
+.journal-attachment-name a{color:#76506b;text-decoration:underline}
+
+
+/* Clearer nested steps in the home To-Do widget */
+.htw-item{align-items:flex-start!important;gap:10px!important;padding:10px 0!important}
+.htw-item-content{flex:1;min-width:0}
+.htw-subtask-block{margin-top:7px;padding:7px 9px;border-radius:11px;background:#0000000b}
+.htw-subtask-progress{display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:9px;opacity:.72}
+.htw-subtask-progress>span{white-space:nowrap}
+.htw-subtask-progress>i{height:4px;flex:1;border-radius:8px;background:#00000018;overflow:hidden}
+.htw-subtask-progress>i>b{display:block;height:100%;border-radius:8px;background:#3d806c}
+.htw-item-subs{display:flex!important;flex-direction:column;gap:4px!important;padding:0!important;margin:0!important}
+.htw-subtask-row{display:flex;align-items:center;gap:7px;font-size:11px;line-height:1.3;opacity:.86}
+.htw-subtask-row.done{opacity:.5;text-decoration:line-through}
+.htw-subtask-dot{width:13px;height:13px;flex:0 0 13px;border:1px solid currentColor;border-radius:50%;display:grid;place-items:center;font-size:8px}
+.htw-subtask-row.done .htw-subtask-dot{background:#3d806c;color:white;border-color:#3d806c}
+
+/* Dedicated Shyt Lyf goal creation page */
+.lyf-goal-editor-page{min-height:100%;padding:8px 2px 30px;display:flex;flex-direction:column;gap:18px}
+.lyf-goal-editor-head{display:flex;align-items:center;gap:14px}
+.lyf-goal-editor-head>button{padding:10px 13px;border-radius:12px;background:#ffffff12;border:1px solid #ffffff16;color:var(--text);white-space:nowrap}
+.lyf-goal-editor-head h2{font-size:24px;margin:3px 0 0}
+.lyf-goal-form{display:flex;flex-direction:column;gap:15px;padding:18px;border-radius:20px;background:linear-gradient(155deg,#22283a,#181c28);border:1px solid #ffffff16;box-shadow:0 14px 30px #0004}
+.lyf-goal-form label{display:flex;flex-direction:column;gap:7px;font-size:12px;color:#c6c6d4}
+.lyf-goal-form input,.lyf-goal-form textarea,.lyf-goal-form select{width:100%;min-width:0;padding:12px 13px;border:1px solid #ffffff1a;border-radius:12px;background:#111620;color:#f3f1f8;font:inherit;font-size:14px;outline:none}
+.lyf-goal-form textarea{resize:vertical;min-height:82px}
+.lyf-goal-form input:focus,.lyf-goal-form textarea:focus,.lyf-goal-form select:focus{border-color:#c7b8f3;box-shadow:0 0 0 3px #c7b8f322}
+.lyf-goal-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lyf-goal-form .lyf-primary{margin-top:5px;padding:14px;border-radius:13px;background:linear-gradient(135deg,#d9c5ff,#a998dc);color:#29213e;font-weight:800}
+.lyf-goal-card .lyf-goal-link{display:inline-flex;margin-top:8px;padding:5px 8px;border-radius:8px;background:#c7b8f318;color:#cfc3fa;font-size:10px}
+@media(max-width:360px){.lyf-goal-form-grid{grid-template-columns:1fr}}

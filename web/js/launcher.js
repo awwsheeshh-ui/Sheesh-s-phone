@@ -25,7 +25,7 @@
   let activePage=0, drag=null, pressTimer=null, suppressClickUntil=0, editorWidgetType=null, editorWidgetElement=null;
   const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
   const write=(k,v)=>scopedStorage.setItem(k,JSON.stringify(v));
-  const defaultTodoStyle={bg:'#e889b0',alpha:1,size:'medium',radius:20};
+  const defaultTodoStyle={bg:'#e889b0',alpha:1,size:'medium',radius:20,layout:'standard'};
   let todoStyle={...defaultTodoStyle,...read(TODO_STYLE_KEY,{})};
   let countdown=read(COUNTDOWN_KEY,{title:'My countdown',date:'2027-01-01T00:00'});
   let clockCfg=read(CLOCK_KEY,{type:'digital',style:'classic',font:'sans',color:'#eef0f6',showDate:true,size:'medium'});
@@ -38,7 +38,7 @@
   const saveLayout=()=>write(LAYOUT_KEY,grids.map(g=>[...g.children].map(itemId)));
   function restoreLayout(){const saved=read(LAYOUT_KEY,null);if(!Array.isArray(saved))return;saved.forEach((ids,i)=>{if(!grids[i])return;ids.forEach(id=>{const el=[...document.querySelectorAll('.app-grid > *')].find(x=>itemId(x)===id);if(el)grids[i].appendChild(el)})})}
   function hexRgba(hex,a){const h=String(hex||'#e889b0').replace('#','');const n=parseInt(h.length===3?h.split('').map(c=>c+c).join(''):h,16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'}
-  function styleTodo(){if(!todo)return;const sizes={small:112,medium:172,large:238};const h=sizes[todoStyle.size]||sizes.medium;todo.dataset.widgetSize=todoStyle.size||'medium';todo.style.background=hexRgba(todoStyle.bg,todoStyle.alpha);todo.style.opacity='1';todo.style.height=h+'px';todo.style.minHeight=h+'px';todo.style.maxHeight=h+'px';todo.style.borderRadius=todoStyle.radius+'px';todo.style.gridColumn='span 4';todo.style.position='relative';todo.style.left='';todo.style.top='';}
+  function styleTodo(){if(!todo)return;const sizes={small:112,medium:172,large:238};let h=sizes[todoStyle.size]||sizes.medium;const layout=todoStyle.layout||'standard';if(layout==='sticky-portrait')h=Math.max(h,230);if(layout==='sticky-landscape')h=Math.min(h,145);todo.dataset.widgetSize=todoStyle.size||'medium';todo.dataset.layout=layout;todo.style.background=hexRgba(todoStyle.bg,todoStyle.alpha);todo.style.opacity='1';todo.style.height=h+'px';todo.style.minHeight=h+'px';todo.style.maxHeight=h+'px';todo.style.borderRadius=(layout==='sticky-portrait'||layout==='sticky-landscape')?'5px':todoStyle.radius+'px';todo.style.gridColumn=layout==='sticky-landscape'?'span 4':'span 4';todo.style.position='relative';todo.style.left='';todo.style.top='';}
   styleTodo();
   function ensureClock(){
     let w=document.getElementById('homeClockWidget');
@@ -76,7 +76,7 @@
           return '<line class="dial-tick '+(major?'major':'')+'" x1="100" y1="'+(major?10:13)+'" x2="100" y2="'+(major?23:17)+'" transform="rotate('+(i*6)+' 100 100)"/>';
         }).join('');
         const labels=Array.from({length:12},(_,i)=>{const n=i===0?12:i;const a=(i*30-90)*Math.PI/180;const x=100+Math.cos(a)*70,y=100+Math.sin(a)*70;return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'">'+n+'</text>'}).join('');
-        const extras=clockCfg.style==='ornate-wall'?'<circle class="wall-ornament" cx="100" cy="100" r="78"/><circle class="wall-ornament" cx="100" cy="100" r="72"/>':clockCfg.style==='station-wall'?'<circle class="wall-rail" cx="100" cy="100" r="79"/>':clockCfg.style==='modern-wall'?'<circle class="wall-inner-ring" cx="100" cy="100" r="76"/>':'';
+        const extras=clockCfg.style==='ornate-wall'?'<circle class="wall-ornament" cx="100" cy="100" r="78"/><circle class="wall-ornament" cx="100" cy="100" r="72"/>':clockCfg.style==='station-wall'?'<circle class="wall-rail" cx="100" cy="100" r="79"/>':clockCfg.style==='modern-wall'?'<circle class="wall-inner-ring" cx="100" cy="100" r="76"/>':clockCfg.style==='minimal-wall'?'<circle class="wall-minimal-ring" cx="100" cy="100" r="82"/>':'';
         face='<div class="hcw-analog-face wall-clock-face" aria-label="Analog wall clock"><svg class="hcw-dial-svg" viewBox="0 0 200 200" aria-hidden="true"><circle class="dial-bezel" cx="100" cy="100" r="97"/><circle class="dial-track" cx="100" cy="100" r="88"/>'+extras+ticks+labels+'</svg><span class="hcw-watch-brand">SHYTPHONE</span><span class="hcw-watch-date"></span><span class="hcw-hand h-hour"></span><span class="hcw-hand h-minute"></span><span class="hcw-hand h-second"></span><span class="hcw-pin"></span></div>';
       }
       else if(type==='flip')face='<div class="hcw-flip"><span class="flip-hour">--</span><i>:</i><span class="flip-minute">--</span></div>';
@@ -146,7 +146,7 @@
     managerContent.querySelector('[data-editor-back]')?.addEventListener('click',()=>{editorWidgetType=null;editorWidgetElement=null;renderManager();});
     managerContent.querySelector('[data-add-current]')?.addEventListener('click',()=>{const w=editorWidgetElement|| (type==='clock'?ensureClock():type==='countdown'?ensureCountdown():todo);if(w&&!w.isConnected)grids[0].appendChild(w);saveLayout();manager.classList.add('hidden');});
     managerContent.querySelectorAll('[data-clock-type]').forEach(btn=>btn.addEventListener('click',()=>{clockCfg.type=btn.dataset.clockType;write(CLOCK_KEY,clockCfg);applyClockStyle(editorWidgetElement);applyPresetSize(editorWidgetElement,clockCfg.size||'medium');updateClock(editorWidgetElement);managerContent.querySelectorAll('[data-clock-type]').forEach(x=>x.classList.toggle('selected',x===btn));refreshWidgetEditorPreview();}));
-    managerContent.querySelectorAll('[data-count-style]').forEach(btn=>btn.addEventListener('click',()=>{countdown.style=btn.dataset.countStyle;write(COUNTDOWN_KEY,countdown);updateCountdown(editorWidgetElement);managerContent.querySelectorAll('[data-count-style]').forEach(x=>x.classList.toggle('selected',x===btn));refreshWidgetEditorPreview();}));
+    managerContent.querySelectorAll('[data-count-style]').forEach(btn=>btn.addEventListener('click',()=>{countdown.style=btn.dataset.countStyle;write(COUNTDOWN_KEY,countdown);updateCountdown(editorWidgetElement);applyPresetSize(editorWidgetElement,countdown.size||'medium');managerContent.querySelectorAll('[data-count-style]').forEach(x=>x.classList.toggle('selected',x===btn));refreshWidgetEditorPreview();}));
     managerContent.querySelectorAll('[data-count-style]').forEach(x=>x.classList.toggle('selected',x.dataset.countStyle===(countdown.style||'classic')));
     let countdownScrollTimer=null;
     managerContent.querySelector('[data-countdown-live-carousel]')?.addEventListener('scroll',()=>{
@@ -203,51 +203,59 @@
   document.getElementById('widgetsBack')?.addEventListener('click',()=>manager.classList.add('hidden'));
   function ensureCountdown(){
     let w=document.getElementById('homeCountdownWidget');
-    if(w) return w;
+    if(w){updateCountdown(w);applyPresetSize(w,countdown.size||'medium');return w;}
     w=document.createElement('div');
     w.id='homeCountdownWidget';
     w.className='home-countdown-widget';
     w.dataset.launcherId='widget-countdown';
-    w.innerHTML='<div class="hcd-title"></div><div class="hcd-days"></div><div class="hcd-label">days left</div>';
+    w.innerHTML='<div class="hcd-ring"><div class="hcd-title"></div><div class="hcd-days"></div><div class="hcd-label">days left</div></div>';
     applyPresetSize(w,countdown.size||'medium');
     updateCountdown(w);
     return w;
   }
   function updateCountdown(w){
     w=w||document.getElementById('homeCountdownWidget'); if(!w) return;
-    w.dataset.style=countdown.style||'classic';
+    const style=countdown.style||'classic';
+    let ring=w.querySelector('.hcd-ring');
+    if(!ring){ring=document.createElement('div');ring.className='hcd-ring';['.hcd-title','.hcd-days','.hcd-label'].forEach(sel=>{const node=w.querySelector(sel);if(node)ring.appendChild(node)});w.appendChild(ring)}
+    w.dataset.style=style;
     const target=new Date(countdown.date).getTime();
     const days=Math.max(0,Math.ceil((target-Date.now())/86400000));
     const title=w.querySelector('.hcd-title'); const daysEl=w.querySelector('.hcd-days');
     if(title) title.textContent=countdown.title||'Countdown';
     if(daysEl) daysEl.textContent=String(days);
+    w.classList.toggle('countdown-round',style==='ring');
+    if(style==='ring')applyPresetSize(w,countdown.size||'medium');
+    else if(w.dataset.widgetSize)applyPresetSize(w,countdown.size||'medium');
   }
   function applyPresetSize(el,size){
     const presets={small:{cols:2,height:112},medium:{cols:4,height:150},large:{cols:4,height:205}};
     const p=presets[size]||presets.medium;
     el.dataset.widgetSize=size;
     const isRoundClock=el.classList.contains('home-clock-widget')&&(clockCfg.type||'digital')==='analog';
+    const isRoundCountdown=el.classList.contains('home-countdown-widget')&&(countdown.style||'classic')==='ring';
     const roundSize={small:144,medium:194,large:236};
     const clockDiameter=roundSize[size]||roundSize.medium;
-    const height=isRoundClock?clockDiameter:p.height;
-    el.style.gridColumn='span '+(isRoundClock?(size==='small'?2:4):p.cols);
+    const height=(isRoundClock||isRoundCountdown)?clockDiameter:p.height;
+    el.style.gridColumn='span '+((isRoundClock||isRoundCountdown)?(size==='small'?2:4):p.cols);
     el.style.height=height+'px';el.style.minHeight=height+'px';el.style.maxHeight=height+'px';
-    el.style.minWidth='0';el.style.width=isRoundClock?height+'px':'100%';
-    el.style.maxWidth=isRoundClock?height+'px':'100%';
-    el.style.aspectRatio=isRoundClock?'1 / 1':'';
-    el.style.borderRadius=isRoundClock?'0':'';
-    el.style.padding=isRoundClock?'0':'';
-    el.style.justifySelf=isRoundClock?'center':'stretch';
-    el.style.alignItems=isRoundClock?'center':'';
-    el.style.textAlign=isRoundClock?'center':'';
+    el.style.minWidth='0';el.style.width=(isRoundClock||isRoundCountdown)?height+'px':'100%';
+    el.style.maxWidth=(isRoundClock||isRoundCountdown)?height+'px':'100%';
+    el.style.aspectRatio=(isRoundClock||isRoundCountdown)?'1 / 1':'';
+    el.style.borderRadius=(isRoundClock||isRoundCountdown)?'50%':'';
+    el.style.padding=(isRoundClock||isRoundCountdown)?'0':'';
+    el.style.justifySelf=(isRoundClock||isRoundCountdown)?'center':'stretch';
+    el.style.alignItems=(isRoundClock||isRoundCountdown)?'center':'';
+    el.style.textAlign=(isRoundClock||isRoundCountdown)?'center':'';
   }
   function toggleInlineSettings(type,el){
     const old=el.querySelector('.widget-inline-settings');if(old){old.remove();return}
     const panel=document.createElement('div');panel.className='widget-inline-settings';
     if(type==='todo'){
-      panel.innerHTML='<div class="inline-settings-title">To-Do appearance</div><label>Size <select data-prop="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label><label>Background <input type="color" data-prop="bg" value="'+todoStyle.bg+'"></label><label>Transparency <output>'+Math.round(todoStyle.alpha*100)+'%</output><input type="range" min="20" max="100" value="'+Math.round(todoStyle.alpha*100)+'" data-prop="alpha"></label><label>Corner radius <output>'+todoStyle.radius+' px</output><input type="range" min="8" max="36" value="'+todoStyle.radius+'" data-prop="radius"></label>';
+      panel.innerHTML='<div class="inline-settings-title">To-Do appearance</div><label>Layout <select data-prop="layout"><option value="standard">Classic card</option><option value="sticky-portrait">Sticky note · Portrait</option><option value="sticky-landscape">Sticky note · Landscape</option><option value="checklist">Checklist paper</option><option value="compact">Compact list</option></select></label><label>Size <select data-prop="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label><label>Background <input type="color" data-prop="bg" value="'+todoStyle.bg+'"></label><label>Transparency <output>'+Math.round(todoStyle.alpha*100)+'%</output><input type="range" min="20" max="100" value="'+Math.round(todoStyle.alpha*100)+'" data-prop="alpha"></label><label>Corner radius <output>'+todoStyle.radius+' px</output><input type="range" min="8" max="36" value="'+todoStyle.radius+'" data-prop="radius"></label>';
       panel.querySelector('[data-prop="size"]').value=todoStyle.size||'medium';
-      panel.addEventListener('input',e=>{const p=e.target.dataset.prop;if(!p)return;todoStyle[p]=p==='bg'||p==='size'?e.target.value:(p==='alpha'?Number(e.target.value)/100:Number(e.target.value));const out=e.target.parentElement.querySelector('output');if(out)out.textContent=p==='alpha'?e.target.value+'%':e.target.value+' px';write(TODO_STYLE_KEY,todoStyle);styleTodo();refreshWidgetEditorPreview()});
+      panel.querySelector('[data-prop="layout"]').value=todoStyle.layout||'standard';
+      panel.addEventListener('input',e=>{const p=e.target.dataset.prop;if(!p)return;todoStyle[p]=p==='bg'||p==='size'||p==='layout'?e.target.value:(p==='alpha'?Number(e.target.value)/100:Number(e.target.value));const out=e.target.parentElement.querySelector('output');if(out)out.textContent=p==='alpha'?e.target.value+'%':e.target.value+' px';write(TODO_STYLE_KEY,todoStyle);styleTodo();refreshWidgetEditorPreview()});
     }else if(type==='countdown'){
       panel.innerHTML='<div class="inline-settings-title">Countdown settings</div><label>Design <select data-count="style"><option value="classic">Classic</option><option value="ring">Progress ring</option><option value="ticket">Ticket</option><option value="glass">Glass</option><option value="minimal">Minimal</option></select></label><label>Size <select data-count="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label><label>Title <input type="text" data-count="title" value="'+String(countdown.title||'').replace(/"/g,'&quot;')+'"></label><label>Date & time <input type="datetime-local" data-count="date" value="'+countdown.date+'"></label>';
       panel.querySelector('[data-count="size"]').value=countdown.size||'medium';panel.querySelector('[data-count="style"]').value=countdown.style||'classic';

@@ -5,6 +5,19 @@ import { galleryItems } from '../schema.js';
 const STORAGE_CHANNEL_ID = -1006010068271;
 const MAX_ITEMS = 8;
 
+const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function decodeBase64(raw) {
+  const clean=String(raw).replace(/[^A-Za-z0-9+/=]/g,'');
+  const out=[];
+  let buffer=0,bits=0;
+  for(const ch of clean){
+    if(ch==='=')break;
+    const value=BASE64_CHARS.indexOf(ch);if(value<0)continue;
+    buffer=(buffer<<6)|value;bits+=6;
+    if(bits>=8){bits-=8;out.push((buffer>>bits)&255)}
+  }
+  return Uint8Array.from(out);
+}
 function normalizeBytes(value) {
   if (value instanceof Uint8Array) return value;
   if (value instanceof ArrayBuffer) return new Uint8Array(value);
@@ -12,10 +25,7 @@ function normalizeBytes(value) {
   if (Array.isArray(value)) return Uint8Array.from(value);
   if (typeof value === 'string') {
     const raw = value.replace(/^data:[^,]+;base64,/, '');
-    const binary = atob(raw);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return bytes;
+    return decodeBase64(raw);
   }
   if (value?.arrayBuffer && typeof value.arrayBuffer === 'function') return value.arrayBuffer();
   if (value?.data !== undefined) return normalizeBytes(value.data);
@@ -30,12 +40,17 @@ async function resolveBytes(value) {
 }
 
 function toBase64(value) {
-  const bytes = normalizeBytes(value);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x6000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x6000));
+  const bytes=normalizeBytes(value);
+  let out='';
+  for(let i=0;i<bytes.length;i+=3){
+    const a=bytes[i],hasB=i+1<bytes.length,hasC=i+2<bytes.length;
+    const b=hasB?bytes[i+1]:0,c=hasC?bytes[i+2]:0;
+    out+=BASE64_CHARS[a>>2];
+    out+=BASE64_CHARS[((a&3)<<4)|(b>>4)];
+    out+=hasB?BASE64_CHARS[((b&15)<<2)|(c>>6)]:'=';
+    out+=hasC?BASE64_CHARS[c&63]:'=';
   }
-  return btoa(binary);
+  return out;
 }
 
 export default async function (_input, ctx) {
