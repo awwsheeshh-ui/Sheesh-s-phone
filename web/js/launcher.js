@@ -3,6 +3,7 @@
   const TODO_STYLE_KEY='shytphone-widget-todo-v2';
   const COUNTDOWN_KEY='shytphone-countdown-v1';
   const CLOCK_KEY='shytphone-clock-widget-v1';
+  const REMOVED_KEY='shytphone-removed-home-apps-v1';
   const pages=[...document.querySelectorAll('.pages > .page')];
   const grids=pages.map(p=>p.querySelector('.app-grid'));
   const todo=document.getElementById('homeTodoWidget');
@@ -18,6 +19,8 @@
   const setPage=n=>{activePage=Math.max(0,Math.min(pages.length-1,n));document.getElementById('pages').style.transform='translateX(-'+activePage*100+'%)';window.__launcherPageIndex=activePage};
   const itemId=(el)=>el.dataset.launcherId||(el.dataset.launcherId=el.id||'widget-item');
   grids.forEach((g,gi)=>[...g.children].forEach((el,i)=>{if(!el.dataset.launcherId)el.dataset.launcherId=el.id||((el.dataset.open||'item')+'-'+gi+'-'+i)}));
+  const removedHomeItems=new Set(read(REMOVED_KEY,[]));
+  grids.forEach(g=>[...g.children].forEach(el=>{if(el.classList.contains('app-icon')&&removedHomeItems.has(itemId(el)))el.remove()}));
   const saveLayout=()=>write(LAYOUT_KEY,grids.map(g=>[...g.children].map(itemId)));
   function restoreLayout(){const saved=read(LAYOUT_KEY,null);if(!Array.isArray(saved))return;saved.forEach((ids,i)=>{if(!grids[i])return;ids.forEach(id=>{const el=[...document.querySelectorAll('.app-grid > *')].find(x=>itemId(x)===id);if(el)grids[i].appendChild(el)})})}
   function hexRgba(hex,a){const h=String(hex||'#e889b0').replace('#','');const n=parseInt(h.length===3?h.split('').map(c=>c+c).join(''):h,16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'}
@@ -41,8 +44,8 @@
     w.dataset.style=clockCfg.style||'default';
     w.dataset.font=clockCfg.font||'sans';
     w.style.color=clockCfg.color||'#eef0f6';
-    const gear='<button type="button" class="widget-settings-trigger" data-config-widget="clock" aria-label="Customize clock widget">'+gearSvg+'</button>';
-    if(w.dataset.renderedType!==type || !w.querySelector('.widget-settings-trigger')){
+    const gear='';
+    if(w.dataset.renderedType!==type){
       const settingsPanel=w.querySelector('.widget-inline-settings');
       let face='';
       if(type==='analog')face='<div class="hcw-analog-face" aria-label="Analog clock"><span class="hcw-tick t12"></span><span class="hcw-tick t3"></span><span class="hcw-tick t6"></span><span class="hcw-tick t9"></span><span class="hcw-hand h-hour"></span><span class="hcw-hand h-minute"></span><span class="hcw-hand h-second"></span><span class="hcw-pin"></span></div>';
@@ -54,11 +57,6 @@
       w.dataset.renderedType=type;
     }else if(!w.querySelector('.widget-settings-trigger')){
       w.insertAdjacentHTML('afterbegin',gear);
-    }
-    const gearButton=w.querySelector('[data-config-widget="clock"]');
-    if(gearButton&&!gearButton.dataset.bound){
-      gearButton.dataset.bound='true';
-      gearButton.addEventListener('click',e=>{e.stopPropagation();openWidgetEditor('clock',w)});
     }
     w.dataset.font=clockCfg.font||'sans';
     const dateEl=w.querySelector('.hcw-date');
@@ -154,10 +152,9 @@
     w.id='homeCountdownWidget';
     w.className='home-countdown-widget';
     w.dataset.launcherId='widget-countdown';
-    w.innerHTML='<button type="button" class="widget-settings-trigger" data-config-widget="countdown" aria-label="Customize">'+gearSvg+'</button><div class="hcd-title"></div><div class="hcd-days"></div><div class="hcd-label">days left</div>';
+    w.innerHTML='<div class="hcd-title"></div><div class="hcd-days"></div><div class="hcd-label">days left</div>';
     applyPresetSize(w,countdown.size||'medium');
     updateCountdown(w);
-    w.querySelector('[data-config-widget="countdown"]')?.addEventListener('click',e=>{e.stopPropagation();openWidgetEditor('countdown',w)});
     return w;
   }
   function updateCountdown(w){
@@ -244,12 +241,26 @@
     }
     el.appendChild(panel);
   }
-  const gearSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.4 13.5 1.1.9-1.8 3.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-3.6l-.3-1.5a7.8 7.8 0 0 1-1.5-.9l-1.4.5L7 14.4l1.1-.9a7.4 7.4 0 0 1 0-1.8L7 10.8l1.8-3.1 1.4.5a7.8 7.8 0 0 1 1.5-.9l.3-1.5h3.6l.2 1.5a7.8 7.8 0 0 1 1.5.9l1.4-.5 1.8 3.1-1.1.9a7.4 7.4 0 0 1 0 1.8Z"/></svg>';
-  function ensureTodoGear(){
-    if(!todo||todo.querySelector('.widget-settings-trigger'))return;
-    const b=document.createElement('button');b.type='button';b.className='widget-settings-trigger';b.setAttribute('aria-label','Customize To-Do widget');b.innerHTML=gearSvg;
-    (todo.querySelector('.htw-actions')||todo).appendChild(b);
-    b.addEventListener('click',e=>{e.stopPropagation();openWidgetEditor('todo',todo)});
+  let moveArmed=null;
+  let contextMenu=null;
+  function closeItemMenu(){contextMenu?.remove();contextMenu=null}
+  function showItemMenu(item){
+    closeItemMenu();
+    const isWidget=item.classList.contains('home-todo-widget')||item.classList.contains('home-countdown-widget')||item.classList.contains('home-clock-widget');
+    const type=item.classList.contains('home-todo-widget')?'todo':item.classList.contains('home-countdown-widget')?'countdown':'clock';
+    contextMenu=document.createElement('div');contextMenu.className='launcher-context-backdrop';
+    const title=item.querySelector('b')?.textContent|| (type==='todo'?'To-Do widget':type==='countdown'?'Countdown widget':'Clock widget');
+    contextMenu.innerHTML='<div class="launcher-context-menu" role="menu"><div class="launcher-context-title">'+title+'</div><button data-action="move">Move</button>'+(isWidget?'<button data-action="settings">Widget settings</button>':'<button data-action="info">App info</button>')+'<button data-action="remove" class="danger">Remove from home</button><button data-action="cancel">Cancel</button></div>';
+    document.body.appendChild(contextMenu);
+    contextMenu.addEventListener('click',e=>{if(e.target===contextMenu){closeItemMenu();return}const action=e.target.closest('[data-action]')?.dataset.action;if(!action)return;closeItemMenu();
+      if(action==='move'){moveArmed=item;item.classList.add('move-armed');setTimeout(()=>item.classList.remove('move-armed'),5000)}
+      if(action==='settings')openWidgetEditor(type,item);
+      if(action==='info')alert((item.querySelector('b')?.textContent||'App')+'\nShytphone app shortcut');
+      if(action==='remove'){
+        if(isWidget){item.remove();saveLayout()}
+        else{const ids=[...removedHomeItems];ids.push(itemId(item));removedHomeItems.clear();ids.forEach(x=>removedHomeItems.add(x));write(REMOVED_KEY,[...removedHomeItems]);item.remove();saveLayout()}
+      }
+    });
   }
   function beginDrag(item,e){
     const rect=item.getBoundingClientRect(), sourceGrid=item.parentElement;
@@ -308,10 +319,11 @@
   document.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
     const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget');
-    if(!item||e.target.closest('.widget-settings-trigger,.htw-actions button,input,textarea,select'))return;
+    if(!item||e.target.closest('.htw-actions button,input,textarea,select'))return;
+    if(moveArmed===item){moveArmed=null;item.classList.remove('move-armed');beginDrag(item,e);e.preventDefault();return}
     const state={item,x:e.clientX,y:e.clientY,pointerId:e.pointerId};
     drag={pending:state};
-    pressTimer=setTimeout(()=>{if(drag?.pending===state)beginDrag(item,{clientX:state.x,clientY:state.y,pointerId:state.pointerId})},260);
+    pressTimer=setTimeout(()=>{if(drag?.pending===state){drag=null;showItemMenu(item);suppressClickUntil=Date.now()+900}},520);
   },{passive:true});
   document.addEventListener('pointermove',e=>{
     if(drag?.pending){if(Math.hypot(e.clientX-drag.pending.x,e.clientY-drag.pending.y)>14){clearTimeout(pressTimer);drag=null}return}
@@ -320,7 +332,6 @@
   document.addEventListener('pointerup',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag(false)});
   document.addEventListener('pointercancel',()=>{clearTimeout(pressTimer);if(drag?.pending){drag=null;return}finishDrag(true)});
   document.addEventListener('click',e=>{if(Date.now()<suppressClickUntil&&e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget')){e.preventDefault();e.stopImmediatePropagation()}},true);
-  ensureTodoGear();
   restoreLayout();
   if(read(LAYOUT_KEY,null)?.flat().includes('widget-countdown')){const w=ensureCountdown();const saved=read(LAYOUT_KEY,[]);saved.forEach((ids,i)=>{if(ids.includes('widget-countdown'))grids[i].appendChild(w)})}
   if(read(LAYOUT_KEY,null)?.flat().includes('widget-clock')){const w=ensureClock();const saved=read(LAYOUT_KEY,[]);saved.forEach((ids,i)=>{if(ids.includes('widget-clock'))grids[i].appendChild(w)})}
