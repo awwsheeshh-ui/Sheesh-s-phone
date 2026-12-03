@@ -39,7 +39,7 @@ button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .back-btn:active,.icon-btn:active{background:#ffffff18}
 .fab{position:absolute;right:18px;bottom:88px;width:56px;height:56px;border-radius:18px;background:linear-gradient(145deg,#d9c5ff,#8b7ac6);color:#2a2440;display:grid;place-items:center;box-shadow:0 10px 28px #00000050;z-index:5}
 .fab:active{transform:scale(.94)}
-.system-nav{position:absolute;bottom:0;left:0;right:0;height:56px;display:flex;justify-content:space-around;align-items:center;background:#0e101688;backdrop-filter:blur(12px);border-top:1px solid #ffffff10;z-index:40;padding-bottom:env(safe-area-inset-bottom)}
+.system-nav{position:absolute;bottom:0;left:0;right:0;height:calc(62px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;background:rgba(14,16,24,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid #ffffff12;z-index:40;padding:0 13% env(safe-area-inset-bottom);box-sizing:border-box}
 .recent-apps{position:absolute;inset:0;z-index:50;background:#000000aa;display:flex;align-items:flex-end;justify-content:center;padding-bottom:70px}
 .recent-apps.hidden{display:none!important}
 .recent-apps-inner{display:flex;gap:16px;padding:16px;background:#1a1e28;border-radius:20px}
@@ -178,3 +178,7 @@ button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .theme-grid{background:#1a2030;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:20px 20px}
 .theme-dotted{background:#161a22;background-image:radial-gradient(#ffffff18 1px,transparent 1px);background-size:14px 14px}
 .theme-plain{background:#12151c}
+
+.system-nav button{width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:#e9e6f2;-webkit-tap-highlight-color:transparent;transition:background .15s ease}
+.system-nav button:active{background:#ffffff18}
+.system-nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
