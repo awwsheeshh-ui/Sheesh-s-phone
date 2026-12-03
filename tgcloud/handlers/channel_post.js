@@ -19,7 +19,7 @@ export default async function (message) {
   // Telegram sends multiple size variants for one photo. Keep one preview
   // variant per post instead of saving each size as a separate gallery item.
   const photoSizes = Array.isArray(message.photo) ? message.photo : [];
-  const photo = photoSizes.length > 1 ? photoSizes[photoSizes.length - 2] : photoSizes[0];
+  const photo = photoSizes[photoSizes.length - 1];
   if (photo?.file_id && photo?.file_unique_id) {
     records.push({
       channelId: STORAGE_CHANNEL_ID,

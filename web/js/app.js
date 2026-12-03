@@ -616,12 +616,18 @@
     else if(repeat==='monthly')next.setMonth(next.getMonth()+1);
     createTask({...task,id:uid(),completed:false,completedAt:0,due:next.toISOString().slice(0,10),created:Date.now(),updated:Date.now(),subtasks:(task.subtasks||[]).map(x=>({...x,done:false})),remindAt:''});
   }
+  let todoSearchQuery='',todoPriorityFilter='all',todoSortMode='smart';
   function getFilteredTodos() {
-    let list = todos;
+    let list = [...todos];
     if (activeListFilter !== 'all') list = list.filter(t => t.listId === activeListFilter);
     if (todoTab === 'today') list = list.filter(t => !t.completed && (isToday(t.due) || isPast(t.due) || !t.due));
     else if (todoTab === 'upcoming') list = list.filter(t => !t.completed && isUpcoming(t.due));
     else if (todoTab === 'completed') list = list.filter(t => t.completed);
+    if(todoSearchQuery){const q=todoSearchQuery.toLowerCase();list=list.filter(t=>[t.title,t.notes,...(t.tags||[]),...(t.subtasks||[]).map(s=>s.text)].join(' ').toLowerCase().includes(q))}
+    if(todoPriorityFilter!=='all')list=list.filter(t=>(t.priority||'none')===todoPriorityFilter);
+    if(todoSortMode==='alpha')return list.sort((a,b)=>(a.title||'').localeCompare(b.title||''));
+    if(todoSortMode==='created')return list.sort((a,b)=>(b.created||0)-(a.created||0));
+    if(todoSortMode==='due')return list.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
     return list.sort((a, b) => {
       if (a.starred !== b.starred) return a.starred ? -1 : 1;
       const rank={high:0,medium:1,low:2,none:3};if((rank[a.priority]??3)!==(rank[b.priority]??3))return (rank[a.priority]??3)-(rank[b.priority]??3);
@@ -767,6 +773,9 @@
     document.getElementById('subtaskList').appendChild(row);
     row.querySelector('input[type=text]').focus();
   });
+  document.getElementById('todoSearch')?.addEventListener('input',e=>{todoSearchQuery=e.target.value.trim();renderTodos()});
+  document.getElementById('todoPriorityFilter')?.addEventListener('change',e=>{todoPriorityFilter=e.target.value;renderTodos()});
+  document.getElementById('todoSort')?.addEventListener('change',e=>{todoSortMode=e.target.value;renderTodos()});
   todoTabs?.addEventListener('click', e => {
     const tab = e.target.closest('.todo-tab'); if (!tab) return;
     todoTab = tab.dataset.tab; renderTodos();
@@ -774,7 +783,8 @@
 
 
   // Shytphone in-app browser. Pages that prohibit iframe embedding can still be opened externally.
-  const browserHistory=[];let browserHistoryIndex=-1;
+  const browserHistory=(()=>{try{return JSON.parse(scopedStorage.getItem('shytphone-browser-history-v1')||'[]')}catch(_){return []}})();let browserHistoryIndex=browserHistory.length-1;
+  const browserBookmarks=(()=>{try{return JSON.parse(scopedStorage.getItem('shytphone-browser-bookmarks-v1')||'[]')}catch(_){return []}})();
   function normalizeBrowserUrl(raw){
     let value=String(raw||'').trim();if(!value)return '';
     if(!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)){
@@ -787,22 +797,23 @@
     const input=document.getElementById('browserAddress');if(input){input.setCustomValidity('');input.value=url}
     const frame=document.getElementById('browserFrame');if(frame)frame.src=url;
     const label=document.getElementById('browserPageLabel');if(label)label.textContent=new URL(url).hostname;
-    if(push){browserHistory.splice(browserHistoryIndex+1);browserHistory.push(url);browserHistoryIndex=browserHistory.length-1}
+    if(push){browserHistory.splice(browserHistoryIndex+1);browserHistory.push(url);if(browserHistory.length>60)browserHistory.shift();browserHistoryIndex=browserHistory.length-1;scopedStorage.setItem('shytphone-browser-history-v1',JSON.stringify(browserHistory))}
   }
-  function openBrowser(){if(browserHistoryIndex<0)navigateBrowser('https://www.google.com',true)}
+  function openBrowser(){if(browserHistoryIndex>=0&&browserHistory[browserHistoryIndex])navigateBrowser(browserHistory[browserHistoryIndex],false);else{const frame=document.getElementById('browserFrame');if(frame)frame.src='about:blank';const label=document.getElementById('browserPageLabel');if(label)label.textContent='New tab';renderBrowserBookmarks()}}
+  function renderBrowserBookmarks(){const rail=document.getElementById('browserQuicklinks');if(!rail)return;const defaults=[['Google','https://www.google.com'],['Wikipedia','https://www.wikipedia.org'],['YouTube','https://www.youtube.com']];rail.innerHTML=defaults.map(([name,url])=>'<button data-url="'+url+'">'+name+'</button>').join('')+browserBookmarks.map(b=>'<button data-url="'+escapeHtml(b.url)+'">'+escapeHtml(b.title||new URL(b.url).hostname)+'</button>').join('')+'<button id="browserBookmarkCurrent">＋ Bookmark current</button>';rail.querySelector('#browserBookmarkCurrent')?.addEventListener('click',()=>{const url=browserHistory[browserHistoryIndex];if(!url)return;const title=prompt('Bookmark name',new URL(url).hostname);if(!title?.trim())return;if(!browserBookmarks.some(b=>b.url===url)){browserBookmarks.push({url,title:title.trim()});scopedStorage.setItem('shytphone-browser-bookmarks-v1',JSON.stringify(browserBookmarks))}renderBrowserBookmarks()})}
   document.getElementById('browserGo')?.addEventListener('click',()=>navigateBrowser(document.getElementById('browserAddress')?.value));
   document.getElementById('browserAddress')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();navigateBrowser(e.currentTarget.value)}});
   document.getElementById('browserQuicklinks')?.addEventListener('click',e=>{const b=e.target.closest('[data-url]');if(b)navigateBrowser(b.dataset.url)});
   document.getElementById('browserReload')?.addEventListener('click',()=>{const f=document.getElementById('browserFrame');if(f&&f.src)f.src=f.src});
   document.getElementById('browserBack')?.addEventListener('click',()=>{if(browserHistoryIndex>0){browserHistoryIndex--;navigateBrowser(browserHistory[browserHistoryIndex],false)}});
   document.getElementById('browserForward')?.addEventListener('click',()=>{if(browserHistoryIndex<browserHistory.length-1){browserHistoryIndex++;navigateBrowser(browserHistory[browserHistoryIndex],false)}});
-  document.getElementById('browserHome')?.addEventListener('click',()=>navigateBrowser('https://www.google.com'));
+  document.getElementById('browserHome')?.addEventListener('click',()=>{browserHistoryIndex=-1;const frame=document.getElementById('browserFrame');if(frame)frame.src='about:blank';const input=document.getElementById('browserAddress');if(input)input.value='';const label=document.getElementById('browserPageLabel');if(label)label.textContent='New tab';renderBrowserBookmarks()});
   document.getElementById('browserOpenExternal')?.addEventListener('click',()=>{const url=browserHistory[browserHistoryIndex];if(!url)return;try{if(tg?.openLink)tg.openLink(url);else window.open(url,'_blank','noopener')}catch(_){window.open(url,'_blank','noopener')}});
 
   // Shyt Lyf: private, account-scoped life journey data.
   const LYF_KEY='shytphone-shyt-lyf-v1';
-  let lyfData=(()=>{try{const x=JSON.parse(scopedStorage.getItem(LYF_KEY)||'{}');return {vision:String(x.vision||''),goals:Array.isArray(x.goals)?x.goals:[],habits:Array.isArray(x.habits)?x.habits:[],plan:Array.isArray(x.plan)?x.plan:[],journal:Array.isArray(x.journal)?x.journal:[],events:Array.isArray(x.events)?x.events:[]}}catch(_){return {vision:'',goals:[],habits:[],plan:[],journal:[],events:[]}}})();
-  let lyfTab='today',lyfPlanDate=todayStr(),lyfFocusInterval=null,lyfFocusEnds=0;
+  let lyfData=(()=>{try{const x=JSON.parse(scopedStorage.getItem(LYF_KEY)||'{}');return {vision:String(x.vision||''),goals:Array.isArray(x.goals)?x.goals:[],habits:Array.isArray(x.habits)?x.habits:[],plan:Array.isArray(x.plan)?x.plan:[],journal:Array.isArray(x.journal)?x.journal:[],events:Array.isArray(x.events)?x.events:[],checkins:Array.isArray(x.checkins)?x.checkins:[],settings:{agentName:String(x.settings?.agentName||'Shyt Lyf'),habitLabel:String(x.settings?.habitLabel||'Habits'),shareTitle:String(x.settings?.shareTitle||'My journey'),shareQuote:String(x.settings?.shareQuote||'Small steps, every day.')}}}catch(_){return {vision:'',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{agentName:'Shyt Lyf',habitLabel:'Habits',shareTitle:'My journey',shareQuote:'Small steps, every day.'}}}})();
+  let lyfTab='today',lyfPlanDate=todayStr(),lyfFocusInterval=null,lyfFocusEnds=0,lyfQuoteIndex=0;
   let lyfLoaded=false,lyfSaveTimer=null,lyfSaveBusy=false,lyfSaveAgain=false;
   function callLyfEndpoint(input,callback){
     if(!tg?.Serverless?.call){callback(new Error('Open Shytphone inside Telegram to sync Shyt Lyf.'));return}
@@ -817,7 +828,7 @@
     callLyfEndpoint({action:'load'},(error,result)=>{
       if(error){console.warn('Shyt Lyf cloud load failed',error);lyfLoaded=true;renderShytLyf();return}
       if(result?.data&&typeof result.data==='object'){
-        const x=result.data;lyfData={vision:String(x.vision||''),goals:Array.isArray(x.goals)?x.goals:[],habits:Array.isArray(x.habits)?x.habits:[],plan:Array.isArray(x.plan)?x.plan:[],journal:Array.isArray(x.journal)?x.journal:[],events:Array.isArray(x.events)?x.events:[]};
+        const x=result.data;lyfData={vision:String(x.vision||''),goals:Array.isArray(x.goals)?x.goals:[],habits:Array.isArray(x.habits)?x.habits:[],plan:Array.isArray(x.plan)?x.plan:[],journal:Array.isArray(x.journal)?x.journal:[],events:Array.isArray(x.events)?x.events:[],checkins:Array.isArray(x.checkins)?x.checkins:[],settings:{agentName:String(x.settings?.agentName||'Shyt Lyf'),habitLabel:String(x.settings?.habitLabel||'Habits'),shareTitle:String(x.settings?.shareTitle||'My journey'),shareQuote:String(x.settings?.shareQuote||'Small steps, every day.')}};
         scopedStorage.setItem(LYF_KEY,JSON.stringify(lyfData));
       }
       lyfLoaded=true;renderShytLyf();
@@ -869,14 +880,16 @@
     if(!shytLyfView)return;
     const d=new Date();const date=document.getElementById('lyfDateLabel');if(date)date.textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'}).toUpperCase();
     const stats=lyfStats();const stat=document.getElementById('lyfStats');
-    if(stat)stat.innerHTML='<div><strong>'+stats.active+'</strong><span>Active goals</span></div><div><strong>'+stats.milestones+'</strong><span>Milestones</span></div><div><strong>'+stats.habitPct+'%</strong><span>Habit check-in</span></div>';
+    if(stat)stat.innerHTML='<div><strong>'+stats.active+'</strong><span>Active goals</span></div><div><strong>'+stats.milestones+'</strong><span>Milestones</span></div><div><strong>'+stats.habitPct+'%</strong><span>'+(lyfData.settings.habitLabel||'Habits')+' today</span></div>';
+    const greeting=document.getElementById('lyfGreeting');if(greeting)greeting.textContent='Welcome to '+(lyfData.settings.agentName||'Shyt Lyf')+'.';
     document.getElementById('lyfTabs')?.querySelectorAll('[data-lyf-tab]').forEach(b=>b.classList.toggle('active',b.dataset.lyfTab===lyfTab));
     const panel=document.getElementById('lyfPanel');if(!panel)return;
     if(lyfTab==='today')renderLyfToday(panel);
     else if(lyfTab==='goals')renderLyfGoals(panel);
     else if(lyfTab==='habits')renderLyfHabits(panel);
     else if(lyfTab==='plan')renderLyfPlan(panel);
-    else renderLyfInsights(panel);
+    else if(lyfTab==='settings')renderLyfSettings(panel);
+    else renderLyfProgress(panel);
   }
   function renderLyfToday(panel){
     const today=lyfToday(),items=lyfData.plan.filter(x=>x.date===today);
@@ -900,7 +913,7 @@
   }
   function renderLyfHabits(panel){
     const today=lyfToday();
-    panel.innerHTML='<div class="lyf-section-head"><h3>Habit system</h3><button data-lyf-action="add-habit">＋ New habit</button></div>'+lyfData.habits.map(h=>{const checked=(h.checkins||[]).includes(today);const streak=(h.checkins||[]).slice().sort().reverse().reduce((n,d,i,arr)=>{if(i===0&&d===today)return n+1;if(i===0)return n;const prev=new Date(arr[i-1]+'T12:00:00'),cur=new Date(d+'T12:00:00');return prev-cur===86400000*n?n+1:n},0);return '<article class="lyf-habit-card"><div><h3>'+escapeHtml(h.title)+'</h3><p>'+escapeHtml(h.frequency||'Daily')+' · '+streak+' day streak'+(h.goalId?' · '+escapeHtml(lyfData.goals.find(g=>g.id===h.goalId)?.title||''):'')+'</p></div><button class="'+(checked?'checked':'')+'" data-habit-check="'+h.id+'">'+(checked?'✓':'○')+'</button></article>'}).join('')+(lyfData.habits.length?'':'<div class="lyf-empty"><strong>Build consistency, one habit at a time.</strong><p>Add a habit and check it off each day.</p></div>');
+    panel.innerHTML='<div class="lyf-section-head"><h3>'+escapeHtml(lyfData.settings.habitLabel||'Habits')+'</h3><button data-lyf-action="add-habit">＋ New habit</button></div>'+lyfData.habits.map(h=>{const checked=(h.checkins||[]).includes(today);const streak=(h.checkins||[]).slice().sort().reverse().reduce((n,d,i,arr)=>{if(i===0&&d===today)return n+1;if(i===0)return n;const prev=new Date(arr[i-1]+'T12:00:00'),cur=new Date(d+'T12:00:00');return prev-cur===86400000*n?n+1:n},0);return '<article class="lyf-habit-card"><div><h3>'+escapeHtml(h.title)+'</h3><p>'+escapeHtml(h.frequency||'Daily')+' · '+streak+' day streak'+(h.goalId?' · '+escapeHtml(lyfData.goals.find(g=>g.id===h.goalId)?.title||''):'')+'</p></div><button class="'+(checked?'checked':'')+'" data-habit-check="'+h.id+'">'+(checked?'✓':'○')+'</button></article>'}).join('')+(lyfData.habits.length?'':'<div class="lyf-empty"><strong>Build consistency, one habit at a time.</strong><p>Add a habit and check it off each day.</p></div>');
     panel.querySelector('[data-lyf-action="add-habit"]')?.addEventListener('click',()=>{const title=prompt('Habit name');if(!title?.trim())return;const frequency=prompt('Schedule (Daily, Weekdays, 3× weekly, etc.)','Daily')||'Daily';const goalName=prompt('Link to a goal (optional): '+lyfData.goals.map(g=>g.title).join(', '),'')||'';const linked=lyfData.goals.find(g=>g.title.toLowerCase()===goalName.toLowerCase());lyfData.habits.push({id:uid(),title:title.trim(),frequency,goalId:linked?.id||'',created:Date.now(),checkins:[]});lyfEvent('habit','Started a habit',title.trim());lyfSave();renderShytLyf()});
     panel.querySelectorAll('[data-habit-check]').forEach(b=>b.addEventListener('click',()=>{const h=lyfData.habits.find(x=>x.id===b.dataset.habitCheck);if(!h)return;h.checkins=h.checkins||[];h.checkins=h.checkins.includes(today)?h.checkins.filter(x=>x!==today):[...h.checkins,today];lyfEvent('habit',h.checkins.includes(today)?'Checked off habit':'Changed habit check-in',h.title);lyfSave();renderShytLyf()}));
   }
@@ -921,6 +934,64 @@
     const events=lyfData.events.slice(0,30);const days=Array.from({length:28},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(27-i));return d.toLocaleDateString('en-CA')});
     const active=lyfData.goals.filter(g=>!g.done).length,done=lyfData.goals.filter(g=>g.done).length;
     panel.innerHTML='<section class="lyf-section"><h3>Journey overview</h3><div class="lyf-insight-stats"><div><strong>'+active+'</strong><span>In progress</span></div><div><strong>'+done+'</strong><span>Achieved</span></div><div><strong>'+lyfData.habits.length+'</strong><span>Habits</span></div><div><strong>'+lyfData.events.length+'</strong><span>Journey events</span></div></div></section><section class="lyf-section"><h3>Activity heatmap · 28 days</h3><div class="lyf-heatmap">'+days.map(day=>{const count=lyfData.plan.filter(x=>x.date===day&&x.done).length+lyfData.habits.filter(h=>(h.checkins||[]).includes(day)).length;return '<i title="'+day+' · '+count+' activities" data-level="'+(count===0?0:count===1?1:count<=3?2:3)+'"></i>'}).join('')+'</div></section><section class="lyf-section"><h3>Goal progress</h3>'+(lyfData.goals.map(g=>'<div class="lyf-goal-mini"><strong>'+escapeHtml(g.title)+'</strong><div class="lyf-progress"><i style="width:'+Math.min(100,Math.max(0,g.progress||0))+'%"></i></div><small>'+Math.round(g.progress||0)+'%</small></div>').join('')||'<p class="lyf-muted">Your goal charts will appear here.</p>')+'</section><section class="lyf-section"><h3>Journey timeline</h3>'+(events.map(e=>'<div class="lyf-event"><i></i><div><strong>'+escapeHtml(e.title)+'</strong><p>'+escapeHtml(e.detail||'')+'</p><small>'+new Date(e.at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})+'</small></div></div>').join('')||'<p class="lyf-muted">Your milestones, habits, and achievements will build your timeline.</p>')+'</section><section class="lyf-section"><h3>Journal archive</h3>'+(lyfData.journal.map(j=>'<article class="lyf-journal-entry"><strong>'+lyfDate(j.date)+'</strong><p>'+escapeHtml(j.text)+'</p></article>').join('')||'<p class="lyf-muted">No journal entries yet.</p>')+'</section>';
+  }
+
+  const lyfMindsets=[
+    'Consistency beats intensity when intensity cannot last.',
+    'You do not need a perfect day. You need a next step.',
+    'Progress is often quiet before it becomes visible.',
+    'Keep promises to yourself in small, repeatable ways.',
+    'A setback is information, not an identity.',
+    'Build systems that make the right action easier.',
+    'Your pace is allowed to be different from everyone else’s.',
+    'Start where you are. Improve what you can. Repeat.',
+    'The goal is not to do everything; it is to keep moving.',
+    'Small efforts compound when you return to them.'
+  ];
+  function lyfStreakStats(){
+    const days=[...new Set((lyfData.checkins||[]).filter(x=>Number(x.intensity)>0).map(x=>x.date))].sort();
+    const set=new Set(days),today=lyfToday();
+    let current=0,probe=new Date(today+'T12:00:00');
+    if(!set.has(today)){probe.setDate(probe.getDate()-1)}
+    while(set.has(probe.toLocaleDateString('en-CA'))){current++;probe.setDate(probe.getDate()-1)}
+    let longest=0,run=0,prev=null;
+    days.forEach(day=>{const d=new Date(day+'T12:00:00');if(prev&&d-prev===86400000)run++;else run=1;longest=Math.max(longest,run);prev=d});
+    const xp=(lyfData.checkins||[]).reduce((n,x)=>n+Math.max(0,Number(x.intensity)||0)*45,0);
+    return {days:days.length,current,longest,xp,level:1+Math.floor(xp/1000),levelProgress:xp%1000};
+  }
+  function renderLyfProgress(panel){
+    const today=lyfToday(),stats=lyfStreakStats(),days=Array.from({length:90},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(89-i));return d.toLocaleDateString('en-CA')});
+    const todayEntry=(lyfData.checkins||[]).find(x=>x.date===today);
+    const badges=[
+      ['first','First step','Complete your first check-in',stats.days>=1],
+      ['week','One week','Log 7 active days',stats.days>=7],
+      ['month','One month','Log 30 active days',stats.days>=30],
+      ['quarter','90-day builder','Log 90 active days',stats.days>=90],
+      ['streak7','Seven in a row','Reach a 7-day streak',stats.longest>=7],
+      ['streak30','A month strong','Reach a 30-day streak',stats.longest>=30],
+      ['xp1k','Level up','Earn 1,000 XP',stats.xp>=1000],
+      ['xp5k','Momentum','Earn 5,000 XP',stats.xp>=5000],
+      ['goal','Goal getter','Create 5 goals',lyfData.goals.length>=5],
+      ['achiever','Milestone maker','Complete a goal',lyfData.goals.some(g=>g.done)]
+    ];
+    const checkinDays=new Map((lyfData.checkins||[]).map(x=>[x.date,Number(x.intensity)||0]));
+    panel.innerHTML=
+      '<section class="lyf-section"><div class="lyf-section-head"><h3>Daily check-in</h3><span class="lyf-muted">'+lyfDate(today)+'</span></div><p class="lyf-muted">Choose how much progress you made today. XP is based on your intensity.</p><div class="lyf-intensity">'+[1,2,3].map(n=>'<button data-intensity="'+n+'" class="'+(Number(todayEntry?.intensity)===n?'active':'')+'"><strong>'+n+'</strong><span>'+['Light','Steady','Strong'][n-1]+'</span><small>+'+(n*45)+' XP</small></button>').join('')+'</div><textarea id="lyfCheckinNote" placeholder="A short note about today…">'+escapeHtml(todayEntry?.note||'')+'</textarea><button class="lyf-primary" data-lyf-action="save-checkin">Save check-in</button></section>'+
+      '<section class="lyf-section"><h3>Consistency</h3><div class="lyf-insight-stats"><div><strong>'+stats.current+'</strong><span>Current streak</span></div><div><strong>'+stats.longest+'</strong><span>Longest streak</span></div><div><strong>'+stats.days+'</strong><span>Active days</span></div></div><div class="lyf-xp-card"><div><span>LEVEL '+stats.level+'</span><strong>'+stats.xp+' XP</strong></div><div class="lyf-progress"><i style="width:'+(stats.levelProgress/10)+'%"></i></div><small>'+stats.levelProgress+' / 1,000 XP to level '+(stats.level+1)+'</small></div></section>'+
+      '<section class="lyf-section"><h3>90-day activity</h3><div class="lyf-heatmap lyf-heatmap-90">'+days.map(day=>'<i title="'+day+' · '+(checkinDays.get(day)||0)+' intensity" data-level="'+(checkinDays.get(day)||0)+'"></i>').join('')+'</div><div class="lyf-heatmap-legend"><span>Less</span><i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><span>More</span></div></section>'+
+      '<section class="lyf-section"><div class="lyf-section-head"><h3>Achievements</h3><span class="lyf-muted">'+badges.filter(x=>x[3]).length+'/10 unlocked</span></div><div class="lyf-badge-grid">'+badges.map(b=>'<article class="lyf-badge '+(b[3]?'unlocked':'locked')+'"><span>'+ (b[3]?'✦':'·') +'</span><strong>'+b[1]+'</strong><small>'+b[2]+'</small></article>').join('')+'</div></section>'+
+      '<section class="lyf-section"><div class="lyf-section-head"><h3>Mindset</h3><button data-lyf-action="next-quote">Next ↗</button></div><blockquote class="lyf-mindset-quote" id="lyfMindsetQuote">'+lyfMindsets[lyfQuoteIndex%lyfMindsets.length]+'</blockquote><small class="lyf-muted">'+(lyfQuoteIndex%lyfMindsets.length+1)+' / '+lyfMindsets.length+'</small></section>'+
+      '<section class="lyf-section"><div class="lyf-section-head"><h3>Share card designer</h3><span class="lyf-muted">Preview</span></div><div class="lyf-share-card"><small>SHYTPHONE · MY JOURNEY</small><h2>'+escapeHtml(lyfData.settings.shareTitle)+'</h2><strong>Level '+stats.level+' · '+stats.xp+' XP</strong><p>'+escapeHtml(lyfData.settings.shareQuote)+'</p><footer>'+stats.current+' day streak · '+stats.days+' active days</footer></div><button class="lyf-primary" data-lyf-action="share-card">Share journey</button></section>';
+    panel.querySelectorAll('[data-intensity]').forEach(b=>b.addEventListener('click',()=>{panel.querySelectorAll('[data-intensity]').forEach(x=>x.classList.toggle('active',x===b));panel.dataset.selectedIntensity=b.dataset.intensity}));
+    panel.querySelector('[data-lyf-action="save-checkin"]')?.addEventListener('click',()=>{const intensity=Number(panel.dataset.selectedIntensity||todayEntry?.intensity||1),note=panel.querySelector('#lyfCheckinNote').value.trim();const existing=(lyfData.checkins||[]).find(x=>x.date===today);if(existing){existing.intensity=intensity;existing.note=note}else lyfData.checkins.push({id:uid(),date:today,intensity,note});lyfEvent('checkin','Logged a daily check-in',intensity+' intensity');lyfSave();renderShytLyf()});
+    panel.querySelector('[data-lyf-action="next-quote"]')?.addEventListener('click',()=>{lyfQuoteIndex=(lyfQuoteIndex+1)%lyfMindsets.length;renderShytLyf()});
+    panel.querySelector('[data-lyf-action="share-card"]')?.addEventListener('click',async()=>{const stats=lyfStreakStats(),text=lyfData.settings.shareTitle+'\nLevel '+stats.level+' · '+stats.xp+' XP\n'+stats.current+' day streak · '+stats.days+' active days\n'+lyfData.settings.shareQuote;try{if(navigator.share)await navigator.share({title:'My Shytphone journey',text});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);alert('Share card text copied.')}else alert(text)}catch(_){}});
+  }
+  function renderLyfSettings(panel){
+    const cfg=lyfData.settings;
+    panel.innerHTML='<section class="lyf-section"><h3>Personal space</h3><label class="lyf-setting-field">Agent / space name<input id="lyfAgentName" maxlength="32" value="'+escapeHtml(cfg.agentName)+'"></label><label class="lyf-setting-field">Habit section label<input id="lyfHabitLabel" maxlength="24" value="'+escapeHtml(cfg.habitLabel)+'"></label><label class="lyf-setting-field">Share-card title<input id="lyfShareTitle" maxlength="40" value="'+escapeHtml(cfg.shareTitle)+'"></label><label class="lyf-setting-field">Share-card quote<input id="lyfShareQuote" maxlength="100" value="'+escapeHtml(cfg.shareQuote)+'"></label><button class="lyf-primary" data-lyf-action="save-settings">Save settings</button></section><section class="lyf-section lyf-danger-zone"><h3>Reset journey data</h3><p class="lyf-muted">This permanently clears goals, habits, plans, journal entries, check-ins and activity history for this account.</p><button data-lyf-action="reset-journey">Reset my journey</button></section>';
+    panel.querySelector('[data-lyf-action="save-settings"]')?.addEventListener('click',()=>{cfg.agentName=panel.querySelector('#lyfAgentName').value.trim()||'Shyt Lyf';cfg.habitLabel=panel.querySelector('#lyfHabitLabel').value.trim()||'Habits';cfg.shareTitle=panel.querySelector('#lyfShareTitle').value.trim()||'My journey';cfg.shareQuote=panel.querySelector('#lyfShareQuote').value.trim()||'Small steps, every day.';lyfEvent('settings','Updated personal space settings');lyfSave();renderShytLyf()});
+    panel.querySelector('[data-lyf-action="reset-journey"]')?.addEventListener('click',()=>{if(!confirm('This will erase your entire Shyt Lyf journey for this account. Continue?'))return;const phrase=prompt('Type RESET to confirm the second step:');if(phrase!=='RESET')return;lyfData={vision:'',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:cfg};lyfSave();renderShytLyf()});
   }
   document.getElementById('lyfTabs')?.addEventListener('click',e=>{const b=e.target.closest('[data-lyf-tab]');if(!b)return;lyfTab=b.dataset.lyfTab;renderShytLyf()});
   document.getElementById('lyfQuickAdd')?.addEventListener('click',()=>{const choice=prompt('Create what? Type: goal, habit, or plan','goal');if(!choice)return;lyfTab=choice.toLowerCase().startsWith('h')?'habits':choice.toLowerCase().startsWith('p')?'plan':'goals';renderShytLyf();document.querySelector('#lyfPanel [data-lyf-action="add-'+(lyfTab==='habits'?'habit':lyfTab==='plan'?'plan':'goal')+'"]')?.click()});

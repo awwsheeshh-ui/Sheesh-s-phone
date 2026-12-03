@@ -3,7 +3,7 @@ import { desc, eq, and } from 'sdk/db';
 import { galleryItems } from '../schema.js';
 
 const STORAGE_CHANNEL_ID = -1006010068271;
-const MAX_ITEMS = 18;
+const MAX_ITEMS = 8;
 
 function normalizeBytes(value) {
   if (value instanceof Uint8Array) return value;
@@ -65,29 +65,37 @@ export default async function (_input, ctx) {
     .limit(MAX_ITEMS)
     .all();
 
-  const items = [];
-  let failedCount = 0;
-  const failedItems = [];
-  for (const row of rows) {
+  const loaded = await Promise.all(rows.map(async row => {
     try {
-      const bytes = await resolveBytes(await api.getFileContent(row.fileId));
-      if (!bytes.length) throw new Error('Telegram returned an empty image');
+      // TGCloud's getFileContent returns the file bytes as a Uint8Array.
+      const bytes = await api.getFileContent(row.fileId);
+      if (!(bytes instanceof Uint8Array) || !bytes.length) {
+        throw new Error('Telegram returned empty or invalid image bytes');
+      }
       const base64 = toBase64(bytes);
-      items.push({
-        id: row.id,
-        type: row.mediaType,
-        mimeType: row.mimeType || 'image/jpeg',
-        dataUrl: 'data:' + (row.mimeType || 'image/jpeg') + ';base64,' + base64,
-        caption: row.caption || '',
-        date: row.createdAt,
-        messageId: row.messageId,
-      });
+      return {
+        ok: true,
+        item: {
+          id: row.id,
+          type: row.mediaType,
+          mimeType: row.mimeType || 'image/jpeg',
+          dataUrl: 'data:' + (row.mimeType || 'image/jpeg') + ';base64,' + base64,
+          caption: row.caption || '',
+          date: row.createdAt,
+          messageId: row.messageId,
+        },
+      };
     } catch (error) {
-      failedCount++;
-      failedItems.push({ id: row.id, messageId: row.messageId, error: String(error?.message || error).slice(0, 180) });
       console.warn('Gallery media could not be loaded', row.id, error);
+      return {
+        ok: false,
+        failed: { id: row.id, messageId: row.messageId, error: String(error?.message || error).slice(0, 180) },
+      };
     }
-  }
+  }));
+  const items = loaded.filter(x => x.ok).map(x => x.item);
+  const failedItems = loaded.filter(x => !x.ok).map(x => x.failed);
+  const failedCount = failedItems.length;
 
   return {
     items,

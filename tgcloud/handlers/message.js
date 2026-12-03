@@ -61,7 +61,7 @@ export default async function (message) {
     });
     const copiedMessageId = Number(copied?.message_id);
     const photoSizes = Array.isArray(message.photo) ? message.photo : [];
-    const photo = photoSizes.length > 1 ? photoSizes[photoSizes.length - 2] : photoSizes[0];
+    const photo = photoSizes[photoSizes.length - 1];
     const doc = message.document;
     const media = photo?.file_id ? {
       fileId: photo.file_id,

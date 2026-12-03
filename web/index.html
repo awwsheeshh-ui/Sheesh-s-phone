@@ -187,6 +187,11 @@
       <div class="todo-progress-bar"><div class="todo-progress-fill" id="todoProgressFill"></div></div>
       <span id="todoProgressText">0 of 0 done</span>
     </div>
+    <div class="todo-tools">
+      <input id="todoSearch" type="search" placeholder="Search tasks, notes or tags" autocomplete="off">
+      <select id="todoPriorityFilter" aria-label="Filter by priority"><option value="all">All priorities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="none">No priority</option></select>
+      <select id="todoSort" aria-label="Sort tasks"><option value="smart">Smart order</option><option value="due">Due date</option><option value="created">Recently added</option><option value="alpha">Alphabetical</option></select>
+    </div>
     <div class="todo-scroll" id="todoScroll">
       <div class="todo-list" id="todoList"></div>
       <div class="todo-empty" id="todoEmpty">
@@ -241,7 +246,7 @@
       <div class="lyf-greeting"><span id="lyfDateLabel">YOUR JOURNEY</span><h2 id="lyfGreeting">Build a life you love.</h2><p id="lyfQuote">Small steps still move you forward.</p></div>
       <div class="lyf-stats" id="lyfStats"></div>
       <nav class="lyf-tabs" id="lyfTabs">
-        <button class="active" data-lyf-tab="today">Today</button><button data-lyf-tab="goals">Goals</button><button data-lyf-tab="habits">Habits</button><button data-lyf-tab="plan">Plan</button><button data-lyf-tab="insights">Insights</button>
+        <button class="active" data-lyf-tab="today">Today</button><button data-lyf-tab="goals">Goals</button><button data-lyf-tab="habits">Habits</button><button data-lyf-tab="plan">Plan</button><button data-lyf-tab="progress">Progress</button><button data-lyf-tab="settings">Settings</button>
       </nav>
       <div id="lyfPanel"></div>
     </div>
