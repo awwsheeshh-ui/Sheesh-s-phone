@@ -158,11 +158,13 @@
     }
     const grid=grids[activePage];if(!grid.contains(drag.placeholder))grid.appendChild(drag.placeholder);
     const others=[...grid.children].filter(x=>x!==drag.placeholder&&x!==drag.item&&!x.classList.contains('launcher-ghost')&&!x.classList.contains('launcher-source-hidden'));
-    const candidates=others.map(el=>({el,r:el.getBoundingClientRect()})).filter(x=>x.r.width&&x.r.height);
+    const candidates=others.map(el=>({el,r:el.getBoundingClientRect()})).filter(x=>x.r.width&&x.r.height)
+      .sort((a,b)=>Math.abs(a.r.top-b.r.top)>12?a.r.top-b.r.top:a.r.left-b.r.left);
     let before=null;
     for(const c of candidates){
       const cy=c.r.top+c.r.height/2,cx=c.r.left+c.r.width/2;
-      if(e.clientY<cy-4||(Math.abs(e.clientY-cy)<=Math.max(24,c.r.height*.45)&&e.clientX<cx)){before=c.el;break}
+      const sameRow=Math.abs(e.clientY-cy)<=Math.max(28,c.r.height*.5);
+      if(e.clientY<cy-8||(sameRow&&e.clientX<cx)){before=c.el;break}
     }
     if(before)grid.insertBefore(drag.placeholder,before);else grid.appendChild(drag.placeholder);
   }
