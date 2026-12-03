@@ -1,3 +1,13 @@
 {
-  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json"
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json",
+  "static": {
+    "source": "web",
+    "spa": true,
+    "headers": [
+      { "path": "/*", "set": { "Referrer-Policy": "no-referrer" } },
+      { "path": "/index.html", "set": { "Cache-Control": "no-cache" } },
+      { "path": "/js/*", "set": { "Cache-Control": "no-cache" } },
+      { "path": "/css/*", "set": { "Cache-Control": "no-cache" } }
+    ]
+  }
 }
