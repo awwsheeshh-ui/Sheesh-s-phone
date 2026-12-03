@@ -26,20 +26,15 @@ jobs:
         with:
           node-version: 22
 
-      - name: Check TGCloud project files
-        run: |
-          test -d tgcloud
-          test -f tgcloud.jsonc
+      - name: Install dependencies
+        run: npm install
 
-      - name: Install TGCloud CLI
-        run: npm install --no-save @tgcloud/cli
-
-      - name: Sync with the deployed bot
+      - name: Fetch current TGCloud project
         env:
           TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
         run: npx tgcloud fetch
 
-      - name: Deploy bot code
+      - name: Deploy TGCloud project
         env:
           TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
         run: npx tgcloud push
