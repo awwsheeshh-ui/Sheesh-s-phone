@@ -168,7 +168,22 @@
     if(title) title.textContent=countdown.title||'Countdown';
     if(daysEl) daysEl.textContent=String(days);
   }
-  function applyPresetSize(el,size){const presets={small:{cols:2,height:112},medium:{cols:4,height:150},large:{cols:4,height:205}};const p=presets[size]||presets.medium;el.dataset.widgetSize=size;el.style.gridColumn='span '+p.cols;el.style.height=p.height+'px';el.style.minHeight=p.height+'px';el.style.maxHeight=p.height+'px';el.style.minWidth='0';el.style.width='100%';}
+  function applyPresetSize(el,size){
+    const presets={small:{cols:2,height:112},medium:{cols:4,height:150},large:{cols:4,height:205}};
+    const p=presets[size]||presets.medium;
+    el.dataset.widgetSize=size;
+    const isRoundClock=el.classList.contains('home-clock-widget')&&(clockCfg.type||'digital')==='analog';
+    el.style.gridColumn='span '+(isRoundClock?4:p.cols);
+    el.style.height=p.height+'px';el.style.minHeight=p.height+'px';el.style.maxHeight=p.height+'px';
+    el.style.minWidth='0';el.style.width=isRoundClock?p.height+'px':'100%';
+    el.style.maxWidth=isRoundClock?p.height+'px':'100%';
+    el.style.aspectRatio=isRoundClock?'1 / 1':'';
+    el.style.borderRadius=isRoundClock?'50%':'';
+    el.style.padding=isRoundClock?'10px':'';
+    el.style.justifySelf=isRoundClock?'center':'stretch';
+    el.style.alignItems=isRoundClock?'center':'';
+    el.style.textAlign=isRoundClock?'center':'';
+  }
   function toggleInlineSettings(type,el){
     const old=el.querySelector('.widget-inline-settings');if(old){old.remove();return}
     const panel=document.createElement('div');panel.className='widget-inline-settings';
@@ -208,7 +223,7 @@
         }
       };
       const apply=()=>{
-        write(CLOCK_KEY,clockCfg);applyClockStyle(el);updateClock(el);updatePreview();refreshWidgetEditorPreview();
+        write(CLOCK_KEY,clockCfg);applyClockStyle(el);applyPresetSize(el,clockCfg.size||'medium');updateClock(el);updatePreview();refreshWidgetEditorPreview();
       };
       panel.addEventListener('input',e=>{
         const p=e.target.dataset.clock;if(!p)return;
