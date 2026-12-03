@@ -12,6 +12,10 @@ on:
       - "package-lock.json"
       - ".github/workflows/deploy.yml"
 
+concurrency:
+  group: shytphone-tgcloud-deploy
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
