@@ -997,3 +997,20 @@ body.keyboard-open .system-nav{opacity:0;visibility:hidden;pointer-events:none;t
 .lg-outline-wide{width:100%;border:1px dashed #5b536f;border-radius:11px;background:transparent;color:#c2b7f2;padding:11px;font-size:10px;margin-top:10px}
 .lg-task-row{display:flex;align-items:center;gap:9px;padding:12px 0;border-bottom:1px solid #ffffff0d}.lg-task-row span{flex:1;font-size:11px}.lg-task-row small{font-size:9px;color:#8f899f}.lg-task-row.done span{text-decoration:line-through;color:#817b90}
 @media(max-width:360px){.lg-head h2{font-size:25px}.lg-field-grid{grid-template-columns:1fr}.lg-toolbar select{max-width:108px}}
+
+
+/* Fix Shyt Lyf vertical scrolling on touch devices */
+#shytLyfView{min-height:0}
+#shytLyfView>.lyf-header{flex:0 0 auto}
+#shytLyfView>.lyf-scroll{
+  flex:1 1 0;
+  min-height:0;
+  height:auto;
+  overflow-x:hidden;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+  touch-action:pan-y;
+}
+#shytLyfView .lg-shell,
+#shytLyfView #lyfPanel{min-height:0}
