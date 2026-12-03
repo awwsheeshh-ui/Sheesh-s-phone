@@ -8,7 +8,7 @@
   const todo=document.getElementById('homeTodoWidget');
   const manager=document.getElementById('widgetsView');
   const managerContent=document.getElementById('widgetsContent');
-  let activePage=0, drag=null, pressTimer=null, suppressClickUntil=0;
+  let activePage=0, drag=null, pressTimer=null, suppressClickUntil=0, editorWidgetType=null, editorWidgetElement=null;
   const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
   const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
   const defaultTodoStyle={bg:'#e889b0',alpha:1,size:'medium',radius:20};
@@ -58,7 +58,7 @@
     const gearButton=w.querySelector('[data-config-widget="clock"]');
     if(gearButton&&!gearButton.dataset.bound){
       gearButton.dataset.bound='true';
-      gearButton.addEventListener('click',e=>{e.stopPropagation();toggleInlineSettings('clock',w)});
+      gearButton.addEventListener('click',e=>{e.stopPropagation();openWidgetEditor('clock',w)});
     }
     w.dataset.font=clockCfg.font||'sans';
     const dateEl=w.querySelector('.hcw-date');
@@ -90,21 +90,60 @@
     const dateEl=w.querySelector('.hcw-date');
     if(dateEl)dateEl.textContent=date;
   }
-  function openManager(){
+  function openManager(type=null,el=null){
     if(!manager)return;
-    renderManager();
+    renderManager(type,el);
     manager.classList.remove('hidden');
   }
-  function renderManager(){
+  function renderManager(type=null,el=null){
     if(!managerContent)return;
-    managerContent.innerHTML='<div class="widget-store-grid"><article class="widget-store-card"><div class="widget-preview todo-preview"><span class="preview-tick">✓</span><span class="preview-lines"></span><span class="preview-lines short"></span></div><h3>To-Do</h3><p>Today\'s tasks at a glance.</p><button data-add-widget="todo">Add to home screen</button><button class="widget-manage" data-new-task="todo">＋ New task</button><button class="widget-manage" data-config-widget="todo">Customize</button></article><article class="widget-store-card"><div class="widget-preview countdown-preview"><strong>12</strong><small>DAYS LEFT</small></div><h3>Countdown</h3><p>Keep an important date visible.</p><button data-add-widget="countdown">Add to home screen</button><button class="widget-manage" data-config-widget="countdown">Set date & title</button></article><article class="widget-store-card"><div class="widget-preview" style="display:grid;place-items:center;min-height:70px;background:linear-gradient(155deg,#1e2433,#12151c);border-radius:12px;color:#eef0f6;font-weight:700;font-size:22px">12:45</div><h3>Clock</h3><p>Live clock. Change style, colour and font.</p><button data-add-widget="clock">Add to home screen</button><button class="widget-manage" data-config-widget="clock">Customize</button></article></div><p class="widgets-note">Add widgets, then use the gear icon to customize.</p>';
-    managerContent.querySelector('[data-add-widget="todo"]')?.addEventListener('click',()=>{if(todo&&!todo.isConnected)grids[0].appendChild(todo);saveLayout();manager.classList.add('hidden')});
-    managerContent.querySelector('[data-new-task="todo"]')?.addEventListener('click',()=>{manager.classList.add('hidden');document.getElementById('htwAdd')?.click()});
-    managerContent.querySelector('[data-config-widget="todo"]')?.addEventListener('click',()=>{if(todo&&!todo.isConnected)grids[0].appendChild(todo);manager.classList.add('hidden');setTimeout(()=>toggleInlineSettings('todo',todo),0)});
-    managerContent.querySelector('[data-add-widget="countdown"]')?.addEventListener('click',()=>{const w=ensureCountdown();if(!w.isConnected)grids[0].appendChild(w);saveLayout();manager.classList.add('hidden')});
-    managerContent.querySelector('[data-config-widget="countdown"]')?.addEventListener('click',()=>{const w=ensureCountdown();if(!w.isConnected)grids[0].appendChild(w);manager.classList.add('hidden');setTimeout(()=>toggleInlineSettings('countdown',w),0)});
-    managerContent.querySelector('[data-add-widget="clock"]')?.addEventListener('click',()=>{const w=ensureClock();if(!w.isConnected)grids[0].appendChild(w);saveLayout();manager.classList.add('hidden')});
-    managerContent.querySelector('[data-config-widget="clock"]')?.addEventListener('click',()=>{const w=ensureClock();if(!w.isConnected)grids[0].appendChild(w);manager.classList.add('hidden');setTimeout(()=>toggleInlineSettings('clock',w),0)});
+    editorWidgetType=type;
+    editorWidgetElement=el;
+    if(!type){
+      managerContent.innerHTML='<div class="widget-store-grid">'+
+        '<article class="widget-store-card"><div class="widget-preview todo-preview"><span class="preview-tick">✓</span><span class="preview-lines"></span><span class="preview-lines short"></span></div><h3>To-Do</h3><p>Today\'s tasks at a glance.</p><button data-add-widget="todo">Add to home screen</button><button class="widget-manage" data-new-task="todo">＋ New task</button><button class="widget-manage" data-config-widget="todo">Customize</button></article>'+
+        '<article class="widget-store-card"><div class="widget-preview countdown-preview"><strong>12</strong><small>DAYS LEFT</small></div><h3>Countdown</h3><p>Keep an important date visible.</p><button data-add-widget="countdown">Add to home screen</button><button class="widget-manage" data-config-widget="countdown">Customize</button></article>'+
+        '<article class="widget-store-card"><div class="widget-preview clock-store-preview">03:22</div><h3>Clock</h3><p>Digital, analog, text and flip styles.</p><button data-add-widget="clock">Add to home screen</button><button class="widget-manage" data-config-widget="clock">Customize</button></article>'+
+        '</div><p class="widgets-note">Choose a widget to add it or customize it.</p>';
+      managerContent.querySelector('[data-add-widget="todo"]')?.addEventListener('click',()=>{if(todo&&!todo.isConnected)grids[0].appendChild(todo);saveLayout();manager.classList.add('hidden')});
+      managerContent.querySelector('[data-new-task="todo"]')?.addEventListener('click',()=>{manager.classList.add('hidden');document.getElementById('htwAdd')?.click()});
+      managerContent.querySelector('[data-config-widget="todo"]')?.addEventListener('click',()=>openWidgetEditor('todo',todo));
+      managerContent.querySelector('[data-add-widget="countdown"]')?.addEventListener('click',()=>{const w=ensureCountdown();if(!w.isConnected)grids[0].appendChild(w);saveLayout();manager.classList.add('hidden')});
+      managerContent.querySelector('[data-config-widget="countdown"]')?.addEventListener('click',()=>openWidgetEditor('countdown',ensureCountdown()));
+      managerContent.querySelector('[data-add-widget="clock"]')?.addEventListener('click',()=>{const w=ensureClock();if(!w.isConnected)grids[0].appendChild(w);saveLayout();manager.classList.add('hidden')});
+      managerContent.querySelector('[data-config-widget="clock"]')?.addEventListener('click',()=>openWidgetEditor('clock',ensureClock()));
+      return;
+    }
+    const labels={todo:'To-Do widget',countdown:'Countdown widget',clock:'Clock widget'};
+    managerContent.innerHTML='<div class="widget-editor-head"><button type="button" class="widget-editor-back" data-editor-back>← Widgets</button><div><p class="eyebrow">WIDGET CUSTOMIZATION</p><h2>'+labels[type]+'</h2></div></div><div class="widget-editor-preview-wrap"><div class="widget-editor-preview-label">LIVE HOME SCREEN PREVIEW</div><div class="widget-editor-preview" id="widgetEditorPreview"></div></div><div class="widget-editor-options-head"><h3>Customize</h3><span>Changes apply instantly</span></div><div class="widget-editor-options" id="widgetEditorOptions"></div>';
+    managerContent.querySelector('[data-editor-back]')?.addEventListener('click',()=>{editorWidgetType=null;editorWidgetElement=null;renderManager();});
+    const preview=managerContent.querySelector('#widgetEditorPreview');
+    if(el&&preview){const clone=el.cloneNode(true);clone.removeAttribute('id');clone.classList.add('widget-editor-preview-item');clone.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));clone.querySelector('.widget-inline-settings')?.remove();clone.querySelectorAll('button').forEach(b=>b.disabled=true);preview.appendChild(clone);}
+    if(el){
+      el.querySelector('.widget-inline-settings')?.remove();
+      toggleInlineSettings(type,el);
+      const panel=el.querySelector('.widget-inline-settings');
+      if(panel)managerContent.querySelector('#widgetEditorOptions').appendChild(panel);
+    }
+    refreshWidgetEditorPreview();
+  }
+  function openWidgetEditor(type,el){
+    if(!el)return;
+    openManager(type,el);
+  }
+  function refreshWidgetEditorPreview(){
+    if(!editorWidgetType||!editorWidgetElement)return;
+    const host=managerContent?.querySelector('#widgetEditorPreview');if(!host)return;
+    const old=host.firstElementChild;
+    if(!old)return;
+    const clone=editorWidgetElement.cloneNode(true);
+    clone.removeAttribute('id');clone.classList.add('widget-editor-preview-item');
+    clone.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+    clone.querySelector('.widget-inline-settings')?.remove();
+    clone.querySelectorAll('button').forEach(b=>b.disabled=true);
+    if(editorWidgetType==='clock'){applyClockStyle(clone);updateClock(clone)}
+    if(editorWidgetType==='countdown')updateCountdown(clone);
+    host.replaceChildren(clone);
   }
   document.querySelectorAll('[data-open="widgets"]').forEach(b=>b.addEventListener('click',e=>{e.stopImmediatePropagation();openManager()}));
   document.getElementById('widgetsBack')?.addEventListener('click',()=>manager.classList.add('hidden'));
@@ -118,7 +157,7 @@
     w.innerHTML='<button type="button" class="widget-settings-trigger" data-config-widget="countdown" aria-label="Customize">'+gearSvg+'</button><div class="hcd-title"></div><div class="hcd-days"></div><div class="hcd-label">days left</div>';
     applyPresetSize(w,countdown.size||'medium');
     updateCountdown(w);
-    w.querySelector('[data-config-widget="countdown"]')?.addEventListener('click',e=>{e.stopPropagation();toggleInlineSettings('countdown',w)});
+    w.querySelector('[data-config-widget="countdown"]')?.addEventListener('click',e=>{e.stopPropagation();openWidgetEditor('countdown',w)});
     return w;
   }
   function updateCountdown(w){
@@ -136,11 +175,11 @@
     if(type==='todo'){
       panel.innerHTML='<div class="inline-settings-title">To-Do appearance</div><label>Size <select data-prop="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label><label>Background <input type="color" data-prop="bg" value="'+todoStyle.bg+'"></label><label>Transparency <output>'+Math.round(todoStyle.alpha*100)+'%</output><input type="range" min="20" max="100" value="'+Math.round(todoStyle.alpha*100)+'" data-prop="alpha"></label><label>Corner radius <output>'+todoStyle.radius+' px</output><input type="range" min="8" max="36" value="'+todoStyle.radius+'" data-prop="radius"></label>';
       panel.querySelector('[data-prop="size"]').value=todoStyle.size||'medium';
-      panel.addEventListener('input',e=>{const p=e.target.dataset.prop;if(!p)return;todoStyle[p]=p==='bg'||p==='size'?e.target.value:(p==='alpha'?Number(e.target.value)/100:Number(e.target.value));const out=e.target.parentElement.querySelector('output');if(out)out.textContent=p==='alpha'?e.target.value+'%':e.target.value+' px';write(TODO_STYLE_KEY,todoStyle);styleTodo()});
+      panel.addEventListener('input',e=>{const p=e.target.dataset.prop;if(!p)return;todoStyle[p]=p==='bg'||p==='size'?e.target.value:(p==='alpha'?Number(e.target.value)/100:Number(e.target.value));const out=e.target.parentElement.querySelector('output');if(out)out.textContent=p==='alpha'?e.target.value+'%':e.target.value+' px';write(TODO_STYLE_KEY,todoStyle);styleTodo();refreshWidgetEditorPreview()});
     }else if(type==='countdown'){
       panel.innerHTML='<div class="inline-settings-title">Countdown settings</div><label>Size <select data-count="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label><label>Title <input type="text" data-count="title" value="'+String(countdown.title||'').replace(/"/g,'&quot;')+'"></label><label>Date & time <input type="datetime-local" data-count="date" value="'+countdown.date+'"></label>';
       panel.querySelector('[data-count="size"]').value=countdown.size||'medium';
-      panel.addEventListener('input',e=>{const p=e.target.dataset.count;if(!p)return;if(p==='size'){countdown.size=e.target.value;applyPresetSize(el,countdown.size);write(COUNTDOWN_KEY,countdown)}else{countdown[p]=e.target.value;write(COUNTDOWN_KEY,countdown);updateCountdown(el)}});
+      panel.addEventListener('input',e=>{const p=e.target.dataset.count;if(!p)return;if(p==='size'){countdown.size=e.target.value;applyPresetSize(el,countdown.size);write(COUNTDOWN_KEY,countdown)}else{countdown[p]=e.target.value;write(COUNTDOWN_KEY,countdown);updateCountdown(el)}refreshWidgetEditorPreview()});
     }else if(type==='clock'){
       panel.innerHTML='<div class="inline-settings-title">Clock widget</div>'+
         '<div class="clock-settings-preview" data-clock-preview><span class="preview-time">12:45</span><small>LIVE PREVIEW</small></div>'+
@@ -169,7 +208,7 @@
         }
       };
       const apply=()=>{
-        write(CLOCK_KEY,clockCfg);applyClockStyle(el);updateClock(el);updatePreview();
+        write(CLOCK_KEY,clockCfg);applyClockStyle(el);updateClock(el);updatePreview();refreshWidgetEditorPreview();
       };
       panel.addEventListener('input',e=>{
         const p=e.target.dataset.clock;if(!p)return;
@@ -195,7 +234,7 @@
     if(!todo||todo.querySelector('.widget-settings-trigger'))return;
     const b=document.createElement('button');b.type='button';b.className='widget-settings-trigger';b.setAttribute('aria-label','Customize To-Do widget');b.innerHTML=gearSvg;
     (todo.querySelector('.htw-actions')||todo).appendChild(b);
-    b.addEventListener('click',e=>{e.stopPropagation();toggleInlineSettings('todo',todo)});
+    b.addEventListener('click',e=>{e.stopPropagation();openWidgetEditor('todo',todo)});
   }
   function beginDrag(item,e){
     const rect=item.getBoundingClientRect(), sourceGrid=item.parentElement;
