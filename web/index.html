@@ -19,6 +19,7 @@
           <button class="app-icon" data-open="gallery">
             <span class="app-art gallery-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="8" y="13" width="28" height="27" rx="5" fill="#ffffff22"/><path d="M13 13V9a3 3 0 0 1 3-3h22a3 3 0 0 1 3 3v23a3 3 0 0 1-3 3h-2"/><circle cx="17" cy="22" r="3" fill="#fff"/><path d="m12 35 8-8 5 5 4-4 5 7"/></svg></span><b>Gallery</b>
           </button>
+          <button class="app-icon" data-open="journal"><span class="app-art journal-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7h23l6 6v28H10z"/><path d="M33 7v7h6M16 21h17M16 27h17M16 33h11"/></svg></span><b>Journal</b></button>
           <button class="app-icon" data-open="notes">
             <span class="app-art notes-art">
               <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -122,6 +123,42 @@
       <div class="notes-empty" id="notesEmpty"><strong>No notes yet</strong><p>Tap + to write something.</p></div>
     </div>
     <button class="fab" id="notesFab" aria-label="New note"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  </section>
+
+  <section class="app-view hidden" id="journalView">
+    <div class="journal-header">
+      <button class="back-btn" data-close>←</button>
+      <div><p class="eyebrow">YOUR PRIVATE NOTEBOOK</p><h2>Journal</h2></div>
+      <button class="icon-btn" id="journalExport" aria-label="Export journal">⇩</button>
+      <button class="journal-new-btn" id="journalNew">＋</button>
+    </div>
+    <div class="journal-scroll">
+      <div class="journal-welcome"><span id="journalTodayLabel">TODAY</span><h2>A page for your thoughts.</h2><p>Capture moments, ideas and plans in your own space.</p></div>
+      <div class="journal-controls">
+        <input type="date" id="journalDateFilter" aria-label="Filter journal by date">
+        <select id="journalNotebook"><option value="all">All entries</option><option value="daily">Daily journal</option><option value="ideas">Ideas</option><option value="study">Study notes</option><option value="plans">Plans</option></select>
+      </div>
+      <div class="journal-entry-list" id="journalEntryList"></div>
+      <div class="journal-empty" id="journalEmpty"><strong>Your notebook starts here</strong><p>Create your first page whenever you're ready.</p></div>
+    </div>
+    <div class="journal-editor hidden" id="journalEditor">
+      <div class="journal-editor-top"><button type="button" id="journalEditorBack">←</button><span id="journalEditorLabel">NEW PAGE</span><button type="button" id="journalSave">Save</button></div>
+      <div class="journal-paper" id="journalPaper">
+        <input id="journalTitle" placeholder="Give this page a title…" maxlength="180">
+        <div class="journal-meta-row"><input type="date" id="journalEntryDate"><select id="journalMood"><option value="🙂">🙂 Good</option><option value="😌">😌 Calm</option><option value="😐">😐 Okay</option><option value="😔">😔 Low</option><option value="⚡">⚡ Energized</option><option value="🤔">🤔 Thoughtful</option></select></div>
+        <select id="journalEntryNotebook" class="journal-template"><option value="daily">Daily journal</option><option value="ideas">Ideas</option><option value="study">Study notes</option><option value="plans">Plans</option></select>
+        <select id="journalTemplate" class="journal-template"><option value="lined">Lined paper</option><option value="plain">Plain paper</option><option value="dotted">Dotted paper</option><option value="checklist">Checklist</option><option value="gratitude">Gratitude page</option><option value="study">Study notes</option></select>
+        <textarea id="journalContent" placeholder="Write freely…"></textarea>
+        <div class="journal-stickers"><span>Quick stickers</span><button type="button" data-journal-sticker="★">★</button><button type="button" data-journal-sticker="♡">♡</button><button type="button" data-journal-sticker="✦">✦</button><button type="button" data-journal-sticker="☀">☀</button><button type="button" data-journal-sticker="🌱">🌱</button></div>
+        <input id="journalTags" placeholder="Tags · comma separated">
+        <label class="journal-reminder-label">Reminder <input type="datetime-local" id="journalReminder"></label>
+        <label class="journal-attach">Attach a PDF or image <input type="file" id="journalAttachment" accept="application/pdf,image/*"></label>
+        <div class="journal-attachment-name" id="journalAttachmentName"></div>
+        <div class="journal-sketch-head"><strong>Sketch / handwritten idea</strong><button type="button" id="journalClearSketch">Clear</button></div>
+        <canvas id="journalSketch" width="900" height="320"></canvas>
+      </div>
+      <div class="journal-editor-actions"><button type="button" id="journalDelete">Delete page</button><button type="button" id="journalSaveBottom">Save page</button></div>
+    </div>
   </section>
 
   <section class="note-editor hidden" id="noteEditor">

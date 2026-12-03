@@ -19,6 +19,8 @@
   const galleryView = document.getElementById('galleryView');
   const aboutView = document.getElementById('aboutView');
   const notesView = document.getElementById('notesView');
+  const journalView = document.getElementById('journalView');
+  const journalEditor = document.getElementById('journalEditor');
   const todoView = document.getElementById('todoView');
   const widgetsView = document.getElementById('widgetsView');
   const calculatorView = document.getElementById('calculatorView');
@@ -138,10 +140,11 @@
   function openApp(name) {
     if(name!=='notes')closeSecretNotes();
     trackRecentApp(name);
-    [galleryView, aboutView, notesView, todoView, widgetsView, calculatorView, clockView, shytLyfView, browserView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, browserView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
+    if (name === 'journal') { journalView?.classList.remove('hidden'); if(!journalLoaded)loadJournal(); else renderJournal(); }
     if (name === 'widgets') widgetsView?.classList.remove('hidden');
     if (name === 'calculator') calculatorView?.classList.remove('hidden');
     if (name === 'clock') { clockView?.classList.remove('hidden'); try{startClockApp()}catch(_){} }
@@ -152,8 +155,9 @@
   }
   function closeApp() {
     closeSecretNotes();
+    if (journalEditor && !journalEditor.classList.contains('hidden')) { try { saveJournalEntry(); } catch (_) {} }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, aboutView, notesView, todoView, widgetsView, calculatorView, clockView, shytLyfView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => openApp(btn.dataset.open)));
@@ -162,6 +166,7 @@
   document.getElementById('navBack')?.addEventListener('click', () => {
     if (!taskEditor?.classList.contains('hidden')) { try{saveCurrentTask()}catch(_){} closeTaskEditor(); return; }
     if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden'); return; }
+    if (journalEditor && !journalEditor.classList.contains('hidden')) { saveJournalEntry(); journalEditor.classList.add('hidden'); return; }
     closeApp();
   });
   const recentAppsList = recentApps?.querySelector('.recent-apps-list');
@@ -1040,6 +1045,153 @@
     e.stopPropagation(); openApp('todo'); const t = createTask({ due: todayStr() }); openTaskEditor(t.id);
   });
   document.getElementById('htwRefresh')?.addEventListener('click', e => { e.stopPropagation(); renderHomeWidget(); });
+
+  // ==================== JOURNAL ====================
+  let journalEntries=[],journalLoaded=false,journalBusy=false,journalSaveTimer=null,journalSaving=false,journalSaveAgain=false;
+  let currentJournalId=null,journalAttachmentData=null,journalSketchDirty=false;
+  const journalLocalKey='shytphone-journal-local-v1';
+  const journalEl=id=>document.getElementById(id);
+  function callJournalEndpoint(payload,callback){
+    if(!tg?.Serverless?.call){callback(new Error('Open Shytphone inside Telegram to sync your Journal.'));return}
+    try{tg.Serverless.call('journal',payload,(error,response)=>{
+      if(response===undefined){if(error instanceof Error||(error&&(error.message||error.error))){callback(error);return}response=error;error=null}
+      if(error){callback(error);return}
+      const result=response?.result??response;
+      if(result?.error){callback(new Error(result.error));return}
+      callback(null,result);
+    })}catch(error){callback(error)}
+  }
+  function loadJournal(){
+    if(journalBusy)return;journalBusy=true;
+    const status=journalEl('journalTodayLabel');if(status)status.textContent='SYNCING YOUR NOTEBOOK…';
+    callJournalEndpoint({action:'load'},(error,result)=>{
+      journalBusy=false;
+      if(error){
+        try{journalEntries=JSON.parse(scopedStorage.getItem(journalLocalKey)||'[]')}catch(_){journalEntries=[]}
+        if(status)status.textContent='PRIVATE NOTEBOOK · DEVICE COPY';
+      }else{
+        journalEntries=Array.isArray(result?.entries)?result.entries:[];
+        if(status)status.textContent='YOUR PRIVATE NOTEBOOK';
+      }
+      journalLoaded=true;renderJournal();checkJournalReminders();
+    });
+  }
+  function persistJournal(){
+    if(!journalLoaded)return;
+    if(journalSaveTimer)clearTimeout(journalSaveTimer);
+    journalSaveTimer=setTimeout(flushJournal,450);
+  }
+  function flushJournal(){
+    if(!journalLoaded)return;
+    if(journalSaving){journalSaveAgain=true;return}
+    journalSaving=true;
+    const snapshot=journalEntries.map(x=>({...x}));
+    if(!tg?.Serverless?.call){scopedStorage.setItem(journalLocalKey,JSON.stringify(snapshot));journalSaving=false;return}
+    callJournalEndpoint({action:'save',entries:snapshot},error=>{
+      journalSaving=false;
+      const status=journalEl('journalTodayLabel');
+      if(error){if(status)status.textContent='SYNC FAILED · YOUR CURRENT EDITS ARE STILL HERE';console.warn('Journal sync failed',error)}
+      else if(status)status.textContent='PRIVATE NOTEBOOK · SYNCED';
+      if(journalSaveAgain){journalSaveAgain=false;flushJournal()}
+    });
+  }
+  function renderJournal(){
+    const list=journalEl('journalEntryList'),empty=journalEl('journalEmpty');if(!list)return;
+    const date=journalEl('journalDateFilter')?.value||'';
+    const notebook=journalEl('journalNotebook')?.value||'all';
+    const entries=journalEntries.filter(e=>(!date||e.date===date)&&(notebook==='all'||e.notebook===notebook)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updatedAt||0)-(a.updatedAt||0));
+    list.replaceChildren();if(empty)empty.classList.toggle('hidden',entries.length>0);
+    entries.forEach(entry=>{
+      const card=document.createElement('button');card.type='button';card.className='journal-entry-card template-'+(entry.template||'lined');
+      const heading=document.createElement('div');heading.className='journal-entry-heading';
+      const title=document.createElement('strong');title.textContent=entry.title||'Untitled page';
+      const mood=document.createElement('span');mood.textContent=entry.mood||'🙂';
+      heading.append(title,mood);
+      const preview=document.createElement('p');preview.textContent=(entry.content||'').slice(0,150)||'A quiet page, waiting for words…';
+      const meta=document.createElement('small');meta.textContent=(entry.date||'')+' · '+(entry.notebook||'daily')+(entry.tags?.length?' · '+entry.tags.join(', '):'');
+      card.append(heading,preview,meta);
+      if(entry.attachment){const file=document.createElement('small');file.className='journal-card-attachment';file.textContent='▧ '+entry.attachment.name;card.append(file)}
+      card.addEventListener('click',()=>openJournalEditor(entry.id));list.appendChild(card);
+    });
+    if(empty&&entries.length===0)empty.classList.remove('hidden');
+  }
+  function journalTemplateText(template){
+    return ({gratitude:'Today I am grateful for…\\n\\nA small thing that made me smile…\\n\\nSomething I want to remember…',checklist:'☐\\n☐\\n☐',study:'Topic: \\n\\nKey ideas:\\n\\nQuestions to revisit:\\n',plans:'Today’s focus:\\n\\n1. \\n2. \\n3. \\n\\nNotes:'})[template]||'';
+  }
+  function clearJournalSketch(){
+    const canvas=journalEl('journalSketch');if(!canvas)return;
+    const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);journalSketchDirty=true;
+  }
+  function openJournalEditor(id=null){
+    currentJournalId=id;
+    const entry=journalEntries.find(e=>e.id===id)||{id:uid(),title:'',content:'',date:new Date().toISOString().slice(0,10),mood:'🙂',template:'lined',notebook:'daily',tags:[],reminder:'',attachment:null,sketch:''};
+    journalAttachmentData=entry.attachment||null;
+    journalEl('journalEditorLabel').textContent=id?'EDIT PAGE':'NEW PAGE';
+    journalEl('journalTitle').value=entry.title||'';
+    journalEl('journalEntryDate').value=entry.date||new Date().toISOString().slice(0,10);
+    journalEl('journalMood').value=entry.mood||'🙂';
+    journalEl('journalEntryNotebook').value=entry.notebook||'daily';
+    journalEl('journalTemplate').value=entry.template||'lined';
+    journalEl('journalPaper').dataset.template=entry.template||'lined';
+    journalEl('journalContent').value=entry.content||'';
+    journalEl('journalTags').value=(entry.tags||[]).join(', ');
+    journalEl('journalReminder').value=entry.reminder||'';
+    const attachmentLabel=journalEl('journalAttachmentName');attachmentLabel.replaceChildren();
+    if(entry.attachment?.dataUrl){const link=document.createElement('a');link.href=entry.attachment.dataUrl;link.target='_blank';link.rel='noopener';link.textContent='Open attachment · '+entry.attachment.name;attachmentLabel.appendChild(link)}
+    journalEl('journalDelete').style.display=id?'':'none';
+    clearJournalSketch();journalSketchDirty=false;
+    if(entry.sketch){const img=new Image();img.onload=()=>{const c=journalEl('journalSketch');c.getContext('2d').drawImage(img,0,0,c.width,c.height)};img.src=entry.sketch}
+    journalEditor?.classList.remove('hidden');
+    setTimeout(()=>journalEl('journalTitle')?.focus(),80);
+  }
+  function saveJournalEntry(){
+    if(!journalLoaded)return;
+    const title=journalEl('journalTitle').value.trim();
+    const content=journalEl('journalContent').value;
+    if(!title&&!content&&!journalAttachmentData){journalEditor?.classList.add('hidden');return}
+    const old=journalEntries.find(e=>e.id===currentJournalId);
+    const canvas=journalEl('journalSketch');
+    const sketch=journalSketchDirty?canvas.toDataURL('image/png'):old?.sketch||'';
+    const entry={id:currentJournalId||uid(),title,content,date:journalEl('journalEntryDate').value||new Date().toISOString().slice(0,10),mood:journalEl('journalMood').value,template:journalEl('journalTemplate').value,notebook:journalEl('journalEntryNotebook').value||'daily',tags:journalEl('journalTags').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,20),reminder:journalEl('journalReminder').value,attachment:journalAttachmentData,sketch,updatedAt:Date.now(),remindedAt:old?.remindedAt||0};
+    const index=journalEntries.findIndex(e=>e.id===entry.id);if(index>=0)journalEntries[index]=entry;else journalEntries.push(entry);
+    persistJournal();renderJournal();journalEditor?.classList.add('hidden');currentJournalId=null;journalSketchDirty=false;
+  }
+  function checkJournalReminders(){
+    const now=Date.now();let changed=false;
+    journalEntries.forEach(e=>{const at=e.reminder?new Date(e.reminder).getTime():0;if(at&&at<=now&&!e.remindedAt){e.remindedAt=now;changed=true;const toast=document.createElement('div');toast.className='journal-reminder-toast';toast.textContent='Journal reminder: '+(e.title||'A page is waiting for you');document.body.appendChild(toast);setTimeout(()=>toast.remove(),7000)}});
+    if(changed)persistJournal();
+  }
+  journalEl('journalNew')?.addEventListener('click',()=>openJournalEditor());
+  journalEl('journalEditorBack')?.addEventListener('click',()=>{saveJournalEntry()});
+  journalEl('journalSave')?.addEventListener('click',saveJournalEntry);
+  journalEl('journalSaveBottom')?.addEventListener('click',saveJournalEntry);
+  journalEl('journalDelete')?.addEventListener('click',()=>{
+    if(!currentJournalId)return;
+    journalEntries=journalEntries.filter(e=>e.id!==currentJournalId);persistJournal();renderJournal();journalEditor?.classList.add('hidden');currentJournalId=null;
+  });
+  journalEl('journalDateFilter')?.addEventListener('change',renderJournal);
+  journalEl('journalNotebook')?.addEventListener('change',renderJournal);
+  journalEl('journalTemplate')?.addEventListener('change',e=>{const value=e.target.value;if(!journalEl('journalContent').value.trim())journalEl('journalContent').value=journalTemplateText(value);journalEl('journalPaper').dataset.template=value});
+  journalEl('journalAttachment')?.addEventListener('change',e=>{
+    const file=e.target.files?.[0];if(!file)return;
+    if(file.size>350000){journalEl('journalAttachmentName').textContent='File too large (max 350 KB)';e.target.value='';return}
+    const reader=new FileReader();reader.onload=()=>{journalAttachmentData={name:file.name,type:file.type,dataUrl:String(reader.result)};const host=journalEl('journalAttachmentName');host.replaceChildren();const link=document.createElement('a');link.href=journalAttachmentData.dataUrl;link.target='_blank';link.rel='noopener';link.textContent='Open attachment · '+file.name;host.appendChild(link)};reader.readAsDataURL(file);
+  });
+  journalEl('journalClearSketch')?.addEventListener('click',clearJournalSketch);
+  journalEl('journalSketch')?.addEventListener('pointerdown',e=>{const c=e.currentTarget,r=c.getBoundingClientRect(),ctx=c.getContext('2d');c.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo((e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height);ctx.strokeStyle='#303849';ctx.lineWidth=5;ctx.lineCap='round';ctx.lineJoin='round';journalSketchDirty=true});
+  journalEl('journalSketch')?.addEventListener('pointermove',e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const c=e.currentTarget,r=c.getBoundingClientRect(),ctx=c.getContext('2d');ctx.lineTo((e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height);ctx.stroke()});
+  journalEl('journalSketch')?.addEventListener('pointerup',e=>{try{e.currentTarget.releasePointerCapture(e.pointerId)}catch(_){}});
+  journalEl('journalSketch')?.addEventListener('pointercancel',e=>{try{e.currentTarget.releasePointerCapture(e.pointerId)}catch(_){}});
+  journalEl('journalStickers')?.addEventListener('click',()=>{});
+  document.querySelectorAll('[data-journal-sticker]').forEach(btn=>btn.addEventListener('click',()=>{
+    const input=journalEl('journalContent'),sticker=btn.dataset.journalSticker,start=input.selectionStart,end=input.selectionEnd;
+    input.value=input.value.slice(0,start)+sticker+input.value.slice(end);input.focus();input.setSelectionRange(start+sticker.length,start+sticker.length);
+  }));
+  journalEl('journalExport')?.addEventListener('click',()=>{
+    const text=journalEntries.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(e=>'# '+(e.title||'Untitled')+'\\n'+(e.date||'')+' · '+(e.mood||'')+'\\n\\n'+(e.content||'')).join('\\n\\n---\\n\\n');
+    const blob=new Blob([text],{type:'text/markdown'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='shytphone-journal.md';a.click();URL.revokeObjectURL(url);
+  });
+  setInterval(checkJournalReminders,30000);
 
   // Calculator
   (function initCalc() {

@@ -36,3 +36,8 @@ export const userShytLyf = table('user_shyt_lyf', {
   data: json('data').notNull(),
   updatedAt: integer('updated_at').notNull().default(sql`(unixepoch())`),
 });
+export const userJournal = table('user_journal', {
+  userId: integer('user_id').primaryKey(),
+  entries: json('entries').notNull(),
+  updatedAt: integer('updated_at').notNull().default(sql`(unixepoch())`),
+});
