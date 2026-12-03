@@ -64,7 +64,7 @@
   document.addEventListener('pointerup',()=>{
     if(!drag)return;
     drag.item.classList.remove('launcher-dragging');
-    if(drag.started)save();
+    if(drag.started){save();window.__launcherSuppressSwipeUntil=Date.now()+350;}
     drag=null;window.__shytphoneDragging=false;
   });
   restore();
