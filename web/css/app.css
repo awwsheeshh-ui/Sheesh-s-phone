@@ -1373,3 +1373,16 @@ body[data-theme="light"] #recordsView .rc-home-empty{color:#777184}
 #recordsView .rc-mark-subject .rc-progress i{background:linear-gradient(90deg,#8d79c8,#d6b7ff)}
 body[data-theme="light"] #recordsView .rc-mark-row{border-color:#e8e3ef}
 body[data-theme="light"] #recordsView .rc-mark-subject{border-color:#e8e3ef}
+
+/* Launcher touch long-press and app management */
+#pages .app-grid>.app-icon{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#pages .app-grid>.home-todo-widget,#pages .app-grid>.home-countdown-widget,#pages .app-grid>.home-clock-widget{touch-action:none}
+#recordsView .rc-expand-heading{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:2px 0}
+#recordsView .rc-expand-heading strong{font-size:13px}
+#recordsView .rc-mark-trends-body{padding-top:10px}
+#recordsView .rc-mark-trend{padding:8px 0;border-top:1px solid #ffffff18}
+#recordsView .rc-mark-trend:first-child{border-top:0}
+#recordsView .rc-mark-trends-body[hidden]{display:none}
+#recordsView .rc-mark-subject-trends{padding:14px}
+#recordsView .rc-mark-subject-trends>.rc-expand-heading{margin:0}
+.store-detail-actions .store-uninstall{width:100%;padding:12px 16px;border:1px solid rgba(220,90,110,.35);border-radius:13px;background:transparent;color:#d66c83;font-weight:700}
