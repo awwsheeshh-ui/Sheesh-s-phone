@@ -410,9 +410,10 @@
     suppressClickUntil=Date.now()+650;drag=null;window.__shytphoneDragging=false;window.__launcherSuppressSwipeUntil=Date.now()+500;
   }
   document.addEventListener('pointerdown',e=>{
-    if((e.pointerType==='mouse'&&e.button!==0)||e.target.closest('button,input,textarea,select,a'))return;
+    if(e.pointerType==='mouse'&&e.button!==0)return;
     const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget');
-    if(!item||e.target.closest('.htw-actions button,input,textarea,select'))return;
+    if(!item||e.target.closest('input,textarea,select,a'))return;
+    const control=e.target.closest('button');if(control&&control!==item)return;
     const state={item,x:e.clientX,y:e.clientY,pointerId:e.pointerId};
     drag={pending:state};
     pressTimer=setTimeout(()=>{
