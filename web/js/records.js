@@ -187,32 +187,60 @@ const markMax=q=>markSubjects.reduce((n,a)=>n+Number(q.maxima?.[a.id]??a.max),0)
 const markPct=q=>markMax(q)?Math.round(markTotal(q)/markMax(q)*100):0;
 const markDate=q=>date(q.date);
 function marksHome(){
-const tests=[...db.marksTests].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-const scores=tests.map(markTotal),avg=scores.length?Math.round(scores.reduce((a,b)=>a+b,0)/scores.length):'—',best=scores.length?Math.max(...scores):'—',latest=tests[0]?markTotal(tests[0]):'—';
-const chart=marksChart(tests,'total');
+const tests=[...db.marksTests].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+const scores=tests.map(markTotal),avg=scores.length?Math.round(scores.reduce((a,b)=>a+b,0)/scores.length):'—',best=scores.length?Math.max(...scores):'—';
 root.innerHTML=head('Marks Tracker','NEET score history','<button class="rc-action" data-demo-marks>'+(db.marksTests.some(q=>q.demo)?'Clear demo':'Demo mode')+'</button><button class="rc-primary" data-add-mark>＋ Add test</button>')+
-'<div class="rc-statrow"><div class="rc-stat"><b>'+tests.length+'</b><small>Tests</small></div><div class="rc-stat"><b>'+avg+'</b><small>Average / 720</small></div><div class="rc-stat"><b>'+best+'</b><small>Best / 720</small></div></div>'+
-'<div class="rc-panel rc-mark-subject-trends"><button class="rc-section rc-expand-heading" type="button" data-toggle-subject-trends aria-expanded="false"><strong>Test trend</strong><small class="rc-muted">Tap heading for subject-wise trends</small></button>'+chart+'<div class="rc-mark-trends-body" hidden>'+markSubjects.map(a=>'<div class="rc-mark-trend"><div class="rc-section"><strong>'+a.name+'</strong><small class="rc-muted">Across tests</small></div>'+marksChart(tests,a.id)+'</div>').join('')+'</div></div>'+
-'<div class="rc-section"><strong>Test history</strong><button class="rc-action" data-add-mark>＋ Add test</button></div>'+
-(tests.length?'<div class="rc-panel">'+tests.map(q=>'<button class="rc-mark-row" data-mark="'+esc(q.id)+'"><span class="rc-mark-row-main"><strong>'+esc(q.name)+'</strong><small>'+markDate(q)+'</small></span><span class="rc-mark-score"><b>'+markTotal(q)+'</b><small>/ '+markMax(q)+'</small></span><span>›</span></button>').join('')+'</div>':'<div class="rc-panel rc-empty"><strong>No tests added yet</strong><p>Add your first test to start tracking scores and subject-wise progress.</p></div>');
-root.querySelector('[data-back]').onclick=home;root.querySelector('[data-demo-marks]').onclick=toggleMarksDemo;root.querySelectorAll('[data-add-mark]').forEach(b=>b.onclick=()=>editMarkTest());root.querySelectorAll('[data-mark]').forEach(b=>b.onclick=()=>{markId=b.dataset.mark;page='marksTest';render()});root.querySelector('[data-toggle-subject-trends]').onclick=e=>{const body=root.querySelector('.rc-mark-trends-body'),open=body.hidden;body.hidden=!open;e.currentTarget.setAttribute('aria-expanded',String(open));e.currentTarget.querySelector('small').textContent=open?'Subject-wise trends shown · Tap to hide':'Tap heading for subject-wise trends'};
+'<div class="rc-statrow rc-mark-statrow"><div class="rc-stat"><b>'+tests.length+'</b><small>Tests</small></div><div class="rc-stat"><b>'+avg+'</b><small>Average / 720</small></div><div class="rc-stat"><b>'+best+'</b><small>Best / 720</small></div></div>'+
+'<section class="rc-panel rc-mark-graph-card"><div class="rc-mark-tabs" role="tablist"><button type="button" class="rc-mark-tab is-active" data-mark-tab="total" role="tab" aria-selected="true">Test trend</button><button type="button" class="rc-mark-tab" data-mark-tab="subjects" role="tab" aria-selected="false">Subject-wise</button></div><div class="rc-mark-chart-heading"><div><strong data-chart-title>Test trend</strong><small data-chart-subtitle>Overall marks · Out of 720</small></div><span class="rc-mark-chart-hint">Tap a point for details</span></div><div class="rc-mark-chart-scroll"><div class="rc-mark-chart-wrap">'+marksChart(tests,'total')+'</div></div></section>'+
+'<div class="rc-section rc-mark-history-heading"><strong>Test history</strong><button class="rc-action" data-add-mark>＋ Add test</button></div>'+
+(tests.length?'<div class="rc-panel rc-mark-history">'+[...tests].reverse().map(q=>'<button class="rc-mark-row" data-mark="'+esc(q.id)+'"><span class="rc-mark-row-main"><strong>'+esc(q.name)+'</strong><small>'+markDate(q)+(q.demo?' · Demo':'')+'</small></span><span class="rc-mark-score"><b>'+markTotal(q)+'</b><small>/ '+markMax(q)+'</small></span><span>›</span></button>').join('')+'</div>':'<div class="rc-panel rc-empty"><strong>No tests added yet</strong><p>Add your first test to start tracking scores and subject-wise progress.</p></div>');
+root.querySelector('[data-back]').onclick=home;
+root.querySelector('[data-demo-marks]').onclick=toggleMarksDemo;
+root.querySelectorAll('[data-add-mark]').forEach(b=>b.onclick=()=>editMarkTest());
+root.querySelectorAll('[data-mark]').forEach(b=>b.onclick=()=>{markId=b.dataset.mark;page='marksTest';render()});
+root.querySelectorAll('[data-mark-tab]').forEach(tab=>tab.onclick=()=>{
+ const mode=tab.dataset.markTab;
+ root.querySelectorAll('[data-mark-tab]').forEach(t=>{const on=t===tab;t.classList.toggle('is-active',on);t.setAttribute('aria-selected',String(on))});
+ root.querySelector('[data-chart-title]').textContent=mode==='total'?'Test trend':'Subject-wise performance';
+ root.querySelector('[data-chart-subtitle]').textContent=mode==='total'?'Overall marks · Out of 720':'Subject scores · Percentage scale';
+ root.querySelector('.rc-mark-chart-wrap').innerHTML=marksChart(tests,mode);
+});
+root.querySelector('.rc-mark-chart-wrap').addEventListener('click',e=>{
+ const point=e.target.closest('[data-chart-point]');if(!point)return;
+ const idx=Number(point.dataset.chartPoint),q=tests[idx];if(!q)return;
+ root.querySelector('.rc-mark-point-popover')?.remove();
+ const box=root.querySelector('.rc-mark-chart-wrap'),boxRect=box.getBoundingClientRect(),ptRect=point.getBoundingClientRect();
+ const left=Math.max(8,Math.min(box.clientWidth-224,ptRect.left+ptRect.width/2-boxRect.left-112));
+ const top=Math.max(8,ptRect.top-boxRect.top-132);
+ const details='<div class="rc-mark-popover-top"><strong>'+esc(q.name)+'</strong><button type="button" data-close-mark-popover aria-label="Close">×</button></div><b class="rc-mark-popover-total">'+markTotal(q)+' <small>/ '+markMax(q)+'</small></b><small class="rc-mark-popover-date">'+esc(markDate(q))+' · '+markPct(q)+'%</small><div class="rc-mark-popover-subjects">'+markSubjects.map(a=>'<span><i class="rc-mark-dot '+a.id+'"></i>'+a.name+' <b>'+Number(q.scores?.[a.id]||0)+'/'+Number(q.maxima?.[a.id]??a.max)+'</b></span>').join('')+'</div><button type="button" class="rc-mark-popover-open" data-open-mark="'+esc(q.id)+'">View test details →</button>';
+ const pop=document.createElement('div');pop.className='rc-mark-point-popover';pop.style.left=left+'px';pop.style.top=top+'px';pop.innerHTML=details;box.append(pop);
+ pop.querySelector('[data-close-mark-popover]').onclick=()=>pop.remove();
+ pop.querySelector('[data-open-mark]').onclick=()=>{markId=q.id;page='marksTest';render()};
+});
+if(root._marksPopoverCloser)root.removeEventListener('click',root._marksPopoverCloser);root._marksPopoverCloser=e=>{if(!e.target.closest('.rc-mark-chart-wrap'))root.querySelector('.rc-mark-point-popover')?.remove()};root.addEventListener('click',root._marksPopoverCloser);
 }
-
 function toggleMarksDemo(){
 if(db.marksTests.some(q=>q.demo)){db.marksTests=db.marksTests.filter(q=>!q.demo);save();render();return}
 const now=new Date();
 for(let i=23;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i*16);const scores={biology:Math.round(190+Math.random()*165),physics:Math.round(65+Math.random()*105),chemistry:Math.round(70+Math.random()*100)};db.marksTests.push({id:uid(),name:'Demo Test '+String(24-i).padStart(2,'0'),date:d.toISOString().slice(0,10),scores,maxima:{biology:360,physics:180,chemistry:180},analysis:'Demo analysis: review mistakes and revise weak chapters.',subjectNotes:{biology:'Demo: revise diagrams and NCERT lines.',physics:'Demo: practise numericals and formula application.',chemistry:'Demo: revise reactions and concepts.'},createdAt:d.toISOString(),demo:true})}
 save();render()
 }
-
-function marksChart(tests,subjectId){
-const ordered=[...tests].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-const vals=ordered.map(q=>subjectId==='total'?markTotal(q):Number(q.scores?.[subjectId]||0));
-if(!vals.length)return '<div class="rc-chart-empty">Add tests to see your progress graph.</div>';
-const W=320,H=136,p=24,min=0,max=Math.max(10,...vals,...(subjectId==='total'?[720]:[]));
-const pts=vals.map((v,i)=>({x:p+(vals.length>1?i*(W-2*p)/(vals.length-1):0),y:H-p-v/max*(H-2*p)}));
-const path=pts.map((v,i)=>(i?'L':'M')+v.x+' '+v.y).join(' ');
-return '<svg class="rc-chart rc-mark-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Marks trend"><path d="'+path+'" fill="none" stroke="#a78bfa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+pts.map(v=>'<circle cx="'+v.x+'" cy="'+v.y+'" r="4" fill="#d7c5ff"/>').join('')+'<text x="22" y="12">'+max+'</text><text x="22" y="126">0</text></svg><div class="rc-chart-labels">'+ordered.map(q=>'<span>'+esc(q.name)+'</span>').join('')+'</div>';
+function marksChart(tests,mode){
+const ordered=tests;
+if(!ordered.length)return '<div class="rc-chart-empty">Add tests to see your progress graph.</div>';
+const subjects=mode==='subjects',W=Math.max(340,ordered.length*54+62),H=252,left=42,right=16,top=18,bottom=220,plotW=W-left-right;
+const xAt=i=>left+(ordered.length>1?i*plotW/(ordered.length-1):plotW/2);
+const yTotal=v=>v<=200?bottom-(Math.max(0,v)/200)*48:154-((Math.min(720,v)-200)/520)*112;
+const ySubject=v=>bottom-(Math.max(0,Math.min(100,v))/100)*(bottom-top);
+const yAt=v=>subjects?ySubject(v):yTotal(v);
+const ticks=subjects?[0,20,40,60,80,100]:[0,50,100,150,200,250,300,350,400,450,500,550,600,650,700,720];
+const grid=ticks.map(v=>{const y=yAt(v);return '<line class="rc-mark-gridline" x1="'+left+'" y1="'+y+'" x2="'+(W-right)+'" y2="'+y+'"/><text class="rc-mark-axis-label" x="'+(left-9)+'" y="'+(y+3)+'" text-anchor="end">'+(subjects?v+'%':v)+'</text>'}).join('');
+const axisBreak=subjects?'':'<path class="rc-mark-axis-break" d="M'+(left-4)+' 163 l8 -5 M'+(left-4)+' 168 l8 -5"/>';
+const lineFor=(id,color)=>{const vals=ordered.map(q=>subjects?(Number(q.scores?.[id]||0)/Math.max(1,Number(q.maxima?.[id]??markSubjects.find(a=>a.id===id).max))*100):markTotal(q));const pts=vals.map((v,i)=>({x:xAt(i),y:yAt(v)}));const path=pts.map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join(' ');const area=path+' L'+pts[pts.length-1].x+' '+bottom+' L'+pts[0].x+' '+bottom+' Z';return '<path class="rc-mark-area '+id+'" d="'+area+'"/><path class="rc-mark-line '+id+'" d="'+path+'"/>'+pts.map((p,i)=>'<circle class="rc-mark-point '+id+'" data-chart-point="'+i+'" tabindex="0" role="button" aria-label="'+esc(ordered[i].name)+', '+(subjects?Math.round(vals[i])+' percent':markTotal(ordered[i])+' marks')+'" cx="'+p.x+'" cy="'+p.y+'" r="5.5"/>').join('')};
+const series=subjects?markSubjects.map(a=>lineFor(a.id,a.id)).join(''):lineFor('total','total');
+const xLabels=ordered.map((q,i)=>'<text class="rc-mark-x-label" x="'+xAt(i)+'" y="241" text-anchor="middle">'+(i+1)+'</text>').join('');
+const legend=subjects?'<div class="rc-mark-legend">'+markSubjects.map(a=>'<span><i class="rc-mark-dot '+a.id+'"></i>'+a.name+'</span>').join('')+'</div>':'<div class="rc-mark-legend"><span><i class="rc-mark-dot total"></i>Total marks</span></div>';
+return '<svg class="rc-chart rc-mark-chart" style="width:'+W+'px;max-width:none" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+(subjects?'Subject-wise marks trend':'Overall marks trend')+'">'+grid+axisBreak+series+xLabels+'</svg>'+legend;
 }
 function editMarkTest(q){
 const editing=!!q,body='<form class="rc-form"><label>Test name<input name="name" required placeholder="e.g. Full Syllabus Test 01" value="'+esc(q?.name||'')+'"></label><label>Date<input name="date" type="date" value="'+esc(q?.date||new Date().toISOString().slice(0,10))+'"></label><div class="rc-mark-form-heading">Subject scores and maximum marks</div>'+

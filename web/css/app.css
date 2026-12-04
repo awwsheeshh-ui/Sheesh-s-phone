@@ -1402,3 +1402,68 @@ body[data-theme="light"] #recordsView .rc-mark-subject{border-color:#e8e3ef}
   -webkit-user-select:none;
   user-select:none;
 }
+
+
+/* Marks Tracker V2 — lilac, balanced layout and interactive broken-scale charts */
+#recordsView .rc-mark-statrow{margin:16px 0 18px;gap:10px}
+#recordsView .rc-mark-statrow .rc-stat{border-radius:19px;background:linear-gradient(145deg,#f6efff,#e9dcff);border:1px solid #d8c3fa;color:#302044;box-shadow:0 7px 20px #8e68c51a}
+#recordsView .rc-mark-statrow .rc-stat b{color:#392454;font-size:25px}
+#recordsView .rc-mark-statrow .rc-stat small{color:#76658b}
+#recordsView .rc-mark-graph-card{padding:16px 13px 12px;background:linear-gradient(155deg,#fbf7ff 0%,#f0e5ff 100%);border:1px solid #ddc9f7;border-radius:23px;color:#302044;box-shadow:0 10px 26px #7e59b51c;overflow:visible}
+#recordsView .rc-mark-tabs{display:flex;gap:5px;padding:4px;border-radius:15px;background:#e8dcf8;margin-bottom:17px}
+#recordsView .rc-mark-tab{flex:1;padding:10px 8px;border-radius:12px;color:#69527f;font-size:12px;font-weight:750}
+#recordsView .rc-mark-tab.is-active{background:linear-gradient(135deg,#a879ee,#8350d1);color:#fff;box-shadow:0 4px 12px #8553ce40}
+#recordsView .rc-mark-chart-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 9px}
+#recordsView .rc-mark-chart-heading>div{display:grid;gap:3px}
+#recordsView .rc-mark-chart-heading strong{font-size:15px;color:#38234f}
+#recordsView .rc-mark-chart-heading small,#recordsView .rc-mark-chart-hint{font-size:10px;color:#806f94}
+#recordsView .rc-mark-chart-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain}
+#recordsView .rc-mark-chart-wrap{position:relative;min-width:100%;width:max-content;padding-bottom:3px}
+#recordsView .rc-mark-chart{display:block;height:252px}
+#recordsView .rc-mark-gridline{stroke:#d9c9eb;stroke-width:1;stroke-dasharray:3 4}
+#recordsView .rc-mark-axis-label,#recordsView .rc-mark-x-label{fill:#79688c;font-size:9px;font-weight:600}
+#recordsView .rc-mark-x-label{font-size:10px;fill:#59446f}
+#recordsView .rc-mark-axis-break{fill:none;stroke:#9276b3;stroke-width:1.7;stroke-linecap:round}
+#recordsView .rc-mark-area{fill-opacity:.15}
+#recordsView .rc-mark-area.total{fill:#9460e5}
+#recordsView .rc-mark-line{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#recordsView .rc-mark-line.total{stroke:#8950df}
+#recordsView .rc-mark-point{stroke:#fff;stroke-width:2;cursor:pointer;outline:none}
+#recordsView .rc-mark-point.total{fill:#8950df}
+#recordsView .rc-mark-point:focus{stroke:#44226c;stroke-width:3}
+#recordsView .rc-mark-area.biology{fill:#19a77a}
+#recordsView .rc-mark-area.physics{fill:#2796e8}
+#recordsView .rc-mark-area.chemistry{fill:#ed922e}
+#recordsView .rc-mark-line.biology{stroke:#159a70}
+#recordsView .rc-mark-line.physics{stroke:#258cdb}
+#recordsView .rc-mark-line.chemistry{stroke:#e58a25}
+#recordsView .rc-mark-point.biology{fill:#159a70}
+#recordsView .rc-mark-point.physics{fill:#258cdb}
+#recordsView .rc-mark-point.chemistry{fill:#e58a25}
+#recordsView .rc-mark-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:15px;padding:7px 0 2px;color:#6c587f;font-size:10px}
+#recordsView .rc-mark-legend span{display:flex;align-items:center;gap:5px}
+#recordsView .rc-mark-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#8950df}
+#recordsView .rc-mark-dot.biology{background:#159a70}
+#recordsView .rc-mark-dot.physics{background:#258cdb}
+#recordsView .rc-mark-dot.chemistry{background:#e58a25}
+#recordsView .rc-mark-point-popover{position:absolute;z-index:20;width:216px;padding:12px;border:1px solid #d8c1f5;border-radius:15px;background:#fffaff;color:#38234f;box-shadow:0 12px 32px #4b2d6b35;pointer-events:auto}
+#recordsView .rc-mark-popover-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#recordsView .rc-mark-popover-top strong{font-size:12px;overflow-wrap:anywhere}
+#recordsView .rc-mark-popover-top button{font-size:20px;color:#806b98;padding:0 4px}
+#recordsView .rc-mark-popover-total{display:block;font-size:23px;margin-top:5px;color:#392454}
+#recordsView .rc-mark-popover-total small{font-size:12px;color:#806f94;font-weight:500}
+#recordsView .rc-mark-popover-date{display:block;font-size:10px;color:#806f94;margin-top:1px}
+#recordsView .rc-mark-popover-subjects{display:grid;gap:5px;margin:10px 0;font-size:10px}
+#recordsView .rc-mark-popover-subjects span{display:flex;align-items:center;gap:5px}
+#recordsView .rc-mark-popover-subjects b{margin-left:auto;font-variant-numeric:tabular-nums}
+#recordsView .rc-mark-popover-open{width:100%;padding:8px;border-radius:9px;background:#eee2ff;color:#6940a1;font-size:11px;font-weight:750}
+#recordsView .rc-mark-history-heading{margin-top:24px}
+#recordsView .rc-mark-history{padding:6px 15px;background:linear-gradient(145deg,#211b2b,#292134);border:1px solid #ffffff16;border-radius:20px}
+body[data-theme="light"] #recordsView .rc-mark-history{background:#fff;border-color:#e7def1}
+body[data-theme="light"] #recordsView .rc-mark-history .rc-mark-row{border-color:#eee7f5}
+@media(max-width:380px){#recordsView .rc-mark-chart-hint{max-width:90px;text-align:right}#recordsView .rc-mark-graph-card{padding:13px 10px}}
+
+#recordsView .rc-mark-history{padding:6px 15px;background:linear-gradient(145deg,#f8f1ff,#eee2ff);border:1px solid #ddc9f7;border-radius:20px;color:#38234f}
+#recordsView .rc-mark-history .rc-mark-row{border-color:#e2d5ef;color:#38234f}
+#recordsView .rc-mark-history .rc-mark-row-main strong,#recordsView .rc-mark-history .rc-mark-score b{color:#38234f}
+#recordsView .rc-mark-history .rc-mark-row-main small,#recordsView .rc-mark-history .rc-mark-score small{color:#806f94}
