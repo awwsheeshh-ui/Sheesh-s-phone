@@ -255,6 +255,7 @@
   function closeApp() {
     closeSecretNotes();
     if (journalEditor && !journalEditor.classList.contains('hidden')) { try { saveJournalEntry(); } catch (_) {} }
+    if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
     [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, goalsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
@@ -760,7 +761,7 @@
       return p;
     } catch { return []; }
   })();
-  let todoTab = 'today', activeListFilter = 'all', currentTaskId = null;
+  let todoTab = 'today', activeListFilter = 'all', currentTaskId = null, currentTaskDraft = null;
   let expandedTodos = new Set();
   function canEdit48h(t) { return true; }
   const todoSyncKey='shytphone-todos-sync-v1';
@@ -947,10 +948,11 @@
       });
     });
   }
-  function openTaskEditor(id) {
-    let t = todos.find(x => x.id === id);
-    if (!t) { t = createTask({ due: todayStr() }); id = t.id; }
-    currentTaskId = id;
+  function openTaskEditor(id, defaults = {}) {
+    const t = id ? todos.find(x => x.id === id) : { id: uid(), title: '', notes: '', completed: false, starred: false, priority: 'none', due: '', listId: 'personal', subtasks: [], ...defaults };
+    if (!t) return;
+    currentTaskId = t.id;
+    currentTaskDraft = id ? null : t;
     document.getElementById('taskTitle').value = t.title || '';
     document.getElementById('taskNotes').value = t.notes || '';
     document.getElementById('taskDue').value = t.due || '';
@@ -964,20 +966,22 @@
     const tagsEl=document.getElementById('taskTags');if(tagsEl)tagsEl.value=(t.tags||[]).join(', ');
     const subtaskList = document.getElementById('subtaskList');
     subtaskList.innerHTML = (t.subtasks || []).map(s => `<div class="subtask-row ${s.done ? 'done' : ''}"><input type="checkbox" ${s.done ? 'checked' : ''}><input type="text" value="${escapeHtml(s.text)}" placeholder="Subtask"></div>`).join('');
+    document.getElementById('taskDelete').hidden = !!currentTaskDraft;
     taskEditor.classList.remove('hidden');
+    if (currentTaskDraft) document.getElementById('taskTitle').focus();
   }
-  function closeTaskEditor() { taskEditor.classList.add('hidden'); currentTaskId = null; renderTodos(); }
-  function saveCurrentTask() {
-    if (!currentTaskId) return;
+  function closeTaskEditor() { taskEditor.classList.add('hidden'); currentTaskId = null; currentTaskDraft = null; renderTodos(); if (!todoCloudLoaded) loadTodosCloud(); }
+  function saveCurrentTask(requireTitle = false) {
+    if (!currentTaskId) return true;
     const title = document.getElementById('taskTitle').value.trim();
     const notesVal = document.getElementById('taskNotes').value.trim();
-    if (!title && !notesVal) { deleteTask(currentTaskId); return; }
+    if (!title) { if (requireTitle) { document.getElementById('taskTitle').focus(); alert('Please enter a task title.'); return false; } return true; }
     const subtasks = [...document.getElementById('subtaskList').querySelectorAll('.subtask-row')].map(row => ({
       text: row.querySelector('input[type=text]').value.trim(),
       done: row.querySelector('input[type=checkbox]').checked
     })).filter(s => s.text);
-    updateTask(currentTaskId, {
-      title: title || 'Untitled', notes: notesVal, due: document.getElementById('taskDue').value || '',
+    const changes = {
+      title, notes: notesVal, due: document.getElementById('taskDue').value || '',
       priority: document.getElementById('taskPriority').value, listId: document.getElementById('taskList').value,
       completed: document.getElementById('taskCheck').classList.contains('checked'),
       starred: document.getElementById('taskStar').classList.contains('active-pin'), subtasks,
@@ -985,7 +989,10 @@
       repeat: document.getElementById('taskRepeat')?.value||'none',
       duration: Number(document.getElementById('taskDuration')?.value)||0,
       tags: (document.getElementById('taskTags')?.value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,8)
-    });
+    };
+    if (currentTaskDraft) { createTask({ ...currentTaskDraft, ...changes }); currentTaskDraft = null; document.getElementById('taskDelete').hidden = false; }
+    else updateTask(currentTaskId, changes);
+    return true;
   }
   function openListSheet(){
     const target=document.getElementById('listSheetItems');if(!target||!listSheet)return;
@@ -1000,8 +1007,9 @@
   }
   document.getElementById('todoFilterBtn')?.addEventListener('click',openListSheet);
   document.getElementById('listSheetBackdrop')?.addEventListener('click',()=>listSheet?.classList.add('hidden'));
-  document.getElementById('todoFab')?.addEventListener('click', () => { const t = createTask({ due: todoTab === 'upcoming' ? '' : todayStr() }); openTaskEditor(t.id); });
+  document.getElementById('todoFab')?.addEventListener('click', () => openTaskEditor(null, { due: todoTab === 'upcoming' ? '' : todayStr() }));
   document.getElementById('taskBack')?.addEventListener('click', () => { saveCurrentTask(); closeTaskEditor(); });
+  document.getElementById('taskSave')?.addEventListener('click', () => { if (saveCurrentTask(true)) closeTaskEditor(); });
   document.getElementById('taskCheck')?.addEventListener('click', () => document.getElementById('taskCheck').classList.toggle('checked'));
   document.getElementById('taskStar')?.addEventListener('click', () => document.getElementById('taskStar').classList.toggle('active-pin'));
   document.getElementById('taskDelete')?.addEventListener('click', () => {
@@ -1324,7 +1332,7 @@
     });
   }
   document.getElementById('htwAdd')?.addEventListener('click', e => {
-    e.stopPropagation(); openApp('todo'); const t = createTask({ due: todayStr() }); openTaskEditor(t.id);
+    e.stopPropagation(); openApp('todo'); openTaskEditor(null, { due: todayStr() });
   });
   document.getElementById('htwRefresh')?.addEventListener('click', e => { e.stopPropagation(); renderHomeWidget(); });
 

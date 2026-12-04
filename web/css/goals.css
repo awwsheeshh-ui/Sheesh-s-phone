@@ -222,3 +222,67 @@
 #goalsView .lg-floating-switch button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:40px;padding:8px 6px;font-size:12px;line-height:1.1}
 #goalsView .lg-floating-switch svg{width:14px;height:14px;flex:0 0 14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:380px){#goalsView .lg-floating-nav{width:min(72%,260px)}#goalsView .lg-floating-switch button{font-size:12px;padding:8px 5px}}
+
+/* Simplified Goals home and immersive detail cover. */
+#goalsView .lg-toolbar{justify-content:flex-end;margin-bottom:14px}
+#goalsView .lg-toolbar select{min-height:40px;max-width:none;padding:0 12px;font-size:12px}
+#goalsView .lg-section-title{justify-content:flex-end;margin-bottom:12px}
+#goalsView .lg-custom-area{display:flex;flex-direction:column;gap:8px;color:#cfc9dc;font-size:12px}
+#goalsView .lg-custom-area[hidden]{display:none}
+#goalsView .lg-custom-area input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #393447;border-radius:10px;background:#211e29;color:#fff;font:inherit}
+#goalsView .lg-detail-scroll{margin: -8px -14px 0;width:calc(100% + 28px);padding-bottom:150px;scroll-padding-bottom:150px}
+#goalsView .lg-detail-scroll>.lg-shell{padding:0 14px 32px}
+#goalsView .lg-detail-hero.lg-clean-hero{margin:0 -14px 16px;padding:0 0 18px}
+#goalsView .lg-cover-wrap{position:relative;width:100%;height:clamp(230px,36vh,330px);overflow:hidden;background:#211e2b}
+#goalsView .lg-cover-wrap .lg-detail-cover.lg-full-cover{width:100%;height:100%;margin:0;aspect-ratio:auto;object-fit:cover}
+#goalsView .lg-cover-fallback{height:100%;display:grid;place-items:center;background:linear-gradient(145deg,color-mix(in srgb,var(--lg-accent) 38%,#24202d),#17151c);color:#fff;font-size:72px}
+#goalsView .lg-cover-control{position:absolute;top:calc(env(safe-area-inset-top) + 14px);display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#111015e8;color:#fff;font-size:26px;line-height:1;box-shadow:0 3px 12px #0004}
+#goalsView .lg-cover-back{left:16px}#goalsView .lg-cover-menu{right:16px}
+#goalsView .lg-hero-info{padding:18px 17px 0}
+#goalsView .lg-hero-area{color:#aaa3b5;font-size:13px;line-height:1.4}
+#goalsView .lg-hero-info h2{margin:8px 0 12px;font-size:25px;overflow-wrap:anywhere}
+#goalsView .lg-hero-meta{display:flex;flex-wrap:wrap;gap:8px}
+#goalsView .lg-hero-meta span{padding:7px 10px;border:1px dashed #ffffff35;border-radius:11px;color:#b7b0c2;font-size:12px}
+#goalsView .lg-hero-info .lg-more{margin-top:12px}
+
+/* Original supplied Goals artwork fills the launcher tile. */
+.app-icon .goals-art img{width:100%;height:100%;display:block;object-fit:cover}
+
+/* Compact goal cards: title, progress, impact and deadline. */
+#goalsView .lg-card{padding:12px;margin-bottom:9px;border-radius:18px}
+#goalsView .lg-card-main{min-width:0;gap:12px}
+#goalsView .lg-card .lg-icon{width:52px;height:52px;flex:0 0 52px;border-radius:13px}
+#goalsView .lg-card-copy{gap:7px;min-width:0}
+#goalsView .lg-card-copy strong{font-size:15px;line-height:1.2}
+#goalsView .lg-card-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;color:#a8a1b4;font-size:11px;line-height:1.3}
+#goalsView .lg-card-progress{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#goalsView .lg-card .lg-card-progress .lg-track{display:block;width:30px;height:6px!important;flex:0 0 30px;margin:0;box-shadow:none}
+#goalsView .lg-card-impact{color:#c3b7f1;white-space:nowrap}
+#goalsView .lg-card-deadline{white-space:nowrap}
+#goalsView .lg-card-main:focus-visible{outline:2px solid #c8bcff;outline-offset:4px;border-radius:10px}
+
+/* Center the composer in the usable area above system navigation. */
+#goalsView .lg-task-backdrop{inset:0 0 calc(62px + env(safe-area-inset-bottom)) 0;align-items:center;justify-content:center;padding:16px}
+#goalsView .lg-task-composer{max-width:440px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 12px 40px #0008}
+#goalsView .lg-picker-backdrop{align-items:center;justify-content:center;padding:12px}
+#goalsView .lg-picker-card{max-width:420px;max-height:100%;overflow-y:auto}
+
+/* Task tree with action buttons kept separate from the expand control. */
+#goalsView .lg-task-row{gap:8px}
+#goalsView .lg-task-check{width:27px;height:27px;flex:0 0 27px;border-radius:8px;font-size:15px;padding:0}
+#goalsView .lg-task-item-clean{width:auto;min-width:0;flex:1;padding:12px 3px}
+#goalsView .lg-task-item-copy strong{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+#goalsView .lg-task-item-copy small{font-size:11px}
+#goalsView .lg-row-action{display:grid;place-items:center;flex:0 0 32px;width:32px;height:36px;padding:7px;color:#a9a1b5;background:transparent;border:0;border-radius:8px}
+#goalsView .lg-row-action svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#goalsView .lg-row-action:focus-visible,#goalsView .lg-task-item-clean:focus-visible{outline:2px solid #d2c9ff;outline-offset:1px}
+#goalsView .lg-task-sublist{position:relative;margin-left:13px;padding:2px 0 12px 25px;border-left:1px solid #736994}
+#goalsView .lg-subtask-node{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:2px;min-width:0}
+#goalsView .lg-subtask-node::before{content:'';position:absolute;left:-25px;top:20px;width:18px;border-top:1px solid #736994}
+#goalsView .lg-subtask-node::after{content:'';position:absolute;left:-10px;top:17px;width:5px;height:5px;border-top:1px solid #a99bcf;border-right:1px solid #a99bcf;transform:rotate(45deg)}
+#goalsView .lg-subtask-inline{flex:1;min-width:0;gap:9px;padding:7px 0;font-size:14px;line-height:1.3}
+#goalsView .lg-subtask-inline span{min-width:0;overflow-wrap:anywhere}
+#goalsView .lg-subtask-edit{display:flex;flex:0 0 100%;gap:6px;padding:4px 0 8px}
+#goalsView .lg-subtask-edit[hidden]{display:none}
+#goalsView .lg-subtask-edit input{flex:1;min-width:0;padding:8px;border:1px solid #62577d;border-radius:8px;background:#211e29;color:#fff;font:inherit;font-size:13px}
+#goalsView .lg-subtask-edit button{padding:8px;border-radius:8px;background:#373047;color:#eee;font-size:11px}

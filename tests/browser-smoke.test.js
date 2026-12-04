@@ -175,3 +175,75 @@ test('adding an unfinished subtask reopens a completed Goals task',()=>{
   const saved=JSON.parse(window.localStorage.getItem(prefix+'shytphone-goal-tasks-v1'))[0];assert.equal(saved.done,false);assert.equal(saved.subtasks.length,2);
   assert.equal(d.querySelector('[data-sublist="t"]').hidden,false);assert.equal(errors.length,0);dom.window.close();
 });
+
+test('Goals home is simplified and custom areas are saved on the clean detail page',()=>{
+  const {dom,window,errors}=makeApp();const d=window.document;
+  d.querySelector('[data-open="goals"]').click();
+  assert.equal(d.querySelector('#lgSearch'),null);assert.equal(d.querySelector('[data-goals-filter]'),null);
+  assert.equal(d.querySelectorAll('#goalsView h2').length,1);
+  d.querySelector('[data-goal-create]').click();
+  assert.deepEqual(Array.from(d.querySelectorAll('[data-area]'),x=>x.dataset.area),['Work & Career','Health','Personal development','Academic','Custom']);
+  d.querySelector('[data-area="Custom"]').click();const form=d.querySelector('#lgCreateForm');
+  assert.equal(form.elements.customArea.required,true);assert.equal(d.querySelector('.lg-custom-area').hidden,false);
+  form.elements.title.value='Learn piano';form.elements.customArea.value='Music';
+  form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  const saved=JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-goals-v1'));
+  assert.equal(saved[0].area,'Music');assert.equal(d.querySelector('.lg-hero-area').textContent,'Music');
+  assert.equal(d.querySelectorAll('#goalsView h2').length,1);assert.equal(d.querySelector('#goalsView h2').textContent,'Learn piano');
+  assert.ok(d.querySelector('.lg-cover-wrap [data-goals-back]'));assert.ok(d.querySelector('.lg-cover-wrap [data-goal-menu]'));
+  d.querySelector('[data-complete]').click();assert.equal(JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-goals-v1'))[0].done,true);
+  d.querySelector('[data-goals-back]').click();assert.ok(d.querySelector('#lgFilter'));assert.equal(errors.length,0);dom.window.close();
+});
+
+test('Goals cards show compact progress, impact and deadline without a completion shortcut',()=>{
+  const prefix='shytphone:user:123:';const tomorrow=new Date();tomorrow.setDate(tomorrow.getDate()+1);
+  const deadline=[tomorrow.getFullYear(),String(tomorrow.getMonth()+1).padStart(2,'0'),String(tomorrow.getDate()).padStart(2,'0')].join('-');
+  const goals=[{id:'g',title:'Write daily',area:'Health',impact:'High',targetDate:deadline,progress:45,done:false,milestones:[],progressHistory:[]}];
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-goals-v1']:JSON.stringify(goals),[prefix+'shytphone-goal-tasks-v1']:'[]',[prefix+'shytphone-goals-sync-v1']:JSON.stringify({revision:1,dirty:false})},call(name,input,cb){if(name==='goals'&&input.action==='load')cb(null,{goals,tasks:[],revision:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true,revision:2})}});
+  const d=window.document;d.querySelector('[data-open="goals"]').click();const card=d.querySelector('.lg-card');
+  assert.equal(card.querySelector('strong').textContent,'Write daily');assert.equal(card.querySelector('[role=progressbar]').getAttribute('aria-valuenow'),'45');
+  assert.match(card.querySelector('.lg-card-impact').textContent,/High/);assert.equal(card.querySelector('.lg-card-deadline').textContent,'1 day left');
+  assert.equal(card.querySelector('[data-goal-toggle]'),null);assert.ok(d.querySelector('.goals-art img').getAttribute('src').endsWith('/assets/goals-logo.png'));
+  card.querySelector('[data-goal-open]').click();assert.equal(d.querySelector('.lg-hero-info h2').textContent,'Write daily');assert.ok(d.querySelector('[data-complete]'));
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('To-Do drafts open without creating an untitled task and can be saved and edited',()=>{
+  const {dom,window,errors}=makeApp();const d=window.document,key='shytphone:user:123:shytphone-todos-v1';
+  d.querySelector('[data-open="todo"]').click();d.querySelector('#todoFab').click();
+  assert.equal(d.querySelector('#taskEditor').classList.contains('hidden'),false);
+  assert.equal(d.activeElement.id,'taskTitle');assert.deepEqual(JSON.parse(window.localStorage.getItem(key)||'[]'),[]);
+  d.querySelector('#taskSave').click();assert.equal(d.querySelector('#taskEditor').classList.contains('hidden'),false);
+  d.querySelector('#taskBack').click();assert.deepEqual(JSON.parse(window.localStorage.getItem(key)||'[]'),[]);
+  d.querySelector('#todoFab').click();d.querySelector('#taskTitle').value='Buy milk';d.querySelector('#taskNotes').value='Two cartons';d.querySelector('#taskSave').click();
+  let saved=JSON.parse(window.localStorage.getItem(key));assert.equal(saved.length,1);assert.equal(saved[0].title,'Buy milk');assert.equal(saved[0].notes,'Two cartons');
+  d.querySelector('.todo-item-body').click();assert.equal(d.querySelector('#taskEditor').classList.contains('hidden'),false);
+  d.querySelector('#taskTitle').value='Buy bread';d.querySelector('#taskSave').click();saved=JSON.parse(window.localStorage.getItem(key));assert.equal(saved.length,1);assert.equal(saved[0].title,'Buy bread');
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('To-Do widget opens a draft and existing untitled tasks can be renamed',()=>{
+  const prefix='shytphone:user:123:',key=prefix+'shytphone-todos-v1';const old=[{id:'old',title:'',notes:'',completed:false,subtasks:[],listId:'personal'}];
+  const {dom,window,errors}=makeApp({initial:{[key]:JSON.stringify(old)}});const d=window.document;
+  d.querySelector('[data-open="todo"]').click();d.querySelector('.todo-item-body').click();
+  d.querySelector('#taskTitle').value='Recovered task';d.querySelector('#taskSave').click();assert.equal(JSON.parse(window.localStorage.getItem(key))[0].title,'Recovered task');
+  d.querySelector('#navHome').click();d.querySelector('#htwAdd').click();assert.equal(d.querySelector('#taskEditor').classList.contains('hidden'),false);assert.equal(JSON.parse(window.localStorage.getItem(key)).length,1);
+  d.querySelector('#taskTitle').value='Widget task';d.querySelector('#taskSave').click();assert.equal(JSON.parse(window.localStorage.getItem(key)).length,2);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('Goals task and subtask edit and delete controls preserve task completion',()=>{
+  const prefix='shytphone:user:123:', key=prefix+'shytphone-goal-tasks-v1';
+  const goals=[{id:'g',title:'Goal',milestones:[],progressHistory:[]}];
+  const tasks=[{id:'t',goalId:'g',title:'Task',done:false,subtasks:[{id:'s1',title:'First',done:true},{id:'s2',title:'Second',done:false}]}];
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-goals-v1']:JSON.stringify(goals),[key]:JSON.stringify(tasks),[prefix+'shytphone-goals-sync-v1']:JSON.stringify({revision:1,dirty:false})},call(name,input,cb){if(name==='goals'&&input.action==='load')cb(null,{goals,tasks,revision:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true,revision:2})}});
+  const d=window.document;d.querySelector('[data-open="goals"]').click();d.querySelector('[data-goal-open="g"]').click();d.querySelector('[data-tab="tasks"]').click();
+  assert.equal(d.querySelector('.lg-task-chevron'),null);d.querySelector('[data-task-toggle-expand="t"]').click();
+  const node=d.querySelector('[data-subtask-id="s1"]');node.querySelector('[data-inline-edit]').click();const form=node.querySelector('.lg-subtask-edit');form.elements.title.value='Updated';form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  assert.equal(JSON.parse(window.localStorage.getItem(key))[0].subtasks[0].title,'Updated');
+  window.confirm=()=>false;d.querySelector('[data-subtask-id="s2"] [data-inline-remove]').click();assert.equal(JSON.parse(window.localStorage.getItem(key))[0].subtasks.length,2);
+  window.confirm=()=>true;d.querySelector('[data-subtask-id="s2"] [data-inline-remove]').click();let saved=JSON.parse(window.localStorage.getItem(key));assert.equal(saved[0].subtasks.length,1);assert.equal(saved[0].done,true);
+  d.querySelector('[data-task-edit="t"]').click();const title=d.querySelector('#lgTaskTitle');title.value='Edited task';title.dispatchEvent(new window.Event('change',{bubbles:true}));d.querySelector('[data-goals-back]').click();
+  assert.equal(JSON.parse(window.localStorage.getItem(key))[0].title,'Edited task');d.querySelector('[data-task-remove="t"]').click();assert.equal(JSON.parse(window.localStorage.getItem(key)).length,0);
+  assert.equal(errors.length,0);dom.window.close();
+});

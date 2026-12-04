@@ -1030,3 +1030,8 @@ body.keyboard-open .system-nav{opacity:0;visibility:hidden;pointer-events:none;t
 .app-view .goals-top .back-btn { display: inline-flex !important; }
 .sync-conflict{display:block;width:calc(100% - 32px);margin:10px 16px;padding:10px 12px;border-radius:12px;background:#584a28;color:#fff0c2;text-align:left}
 .sync-conflict.hidden{display:none!important}
+
+/* The task editor must sit above the To-Do app, but below system navigation. */
+.task-editor{z-index:35}
+#taskDelete[hidden]{display:none}
+.task-save{padding:0 14px;min-height:36px;border-radius:12px;background:#c7b8f3;color:#221e34;font-size:13px;font-weight:700}
