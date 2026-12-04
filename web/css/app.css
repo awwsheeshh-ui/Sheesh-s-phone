@@ -1467,3 +1467,64 @@ body[data-theme="light"] #recordsView .rc-mark-history .rc-mark-row{border-color
 #recordsView .rc-mark-history .rc-mark-row{border-color:#e2d5ef;color:#38234f}
 #recordsView .rc-mark-history .rc-mark-row-main strong,#recordsView .rc-mark-history .rc-mark-score b{color:#38234f}
 #recordsView .rc-mark-history .rc-mark-row-main small,#recordsView .rc-mark-history .rc-mark-score small{color:#806f94}
+
+
+/* Records home create FAB */
+#recordsView .rc-create-fab{position:fixed;z-index:30;right:22px;bottom:calc(78px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:22px;background:linear-gradient(145deg,#b889f4,#8549d4);color:#fff;font-size:42px;font-weight:400;line-height:1;display:grid;place-items:center;box-shadow:0 9px 24px #7b48c65c;border:1px solid #ffffff65}
+#recordsView .rc-create-fab:active{transform:scale(.95)}
+/* Marks chart fixed Y-axis and horizontally scrollable plot */
+#recordsView .rc-mark-chart-layout{display:flex;align-items:stretch;min-width:0;position:relative}
+#recordsView .rc-mark-yaxis{flex:0 0 39px;width:39px;position:relative;z-index:2;background:inherit}
+#recordsView .rc-mark-yaxis-inner{height:260px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;padding:13px 5px 35px 0;box-sizing:border-box;color:#79688c;font-size:10px;font-weight:650;position:relative}
+#recordsView .rc-mark-chart-scroll{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain}
+#recordsView .rc-mark-chart-wrap{position:relative;width:max-content;min-width:100%}
+#recordsView .rc-mark-chart{height:260px;display:block}
+#recordsView .rc-mark-chart-tools{display:flex;align-items:center;justify-content:flex-end;gap:7px;margin:0 0 8px;color:#806f94;font-size:10px}
+#recordsView .rc-mark-chart-tools button{width:29px;height:27px;border-radius:9px;background:#e8dcf8;color:#63428a;font-size:18px;font-weight:700}
+#recordsView .rc-mark-subject-filter{display:flex;flex-wrap:wrap;gap:12px;margin:12px 2px 2px}
+#recordsView .rc-mark-subject-filter label{display:flex;align-items:center;gap:5px;color:#665276;font-size:11px}
+#recordsView .rc-mark-subject-filter input{accent-color:#8950df;width:15px;height:15px}
+#recordsView .rc-mark-mode-label{margin-top:6px}
+#recordsView .rc-mark-subject-choices{display:flex;gap:9px;flex-wrap:wrap;padding:10px 0}
+#recordsView .rc-mark-subject-choices label{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:10px;background:#f0e6ff;color:#5d4774;font-size:12px}
+#recordsView .rc-mark-subject-choices input{accent-color:#8950df}
+#recordsView .rc-mark-score-fields [hidden]{display:none!important}
+#recordsView .rc-syllabus-hero,#recordsView .rc-syllabus-subject-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px;border-radius:22px;background:linear-gradient(135deg,#f4eaff,#e7d6ff);color:#38234f;border:1px solid #dcc6f7;box-shadow:0 8px 22px #8b5fc51a;margin:14px 0}
+#recordsView .rc-syllabus-hero>div:first-child,#recordsView .rc-syllabus-subject-hero{display:flex;flex-direction:column;align-items:flex-start}
+#recordsView .rc-syllabus-hero small,#recordsView .rc-syllabus-subject-hero>small{font-size:9px;letter-spacing:1px;color:#806b98;font-weight:800}
+#recordsView .rc-syllabus-hero strong,#recordsView .rc-syllabus-subject-hero>strong{font-size:36px;line-height:1.2;color:#7040b5}
+#recordsView .rc-syllabus-hero span,#recordsView .rc-syllabus-subject-hero>span{font-size:11px;color:#806b98}
+#recordsView .rc-syllabus-ring{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#8950df var(--progress),#dfd1f0 0);position:relative}
+#recordsView .rc-syllabus-ring:before{content:"";position:absolute;inset:7px;border-radius:50%;background:#f3eaff}
+#recordsView .rc-syllabus-ring b{position:relative;font-size:13px;color:#7040b5}
+#recordsView .rc-syllabus-stats{margin-bottom:20px}
+#recordsView .rc-syllabus-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:22px 0 12px}
+#recordsView .rc-syllabus-section-head>div{display:grid;gap:3px}
+#recordsView .rc-syllabus-section-head strong{font-size:16px}
+#recordsView .rc-syllabus-section-head small{font-size:10px;color:var(--muted,#92899b)}
+#recordsView .rc-syllabus-subjects,#recordsView .rc-syllabus-chapters{display:grid;gap:10px}
+#recordsView .rc-syllabus-subject{width:100%;display:flex;align-items:center;gap:12px;padding:14px;border-radius:17px;background:var(--panel,#211b2b);border:1px solid var(--line,#ffffff14);text-align:left;color:var(--text,#fff)}
+#recordsView .rc-syllabus-subject-icon{width:43px;height:43px;flex:0 0 43px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--subject) 15%,transparent);color:var(--subject);font-size:20px}
+#recordsView .rc-syllabus-subject-info{flex:1;min-width:0;display:grid;gap:5px}
+#recordsView .rc-syllabus-subject-info strong{font-size:14px}
+#recordsView .rc-syllabus-subject-info small{font-size:10px;color:var(--muted,#92899b)}
+#recordsView .rc-syllabus-subject-info>i{height:5px;border-radius:9px;background:#ffffff18;overflow:hidden}
+#recordsView .rc-syllabus-subject-info>i b{height:100%;display:block;border-radius:inherit}
+#recordsView .rc-syllabus-chevron{font-size:22px;color:var(--muted,#92899b)}
+#recordsView .rc-syllabus-chapter{width:100%;display:flex;align-items:center;gap:12px;padding:13px 14px;border-bottom:1px solid var(--line,#ffffff14);background:transparent;color:var(--text,#fff);text-align:left}
+#recordsView .rc-syllabus-chapter-index{font-size:11px;font-weight:800;color:#a37bd7;background:#a37bd71c;padding:8px;border-radius:9px}
+#recordsView .rc-syllabus-chapter-copy{flex:1;min-width:0;display:grid;gap:4px}
+#recordsView .rc-syllabus-chapter-copy strong{font-size:13px}
+#recordsView .rc-syllabus-chapter-copy small{font-size:10px;color:var(--muted,#92899b)}
+#recordsView .rc-syllabus-chapter-status{font-size:17px;color:#a37bd7}
+#recordsView .rc-syllabus-chapter-status.done{color:#20a77b}
+#recordsView .rc-syllabus-chapter-hero{padding:18px;border-radius:20px;background:linear-gradient(145deg,#f4eaff,#e9dcff);color:#392454;border:1px solid #ddc9f7;display:grid;gap:10px;margin:14px 0}
+#recordsView .rc-syllabus-chapter-hero>strong{font-size:31px;color:#7040b5}
+#recordsView .rc-syllabus-chapter-hero>span{font-size:10px;color:#806b98}
+#recordsView .rc-syllabus-chapter-hero .rc-progress{background:#d9c9ed}
+#recordsView .rc-syllabus-all-list{padding:4px 14px}
+@media(max-width:380px){#recordsView .rc-create-fab{right:16px;bottom:calc(72px + env(safe-area-inset-bottom));width:56px;height:56px}}
+
+#recordsView .rc-mark-yaxis-inner{height:260px;position:relative;display:block;padding:0;box-sizing:border-box;color:#79688c;font-size:10px;font-weight:650}
+#recordsView .rc-mark-yaxis-inner>span{position:absolute;right:5px;transform:translateY(-50%);white-space:nowrap;line-height:1}
+#recordsView .rc-mark-axis-break-fixed{position:absolute;right:4px;top:159px;width:13px;height:10px;border-top:2px solid #9276b3;border-bottom:2px solid #9276b3;transform:skewY(-28deg)}
