@@ -1155,3 +1155,34 @@ body[data-theme="light"] #shytLyfView .lyf-tabs{background:#f6f7fa;border-color:
 #recordsView .rc-form{display:grid;gap:11px}#recordsView .rc-form label{display:grid;gap:6px;color:#c4bfd0;font-size:12px}#recordsView input,#recordsView select,#recordsView textarea{width:100%;background:#13121b;border:1px solid #454052;border-radius:11px;padding:11px;color:#f5f2fb;font:inherit;font-size:14px;min-width:0}#recordsView textarea{min-height:76px;resize:vertical}#recordsView .rc-field-builder{display:grid;grid-template-columns:1fr 110px;gap:8px}#recordsView .rc-overlay{position:fixed;inset:0;z-index:1000;background:#05050bd9;display:flex;align-items:flex-end;justify-content:center;padding:14px}#recordsView .rc-sheet{width:min(100%,390px);max-height:88%;overflow:auto;background:#211f2b;border:1px solid #403b4c;border-radius:22px;padding:18px}#recordsView .rc-sheet h2{font-size:19px;margin-bottom:14px}#recordsView .rc-sheet .rc-actions{display:flex;gap:8px;margin-top:14px}#recordsView .rc-sheet .rc-actions>*{flex:1}
 #recordsView .rc-empty{padding:28px 14px;text-align:center;color:#aaa6b7}#recordsView .rc-empty strong{display:block;color:#f3effa;margin-bottom:6px}#recordsView .rc-cover{width:100%;height:150px;object-fit:cover;border-radius:15px;margin:8px 0 14px}#recordsView .rc-back{font-size:22px;padding:6px 10px;border-radius:11px;background:#252331}
 body[data-theme="light"] #recordsView{background:#f5f3fa;color:#282333}body[data-theme="light"] #recordsView .rc-card,body[data-theme="light"] #recordsView .rc-panel{background:#fff;border-color:#e4dfed}body[data-theme="light"] #recordsView .rc-stat{background:#f0edf7}body[data-theme="light"] #recordsView input,body[data-theme="light"] #recordsView select,body[data-theme="light"] #recordsView textarea{background:#fff;color:#282333;border-color:#ddd6e8}body[data-theme="light"] #recordsView .rc-sheet{background:#fff;color:#282333}body[data-theme="light"] #recordsView .rc-back{background:#ebe7f3;color:#282333}
+
+/* Keep Shyt Lyf navigation docked at the actual bottom of its app view. */
+#shytLyfView .lyf-tabs{bottom:calc(62px + env(safe-area-inset-bottom));height:76px;padding:6px 10px 8px;gap:3px}
+#shytLyfView .lyf-tabs button{gap:3px;padding:4px 2px;font-size:10px}
+#shytLyfView .lyf-tabs button svg{width:23px;height:23px}
+#shytLyfView>.lyf-scroll{inset:0 0 calc(138px + env(safe-area-inset-bottom));padding:8px 0 16px!important}
+#shytLyfView #lyfPanel:has(>#goalsView){position:absolute;inset:0;height:100%;min-height:0}
+#shytLyfView #lyfPanel>#goalsView{height:100%;min-height:0;max-height:none}
+#lyfPanel>#goalsView .lg-floating-nav{bottom:calc(148px + env(safe-area-inset-bottom))!important}
+#lyfPanel>#goalsView .goals-scroll{padding-bottom:220px}
+
+/* Detail/editor pages take over the screen; both levels of tab switchers return on back. */
+#shytLyfView:has(#lyfPanel .lg-detail-scroll)>.lyf-scroll,
+#shytLyfView:has(#lyfPanel .lg-task-detail)>.lyf-scroll,
+#shytLyfView:has(#lyfPanel .lg-form)>.lyf-scroll,
+#shytLyfView:has(#lyfPanel .lyf-habit-back)>.lyf-scroll,
+#shytLyfView:has(#lyfPanel .task-editor:not(.hidden))>.lyf-scroll{inset:0 0 calc(62px + env(safe-area-inset-bottom));padding-bottom:8px!important}
+#shytLyfView:has(#lyfPanel .lg-detail-scroll) .lyf-tabs,
+#shytLyfView:has(#lyfPanel .lg-task-detail) .lyf-tabs,
+#shytLyfView:has(#lyfPanel .lg-form) .lyf-tabs,
+#shytLyfView:has(#lyfPanel .lyf-habit-back) .lyf-tabs,
+#shytLyfView:has(#lyfPanel .task-editor:not(.hidden)) .lyf-tabs{display:none!important}
+#shytLyfView:has(#lyfPanel .lg-detail-scroll) #lyfPanel>#goalsView,
+#shytLyfView:has(#lyfPanel .lg-task-detail) #lyfPanel>#goalsView,
+#shytLyfView:has(#lyfPanel .lg-form) #lyfPanel>#goalsView{height:100%;min-height:0;max-height:none}
+#shytLyfView:has(#lyfPanel .lg-detail-scroll) #lyfPanel>#goalsView .lg-floating-nav,
+#shytLyfView:has(#lyfPanel .lg-task-detail) #lyfPanel>#goalsView .lg-floating-nav,
+#shytLyfView:has(#lyfPanel .lg-form) #lyfPanel>#goalsView .lg-floating-nav{display:none!important}
+#shytLyfView:has(#lyfPanel .lg-detail-scroll) #lyfPanel>#goalsView .goals-scroll,
+#shytLyfView:has(#lyfPanel .lg-task-detail) #lyfPanel>#goalsView .goals-scroll,
+#shytLyfView:has(#lyfPanel .lg-form) #lyfPanel>#goalsView .goals-scroll{padding-bottom:24px}
