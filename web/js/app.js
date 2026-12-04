@@ -1225,6 +1225,20 @@
     if(window.ShytphoneGoals?.renderInto){window.ShytphoneGoals.renderInto(panel);return}
     panel.innerHTML='<section class="lyf-section"><p class="lyf-muted">Goals app is loading. Switch tabs and try again.</p></section>';
   }
+  const lyfHabitIcons=['✦','●','♥','⚡','☀','☕','📖','🏃','💧','🧘','🌱','🎯'];
+  const lyfHabitColors=['#8b7cf6','#f08a72','#43b7a0','#e3ae4b','#4f91e8','#cf72a6'];
+  function habitValue(h,date=lyfToday()){const e=(h.entries||[]).find(x=>x.date===date);return Number(e?.value??(e?.done?1:0))||0}
+  function habitDone(h,date=lyfToday()){return (h.trackType==='boolean'?!!(h.entries||[]).find(x=>x.date===date&&x.done):habitValue(h,date)>=Number(h.target||1))}
+  function habitScheduled(h,date=lyfToday()){
+    const schedule=h.schedule||{repeat:'daily',days:[]},d=new Date(date+'T12:00:00'),weekday=d.getDay();
+    if(h.startDate&&date<h.startDate||h.deadline&&date>h.deadline)return false;
+    if(schedule.repeat==='weekly')return (schedule.days||[]).includes(weekday);
+    if(schedule.repeat==='weekdays')return weekday>0&&weekday<6;
+    if(schedule.repeat==='weekends')return weekday===0||weekday===6;
+    if(schedule.repeat==='custom')return (schedule.days||[]).includes(weekday);
+    return true;
+  }
+  function habitStreak(h){let count=0,d=new Date();for(let i=0;i<366;i++,d.setDate(d.getDate()-1)){const key=d.toLocaleDateString('en-CA');if(!habitScheduled(h,key))continue;if(habitDone(h,key))count++;else if(i>0)break}return count}
   function renderLyfHabits(panel){
     const today=lyfToday();
     if(lyfHabitDetailId){const h=lyfData.habits.find(x=>x.id===lyfHabitDetailId);if(!h){lyfHabitDetailId='';return renderLyfHabits(panel)}return renderLyfHabitDetail(panel,h)}
