@@ -36,7 +36,7 @@ test('Goals registers, opens and delegates back to its nested screen', () => {
   runInNewContext(readFileSync('web/js/goals.js', 'utf8'), context);
   assert.equal(typeof context.window.ShytphoneGoals.open, 'function');
   context.window.ShytphoneGoals.open();
-  assert.match(root.innerHTML, /My Goals/);
+  assert.match(root.innerHTML, /My goals/);
   assert.equal(context.window.ShytphoneGoals.back(), false);
   let clicked = false;
   element('[data-goals-back]').addEventListener('click', () => { clicked = true; });
