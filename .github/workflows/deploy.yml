@@ -7,14 +7,17 @@ on:
     paths:
       - "tgcloud/**"
       - "web/**"
+      - "scripts/**"
+      - "tests/**"
       - "tgcloud.jsonc"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/deploy.yml"
+  workflow_dispatch:
 
 concurrency:
   group: shytphone-tgcloud-deploy
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
