@@ -1212,7 +1212,25 @@
     const today=lyfToday();
     if(lyfHabitDetailId){const h=lyfData.habits.find(x=>x.id===lyfHabitDetailId);if(!h){lyfHabitDetailId='';return renderLyfHabits(panel)}return renderLyfHabitDetail(panel,h)}
     const active=lyfData.habits.filter(h=>!h.archived&&habitScheduled(h,today)),done=active.filter(h=>habitDone(h)).length;
-    panel.innerHTML='<section class="lyf-habits-head"><div><span class="lyf-kicker">BUILD YOUR ROUTINE</span><h2>Habits</h2><p>'+done+' of '+active.length+' completed today</p></div><button class="lyf-habit-add" data-habit-create>＋</button></section><div class="lyf-habit-summary"><div><strong>'+done+'/'+active.length+'</strong><span>Today</span></div><div><strong>'+Math.round(active.length?done/active.length*100:0)+'%</strong><span>Completion</span></div><div><strong>'+active.reduce((n,h)=>n+habitStreak(h),0)</strong><span>Active streak days</span></div></div><div class="lyf-habit-list">'+(active.map(h=>{const completed=habitDone(h),value=habitValue(h);return '<button class="lyf-habit-card-v2" data-habit-open="'+escapeHtml(h.id)+'">'+(h.cover?'<img class="lyf-habit-list-cover" src="'+h.cover+'" alt="">':'<span class="lyf-habit-symbol" style="--habit-color:'+escapeHtml(h.color||lyfHabitColors[0])+'">'+escapeHtml(h.icon||'✦')+'</span>')+'<span class="lyf-habit-main"><strong>'+escapeHtml(h.title)+'</strong><small>'+escapeHtml(h.schedule?.repeat||'daily')+' · '+habitStreak(h)+' day streak</small>'+(h.trackType!=='boolean'?'<small>'+escapeHtml(value)+' / '+escapeHtml(h.target)+' '+escapeHtml(h.unit||'')+'</small>':'')+'</span><span class="lyf-habit-state '+(completed?'is-done':'')+'">'+(completed?'✓':'○')+'</span></button>'}).join('')||'<div class="lyf-empty"><strong>A fresh start.</strong><p>Create your first habit and build a routine that sticks.</p></div>')+'</div>';
+    panel.innerHTML = `
+      <section class="lyf-habits-head">
+        <div><span class="lyf-kicker">BUILD YOUR ROUTINE</span><h2>Habits</h2><p>${done} of ${active.length} completed today</p></div>
+        <button class="lyf-habit-add" data-habit-create>＋</button>
+      </section>
+      <div class="lyf-habit-summary">
+        <div><strong>${done}/${active.length}</strong><span>Today</span></div>
+        <div><strong>${Math.round(active.length ? done / active.length * 100 : 0)}%</strong><span>Completion</span></div>
+        <div><strong>${active.reduce((n,h)=>n+habitStreak(h),0)}</strong><span>Active streak days</span></div>
+      </div>
+      <div class="lyf-habit-list">
+        ${active.map(h => {
+          const completed = habitDone(h), value = habitValue(h);
+          const artwork = h.cover
+            ? `<img class="lyf-habit-list-cover" src="${escapeHtml(h.cover)}" alt="">`
+            : `<span class="lyf-habit-symbol" style="--habit-color:${escapeHtml(h.color || lyfHabitColors[0])}">${escapeHtml(h.icon || '✦')}</span>`;
+          return `<button class="lyf-habit-card-v2" data-habit-open="${escapeHtml(h.id)}">${artwork}<span class="lyf-habit-main"><strong>${escapeHtml(h.title)}</strong><small>${escapeHtml(h.schedule?.repeat || 'daily')} · ${habitStreak(h)} day streak</small>${h.trackType !== 'boolean' ? `<small>${escapeHtml(value)} / ${escapeHtml(h.target)} ${escapeHtml(h.unit || '')}</small>` : ''}</span><span class="lyf-habit-state ${completed ? 'is-done' : ''}">${completed ? '✓' : '○'}</span></button>`;
+        }).join('') || '<div class="lyf-empty"><strong>A fresh start.</strong><p>Create your first habit and build a routine that sticks.</p></div>'}
+      </div>`;
     panel.querySelector('[data-habit-create]')?.addEventListener('click',()=>openLyfHabitEditor(panel));
     panel.querySelectorAll('[data-habit-open]').forEach(b=>b.addEventListener('click',()=>{lyfHabitDetailId=b.dataset.habitOpen;renderShytLyf()}));
   }
