@@ -26,12 +26,16 @@
   const calculatorView = document.getElementById('calculatorView');
   const clockView = document.getElementById('clockView');
   const shytLyfView = document.getElementById('shytLyfView');
+  const settingsView = document.getElementById('settingsView');
   const goalsView = document.getElementById('goalsView');
   const browserView = document.getElementById('browserView');
   const noteEditor = document.getElementById('noteEditor');
   const taskEditor = document.getElementById('taskEditor');
   const recentApps = document.getElementById('recentApps');
   const listSheet = document.getElementById('listSheet');
+  const lyfTodoNodes=[todoView,taskEditor,listSheet].filter(Boolean).map(node=>{const anchor=document.createComment('lyf-embedded-todo-anchor');node.parentNode?.insertBefore(anchor,node);return {node,anchor}});
+  let lyfTodoMounted=false;
+  function unmountLyfTodo(){if(!lyfTodoMounted)return;for(const {node,anchor} of lyfTodoNodes){anchor.parentNode?.insertBefore(node,anchor.nextSibling);node.classList.add('hidden')}lyfTodoMounted=false;shytLyfView?.classList.remove('lyf-todo-embedded')}
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
   function escapeHtml(s) {
@@ -235,10 +239,35 @@
   document.getElementById('galleryViewerClose')?.addEventListener('click',()=>document.getElementById('galleryViewer')?.classList.add('hidden'));
   document.getElementById('galleryViewer')?.addEventListener('click',e=>{if(e.target.id==='galleryViewer')e.currentTarget.classList.add('hidden')});
 
+  const PHONE_UI_KEY='shytphone-phone-ui-v1';
+  let phoneUi={theme:'dark',autoHideNavigation:false};
+  try{phoneUi={...phoneUi,...JSON.parse(scopedStorage.getItem(PHONE_UI_KEY)||'{}')}}catch(_){}
+  function applyPhoneUi(){
+    const theme=phoneUi.theme==='light'?'light':'dark';
+    document.documentElement.dataset.theme=theme;document.body.dataset.theme=theme;
+    if(!phoneUi.autoHideNavigation)document.body.classList.remove('nav-auto-hidden');
+  }
+  function savePhoneUi(){scopedStorage.setItem(PHONE_UI_KEY,JSON.stringify(phoneUi));applyPhoneUi();renderPhoneSettings()}
+  function renderPhoneSettings(){
+    const theme=document.getElementById('themeToggle'),nav=document.getElementById('navAutoHideToggle');
+    if(theme){theme.classList.toggle('is-on',phoneUi.theme==='light');theme.setAttribute('aria-checked',String(phoneUi.theme==='light'));theme.setAttribute('aria-label',phoneUi.theme==='light'?'Switch to dark theme':'Switch to white theme');theme.onclick=()=>{phoneUi.theme=phoneUi.theme==='light'?'dark':'light';savePhoneUi()}}
+    if(nav){nav.classList.toggle('is-on',!!phoneUi.autoHideNavigation);nav.setAttribute('aria-checked',String(!!phoneUi.autoHideNavigation));nav.onclick=()=>{phoneUi.autoHideNavigation=!phoneUi.autoHideNavigation;savePhoneUi()}}
+  }
+  applyPhoneUi();
+  let navScrollTimer=null;
+  document.addEventListener('scroll',e=>{
+    if(!phoneUi.autoHideNavigation)return;
+    const target=e.target,scrollable=target===document||target===document.documentElement||target===document.body||(target?.nodeType===1&&target.scrollHeight>target.clientHeight+2);
+    if(!scrollable)return;
+    document.body.classList.add('nav-auto-hidden');clearTimeout(navScrollTimer);
+    navScrollTimer=setTimeout(()=>document.body.classList.remove('nav-auto-hidden'),700);
+  },true);
+
   function openApp(name) {
+    unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();
     if(name!=='notes')closeSecretNotes();
     trackRecentApp(name);
-    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, goalsView, browserView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, browserView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
@@ -248,16 +277,18 @@
     if (name === 'clock') { clockView?.classList.remove('hidden'); try{startClockApp()}catch(_){} }
     if (name === 'todo') { todoView?.classList.remove('hidden'); todoTab = 'today'; try { renderTodos(); loadTodosCloud(); } catch(_){} }
     if (name === 'shytlyf') { shytLyfView?.classList.remove('hidden'); if(!lyfLoaded)loadShytLyfFromCloud(); else renderShytLyf(); }
+    if (name === 'settings') { settingsView?.classList.remove('hidden'); renderPhoneSettings(); }
     if (name === 'goals') { goalsView?.classList.remove('hidden'); window.ShytphoneGoals?.open(); }
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
   function closeApp() {
+    unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();
     closeSecretNotes();
     if (journalEditor && !journalEditor.classList.contains('hidden')) { try { saveJournalEntry(); } catch (_) {} }
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, goalsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => openApp(btn.dataset.open)));
@@ -1057,7 +1088,7 @@
   // Shyt Lyf: private, account-scoped life journey data.
   const LYF_KEY='shytphone-shyt-lyf-v1';
   let lyfData=(()=>{try{const x=JSON.parse(scopedStorage.getItem(LYF_KEY)||'{}');return {vision:String(x.vision||''),goals:Array.isArray(x.goals)?x.goals:[],habits:Array.isArray(x.habits)?x.habits:[],habitVersion:Number(x.habitVersion)||0,plan:Array.isArray(x.plan)?x.plan:[],journal:Array.isArray(x.journal)?x.journal:[],events:Array.isArray(x.events)?x.events:[],checkins:Array.isArray(x.checkins)?x.checkins:[],settings:{agentName:String(x.settings?.agentName||'Shyt Lyf'),habitLabel:String(x.settings?.habitLabel||'Habits'),shareTitle:String(x.settings?.shareTitle||'My journey'),shareQuote:String(x.settings?.shareQuote||'Small steps, every day.')}}}catch(_){return {vision:'',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{agentName:'Shyt Lyf',habitLabel:'Habits',shareTitle:'My journey',shareQuote:'Small steps, every day.'}}}})();
-  let lyfTab='todo',lyfPlanDate=todayStr(),lyfFocusInterval=null,lyfFocusEnds=0,lyfQuoteIndex=0;
+  let lyfTab='todo',lyfHabitDetailId='',lyfPlanDate=todayStr(),lyfFocusInterval=null,lyfFocusEnds=0,lyfQuoteIndex=0;
   let lyfLoaded=false,lyfSaveTimer=null,lyfSaveBusy=false,lyfSaveAgain=false,lyfCloudReady=false,lyfGeneration=0;
   const lyfMetaKey='shytphone-shyt-lyf-sync-v1';let lyfMeta;try{lyfMeta=JSON.parse(scopedStorage.getItem(lyfMetaKey)||'null')}catch(_){lyfMeta=null}
   let lyfVersion=Number.isSafeInteger(lyfMeta?.version)?lyfMeta.version:0,lyfDirty=!!lyfMeta?.dirty;
@@ -1153,6 +1184,7 @@
     };
     tick();lyfFocusInterval=setInterval(tick,1000);
   }
+  window.ShytphoneLyf={showTab(tab){lyfTab=tab;renderShytLyf()}};
   function renderShytLyf(){
     if(!shytLyfView)return;
     const d=new Date();const date=document.getElementById('lyfDateLabel');if(date)date.textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'}).toUpperCase();
@@ -1161,6 +1193,8 @@
     const greeting=document.getElementById('lyfGreeting');if(greeting)greeting.textContent='Welcome to '+(lyfData.settings.agentName||'Shyt Lyf')+'.';
     document.getElementById('lyfTabs')?.querySelectorAll('[data-lyf-tab]').forEach(b=>b.classList.toggle('active',b.dataset.lyfTab===lyfTab));
     const panel=document.getElementById('lyfPanel');if(!panel)return;
+    if(lyfTab!=='todo')unmountLyfTodo();
+    if(lyfTab!=='goals')window.ShytphoneGoals?.unmountEmbedded?.();
     if(lyfData.habitVersion!==2){lyfData.habits=lyfData.habits.map(h=>({...h,trackType:h.trackType||'boolean',entries:Array.isArray(h.entries)?h.entries:(h.checkins||[]).map(date=>({date,done:true,value:1})),schedule:h.schedule||{repeat:'daily',days:[]}}));lyfData.habitVersion=2;lyfSave()}
     if(lyfTab==='todo')renderLyfTodo(panel);
     else if(lyfTab==='goals')renderLyfGoals(panel);
@@ -1170,9 +1204,11 @@
     else renderLyfProgress(panel);
   }
   function renderLyfTodo(panel){
-    const list=(todos||[]).filter(t=>!t.completed);
-    panel.innerHTML='<section class="lyf-section"><div class="lyf-section-head"><h3>To-do</h3><button data-lyf-open-todo>Open To-do app</button></div>'+(list.length?list.map(t=>'<article class="lyf-plan-row"><span>'+escapeHtml(t.title||'Untitled')+'</span><small>'+(t.due?escapeHtml(t.due):'')+'</small></article>').join(''):'<p class="lyf-muted">You’re all caught up. Add tasks in To-do.</p>')+'</section>';
-    panel.querySelector('[data-lyf-open-todo]')?.addEventListener('click',()=>{document.getElementById('todoView')?.classList.remove('hidden');shytLyfView?.classList.add('hidden');renderTodos()});
+    const node=todoView;if(!node)return;
+    if(taskEditor)node.appendChild(taskEditor);if(listSheet)node.appendChild(listSheet);
+    panel.replaceChildren(node);node.classList.remove('hidden');node.classList.add('lyf-embedded-todo');
+    shytLyfView?.classList.add('lyf-todo-embedded');lyfTodoMounted=true;
+    try{renderTodos();loadTodosCloud()}catch(error){console.warn('Could not open embedded To-Do app',error)}
   }
   function renderLyfToday(panel){
     const today=lyfToday(),items=lyfData.plan.filter(x=>x.date===today);
@@ -1184,35 +1220,9 @@
     panel.querySelector('[data-lyf-action="save-journal"]')?.addEventListener('click',()=>{const text=panel.querySelector('#lyfJournalInput').value.trim();const old=lyfData.journal.find(x=>x.date===today);if(old)old.text=text;else lyfData.journal.unshift({id:uid(),date:today,text});lyfEvent('journal','Saved a journal entry');lyfSave();renderShytLyf()});
   }
   function renderLyfGoals(panel){
-    panel.innerHTML='<section class="lyf-section lyf-vision"><div class="lyf-section-head"><h3>Life vision</h3><button data-lyf-action="edit-vision">Edit</button></div><p>'+escapeHtml(lyfData.vision||'Describe the kind of life you are building.')+'</p></section><div class="lyf-section-head"><h3>Your goals</h3><button data-lyf-action="add-goal">＋ New goal</button></div>'+lyfData.goals.map(g=>'<article class="lyf-goal-card"><div class="lyf-goal-top"><div><span class="lyf-area">'+escapeHtml(g.area||'Personal')+'</span><h3>'+escapeHtml(g.title)+'</h3><p>'+escapeHtml(g.why||'')+'</p></div><button data-goal-done="'+escapeHtml(g.id)+'">'+(g.done?'↺':'✓')+'</button></div><div class="lyf-progress"><i style="width:'+Math.min(100,Math.max(0,Number(g.progress)||0))+'%"></i></div><div class="lyf-goal-foot"><span>'+Math.round(Number(g.progress)||0)+'% complete</span><span>'+((g.targetDate&&lyfDate(g.targetDate))||'No deadline')+'</span></div><div class="lyf-goal-actions"><button data-goal-progress="'+escapeHtml(g.id)+'">Update progress</button><button data-goal-milestone="'+escapeHtml(g.id)+'">＋ Milestone</button><button data-goal-subgoal="'+escapeHtml(g.id)+'">＋ Subgoal</button></div><div class="lyf-milestones">'+(g.milestones||[]).map(m=>'<label><input type="checkbox" data-milestone="'+escapeHtml(g.id)+'" data-mid="'+escapeHtml(m.id)+'" '+(m.done?'checked':'')+'><span>'+escapeHtml(m.title)+'</span></label>').join('')+'</div><div class="lyf-subgoals">'+(g.subgoals||[]).map(x=>'<div>↳ '+escapeHtml(x)+'</div>').join('')+'</div></article>').join('')+(lyfData.goals.length?'':'<div class="lyf-empty"><strong>Start with a direction.</strong><p>Turn something you want into a goal, then break it into milestones and smaller steps.</p></div>');
-    panel.querySelector('[data-lyf-action="edit-vision"]')?.addEventListener('click',()=>{const v=prompt('Your life vision',lyfData.vision||'');if(v===null)return;lyfData.vision=v.trim();lyfEvent('vision','Updated life vision');lyfSave();renderShytLyf()});
-    panel.querySelector('[data-lyf-action="add-goal"]')?.addEventListener('click',()=>{
-      const habits=lyfData.habits||[],tasks=lyfData.plan||[];
-      const options='<option value="">No linked item</option>'+tasks.map(x=>'<option value="task:'+escapeHtml(x.id)+'">To-Do · '+escapeHtml(x.title)+'</option>').join('')+habits.map(x=>'<option value="habit:'+escapeHtml(x.id)+'">Habit · '+escapeHtml(x.title)+'</option>').join('');
-      panel.innerHTML='<div class="lyf-goal-editor-page"><div class="lyf-goal-editor-head"><button type="button" data-goal-cancel>← Goals</button><div><p class="eyebrow">PLAN YOUR NEXT CHAPTER</p><h2>Create a goal</h2></div></div><form id="lyfGoalForm" class="lyf-goal-form"><label>Goal name<input name="title" required maxlength="120" placeholder="What do you want to achieve?"></label><label>Why does it matter?<textarea name="why" rows="3" placeholder="Your reason and motivation"></textarea></label><div class="lyf-goal-form-grid"><label>Life area<select name="area"><option>Study</option><option>Health</option><option>Personal</option><option>Career</option><option>Relationships</option><option>Finance</option><option>Other</option></select></label><label>Target date<input name="targetDate" type="date"></label></div><label>Link to a To-Do or habit<select name="linkedItem">'+options+'</select></label><label>First milestone<input name="milestone" maxlength="120" placeholder="Optional first step"></label><button class="lyf-primary" type="submit">Create goal</button></form></div>';
-      panel.querySelector('[data-goal-cancel]')?.addEventListener('click',()=>renderLyfGoals(panel));
-      panel.querySelector('#lyfGoalForm')?.addEventListener('submit',e=>{
-        e.preventDefault();const form=e.currentTarget,data=new FormData(form),title=String(data.get('title')||'').trim();if(!title)return;
-        const linked=String(data.get('linkedItem')||'').split(':');
-        const goal={id:uid(),title,why:String(data.get('why')||'').trim(),area:String(data.get('area')||'Personal'),targetDate:String(data.get('targetDate')||''),progress:0,done:false,created:Date.now(),milestones:[],subgoals:[],linkedItemType:linked[0]||'',linkedItemId:linked[1]||''};
-        const milestone=String(data.get('milestone')||'').trim();if(milestone)goal.milestones.push({id:uid(),title:milestone,done:false});
-        lyfData.goals.unshift(goal);lyfEvent('goal','Created goal',title);lyfSave();renderShytLyf();
-      });
-      panel.querySelector('input[name="title"]')?.focus();
-    });
-    panel.querySelectorAll('[data-goal-progress]').forEach(b=>b.addEventListener('click',()=>{const g=lyfData.goals.find(x=>x.id===b.dataset.goalProgress);if(!g)return;const n=prompt('Progress percentage (0–100)',String(g.progress||0));if(n===null)return;g.progress=Math.min(100,Math.max(0,Number(n)||0));if(g.progress===100)g.done=true;lyfEvent('progress','Updated goal progress',g.title+' · '+g.progress+'%');lyfSave();renderShytLyf()}));
-    panel.querySelectorAll('[data-goal-done]').forEach(b=>b.addEventListener('click',()=>{const g=lyfData.goals.find(x=>x.id===b.dataset.goalDone);if(!g)return;g.done=!g.done;g.progress=g.done?100:Math.min(99,g.progress||0);lyfEvent(g.done?'achievement':'goal',g.done?'Achieved a goal':'Reopened a goal',g.title);lyfSave();renderShytLyf()}));
-    panel.querySelectorAll('[data-goal-milestone]').forEach(b=>b.addEventListener('click',()=>{const g=lyfData.goals.find(x=>x.id===b.dataset.goalMilestone);const title=prompt('Milestone name');if(!g||!title?.trim())return;g.milestones.push({id:uid(),title:title.trim(),done:false});lyfEvent('milestone','Added milestone',g.title+' · '+title.trim());lyfSave();renderShytLyf()}));
-    panel.querySelectorAll('[data-goal-subgoal]').forEach(b=>b.addEventListener('click',()=>{const g=lyfData.goals.find(x=>x.id===b.dataset.goalSubgoal);const title=prompt('Subgoal / project step');if(!g||!title?.trim())return;g.subgoals.push(title.trim());lyfEvent('subgoal','Added subgoal',g.title+' · '+title.trim());lyfSave();renderShytLyf()}));
-    panel.querySelectorAll('[data-milestone]').forEach(el=>el.addEventListener('change',()=>{const g=lyfData.goals.find(x=>x.id===el.dataset.milestone),m=g?.milestones.find(x=>x.id===el.dataset.mid);if(!m)return;m.done=el.checked;const total=g.milestones.length,done=g.milestones.filter(x=>x.done).length;if(total)g.progress=Math.round(done/total*100);lyfEvent(m.done?'achievement':'milestone',m.done?'Reached a milestone':'Updated milestone',g.title+' · '+m.title);lyfSave();renderShytLyf()}));
+    if(window.ShytphoneGoals?.renderInto){window.ShytphoneGoals.renderInto(panel);return}
+    panel.innerHTML='<section class="lyf-section"><p class="lyf-muted">Goals app is loading. Switch tabs and try again.</p></section>';
   }
-  let lyfHabitDetailId='';
-  const lyfHabitIcons=['✦','◎','↗','♡','☼','⌂','◇','★','☘','⌁','⌘','△'];
-  const lyfHabitColors=['#8b7cf6','#e879a8','#f08b62','#e5b85c','#62b99b','#5ba9d8','#9b91d1','#d47777'];
-  const habitDone=(h,date=lyfToday())=>(h.entries||[]).some(x=>x.date===date&&(h.trackType==='boolean'?x.done:Number(x.value||0)>=Number(h.target||1)));
-  const habitValue=(h,date=lyfToday())=>(h.entries||[]).find(x=>x.date===date)?.value||0;
-  const habitStreak=h=>{let n=0,d=new Date(lyfToday()+'T12:00:00');while(n<500){const key=d.toLocaleDateString('en-CA');if(!habitDone(h,key))break;n++;d.setDate(d.getDate()-1)}return n};
-  const habitScheduled=(h,date)=>{const d=new Date(date+'T12:00:00'),day=d.getDay(),start=h.startDate||'';if(start&&date<start)return false;if(h.deadline&&date>h.deadline)return false;const s=h.schedule||{};if(s.repeat==='weekly')return (s.days||[d.getDay()]).includes(day);if(s.repeat==='monthly')return d.getDate()===(Number(s.monthDay)||new Date(h.created||Date.now()).getDate());if(s.repeat==='custom')return (s.days||[]).includes(day);return true};
   function renderLyfHabits(panel){
     const today=lyfToday();
     if(lyfHabitDetailId){const h=lyfData.habits.find(x=>x.id===lyfHabitDetailId);if(!h){lyfHabitDetailId='';return renderLyfHabits(panel)}return renderLyfHabitDetail(panel,h)}

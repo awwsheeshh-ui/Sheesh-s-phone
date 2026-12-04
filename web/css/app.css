@@ -1060,3 +1060,63 @@ body.keyboard-open .system-nav{opacity:0;visibility:hidden;pointer-events:none;t
 #shytLyfView #lyfPanel{padding-bottom:18px}
 #shytLyfView .lyf-header .back-btn{display:grid!important;width:36px;height:36px}
 @media(max-width:350px){#shytLyfView .lyf-tabs{gap:3px}#shytLyfView .lyf-tabs button{font-size:10px;padding-inline:2px}}
+
+/* Embed the real To-Do and Goals app screens within Shyt Lyf's page tabs. */
+#shytLyfView .lyf-embedded-todo{position:relative!important;inset:auto!important;z-index:auto!important;width:100%;height:calc(100dvh - 190px);min-height:390px;max-height:780px;padding:0!important;overflow:hidden!important;display:flex!important;border:1px solid #ffffff12;border-radius:18px;background:#12151c}
+#shytLyfView .lyf-embedded-todo .todo-tabs{bottom:0!important;left:0;right:0;z-index:4}
+#shytLyfView .lyf-embedded-todo .todo-scroll{padding-bottom:80px}
+#shytLyfView .lyf-embedded-todo .fab{bottom:80px}
+#shytLyfView #lyfPanel:has(>#goalsView){position:relative}
+#shytLyfView #lyfPanel>#goalsView{position:relative!important;inset:auto!important;z-index:auto!important;display:flex!important;width:100%;height:calc(100dvh - 190px);min-height:390px;max-height:780px;padding:8px 10px 12px!important;overflow:hidden!important;border:1px solid #ffffff12;border-radius:18px;background:#12151c}
+#lyfPanel>#goalsView .goals-scroll{flex:1;min-height:0;overflow-y:auto;padding:0 3px 90px}
+#lyfPanel>#goalsView .lg-floating-nav{position:absolute!important;left:50%!important;bottom:8px!important;z-index:35;}
+#shytLyfView.lyf-todo-embedded .lyf-tabs{z-index:1}
+
+/* Shyt Lyf bottom destination bar (sits above the phone navigation). */
+#shytLyfView>.lyf-scroll{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
+#shytLyfView .lyf-tabs{position:absolute;top:auto;bottom:calc(62px + env(safe-area-inset-bottom));left:0;right:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;height:104px;margin:0;padding:9px 9px 16px;background:#242424;border-top:1px solid #ffffff12;z-index:25;overflow:hidden}
+#shytLyfView .lyf-tabs button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;padding:8px 3px;border:0;border-radius:25px;background:transparent;color:#aaa9ac;font-size:12px;font-weight:550;white-space:nowrap}
+#shytLyfView .lyf-tabs button svg{display:block;width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.86}
+#shytLyfView .lyf-tabs button.active{color:#f8f7fa;font-weight:700}
+#shytLyfView .lyf-tabs button.active:before{content:"";position:absolute;z-index:-1;inset:0 2px;border-radius:32px;background:#414143}
+#shytLyfView .lyf-tabs button.active svg{opacity:1}
+#shytLyfView.lyf-todo-embedded .lyf-tabs{z-index:25}
+#settingsView{overflow-y:auto;padding:calc(env(safe-area-inset-top) + 18px) 16px calc(90px + env(safe-area-inset-bottom));background:linear-gradient(160deg,#171a24,#101219)}
+.settings-screen{width:min(100%,520px);margin:0 auto}
+.settings-header{padding:8px 3px 22px}.settings-header h2{font-size:28px;margin:5px 0}
+.settings-card{display:grid;grid-template-columns:42px minmax(0,1fr) 54px;align-items:center;gap:12px;padding:15px;margin:0 0 10px;border:1px solid #ffffff13;border-radius:17px;background:#ffffff09}
+.settings-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:13px;background:#c7b8f318;color:#c7b8f3;font-size:22px}
+.settings-card>div{display:grid;gap:4px}.settings-card strong{font-size:14px}.settings-card small{font-size:11px;color:var(--muted);line-height:1.4}
+.settings-toggle{position:relative;width:50px;height:30px;border:1px solid #ffffff25;border-radius:30px;background:#50515b;transition:background .2s,border-color .2s}
+.settings-toggle span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.settings-toggle.is-on{background:#7865d1;border-color:#9a89ed}.settings-toggle.is-on span{transform:translateX(20px)}
+.settings-note{padding:7px 4px;color:var(--muted);font-size:11px;line-height:1.5}
+
+/* Optional scroll-aware phone navigation. */
+body.nav-auto-hidden .system-nav{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(calc(100% + env(safe-area-inset-bottom)))}
+body.nav-auto-hidden .system-nav{transition:transform .2s ease,opacity .2s ease,visibility .2s}
+
+/* White theme */
+html[data-theme="light"],body[data-theme="light"]{--bg:#f4f5f9;--card:#ffffff;--text:#20212a;--muted:#6b6e7d;--accent:#6653c7;--pink:#c85484;color-scheme:light}
+body[data-theme="light"]{background:#edf0f6;color:var(--text)}
+body[data-theme="light"] .device{background:linear-gradient(165deg,#f7f8fc,#e9edf5);color:var(--text)}
+body[data-theme="light"] .app-view{background:var(--bg);color:var(--text)}
+body[data-theme="light"] #todoView,body[data-theme="light"] #notesView,body[data-theme="light"] #journalView,body[data-theme="light"] #settingsView{background:linear-gradient(160deg,#fbfcff,#eef1f7)}
+body[data-theme="light"] .system-nav{background:rgba(248,249,252,.95);border-color:#11131b18;color:#272936}
+body[data-theme="light"] .system-nav button{color:#272936}
+body[data-theme="light"] .todo-item,body[data-theme="light"] .note-card,body[data-theme="light"] .lyf-section,body[data-theme="light"] .lyf-habit-card,body[data-theme="light"] .lg-card,body[data-theme="light"] .lg-panel,body[data-theme="light"] .settings-card{background:#fff;border-color:#20233416;color:var(--text);box-shadow:0 5px 18px #26324a0a}
+body[data-theme="light"] .todo-tabs{background:#f7f8fbee;border-color:#20233416}
+body[data-theme="light"] .todo-tab.active{background:#e9e6f7;color:#32296a}
+body[data-theme="light"] .lyf-tabs{background:#f7f8fc;border-color:#20233418}
+body[data-theme="light"] #shytLyfView .lyf-tabs button{color:#686a76}
+body[data-theme="light"] #shytLyfView .lyf-tabs button.active{color:#29263b}
+body[data-theme="light"] #shytLyfView .lyf-tabs button.active:before{background:#e5e1f5}
+body[data-theme="light"] .lyf-search,body[data-theme="light"] input,body[data-theme="light"] textarea,body[data-theme="light"] select{background-color:#fff;color:var(--text);border-color:#25283a22}
+body[data-theme="light"] .task-editor,body[data-theme="light"] .note-editor{background:#f6f7fb;color:var(--text)}
+body[data-theme="light"] .task-body input,body[data-theme="light"] .task-body textarea,body[data-theme="light"] .task-body select{background:#fff;color:var(--text)}
+body[data-theme="light"] .goals-scroll,body[data-theme="light"] #goalsView{background:#f4f5f9;color:var(--text)}
+body[data-theme="light"] #goalsView .lg-floating-nav{background:#fffffff0;border-color:#2023341a}
+body[data-theme="light"] #goalsView .lg-floating-nav button{color:#676578}
+body[data-theme="light"] #goalsView .lg-floating-nav button.active{background:#e8e4f6;color:#352b70}
+body[data-theme="light"] .lyf-header{background:#f4f5f9;color:var(--text)}
+body[data-theme="light"] #shytLyfView .lyf-tabs{background:#f6f7fa;border-color:#20233414}
