@@ -409,23 +409,37 @@
     if(!cancel)saveLayout();
     suppressClickUntil=Date.now()+650;drag=null;window.__shytphoneDragging=false;window.__launcherSuppressSwipeUntil=Date.now()+500;
   }
+  let longPressContextShown=false;
+  document.addEventListener('contextmenu',e=>{
+    const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget');
+    if(!item)return;
+    e.preventDefault();
+    if(contextMenu)return;
+    clearTimeout(pressTimer);
+    if(drag?.pending)drag=null;
+    if(drag&&!drag.pending)finishDrag(true);
+    showItemMenu(item);
+    longPressContextShown=true;
+    suppressClickUntil=Date.now()+900;
+  });
   document.addEventListener('pointerdown',e=>{
     if(e.pointerType==='mouse'&&e.button!==0)return;
     const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget');
     if(!item||e.target.closest('input,textarea,select,a'))return;
     const control=e.target.closest('button');if(control&&control!==item)return;
+    clearTimeout(pressTimer);
     const state={item,x:e.clientX,y:e.clientY,pointerId:e.pointerId};
     drag={pending:state};
     pressTimer=setTimeout(()=>{
       if(drag?.pending===state){
         beginDrag(item,{clientX:state.x,clientY:state.y,pointerId:state.pointerId});
-        if(drag){drag.startX=state.x;drag.startY=state.y;drag.moved=false}
+        if(drag){drag.startX=state.x;drag.startY=state.y;drag.moved=false;drag.longPress=true}
       }
-    },360);
+    },430);
   },{passive:true});
   document.addEventListener('pointermove',e=>{
     if(drag?.pending){
-      if(Math.hypot(e.clientX-drag.pending.x,e.clientY-drag.pending.y)>14){clearTimeout(pressTimer);drag=null}
+      if(Math.hypot(e.clientX-drag.pending.x,e.clientY-drag.pending.y)>18){clearTimeout(pressTimer);drag=null}
       return;
     }
     if(!drag)return;
@@ -438,7 +452,7 @@
     if(!drag)return;
     const item=drag.item,wasMoved=drag.moved;
     finishDrag(!wasMoved);
-    if(!wasMoved){showItemMenu(item);suppressClickUntil=Date.now()+900}
+    if(!wasMoved&&!longPressContextShown){showItemMenu(item);suppressClickUntil=Date.now()+900} longPressContextShown=false;
   });
   document.addEventListener('pointercancel',()=>{
     clearTimeout(pressTimer);
