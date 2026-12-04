@@ -194,3 +194,19 @@ export const userWidgets = table('user_widgets', {
   itemId: text('item_id').notNull(),
   data: json('data').notNull(),
 }, t => ({ uniqueItem: uniqueIndex('uidx_user_widgets_snapshot').on(t.userId, t.version, t.position) }));
+
+
+// Journal page media is stored as Telegram file references, not base64 blobs
+// inside the JSON snapshot. Ownership is bound to the verified Mini App user.
+export const journalMedia = table('journal_media', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull(),
+  fileId: text('file_id').notNull(),
+  messageId: integer('message_id').notNull(),
+  mimeType: text('mime_type').notNull(),
+  size: integer('size').notNull(),
+  createdAt: integer('created_at').notNull().default(sql`(unixepoch())`),
+}, t => ({
+  ownerNewest: index('idx_journal_media_owner_newest').on(t.userId, t.createdAt),
+  uniqueMessage: uniqueIndex('uidx_journal_media_message').on(t.messageId),
+}));

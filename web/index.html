@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#11131b">
 <title>Shytphone</title>
-<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/app.css">\n<link rel="stylesheet" href="/css/journal-studio.css">
 <link rel="stylesheet" href="/css/goals.css">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
@@ -155,59 +155,61 @@
   </section>
 
   <section class="app-view hidden" id="journalView">
-    <div class="journal-header">
-      <button class="back-btn" data-close>←</button>
-      <div><p class="eyebrow">YOUR PRIVATE NOTEBOOK</p><h2>Journal</h2></div>
-      <button class="icon-btn" id="journalExport" aria-label="Export journal">⇩</button>
-      <button class="journal-new-btn" id="journalNew">＋</button>
+    <div class="js-home" id="jsHome">
+      <header class="js-home-head">
+        <div><p class="js-eyebrow">YOUR NOTEBOOK SPACE</p><h1>Journal</h1><p class="js-subtitle">A place for pages, plans and ideas.</p></div>
+        <button class="js-round-btn" id="jsNewBook" aria-label="New notebook" title="New notebook">＋</button>
+      </header>
+      <section class="js-sync-conflict hidden" id="jsSyncConflict" aria-live="polite">
+        <strong>Two versions of your Journal</strong>
+        <p>Your device and cloud copies differ. Back up one before choosing which copy to continue with.</p>
+        <div><button id="jsKeepLocal" type="button">Keep this device</button><button id="jsUseCloud" type="button">Use cloud copy</button></div>
+      </section>
+      <div class="js-home-tools"><label class="js-search"><span>⌕</span><input id="jsSearch" placeholder="Search pages and notebooks"></label><button class="js-soft-btn" id="jsImport">Import</button><button class="js-soft-btn" id="jsExport">Export</button></div>
+      <div class="js-section-head"><h2>My notebooks</h2><button id="jsNewPageFromHome">＋ New page</button></div>
+      <div class="js-books-grid" id="jsBooks"></div>
+      <div class="js-section-head"><h2>Recent pages</h2><span id="jsPageCount">0 pages</span></div>
+      <div class="js-recent-grid" id="jsRecent"></div>
+      <div class="js-empty hidden" id="jsEmpty"><div class="js-empty-art">✧</div><strong>Your first page is waiting.</strong><p>Create a notebook page, choose its paper and make it yours.</p><button class="js-primary" id="jsEmptyCreate">Create a page</button></div>
     </div>
-    <button type="button" class="sync-conflict hidden" id="journalSyncResolve">Resolve Journal sync conflict</button>
-    <button type="button" class="sync-conflict hidden" id="journalSyncBackup">Download Journal conflict backup</button>
-    <div class="journal-scroll">
-      <div class="journal-welcome"><span id="journalTodayLabel">TODAY</span><h2>A page for your thoughts.</h2><p>Capture moments, ideas and plans in your own space.</p></div>
-      <div class="journal-controls">
-        <input type="date" id="journalDateFilter" aria-label="Filter journal by date">
-        <select id="journalNotebook"><option value="all">All entries</option><option value="daily">Daily journal</option><option value="ideas">Ideas</option><option value="study">Study notes</option><option value="plans">Plans</option></select>
+
+    <div class="js-builder hidden" id="jsBuilder">
+      <header class="js-topbar"><button class="js-back" data-js-back aria-label="Back">‹</button><strong>Create Page</strong><button class="js-reset" id="jsResetBuilder">Reset</button></header>
+      <nav class="js-tabs" aria-label="Page setup"><button class="active" data-builder-tab="customize">Customize</button><button data-builder-tab="paper">Paper</button><button data-builder-tab="templates">Templates</button></nav>
+      <div class="js-builder-preview-wrap"><div class="js-builder-preview" id="jsBuilderPreview"><span>YOUR PAGE</span></div></div>
+      <div class="js-builder-panel" id="jsCustomizePanel">
+        <div class="js-setting-row"><strong>Size</strong><div class="js-choice-group" id="jsSizeChoices"><button data-size="A4">A4</button><button data-size="A5">A5</button><button data-size="A3">A3</button><button data-size="A2">A2</button><button data-size="A1">A1</button><button data-size="9:16">9:16</button><button data-size="Letter">Letter</button></div></div>
+        <div class="js-two-cols"><div><strong>Format</strong><div class="js-choice-group vertical"><button data-format="standard">Standard</button><button data-format="screen">Screen</button></div></div><div><strong>Orientation</strong><div class="js-choice-group vertical"><button data-orientation="portrait">▯ Portrait</button><button data-orientation="landscape">▱ Landscape</button></div></div></div>
+        <div class="js-setting-block"><strong>Paper style</strong><div class="js-paper-options" id="jsPaperStyles"></div></div>
+        <div class="js-setting-block"><strong>Color</strong><div class="js-colors" id="jsPaperColors"></div></div>
+        <div class="js-setting-block"><strong>Book cover</strong><div class="js-cover-options" id="jsCoverOptions"></div></div>
+        <div class="js-setting-block"><strong>Background</strong><div class="js-background-options" id="jsBackgroundOptions"></div></div>
       </div>
-      <div class="journal-entry-list" id="journalEntryList"></div>
-      <div class="journal-empty" id="journalEmpty"><strong>Your notebook starts here</strong><p>Create your first page whenever you're ready.</p></div>
+      <div class="js-gallery-panel hidden" id="jsPaperPanel"></div>
+      <div class="js-gallery-panel hidden" id="jsTemplatesPanel"></div>
+      <footer class="js-builder-footer"><button class="js-primary" id="jsCreatePage">Create New Page</button></footer>
     </div>
-    <div class="journal-editor hidden" id="journalEditor">
-      <div class="journal-editor-top"><button type="button" id="journalEditorBack">←</button><span id="journalEditorLabel">NEW PAGE</span><button type="button" id="journalSave">Save</button></div>
-      <div class="journal-paper theme-cream" id="journalPaper">
-        <div class="journal-paper-date" id="journalAutoDate"></div>
-        <input id="journalTitle" type="hidden" maxlength="180">
-        <input id="journalEntryDate" type="hidden">
-        <input id="journalMood" type="hidden" value="🙂">
-        <input id="journalEntryNotebook" type="hidden" value="daily">
-        <button type="button" class="journal-theme-button" id="journalThemeButton" aria-label="Choose page theme" title="Page theme">◐</button>
-        <div class="journal-theme-picker hidden" id="journalThemePicker">
-          <button type="button" data-journal-theme="cream"><i class="theme-swatch cream"></i><span>Warm paper</span></button>
-          <button type="button" data-journal-theme="rose"><i class="theme-swatch rose"></i><span>Rose</span></button>
-          <button type="button" data-journal-theme="lavender"><i class="theme-swatch lavender"></i><span>Lavender</span></button>
-          <button type="button" data-journal-theme="sage"><i class="theme-swatch sage"></i><span>Sage</span></button>
-          <button type="button" data-journal-theme="ocean"><i class="theme-swatch ocean"></i><span>Ocean</span></button>
-          <button type="button" data-journal-theme="midnight"><i class="theme-swatch midnight"></i><span>Midnight</span></button>
-          <button type="button" data-journal-theme="graphite"><i class="theme-swatch graphite"></i><span>Graphite</span></button>
-        </div>
-        <textarea id="journalContent" placeholder="Start writing…"></textarea>
-        <div class="journal-sketch-wrap hidden" id="journalSketchWrap"><div class="journal-sketch-actions"><span>Sketch pad</span><button type="button" id="journalClearSketch">Clear</button></div><canvas id="journalSketch" width="900" height="320"></canvas></div>
-        <div class="journal-sticker-layer" id="journalStickerLayer" aria-label="Movable mood stickers"></div>
-        <input id="journalTags" placeholder="Tags · comma separated">
-        <input type="file" id="journalAttachment" accept="image/*" hidden>
-        <div class="journal-attachment-name" id="journalAttachmentName"></div>
-      </div>
-      <div class="journal-editor-actions"><button type="button" id="journalDelete">Delete page</button><button type="button" id="journalSaveBottom">Save page</button></div>
-      <div class="journal-format-wrap">
-        <div class="journal-format-toolbar" id="journalFormatToolbar">
-          <div class="journal-tool-group"><button type="button" data-journal-format="bold"><b>B</b></button><button type="button" data-journal-format="italic"><i>I</i></button><button type="button" data-journal-format="underline"><u>U</u></button><button type="button" data-journal-format="bullet">• List</button><button type="button" data-journal-format="check">☐ Task</button><button type="button" data-journal-format="date">Date</button></div>
-          <label class="journal-size-control">Text size <select id="journalFontSize"><option value="14">Small</option><option value="16">Regular</option><option value="18">Medium</option><option value="21">Large</option><option value="25">Extra large</option><option value="30">Huge</option></select></label>
-          <div class="journal-tool-group journal-mood-tools"><span>Mood stickers</span><button type="button" data-mood-sticker="🙂">🙂</button><button type="button" data-mood-sticker="😌">😌</button><button type="button" data-mood-sticker="😔">😔</button><button type="button" data-mood-sticker="⚡">⚡</button><button type="button" data-mood-sticker="🤔">🤔</button><button type="button" data-mood-sticker="🥰">🥰</button></div>
-          <div class="journal-tool-group"><button type="button" id="journalSketchToggle">✎ Sketch</button><button type="button" id="journalImageAttach">▧ Image</button></div>
-        </div>
-        <button type="button" class="journal-format-fab" id="journalFormatFab" aria-label="Writing toolkit">Aa</button>
-      </div>
+
+    <div class="js-workspace hidden" id="jsWorkspace">
+      <header class="js-editor-top">
+        <button class="js-back" id="jsEditorBack" aria-label="Back">‹</button>
+        <button class="js-crown" id="jsBookStyle" aria-label="Notebook style">✿</button>
+        <div class="js-editor-actions"><button id="jsUndo" aria-label="Undo" title="Undo">↶</button><button id="jsRedo" aria-label="Redo" title="Redo">↷</button><button class="js-save-btn" id="jsSave">Save</button><button id="jsPageManagerOpen" aria-label="All pages" title="All pages">▦</button><button id="jsAddPage" aria-label="Add page" title="Add page">＋</button><button id="jsMore" aria-label="More options">⋮</button></div>
+      </header>
+      <div class="js-workspace-scroll"><div class="js-page-stage"><article class="js-page" id="jsPage" aria-label="Journal page"><div class="js-page-bg" id="jsPageBg"></div><div class="js-page-header" id="jsPageHeader"></div><div class="js-page-content" id="jsPageContent" contenteditable="true" spellcheck="true" aria-label="Write on this page"></div><svg class="js-drawing-layer" id="jsDrawingLayer" viewBox="0 0 1000 1414" preserveAspectRatio="none"></svg><div class="js-page-elements" id="jsPageElements"></div><div class="js-lasso-box hidden" id="jsLassoBox"></div><div class="js-page-number" id="jsPageNumber">1/1</div></article></div></div>
+      <div class="js-tool-rail" id="jsToolRail"><button data-tool="templates"><span>▤</span>Templates</button><button data-tool="draw"><span>✎</span>Draw</button><button data-tool="shape"><span>◇</span>Shape</button><button data-tool="text"><span>T</span>Text</button><button data-tool="stickers"><span>☺</span>Stickers</button><button data-tool="images"><span>▧</span>Images</button><button data-tool="collection"><span>▣</span>Collection</button><button data-tool="multiple"><span>▣</span>Multiple</button><button data-tool="lasso"><span>⌁</span>Lasso</button><button data-tool="reorder"><span>☷</span>Reorder</button></div>
+      <div class="js-object-bar hidden" id="jsObjectBar"><button data-object-action="duplicate">Duplicate</button><button data-object-action="opacity">Opacity</button><button data-object-action="link">Hyperlink</button><button data-object-action="lock">Lock</button><button data-object-action="delete">Delete</button><button data-object-action="done">Done</button></div>
+      <div class="js-tool-panel hidden" id="jsToolPanel"></div>
     </div>
+
+    <div class="js-page-manager hidden" id="jsPageManager">
+      <header class="js-topbar"><button class="js-back" id="jsManagerBack">‹</button><strong>Planner · All Pages</strong><button class="js-soft-btn" id="jsManagerDone">Done</button></header>
+      <div class="js-manager-body"><div class="js-manager-pages" id="jsManagerPages"></div><button class="js-add-page-card" id="jsManagerAdd">＋<span>New Page</span></button></div>
+      <div class="js-manager-footer"><button id="jsDuplicatePage">Duplicate</button><button id="jsDeletePage">Delete</button><button id="jsMovePageLeft">Move left</button><button id="jsMovePageRight">Move right</button></div>
+    </div>
+    <input type="file" id="jsImageInput" accept="image/*" hidden>
+    <input type="file" id="jsImportInput" accept="application/json,.json" hidden>
+    <input type="color" id="jsCustomColor" class="hidden" value="#f8e8ee">
   </section>
 
   <section class="note-editor hidden" id="noteEditor">
@@ -405,7 +407,7 @@
   </div>
 </main>
 <script src="/js/launcher.js"></script>
-<script src="/js/app.js"></script>
+<script src="/js/app.js"></script>\n<script src="/js/journal-studio.js"></script>
 <script src="/js/goals.js"></script>
 <script src="/js/records.js"></script>
 <script src="/js/preferences.js"></script>
