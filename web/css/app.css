@@ -1537,3 +1537,9 @@ body[data-theme="light"] #recordsView .rc-mark-history .rc-mark-row{border-color
 #recordsView .rc-mark-tabs button{min-height:46px;touch-action:manipulation}
 #recordsView .rc-mark-subject-filter label{min-height:34px;padding:4px 8px;border-radius:10px;background:#eee4fa}
 #recordsView .rc-mark-chart-scroll{touch-action:pan-x pan-y; -webkit-overflow-scrolling:touch}
+
+/* Records follow-up: keep subject filters exclusive to Subject-wise and give completed chapters a clear corner check. */
+#recordsView .rc-mark-subject-filter[hidden]{display:none!important}
+#recordsView .rc-chapter-status{width:27px;height:27px;flex:0 0 27px;display:grid;place-items:center;color:#a37bd7;font-size:22px;line-height:1}
+#recordsView .rc-chapter-status.is-complete{border-radius:50%;background:#20a77b;color:#fff;box-shadow:0 2px 7px #20a77b35}
+#recordsView .rc-chapter-status svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
