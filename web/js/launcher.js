@@ -34,7 +34,7 @@
   const itemId=(el)=>el.dataset.launcherId||(el.dataset.launcherId=el.id||'widget-item');
   grids.forEach((g,gi)=>[...g.children].forEach((el,i)=>{if(!el.dataset.launcherId)el.dataset.launcherId=el.id||((el.dataset.open||'item')+'-'+gi+'-'+i)}));
   const removedHomeItems=new Set(read(REMOVED_KEY,[]));
-  grids.forEach(g=>[...g.children].forEach(el=>{if(el.classList.contains('app-icon')&&removedHomeItems.has(itemId(el)))el.remove()}));
+  grids.forEach(g=>[...g.children].forEach(el=>{if(el.classList.contains('app-icon')&&removedHomeItems.has(itemId(el)))el.hidden=true}));
   const saveLayout=()=>write(LAYOUT_KEY,grids.map(g=>[...g.children].map(itemId)));
   function restoreLayout(){const saved=read(LAYOUT_KEY,null);if(!Array.isArray(saved))return;saved.forEach((ids,i)=>{if(!grids[i])return;ids.forEach(id=>{const el=[...document.querySelectorAll('.app-grid > *')].find(x=>itemId(x)===id);if(el)grids[i].appendChild(el)})})}
   function hexRgba(hex,a){const h=String(hex||'#e889b0').replace('#','');const n=parseInt(h.length===3?h.split('').map(c=>c+c).join(''):h,16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'}
@@ -337,10 +337,15 @@
       if(action==='info')alert((item.querySelector('b')?.textContent||'App')+'\\nShytphone app shortcut');
       if(action==='remove'){
         if(isWidget){item.remove();saveLayout()}
-        else{const ids=[...removedHomeItems];ids.push(itemId(item));removedHomeItems.clear();ids.forEach(x=>removedHomeItems.add(x));write(REMOVED_KEY,[...removedHomeItems]);item.remove();saveLayout()}
+        else{const id=itemId(item);removedHomeItems.add(id);write(REMOVED_KEY,[...removedHomeItems]);item.hidden=true;saveLayout()}
       }
     });
   }
+  window.ShytphoneLauncher={
+    apps:()=>[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].map(el=>({id:itemId(el),route:el.dataset.open,title:el.querySelector('b')?.textContent||el.dataset.open,installed:!el.hidden,protected:el.dataset.open==='appstore'})),
+    install(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el)return false;el.hidden=false;removedHomeItems.delete(id);write(REMOVED_KEY,[...removedHomeItems]);saveLayout();return true},
+    remove(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el||el.dataset.open==='appstore')return false;el.hidden=true;removedHomeItems.add(id);write(REMOVED_KEY,[...removedHomeItems]);saveLayout();return true}
+  };
   function beginDrag(item,e){
     const rect=item.getBoundingClientRect(), sourceGrid=item.parentElement;
     activePage=Math.max(0,grids.indexOf(sourceGrid));
