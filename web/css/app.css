@@ -1049,3 +1049,14 @@ body.keyboard-open .system-nav{opacity:0;visibility:hidden;pointer-events:none;t
 .lyf-habit-cover{width:100%;height:190px;object-fit:cover;aspect-ratio:16/9;border-radius:15px;margin-bottom:8px}.lyf-habit-hero:has(.lyf-habit-cover){padding:12px}.lyf-habit-hero:has(.lyf-habit-cover) h2{padding:0 8px}
 
 .lyf-habit-list-cover{width:74px;height:58px;object-fit:cover;aspect-ratio:16/9;border-radius:11px;flex:0 0 auto}.lyf-habit-card-v2:has(.lyf-habit-list-cover){padding:9px}
+
+/* Shyt Lyf refresh: compact page switcher and safe scroll area. */
+#shytLyfView{padding:calc(env(safe-area-inset-top) + 4px) 0 calc(62px + env(safe-area-inset-bottom));}
+#shytLyfView>.lyf-header{padding:8px 16px 10px;min-height:54px;border-bottom:1px solid #ffffff0d}
+#shytLyfView>.lyf-header h2{font-size:20px;margin:0;letter-spacing:-.3px}
+#shytLyfView>.lyf-scroll{padding:10px 14px calc(20px + env(safe-area-inset-bottom));}
+#shytLyfView .lyf-tabs{position:sticky;top:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 -2px 14px;padding:7px 2px 10px;background:#11141cf5;z-index:10;overflow:visible}
+#shytLyfView .lyf-tabs button{min-width:0;text-align:center;padding:10px 4px;font-size:11px;border-radius:14px;white-space:nowrap}
+#shytLyfView #lyfPanel{padding-bottom:18px}
+#shytLyfView .lyf-header .back-btn{display:grid!important;width:36px;height:36px}
+@media(max-width:350px){#shytLyfView .lyf-tabs{gap:3px}#shytLyfView .lyf-tabs button{font-size:10px;padding-inline:2px}}

@@ -140,8 +140,8 @@ test('real DOM: custom To-Do list is created and stored without tasks',()=>{
 test('real DOM: Back from Shyt Lyf goal composer returns to the goal list',()=>{
   const data={vision:'',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{}};
   const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='shytlyf')cb(null,{data,updatedAt:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
-  window.prompt=()=> 'goal';window.document.querySelector('[data-open="shytlyf"]').click();window.document.getElementById('lyfQuickAdd').click();
-  assert.ok(window.document.getElementById('lyfGoalForm'));window.document.getElementById('navBack').click();
+  window.document.querySelector('[data-open="shytlyf"]').click();window.document.querySelector('[data-lyf-tab="goals"]').click();window.document.querySelector('#lyfPanel [data-lyf-action="add-goal"]').click();
+  assert.ok(window.document.getElementById('lyfGoalForm'));window.document.querySelector('[data-goal-cancel]').click();
   assert.equal(window.document.getElementById('lyfGoalForm'),null);assert.ok(window.document.querySelector('[data-lyf-action="add-goal"]'));
   assert.equal(errors.length,0);dom.window.close();
 });
