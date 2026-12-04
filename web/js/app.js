@@ -28,6 +28,7 @@
   const shytLyfView = document.getElementById('shytLyfView');
   const settingsView = document.getElementById('settingsView');
   const goalsView = document.getElementById('goalsView');
+  const recordsView = document.getElementById('recordsView');
   const browserView = document.getElementById('browserView');
   const noteEditor = document.getElementById('noteEditor');
   const taskEditor = document.getElementById('taskEditor');
@@ -264,10 +265,10 @@
   },true);
 
   function openApp(name) {
-    unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();
+    unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();
     if(name!=='notes')closeSecretNotes();
     trackRecentApp(name);
-    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, browserView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
@@ -279,6 +280,7 @@
     if (name === 'shytlyf') { shytLyfView?.classList.remove('hidden'); if(!lyfLoaded)loadShytLyfFromCloud(); else renderShytLyf(); }
     if (name === 'settings') { settingsView?.classList.remove('hidden'); renderPhoneSettings(); }
     if (name === 'goals') { goalsView?.classList.remove('hidden'); window.ShytphoneGoals?.open(); }
+    if (name === 'records') { recordsView?.classList.remove('hidden'); window.ShytphoneRecords?.open(); }
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
@@ -288,7 +290,7 @@
     if (journalEditor && !journalEditor.classList.contains('hidden')) { try { saveJournalEntry(); } catch (_) {} }
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => openApp(btn.dataset.open)));
