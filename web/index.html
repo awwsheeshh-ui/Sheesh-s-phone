@@ -139,10 +139,11 @@
       <button class="back-btn" data-close>←</button>
       <div class="notes-title-wrap" id="notesTitleLongPress"><p class="eyebrow">YOUR SPACE</p><h2 id="notesTitleText">Notes</h2></div>
       <input id="notesSearchInput" class="notes-search-input hidden" type="search" placeholder="Search notes…" autocomplete="off">
-      <button class="icon-btn" id="notesArchiveToggle" aria-label="Show archived notes">Archive</button>
+      <button class="icon-btn notes-archive-button" id="notesArchiveToggle" aria-label="Show archived notes" title="Archive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM3 4h18v3H3zM9 11h6"/></svg></button>
       <button class="icon-btn" id="notesViewToggle" aria-label="Switch list or grid view" title="List or grid"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
       <button class="icon-btn" id="notesSearchBtn" aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/></svg></button>
     </div>
+    <div class="notes-selection-bar hidden" id="notesSelectionBar"><span id="notesSelectionCount">0 selected</span><button type="button" id="notesSelectionCancel">Cancel</button><button type="button" id="notesSelectionDelete">Delete</button></div>
     <p class="notes-status" id="notesStatus" role="status"></p>
     <button type="button" class="sync-conflict hidden" id="notesSyncResolve">Resolve Notes sync conflict</button>
     <button type="button" class="sync-conflict hidden" id="notesSyncBackup">Download Notes conflict backup</button>
@@ -214,17 +215,10 @@
       <button class="icon-btn" id="editorBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
       <div class="editor-actions">
         <button class="icon-btn" id="editorPin" aria-label="Pin" title="Pin">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 17v5"/>
-            <path d="M8 3h8l-1 7h3l-6 5-6-5h3L8 3z"/>
-          </svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 3.5h7.6l-.9 5.2 2.7 2.6v1.3H6.4v-1.3l2.7-2.6-.9-5.2Z"/><path d="M12 12.6V21M9.5 3.5h5"/></svg>
         </button>
         <button class="icon-btn" id="editorArchive" aria-label="Archive" title="Archive">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="4" rx="1"/>
-            <path d="M5 8v11a1 1 0 001 1h12a1 1 0 001-1V8"/>
-            <path d="M10 12h4"/>
-          </svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM3 4h18v3H3z"/><path d="M9 11h6M7 7v13M17 7v13"/></svg>
         </button>
         <button class="icon-btn" id="editorDelete" aria-label="Delete" title="Delete">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -239,6 +233,10 @@
     <div class="editor-body" id="editorBody">
       <div class="editor-title" id="editorTitle" contenteditable="true" data-placeholder="Title"></div>
       <div class="editor-content" id="editorContent" contenteditable="true" data-placeholder="Note"></div>
+    </div>
+    <div class="note-history-controls" aria-label="Undo and redo">
+      <button type="button" id="noteUndo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-2"/></svg></button>
+      <button type="button" id="noteRedo" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9h-9a7 7 0 0 0 0 14h2"/></svg></button>
     </div>
     <div class="format-fab-wrap">
       <div class="format-toolbar" id="formatToolbar">
@@ -256,10 +254,6 @@
       <button class="format-fab" id="formatFab">Aa</button>
     </div>
     <div class="theme-panel hidden" id="themePanel"></div>
-    <div class="note-img-preview hidden" id="noteImgPreview">
-      <button type="button" class="note-img-preview-close" id="noteImgPreviewClose" aria-label="Close">×</button>
-      <img id="noteImgPreviewImg" alt="Preview">
-    </div>
   </section>
 
   <section class="app-view hidden" id="todoView">

@@ -344,7 +344,7 @@
     if (shytLyfView && !shytLyfView.classList.contains('hidden') && document.querySelector('#lyfPanel [data-goal-cancel]')) { document.querySelector('#lyfPanel [data-goal-cancel]').click(); return; }
     if (shytLyfView && !shytLyfView.classList.contains('hidden') && lyfTab !== 'todo') { lyfTab='todo'; renderShytLyf(); return; }
     if (!taskEditor?.classList.contains('hidden')) { try{saveCurrentTask()}catch(_){} closeTaskEditor(); return; }
-    if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden'); return; }
+    if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden');currentNoteId=null;formatToolbar?.classList.remove('open');return; }
     if (journalEditor && !journalEditor.classList.contains('hidden')) { saveJournalEntry(); journalEditor.classList.add('hidden'); return; }
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return;
     closeApp();
@@ -520,7 +520,26 @@
   const notesViewModeKey='shytphone-notes-view-mode-v1';
   let notesViewMode=scopedStorage.getItem(notesViewModeKey)||'grid';
   let notesArchiveMode=false;
-  document.getElementById('notesArchiveToggle')?.addEventListener('click',e=>{notesArchiveMode=!notesArchiveMode;e.currentTarget.textContent=notesArchiveMode?'Notes':'Archive';renderNotes()});
+  const selectedNoteIds=new Set();
+  let noteSelectionTimer=null,noteLongPressTriggered=false;
+  const noteSelectionBar=document.getElementById('notesSelectionBar');
+  function renderNoteSelection(){
+    const count=selectedNoteIds.size;
+    noteSelectionBar?.classList.toggle('hidden',!count);
+    const label=document.getElementById('notesSelectionCount');if(label)label.textContent=count+' selected';
+    document.getElementById('notesSelectionDelete')?.toggleAttribute('disabled',!count);
+    document.getElementById('notesSelectionCancel')?.classList.toggle('hidden',!count);
+    document.querySelectorAll('#notesGrid .note-card').forEach(card=>card.classList.toggle('selected',selectedNoteIds.has(card.dataset.id)));
+  }
+  function toggleNoteSelection(id){if(selectedNoteIds.has(id))selectedNoteIds.delete(id);else selectedNoteIds.add(id);renderNoteSelection()}
+  function clearNoteSelection(){selectedNoteIds.clear();renderNoteSelection()}
+  document.getElementById('notesSelectionCancel')?.addEventListener('click',clearNoteSelection);
+  document.getElementById('notesSelectionDelete')?.addEventListener('click',()=>{
+    if(!selectedNoteIds.size)return;
+    const count=selectedNoteIds.size;if(!confirm('Delete '+count+' selected note'+(count===1?'':'s')+'? This cannot be undone.'))return;
+    notes=notes.filter(n=>!selectedNoteIds.has(n.id));clearNoteSelection();saveNotes();renderNotes();
+  });
+  document.getElementById('notesArchiveToggle')?.addEventListener('click',e=>{notesArchiveMode=!notesArchiveMode;clearNoteSelection();e.currentTarget.setAttribute('aria-label',notesArchiveMode?'Show active notes':'Show archived notes');e.currentTarget.title=notesArchiveMode?'Back to Notes':'Archive';renderNotes()});
   function renderNotes() {
     const grid = document.getElementById('notesGrid');
     const empty = document.getElementById('notesEmpty');
@@ -530,8 +549,14 @@
     empty.style.display = sorted.length ? 'none' : '';
     grid.classList.toggle('list-view',notesViewMode==='list');
     const title=document.getElementById('notesTitleText');if(title)title.textContent=notesSecretMode?'Secret Notes':'Notes';
-    grid.innerHTML = sorted.map(n => `<div class="note-card ${n.pinned ? 'pinned' : ''}" data-id="${escapeHtml(n.id)}"><div class="note-card-title">${escapeHtml(n.title || 'Untitled')}</div><div class="note-card-body">${escapeHtml((n.content || '').replace(/<[^>]+>/g, ' ').slice(0, 120))}</div></div>`).join('');
-    grid.querySelectorAll('.note-card').forEach(card => card.addEventListener('click', () => openNoteEditor(card.dataset.id)));
+    grid.innerHTML = sorted.map(n => `<div class="note-card ${n.pinned ? 'pinned' : ''}" data-id="${escapeHtml(n.id)}" aria-selected="${selectedNoteIds.has(n.id)}"><div class="note-card-title">${escapeHtml(n.title || 'Untitled')}</div><div class="note-card-body">${escapeHtml((n.content || '').replace(/<[^>]+>/g, ' ').slice(0, 120))}</div><span class="note-card-selected-mark" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m4 10 4 4 8-9"/></svg></span></div>`).join('');
+    grid.querySelectorAll('.note-card').forEach(card=>{
+      card.addEventListener('pointerdown',()=>{noteLongPressTriggered=false;clearTimeout(noteSelectionTimer);noteSelectionTimer=setTimeout(()=>{noteLongPressTriggered=true;toggleNoteSelection(card.dataset.id);if(navigator.vibrate)navigator.vibrate(20)},430)});
+      ['pointerup','pointercancel','pointerleave'].forEach(type=>card.addEventListener(type,()=>clearTimeout(noteSelectionTimer)));
+      card.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(noteSelectionTimer);if(noteLongPressTriggered)return;noteLongPressTriggered=true;toggleNoteSelection(card.dataset.id)});
+      card.addEventListener('click',()=>{if(noteLongPressTriggered){noteLongPressTriggered=false;return}if(selectedNoteIds.size){toggleNoteSelection(card.dataset.id);return}openNoteEditor(card.dataset.id)});
+    });
+    renderNoteSelection();
   }
   let currentNoteId = null;
   const editorTitle = document.getElementById('editorTitle');
@@ -540,8 +565,14 @@
   const formatFab = document.getElementById('formatFab');
   const textColorRow = document.getElementById('textColorRow');
   const noteImageInput = document.getElementById('noteImageInput');
-  const noteImgPreview = document.getElementById('noteImgPreview');
-  const noteImgPreviewImg = document.getElementById('noteImgPreviewImg');
+  let noteUndoStack=[],noteRedoStack=[],noteHistoryTimer=null,noteHistoryApplying=false;
+  const noteUndoButton=document.getElementById('noteUndo'),noteRedoButton=document.getElementById('noteRedo');
+  function noteSnapshot(){return {title:editorTitle?.innerHTML||'',content:editorContent?.innerHTML||''}}
+  function updateNoteHistoryButtons(){if(noteUndoButton)noteUndoButton.disabled=noteUndoStack.length<2;if(noteRedoButton)noteRedoButton.disabled=!noteRedoStack.length}
+  function pushNoteHistory(){if(noteHistoryApplying||!currentNoteId)return;const snap=noteSnapshot(),last=noteUndoStack[noteUndoStack.length-1];if(last&&last.title===snap.title&&last.content===snap.content)return;noteUndoStack.push(snap);if(noteUndoStack.length>80)noteUndoStack.shift();noteRedoStack=[];updateNoteHistoryButtons()}
+  function applyNoteHistory(snap){noteHistoryApplying=true;if(editorTitle)editorTitle.innerHTML=snap.title;if(editorContent)editorContent.innerHTML=snap.content;bindNoteImages(editorContent);linkifyNote(editorContent);saveCurrentNote();noteHistoryApplying=false;updateNoteHistoryButtons()}
+  function noteHistoryStep(direction){const from=direction==='undo'?noteUndoStack:noteRedoStack,to=direction==='undo'?noteRedoStack:noteUndoStack;if(from.length<(direction==='undo'?2:1))return;to.push(noteSnapshot());if(direction==='undo')from.pop();const target=direction==='undo'?from[from.length-1]:from.pop();if(target)applyNoteHistory(target)}
+  noteUndoButton?.addEventListener('click',()=>noteHistoryStep('undo'));noteRedoButton?.addEventListener('click',()=>noteHistoryStep('redo'));
   const TEXT_COLORS = ['#f2f0fa','#ff8a8a','#f5d89c','#a8e6cf','#7eb8f7','#c7b8f3','#f8a4c8','#8fd4a8'];
 
   function openNoteEditor(id) {
@@ -553,6 +584,8 @@
     if (editorContent) editorContent.innerHTML = sanitizeNoteHtml(n.content);
     document.getElementById('editorPin')?.classList.toggle('active-pin', !!n.pinned);
     noteEditor.classList.remove('hidden');
+    formatToolbar?.classList.remove('open');
+    noteUndoStack=[noteSnapshot()];noteRedoStack=[];updateNoteHistoryButtons();
     bindNoteImages(editorContent);
     linkifyNote(editorContent);
     try { tg?.BackButton?.show(); } catch (_) {}
@@ -665,10 +698,10 @@
   ['pointerup','pointercancel','pointerleave'].forEach(type=>notesTitleLongPress?.addEventListener(type,()=>clearTimeout(secretTitleTimer)));
   notesTitleLongPress?.addEventListener('click',e=>{if(secretTitleTriggered){e.preventDefault();e.stopPropagation();secretTitleTriggered=false}else if(notesSecretMode){closeSecretNotes()}});
 
-  document.getElementById('editorBack')?.addEventListener('click', () => { saveCurrentNote(); noteEditor.classList.add('hidden'); currentNoteId = null; });
+  document.getElementById('editorBack')?.addEventListener('click', () => { saveCurrentNote(); noteEditor.classList.add('hidden'); currentNoteId = null; formatToolbar?.classList.remove('open'); });
   document.getElementById('editorDelete')?.addEventListener('click', () => {
     if (!currentNoteId) return;
-    if (confirm('Delete note?')) { notes = notes.filter(x => x.id !== currentNoteId); saveNotes(); renderNotes(); noteEditor.classList.add('hidden'); currentNoteId = null; }
+    if (confirm('Delete note?')) { notes = notes.filter(x => x.id !== currentNoteId); saveNotes(); renderNotes(); noteEditor.classList.add('hidden'); currentNoteId = null; formatToolbar?.classList.remove('open'); }
   });
   document.getElementById('editorPin')?.addEventListener('click', () => {
     const n = notes.find(x => x.id === currentNoteId);
@@ -679,11 +712,12 @@
   document.getElementById('editorArchive')?.addEventListener('click', () => {
     const n = notes.find(x => x.id === currentNoteId);
     if (!n) return;
-    n.archived = !n.archived; saveNotes(); renderNotes(); noteEditor.classList.add('hidden');
+    saveCurrentNote();n.archived = !n.archived;saveNotes();renderNotes();noteEditor.classList.add('hidden');currentNoteId=null;formatToolbar?.classList.remove('open');
   });
 
   if (textColorRow) textColorRow.innerHTML = TEXT_COLORS.map(c => `<button type="button" class="text-swatch" data-color="${c}" style="background:${c}"></button>`).join('');
-  formatFab?.addEventListener('click', () => formatToolbar?.classList.toggle('open'));
+  formatFab?.addEventListener('click',e=>{e.stopPropagation();formatToolbar?.classList.toggle('open')});
+  document.addEventListener('pointerdown',e=>{if(formatToolbar?.classList.contains('open')&&!e.target.closest('#formatToolbar')&&!e.target.closest('#formatFab'))formatToolbar.classList.remove('open')},true);
   formatToolbar?.addEventListener('mousedown', e => e.preventDefault());
   formatToolbar?.querySelectorAll('[data-cmd]').forEach(btn => {
     btn.addEventListener('click', () => { document.execCommand(btn.dataset.cmd, false, btn.dataset.val || null); editorContent?.focus(); });
@@ -737,8 +771,8 @@
     document.execCommand('insertHTML', false, html);
     bindNoteImages(editorContent);
   }
-  editorTitle?.addEventListener('input', saveCurrentNote);
-  editorContent?.addEventListener('input', saveCurrentNote);
+  editorTitle?.addEventListener('input',()=>{saveCurrentNote();clearTimeout(noteHistoryTimer);noteHistoryTimer=setTimeout(pushNoteHistory,180)});
+  editorContent?.addEventListener('input',()=>{saveCurrentNote();clearTimeout(noteHistoryTimer);noteHistoryTimer=setTimeout(pushNoteHistory,180)});
 
   function bindNoteImages(root) {
     if (!root) return;
@@ -756,14 +790,6 @@
           return;
         }
         if (e.target.classList.contains('note-img-resize')) return;
-        clearTimeout(wrap._tapTimer);
-        wrap._tapTimer = setTimeout(() => {
-          const img = wrap.querySelector('img');
-          if (img && noteImgPreview && noteImgPreviewImg) {
-            noteImgPreviewImg.src = img.src;
-            noteImgPreview.classList.remove('hidden');
-          }
-        }, 280);
       });
       wrap.querySelector('.note-img-resize')?.addEventListener('pointerdown', e => {
         e.preventDefault(); e.stopPropagation(); clearTimeout(wrap._tapTimer);
@@ -807,8 +833,6 @@
       if (href) { try { if (tg?.openLink) tg.openLink(href); else window.open(href, '_blank'); } catch { window.open(href, '_blank'); } }
     }
   });
-  document.getElementById('noteImgPreviewClose')?.addEventListener('click', () => noteImgPreview?.classList.add('hidden'));
-  noteImgPreview?.addEventListener('click', e => { if (e.target === noteImgPreview) noteImgPreview.classList.add('hidden'); });
 
   // ==================== TO-DO (core kept) ====================
   const TODO_KEY = 'shytphone-todos-v1';

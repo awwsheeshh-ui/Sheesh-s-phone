@@ -1543,3 +1543,63 @@ body[data-theme="light"] #recordsView .rc-mark-history .rc-mark-row{border-color
 #recordsView .rc-chapter-status{width:27px;height:27px;flex:0 0 27px;display:grid;place-items:center;color:#a37bd7;font-size:22px;line-height:1}
 #recordsView .rc-chapter-status.is-complete{border-radius:50%;background:#20a77b;color:#fff;box-shadow:0 2px 7px #20a77b35}
 #recordsView .rc-chapter-status svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+
+
+/* Notes polish: selection, editor controls, undo/redo and a unified app-icon finish. */
+#notesView .notes-header{position:relative;min-height:58px;gap:8px;align-items:center}
+#notesView .notes-title-wrap{flex:1 1 auto;min-width:0;transition:opacity .15s}
+#notesView .notes-title-wrap h2{line-height:1.15}
+#notesView .notes-search-input{position:absolute;left:46px;right:142px;top:7px;width:auto;min-width:0;height:42px;z-index:3;padding:0 12px;border:1px solid #ffffff20;border-radius:14px;background:#202431;color:var(--text);box-shadow:0 5px 16px #0003}
+#notesView .notes-search-input.hidden{display:none!important}
+#notesView .notes-header:has(.notes-search-input:not(.hidden)) .notes-title-wrap{visibility:hidden}
+#notesView .notes-archive-button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#notesView .notes-archive-button{font-size:0;flex:0 0 42px}
+.notes-selection-bar{display:flex;align-items:center;gap:9px;margin:0 0 10px;padding:9px 11px;border:1px solid #bba4f044;border-radius:14px;background:#9c80d51a}
+.notes-selection-bar.hidden{display:none!important}
+.notes-selection-bar span{flex:1;font-size:12px;font-weight:700;color:var(--text)}
+.notes-selection-bar button{padding:8px 12px;border-radius:10px;background:#ffffff12;font-size:12px}
+.notes-selection-bar #notesSelectionDelete{background:#d96e8e;color:#27131d;font-weight:800}
+.notes-selection-bar button:disabled{opacity:.45}
+.note-card{position:relative;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.note-card.selected{border-color:#b99df3!important;background:linear-gradient(145deg,#342b49,#242536)!important;box-shadow:0 0 0 2px #b99df344,inset 0 0 0 1px #ffffff14}
+.note-card-selected-mark{position:absolute;top:10px;right:10px;width:23px;height:23px;border:1.5px solid #aaa3b8;border-radius:50%;display:grid;place-items:center;background:#161923e8;color:#fff;opacity:0;transform:scale(.8);transition:.15s}
+.note-card.selected .note-card-selected-mark{opacity:1;transform:scale(1);background:#9b7bd8;border-color:#cdb9ff}
+.note-card-selected-mark svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.note-editor .editor-top{position:relative;display:flex;align-items:center;justify-content:space-between;min-height:64px;padding:calc(env(safe-area-inset-top) + 9px) 14px 8px}
+.note-editor .editor-actions{margin-left:auto;display:flex;justify-content:flex-end;gap:9px}
+.note-editor .editor-actions .icon-btn{width:48px;height:48px;display:grid;place-items:center;border:1px solid #ffffff0c;border-radius:16px;background:linear-gradient(145deg,#202532,#171b25);box-shadow:inset 0 1px #ffffff12,0 5px 14px #0003}
+.note-editor .editor-actions .icon-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.note-editor #editorPin.active-pin{color:#d6b9ff;background:linear-gradient(145deg,#3a3150,#242032);border-color:#bda2f455}
+.note-editor #editorArchive{color:#b9c9e5}
+.note-editor #editorDelete{color:#f19aab}
+.note-editor .format-fab-wrap{right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:36}
+.note-editor .format-toolbar{max-width:min(330px,calc(100vw - 32px));max-height:min(55vh,440px);overflow-y:auto;overscroll-behavior:contain;backdrop-filter:blur(16px);border:1px solid #ffffff18;box-shadow:0 14px 38px #0009}
+.note-editor .format-toolbar button{min-width:38px;min-height:38px;display:grid;place-items:center;border-radius:11px;background:#ffffff12}
+.note-editor .format-toolbar button:active{background:#ffffff25}
+.note-history-controls{position:absolute;left:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:35;display:flex;gap:8px}
+.note-history-controls button{width:46px;height:46px;display:grid;place-items:center;border:1px solid #ffffff16;border-radius:15px;background:linear-gradient(145deg,#272d3b,#1a1e29);color:#e6e0f1;box-shadow:0 8px 20px #0006,inset 0 1px #ffffff15}
+.note-history-controls button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.note-history-controls button:disabled{opacity:.35;box-shadow:none}
+.note-history-controls button:not(:disabled):active{transform:scale(.94)}
+/* App logos share the same rounded, softly-lit tile language as Goals, while each keeps its own colour identity. */
+.app-icon .app-art{width:58px;height:58px;border-radius:19px;position:relative;isolation:isolate;border:1px solid #ffffff35;box-shadow:inset 0 1px 2px #ffffff70,inset 0 -7px 13px #0002,0 8px 18px #0004;}
+.app-icon .app-art:before{content:"";position:absolute;inset:1px 1px 48% 1px;border-radius:18px 18px 12px 12px;background:linear-gradient(#ffffff42,transparent);pointer-events:none;z-index:-1}
+.app-icon .app-art svg{width:33px!important;height:33px!important;stroke:#fff!important;stroke-width:2.1!important;filter:drop-shadow(0 2px 2px #0003)}
+.app-icon .app-art svg [fill="#fff"],.app-icon .app-art svg [fill="#ffffff"]{fill:#ffffff!important}
+.gallery-art{background:linear-gradient(145deg,#70d7c0,#278c91)!important;color:#fff!important}
+.journal-art{background:linear-gradient(145deg,#ffb4ce,#c65e91)!important;color:#fff!important}
+.notes-art{background:linear-gradient(145deg,#ffd77f,#df8d43)!important;color:#fff!important}
+.settings-art{background:linear-gradient(145deg,#a6a5ff,#6157c9)!important;color:#fff!important}
+.todo-art{background:linear-gradient(145deg,#83e2b0,#359b7e)!important;color:#fff!important}
+.widgets-art{background:linear-gradient(145deg,#c3a9ff,#7657d2)!important;color:#fff!important}
+.store-art{background:linear-gradient(145deg,#ffcf91,#e17b56)!important;color:#fff!important}
+.music-art{background:linear-gradient(145deg,#e1b7ff,#8959c6)!important;color:#fff!important}
+.browser-art{background:linear-gradient(145deg,#8be0e8,#348cb6)!important;color:#fff!important}
+.calc-art{background:linear-gradient(145deg,#a7caff,#557ac4)!important;color:#fff!important}
+.clock-art{background:linear-gradient(145deg,#f4ca83,#cb785d)!important;color:#fff!important}
+.tools-art{background:linear-gradient(145deg,#b7c5d8,#657c9e)!important;color:#fff!important}
+.records-art{background:linear-gradient(145deg,#a8e0c5,#478f79)!important;color:#fff!important}
+.goals-art{background:linear-gradient(145deg,#c9b8ff,#7958cb)!important;color:#fff!important}
+.goals-art img{width:100%;height:100%;object-fit:contain;padding:6px;filter:drop-shadow(0 2px 3px #0003)}
+.shytlyf-art{background:linear-gradient(145deg,#9ee7d8,#378f83)!important;color:#fff!important}
+@media(max-width:360px){.note-editor .editor-actions{gap:6px}.note-editor .editor-actions .icon-btn{width:43px;height:43px}.note-history-controls{left:12px}.note-history-controls button{width:42px;height:42px}}

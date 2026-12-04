@@ -288,3 +288,36 @@ test('real DOM: Shyt Store lists built-in apps and reinstalls a removed home sho
   assert.equal(errors.length,0);
   }finally{dom.window.close()}
 });
+
+
+test('Notes: long-press selection supports bulk deleting multiple notes',()=>{
+  const notes=[{id:'one',title:'First',content:'A'},{id:'two',title:'Second',content:'B'},{id:'three',title:'Third',content:'C'}];
+  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='notes')cb(null,{notes,updatedAt:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true})}});
+  const d=window.document;d.querySelector('[data-open="notes"]').click();
+  const first=d.querySelector('.note-card[data-id="one"]'),second=d.querySelector('.note-card[data-id="two"]');
+  first.dispatchEvent(new window.MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+  first.dispatchEvent(new window.MouseEvent('click',{bubbles:true}));
+  second.dispatchEvent(new window.MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+  assert.equal(d.getElementById('notesSelectionBar').classList.contains('hidden'),false);
+  assert.equal(d.getElementById('notesSelectionCount').textContent,'2 selected');
+  d.getElementById('notesSelectionDelete').click();
+  const saved=JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-notes-unsynced-v1'));
+  assert.deepEqual(saved.map(n=>n.id),['three']);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('Notes: editor toolbar closes outside, and undo/redo restores text',async()=>{
+  const notes=[{id:'note',title:'History',content:'<p>Start</p>'}];
+  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='notes')cb(null,{notes,updatedAt:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true})}});
+  const d=window.document;d.querySelector('[data-open="notes"]').click();d.querySelector('.note-card').click();
+  const toolbar=d.getElementById('formatToolbar');d.getElementById('formatFab').click();assert.equal(toolbar.classList.contains('open'),true);
+  d.body.dispatchEvent(new window.Event('pointerdown',{bubbles:true}));assert.equal(toolbar.classList.contains('open'),false);
+  const editor=d.getElementById('editorContent');editor.innerHTML='<p>First edit</p>';editor.dispatchEvent(new window.Event('input',{bubbles:true}));
+  await new Promise(resolve=>window.setTimeout(resolve,220));
+  editor.innerHTML='<p>Second edit</p>';editor.dispatchEvent(new window.Event('input',{bubbles:true}));
+  await new Promise(resolve=>window.setTimeout(resolve,220));
+  d.getElementById('noteUndo').click();assert.match(editor.textContent,/First edit/);
+  d.getElementById('noteRedo').click();assert.match(editor.textContent,/Second edit/);
+  d.getElementById('editorBack').click();assert.equal(d.getElementById('noteEditor').classList.contains('hidden'),true);
+  assert.equal(errors.length,0);dom.window.close();
+});
