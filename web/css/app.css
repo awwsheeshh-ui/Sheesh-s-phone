@@ -1196,3 +1196,35 @@ body[data-theme="light"] #recordsView{background:#f5f3fa;color:#282333}body[data
 #shytLyfView:has(#lyfPanel .lg-form) .lyf-tabs,
 #shytLyfView:has(#lyfPanel .lyf-habit-back) .lyf-tabs,
 #shytLyfView:has(#lyfPanel .task-editor:not(.hidden)) .lyf-tabs{display:none!important}
+
+
+/* Syllabus Tracker */
+#recordsView .rc-progress{height:9px;border-radius:99px;background:#ffffff16;overflow:hidden;margin:10px 0}
+#recordsView .rc-progress i,#recordsView .rc-chartbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#a78bfa,#d6b7ff)}
+#recordsView .rc-legend{font-size:11px;margin-top:8px}
+#recordsView .rc-bars{display:flex;gap:12px;margin:14px 0 9px}
+#recordsView .rc-bars>div{flex:1;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;background:#ffffff09;font-size:12px}
+#recordsView .rc-bars b{font-size:18px}
+#recordsView .rc-chartbar{height:8px;border-radius:99px;background:#ffffff16;overflow:hidden}
+#recordsView .rc-chapter{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;padding:14px 4px;border-bottom:1px solid #ffffff12;gap:12px}
+#recordsView .rc-chapter:last-child{border-bottom:0}
+#recordsView .rc-chapter span,#recordsView .rc-task span{display:grid;gap:4px;min-width:0}
+#recordsView .rc-chapter strong,#recordsView .rc-task strong{font-size:14px}
+#recordsView .rc-chapter small,#recordsView .rc-task small{font-size:11px;color:#aaa6b7}
+#recordsView .rc-chapter>b{font-size:20px;color:#bca7f2}
+#recordsView .rc-task{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid #ffffff12}
+#recordsView .rc-task:last-child{border-bottom:0}
+#recordsView .rc-task span{flex:1}
+#recordsView .rc-check{width:25px;height:25px;flex:0 0 25px;border:1.5px solid #777184;border-radius:8px;display:grid;place-items:center;font-size:15px}
+#recordsView .rc-check.done{background:#8e79c8;border-color:#8e79c8;color:#fff}
+#recordsView .rc-more{padding:7px 10px;color:#aaa6b7}
+#recordsView .rc-wide{width:100%;text-align:center}
+#recordsView .rc-history{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #ffffff12;font-size:12px}
+#recordsView .rc-history small{color:#aaa6b7;text-align:right}
+#recordsView .rc-top{gap:8px}
+#recordsView .rc-top>div{flex:1;min-width:0}
+#recordsView .rc-top>button:not(.rc-back){white-space:nowrap;font-size:12px;padding:9px 11px}
+body[data-theme="light"] #recordsView .rc-progress,body[data-theme="light"] #recordsView .rc-chartbar{background:#e8e3f0}
+body[data-theme="light"] #recordsView .rc-bars>div{background:#f2eff7}
+body[data-theme="light"] #recordsView .rc-chapter,body[data-theme="light"] #recordsView .rc-task,body[data-theme="light"] #recordsView .rc-history{border-color:#e8e3ef}
+body[data-theme="light"] #recordsView .rc-chapter small,body[data-theme="light"] #recordsView .rc-task small,body[data-theme="light"] #recordsView .rc-history small{color:#777184}
