@@ -17,6 +17,7 @@
   const pages = document.getElementById('pages');
   const viewport = document.getElementById('viewport');
   const galleryView = document.getElementById('galleryView');
+  const appStoreView = document.getElementById('appStoreView');
   const aboutView = document.getElementById('aboutView');
   const notesView = document.getElementById('notesView');
   const journalView = document.getElementById('journalView');
@@ -264,11 +265,53 @@
     navScrollTimer=setTimeout(()=>document.body.classList.remove('nav-auto-hidden'),700);
   },true);
 
+  const storeCatalog={
+    gallery:{category:'Personal',icon:'▧',color:'gallery-art',tagline:'A private home for your photos.',description:'Keep your personal photos together, browse them in a calm grid, and sync your gallery with your Shytphone bot.'},
+    journal:{category:'Personal',icon:'✎',color:'journal-art',tagline:'A little space to write things down.',description:'Capture daily notes, ideas and plans. Browse entries by date or notebook, and keep your writing private.'},
+    notes:{category:'Productivity',icon:'▤',color:'notes-art',tagline:'Save thoughts before they disappear.',description:'Create searchable notes, organize your ideas, archive older pages and pick up where you left off.'},
+    settings:{category:'Utilities',icon:'⚙',color:'settings-art',tagline:'Make Shytphone feel like yours.',description:'Choose your appearance and control how phone navigation behaves while you scroll.'},
+    todo:{category:'Productivity',icon:'✓',color:'todo-art',tagline:'A clear plan for what comes next.',description:'Organize tasks by list, set priorities and due dates, track subtasks and keep today in view.'},
+    widgets:{category:'Utilities',icon:'▦',color:'widgets-art',tagline:'Shape the home screen around you.',description:'Add, arrange and personalize useful home-screen widgets, from your To-Do list to clocks.'},
+    about:{category:'Utilities',icon:'♫',color:'music-art',tagline:'A small corner for Shytphone.',description:'Learn about the phone and explore the built-in tools and experiences.'},
+    browser:{category:'Utilities',icon:'◎',color:'browser-art',tagline:'A quick window to the web.',description:'Open a website or search from inside your phone.'},
+    calculator:{category:'Utilities',icon:'＋',color:'calc-art',tagline:'Everyday maths, close at hand.',description:'A simple calculator for quick sums and small calculations.'},
+    clock:{category:'Utilities',icon:'◷',color:'clock-art',tagline:'Keep an eye on the time.',description:'Check the time with a clean clock screen and choose the home clock style in Widgets.'},
+    records:{category:'Productivity',icon:'⌁',color:'records-art',tagline:'See the progress behind your days.',description:'Record personal metrics, build custom fields and view changes over time.'},
+    goals:{category:'Productivity',icon:'◎',color:'goals-art',tagline:'Turn what matters into steady progress.',description:'Set meaningful goals, connect tasks and habits, and keep your next steps visible.'},
+    shytlyf:{category:'Personal',icon:'✦',color:'shytlyf-art',tagline:'Your personal space for the whole journey.',description:'Bring habits, plans, goals, journaling and activity into one thoughtful daily space.'}
+  };
+  let storeFilter='All',storeQuery='',storeSelected=null;
+  function storeApps(){return (window.ShytphoneLauncher?.apps?.()||[]).filter(a=>a.route!=='appstore').map(a=>({...a,...(storeCatalog[a.route]||{category:'Utilities',icon:'✦',tagline:'A Shytphone app.',description:'A built-in experience, made for Shytphone.'})}))}
+  function renderStore(){
+    if(!appStoreView)return;
+    const categories=['All','Productivity','Personal','Utilities'],apps=storeApps();
+    const cats=document.getElementById('storeCategories'),list=document.getElementById('storeList'),featured=document.getElementById('storeFeatured'),detail=document.getElementById('storeDetail');
+    if(!cats||!list||!featured||!detail)return;
+    cats.innerHTML=categories.map(c=>'<button type="button" data-store-category="'+c+'" class="'+(storeFilter===c?'active':'')+'">'+c+'</button>').join('');
+    const q=storeQuery.trim().toLowerCase(),found=apps.filter(a=>(storeFilter==='All'||a.category===storeFilter)&&(!q||(a.title+' '+a.category+' '+a.tagline+' '+a.description).toLowerCase().includes(q)));
+    const spotlight=apps.find(a=>a.route==='shytlyf')||apps[0];
+    featured.innerHTML=q||storeFilter!=='All'||!spotlight?'':`<button type="button" class="store-spotlight" data-store-detail="${spotlight.id}"><span class="store-spot-art ${spotlight.color}">${spotlight.icon}</span><span><small>MADE FOR YOUR PHONE</small><strong>${escapeHtml(spotlight.title)}</strong><em>${escapeHtml(spotlight.tagline)}</em></span><b>›</b></button>`;
+    document.getElementById('storeListTitle').textContent=q?'Search results':storeFilter==='All'?'Explore apps':storeFilter+' apps';
+    document.getElementById('storeCount').textContent=found.length+' app'+(found.length===1?'':'s');
+    list.innerHTML=found.map(a=>`<article class="store-app-row"><button type="button" class="store-app-main" data-store-detail="${a.id}"><span class="store-app-icon ${a.color}">${a.icon}</span><span class="store-app-copy"><strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.tagline)}</small><em>${a.category}</em></span></button><button type="button" class="store-app-action ${a.installed?'installed':''}" data-store-action="${a.id}">${a.installed?'Open':'Get'}</button></article>`).join('')||'<div class="store-empty"><span>⌕</span><strong>No apps found</strong><p>Try another name or category.</p></div>';
+    if(storeSelected){const a=apps.find(x=>x.id===storeSelected);if(a){appStoreView.classList.add('is-detail');detail.classList.remove('hidden');detail.innerHTML=`<header class="store-detail-top"><button type="button" data-store-back aria-label="Back to store">‹</button><span>APP DETAILS</span><button type="button" data-store-back aria-label="Close details">×</button></header><div class="store-detail-body"><span class="store-detail-icon ${a.color}">${a.icon}</span><span class="store-category-label">${a.category} · SHYTPHONE</span><h2>${escapeHtml(a.title)}</h2><p class="store-detail-tagline">${escapeHtml(a.tagline)}</p><p class="store-detail-description">${escapeHtml(a.description)}</p><div class="store-detail-facts"><div><strong>Built in</strong><span>Designed for Shytphone</span></div><div><strong>Private by design</strong><span>No external app install required</span></div></div><div class="store-detail-actions"><button type="button" class="store-primary" data-store-action="${a.id}">${a.installed?'Open app':'Add to home'}</button>${a.installed?'<button type="button" class="store-remove" data-store-remove="'+a.id+'">Remove from home</button>':''}</div></div>`;return}storeSelected=null}
+    appStoreView.classList.remove('is-detail');detail.classList.add('hidden');detail.replaceChildren();
+  }
+  appStoreView?.addEventListener('click',e=>{
+    const back=e.target.closest('[data-store-back]');if(back){storeSelected=null;renderStore();return}
+    const remove=e.target.closest('[data-store-remove]');if(remove){window.ShytphoneLauncher?.remove(remove.dataset.storeRemove);storeSelected=null;renderStore();return}
+    const action=e.target.closest('[data-store-action]');if(action){const a=storeApps().find(x=>x.id===action.dataset.storeAction);if(!a)return;if(!a.installed){window.ShytphoneLauncher?.install(a.id);renderStore()}else{storeSelected=null;renderStore();closeApp();openApp(a.route)}return}
+    const category=e.target.closest('[data-store-category]');if(category){storeFilter=category.dataset.storeCategory;renderStore();return}
+    const item=e.target.closest('[data-store-detail]');if(item){storeSelected=item.dataset.storeDetail;renderStore()}
+  });
+  document.getElementById('storeSearch')?.addEventListener('input',e=>{storeQuery=e.target.value;renderStore()});
+
   function openApp(name) {
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();
     if(name!=='notes')closeSecretNotes();
     trackRecentApp(name);
-    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, appStoreView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
+    if (name === 'appstore') { appStoreView?.classList.remove('hidden'); renderStore(); }
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
@@ -290,7 +333,7 @@
     if (journalEditor && !journalEditor.classList.contains('hidden')) { try { saveJournalEntry(); } catch (_) {} }
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, appStoreView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => openApp(btn.dataset.open)));

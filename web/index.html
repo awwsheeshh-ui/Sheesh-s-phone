@@ -30,6 +30,7 @@
               </svg>
             </span><b>Notes</b>
           </button>
+          <button class="app-icon" data-open="appstore" data-launcher-id="appstore"><span class="app-art store-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 18h32l-3 23H11L8 18Z"/><path d="M17 18a7 7 0 0 1 14 0M18 27h12M24 22v10"/></svg></span><b>Shyt Store</b></button>
           <button class="app-icon" data-open="settings">
             <span class="app-art settings-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 5h7l1.4 5.1a15 15 0 0 1 3.2 1.3l4.8-2.2 4.9 4.9-2.2 4.8a15 15 0 0 1 1.3 3.2L46 23.5v7l-5.1 1.4a15 15 0 0 1-1.3 3.2l2.2 4.8-4.9 4.9-4.8-2.2a15 15 0 0 1-3.2 1.3L27.5 48h-7l-1.4-5.1a15 15 0 0 1-3.2-1.3l-4.8 2.2-4.9-4.9 2.2-4.8a15 15 0 0 1-1.3-3.2L2 29.5v-7l5.1-1.4a15 15 0 0 1 1.3-3.2l-2.2-4.8 4.9-4.9 4.8 2.2a15 15 0 0 1 3.2-1.3z" transform="translate(0 -2) scale(1)"/><circle cx="24" cy="22" r="7"/></svg></span><b>Settings</b>
           </button>
@@ -96,6 +97,16 @@
     </div>
   </section>
 
+
+  <section class="app-view hidden" id="appStoreView" aria-label="Shyt Store">
+    <header class="store-header"><div><p class="eyebrow">MADE FOR THIS PHONE</p><h1>Shyt Store</h1><p>Only the apps that live in Shytphone.</p></div><button type="button" class="store-close" data-close aria-label="Close store">×</button></header>
+    <div class="store-search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="storeSearch" type="search" placeholder="Search apps" autocomplete="off"></div>
+    <div class="store-categories" id="storeCategories" aria-label="App categories"></div>
+    <div class="store-featured" id="storeFeatured"></div>
+    <div class="store-list-head"><h2 id="storeListTitle">Explore apps</h2><span id="storeCount"></span></div>
+    <div class="store-list" id="storeList"></div>
+    <div class="store-detail hidden" id="storeDetail"></div>
+  </section>
 
   <section class="app-view hidden" id="widgetsView">
     <div class="widgets-head"><button class="back-btn" id="widgetsBack" data-close>←</button><div><p class="eyebrow">HOME SCREEN</p><h2>Widgets</h2></div></div>

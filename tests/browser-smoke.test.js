@@ -263,3 +263,22 @@ test('Goals task and subtask edit and delete controls preserve task completion',
   assert.equal(JSON.parse(window.localStorage.getItem(key))[0].title,'Edited task');d.querySelector('[data-task-remove="t"]').click();assert.equal(JSON.parse(window.localStorage.getItem(key)).length,0);
   assert.equal(errors.length,0);dom.window.close();
 });
+
+test('real DOM: Shyt Store lists built-in apps and reinstalls a removed home shortcut',()=>{
+  const {dom,window,errors}=makeApp();const d=window.document;
+  const notes=window.ShytphoneLauncher.apps().find(app=>app.route==='notes');assert.ok(notes);
+  assert.equal(window.ShytphoneLauncher.remove(notes.id),true);
+  const shortcut=[...d.querySelectorAll('.app-icon[data-open="notes"]')].find(el=>el.dataset.launcherId===notes.id);
+  assert.equal(shortcut.hidden,true);
+  d.querySelector('[data-open="appstore"]').click();
+  assert.match(d.getElementById('storeList').textContent,/Notes/);
+  const get=d.querySelector('[data-store-action="'+notes.id+'"]');assert.equal(get.textContent,'Get');get.click();
+  assert.equal(shortcut.hidden,false);
+  assert.equal(d.querySelector('[data-store-action="'+notes.id+'"]').textContent,'Open');
+  d.querySelector('[data-store-detail="'+notes.id+'"]').click();
+  assert.equal(d.getElementById('appStoreView').classList.contains('is-detail'),true);
+  assert.match(d.getElementById('storeDetail').textContent,/Private by design/);
+  d.querySelector('[data-store-back]').click();
+  assert.equal(d.getElementById('appStoreView').classList.contains('is-detail'),false);
+  assert.equal(errors.length,0);dom.window.close();
+});
