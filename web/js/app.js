@@ -873,8 +873,8 @@
   const todoProgressText = document.getElementById('todoProgressText');
   function updateProgress() {
     const relevant = todos.filter(t => t.completed || !isUpcoming(t.due));
-    const done = relevant.filter(t => t.completed).length;
-    const total = relevant.length;
+    const done = relevant.reduce((n,t)=>n+(t.completed?1:0)+(t.subtasks||[]).filter(x=>x.done).length,0);
+    const total = relevant.reduce((n,t)=>n+1+(t.subtasks||[]).length,0);
     const pct = total ? Math.round((done / total) * 100) : 0;
     if (todoProgressFill) todoProgressFill.style.width = pct + '%';
     if (todoProgressText) todoProgressText.textContent = `${done} of ${total} done`;
@@ -893,7 +893,8 @@
     return `<div class="todo-item ${t.completed ? 'done' : ''} ${expanded ? 'expanded' : ''}" data-id="${escapeHtml(t.id)}"><div class="todo-item-main"><button class="todo-check ${t.completed ? 'checked' : ''}" aria-label="Toggle"></button><div class="todo-item-body"><div class="todo-item-title">${escapeHtml(t.title || 'Untitled')} ${expandHint}</div><div class="todo-item-meta">${list ? `<span style="color:${/^#[0-9a-f]{3,8}$/i.test(list.color||'')?list.color:'#c7b8f3'}">${escapeHtml(list.name)}</span>` : ''}${dueLabel ? `<span class="due ${dueClass}">${escapeHtml(dueLabel)}</span>` : ''}${prio}${extraMeta}</div></div><button class="todo-star-btn ${t.starred ? 'starred' : ''}" aria-label="Star">${starSvg}</button></div>${subHtml}</div>`;
   }
   function renderTodos() {
-    try { renderHomeWidget(); } catch(_) {}
+    window.ShytphoneTodos={list:()=>todos.map(t=>({...t,subtasks:(t.subtasks||[]).map(x=>({...x}))})),create:partial=>createTask(partial),update:(id,changes)=>updateTask(id,changes)};
+  try { renderHomeWidget(); } catch(_) {}
     const list = getFilteredTodos();
     if (todoEmpty) todoEmpty.style.display = list.length ? 'none' : '';
     updateProgress();
@@ -956,14 +957,11 @@
     document.getElementById('taskTitle').value = t.title || '';
     document.getElementById('taskNotes').value = t.notes || '';
     document.getElementById('taskDue').value = t.due || '';
-    document.getElementById('taskPriority').value = t.priority || 'none';
+
     document.getElementById('taskCheck').classList.toggle('checked', !!t.completed);
     document.getElementById('taskStar').classList.toggle('active-pin', !!t.starred);
     document.getElementById('taskList').innerHTML = todoLists.map(l => `<option value="${escapeHtml(l.id)}" ${l.id === t.listId ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('');
-    const reminderEl=document.getElementById('taskReminder');if(reminderEl)reminderEl.value=t.remindAt||'';
-    const repeatEl=document.getElementById('taskRepeat');if(repeatEl)repeatEl.value=t.repeat||'none';
-    const durationEl=document.getElementById('taskDuration');if(durationEl)durationEl.value=t.duration||'';
-    const tagsEl=document.getElementById('taskTags');if(tagsEl)tagsEl.value=(t.tags||[]).join(', ');
+    const goalSelect=document.getElementById('taskGoal');if(goalSelect){const goals=window.ShytphoneGoals?.list?.()||[];goalSelect.innerHTML='<option value="">No linked goal</option>'+goals.map(g=>'<option value="'+escapeHtml(g.id)+'">'+escapeHtml(g.title)+'</option>').join('');goalSelect.value=t.goalId||'';}
     const subtaskList = document.getElementById('subtaskList');
     subtaskList.innerHTML = (t.subtasks || []).map(s => `<div class="subtask-row ${s.done ? 'done' : ''}"><input type="checkbox" ${s.done ? 'checked' : ''}><input type="text" value="${escapeHtml(s.text)}" placeholder="Subtask"></div>`).join('');
     document.getElementById('taskDelete').hidden = !!currentTaskDraft;
@@ -982,16 +980,13 @@
     })).filter(s => s.text);
     const changes = {
       title, notes: notesVal, due: document.getElementById('taskDue').value || '',
-      priority: document.getElementById('taskPriority').value, listId: document.getElementById('taskList').value,
+      listId: document.getElementById('taskList').value, goalId: document.getElementById('taskGoal')?.value||'',
       completed: document.getElementById('taskCheck').classList.contains('checked'),
-      starred: document.getElementById('taskStar').classList.contains('active-pin'), subtasks,
-      remindAt: document.getElementById('taskReminder')?.value||'', remindedAt:0,
-      repeat: document.getElementById('taskRepeat')?.value||'none',
-      duration: Number(document.getElementById('taskDuration')?.value)||0,
-      tags: (document.getElementById('taskTags')?.value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,8)
+      starred: document.getElementById('taskStar').classList.contains('active-pin'), subtasks
     };
     if (currentTaskDraft) { createTask({ ...currentTaskDraft, ...changes }); currentTaskDraft = null; document.getElementById('taskDelete').hidden = false; }
     else updateTask(currentTaskId, changes);
+    window.ShytphoneGoals?.linkTodo?.(currentTaskId, changes.goalId);
     return true;
   }
   function openListSheet(){

@@ -29,6 +29,7 @@
   const expandedTasks=new Set();
   function updateTaskCompletion(t){
     if(Array.isArray(t.subtasks)&&t.subtasks.length)t.done=t.subtasks.every(sub=>!!sub.done);
+    if(t.todoId)todoApi()?.update(t.todoId,{completed:!!t.done,subtasks:(t.subtasks||[]).map(sub=>({text:sub.title,done:!!sub.done}))});
   }
   const syncKey=prefix+'shytphone-goals-sync-v1';
   const syncBackupKey=prefix+'shytphone-goals-conflict-backup-v1';
@@ -115,6 +116,8 @@
   const dateLabel=s=>s?new Date(s+'T12:00:00').toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'}):'Not set';
   const remaining=g=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(g.targetDate||'')))return 'No deadline';const date=new Date(g.targetDate+'T12:00:00'),now=new Date();if(!Number.isFinite(date.getTime()))return 'No deadline';const n=Math.round((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);return n<0?'Overdue':n===0?'Due today':n===1?'1 day left':n+' days left'};
   const goalTasks=g=>tasks.filter(t=>t.goalId===g.id);
+  const todoApi=()=>window.ShytphoneTodos;
+  window.ShytphoneGoals={open,close,back,list:()=>goals.map(g=>({id:g.id,title:g.title})),linkTodo:(todoId,goalId)=>{const todo=todoApi()?.list?.().find(t=>t.id===todoId);tasks=tasks.filter(t=>t.todoId!==todoId);if(todo&&goalId)tasks.unshift({id:todoId,todoId,title:todo.title,description:todo.notes||'',date:todo.due||'',done:!!todo.completed,goalId,subtasks:(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))});save()}};
   function open(){renderHome();root.classList.remove('hidden');loadGoals();try{tg?.BackButton?.show()}catch(_){}}
   function back(){
     const overlay=root.querySelector('.lg-task-backdrop');
@@ -164,6 +167,20 @@
     root.querySelectorAll('[data-goal-color]').forEach(b=>b.addEventListener('click',()=>{chosenColor=b.dataset.goalColor;root.querySelectorAll('[data-goal-color]').forEach(x=>x.classList.toggle('selected',x===b))}));
     root.querySelector('#lgCreateForm').addEventListener('submit',e=>{e.preventDefault();const d=new FormData(e.currentTarget),title=String(d.get('title')||'').trim();if(!title)return;if(d.get('area')==='Custom'&&!String(d.get('customArea')||'').trim()){customArea.setCustomValidity('Enter a life area');customArea.reportValidity();return}const g={id:uid(),title,why:String(d.get('why')||'').trim(),area:String(d.get('area')==='Custom'?d.get('customArea')||'':d.get('area')||selectedArea||'Personal development').trim(),impact:String(d.get('impact')||'High'),startDate:String(d.get('startDate')||''),targetDate:String(d.get('targetDate')||''),icon:visualMode==='icon'?chosenIcon:'',banner:visualMode==='image'?bannerData:'',bannerPosition,color:chosenColor,progress:0,done:false,created:Date.now(),milestones:[],subgoals:[],progressHistory:[],metric:null};goals.unshift(g);save();renderDetail(g,'overview')});
   }
+  function milestoneRows(g){return g.milestones.map((m,i)=>'<label class="lg-roadmap-row"><input type="checkbox" data-milestone="'+esc(m.id)+'" '+(m.done?'checked':'')+'><span class="lg-step-no">'+(i+1)+'</span><span class="lg-step-copy"><strong>'+esc(m.title)+'</strong><small>'+(m.done?'Completed':'Milestone')+'</small></span><button type="button" data-remove-milestone="'+esc(m.id)+'">×</button></label>').join('')||'<p class="lg-muted">Add a milestone when you are ready.</p>'}
+  function updateMilestoneProgress(g,refresh){const total=g.milestones.length,complete=g.milestones.filter(x=>x.done).length;if(total){g.progress=Math.round(complete/total*100);g.progressHistory.push({date:today(),value:g.progress});g.done=g.progress===100}if(refresh)renderDetail(g,'overview')}
+  function openMilestoneComposer(g){
+    const layer=document.createElement('div');layer.className='lg-task-backdrop';
+    layer.innerHTML='<form class="lg-task-composer lg-milestone-composer" aria-label="Add milestones"><div class="lg-task-head"><h3>Add milestones</h3><button type="button" data-milestone-close aria-label="Close">×</button></div><label for="lgMilestoneTitle">Milestone name</label><input id="lgMilestoneTitle" name="title" maxlength="140" placeholder="Enter a milestone" autocomplete="off"><p class="lg-milestone-hint" aria-live="polite">Add milestones one at a time, then save.</p><div class="lg-milestone-actions"><button type="button" data-milestone-more>Add more</button><button type="submit">Save</button></div></form>';
+    root.append(layer);const form=layer.querySelector('form'),input=form.elements.title,hint=layer.querySelector('.lg-milestone-hint');let added=0;
+    const close=()=>layer.remove();
+    const add=()=>{const title=input.value.trim();if(!title){input.focus();return false}g.milestones.push({id:uid(),title,done:false});updateMilestoneProgress(g,false);save();root.querySelector('.lg-roadmap').innerHTML=milestoneRows(g);added++;hint.textContent=added+' milestone'+(added===1?'':'s')+' added';input.value='';input.focus();return true};
+    layer.querySelector('[data-milestone-more]').addEventListener('click',add);
+    form.addEventListener('submit',e=>{e.preventDefault();if(input.value.trim()){if(add())close()}else if(added)close();else input.focus()});
+    layer.querySelector('[data-milestone-close]').addEventListener('click',close);
+    layer.addEventListener('click',e=>{if(e.target===layer)close()});input.focus();
+  }
+
   function openTaskPicker(layer,type,form){
     layer.querySelector('.lg-picker-backdrop')?.remove();const labels={date:'Choose date',priority:'Choose priority',tag:'Add tag'};const value=type==='date'?form.elements.date.value:type==='priority'?form.elements.priority.value:form.elements.tag.value;const sheet=document.createElement('div');sheet.className='lg-picker-backdrop';
     sheet.innerHTML='<div class="lg-picker-card"><div class="lg-task-grabber"></div><div class="lg-task-head"><h3>'+labels[type]+'</h3><button type="button" data-picker-close>×</button></div>'+(type==='date'?'<input type="date" data-picker-value value="'+esc(value)+'">':type==='priority'?'<div class="lg-picker-options">'+['Normal','High','Low'].map(x=>'<button type="button" data-picker-option="'+x+'" class="'+(x===value?'selected':'')+'">'+x+'</button>').join('')+'</div>':'<input data-picker-value maxlength="40" placeholder="Add a tag" value="'+esc(value)+'">')+'<button type="button" class="lg-submit" data-picker-save>Save</button></div>';
@@ -172,21 +189,21 @@
   }
   function openGoalTaskComposer(g){
     const layer=document.createElement('div');layer.className='lg-task-backdrop';
-    layer.innerHTML='<form class="lg-task-composer lg-clean-task"><div class="lg-task-grabber"></div><div class="lg-task-head"><h3>New task</h3><button type="button" data-task-close>×</button></div><input name="title" required maxlength="140" placeholder="Task name"><textarea name="description" rows="2" placeholder="Description (optional)"></textarea><div class="lg-task-meta"><button type="button" data-task-date>＋ Date</button><button type="button" data-task-priority>＋ Priority</button><button type="button" data-task-tag>＋ Tags</button></div><input type="date" name="date" hidden><select name="priority" hidden><option>Normal</option><option>High</option><option>Low</option></select><input name="tag" hidden><div class="lg-task-selected" aria-live="polite"></div><button class="lg-submit" type="submit">Create task</button></form>';
+    layer.innerHTML='<form class="lg-task-composer lg-clean-task"><div class="lg-task-grabber"></div><div class="lg-task-head"><h3>New task</h3><button type="button" data-task-close>×</button></div><select name="existingTodo"><option value="">Create a new To-Do</option>'+(todoApi()?.list?.()||[]).filter(t=>!t.goalId).map(t=>'<option value="'+esc(t.id)+'">Link: '+esc(t.title||'Untitled')+'</option>').join('')+'</select><input name="title" maxlength="140" placeholder="Task name"><textarea name="description" rows="2" placeholder="Description (optional)"></textarea><div class="lg-task-meta"><button type="button" data-task-date>＋ Date</button><button type="button" data-task-priority>＋ Priority</button><button type="button" data-task-tag>＋ Tags</button></div><input type="date" name="date" hidden><select name="priority" hidden><option>Normal</option><option>High</option><option>Low</option></select><input name="tag" hidden><div class="lg-task-selected" aria-live="polite"></div><button class="lg-submit" type="submit">Create task</button></form>';
     root.append(layer);const form=layer.querySelector('form'),close=()=>layer.remove();
     layer.addEventListener('click',e=>{if(e.target===layer||e.target.closest('[data-task-close]'))close()});
     layer.querySelector('[data-task-date]').addEventListener('click',()=>openTaskPicker(layer,'date',form));
     layer.querySelector('[data-task-priority]').addEventListener('click',()=>openTaskPicker(layer,'priority',form));
     layer.querySelector('[data-task-tag]').addEventListener('click',()=>openTaskPicker(layer,'tag',form));
-    form.addEventListener('submit',e=>{e.preventDefault();const d=new FormData(form),title=String(d.get('title')||'').trim();if(!title)return;tasks.unshift({id:uid(),title,description:String(d.get('description')||''),date:String(d.get('date')||''),priority:String(d.get('priority')||'Normal'),tag:String(d.get('tag')||''),done:false,goalId:g.id,subtasks:[]});save();close();renderDetail(g,'tasks')});
+    form.addEventListener('submit',e=>{e.preventDefault();const d=new FormData(form),title=String(d.get('title')||'').trim();if(!title)return;const existing=String(d.get('existingTodo')||'');let todo;if(existing){todo=todoApi()?.list?.().find(x=>x.id===existing);if(!todo)return;todoApi()?.update(existing,{goalId:g.id});}else{if(!title)return;todo=todoApi()?.create({title,notes:String(d.get('description')||''),due:String(d.get('date')||''),completed:false,goalId:g.id,subtasks:[]})||{id:uid(),title,done:false,goalId:g.id,subtasks:[]};}tasks.unshift({id:todo.id,todoId:todo.id,title:todo.title,description:todo.notes||'',date:todo.due||'',priority:String(d.get('priority')||'Normal'),tag:String(d.get('tag')||''),done:!!todo.completed,goalId:g.id,subtasks:(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))});save();close();renderDetail(g,'tasks')});
   }
   function renderGoalTask(g,t){
     t.subtasks=Array.isArray(t.subtasks)?t.subtasks:[];
     root.innerHTML='<div class="goals-top"><button class="back-btn" data-goals-back>←</button><div><p class="eyebrow">TASK</p><h2>Task details</h2></div><button class="goals-menu" data-task-delete>⋮</button></div><div class="goals-scroll lg-task-detail"><div class="lg-task-detail-title"><label><input type="checkbox" id="lgTaskDone" '+(t.done?'checked':'')+'><input id="lgTaskTitle" value="'+esc(t.title)+'" maxlength="140"></label><textarea id="lgTaskDescription" placeholder="Description">'+esc(t.description||'')+'</textarea></div><div class="lg-task-detail-meta"><span>'+esc(t.priority||'Normal')+'</span><span>'+esc(t.date||'No due date')+'</span></div><section class="lg-subtasks"><div class="lg-panel-head"><h3>Subtasks</h3><span>'+t.subtasks.filter(x=>x.done).length+'/'+t.subtasks.length+'</span></div><div id="lgSubtaskList">'+t.subtasks.map(x=>'<label class="lg-subtask-row"><input type="checkbox" data-subtask="'+esc(x.id)+'" '+(x.done?'checked':'')+'><span>'+esc(x.title)+'</span><button type="button" data-subtask-remove="'+esc(x.id)+'">×</button></label>').join('')+'</div><form id="lgSubtaskForm" class="lg-subtask-add"><input name="title" required placeholder="＋ Add subtask"><button type="submit">Add</button></form></section></div>';
     root.querySelector('[data-goals-back]').addEventListener('click',()=>renderDetail(g,'tasks'));
-    root.querySelector('#lgTaskDone').addEventListener('change',e=>{t.done=e.target.checked;t.subtasks.forEach(s=>s.done=t.done);save();renderGoalTask(g,t)});
-    root.querySelector('#lgTaskTitle').addEventListener('change',e=>{t.title=e.target.value.trim()||t.title;save()});
-    root.querySelector('#lgTaskDescription').addEventListener('change',e=>{t.description=e.target.value;save()});
+    root.querySelector('#lgTaskDone').addEventListener('change',e=>{t.done=e.target.checked;t.subtasks.forEach(s=>s.done=t.done);if(t.todoId)todoApi()?.update(t.todoId,{completed:t.done,subtasks:t.subtasks.map(s=>({text:s.title,done:s.done}))});save();renderGoalTask(g,t)});
+    root.querySelector('#lgTaskTitle').addEventListener('change',e=>{t.title=e.target.value.trim()||t.title;if(t.todoId)todoApi()?.update(t.todoId,{title:t.title});save()});
+    root.querySelector('#lgTaskDescription').addEventListener('change',e=>{t.description=e.target.value;if(t.todoId)todoApi()?.update(t.todoId,{notes:t.description});save()});
     root.querySelector('#lgSubtaskForm').addEventListener('submit',e=>{e.preventDefault();const input=e.currentTarget.elements.title,title=input.value.trim();if(!title)return;t.subtasks.push({id:uid(),title,done:false});updateTaskCompletion(t);save();renderGoalTask(g,t)});
     root.querySelectorAll('[data-subtask]').forEach(el=>el.addEventListener('change',()=>{const sub=t.subtasks.find(x=>x.id===el.dataset.subtask);if(sub){sub.done=el.checked;updateTaskCompletion(t);save();renderGoalTask(g,t)}}));
     root.querySelectorAll('[data-subtask-remove]').forEach(el=>el.addEventListener('click',()=>{t.subtasks=t.subtasks.filter(x=>x.id!==el.dataset.subtask);updateTaskCompletion(t);save();renderGoalTask(g,t)}));
@@ -196,7 +213,7 @@
   const deleteIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7M14 10v7"/></svg>';
   function renderDetail(g,tab){
     if(!g)return renderHome();currentGoal=g;currentTab=tab;g.milestones=g.milestones||[];g.subgoals=g.subgoals||[];g.progressHistory=g.progressHistory||[];
-    const linked=goalTasks(g),doneTasks=linked.filter(t=>t.done).length,doneMilestones=g.milestones.filter(m=>m.done).length;
+    const linked=goalTasks(g);linked.forEach(t=>{const todo=t.todoId&&todoApi()?.list?.().find(x=>x.id===t.todoId);if(todo){t.title=todo.title;t.description=todo.notes||'';t.date=todo.due||'';t.done=!!todo.completed;t.subtasks=(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))}});const doneTasks=linked.filter(t=>t.done).length,doneMilestones=g.milestones.filter(m=>m.done).length;
     const nav='';
     const artwork=safeBanner(g.banner)?'<img class="lg-detail-cover lg-full-cover" src="'+safeBanner(g.banner)+'" style="object-position:'+safePosition(g.bannerPosition)+'" alt="Goal cover">':'<div class="lg-detail-cover lg-cover-fallback"><span>'+esc(g.icon||'✦')+'</span></div>';
     let body='';
@@ -208,9 +225,9 @@
     root.querySelector('[data-complete]').addEventListener('click',()=>{g.done=!g.done;g.progress=g.done?100:Math.min(99,pct(g));save();renderDetail(g,'overview')});
     root.querySelector('[data-goal-menu]').addEventListener('click',()=>{if(confirm('Delete this goal? Its linked tasks will also be removed.')){goals=goals.filter(x=>x.id!==g.id);tasks=tasks.filter(t=>t.goalId!==g.id);save();renderHome()}});
     root.querySelector('[data-progress]')?.addEventListener('click',()=>{const v=prompt('Set progress from 0 to 100',String(pct(g)));if(v===null||v.trim()===''||!Number.isFinite(Number(v)))return;g.progress=Math.max(0,Math.min(100,Number(v)));g.done=g.progress===100;g.progressHistory.push({date:today(),value:g.progress});save();renderDetail(g,'overview')});
-    root.querySelectorAll('[data-add-milestone]').forEach(b=>b.addEventListener('click',()=>{const v=prompt('Milestone name');if(!v?.trim())return;g.milestones.push({id:uid(),title:v.trim(),done:false});save();renderDetail(g,'overview')}));
-    root.querySelectorAll('[data-milestone]').forEach(el=>el.addEventListener('change',()=>{const m=g.milestones.find(x=>x.id===el.dataset.milestone);if(!m)return;m.done=el.checked;const total=g.milestones.length,complete=g.milestones.filter(x=>x.done).length;if(total){g.progress=Math.round(complete/total*100);g.progressHistory.push({date:today(),value:g.progress});g.done=g.progress===100}save();renderDetail(g,'overview')}));
-    root.querySelectorAll('[data-remove-milestone]').forEach(b=>b.addEventListener('click',()=>{g.milestones=g.milestones.filter(m=>m.id!==b.dataset.removeMilestone);save();renderDetail(g,'overview')}));
+    root.querySelectorAll('[data-add-milestone]').forEach(b=>b.addEventListener('click',()=>openMilestoneComposer(g)));
+    root.querySelectorAll('[data-milestone]').forEach(el=>el.addEventListener('change',()=>{const m=g.milestones.find(x=>x.id===el.dataset.milestone);if(!m)return;m.done=el.checked;updateMilestoneProgress(g,false);save()}));
+    root.querySelectorAll('[data-remove-milestone]').forEach(b=>b.addEventListener('click',()=>{g.milestones=g.milestones.filter(m=>m.id!==b.dataset.removeMilestone);updateMilestoneProgress(g,false);save()}));
     root.querySelectorAll('[data-add-task]').forEach(b=>b.addEventListener('click',()=>openGoalTaskComposer(g)));
     root.querySelectorAll('[data-task-toggle-expand]').forEach(b=>b.addEventListener('click',()=>{const panel=b.closest('.lg-task-expand')?.querySelector('[data-sublist]');if(!panel)return;panel.hidden=!panel.hidden;b.classList.toggle('expanded',!panel.hidden);b.setAttribute('aria-expanded',String(!panel.hidden));if(panel.hidden)expandedTasks.delete(b.dataset.taskToggleExpand);else expandedTasks.add(b.dataset.taskToggleExpand)}));
     root.querySelectorAll('[data-task-edit]').forEach(b=>b.addEventListener('click',()=>{const t=linked.find(x=>x.id===b.dataset.taskEdit);if(t)renderGoalTask(g,t)}));
@@ -228,5 +245,5 @@
     root.querySelectorAll('[data-subtask-plus]').forEach(b=>b.addEventListener('click',()=>{const form=b.closest('[data-sublist]')?.querySelector('[data-inline-add]');if(form){form.hidden=false;form.querySelector('input').focus();b.hidden=true}}));
     root.querySelectorAll('[data-inline-add]').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();const t=tasks.find(x=>x.id===form.dataset.inlineAdd),title=form.elements.title.value.trim();if(!t||!title)return;t.subtasks=Array.isArray(t.subtasks)?t.subtasks:[];t.subtasks.push({id:uid(),title,done:false});updateTaskCompletion(t);expandedTasks.add(t.id);save();renderDetail(g,'tasks')}));
   }
-  window.ShytphoneGoals={open,close,back};
+
 })();
