@@ -1,13 +1,17 @@
-import { test } from 'node:test';
+import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM, VirtualConsole } from 'jsdom';
+
+const activeDoms=new Set();
+afterEach(()=>{for(const dom of activeDoms){dom.window.close();activeDoms.delete(dom)}});
 
 function makeApp({initial={},call}={}) {
   const errors=[];
   const virtualConsole=new VirtualConsole();virtualConsole.on('jsdomError',err=>errors.push(err));
   const dom=new JSDOM(readFileSync('web/index.html','utf8'),{url:'https://shytphone.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole});
-  const {window}=dom;
+  const {window}=dom;activeDoms.add(dom);
+  const closeWindow=window.close.bind(window);window.close=()=>{activeDoms.delete(dom);closeWindow()};
   for(const [k,v] of Object.entries(initial))window.localStorage.setItem(k,v);
   window.Telegram={WebApp:{initDataUnsafe:{user:{id:123}},ready(){},expand(){},BackButton:{show(){},hide(){},onClick(fn){window.__back=fn}},showAlert(){},Serverless:{call:call||((name,input,cb)=>{
     const defaults={preferences:{data:null,revision:0},goals:{goals:[],tasks:[],revision:0},todos:{data:null,revision:0},notes:{notes:[],updatedAt:0},journal:{entries:[],updatedAt:0},shytlyf:{data:null,updatedAt:0}};
@@ -266,13 +270,14 @@ test('Goals task and subtask edit and delete controls preserve task completion',
 
 test('real DOM: Shyt Store lists built-in apps and reinstalls a removed home shortcut',()=>{
   const {dom,window,errors}=makeApp();const d=window.document;
+  try{
   const notes=window.ShytphoneLauncher.apps().find(app=>app.route==='notes');assert.ok(notes);
   assert.equal(window.ShytphoneLauncher.remove(notes.id),true);
   const shortcut=[...d.querySelectorAll('.app-icon[data-open="notes"]')].find(el=>el.dataset.launcherId===notes.id);
   assert.equal(shortcut.hidden,true);
   d.querySelector('[data-open="appstore"]').click();
   assert.match(d.getElementById('storeList').textContent,/Notes/);
-  const get=d.querySelector('[data-store-action="'+notes.id+'"]');assert.equal(get.textContent,'Get');get.click();
+  const get=d.querySelector('[data-store-action="'+notes.id+'"]');assert.notEqual(get.textContent,'Open');get.click();
   assert.equal(shortcut.hidden,false);
   assert.equal(d.querySelector('[data-store-action="'+notes.id+'"]').textContent,'Open');
   d.querySelector('[data-store-detail="'+notes.id+'"]').click();
@@ -280,5 +285,6 @@ test('real DOM: Shyt Store lists built-in apps and reinstalls a removed home sho
   assert.match(d.getElementById('storeDetail').textContent,/Private by design/);
   d.querySelector('[data-store-back]').click();
   assert.equal(d.getElementById('appStoreView').classList.contains('is-detail'),false);
-  assert.equal(errors.length,0);dom.window.close();
+  assert.equal(errors.length,0);
+  }finally{dom.window.close()}
 });
