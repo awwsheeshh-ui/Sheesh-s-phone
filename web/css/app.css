@@ -1386,3 +1386,19 @@ body[data-theme="light"] #recordsView .rc-mark-subject{border-color:#e8e3ef}
 #recordsView .rc-mark-subject-trends{padding:14px}
 #recordsView .rc-mark-subject-trends>.rc-expand-heading{margin:0}
 .store-detail-actions .store-uninstall{width:100%;padding:12px 16px;border:1px solid rgba(220,90,110,.35);border-radius:13px;background:transparent;color:#d66c83;font-weight:700}
+
+
+/* Keep launcher icons out of native touch scrolling so long-press and drag receive a complete pointer sequence. */
+#viewport #pages .app-grid>.app-icon,
+#viewport #pages .app-grid>.home-todo-widget,
+#viewport #pages .app-grid>.home-countdown-widget,
+#viewport #pages .app-grid>.home-clock-widget{
+  touch-action:none!important;
+  -webkit-user-select:none!important;
+  user-select:none!important;
+  -webkit-touch-callout:none!important;
+}
+#viewport #pages .app-grid>.app-icon *{
+  -webkit-user-select:none;
+  user-select:none;
+}
