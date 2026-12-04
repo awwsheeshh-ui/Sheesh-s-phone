@@ -2,6 +2,8 @@
   'use strict';
   const root=document.getElementById('goalsView');
   if(!root)return;
+  const rootAnchor=document.createComment?.('goals-app-anchor')||null;if(rootAnchor)root.parentNode?.insertBefore(rootAnchor,root);
+  let embedded=false;
   const tg=window.Telegram?.WebApp;
   const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -117,7 +119,7 @@
   const remaining=g=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(g.targetDate||'')))return 'No deadline';const date=new Date(g.targetDate+'T12:00:00'),now=new Date();if(!Number.isFinite(date.getTime()))return 'No deadline';const n=Math.round((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);return n<0?'Overdue':n===0?'Due today':n===1?'1 day left':n+' days left'};
   const goalTasks=g=>tasks.filter(t=>t.goalId===g.id);
   const todoApi=()=>window.ShytphoneTodos;
-  window.ShytphoneGoals={open,close,back,list:()=>goals.map(g=>({id:g.id,title:g.title})),linkHabit:(habitId,goalId,title,done)=>{const id='habit:'+habitId;let task=tasks.find(t=>t.habitId===habitId);if(!goalId){tasks=tasks.filter(t=>t.habitId!==habitId);save();return}if(!task){task={id,habitId,title:'Habit: '+title,goalId,done:!!done,subtasks:[],date:''};tasks.unshift(task)}else{task.title='Habit: '+title;task.goalId=goalId;task.done=!!done}save()},linkTodo:(todoId,goalId)=>{const todo=todoApi()?.list?.().find(t=>t.id===todoId);tasks=tasks.filter(t=>t.todoId!==todoId);if(todo&&goalId)tasks.unshift({id:todoId,todoId,title:todo.title,description:todo.notes||'',date:todo.due||'',done:!!todo.completed,goalId,subtasks:(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))});save()}};
+  window.ShytphoneGoals={open,close,back,renderInto(container){if(!container)return;embedded=true;container.replaceChildren(root);root.classList.remove('hidden');renderHome();loadGoals()},unmountEmbedded(){if(!embedded)return;embedded=false;root.classList.add('hidden');rootAnchor.parentNode?.insertBefore(root,rootAnchor.nextSibling)},list:()=>goals.map(g=>({id:g.id,title:g.title})),linkHabit:(habitId,goalId,title,done)=>{const id='habit:'+habitId;let task=tasks.find(t=>t.habitId===habitId);if(!goalId){tasks=tasks.filter(t=>t.habitId!==habitId);save();return}if(!task){task={id,habitId,title:'Habit: '+title,goalId,done:!!done,subtasks:[],date:''};tasks.unshift(task)}else{task.title='Habit: '+title;task.goalId=goalId;task.done=!!done}save()},linkTodo:(todoId,goalId)=>{const todo=todoApi()?.list?.().find(t=>t.id===todoId);tasks=tasks.filter(t=>t.todoId!==todoId);if(todo&&goalId)tasks.unshift({id:todoId,todoId,title:todo.title,description:todo.notes||'',date:todo.due||'',done:!!todo.completed,goalId,subtasks:(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))});save()}};
   function open(){renderHome();root.classList.remove('hidden');loadGoals();try{tg?.BackButton?.show()}catch(_){}}
   function back(){
     const overlay=root.querySelector('.lg-task-backdrop');
@@ -126,7 +128,7 @@
     if(button){button.click();return true}
     return false;
   }
-  function close(){root.classList.add('hidden')}
+  function close(){if(embedded){window.ShytphoneGoals.unmountEmbedded();window.ShytphoneLyf?.showTab('todo')}else root.classList.add('hidden')}
   function renderHome(){
     currentGoal=null;
     const active=goals.filter(g=>!g.done),completed=goals.filter(g=>g.done);
@@ -136,7 +138,7 @@
     const filter=()=>{const f=root.querySelector('#lgFilter')?.value||'active';const found=goals.filter(g=>f==='all'||(f==='completed'?g.done:!g.done));list.innerHTML=found.length?found.map(card).join(''):'<div class="lg-empty"><span>✧</span><h3>'+(goals.length?'No matching goals':'Nothing on the horizon yet.')+'</h3><p>'+(goals.length?'Try another filter.':'Choose something that matters to you. We’ll turn it into a clear plan.')+'</p><button data-goal-create>＋ Create a goal</button></div>';bind()};
     const bind=()=>{root.querySelectorAll('[data-goal-open]').forEach(b=>b.addEventListener('click',()=>renderDetail(goals.find(g=>g.id===b.dataset.goalOpen),'overview')));root.querySelectorAll('[data-goal-create]').forEach(b=>b.addEventListener('click',renderAreaPicker))};
     root.querySelector('#lgFilter').addEventListener('change',filter);
-    root.querySelector('[data-goals-close]').addEventListener('click',()=>document.getElementById('navHome')?.click());
+    root.querySelector('[data-goals-close]').addEventListener('click',()=>{if(embedded)close();else document.getElementById('navHome')?.click()});
     root.querySelector('[data-goals-resolve]')?.addEventListener('click',resolveGoalsConflict);
     root.querySelector('[data-goals-backup]')?.addEventListener('click',()=>{const data=localStorage.getItem(syncBackupKey);if(!data)return;const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='shytphone-goals-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
     filter();

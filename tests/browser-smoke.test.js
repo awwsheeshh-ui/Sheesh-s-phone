@@ -137,13 +137,29 @@ test('real DOM: custom To-Do list is created and stored without tasks',()=>{
   assert.ok(lists.some(l=>l.name==='Study'));assert.equal(errors.length,0);dom.window.close();
 });
 
-test('real DOM: Back from Shyt Lyf goal composer returns to the goal list',()=>{
-  const data={vision:'',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{}};
-  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='shytlyf')cb(null,{data,updatedAt:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
-  window.document.querySelector('[data-open="shytlyf"]').click();window.document.querySelector('[data-lyf-tab="goals"]').click();window.document.querySelector('#lyfPanel [data-lyf-action="add-goal"]').click();
-  assert.ok(window.document.getElementById('lyfGoalForm'));window.document.querySelector('[data-goal-cancel]').click();
-  assert.equal(window.document.getElementById('lyfGoalForm'),null);assert.ok(window.document.querySelector('[data-lyf-action="add-goal"]'));
+test('real DOM: Phone settings persist theme and scroll navigation switches',()=>{
+  const {dom,window,errors}=makeApp();window.document.querySelector('[data-open="settings"]').click();
+  const theme=window.document.getElementById('themeToggle'),autoHide=window.document.getElementById('navAutoHideToggle');
+  theme.click();assert.equal(window.document.body.dataset.theme,'light');assert.equal(theme.getAttribute('aria-checked'),'true');
+  autoHide.click();assert.equal(autoHide.getAttribute('aria-checked'),'true');
+  const saved=JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-phone-ui-v1'));assert.equal(saved.theme,'light');assert.equal(saved.autoHideNavigation,true);
   assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Shyt Lyf Goal tab mounts the actual Goals app and returns in-app',()=>{
+  const data={vision:'',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{}};
+  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='shytlyf')cb(null,{data,updatedAt:1});else if(name==='goals')cb(null,{data:{goals:[],tasks:[]},revision:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
+  window.document.querySelector('[data-open="shytlyf"]').click();window.document.querySelector('[data-lyf-tab="goals"]').click();
+  const goalApp=window.document.getElementById('goalsView');assert.equal(goalApp.parentElement.id,'lyfPanel');assert.ok(goalApp.querySelector('[data-goal-create]'));
+  goalApp.querySelector('[data-goals-close]').click();assert.equal(window.document.getElementById('shytLyfView').classList.contains('hidden'),false);assert.equal(goalApp.classList.contains('hidden'),true);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Shyt Lyf To-do tab mounts the real To-Do app and restores it when switching tabs',()=>{
+  const {dom,window,errors}=makeApp();window.document.querySelector('[data-open="shytlyf"]').click();
+  const todo=window.document.getElementById('todoView');assert.equal(todo.parentElement.id,'lyfPanel');assert.ok(todo.querySelector('#todoFab'));
+  window.document.querySelector('[data-lyf-tab="habits"]').click();assert.notEqual(todo.parentElement.id,'lyfPanel');
+  assert.equal(errors.length,0,errors.join('\n'));dom.window.close();
 });
 
 test('Goals subtasks automatically complete and reopen their parent task',()=>{
