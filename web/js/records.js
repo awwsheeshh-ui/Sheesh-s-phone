@@ -197,22 +197,63 @@ const markMax=q=>markParts(q).reduce((n,id)=>{const a=markSubjects.find(z=>z.id=
 const markPct=q=>markMax(q)?Math.round(markTotal(q)/markMax(q)*100):0;
 const markDate=q=>date(q.date);
 let markGraphZoom='normal',markSubjectFilter=['biology','physics','chemistry'];
+function toggleMarksDemo(){
+if(db.marksTests.some(q=>q.demo)){db.marksTests=db.marksTests.filter(q=>!q.demo);save();page='marksHome';render();return}
+const now=new Date();
+for(let i=23;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i*16);const scores={biology:Math.round(190+Math.random()*165),physics:Math.round(65+Math.random()*105),chemistry:Math.round(70+Math.random()*100)};db.marksTests.push({id:uid(),name:'Demo Test '+String(24-i).padStart(2,'0'),date:d.toISOString().slice(0,10),subjects:['biology','physics','chemistry'],scores,maxima:{biology:360,physics:180,chemistry:180},analysis:'Demo analysis: review mistakes and revise weak chapters.',subjectNotes:{biology:'Demo: revise diagrams and NCERT lines.',physics:'Demo: practise numericals and formula application.',chemistry:'Demo: revise reactions and concepts.'},createdAt:d.toISOString(),demo:true})}
+save();page='marksHome';render()
+}
 function marksHome(){
 const tests=[...db.marksTests].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
 const scores=tests.map(markTotal),avg=scores.length?Math.round(scores.reduce((a,b)=>a+b,0)/scores.length):'—',best=scores.length?Math.max(...scores):'—';
-root.innerHTML=head('Marks Tracker','NEET score history','<button class="rc-action" data-demo-marks>'+(db.marksTests.some(q=>q.demo)?'Clear demo':'Demo mode')+'</button><button class="rc-primary" data-add-mark>＋ Add test</button>')+
+const hasDemo=db.marksTests.some(q=>q.demo);
+root.innerHTML=head('Marks Tracker','NEET score history','<button class="rc-action" data-demo-marks>'+(hasDemo?'Clear demo':'Demo mode')+'</button><button class="rc-primary" data-add-mark>＋ Add test</button>')+
 '<div class="rc-statrow rc-mark-statrow"><div class="rc-stat"><b>'+tests.length+'</b><small>Tests</small></div><div class="rc-stat"><b>'+avg+'</b><small>Average / 720</small></div><div class="rc-stat"><b>'+best+'</b><small>Best / 720</small></div></div>'+
-'<section class="rc-panel rc-mark-graph-card"><div class="rc-mark-tabs" role="tablist"><button type="button" class="rc-mark-tab is-active" data-mark-tab="total">Test trend</button><button type="button" class="rc-mark-tab" data-mark-tab="subjects">Subject-wise</button></div><div class="rc-mark-chart-heading"><div><strong data-chart-title>Test trend</strong><small data-chart-subtitle>Overall marks · Out of 720</small></div><span class="rc-mark-chart-hint">Tap a point for details</span></div><div class="rc-mark-chart-tools"><span>Graph scale</span><button type="button" data-zoom="out" aria-label="Zoom out">−</button><button type="button" data-zoom="normal" aria-label="Reset zoom">↔</button><button type="button" data-zoom="in" aria-label="Zoom in">＋</button></div><div class="rc-mark-chart-layout"><div class="rc-mark-yaxis">'+marksYAxis('total')+'</div><div class="rc-mark-chart-scroll"><div class="rc-mark-chart-wrap">'+marksChart(tests,'total')+'</div></div></div><div class="rc-mark-subject-filter" hidden>'+markSubjects.map(a=>'<label><input type="checkbox" data-sub-filter="'+a.id+'" checked><i class="rc-mark-dot '+a.id+'"></i>'+a.name+'</label>').join('')+'</div></section>'+
+'<section class="rc-panel rc-mark-graph-card"><div class="rc-mark-tabs" role="tablist"><button type="button" class="rc-mark-tab is-active" data-mark-tab="total" role="tab" aria-selected="true">Test trend</button><button type="button" class="rc-mark-tab" data-mark-tab="subjects" role="tab" aria-selected="false">Subject-wise</button></div><div class="rc-mark-chart-heading"><div><strong data-chart-title>Test trend</strong><small data-chart-subtitle>Overall marks · Out of 720</small></div><span class="rc-mark-chart-hint">Tap a point for details</span></div><div class="rc-mark-chart-tools" aria-label="Graph zoom"><span>Zoom</span><button type="button" data-zoom="out" aria-label="Zoom out">−</button><output data-zoom-label>100%</output><button type="button" data-zoom="in" aria-label="Zoom in">＋</button><button type="button" data-zoom="reset" aria-label="Reset zoom">Reset</button></div><div class="rc-mark-chart-layout"><div class="rc-mark-yaxis">'+marksYAxis('total')+'</div><div class="rc-mark-chart-scroll"><div class="rc-mark-chart-wrap">'+marksChart(tests,'total',markGraphZoom,markSubjectFilter)+'</div></div></div><div class="rc-mark-subject-filter" hidden>'+markSubjects.map(a=>'<label><input type="checkbox" data-sub-filter="'+a.id+'" checked><i class="rc-mark-dot '+a.id+'"></i>'+a.name+'</label>').join('')+'</div></section>'+
 '<div class="rc-section rc-mark-history-heading"><strong>Test history</strong><button class="rc-action" data-add-mark>＋ Add test</button></div>'+
 (tests.length?'<div class="rc-panel rc-mark-history">'+[...tests].reverse().map(q=>'<button class="rc-mark-row" data-mark="'+esc(q.id)+'"><span class="rc-mark-row-main"><strong>'+esc(q.name)+'</strong><small>'+markDate(q)+(q.demo?' · Demo':'')+' · '+(markParts(q).length===1?markSubjects.find(a=>a.id===markParts(q)[0])?.name+' only':'Full test')+'</small></span><span class="rc-mark-score"><b>'+markTotal(q)+'</b><small>/ '+markMax(q)+'</small></span><span>›</span></button>').join('')+'</div>':'<div class="rc-panel rc-empty"><strong>No tests added yet</strong><p>Add your first test to start tracking scores and subject-wise progress.</p></div>');
-root.querySelector('[data-back]').onclick=home;root.querySelector('[data-demo-marks]').onclick=toggleMarksDemo;root.querySelectorAll('[data-add-mark]').forEach(b=>b.onclick=()=>editMarkTest());
+root.querySelector('[data-back]').onclick=home;
+root.querySelector('[data-demo-marks]').onclick=toggleMarksDemo;
+root.querySelectorAll('[data-add-mark]').forEach(b=>b.onclick=()=>editMarkTest());
 root.querySelectorAll('[data-mark]').forEach(b=>b.onclick=()=>{markId=b.dataset.mark;page='marksTest';render()});
 let mode='total';
-function draw(){root.querySelector('.rc-mark-chart-wrap').innerHTML=marksChart(tests,mode,markGraphZoom,markSubjectFilter);root.querySelector('.rc-mark-yaxis').innerHTML=marksYAxis(mode,markSubjectFilter);root.querySelector('.rc-mark-subject-filter').hidden=mode!=='subjects';}
-root.querySelectorAll('[data-mark-tab]').forEach(tab=>tab.onclick=()=>{mode=tab.dataset.markTab;root.querySelectorAll('[data-mark-tab]').forEach(t=>t.classList.toggle('is-active',t===tab));root.querySelector('[data-chart-title]').textContent=mode==='total'?'Test trend':'Subject-wise performance';root.querySelector('[data-chart-subtitle]').textContent=mode==='total'?'Overall marks · Out of 720':'Subject marks · Select subjects to compare';draw()});
-root.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>{markGraphZoom=b.dataset.zoom;draw()});
-root.querySelectorAll('[data-sub-filter]').forEach(c=>c.onchange=()=>{markSubjectFilter=Array.from(root.querySelectorAll('[data-sub-filter]:checked')).map(x=>x.dataset.subFilter);if(!markSubjectFilter.length){c.checked=true;markSubjectFilter=[c.dataset.subFilter]}draw()});
-root.querySelector('.rc-mark-chart-wrap').addEventListener('click',e=>{const point=e.target.closest('[data-chart-point]');if(!point)return;const q=tests[Number(point.dataset.chartPoint)];if(!q)return;root.querySelector('.rc-mark-point-popover')?.remove();const box=root.querySelector('.rc-mark-chart-wrap'),br=box.getBoundingClientRect(),pr=point.getBoundingClientRect(),left=Math.max(6,Math.min(box.clientWidth-218,pr.left+pr.width/2-br.left-109)),top=Math.max(4,pr.top-br.top-132);const pop=document.createElement('div');pop.className='rc-mark-point-popover';pop.style.left=left+'px';pop.style.top=top+'px';pop.innerHTML='<div class="rc-mark-popover-top"><strong>'+esc(q.name)+'</strong><button type="button" data-close>×</button></div><b class="rc-mark-popover-total">'+markTotal(q)+' <small>/ '+markMax(q)+'</small></b><small class="rc-mark-popover-date">'+esc(markDate(q))+' · '+markPct(q)+'%</small><div class="rc-mark-popover-subjects">'+markParts(q).map(id=>{const a=markSubjects.find(z=>z.id===id);return '<span><i class="rc-mark-dot '+id+'"></i>'+a.name+' <b>'+Number(q.scores?.[id]||0)+'/'+Number(q.maxima?.[id]??a.max)+'</b></span>'}).join('')+'</div><button type="button" class="rc-mark-popover-open" data-open>View test details →</button>';box.append(pop);pop.querySelector('[data-close]').onclick=()=>pop.remove();pop.querySelector('[data-open]').onclick=()=>{markId=q.id;page='marksTest';render()}});
+function draw(){
+const wrap=root.querySelector('.rc-mark-chart-wrap'),axis=root.querySelector('.rc-mark-yaxis'),filters=root.querySelector('.rc-mark-subject-filter');
+if(!wrap||!axis||!filters)return;
+wrap.innerHTML=marksChart(tests,mode,markGraphZoom,markSubjectFilter);
+axis.innerHTML=marksYAxis(mode,markSubjectFilter);
+filters.hidden=mode!=='subjects';
+const label=root.querySelector('[data-zoom-label]');if(label)label.textContent=markGraphZoom==='out'?'70%':markGraphZoom==='in'?'130%':'100%';
+}
+root.querySelectorAll('[data-mark-tab]').forEach(tab=>tab.addEventListener('click',()=>{
+mode=tab.dataset.markTab;
+root.querySelectorAll('[data-mark-tab]').forEach(t=>{const active=t===tab;t.classList.toggle('is-active',active);t.setAttribute('aria-selected',String(active))});
+root.querySelector('[data-chart-title]').textContent=mode==='total'?'Test trend':'Subject-wise performance';
+root.querySelector('[data-chart-subtitle]').textContent=mode==='total'?'Overall marks · Out of 720':'Subject marks · Select subjects to compare';
+draw();
+}));
+root.querySelectorAll('[data-zoom]').forEach(btn=>btn.addEventListener('click',()=>{
+if(btn.dataset.zoom==='reset')markGraphZoom='normal';
+else if(btn.dataset.zoom==='in')markGraphZoom='in';
+else markGraphZoom='out';
+draw();
+}));
+root.querySelectorAll('[data-sub-filter]').forEach(c=>c.addEventListener('change',()=>{
+const next=Array.from(root.querySelectorAll('[data-sub-filter]:checked')).map(x=>x.dataset.subFilter);
+if(!next.length){c.checked=true;return}
+markSubjectFilter=next;draw();
+}));
+const chart=root.querySelector('.rc-mark-chart-wrap');
+chart.addEventListener('click',e=>{
+const point=e.target.closest('[data-chart-point]');if(!point)return;
+const q=tests[Number(point.dataset.chartPoint)];if(!q)return;
+chart.querySelector('.rc-mark-point-popover')?.remove();
+const br=chart.getBoundingClientRect(),pr=point.getBoundingClientRect(),left=Math.max(6,Math.min(chart.clientWidth-218,pr.left+pr.width/2-br.left-109)),top=Math.max(4,pr.top-br.top-132);
+const pop=document.createElement('div');pop.className='rc-mark-point-popover';pop.style.left=left+'px';pop.style.top=top+'px';
+pop.innerHTML='<div class="rc-mark-popover-top"><strong>'+esc(q.name)+'</strong><button type="button" data-close>×</button></div><b class="rc-mark-popover-total">'+markTotal(q)+' <small>/ '+markMax(q)+'</small></b><small class="rc-mark-popover-date">'+esc(markDate(q))+' · '+markPct(q)+'%</small><div class="rc-mark-popover-subjects">'+markParts(q).map(id=>{const a=markSubjects.find(z=>z.id===id);return '<span><i class="rc-mark-dot '+id+'"></i>'+a.name+' <b>'+Number(q.scores?.[id]||0)+'/'+Number(q.maxima?.[id]??a.max)+'</b></span>'}).join('')+'</div><button type="button" class="rc-mark-popover-open" data-open>View test details →</button>';
+chart.append(pop);pop.querySelector('[data-close]').onclick=()=>pop.remove();pop.querySelector('[data-open]').onclick=()=>{markId=q.id;page='marksTest';render()};
+});
+draw();
 }
 function marksYValue(v,mode,maxScale=360){if(mode==='total')return v<=200?222-(Math.max(0,v)/200)*54:166-((Math.min(700,v)-200)/500)*126-(Math.max(0,Math.min(20,v-700))/20)*20;return 222-(Math.max(0,Math.min(maxScale,v))/maxScale)*204}
 function marksYAxis(mode,filter=markSubjectFilter){const selected=markSubjects.filter(a=>filter.includes(a.id)),maxScale=selected.length===1?selected[0].max:360,ticks=mode==='total'?[0,50,100,150,200,250,300,350,400,450,500,550,600,650,700,720]:Array.from(new Set([0,50,100,150,200,250,300,350,maxScale])).filter(v=>v<=maxScale).sort((x,y)=>x-y);return '<div class="rc-mark-yaxis-inner">'+ticks.map(v=>'<span style="top:'+marksYValue(v,mode,maxScale)+'px">'+v+'</span>').join('')+(mode==='total'?'<i class="rc-mark-axis-break-fixed"></i>':'')+'</div>'}

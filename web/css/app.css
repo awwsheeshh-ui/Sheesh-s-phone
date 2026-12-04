@@ -1528,3 +1528,12 @@ body[data-theme="light"] #recordsView .rc-mark-history .rc-mark-row{border-color
 #recordsView .rc-mark-yaxis-inner{height:260px;position:relative;display:block;padding:0;box-sizing:border-box;color:#79688c;font-size:10px;font-weight:650}
 #recordsView .rc-mark-yaxis-inner>span{position:absolute;right:5px;transform:translateY(-50%);white-space:nowrap;line-height:1}
 #recordsView .rc-mark-axis-break-fixed{position:absolute;right:4px;top:159px;width:13px;height:10px;border-top:2px solid #9276b3;border-bottom:2px solid #9276b3;transform:skewY(-28deg)}
+
+/* Marks Tracker controls: large, clear, reliable touch targets */
+#recordsView .rc-mark-chart-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:8px 0 12px;color:#79688c;font-size:11px}
+#recordsView .rc-mark-chart-tools button{min-width:38px;height:36px;padding:0 10px;border-radius:12px;background:#e9ddf8;border:1px solid #d7c3ef;color:#68458e;font-size:19px;font-weight:700;touch-action:manipulation}
+#recordsView .rc-mark-chart-tools button[data-zoom="reset"]{font-size:11px;font-weight:700;min-width:54px}
+#recordsView .rc-mark-chart-tools output{min-width:42px;text-align:center;font-size:11px;font-weight:800;color:#67428d}
+#recordsView .rc-mark-tabs button{min-height:46px;touch-action:manipulation}
+#recordsView .rc-mark-subject-filter label{min-height:34px;padding:4px 8px;border-radius:10px;background:#eee4fa}
+#recordsView .rc-mark-chart-scroll{touch-action:pan-x pan-y; -webkit-overflow-scrolling:touch}
