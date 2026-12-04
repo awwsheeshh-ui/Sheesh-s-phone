@@ -1228,3 +1228,35 @@ body[data-theme="light"] #recordsView .rc-progress,body[data-theme="light"] #rec
 body[data-theme="light"] #recordsView .rc-bars>div{background:#f2eff7}
 body[data-theme="light"] #recordsView .rc-chapter,body[data-theme="light"] #recordsView .rc-task,body[data-theme="light"] #recordsView .rc-history{border-color:#e8e3ef}
 body[data-theme="light"] #recordsView .rc-chapter small,body[data-theme="light"] #recordsView .rc-task small,body[data-theme="light"] #recordsView .rc-history small{color:#777184}
+
+/* Revision backlog */
+#recordsView .rc-backlog-card{width:100%;display:flex;align-items:center;gap:13px;text-align:left;margin-bottom:18px}
+#recordsView .rc-backlog-card strong,#recordsView .rc-backlog-card small{display:block}
+#recordsView .rc-backlog-card small{margin-top:4px;color:var(--muted,#aaa6b7)}
+#recordsView .rc-backlog-tools{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#recordsView .rc-backlog-tools label{display:grid;gap:7px;font-size:12px;color:var(--muted,#aaa6b7)}
+#recordsView .rc-backlog-tools select{min-width:0;width:100%;padding:10px;border:1px solid var(--border,#ffffff20);border-radius:10px;background:var(--surface,#20202a);color:inherit}
+#recordsView .rc-backlog-item{width:100%;display:flex;align-items:center;gap:11px;text-align:left;padding:14px 4px;border-bottom:1px solid #ffffff12}
+#recordsView .rc-backlog-item:last-child{border-bottom:0}
+#recordsView .rc-rev-dot{width:9px;height:9px;border-radius:50%;background:#d9a441;flex:0 0 9px}
+#recordsView .rc-rev-dot.revising{background:#8d79c8}
+#recordsView .rc-rev-dot.revised{background:#55aa86}
+#recordsView .rc-rev-main{flex:1;min-width:0}
+#recordsView .rc-rev-main strong,#recordsView .rc-rev-main small{display:block;overflow-wrap:anywhere}
+#recordsView .rc-rev-main small{color:var(--muted,#aaa6b7);margin-top:4px;font-size:11px}
+#recordsView .rc-rev-meta{display:flex;align-items:center;gap:10px}
+#recordsView .rc-rev-meta b{font-size:20px}
+#recordsView .rc-priority{font-size:10px;text-transform:capitalize;padding:4px 7px;border-radius:20px;background:#88888820;color:inherit}
+#recordsView .rc-priority.high{background:#d66a6a22;color:#e58b8b}
+#recordsView .rc-priority.medium{background:#d9a44122;color:#d9b46c}
+#recordsView .rc-priority.low{background:#55aa8622;color:#75bd9d}
+#recordsView .rc-rev-status{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+#recordsView .rc-rev-status button{padding:9px 12px;border-radius:10px;border:1px solid #ffffff20;font-size:12px}
+#recordsView .rc-rev-status button.active{background:#8d79c8;color:#fff;border-color:#8d79c8}
+#recordsView .rc-rev-details{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#recordsView .rc-rev-details small,#recordsView .rc-rev-details strong{display:block}
+#recordsView .rc-rev-details small{color:var(--muted,#aaa6b7);margin-bottom:4px}
+#recordsView .rc-note-text{white-space:pre-wrap;overflow-wrap:anywhere}
+#recordsView .rc-danger{color:#df8585;margin-top:12px}
+body[data-theme="light"] #recordsView .rc-backlog-item{border-color:#e8e3ef}
+body[data-theme="light"] #recordsView .rc-backlog-tools select{background:#fff;border-color:#e8e3ef;color:#292533}
