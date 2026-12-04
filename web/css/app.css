@@ -1035,3 +1035,10 @@ body.keyboard-open .system-nav{opacity:0;visibility:hidden;pointer-events:none;t
 .task-editor{z-index:35}
 #taskDelete[hidden]{display:none}
 .task-save{padding:0 14px;min-height:36px;border-radius:12px;background:#c7b8f3;color:#221e34;font-size:13px;font-weight:700}
+
+/* Task editor final layout: actions on the right; keep content clear of phone navigation. */
+.task-top{align-items:center;min-height:58px;padding:calc(env(safe-area-inset-top) + 10px) 12px 8px}
+.task-top-actions{margin-left:auto;justify-content:flex-end;align-items:center;gap:6px}
+.task-editor{z-index:35;padding-bottom:calc(62px + env(safe-area-inset-bottom))}
+.task-body{padding-bottom:24px}
+.system-nav{z-index:40}
