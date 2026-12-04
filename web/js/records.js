@@ -4,8 +4,8 @@ const root=document.getElementById('recordsView');if(!root)return;
 const tg=window.Telegram?.WebApp,uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const user=Number(tg?.initDataUnsafe?.user?.id)||0,key='shytphone:'+(user?'user:'+user+':':'guest:')+'progress-records-v1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let db={trackers:[],syllabi:[],revisionItems:[]},page='home',tid=null,rid=null,sid=null,subid=null,cid=null,modal=null;
-try{const x=JSON.parse(localStorage.getItem(key)||'{}');if(Array.isArray(x.trackers))db.trackers=x.trackers;if(Array.isArray(x.syllabi))db.syllabi=x.syllabi;if(Array.isArray(x.revisionItems))db.revisionItems=x.revisionItems}catch(_){}
+let db={trackers:[],syllabi:[],revisionItems:[],marksTests:[]},page='home',tid=null,rid=null,sid=null,subid=null,cid=null,markId=null,modal=null;
+try{const x=JSON.parse(localStorage.getItem(key)||'{}');if(Array.isArray(x.trackers))db.trackers=x.trackers;if(Array.isArray(x.syllabi))db.syllabi=x.syllabi;if(Array.isArray(x.revisionItems))db.revisionItems=x.revisionItems;if(Array.isArray(x.marksTests))db.marksTests=x.marksTests}catch(_){}
 const save=()=>localStorage.setItem(key,JSON.stringify(db)),t=()=>db.trackers.find(x=>x.id===tid),r=()=>t()?.records.find(x=>x.id===rid);
 const date=d=>d?new Date(d+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'No date';
 const metrics=x=>(x.fields||[]).filter(f=>f.type==='number');
@@ -14,29 +14,30 @@ function sheet(title,html,done){modal?.remove();modal=document.createElement('di
 function home(){page='home';tid=rid=null;render()}
 function openTracker(id){tid=id;rid=null;page='tracker';render()}
 function openRecord(id){rid=id;page='record';render()}
-function render(){if(page==='home')homeRender();else if(page==='tracker')trackerRender();else if(page==='record')recordRender();else if(page==='syllabus')syllabusHome();else if(page==='syllabusSubject')syllabusSubject();else if(page==='syllabusChapter')syllabusChapter();else if(page==='revisionBacklog')revisionBacklog();else if(page==='revisionItem')revisionItem();else if(page==='typePicker')typePicker();else if(page==='marksComingSoon')marksComingSoon()}
+function render(){if(page==='home')homeRender();else if(page==='tracker')trackerRender();else if(page==='record')recordRender();else if(page==='syllabus')syllabusHome();else if(page==='syllabusSubject')syllabusSubject();else if(page==='syllabusChapter')syllabusChapter();else if(page==='revisionBacklog')revisionBacklog();else if(page==='revisionItem')revisionItem();else if(page==='typePicker')typePicker();else if(page==='marksHome')marksHome();else if(page==='marksTest')marksTest()}
 function homeRender(){
 const syllabusRows=db.syllabi.map(x=>({id:x.id,type:'syllabus',name:x.name,icon:'📚',meta:(x.mode==='subjects'?x.subjects.length+' subjects':'All chapters')+' · '+syllabusCounts(x).done+'/'+syllabusCounts(x).total+' complete'}));
 const customRows=db.trackers.map(x=>({id:x.id,type:'custom',name:x.name,icon:x.icon||'📈',meta:x.records.length+' records'}));
-const rows=[...syllabusRows,...customRows];
+const marksRows=db.marksTests.length?[{id:'marks',type:'marks',name:'Marks Tracker',icon:'📊',meta:db.marksTests.length+' tests'}]:[];
+const rows=[...syllabusRows,...customRows,...marksRows];
 if(db.revisionItems.length)rows.push({id:'revision',type:'revision',name:'Revision Backlog',icon:'↻',meta:db.revisionItems.filter(q=>q.status!=='revised').length+' topics to revise'});
 root.innerHTML=head('Records','Your trackers','<button class="rc-create-icon" data-create-type aria-label="Create tracker" title="Create tracker">＋</button>')+
 (rows.length?'<div class="rc-tracker-list">'+rows.map(x=>'<button class="rc-tracker-row" data-kind="'+x.type+'" data-id="'+esc(x.id)+'"><span class="rc-tracker-icon">'+esc(x.icon)+'</span><span class="rc-tracker-copy"><strong>'+esc(x.name)+'</strong><small>'+esc(x.meta)+'</small></span><span class="rc-tracker-arrow">›</span></button>').join('')+'</div>':'<div class="rc-home-empty"><div class="rc-home-empty-icon">＋</div><strong>No trackers added yet</strong><p>Tap + to choose a tracker and set it up.</p></div>');
 root.querySelector('[data-back]').onclick=()=>{if(window.Shytphone?.showHome)window.Shytphone.showHome();else root.classList.add('hidden')};
 root.querySelector('[data-create-type]').onclick=()=>{page='typePicker';render()};
-root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{const id=b.dataset.id,kind=b.dataset.kind;if(kind==='syllabus'){sid=id;page='syllabus';render()}else if(kind==='custom')openTracker(id);else{page='revisionBacklog';render()}});
+root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{const id=b.dataset.id,kind=b.dataset.kind;if(kind==='syllabus'){sid=id;page='syllabus';render()}else if(kind==='custom')openTracker(id);else if(kind==='marks'){page='marksHome';render()}else{page='revisionBacklog';render()}});
 }
 function typePicker(){
 const types=[
 {id:'syllabus',icon:'📚',name:'Syllabus Tracker',desc:'Subjects, chapters and completion'},
-{id:'marks',icon:'📊',name:'Marks Tracker',desc:'Test scores, subject analysis and trends',soon:true},
+{id:'marks',icon:'📊',name:'Marks Tracker',desc:'Test scores, subject analysis and trends'},
 {id:'custom',icon:'⚙️',name:'Custom Progress Tracker',desc:'Build your own fields and progress graphs'},
 {id:'revision',icon:'↻',name:'Revision Backlog',desc:'Collect topics that need another review'}
 ];
 root.innerHTML=head('Create tracker','Choose what you want to track')+
 '<div class="rc-type-list">'+types.map(x=>'<button class="rc-type-option '+(x.soon?'coming-soon':'')+'" data-type="'+x.id+'"><span class="rc-type-icon">'+x.icon+'</span><span class="rc-type-copy"><strong>'+x.name+'</strong><small>'+x.desc+'</small></span>'+(x.soon?'<small class="rc-coming-label">Coming soon</small>':'<b>›</b>')+'</button>').join('')+'</div>';
 root.querySelector('[data-back]').onclick=home;
-root.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{const type=b.dataset.type;if(type==='syllabus')createSyllabus();else if(type==='custom')createTracker();else if(type==='revision'){page='revisionBacklog';render()}else if(type==='marks'){page='marksComingSoon';render()}});
+root.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{const type=b.dataset.type;if(type==='syllabus')createSyllabus();else if(type==='custom')createTracker();else if(type==='revision'){page='revisionBacklog';render()}else if(type==='marks'){page='marksHome';render()}});
 }
 function marksComingSoon(){
 root.innerHTML=head('Marks Tracker','Coming soon')+'<div class="rc-panel rc-empty"><strong>Marks Tracker is on the way</strong><p>This tracker will have custom test names, total and subject-wise scores, analysis notes, and performance graphs.</p></div>';
@@ -146,6 +147,65 @@ root.innerHTML=head(q.topic,q.subject+' · '+labels[q.status||'pending'],'<butto
 '<div class="rc-panel rc-rev-details">'+(q.sourceTest?'<div><small>Source test</small><strong>'+esc(q.sourceTest)+'</strong></div>':'')+'<div><small>Priority</small><strong class="rc-priority '+esc(q.priority)+'">'+esc(q.priority||'medium')+'</strong></div>'+(q.dueDate?'<div><small>Next revision</small><strong>'+date(q.dueDate)+'</strong></div>':'')+'<div><small>Added</small><strong>'+date((q.createdAt||'').slice(0,10))+'</strong></div></div>'+
 '<div class="rc-panel"><strong>Revision history</strong>'+((q.history||[]).length?q.history.slice().reverse().map(h=>'<div class="rc-history"><span>'+labels[h.status]+'</span><small>'+esc(new Date(h.at).toLocaleString())+'</small></div>').join(''):'<p class="rc-muted">No revision updates yet.</p>')+'</div><button class="rc-action rc-danger" data-delete-revision>Delete topic</button>';
 root.querySelector('[data-back]').onclick=()=>{page='revisionBacklog';render()};root.querySelector('[data-edit-revision]').onclick=()=>editRevision(q);root.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>{const status=b.dataset.status;if(status!==q.status){q.status=status;q.history=q.history||[];q.history.push({status,at:new Date().toISOString()});if(status==='revised')q.revisedAt=new Date().toISOString();save();render()}});root.querySelector('[data-delete-revision]').onclick=()=>{if(confirm('Delete this revision topic?')){db.revisionItems=db.revisionItems.filter(x=>x.id!==q.id);save();page='revisionBacklog';render()}}
+}
+
+
+/* MARKS TRACKER — NEET defaults, editable maxima per test. */
+const markSubjects=[{id:'biology',name:'Biology',max:360},{id:'physics',name:'Physics',max:180},{id:'chemistry',name:'Chemistry',max:180}];
+const markTotal=q=>markSubjects.reduce((n,a)=>n+Number(q.scores?.[a.id]||0),0);
+const markMax=q=>markSubjects.reduce((n,a)=>n+Number(q.maxima?.[a.id]??a.max),0);
+const markPct=q=>markMax(q)?Math.round(markTotal(q)/markMax(q)*100):0;
+const markDate=q=>date(q.date);
+function marksHome(){
+const tests=[...db.marksTests].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+const scores=tests.map(markTotal),avg=scores.length?Math.round(scores.reduce((a,b)=>a+b,0)/scores.length):'—',best=scores.length?Math.max(...scores):'—',latest=tests[0]?markTotal(tests[0]):'—';
+const chart=marksChart(tests,'total');
+root.innerHTML=head('Marks Tracker','NEET score history','<button class="rc-primary" data-add-mark>＋ Add test</button>')+
+'<div class="rc-statrow"><div class="rc-stat"><b>'+tests.length+'</b><small>Tests</small></div><div class="rc-stat"><b>'+avg+'</b><small>Average / 720</small></div><div class="rc-stat"><b>'+best+'</b><small>Best / 720</small></div></div>'+
+'<div class="rc-panel"><div class="rc-section"><strong>Overall score trend</strong><small class="rc-muted">Out of 720</small></div>'+chart+'</div>'+
+markSubjects.map(a=>'<div class="rc-panel"><div class="rc-section"><strong>'+a.name+' trend</strong><small class="rc-muted">Across tests</small></div>'+marksChart(tests,a.id)+'</div>').join('')+
+'<div class="rc-section"><strong>Test history</strong><button class="rc-action" data-add-mark>＋ Add test</button></div>'+
+(tests.length?'<div class="rc-panel">'+tests.map(q=>'<button class="rc-mark-row" data-mark="'+esc(q.id)+'"><span class="rc-mark-row-main"><strong>'+esc(q.name)+'</strong><small>'+markDate(q)+'</small></span><span class="rc-mark-score"><b>'+markTotal(q)+'</b><small>/ '+markMax(q)+'</small></span><span>›</span></button>').join('')+'</div>':'<div class="rc-panel rc-empty"><strong>No tests added yet</strong><p>Add your first test to start tracking scores and subject-wise progress.</p></div>');
+root.querySelector('[data-back]').onclick=home;root.querySelectorAll('[data-add-mark]').forEach(b=>b.onclick=()=>editMarkTest());root.querySelectorAll('[data-mark]').forEach(b=>b.onclick=()=>{markId=b.dataset.mark;page='marksTest';render()});
+}
+function marksChart(tests,subjectId){
+const ordered=[...tests].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+const vals=ordered.map(q=>subjectId==='total'?markTotal(q):Number(q.scores?.[subjectId]||0));
+if(!vals.length)return '<div class="rc-chart-empty">Add tests to see your progress graph.</div>';
+const W=320,H=136,p=24,min=0,max=Math.max(10,...vals,...(subjectId==='total'?[720]:[]));
+const pts=vals.map((v,i)=>({x:p+(vals.length>1?i*(W-2*p)/(vals.length-1):0),y:H-p-v/max*(H-2*p)}));
+const path=pts.map((v,i)=>(i?'L':'M')+v.x+' '+v.y).join(' ');
+return '<svg class="rc-chart rc-mark-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Marks trend"><path d="'+path+'" fill="none" stroke="#a78bfa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+pts.map(v=>'<circle cx="'+v.x+'" cy="'+v.y+'" r="4" fill="#d7c5ff"/>').join('')+'<text x="22" y="12">'+max+'</text><text x="22" y="126">0</text></svg><div class="rc-chart-labels">'+ordered.map(q=>'<span>'+esc(q.name)+'</span>').join('')+'</div>';
+}
+function editMarkTest(q){
+const editing=!!q,body='<form class="rc-form"><label>Test name<input name="name" required placeholder="e.g. Full Syllabus Test 01" value="'+esc(q?.name||'')+'"></label><label>Date<input name="date" type="date" value="'+esc(q?.date||new Date().toISOString().slice(0,10))+'"></label><div class="rc-mark-form-heading">Subject scores and maximum marks</div>'+
+markSubjects.map(a=>'<div class="rc-mark-input-grid"><label>'+a.name+' score<input name="score_'+a.id+'" type="number" min="0" step="1" value="'+esc(q?.scores?.[a.id]??'')+'" placeholder="0"></label><label>Out of<input name="max_'+a.id+'" type="number" min="1" step="1" value="'+esc(q?.maxima?.[a.id]??a.max)+'"></label></div>').join('')+
+'<p class="rc-muted">Default total: Biology 360 + Physics 180 + Chemistry 180 = 720. You can change maximum marks for this test.</p><label>Overall analysis<textarea name="analysis" placeholder="What went well? What should you improve?">'+esc(q?.analysis||'')+'</textarea></label></form>';
+sheet(editing?'Edit test':'Add test',body,m=>{
+const f=m.querySelector('form'),name=f.elements.name.value.trim();if(!name)return;
+const scores={},maxima={};let valid=true;
+markSubjects.forEach(a=>{const sc=f.elements['score_'+a.id].value,ma=f.elements['max_'+a.id].value;scores[a.id]=sc===''?0:Number(sc);maxima[a.id]=Number(ma);if(!Number.isFinite(scores[a.id])||!Number.isFinite(maxima[a.id])||maxima[a.id]<=0||scores[a.id]<0||scores[a.id]>maxima[a.id])valid=false});
+if(!valid){alert('Enter valid scores. Each score must be between 0 and its maximum marks.');return}
+const data={name,date:f.elements.date.value,scores,maxima,analysis:f.elements.analysis.value,subjectNotes:q?.subjectNotes||{}};
+if(q)Object.assign(q,data);else db.marksTests.unshift({id:uid(),...data,createdAt:new Date().toISOString()});
+save();modal.remove();if(q){markId=q.id;page='marksTest';render()}else{page='marksHome';render()}
+});
+}
+function marksTest(){
+const q=db.marksTests.find(x=>x.id===markId);if(!q){page='marksHome';return render()}
+const total=markTotal(q),max=markMax(q);
+root.innerHTML=head(q.name,markDate(q),'<button class="rc-action" data-edit-mark>Edit</button>')+
+'<div class="rc-mark-total"><strong>'+total+' <small>/ '+max+'</small></strong><span>'+markPct(q)+'% overall</span></div>'+
+'<div class="rc-panel"><strong>Subject-wise performance</strong>'+markSubjects.map(a=>{const sc=Number(q.scores?.[a.id]||0),ma=Number(q.maxima?.[a.id]??a.max),pct=ma?Math.round(sc/ma*100):0;return '<div class="rc-mark-subject"><div><strong>'+a.name+'</strong><b>'+sc+' / '+ma+'</b></div><div class="rc-progress"><i style="width:'+pct+'%"></i></div><button class="rc-mark-note" data-note="'+a.id+'">'+(q.subjectNotes?.[a.id]?'View / edit analysis':'＋ Add analysis note')+'</button></div>'}).join('')+'</div>'+
+'<div class="rc-panel"><strong>Overall analysis</strong><p class="rc-note-text">'+(q.analysis?esc(q.analysis):'<span class="rc-muted">No overall analysis added.</span>')+'</p></div>'+
+'<button class="rc-action rc-danger" data-delete-mark>Delete test</button>';
+root.querySelector('[data-back]').onclick=()=>{page='marksHome';render()};root.querySelector('[data-edit-mark]').onclick=()=>editMarkTest(q);
+root.querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>editSubjectNote(q,b.dataset.note));
+root.querySelector('[data-delete-mark]').onclick=()=>{if(confirm('Delete this test and its analysis?')){db.marksTests=db.marksTests.filter(x=>x.id!==q.id);save();page='marksHome';render()}};
+}
+function editSubjectNote(q,id){
+const sub=markSubjects.find(a=>a.id===id),body='<form class="rc-form"><label>'+sub.name+' analysis<textarea name="note" placeholder="Topics to revise, mistakes, concepts to practise...">'+esc(q.subjectNotes?.[id]||'')+'</textarea></label></form>';
+sheet(sub.name+' analysis',body,m=>{q.subjectNotes=q.subjectNotes||{};q.subjectNotes[id]=m.querySelector('[name=note]').value;save();modal.remove();render()});
 }
 
 function open(){root.classList.remove('hidden');page='home';render()}

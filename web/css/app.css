@@ -1343,3 +1343,33 @@ body[data-theme="light"] #recordsView .rc-backlog-tools select{background:#fff;b
 body[data-theme="light"] #recordsView .rc-tracker-row,body[data-theme="light"] #recordsView .rc-type-option{background:#fff;border-color:#e9e4f0}
 body[data-theme="light"] #recordsView .rc-tracker-copy small,body[data-theme="light"] #recordsView .rc-type-copy small{color:#777184}
 body[data-theme="light"] #recordsView .rc-home-empty{color:#777184}
+
+/* NEET Marks Tracker */
+#recordsView .rc-mark-row{width:100%;display:flex;align-items:center;gap:12px;padding:14px 3px;text-align:left;border-bottom:1px solid #ffffff14}
+#recordsView .rc-mark-row:last-child{border-bottom:0}
+#recordsView .rc-mark-row-main{display:grid;gap:4px;flex:1;min-width:0}
+#recordsView .rc-mark-row-main strong{font-size:13px;overflow-wrap:anywhere}
+#recordsView .rc-mark-row-main small,#recordsView .rc-mark-score small{font-size:10px;color:var(--muted,#aaa6b7)}
+#recordsView .rc-mark-score{text-align:right;display:grid;gap:2px}
+#recordsView .rc-mark-score b{font-size:17px}
+#recordsView .rc-chart-empty{padding:22px 4px;text-align:center;color:var(--muted,#aaa6b7);font-size:12px}
+#recordsView .rc-mark-chart{width:100%;height:auto;overflow:visible}
+#recordsView .rc-mark-chart text{fill:var(--muted,#aaa6b7);font-size:9px}
+#recordsView .rc-chart-labels{display:flex;gap:7px;overflow-x:auto;padding:4px 0;color:var(--muted,#aaa6b7);font-size:9px}
+#recordsView .rc-chart-labels span{flex:0 0 auto;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#recordsView .rc-mark-form-heading{font-size:13px;font-weight:750;margin-top:5px}
+#recordsView .rc-mark-input-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#recordsView .rc-mark-input-grid label{min-width:0}
+#recordsView .rc-mark-total{display:flex;align-items:baseline;justify-content:space-between;padding:18px 16px;margin:12px 0;border-radius:17px;background:#9b87d522}
+#recordsView .rc-mark-total>strong{font-size:32px;letter-spacing:-1px}
+#recordsView .rc-mark-total>strong small{font-size:15px;color:var(--muted,#aaa6b7);font-weight:500}
+#recordsView .rc-mark-total>span{font-size:12px;color:var(--muted,#aaa6b7)}
+#recordsView .rc-mark-subject{padding:13px 0;border-bottom:1px solid #ffffff14}
+#recordsView .rc-mark-subject:last-child{border-bottom:0}
+#recordsView .rc-mark-subject>div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+#recordsView .rc-mark-subject>div:first-child b{font-variant-numeric:tabular-nums}
+#recordsView .rc-mark-subject .rc-progress{margin:9px 0 5px}
+#recordsView .rc-mark-note{font-size:11px;color:#bca7f2;padding:4px 0}
+#recordsView .rc-mark-subject .rc-progress i{background:linear-gradient(90deg,#8d79c8,#d6b7ff)}
+body[data-theme="light"] #recordsView .rc-mark-row{border-color:#e8e3ef}
+body[data-theme="light"] #recordsView .rc-mark-subject{border-color:#e8e3ef}
