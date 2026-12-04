@@ -1,0 +1,72 @@
+(() => {
+'use strict';
+const root=document.getElementById('recordsView');if(!root)return;
+const tg=window.Telegram?.WebApp,uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const user=Number(tg?.initDataUnsafe?.user?.id)||0,key='shytphone:'+(user?'user:'+user+':':'guest:')+'progress-records-v1';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let db={trackers:[]},page='home',tid=null,rid=null,modal=null;
+try{const x=JSON.parse(localStorage.getItem(key)||'{}');if(Array.isArray(x.trackers))db=x}catch(_){}
+const save=()=>localStorage.setItem(key,JSON.stringify(db)),t=()=>db.trackers.find(x=>x.id===tid),r=()=>t()?.records.find(x=>x.id===rid);
+const date=d=>d?new Date(d+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'No date';
+const metrics=x=>(x.fields||[]).filter(f=>f.type==='number');
+function head(title,sub,action=''){return '<header class="rc-top"><button class="rc-back" data-back>‹</button><div><h1>'+esc(title)+'</h1><p class="rc-muted">'+esc(sub||'')+'</p></div>'+action+'</header>'}
+function sheet(title,html,done){modal?.remove();modal=document.createElement('div');modal.className='rc-overlay';modal.innerHTML='<section class="rc-sheet"><h2>'+esc(title)+'</h2>'+html+'<div class="rc-actions"><button class="rc-action" data-cancel>Cancel</button><button class="rc-primary" data-save>Save</button></div></section>';root.append(modal);modal.addEventListener('click',e=>{if(e.target===modal)modal.remove()});modal.querySelector('[data-cancel]').onclick=()=>modal.remove();modal.querySelector('[data-save]').onclick=()=>done(modal)}
+function home(){page='home';tid=rid=null;render()}
+function openTracker(id){tid=id;rid=null;page='tracker';render()}
+function openRecord(id){rid=id;page='record';render()}
+function render(){if(page==='home')homeRender();else if(page==='tracker')trackerRender();else recordRender()}
+function homeRender(){
+const n=db.trackers.length,total=db.trackers.reduce((a,x)=>a+x.records.length,0);
+root.innerHTML=head('Progress Records','Your personal tracking space','<button class="rc-primary" data-create>＋ Create</button>')+
+'<div class="rc-statrow"><div class="rc-stat"><b>'+n+'</b><small>Trackers</small></div><div class="rc-stat"><b>'+total+'</b><small>Records</small></div><div class="rc-stat"><b>'+db.trackers.filter(x=>x.records.length).length+'</b><small>Active</small></div></div><div class="rc-section"><strong>Your trackers</strong><span class="rc-muted">Fully customizable</span></div>'+
+(n?'<div class="rc-grid">'+db.trackers.map(x=>'<button class="rc-card" data-t="'+esc(x.id)+'"><span class="rc-glyph">'+esc(x.icon)+'</span><strong>'+esc(x.name)+'</strong><small>'+x.records.length+' records · '+x.fields.length+' fields</small></button>').join('')+'</div>':'<div class="rc-panel rc-empty"><strong>Start with a tracker</strong><p>Create a test score tracker, syllabus tracker, or anything else. Nothing is preloaded.</p></div>');
+root.querySelector('[data-create]').onclick=createTracker;root.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>openTracker(b.dataset.t))
+}
+function createTracker(){
+const body='<form class="rc-form"><label>Name<input name="name" required placeholder="e.g. Test performance"></label><label>Description<textarea name="desc" placeholder="What will you track?"></textarea></label><label>Icon<select name="icon">'+['📈','🧪','📚','🎯','🧠','🏁','📝','🌱','⚡','📊'].map(x=>'<option>'+x+'</option>')+'</select></label><label>Cover image (optional)<input name="cover" type="file" accept="image/*"></label><strong>Custom fields</strong><p class="rc-muted">Add only the information each record needs.</p><div data-fields></div><button type="button" class="rc-action" data-add>＋ Add field</button><label>Progress graph metric<select name="metric"><option value="">Choose later</option></select></label></form>';
+sheet('Create tracker',body,m=>{
+const f=m.querySelector('form'),name=f.elements.name.value.trim();if(!name)return;
+const fields=[...m.querySelectorAll('[data-field]')].map(q=>({id:uid(),name:q.querySelector('[name=fn]').value.trim(),type:q.querySelector('[name=ft]').value,options:q.querySelector('[name=fo]').value.split(',').map(x=>x.trim()).filter(Boolean)})).filter(x=>x.name);
+const finish=cover=>{const x={id:uid(),name,description:f.elements.desc.value,icon:f.elements.icon.value,cover,fields,metricId:fields.find(q=>q.type==='number'&&q.name===f.elements.metric.value)?.id||'',records:[]};db.trackers.unshift(x);save();modal.remove();openTracker(x.id)};
+const file=f.elements.cover.files[0];if(file){const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),w=1000;c.width=w;c.height=Math.round(im.height*w/im.width);c.getContext('2d').drawImage(im,0,0,c.width,c.height);finish(c.toDataURL('image/jpeg',.75))};im.src=rd.result};rd.readAsDataURL(file)}else finish('')
+});
+const f=modal.querySelector('form'),wrap=modal.querySelector('[data-fields]'),metric=f.elements.metric;
+function refresh(){const names=[...wrap.querySelectorAll('[data-field]')].filter(q=>q.querySelector('[name=ft]').value==='number').map(q=>q.querySelector('[name=fn]').value.trim()).filter(Boolean);metric.innerHTML='<option value="">Choose later</option>'+names.map(x=>'<option>'+esc(x)+'</option>').join('')}
+function add(){const q=document.createElement('div');q.dataset.field='1';q.className='rc-field-builder';q.innerHTML='<input name="fn" placeholder="Field name"><select name="ft"><option value="number">Number</option><option value="text">Text</option><option value="date">Date</option><option value="select">Choice</option><option value="checkbox">Checkbox</option></select><input name="fo" placeholder="Choices, comma separated" style="grid-column:1/-1;display:none"><button type="button" class="rc-action" style="grid-column:1/-1">Remove field</button>';q.querySelector('[name=ft]').onchange=e=>{q.querySelector('[name=fo]').style.display=e.target.value==='select'?'block':'none';refresh()};q.querySelector('[name=fn]').oninput=refresh;q.querySelector('button').onclick=()=>{q.remove();refresh()};wrap.append(q)}
+modal.querySelector('[data-add]').onclick=add;add()
+}
+function trackerRender(){
+const x=t();if(!x)return home();const metric=x.fields.find(f=>f.id===x.metricId)||metrics(x)[0],pts=metric?x.records.map(q=>({v:Number(q.values[metric.id]),r:q})).filter(q=>Number.isFinite(q.v)):[],vs=pts.map(q=>q.v),hi=Math.max(1,...vs),lo=Math.min(0,...vs),avg=vs.length?(vs.reduce((a,b)=>a+b,0)/vs.length).toFixed(1):'—';
+let chart='<div class="rc-panel rc-empty"><strong>No graph yet</strong><p>Add a numeric field and select it as the progress metric.</p></div>';
+if(pts.length){const W=320,H=130,p=22,xy=pts.map((q,i)=>({x:p+(pts.length>1?i*(W-2*p)/(pts.length-1):0),y:H-p-(q.v-lo)/(hi-lo||1)*(H-2*p)})),path=xy.map((q,i)=>(i?'L':'M')+q.x+' '+q.y).join(' ');chart='<div class="rc-panel"><div class="rc-section"><strong>'+esc(metric.name)+' trend</strong><small class="rc-muted">'+pts.length+' records</small></div><svg class="rc-chart" viewBox="0 0 '+W+' '+H+'"><path d="'+path+'" fill="none" stroke="#bca7f2" stroke-width="3"/>'+xy.map(q=>'<circle cx="'+q.x+'" cy="'+q.y+'" r="4" fill="#e4d8ff"/>').join('')+'<text x="22" y="12">'+hi+'</text><text x="22" y="126">'+lo+'</text></svg></div>'}
+root.innerHTML=head(x.name,x.description,'<button class="rc-action" data-edit>•••</button>')+(x.cover?'<img class="rc-cover" src="'+x.cover+'">':'')+
+'<div class="rc-statrow"><div class="rc-stat"><b>'+x.records.length+'</b><small>Records</small></div><div class="rc-stat"><b>'+(vs.length?Math.max(...vs):'—')+'</b><small>Best</small></div><div class="rc-stat"><b>'+avg+'</b><small>Average</small></div></div>'+chart+
+'<div class="rc-section"><strong>Records</strong><button class="rc-primary" data-add-record>＋ Add record</button></div>'+
+(x.records.length?'<div class="rc-panel">'+[...x.records].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(q=>'<div class="rc-row"><button data-r="'+esc(q.id)+'"><strong>'+esc(q.title)+'</strong><small>'+date(q.date)+' · '+(metric&&Number.isFinite(Number(q.values[metric.id]))?esc(q.values[metric.id])+' '+esc(metric.name):'Open details')+'</small></button><span>›</span></div>').join('')+'</div>':'<div class="rc-panel rc-empty"><strong>No records yet</strong><p>Add your first entry. Each record opens its own detail page.</p></div>');
+root.querySelector('[data-back]').onclick=home;root.querySelector('[data-add-record]').onclick=()=>addRecord(x);root.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>openRecord(b.dataset.r));root.querySelector('[data-edit]').onclick=()=>editTracker(x)
+}
+function editTracker(x){
+const body='<form class="rc-form"><label>Name<input name="name" value="'+esc(x.name)+'"></label><label>Description<textarea name="desc">'+esc(x.description)+'</textarea></label><label>Graph metric<select name="metric"><option value="">None</option>'+metrics(x).map(f=>'<option value="'+f.id+'" '+(x.metricId===f.id?'selected':'')+'>'+esc(f.name)+'</option>').join('')+'</select></label><strong>Fields</strong><div>'+x.fields.map(f=>'<div class="rc-row"><span>'+esc(f.name)+' · '+f.type+'</span><button type="button" data-del="'+f.id+'">Remove</button></div>').join('')+'</div><button type="button" class="rc-action" data-field-add>Add field</button><button type="button" class="rc-action" data-delete>Delete tracker</button></form>';
+sheet('Edit tracker',body,m=>{const f=m.querySelector('form');x.name=f.elements.name.value.trim()||x.name;x.description=f.elements.desc.value;x.metricId=f.elements.metric.value;save();modal.remove();render()});
+modal.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;x.fields=x.fields.filter(f=>f.id!==id);x.records.forEach(r=>delete r.values[id]);save();modal.remove();editTracker(x)});
+modal.querySelector('[data-field-add]').onclick=()=>{modal.remove();addField(x)};
+modal.querySelector('[data-delete]').onclick=()=>{if(confirm('Delete tracker and all its records?')){db.trackers=db.trackers.filter(q=>q.id!==x.id);save();modal.remove();home()}};
+}
+function addField(x){sheet('Add field','<form class="rc-form"><label>Field name<input name="name" required></label><label>Type<select name="type"><option value="number">Number</option><option value="text">Text</option><option value="date">Date</option><option value="select">Choice</option><option value="checkbox">Checkbox</option></select></label><label data-opts hidden>Choices<input name="opts" placeholder="Done, In progress, Not started"></label></form>',m=>{const f=m.querySelector('form'),name=f.elements.name.value.trim();if(!name)return;x.fields.push({id:uid(),name,type:f.elements.type.value,options:f.elements.opts.value.split(',').map(q=>q.trim()).filter(Boolean)});save();modal.remove();editTracker(x)});modal.querySelector('[name=type]').onchange=e=>modal.querySelector('[data-opts]').hidden=e.target.value!=='select'}
+function addRecord(x){
+const body='<form class="rc-form"><label>Record title<input name="title" required placeholder="e.g. Test 01"></label><label>Date<input name="date" type="date" value="'+new Date().toISOString().slice(0,10)+'"></label>'+x.fields.map(f=>'<label>'+esc(f.name)+(f.type==='select'?'<select name="v_'+f.id+'"><option value="">Choose</option>'+f.options.map(o=>'<option>'+esc(o)+'</option>').join('')+'</select>':f.type==='checkbox'?'<input type="checkbox" name="v_'+f.id+'">':'<input name="v_'+f.id+'" type="'+(f.type==='number'?'number':f.type==='date'?'date':'text')+'" step="any">')+'</label>').join('')+'<label>Notes<textarea name="notes"></textarea></label></form>';
+sheet('Add record',body,m=>{const f=m.querySelector('form'),title=f.elements.title.value.trim();if(!title)return;const values={};x.fields.forEach(q=>{const el=f.elements['v_'+q.id];values[q.id]=q.type==='checkbox'?el.checked:el.value});x.records.unshift({id:uid(),title,date:f.elements.date.value,notes:f.elements.notes.value,values});save();modal.remove();render()})
+}
+function recordRender(){
+const x=t(),q=r();if(!x||!q)return openTracker(x?.id);
+root.innerHTML=head(q.title,date(q.date),'<button class="rc-action" data-edit-record>Edit</button>')+'<div class="rc-panel"><div class="rc-section"><strong>Record details</strong><span class="rc-muted">'+esc(x.name)+'</span></div>'+x.fields.map(f=>'<div class="rc-row"><span><small>'+esc(f.name)+'</small><strong>'+esc(f.type==='checkbox'?(q.values[f.id]?'Complete':'Incomplete'):(q.values[f.id]||'—'))+'</strong></span></div>').join('')+(q.notes?'<div class="rc-row"><span><small>Notes</small><strong>'+esc(q.notes)+'</strong></span></div>':'')+'</div><button class="rc-action" data-delete-record>Delete record</button>';
+root.querySelector('[data-back]').onclick=()=>openTracker(x.id);root.querySelector('[data-edit-record]').onclick=()=>editRecord(x,q);root.querySelector('[data-delete-record]').onclick=()=>{if(confirm('Delete this record?')){x.records=x.records.filter(a=>a.id!==q.id);save();openTracker(x.id)}}
+}
+function editRecord(x,q){
+const body='<form class="rc-form"><label>Title<input name="title" value="'+esc(q.title)+'"></label><label>Date<input name="date" type="date" value="'+esc(q.date)+'"></label>'+x.fields.map(f=>'<label>'+esc(f.name)+(f.type==='select'?'<select name="v_'+f.id+'"><option value="">Choose</option>'+f.options.map(o=>'<option '+(q.values[f.id]===o?'selected':'')+'>'+esc(o)+'</option>').join('')+'</select>':f.type==='checkbox'?'<input type="checkbox" name="v_'+f.id+'" '+(q.values[f.id]?'checked':'')+'>':'<input name="v_'+f.id+'" type="'+(f.type==='number'?'number':f.type==='date'?'date':'text')+'" value="'+esc(q.values[f.id]??'')+'">')+'</label>').join('')+'<label>Notes<textarea name="notes">'+esc(q.notes)+'</textarea></label></form>';
+sheet('Edit record',body,m=>{const f=m.querySelector('form');q.title=f.elements.title.value.trim()||q.title;q.date=f.elements.date.value;q.notes=f.elements.notes.value;x.fields.forEach(a=>{const el=f.elements['v_'+a.id];q.values[a.id]=a.type==='checkbox'?el.checked:el.value});save();modal.remove();render()})
+}
+function open(){root.classList.remove('hidden');page='home';render()}
+function close(){modal?.remove();root.classList.add('hidden')}
+window.ShytphoneRecords={open,close,home};render();
+})();
