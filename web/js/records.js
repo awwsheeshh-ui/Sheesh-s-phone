@@ -14,33 +14,41 @@ function sheet(title,html,done){modal?.remove();modal=document.createElement('di
 function home(){page='home';tid=rid=null;render()}
 function openTracker(id){tid=id;rid=null;page='tracker';render()}
 function openRecord(id){rid=id;page='record';render()}
-function render(){if(page==='home')homeRender();else if(page==='tracker')trackerRender();else if(page==='record')recordRender();else if(page==='syllabus')syllabusHome();else if(page==='syllabusSubject')syllabusSubject();else if(page==='syllabusChapter')syllabusChapter();else if(page==='revisionBacklog')revisionBacklog();else if(page==='revisionItem')revisionItem()}
+function render(){if(page==='home')homeRender();else if(page==='tracker')trackerRender();else if(page==='record')recordRender();else if(page==='syllabus')syllabusHome();else if(page==='syllabusSubject')syllabusSubject();else if(page==='syllabusChapter')syllabusChapter();else if(page==='revisionBacklog')revisionBacklog();else if(page==='revisionItem')revisionItem();else if(page==='typePicker')typePicker();else if(page==='marksComingSoon')marksComingSoon()}
 function homeRender(){
-const n=db.trackers.length,total=db.trackers.reduce((a,x)=>a+x.records.length,0);
-root.innerHTML=head('Progress Records','Your personal tracking space','<button class="rc-action" data-syllabus>＋ Syllabus</button><button class="rc-primary" data-create>＋ Create</button>')+
-'<div class="rc-statrow"><div class="rc-stat"><b>'+n+'</b><small>Trackers</small></div><div class="rc-stat"><b>'+total+'</b><small>Records</small></div><div class="rc-stat"><b>'+db.syllabi.length+'</b><small>Syllabi</small></div></div>'+
-'<div class="rc-section"><strong>Revision backlog</strong><button class="rc-primary" data-open-revisions>＋ Add topic</button></div>'+
-'<button class="rc-card rc-backlog-card" data-open-revision-list><span class="rc-glyph">↻</span><span><strong>'+db.revisionItems.filter(q=>q.status!=='revised').length+' topics to revise</strong><small>'+db.revisionItems.filter(q=>q.status==='revised').length+' revised · '+db.revisionItems.length+' total</small></span></button>'+
-'<div class="rc-section"><strong>Syllabus trackers</strong><button class="rc-action" data-new-syllabus>＋ New</button></div>'+
-(db.syllabi.length?'<div class="rc-grid">'+db.syllabi.map(x=>'<button class="rc-card" data-syllabus-open="'+esc(x.id)+'"><span class="rc-glyph">📚</span><strong>'+esc(x.name)+'</strong><small>'+(x.mode==='subjects'?x.subjects.length+' subjects':'All chapters')+' · '+syllabusCounts(x).done+'/'+syllabusCounts(x).total+' complete</small></button>').join('')+'</div>':'<div class="rc-panel rc-empty"><strong>Organize your syllabus</strong><p>Create a subject-wise or all-in-one syllabus, with custom chapters and subtasks.</p></div>')+
-'<div class="rc-section"><strong>Your custom trackers</strong><span class="rc-muted">Fully customizable</span></div>'+
-(db.trackers.length?'<div class="rc-grid">'+db.trackers.map(x=>'<button class="rc-card" data-t="'+esc(x.id)+'"><span class="rc-glyph">'+esc(x.icon)+'</span><strong>'+esc(x.name)+'</strong><small>'+x.records.length+' records · '+x.fields.length+' fields</small></button>').join('')+'</div>':'<div class="rc-panel rc-empty"><strong>No custom trackers yet</strong><p>Create a test score tracker or anything else. Your existing trackers remain separate from syllabus tracking.</p></div>');
-root.querySelector('[data-create]').onclick=createTracker;root.querySelector('[data-syllabus]').onclick=createSyllabus;root.querySelector('[data-new-syllabus]').onclick=createSyllabus;root.querySelector('[data-open-revisions]').onclick=()=>{page='revisionBacklog';render()};root.querySelector('[data-open-revision-list]').onclick=()=>{page='revisionBacklog';render()};
-root.querySelectorAll('[data-syllabus-open]').forEach(b=>b.onclick=()=>{sid=b.dataset.syllabusOpen;page='syllabus';render()});
-root.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>openTracker(b.dataset.t))
+const syllabusRows=db.syllabi.map(x=>({id:x.id,type:'syllabus',name:x.name,icon:'📚',meta:(x.mode==='subjects'?x.subjects.length+' subjects':'All chapters')+' · '+syllabusCounts(x).done+'/'+syllabusCounts(x).total+' complete'}));
+const customRows=db.trackers.map(x=>({id:x.id,type:'custom',name:x.name,icon:x.icon||'📈',meta:x.records.length+' records'}));
+const rows=[...syllabusRows,...customRows];
+if(db.revisionItems.length)rows.push({id:'revision',type:'revision',name:'Revision Backlog',icon:'↻',meta:db.revisionItems.filter(q=>q.status!=='revised').length+' topics to revise'});
+root.innerHTML=head('Records','Your trackers','<button class="rc-create-icon" data-create-type aria-label="Create tracker" title="Create tracker">＋</button>')+
+(rows.length?'<div class="rc-tracker-list">'+rows.map(x=>'<button class="rc-tracker-row" data-kind="'+x.type+'" data-id="'+esc(x.id)+'"><span class="rc-tracker-icon">'+esc(x.icon)+'</span><span class="rc-tracker-copy"><strong>'+esc(x.name)+'</strong><small>'+esc(x.meta)+'</small></span><span class="rc-tracker-arrow">›</span></button>').join('')+'</div>':'<div class="rc-home-empty"><div class="rc-home-empty-icon">＋</div><strong>No trackers added yet</strong><p>Tap + to choose a tracker and set it up.</p></div>');
+root.querySelector('[data-back]').onclick=()=>{if(window.Shytphone?.showHome)window.Shytphone.showHome();else root.classList.add('hidden')};
+root.querySelector('[data-create-type]').onclick=()=>{page='typePicker';render()};
+root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{const id=b.dataset.id,kind=b.dataset.kind;if(kind==='syllabus'){sid=id;page='syllabus';render()}else if(kind==='custom')openTracker(id);else{page='revisionBacklog';render()}});
+}
+function typePicker(){
+const types=[
+{id:'syllabus',icon:'📚',name:'Syllabus Tracker',desc:'Subjects, chapters and completion'},
+{id:'marks',icon:'📊',name:'Marks Tracker',desc:'Test scores, subject analysis and trends',soon:true},
+{id:'custom',icon:'⚙️',name:'Custom Progress Tracker',desc:'Build your own fields and progress graphs'},
+{id:'revision',icon:'↻',name:'Revision Backlog',desc:'Collect topics that need another review'}
+];
+root.innerHTML=head('Create tracker','Choose what you want to track')+
+'<div class="rc-type-list">'+types.map(x=>'<button class="rc-type-option '+(x.soon?'coming-soon':'')+'" data-type="'+x.id+'"><span class="rc-type-icon">'+x.icon+'</span><span class="rc-type-copy"><strong>'+x.name+'</strong><small>'+x.desc+'</small></span>'+(x.soon?'<small class="rc-coming-label">Coming soon</small>':'<b>›</b>')+'</button>').join('')+'</div>';
+root.querySelector('[data-back]').onclick=home;
+root.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{const type=b.dataset.type;if(type==='syllabus')createSyllabus();else if(type==='custom')createTracker();else if(type==='revision'){page='revisionBacklog';render()}else if(type==='marks'){page='marksComingSoon';render()}});
+}
+function marksComingSoon(){
+root.innerHTML=head('Marks Tracker','Coming soon')+'<div class="rc-panel rc-empty"><strong>Marks Tracker is on the way</strong><p>This tracker will have custom test names, total and subject-wise scores, analysis notes, and performance graphs.</p></div>';
+root.querySelector('[data-back]').onclick=()=>{page='typePicker';render()};
 }
 function createTracker(){
-const body='<form class="rc-form"><label>Name<input name="name" required placeholder="e.g. Test performance"></label><label>Description<textarea name="desc" placeholder="What will you track?"></textarea></label><label>Icon<select name="icon">'+['📈','🧪','📚','🎯','🧠','🏁','📝','🌱','⚡','📊'].map(x=>'<option>'+x+'</option>')+'</select></label><label>Cover image (optional)<input name="cover" type="file" accept="image/*"></label><strong>Custom fields</strong><p class="rc-muted">Add only the information each record needs.</p><div data-fields></div><button type="button" class="rc-action" data-add>＋ Add field</button><label>Progress graph metric<select name="metric"><option value="">Choose later</option></select></label></form>';
-sheet('Create tracker',body,m=>{
+const body='<form class="rc-form"><label>Tracker name<input name="name" required placeholder="e.g. Mock Test Performance"></label><label>Description (optional)<textarea name="desc" placeholder="What do you want to track?"></textarea></label><label>Icon<select name="icon">'+['📈','🧪','📚','🎯','🧠','🏁','📝','🌱','⚡','📊'].map(x=>'<option>'+x+'</option>').join('')+'</select></label><p class="rc-muted">You can add custom fields, choose a graph metric and set a cover later from tracker settings.</p></form>';
+sheet('New custom tracker',body,m=>{
 const f=m.querySelector('form'),name=f.elements.name.value.trim();if(!name)return;
-const fields=[...m.querySelectorAll('[data-field]')].map(q=>({id:uid(),name:q.querySelector('[name=fn]').value.trim(),type:q.querySelector('[name=ft]').value,options:q.querySelector('[name=fo]').value.split(',').map(x=>x.trim()).filter(Boolean)})).filter(x=>x.name);
-const finish=cover=>{const x={id:uid(),name,description:f.elements.desc.value,icon:f.elements.icon.value,cover,fields,metricId:fields.find(q=>q.type==='number'&&q.name===f.elements.metric.value)?.id||'',records:[]};db.trackers.unshift(x);save();modal.remove();openTracker(x.id)};
-const file=f.elements.cover.files[0];if(file){const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),w=1000;c.width=w;c.height=Math.round(im.height*w/im.width);c.getContext('2d').drawImage(im,0,0,c.width,c.height);finish(c.toDataURL('image/jpeg',.75))};im.src=rd.result};rd.readAsDataURL(file)}else finish('')
+const x={id:uid(),name,description:f.elements.desc.value,icon:f.elements.icon.value,cover:'',fields:[],metricId:'',records:[]};
+db.trackers.unshift(x);save();modal.remove();openTracker(x.id)
 });
-const f=modal.querySelector('form'),wrap=modal.querySelector('[data-fields]'),metric=f.elements.metric;
-function refresh(){const names=[...wrap.querySelectorAll('[data-field]')].filter(q=>q.querySelector('[name=ft]').value==='number').map(q=>q.querySelector('[name=fn]').value.trim()).filter(Boolean);metric.innerHTML='<option value="">Choose later</option>'+names.map(x=>'<option>'+esc(x)+'</option>').join('')}
-function add(){const q=document.createElement('div');q.dataset.field='1';q.className='rc-field-builder';q.innerHTML='<input name="fn" placeholder="Field name"><select name="ft"><option value="number">Number</option><option value="text">Text</option><option value="date">Date</option><option value="select">Choice</option><option value="checkbox">Checkbox</option></select><input name="fo" placeholder="Choices, comma separated" style="grid-column:1/-1;display:none"><button type="button" class="rc-action" style="grid-column:1/-1">Remove field</button>';q.querySelector('[name=ft]').onchange=e=>{q.querySelector('[name=fo]').style.display=e.target.value==='select'?'block':'none';refresh()};q.querySelector('[name=fn]').oninput=refresh;q.querySelector('button').onclick=()=>{q.remove();refresh()};wrap.append(q)}
-modal.querySelector('[data-add]').onclick=add;add()
 }
 function trackerRender(){
 const x=t();if(!x)return home();const metric=x.fields.find(f=>f.id===x.metricId)||metrics(x)[0],pts=metric?x.records.map(q=>({v:Number(q.values[metric.id]),r:q})).filter(q=>Number.isFinite(q.v)):[],vs=pts.map(q=>q.v),hi=Math.max(1,...vs),lo=Math.min(0,...vs),avg=vs.length?(vs.reduce((a,b)=>a+b,0)/vs.length).toFixed(1):'—';

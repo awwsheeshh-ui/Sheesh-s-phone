@@ -1324,3 +1324,22 @@ body[data-theme="light"] #recordsView .rc-chapter small,body[data-theme="light"]
 #recordsView .rc-danger{color:#df8585;margin-top:12px}
 body[data-theme="light"] #recordsView .rc-backlog-item{border-color:#e8e3ef}
 body[data-theme="light"] #recordsView .rc-backlog-tools select{background:#fff;border-color:#e8e3ef;color:#292533}
+
+/* Records home and tracker-type creation flow */
+#recordsView .rc-create-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:14px;background:var(--accent,#8d79c8);color:#fff;font-size:27px;line-height:1}
+#recordsView .rc-tracker-list,#recordsView .rc-type-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+#recordsView .rc-tracker-row,#recordsView .rc-type-option{width:100%;display:flex;align-items:center;gap:13px;text-align:left;padding:14px 13px;border:1px solid #ffffff12;border-radius:15px;background:#ffffff06;min-width:0}
+#recordsView .rc-tracker-icon,#recordsView .rc-type-icon{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border-radius:13px;background:#9b87d522;font-size:21px}
+#recordsView .rc-tracker-copy,#recordsView .rc-type-copy{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+#recordsView .rc-tracker-copy strong,#recordsView .rc-type-copy strong{font-size:14px;font-weight:650;overflow-wrap:anywhere}
+#recordsView .rc-tracker-copy small,#recordsView .rc-type-copy small{font-size:11px;color:var(--muted,#aaa6b7);line-height:1.4}
+#recordsView .rc-tracker-arrow,#recordsView .rc-type-option>b{font-size:22px;color:var(--muted,#aaa6b7);font-weight:400}
+#recordsView .rc-home-empty{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 20px;color:var(--muted,#aaa6b7)}
+#recordsView .rc-home-empty-icon{width:54px;height:54px;display:grid;place-items:center;border-radius:18px;background:#9b87d522;color:#bca7f2;font-size:30px;margin-bottom:14px}
+#recordsView .rc-home-empty strong{color:inherit;font-size:15px}
+#recordsView .rc-home-empty p{font-size:12px;margin:7px 0 0}
+#recordsView .rc-type-option.coming-soon{opacity:.62}
+#recordsView .rc-coming-label{font-size:10px;color:var(--muted,#aaa6b7);white-space:nowrap}
+body[data-theme="light"] #recordsView .rc-tracker-row,body[data-theme="light"] #recordsView .rc-type-option{background:#fff;border-color:#e9e4f0}
+body[data-theme="light"] #recordsView .rc-tracker-copy small,body[data-theme="light"] #recordsView .rc-type-copy small{color:#777184}
+body[data-theme="light"] #recordsView .rc-home-empty{color:#777184}
