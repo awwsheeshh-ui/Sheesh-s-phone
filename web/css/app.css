@@ -1186,3 +1186,13 @@ body[data-theme="light"] #recordsView{background:#f5f3fa;color:#282333}body[data
 #shytLyfView:has(#lyfPanel .lg-detail-scroll) #lyfPanel>#goalsView .goals-scroll,
 #shytLyfView:has(#lyfPanel .lg-task-detail) #lyfPanel>#goalsView .goals-scroll,
 #shytLyfView:has(#lyfPanel .lg-form) #lyfPanel>#goalsView .goals-scroll{padding-bottom:24px}
+
+/* Dock to the viewport, not to the Goals content/scroll container. */
+#shytLyfView .lyf-tabs{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:45}
+#shytLyfView>.lyf-scroll{inset:0 0 calc(166px + env(safe-area-inset-bottom))}
+#lyfPanel>#goalsView .lg-floating-nav{bottom:8px!important}
+#shytLyfView:has(#lyfPanel .lg-detail-scroll) .lyf-tabs,
+#shytLyfView:has(#lyfPanel .lg-task-detail) .lyf-tabs,
+#shytLyfView:has(#lyfPanel .lg-form) .lyf-tabs,
+#shytLyfView:has(#lyfPanel .lyf-habit-back) .lyf-tabs,
+#shytLyfView:has(#lyfPanel .task-editor:not(.hidden)) .lyf-tabs{display:none!important}
