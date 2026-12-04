@@ -1120,3 +1120,24 @@ body[data-theme="light"] #goalsView .lg-floating-nav button{color:#676578}
 body[data-theme="light"] #goalsView .lg-floating-nav button.active{background:#e8e4f6;color:#352b70}
 body[data-theme="light"] .lyf-header{background:#f4f5f9;color:var(--text)}
 body[data-theme="light"] #shytLyfView .lyf-tabs{background:#f6f7fa;border-color:#20233414}
+
+/* Shyt Lyf full-screen tabs: no inset cards or redundant app header. */
+#shytLyfView{padding:0 0 calc(62px + env(safe-area-inset-bottom))!important}
+#shytLyfView>.lyf-header{display:none!important}
+#shytLyfView>.lyf-scroll{position:absolute;inset:0 0 calc(62px + 88px + env(safe-area-inset-bottom));height:auto!important;min-height:0;overflow-x:hidden;overflow-y:auto;padding:8px 0 18px!important;-webkit-overflow-scrolling:touch}
+#shytLyfView #lyfPanel{position:relative;height:100%;min-height:100%;padding:0 0 12px}
+#shytLyfView .lyf-tabs{position:absolute;top:auto;bottom:calc(62px + env(safe-area-inset-bottom));left:0;right:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;height:88px;margin:0;padding:7px 9px 10px;background:#242424;border-top:1px solid #ffffff12;z-index:30;overflow:hidden}
+#shytLyfView .lyf-tabs button{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;padding:5px 3px;border:0;border-radius:23px;background:transparent;color:#aaa9ac;font-size:11px;font-weight:550;white-space:nowrap}
+#shytLyfView .lyf-tabs button svg{display:block;width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.86}
+#shytLyfView .lyf-tabs button.active{color:#f8f7fa;font-weight:700}
+#shytLyfView .lyf-tabs button.active:before{content:"";position:absolute;z-index:-1;inset:0 2px;border-radius:23px;background:#414143}
+#shytLyfView .lyf-tabs button.active svg{opacity:1}
+#shytLyfView .lyf-embedded-todo{position:absolute!important;inset:0!important;z-index:auto!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;padding:0!important;overflow:hidden!important;display:flex!important;border:0!important;border-radius:0!important;background:transparent!important}
+#shytLyfView .lyf-embedded-todo .todo-tabs{display:none!important}
+#shytLyfView .lyf-embedded-todo .todo-scroll{padding-bottom:24px}
+#shytLyfView .lyf-embedded-todo .fab{bottom:20px}
+#shytLyfView #lyfPanel:has(>#goalsView){position:absolute;inset:0;height:100%;min-height:0}
+#shytLyfView #lyfPanel>#goalsView{position:absolute!important;inset:0!important;z-index:auto!important;display:flex!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;padding:0!important;overflow:hidden!important;border:0!important;border-radius:0!important;background:transparent!important}
+#lyfPanel>#goalsView .goals-scroll{flex:1;min-height:0;overflow-y:auto;padding:8px 16px 92px}
+#lyfPanel>#goalsView .goals-top{padding:4px 16px;min-height:48px}
+#lyfPanel>#goalsView .lg-floating-nav{position:absolute!important;left:50%!important;bottom:8px!important;z-index:35}
