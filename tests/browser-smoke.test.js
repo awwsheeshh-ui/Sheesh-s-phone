@@ -352,3 +352,36 @@ test('Notes: editor toolbar closes outside, and undo/redo restores text',async()
   d.getElementById('editorBack').click();assert.equal(d.getElementById('noteEditor').classList.contains('hidden'),true);
   assert.equal(errors.length,0);dom.window.close();
 });
+
+test('real DOM: Shyt Lyf embeds the To-do Today/Upcoming/Completed switcher instead of filters',()=>{
+  const {dom,window,errors}=makeApp();const d=window.document;
+  d.querySelector('[data-open="shytlyf"]').click();
+  const view=d.getElementById('todoView'),tabs=d.getElementById('todoTabs');
+  assert.equal(view.classList.contains('lyf-embedded-todo'),true);
+  assert.equal(view.querySelector('.todo-tools').classList.contains('lyf-tools-hidden'),true);
+  assert.equal(tabs.nextElementSibling.id,'todoScroll');
+  assert.deepEqual([...tabs.querySelectorAll('[data-tab]')].map(x=>x.dataset.tab),['completed','upcoming','today']);
+  tabs.querySelector('[data-tab="upcoming"]').click();
+  assert.equal(d.getElementById('todoViewTitle').textContent,'Upcoming');
+  d.getElementById('lyfTabs').querySelector('[data-lyf-tab="habits"]').click();
+  assert.equal(view.classList.contains('lyf-embedded-todo'),false);
+  assert.equal(view.querySelector('.todo-tools').classList.contains('lyf-tools-hidden'),false);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Habit detail uses a full-width layout and clear completion control',()=>{
+  const prefix='shytphone:user:123:';
+  const habit={id:'habit-1',title:'Read',trackType:'boolean',entries:[],schedule:{repeat:'daily',days:[]},priority:'Normal',tag:'Study',icon:'✦',color:'#8b7cf6'};
+  const data={vision:'',goals:[],habits:[habit],plan:[],journal:[],events:[],checkins:[],settings:{agentName:'Shyt Lyf',habitLabel:'Habits',shareTitle:'My journey',shareQuote:'Small steps.'}};
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-shyt-lyf-v1']:JSON.stringify(data)},call(name,input,cb){if(name==='shytlyf')cb(null,{data,updatedAt:0});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
+  const d=window.document;d.querySelector('[data-open="shytlyf"]').click();d.getElementById('lyfTabs').querySelector('[data-lyf-tab="habits"]').click();
+  d.querySelector('[data-habit-open="habit-1"]').click();
+  assert.equal(d.getElementById('shytLyfView').classList.contains('lyf-habit-detail-open'),true);
+  assert.equal(d.querySelector('#lyfPanel.lyf-habit-detail .lyf-habit-edit').textContent.trim(),'Edit habit');
+  const check=d.querySelector('#lyfPanel [data-habit-toggle]');
+  assert.ok(check.querySelector('.lyf-habit-checkmark svg'));
+  check.click();assert.equal(d.querySelector('#lyfPanel [data-habit-toggle]').classList.contains('done'),true);
+  d.querySelector('[data-habit-back]').click();
+  assert.equal(d.getElementById('shytLyfView').classList.contains('lyf-habit-detail-open'),false);
+  assert.equal(errors.length,0);dom.window.close();
+});
