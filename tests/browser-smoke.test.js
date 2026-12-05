@@ -381,8 +381,9 @@ test('real DOM: Habit detail uses a full-width layout and clear completion contr
   const check=d.querySelector('#lyfPanel [data-habit-toggle]');
   assert.ok(check.querySelector('.lyf-habit-checkmark svg'));
   check.click();assert.equal(d.querySelector('#lyfPanel [data-habit-toggle]').classList.contains('done'),true);
-  d.querySelector('[data-habit-back]').click();
-  assert.equal(d.getElementById('shytLyfView').classList.contains('lyf-habit-detail-open'),false);
+  assert.equal(d.querySelector('[data-habit-back]'),null);
+  assert.equal(d.querySelector('#lyfPanel .lyf-habit-detail-cover'),null);
+  assert.equal(d.getElementById('shytLyfView').classList.contains('lyf-habit-detail-open'),true);
   assert.equal(errors.length,0);dom.window.close();
 });
 
@@ -400,11 +401,14 @@ test('real DOM: Plans opens a proper creation page and saves structured fields',
   assert.equal(data.plan.length,1);assert.equal(data.plan[0].goalId,'g1');assert.equal(errors.length,0);dom.window.close();
 });
 
-test('real DOM: Music opens its player screen and requests the private library',()=>{
+test('real DOM: Music opens its player screen and reports an empty private library',async()=>{
   const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='music')cb(null,{items:[],count:0,indexedCount:0,nextOffset:null,failedCount:0});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
   const d=window.document;d.querySelector('[data-open="music"]').click();
   assert.equal(d.getElementById('musicView').classList.contains('hidden'),false);
   assert.ok(window.ShytphoneMusic);assert.match(d.getElementById('musicEmpty').textContent,/\/music/);
-  assert.match(d.getElementById('musicStatus').textContent,/No songs yet/);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(d.getElementById('musicStatus').textContent,/No tracks found/);
+  assert.equal(d.getElementById('musicDiagnostics').hidden,false);
+  assert.match(d.getElementById('musicDiagnosticText').textContent,/MUSIC_LIBRARY_EMPTY/);
   assert.equal(errors.length,0);dom.window.close();
 });

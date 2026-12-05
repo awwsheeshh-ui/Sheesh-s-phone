@@ -72,9 +72,6 @@
       <section class="page">
 <div class="app-grid">
 
-          <button class="app-icon" data-open="about">
-            <span class="app-art music-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M27 8v25.5a6.5 6.5 0 1 1-4-6V13l17-4v19.5a6.5 6.5 0 1 1-4-6V5z"/><circle cx="16.5" cy="35" r="4.5" fill="#fff2"/><circle cx="33.5" cy="29" r="4.5" fill="#fff2"/></svg></span><b>Music</b>
-          </button>
           <button class="app-icon" data-open="browser">
             <span class="app-art browser-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c5 5 7 11 7 17s-2 12-7 17c-5-5-7-11-7-17s2-12 7-17zM11 14h26M11 34h26"/></svg></span><b>Browser</b>
           </button>
@@ -122,7 +119,8 @@
   <!-- APP VIEWS -->
   <section class="app-view hidden" id="musicView" aria-label="Music player">
     <header class="music-header"><button class="back-btn" data-close aria-label="Back">←</button><div><p class="eyebrow">YOUR LIBRARY</p><h2>Music</h2></div><button type="button" id="musicSync" class="gallery-sync" aria-label="Sync music"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></header>
-    <div class="music-status" id="musicStatus">DM your Shytphone bot /music to add songs</div>
+    <div class="music-status" id="musicStatus" role="status" aria-live="polite">DM your Shytphone bot /music to add songs</div>
+    <details class="music-diagnostics" id="musicDiagnostics" hidden><summary>Music diagnostics · tap to inspect</summary><pre id="musicDiagnosticText"></pre><button type="button" id="musicDiagnosticCopy">Copy diagnostic report</button></details>
     <section class="music-now-playing" id="musicNowPlaying">
       <div class="music-artwork" id="musicArtwork"><span>♫</span></div>
       <div class="music-track-meta"><span class="eyebrow">NOW PLAYING</span><h2 id="musicNowTitle">Choose a song</h2><p id="musicNowArtist">Your music library</p></div>

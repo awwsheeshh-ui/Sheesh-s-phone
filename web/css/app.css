@@ -1803,3 +1803,43 @@ body[data-theme="light"] #recordsView .rc-mark-history .rc-mark-row{border-color
  #shytLyfView .lyf-plans-page{margin:8px 10px 20px!important;padding:14px 11px 17px!important}
  #shytLyfView .lyf-plans-header h2{font-size:24px}
 }
+
+
+/* Habit detail: no redundant back tile; use the app's own scroll viewport. */
+#shytLyfView:has(#lyfPanel .lyf-habit-detail-page)>.lyf-scroll{
+  position:absolute!important;inset:0 0 calc(62px + env(safe-area-inset-bottom))!important;
+  height:auto!important;min-height:0!important;overflow-x:hidden!important;overflow-y:auto!important;
+  padding:0 0 28px!important;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;
+}
+#shytLyfView:has(#lyfPanel .lyf-habit-detail-page) #lyfPanel{
+  position:relative!important;height:auto!important;min-height:100%!important;padding:0 0 28px!important;
+}
+#shytLyfView:has(#lyfPanel .lyf-habit-detail-page) .lyf-tabs{display:none!important}
+#shytLyfView .lyf-habit-detail-page{box-sizing:border-box;width:100%;max-width:720px;margin:0 auto;padding:16px 16px 34px!important;overflow:visible!important}
+#shytLyfView .lyf-habit-detail-cover{
+  display:block;width:100%!important;max-width:100%!important;height:clamp(170px,28vh,245px)!important;
+  aspect-ratio:16/9;object-fit:cover;object-position:center;border-radius:17px!important;margin:0 0 17px!important;
+}
+#shytLyfView .lyf-habit-detail-art{width:100%!important;max-width:100%!important;height:clamp(150px,24vh,210px)!important;margin:0 0 17px!important;border-radius:17px!important}
+#shytLyfView .lyf-habit-card-v2{
+  box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:76px;
+  display:flex;align-items:center;gap:10px;padding:10px;border-radius:16px;overflow:hidden;
+}
+#shytLyfView .lyf-habit-list-cover{box-sizing:border-box;width:62px!important;height:62px!important;flex:0 0 62px;aspect-ratio:1/1;object-fit:cover;border-radius:12px}
+#shytLyfView .lyf-habit-main{flex:1 1 auto;min-width:0;display:grid;gap:4px;overflow:hidden}
+#shytLyfView .lyf-habit-main strong,#shytLyfView .lyf-habit-main small{min-width:0;overflow-wrap:anywhere}
+#shytLyfView .lyf-habit-state{flex:0 0 22px;margin-left:auto}
+@media(max-width:380px){
+  #shytLyfView .lyf-habit-detail-page{padding:14px 13px 30px!important}
+  #shytLyfView .lyf-habit-card-v2{gap:8px;padding:9px}
+  #shytLyfView .lyf-habit-list-cover{width:56px!important;height:56px!important;flex-basis:56px}
+}
+
+/* Music diagnostics are explicit and copyable, rather than a generic server error. */
+.music-diagnostics{margin:10px 14px 16px;padding:12px;border:1px solid #e08b7444;border-radius:13px;background:#2a2024;color:#f0dce0}
+.music-diagnostics[hidden]{display:none!important}
+.music-diagnostics summary{font-size:12px;font-weight:700;cursor:pointer}
+.music-diagnostics pre{white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.5 ui-monospace,monospace;color:#e4d4d8;margin:10px 0}
+.music-diagnostics button{border:1px solid #ffffff22;border-radius:9px;background:#ffffff10;color:inherit;padding:8px 10px;font-size:11px}
+.music-status[data-kind="error"]{border-color:#d76e6e66;color:#ffb5b5}
+.music-status[data-kind="warning"]{border-color:#d6a45b66;color:#f1d3a3}

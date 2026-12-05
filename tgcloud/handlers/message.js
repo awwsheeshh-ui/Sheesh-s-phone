@@ -11,7 +11,7 @@ export default async function (message) {
   if (!userId || !chatId || message?.chat?.type !== 'private') return;
 
   const text = String(message.text || '').trim();
-  if (/^\/music(?:@\\w+)?(?:\\s|$)/i.test(text)) {
+  if (/^\/music(?:@\w+)?(?:\s|$)/i.test(text)) {
     await db.delete(galleryUploadSessions).where(eq(galleryUploadSessions.userId, userId)).run();
     await db.insert(musicUploadSessions).values({ userId, active: true, startedAt: Math.floor(Date.now() / 1000) }).onConflictDoUpdate({ target: musicUploadSessions.userId, set: { active: true, startedAt: Math.floor(Date.now() / 1000) } }).run();
     await api.sendMessage({ chat_id: chatId, text: 'Music upload is ready. Send audio files or music tracks here (up to 8 MB each). When finished, send /done.' });
@@ -50,7 +50,7 @@ export default async function (message) {
     const doc = message.document;
     const mime = String(audio?.mime_type || doc?.mime_type || '').toLowerCase();
     const fileName = String(doc?.file_name || audio?.file_name || '');
-    const isAudio = !!audio?.file_id || mime.startsWith('audio/') || /\\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|wma)$/i.test(fileName);
+    const isAudio = !!audio?.file_id || mime.startsWith('audio/') || /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|wma)$/i.test(fileName);
     if (!isAudio) {
       if (text) await api.sendMessage({ chat_id: chatId, text: 'Send an audio track or audio file, or /done when finished.' });
       return;
@@ -62,7 +62,7 @@ export default async function (message) {
       return;
     }
     const fileId = media.file_id, uniqueId = media.file_unique_id;
-    const title = String(audio?.title || fileName.replace(/\\.[^.]+$/, '') || 'Untitled track').slice(0, 180);
+    const title = String(audio?.title || fileName.replace(/\.[^.]+$/, '') || 'Untitled track').slice(0, 180);
     const artist = String(audio?.performer || '').slice(0, 120);
     const duration = Math.max(0, Math.min(86400, Number(audio?.duration) || 0));
     try {
@@ -75,8 +75,10 @@ export default async function (message) {
       await db.insert(musicItems).values({ channelId: STORAGE_CHANNEL_ID, messageId: copiedMessageId, fileId: storedFileId, fileUniqueId: storedUniqueId, userId, mimeType: String(storedMedia?.mime_type || mime || 'audio/mpeg'), fileName: fileName.slice(0, 240), title, artist, duration, fileSize: size, createdAt: Math.floor(Date.now() / 1000) }).onConflictDoUpdate({ target: [musicItems.channelId, musicItems.messageId, musicItems.fileUniqueId], set: { userId } }).run();
       await api.sendMessage({ chat_id: chatId, text: 'Saved “' + title + '” to your Shytphone Music library.' });
     } catch (error) {
-      console.error('Music copy failed', error);
-      await api.sendMessage({ chat_id: chatId, text: 'I could not save that track. Check that the bot can post in its storage channel and try again.' });
+      const code=String(error?.error_code||error?.code||'MUSIC_STORAGE_SAVE_FAILED');
+      const detail=String(error?.description||error?.message||error||'Unknown Telegram storage error').slice(0,220);
+      console.error('Music copy failed', {code,detail,userId,fileName});
+      await api.sendMessage({ chat_id: chatId, text: 'Music save failed ['+code+']: '+detail+'\nCheck that the bot can post in its storage channel, then retry /music.' });
     }
     return;
   }
