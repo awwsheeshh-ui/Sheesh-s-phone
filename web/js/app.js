@@ -23,6 +23,7 @@
   const notesView = document.getElementById('notesView');
   const journalView = document.getElementById('journalView');
   const journalArenaView = document.getElementById('journalArenaView');
+  const claudeJournalView = document.getElementById('claudeJournalView');
   const todoView = document.getElementById('todoView');
   const widgetsView = document.getElementById('widgetsView');
   const calculatorView = document.getElementById('calculatorView');
@@ -269,6 +270,7 @@
   const storeCatalog={
     gallery:{category:'Personal',icon:'▧',color:'gallery-art',tagline:'A private home for your photos.',description:'Keep your personal photos together, browse them in a calm grid, and sync your gallery with your Shytphone bot.'},
     journal:{category:'Personal',icon:'✎',color:'journal-art',tagline:'A little space to write things down.',description:'Capture daily notes, ideas and plans. Browse entries by date or notebook, and keep your writing private.'},
+    claudeJournal:{category:'Personal',icon:'✎',color:'claude-journal-art',tagline:'Paper, stickers and your own pages.',description:'Design journals page by page with paper styles, templates, stickers, shapes, drawing, text and photos.'},
     notes:{category:'Productivity',icon:'▤',color:'notes-art',tagline:'Save thoughts before they disappear.',description:'Create searchable notes, organize your ideas, archive older pages and pick up where you left off.'},
     settings:{category:'Utilities',icon:'⚙',color:'settings-art',tagline:'Make Shytphone feel like yours.',description:'Choose your appearance and control how phone navigation behaves while you scroll.'},
     todo:{category:'Productivity',icon:'✓',color:'todo-art',tagline:'A clear plan for what comes next.',description:'Organize tasks by list, set priorities and due dates, track subtasks and keep today in view.'},
@@ -312,7 +314,7 @@
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();
     if(name!=='notes')closeSecretNotes();
     trackRecentApp(name);
-    [galleryView, musicView, appStoreView, notesView, journalView, journalArenaView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, appStoreView, notesView, journalView, journalArenaView, claudeJournalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'appstore') { appStoreView?.classList.remove('hidden'); renderStore(); }
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'music') { musicView?.classList.remove('hidden'); window.ShytphoneMusic?.open(); }
@@ -320,6 +322,8 @@
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
     if (name === 'journal') { journalView?.classList.remove('hidden'); window.ShytphoneJournalStudio?.open(); }
     if (name === 'journalArena') { journalArenaView?.classList.remove('hidden'); window.JournalArena?.open(); }
+    if (name === 'claudeJournal') { journalArenaView?.classList.add('hidden'); window.JournalArena?.close?.(); if(journalView && !journalView.classList.contains('hidden')) { try { window.ShytphoneJournalStudio?.close(); } catch (_) {} } claudeJournalView?.classList.remove('hidden'); window.ShytphoneClaudeJournal?.open(); }
+    if (name === 'journal') { try { window.ShytphoneClaudeJournal?.close(); } catch (_) {} }
     if (name === 'widgets') { widgetsView?.classList.remove('hidden'); window.ShytphoneWidgets?.open(); }
     if (name === 'calculator') calculatorView?.classList.remove('hidden');
     if (name === 'clock') { clockView?.classList.remove('hidden'); try{startClockApp()}catch(_){} }
@@ -334,12 +338,13 @@
   window.ShytphoneOpenApp = openApp;
   function closeApp() {
     window.JournalArena?.close?.();
+    try { window.ShytphoneClaudeJournal?.close(); } catch (_) {}
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();
     closeSecretNotes();
     if (journalView && !journalView.classList.contains('hidden')) { try { window.ShytphoneJournalStudio?.close(); } catch (_) {} }
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, musicView, appStoreView, aboutView, notesView, journalView, journalArenaView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, appStoreView, aboutView, notesView, journalView, journalArenaView, claudeJournalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => openApp(btn.dataset.open)));
