@@ -22,6 +22,23 @@ function makeApp({initial={},call}={}) {
   return {dom,window,errors};
 }
 
+test('real DOM: Journal Arena is separate, creates a notebook, and navigates between views',()=>{
+  const {dom,window,errors}=makeApp();const d=window.document;let promptCount=0;window.prompt=()=>++promptCount===1?'Sketchbook':null;
+  window.HTMLCanvasElement.prototype.getContext=()=>({clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},drawImage(){}});window.HTMLCanvasElement.prototype.toDataURL=()=>'';
+  window.eval(readFileSync('web/js/journal-arena.js','utf8'));
+  d.querySelector('[data-open="journalArena"]').click();
+  assert.equal(d.getElementById('journalArenaView').classList.contains('hidden'),false);
+  assert.equal(d.getElementById('journalView').classList.contains('hidden'),true);
+  d.getElementById('jaCreateBook').click();
+  assert.equal(d.getElementById('jaBookTitle').textContent,'Sketchbook');
+  assert.equal(JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-journal-arena-v1'))[0].name,'Sketchbook');
+  d.querySelector('#journalArenaView [data-ja-back]').click();
+  assert.equal(d.getElementById('journalArenaView').classList.contains('hidden'),false);
+  d.querySelector('#journalArenaView [data-ja-back]').click();
+  assert.equal(d.getElementById('journalArenaView').classList.contains('hidden'),true);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
 test('real DOM: Goals opens, creates a goal and navigates back',()=>{
   const {dom,window,errors}=makeApp();
   const d=window.document;

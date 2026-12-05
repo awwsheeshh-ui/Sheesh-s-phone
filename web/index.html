@@ -7,6 +7,7 @@
 <title>Shytphone</title>
 <link rel="stylesheet" href="/css/app.css">
 <link rel="stylesheet" href="/css/journal-studio.css">
+<link rel="stylesheet" href="/css/journal-arena.css">
 <link rel="stylesheet" href="/css/goals.css">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
@@ -24,6 +25,7 @@
           <button class="app-icon" data-open="music">
             <span class="app-art music-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 34V10l20-4v24"/><path d="M19 16 39 12"/><ellipse cx="12" cy="35" rx="7" ry="5" fill="#ffffff22"/><ellipse cx="32" cy="31" rx="7" ry="5" fill="#ffffff22"/></svg></span><b>Music</b>
           </button>          <button class="app-icon" data-open="journal"><span class="app-art journal-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7h23l6 6v28H10z"/><path d="M33 7v7h6M16 21h17M16 27h17M16 33h11"/></svg></span><b>Journal</b></button>
+          <button class="app-icon" data-open="journalArena"><span class="app-art journal-art">✦</span><b>Journal Arena</b></button><span class="app-art journal-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7h23l6 6v28H10z"/><path d="M33 7v7h6M16 21h17M16 27h17M16 33h11"/></svg></span><b>Journal</b></button>
           <button class="app-icon" data-open="notes">
             <span class="app-art notes-art">
               <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -175,6 +177,12 @@
       <div class="notes-empty" id="notesEmpty"><strong>No notes yet</strong><p>Tap + to write something.</p></div>
     </div>
     <button class="fab" id="notesFab" aria-label="New note"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  </section>
+
+  <section class="app-view hidden" id="journalArenaView">
+    <section data-ja-screen="home"><div class="ja-top"><button data-ja-back>←</button><h2>Journal Arena</h2><button id="jaExport">Export</button></div><div class="ja-main"><div class="ja-home-head"><small>YOUR CREATIVE SPACE</small><h1>My journals</h1><p>Build a notebook, then make each page your own.</p></div><div class="ja-books" id="jaBooks"></div></div></section>
+    <section data-ja-screen="book" class="hidden"><div class="ja-top"><button data-ja-back>←</button><h2 id="jaBookTitle">Journal</h2><button id="jaDeleteBook">•••</button></div><div class="ja-main"><div class="ja-home-head"><small>ALL PAGES</small><h1>Your pages</h1></div><div class="ja-pages" id="jaPages"></div></div></section>
+    <section data-ja-screen="editor" class="hidden"><div class="ja-top"><button data-ja-back>←</button><h2>Page editor</h2><button id="jaSave">Save</button></div><div class="ja-editor-wrap"><div class="ja-controls"><label>Paper <select id="jaPaperChoice"><option value="lined">Lined</option><option value="grid">Grid</option><option value="dots">Dotted</option><option value="plain">Plain</option></select></label><label>Color <input type="color" data-ja-color value="#fffdf9"></label><span class="ja-count" id="jaCounter"></span></div><div class="ja-editor-tools"><button data-ja-tool="pen" class="active">✎ Pen</button><button data-ja-tool="marker">▰ Marker</button><button id="jaClearDraw">Clear drawing</button><button id="jaAddText">＋ Text sticker</button><button id="jaAddSticker">✿ Sticker</button><button data-paper="lined">Lined</button><button data-paper="grid">Grid</button><button data-paper="dots">Dots</button><button data-paper="plain">Blank</button><button data-color="#344155" class="active">●</button><button data-color="#e56b91">●</button><button data-color="#54b9ad">●</button><button data-color="#8163c9">●</button></div><div class="ja-paper paper-lined" id="jaPaper"><input id="jaTitle" maxlength="100" placeholder="Page title"><textarea id="jaText" placeholder="Your thoughts go here…"></textarea><canvas class="ja-canvas" id="jaCanvas" width="900" height="1200"></canvas><div class="ja-elements" id="jaElements"></div></div><p>Autosave is local to this browser profile. Use Export to keep a portable JSON backup.</p></div></section>
   </section>
 
   <section class="app-view hidden" id="journalView">
@@ -458,6 +466,7 @@
 <script src="/js/app.js"></script>
 <script src="/js/music.js"></script>
 <script src="/js/journal-studio.js"></script>
+<script src="/js/journal-arena.js"></script>
 <script src="/js/goals.js"></script>
 <script src="/js/records.js"></script>
 <script src="/js/preferences.js"></script>
