@@ -23,9 +23,11 @@
     });
   }
   function showGate(message, denied = false) {
+    if (overlay && !frame && overlay.dataset.gateState === (denied ? 'denied' : 'notice')) return;
     if (overlay) overlay.remove();
     overlay = document.createElement('div');
     overlay.id = 'shytphoneAccessGate';
+    overlay.dataset.gateState = denied ? 'denied' : 'notice';
     overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#050806;color:#d3e6c6;display:flex;align-items:center;justify-content:center;font:600 15px system-ui;text-align:center;padding:28px';
     overlay.textContent = message;
     document.body.appendChild(overlay);
@@ -143,13 +145,13 @@
       if (!status.allowed) {
         showGate('Shytphone', true);
       } else if (!status.unlocked) {
-        if (!status.configured) showGate('Shytphone is not configured yet.', true);
+        if (!status.configured) showGate('Waiting for the owner to configure the Omnitrix.');
         else if (initial || !frame) showLock();
       } else {
         closeGate();
       }
     } catch (_) {
-      if (initial) showGate('Open Shytphone inside Telegram to continue.', true);
+      if (initial) showGate('Open Shytphone inside Telegram to continue.');
     }
   }
   async function start() {
