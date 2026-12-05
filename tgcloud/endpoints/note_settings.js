@@ -4,7 +4,7 @@ import { userNoteSettings } from '../schema.js';
 import { requireUser } from '../lib/auth.js';
 
 export default async function(input, ctx) {
-  const userId = requireUser(ctx);
+  const userId = await requireUser(ctx);
   if (!input?.action || input.action === 'load') {
     const row = await db.select().from(userNoteSettings).where(eq(userNoteSettings.userId, userId)).get();
     return { settings: row ? { salt: row.salt, pinHash: row.pinHash } : null };
