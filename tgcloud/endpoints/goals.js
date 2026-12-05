@@ -6,7 +6,7 @@ import { validateGoals } from '../lib/validation.js';
 import { tryProjectSnapshot } from '../lib/projections.js';
 
 export default async function (input, ctx) {
-  const userId = requireUser(ctx);
+  const userId = await requireUser(ctx);
   const action = input?.action || 'load';
   if (action === 'load') {
     const row = await db.select().from(userGoals).where(eq(userGoals.userId, userId)).get();

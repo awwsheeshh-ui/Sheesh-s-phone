@@ -1,6 +1,7 @@
 import { api, db, EndpointError } from 'sdk';
 import { desc, eq, and } from 'sdk/db';
 import { galleryItems } from '../schema.js';
+import { requireUser } from '../lib/auth.js';
 
 import { STORAGE_CHANNEL_ID, GALLERY_MAX_FILE_BYTES } from '../lib/config.js';
 const MAX_ITEMS = 8;
@@ -55,10 +56,7 @@ function toBase64(value) {
 }
 
 export default async function (input, ctx) {
-  const user = ctx?.initData?.user;
-  if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) {
-    throw new EndpointError('Open Shytphone from Telegram to view your gallery.');
-  }
+  const userId = await requireUser(ctx);
 
   let isAdmin = false;
   let channelStatus = null;
@@ -80,7 +78,7 @@ export default async function (input, ctx) {
   const offset = Number.isSafeInteger(input?.offset) && input.offset >= 0 ? Math.min(input.offset, 100000) : 0;
 
   const rows = await db.select().from(galleryItems)
-    .where(and(eq(galleryItems.channelId, STORAGE_CHANNEL_ID), eq(galleryItems.userId, user.id)))
+    .where(and(eq(galleryItems.channelId, STORAGE_CHANNEL_ID), eq(galleryItems.userId, userId)))
     .orderBy(desc(galleryItems.createdAt), desc(galleryItems.id))
     .limit(MAX_ITEMS)
     .offset(offset)

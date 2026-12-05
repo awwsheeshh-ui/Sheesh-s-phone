@@ -3,12 +3,14 @@ import { eq } from 'sdk/db';
 import { galleryUploadSessions, galleryItems, musicUploadSessions, musicItems } from '../schema.js';
 
 import { STORAGE_CHANNEL_ID, GALLERY_MAX_FILE_BYTES, MUSIC_MAX_FILE_BYTES } from '../lib/config.js';
+import { isAppUserAllowedAndUnlocked } from '../lib/access.js';
 import { stripOwnerMarkers, isAllowedImageSize } from '../lib/gallery.js';
 
 export default async function (message) {
   const userId = Number(message?.from?.id);
   const chatId = Number(message?.chat?.id);
   if (!userId || !chatId || message?.chat?.type !== 'private') return;
+  if (!(await isAppUserAllowedAndUnlocked(userId))) return;
 
   const text = String(message.text || '').trim();
   if (/^\/music(?:@\w+)?(?:\s|$)/i.test(text)) {

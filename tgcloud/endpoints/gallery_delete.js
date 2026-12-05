@@ -1,14 +1,12 @@
 import { api, db, EndpointError } from 'sdk';
 import { and, eq } from 'sdk/db';
 import { galleryItems } from '../schema.js';
+import { requireUser } from '../lib/auth.js';
 
 import { STORAGE_CHANNEL_ID } from '../lib/config.js';
 
 export default async function (input, ctx) {
-  const user = ctx?.initData?.user;
-  if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) {
-    throw new EndpointError('Open Shytphone from Telegram to manage your Gallery.');
-  }
+  const userId = await requireUser(ctx);
 
   const ids = [...new Set((Array.isArray(input?.ids) ? input.ids : [])
     .map(Number).filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, 30);
@@ -20,7 +18,7 @@ export default async function (input, ctx) {
     const where = and(
       eq(galleryItems.id, id),
       eq(galleryItems.channelId, STORAGE_CHANNEL_ID),
-      eq(galleryItems.userId, user.id),
+      eq(galleryItems.userId, userId),
     );
     const row = await db.select().from(galleryItems).where(where).get();
     if (!row) {

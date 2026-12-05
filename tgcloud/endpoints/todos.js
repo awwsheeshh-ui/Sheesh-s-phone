@@ -6,7 +6,7 @@ import { tryProjectSnapshot } from '../lib/projections.js';
 import { validateTodos } from '../lib/validation.js';
 
 export default async function (input, ctx) {
-  const userId = requireUser(ctx);
+  const userId = await requireUser(ctx);
   if (!input?.action || input.action === 'load') {
     const snapshot=await loadSnapshot(userTodos, userId);
     if (snapshot.data !== null) await tryProjectSnapshot('todos', userId, snapshot.revision, snapshot.data);

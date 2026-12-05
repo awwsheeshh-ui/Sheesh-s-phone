@@ -1,0 +1,164 @@
+(() => {
+  'use strict';
+  const tg = window.Telegram?.WebApp;
+  const $ = id => document.getElementById(id);
+  let overlay = null, frame = null, manager = null, pollTimer = null;
+  const unwrap = (error, response) => {
+    if (error) throw error;
+    let value = response?.result ?? response;
+    for (let i = 0; i < 6 && value && typeof value === 'object'; i++) {
+      const next = value.data ?? value.result ?? value.response ?? value.body ?? value.payload;
+      if (next === undefined || next === value) break;
+      value = next;
+    }
+    if (value?.error) throw new Error(value.error.message || 'Access request failed.');
+    return value;
+  };
+  function call(input) {
+    return new Promise((resolve, reject) => {
+      if (!tg?.Serverless?.call) return reject(new Error('Open Shytphone inside Telegram.'));
+      tg.Serverless.call('access', input, (error, response) => {
+        try { resolve(unwrap(error, response)); } catch (e) { reject(e); }
+      });
+    });
+  }
+  function showGate(message, denied = false) {
+    if (overlay && !frame && overlay.dataset.gateState === (denied ? 'denied' : 'notice')) return;
+    if (overlay) overlay.remove();
+    overlay = document.createElement('div');
+    overlay.id = 'shytphoneAccessGate';
+    overlay.dataset.gateState = denied ? 'denied' : 'notice';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#050806;color:#d3e6c6;display:flex;align-items:center;justify-content:center;font:600 15px system-ui;text-align:center;padding:28px';
+    overlay.textContent = message;
+    document.body.appendChild(overlay);
+    frame = null;
+    if (denied) {
+      const small = document.createElement('p');
+      small.textContent = 'This account does not currently have access.';
+      small.style.cssText = 'position:absolute;top:calc(50% + 24px);font:400 13px system-ui;opacity:.65';
+      overlay.appendChild(small);
+    }
+  }
+  function showLock() {
+    if (overlay) overlay.remove();
+    overlay = document.createElement('div');
+    overlay.id = 'shytphoneAccessGate';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#050806';
+    frame = document.createElement('iframe');
+    frame.title = 'Omnitrix lock screen';
+    frame.src = '/omnitrix-lockscreen.html';
+    frame.allow = 'autoplay';
+    frame.style.cssText = 'border:0;width:100%;height:100%;display:block;background:#050806';
+    overlay.appendChild(frame);
+    document.body.appendChild(overlay);
+  }
+  function closeGate() {
+    overlay?.remove(); overlay = null; frame = null;
+  }
+  window.addEventListener('message', async event => {
+    if (event.origin !== location.origin || !frame || event.source !== frame.contentWindow) return;
+    const data = event.data || {};
+    if (data.type === 'omnitrix:verify') {
+      try {
+        const result = await call({ action: 'verify', pin: String(data.pin || '') });
+        frame?.contentWindow?.postMessage({ type: 'omnitrix:verify-result', requestId: data.requestId, ok: !!result.ok, retryAfter: Number(result.retryAfter || 0) }, location.origin);
+      } catch (_) {
+        frame?.contentWindow?.postMessage({ type: 'omnitrix:verify-result', requestId: data.requestId, ok: false }, location.origin);
+      }
+    } else if (data.type === 'omnitrix:unlocked') {
+      closeGate();
+    }
+  });
+  function addOwnerTile() {
+    const grid = $('homeGrid');
+    if (!grid || $('accessManagerTile')) return;
+    const tile = document.createElement('button');
+    tile.type = 'button'; tile.id = 'accessManagerTile'; tile.className = 'app-icon';
+    tile.innerHTML = '<span class="app-art" style="background:linear-gradient(145deg,#15231a,#477b20);color:#d6ff8b;font-size:27px">⌘</span><b>Access Manager</b>';
+    tile.addEventListener('click', openManager);
+    grid.appendChild(tile);
+  }
+  function ensureManager() {
+    if (manager) return manager;
+    const style = document.createElement('style');
+    style.textContent = '#accessManagerView{position:fixed;inset:0;z-index:9000;display:none;overflow:auto;background:var(--phone-bg,#11131b);color:var(--phone-text,#f2f3f7);padding:calc(env(safe-area-inset-top,0px) + 22px) 18px calc(env(safe-area-inset-bottom,0px) + 28px);font:14px system-ui}#accessManagerView *{box-sizing:border-box}#accessManagerView .am-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}#accessManagerView h2{font-size:25px;margin:3px 0}#accessManagerView .am-eyebrow{font-size:10px;letter-spacing:2px;opacity:.55;margin:0}#accessManagerView .am-close,#accessManagerView button{border:0;border-radius:12px;padding:11px 14px;font:600 13px system-ui}#accessManagerView .am-close{background:#ffffff12;color:inherit;font-size:22px}#accessManagerView .am-card{background:#ffffff0b;border:1px solid #ffffff16;border-radius:18px;padding:16px;margin:12px 0}#accessManagerView .am-card h3{margin:0 0 7px;font-size:16px}#accessManagerView .am-card p{opacity:.62;line-height:1.5;margin:0 0 12px}#accessManagerView input{width:100%;min-width:0;background:#050806;color:#e7f4dc;border:1px solid #547b2b;border-radius:11px;padding:13px 12px;font:600 16px system-ui;outline:none;margin:6px 0}#accessManagerView .am-row{display:flex;gap:8px;align-items:center}#accessManagerView .am-row input{flex:1}#accessManagerView .am-primary{background:#9bd33c;color:#102000}#accessManagerView .am-muted{background:#ffffff15;color:inherit}#accessManagerView .am-danger{background:#9b3333;color:#fff}#accessManagerView .am-member{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #ffffff14}#accessManagerView .am-member small{display:block;opacity:.58;margin-top:4px}#accessManagerView .am-member button{padding:8px 10px}#accessManagerView .am-status{min-height:20px;color:#a9d96a;margin-top:10px;font-size:12px}#accessManagerView .am-empty{opacity:.55;padding:14px 0}';
+    document.head.appendChild(style);
+    manager = document.createElement('section');
+    manager.id = 'accessManagerView';
+    manager.innerHTML = '<header class="am-top"><div><p class="am-eyebrow">OWNER CONTROLS</p><h2>Access Manager</h2></div><button class="am-close" type="button" aria-label="Close">×</button></header><section class="am-card"><h3>Omnitrix code</h3><p>Set or change the shared four-digit code. Existing unlocked members stay unlocked when the code changes.</p><input id="amPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="New 4-digit code"><input id="amPinConfirm" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="Confirm code"><button class="am-primary" id="amSavePin" type="button">Save code</button><div class="am-status" id="amPinStatus"></div></section><section class="am-card"><h3>Approve a member</h3><p>Enter their Telegram user ID. They will need to open the Omnitrix once before their account is unlocked.</p><div class="am-row"><input id="amUserId" inputmode="numeric" placeholder="Telegram user ID"><button class="am-primary" id="amAddMember" type="button">Add</button></div><div class="am-status" id="amMemberStatus"></div></section><section class="am-card"><h3>Members</h3><div id="amMembers"><div class="am-empty">Loading members…</div></div></section>';
+    document.body.appendChild(manager);
+    manager.querySelector('.am-close').addEventListener('click', closeManager);
+    $('amSavePin').addEventListener('click', savePin);
+    $('amAddMember').addEventListener('click', addMember);
+    return manager;
+  }
+  function openManager() {
+    const view = ensureManager();
+    view.style.display = 'block';
+    refreshManager();
+  }
+  function closeManager() { if (manager) manager.style.display = 'none'; }
+  async function refreshManager() {
+    try {
+      const [status, result] = await Promise.all([call({ action: 'status' }), call({ action: 'members' })]);
+      $('amPinStatus').textContent = status.configured ? 'Omnitrix code is configured.' : 'No code set yet. Set one before approving members.';
+      const host = $('amMembers');
+      host.replaceChildren();
+      const members = Array.isArray(result.members) ? result.members : [];
+      if (!members.length) { const empty = document.createElement('div'); empty.className = 'am-empty'; empty.textContent = 'No member records yet.'; host.appendChild(empty); return; }
+      members.sort((a,b) => Number(a.userId)-Number(b.userId));
+      for (const member of members) {
+        const row = document.createElement('div'); row.className = 'am-member';
+        const info = document.createElement('div'), id = document.createElement('strong'), state = document.createElement('small'), revoke = document.createElement('button');
+        id.textContent = String(member.userId);
+        state.textContent = member.enabled ? (member.unlocked ? 'Unlocked' : 'Approved · awaiting first unlock') : 'Access revoked';
+        info.append(id,state); revoke.className = member.enabled ? 'am-danger' : 'am-primary'; revoke.textContent = member.enabled ? 'Revoke' : 'Re-approve';
+        revoke.addEventListener('click', () => member.enabled ? revokeMember(member.userId) : approveMember(member.userId));
+        row.append(info,revoke); host.appendChild(row);
+      }
+    } catch (error) { $('amMembers').textContent = error.message || 'Could not load members.'; }
+  }
+  async function savePin() {
+    const pin = $('amPin').value, confirmPin = $('amPinConfirm').value, status = $('amPinStatus');
+    if (!/^\d{4}$/.test(pin) || pin !== confirmPin) { status.textContent = 'Enter matching four-digit codes.'; return; }
+    try { await call({ action: 'setPin', pin }); $('amPin').value = ''; $('amPinConfirm').value = ''; status.textContent = 'Omnitrix code saved securely.'; }
+    catch (error) { status.textContent = error.message || 'Could not save code.'; }
+  }
+  async function addMember() {
+    const value = $('amUserId').value.trim(), status = $('amMemberStatus');
+    if (!/^[1-9]\d{0,15}$/.test(value)) { status.textContent = 'Enter a valid Telegram user ID.'; return; }
+    try { await call({ action: 'addMember', userId: Number(value) }); $('amUserId').value = ''; status.textContent = 'Member approved.'; refreshManager(); }
+    catch (error) { status.textContent = error.message || 'Could not approve member.'; }
+  }
+  async function approveMember(userId) {
+    try { await call({ action: 'addMember', userId }); refreshManager(); }
+    catch (error) { $('amMemberStatus').textContent = error.message || 'Could not approve member.'; }
+  }
+  async function revokeMember(userId) {
+    try { await call({ action: 'revokeMember', userId }); refreshManager(); }
+    catch (error) { $('amMemberStatus').textContent = error.message || 'Could not revoke member.'; }
+  }
+  async function checkAccess(initial = false) {
+    try {
+      const status = await call({ action: 'status' });
+      if (status.isOwner) addOwnerTile();
+      if (!status.allowed) {
+        showGate('Shytphone', true);
+      } else if (!status.unlocked) {
+        if (!status.configured) showGate('Waiting for the owner to configure the Omnitrix.');
+        else if (initial || !frame) showLock();
+      } else {
+        closeGate();
+      }
+    } catch (_) {
+      if (initial) showGate('Open Shytphone inside Telegram to continue.');
+    }
+  }
+  async function start() {
+    await checkAccess(true);
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(() => checkAccess(false), 25000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
+  window.ShytphoneAccessManager = { open: openManager, close: closeManager };
+})();

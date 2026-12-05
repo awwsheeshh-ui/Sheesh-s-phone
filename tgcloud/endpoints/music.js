@@ -1,6 +1,7 @@
 import { api, db, EndpointError } from 'sdk';
 import { desc, eq, and } from 'sdk/db';
 import { musicItems, musicPlaylists } from '../schema.js';
+import { requireUser } from '../lib/auth.js';
 import { loadSnapshot, saveSnapshot } from '../lib/versioned.js';
 import { STORAGE_CHANNEL_ID, MUSIC_MAX_FILE_BYTES } from '../lib/config.js';
 
@@ -39,11 +40,10 @@ function errorInfo(error, fallback) {
 }
 
 export default async function(input,ctx){
-  const user=ctx?.initData?.user;
-  if(!user||!Number.isSafeInteger(user.id)||user.id<=0)throw new EndpointError('Open Shytphone from Telegram to access your Music library.');
+  const userId = await requireUser(ctx);
 
   if(input?.action==='playlists'){
-    const snapshot=await loadSnapshot(musicPlaylists,user.id);
+    const snapshot=await loadSnapshot(musicPlaylists,userId);
     return {playlists:Array.isArray(snapshot.data)?snapshot.data:[],revision:snapshot.revision};
   }
   if(input?.action==='savePlaylists'){
@@ -56,17 +56,17 @@ export default async function(input,ctx){
     });
     const allIds=[...new Set(playlists.flatMap(p=>p.trackIds))];
     if(allIds.length){
-      const owned=await db.select({id:musicItems.id}).from(musicItems).where(and(eq(musicItems.userId,user.id),eq(musicItems.channelId,STORAGE_CHANNEL_ID))).all();
+      const owned=await db.select({id:musicItems.id}).from(musicItems).where(and(eq(musicItems.userId,userId),eq(musicItems.channelId,STORAGE_CHANNEL_ID))).all();
       const allowed=new Set(owned.map(row=>Number(row.id)));
       if(allIds.some(id=>!allowed.has(id)))throw new EndpointError('A playlist references a song outside your private Music library.');
     }
-    const result=await saveSnapshot(musicPlaylists,user.id,playlists,input.revision);
+    const result=await saveSnapshot(musicPlaylists,userId,playlists,input.revision);
     return {...result,count:playlists.length};
   }
   if(input?.action==='chunk'){
     const trackId=Number(input.trackId),offset=Number(input.offset);
     if(!Number.isSafeInteger(trackId)||trackId<=0||!Number.isSafeInteger(offset)||offset<0)throw new EndpointError('Invalid audio chunk request.');
-    const row=await db.select().from(musicItems).where(and(eq(musicItems.id,trackId),eq(musicItems.userId,user.id),eq(musicItems.channelId,STORAGE_CHANNEL_ID))).get();
+    const row=await db.select().from(musicItems).where(and(eq(musicItems.id,trackId),eq(musicItems.userId,userId),eq(musicItems.channelId,STORAGE_CHANNEL_ID))).get();
     if(!row)return {error:{code:'TRACK_NOT_FOUND',message:'This track is not in your Music library.'}};
     try{
       const bytes=normalizeBytes(await api.getFileContent(row.fileId));
@@ -84,7 +84,7 @@ export default async function(input,ctx){
   let rows;
   try{
     rows=await db.select().from(musicItems)
-      .where(and(eq(musicItems.channelId,STORAGE_CHANNEL_ID),eq(musicItems.userId,user.id)))
+      .where(and(eq(musicItems.channelId,STORAGE_CHANNEL_ID),eq(musicItems.userId,userId)))
       .orderBy(desc(musicItems.createdAt),desc(musicItems.id))
       .limit(PAGE_SIZE).offset(Number.isSafeInteger(input?.offset)&&input.offset>=0?Math.min(input.offset,100000):0).all();
   }catch(error){

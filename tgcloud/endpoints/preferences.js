@@ -6,7 +6,7 @@ import { tryProjectSnapshot } from '../lib/projections.js';
 import { validatePreferences } from '../lib/preferences.js';
 
 export default async function(input, ctx) {
-  const userId = requireUser(ctx);
+  const userId = await requireUser(ctx);
   if (!input?.action || input.action === 'load') {
     const snapshot=await loadSnapshot(userPreferences, userId);
     if (snapshot.data !== null) await tryProjectSnapshot('preferences', userId, snapshot.revision, snapshot.data);
