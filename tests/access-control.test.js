@@ -79,12 +79,10 @@ test('Omnitrix restores the original Rubik Glitch number font without reintroduc
   assert.ok(html.includes('@keyframes ambientOrbit'), 'slow ambient orbit is present');
 });
 
-test('owner PIN update handles both first-time setup and subsequent changes', () => {
+test('owner PIN update handles both first-time setup and subsequent changes atomically', () => {
   const endpoint = read('tgcloud/endpoints/access.js');
-  assert.ok(endpoint.includes('const existingSettings = await getSettings()'));
-  assert.ok(endpoint.includes('db.update(appLockSettings).set(values)'));
   assert.ok(endpoint.includes('db.insert(appLockSettings).values({ id: 1, ...values })'));
-  assert.ok(!endpoint.includes('onConflictDoUpdate({ target: appLockSettings.id'));
+  assert.ok(endpoint.includes('onConflictDoUpdate({ target: appLockSettings.id, set: values })'));
 });
 
 test('access member profiles retain Telegram first and last names', () => {
@@ -95,4 +93,22 @@ test('access member profiles retain Telegram first and last names', () => {
   assert.ok(endpoint.includes("firstName: String(profile.first_name || '').slice(0, 64)"));
   assert.ok(endpoint.includes('...profileFields(visit)'));
   assert.ok(ui.includes('member.firstName') && ui.includes('member.lastName'));
+});
+
+test('owner PIN save uses atomic upsert and reports server-side failures safely', () => {
+  const endpoint = read('tgcloud/endpoints/access.js');
+  const ui = read('web/js/access.js');
+  assert.ok(endpoint.includes('onConflictDoUpdate({ target: appLockSettings.id, set: values })'));
+  assert.ok(endpoint.includes("stage = 'database-write'"));
+  assert.ok(endpoint.includes("console.error('Omnitrix owner PIN save failed'"));
+  assert.ok(endpoint.includes('throw new EndpointError(\'The code could not be saved. Please try again.\')'));
+  assert.ok(ui.includes('result?.ok') && ui.includes('result?.configured'));
+  assert.ok(ui.includes("button.textContent = 'Saving…'"));
+});
+
+test('Omnitrix background has restrained Ben 10 green dark dust motion', () => {
+  const html = read('web/omnitrix-lockscreen.html');
+  assert.ok(html.includes('@keyframes dustDrift'));
+  assert.ok(html.includes('rgba(182,242,60,.34)'));
+  assert.ok(html.includes('48s linear infinite'));
 });

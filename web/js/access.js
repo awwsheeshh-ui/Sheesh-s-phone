@@ -82,7 +82,7 @@
   function ensureManager() {
     if (manager) return manager;
     const style = document.createElement('style');
-    style.textContent = '#accessManagerView{position:fixed;inset:0;z-index:9000;display:none;overflow:auto;background:var(--phone-bg,#11131b);color:var(--phone-text,#f2f3f7);padding:calc(env(safe-area-inset-top,0px) + 22px) 18px calc(env(safe-area-inset-bottom,0px) + 28px);font:14px system-ui}#accessManagerView *{box-sizing:border-box}#accessManagerView .am-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}#accessManagerView h2{font-size:25px;margin:3px 0}#accessManagerView .am-eyebrow{font-size:10px;letter-spacing:2px;opacity:.55;margin:0}#accessManagerView .am-close,#accessManagerView button{border:0;border-radius:12px;padding:11px 14px;font:600 13px system-ui}#accessManagerView .am-close{background:#ffffff12;color:inherit;font-size:22px}#accessManagerView .am-card{background:#ffffff0b;border:1px solid #ffffff16;border-radius:18px;padding:16px;margin:12px 0}#accessManagerView .am-card h3{margin:0 0 7px;font-size:16px}#accessManagerView .am-card p{opacity:.62;line-height:1.5;margin:0 0 12px}#accessManagerView input{width:100%;min-width:0;background:#050806;color:#e7f4dc;border:1px solid #547b2b;border-radius:11px;padding:13px 12px;font:600 16px system-ui;outline:none;margin:6px 0}#accessManagerView .am-row{display:flex;gap:8px;align-items:center}#accessManagerView .am-row input{flex:1}#accessManagerView .am-primary{background:#9bd33c;color:#102000}#accessManagerView .am-muted{background:#ffffff15;color:inherit}#accessManagerView .am-danger{background:#9b3333;color:#fff}#accessManagerView .am-member{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #ffffff14}#accessManagerView .am-member small{display:block;opacity:.58;margin-top:4px}#accessManagerView .am-member button{padding:8px 10px}#accessManagerView .am-status{min-height:20px;color:#a9d96a;margin-top:10px;font-size:12px}#accessManagerView .am-empty{opacity:.55;padding:14px 0}';
+    style.textContent = '#accessManagerView{position:fixed;inset:0;z-index:9000;display:none;overflow:auto;background:var(--phone-bg,#11131b);color:var(--phone-text,#f2f3f7);padding:calc(env(safe-area-inset-top,0px) + 22px) 18px calc(env(safe-area-inset-bottom,0px) + 28px);font:14px system-ui}#accessManagerView *{box-sizing:border-box}#accessManagerView .am-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}#accessManagerView h2{font-size:25px;margin:3px 0}#accessManagerView .am-eyebrow{font-size:10px;letter-spacing:2px;opacity:.55;margin:0}#accessManagerView .am-close,#accessManagerView button{border:0;border-radius:12px;padding:11px 14px;font:600 13px system-ui}#accessManagerView .am-close{background:#ffffff12;color:inherit;font-size:22px}#accessManagerView .am-card{background:#ffffff0b;border:1px solid #ffffff16;border-radius:18px;padding:16px;margin:12px 0}#accessManagerView .am-card h3{margin:0 0 7px;font-size:16px}#accessManagerView .am-card p{opacity:.62;line-height:1.5;margin:0 0 12px}#accessManagerView input{width:100%;min-width:0;background:#050806;color:#e7f4dc;border:1px solid #547b2b;border-radius:11px;padding:13px 12px;font:600 16px system-ui;outline:none;margin:6px 0}#accessManagerView .am-row{display:flex;gap:8px;align-items:center}#accessManagerView .am-row input{flex:1}#accessManagerView .am-primary{background:#9bd33c;color:#102000}#accessManagerView .am-primary:disabled{opacity:.55;cursor:wait}#accessManagerView .am-muted{background:#ffffff15;color:inherit}#accessManagerView .am-danger{background:#9b3333;color:#fff}#accessManagerView .am-member{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #ffffff14}#accessManagerView .am-member small{display:block;opacity:.58;margin-top:4px}#accessManagerView .am-member button{padding:8px 10px}#accessManagerView .am-status{min-height:20px;color:#a9d96a;margin-top:10px;font-size:12px}#accessManagerView .am-empty{opacity:.55;padding:14px 0}';
     document.head.appendChild(style);
     manager = document.createElement('section');
     manager.id = 'accessManagerView';
@@ -127,8 +127,21 @@
   async function savePin() {
     const pin = $('amPin').value, confirmPin = $('amPinConfirm').value, status = $('amPinStatus');
     if (!/^\d{4}$/.test(pin) || pin !== confirmPin) { status.textContent = 'Enter matching four-digit codes.'; return; }
-    try { await call({ action: 'setPin', pin }); $('amPin').value = ''; $('amPinConfirm').value = ''; status.textContent = 'Omnitrix code saved securely.'; }
-    catch (error) { status.textContent = error.message || 'Could not save code.'; }
+    const button = $('amSavePin');
+    button.disabled = true;
+    button.textContent = 'Saving…';
+    status.textContent = 'Saving your code securely…';
+    try {
+      const result = await call({ action: 'setPin', pin });
+      if (!result?.ok || !result?.configured) throw new Error('The server did not confirm the save. Please try again.');
+      $('amPin').value = ''; $('amPinConfirm').value = '';
+      status.textContent = 'Omnitrix code saved securely.';
+    } catch (error) {
+      status.textContent = error.message || 'Could not save code. Please try again.';
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Save code';
+    }
   }
   async function addMember() {
     const value = $('amUserId').value.trim(), status = $('amMemberStatus');

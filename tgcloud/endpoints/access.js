@@ -112,17 +112,26 @@ export default async function(input, ctx) {
     const pin = String(input?.pin ?? '');
     if (!/^\d{4}$/.test(pin)) throw new EndpointError('The Omnitrix code must contain exactly four digits.');
     if (!globalThis.crypto?.getRandomValues) throw new EndpointError('Secure PIN setup is unavailable.');
-    const saltBytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
-    const salt = hex(saltBytes);
-    const pinHash = await hashPin(pin, salt, ITERATIONS);
-    const existingSettings = await getSettings();
-    const values = { salt, pinHash, iterations: ITERATIONS, updatedAt: now() };
-    if (existingSettings) {
-      await db.update(appLockSettings).set(values).where(eq(appLockSettings.id, 1)).run();
-    } else {
-      await db.insert(appLockSettings).values({ id: 1, ...values }).run();
+    let stage = 'secure-random';
+    try {
+      const saltBytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+      const salt = hex(saltBytes);
+      stage = 'hash';
+      const pinHash = await hashPin(pin, salt, ITERATIONS);
+      stage = 'database-write';
+      const values = { salt, pinHash, iterations: ITERATIONS, updatedAt: now() };
+      // Atomic upsert avoids a read-then-write race and handles both initial setup and changes.
+      await db.insert(appLockSettings).values({ id: 1, ...values })
+        .onConflictDoUpdate({ target: appLockSettings.id, set: values }).run();
+      return { ok: true, configured: true };
+    } catch (error) {
+      console.error('Omnitrix owner PIN save failed', {
+        stage,
+        message: String(error?.message || error),
+        code: error?.code || null,
+      });
+      throw new EndpointError('The code could not be saved. Please try again.');
     }
-    return { ok: true, configured: true };
   }
   if (action === 'members') {
     const rows = await db.select().from(appAccessMembers).all();

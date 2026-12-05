@@ -67,7 +67,8 @@ body{font-family:var(--font-ui);color:#d9e8c6;-webkit-user-select:none;user-sele
 /* ---------- background ---------- */
 #arches{position:absolute;inset:0;width:100%;height:100%}
 /* Low-cost ambient motion: layered glow and a slow orbit, no particle loop. */
-#bg::before{content:"";position:absolute;inset:-18%;pointer-events:none;background:radial-gradient(ellipse at 28% 24%,rgba(var(--lime-rgb),.12),transparent 34%),radial-gradient(ellipse at 76% 72%,rgba(var(--lime-rgb),.09),transparent 38%);opacity:.7;animation:ambientBreath 9s ease-in-out infinite alternate;will-change:opacity}
+#bg::before{content:"";position:absolute;inset:-22%;pointer-events:none;background-image:radial-gradient(circle,rgba(182,242,60,.34) 0 1px,transparent 1.7px),radial-gradient(circle,rgba(132,194,37,.24) 0 .8px,transparent 1.5px),radial-gradient(ellipse at 28% 24%,rgba(var(--lime-rgb),.14),transparent 34%),radial-gradient(ellipse at 76% 72%,rgba(var(--lime-rgb),.11),transparent 38%);background-size:43px 47px,71px 79px,100% 100%,100% 100%;background-position:0 0,19px 23px,center,center;opacity:.58;mix-blend-mode:screen;animation:dustDrift 48s linear infinite,ambientBreath 9s ease-in-out infinite alternate;will-change:transform,opacity;filter:blur(.18px)}
+@keyframes dustDrift{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(-1.5%,1%,0)}100%{transform:translate3d(0,0,0)}}
 #bg::after{content:"";position:absolute;width:min(92vw,520px);aspect-ratio:1;left:50%;top:49%;transform:translate(-50%,-50%);border-radius:50%;border:1px solid rgba(var(--lime-rgb),.055);box-shadow:0 0 50px rgba(var(--lime-rgb),.035),inset 0 0 50px rgba(var(--lime-rgb),.025);pointer-events:none;animation:ambientOrbit 90s linear infinite;will-change:transform}
 @keyframes ambientBreath{from{opacity:.42}to{opacity:.82}}
 @keyframes ambientOrbit{to{transform:translate(-50%,-50%) rotate(360deg)}}
