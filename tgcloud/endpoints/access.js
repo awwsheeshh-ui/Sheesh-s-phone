@@ -64,7 +64,8 @@ export default async function(input, ctx) {
   if (action === 'setPin') {
     const pin = String(input?.pin ?? '');
     if (!/^\d{4}$/.test(pin)) throw new EndpointError('The Omnitrix code must contain exactly four digits.');
-    const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+    if (!globalThis.crypto?.getRandomValues) throw new EndpointError('Secure PIN setup is unavailable.');
+    const saltBytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
     const salt = hex(saltBytes);
     const pinHash = await hashPin(pin, salt, ITERATIONS);
     await db.insert(appLockSettings).values({ id: 1, salt, pinHash, iterations: ITERATIONS, updatedAt: now() })
@@ -76,6 +77,7 @@ export default async function(input, ctx) {
     return { members: rows.map(row => ({ userId: row.userId, enabled: !!row.enabled, unlocked: !!row.unlocked, createdAt: row.createdAt, updatedAt: row.updatedAt })) };
   }
   if (action === 'addMember') {
+    if (!(await getSettings())) throw new EndpointError('Set the Omnitrix code before approving members.');
     const targetId = Number(input?.userId);
     if (!Number.isSafeInteger(targetId) || targetId <= 0 || targetId === APP_OWNER_ID) throw new EndpointError('Enter a valid Telegram user ID.');
     const existing = await db.select().from(appAccessMembers).where(eq(appAccessMembers.userId, targetId)).get();
