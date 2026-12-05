@@ -1,0 +1,47 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+
+const read = path => readFileSync(path, 'utf8');
+
+test('Omnitrix screen keeps its dial effects and contains no demo PIN', () => {
+  const html = read('web/omnitrix-lockscreen.html');
+  for (const marker of ['id="dial"', 'id="fx"', 'id="pips"', 'id="wipe"', 'omnitrix:verify', 'omnitrix:unlocked']) assert.ok(html.includes(marker), marker);
+  assert.equal(html.includes("const CODE = '1010'"), false);
+  assert.equal(html.includes("entry === CODE"), false);
+});
+
+test('shared Omnitrix code is salted and PBKDF2-hashed on the server', () => {
+  const endpoint = read('tgcloud/endpoints/access.js');
+  const schema = read('tgcloud/schema.js');
+  assert.ok(endpoint.includes('PBKDF2'));
+  assert.ok(endpoint.includes('crypto.subtle.deriveBits'));
+  assert.ok(endpoint.includes('crypto.getRandomValues'));
+  assert.ok(schema.includes("table('app_lock_settings'"));
+  assert.ok(schema.includes("pin_hash"));
+  assert.ok(!schema.includes("table('app_access_members', {\n  userId: integer('user_id').primaryKey(),\n  pin:"));
+});
+
+test('all existing data endpoints enforce the central access gate', () => {
+  for (const name of readdirSync('tgcloud/endpoints').filter(name => name.endsWith('.js') && name !== 'access.js')) {
+    const source = read('tgcloud/endpoints/' + name);
+    assert.ok(source.includes("from '../lib/auth.js'"), name + ' imports central auth');
+    assert.ok(source.includes('await requireUser(ctx)'), name + ' awaits access verification');
+  }
+});
+
+test('bot uploads silently ignore users without unlocked access', () => {
+  const handler = read('tgcloud/handlers/message.js');
+  assert.ok(handler.includes('isAppUserAllowedAndUnlocked'));
+  assert.ok(handler.includes('if (!(await isAppUserAllowedAndUnlocked(userId))) return;'));
+});
+
+test('owner manager can revoke and re-approve members without changing the lock UI', () => {
+  const ui = read('web/js/access.js');
+  const endpoint = read('tgcloud/endpoints/access.js');
+  assert.ok(ui.includes('Access Manager'));
+  assert.ok(ui.includes('revokeMember'));
+  assert.ok(ui.includes('approveMember'));
+  assert.ok(endpoint.includes("action === 'revokeMember'"));
+  assert.ok(endpoint.includes("action === 'setPin'"));
+});
