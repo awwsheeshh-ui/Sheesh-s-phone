@@ -1,6 +1,7 @@
 import { db, EndpointError } from 'sdk';
 import { eq } from 'sdk/db';
 import { userJournal } from '../schema.js';
+import { requireUser } from '../lib/auth.js';
 import { saveLegacy } from '../lib/legacy-sync.js';
 import { tryProjectSnapshot } from '../lib/projections.js';
 
