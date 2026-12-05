@@ -5,15 +5,12 @@ import { saveLegacy } from '../lib/legacy-sync.js';
 import { tryProjectSnapshot } from '../lib/projections.js';
 
 export default async function (input, ctx) {
-  const user = ctx?.initData?.user;
-  if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) {
-    throw new EndpointError('Open Shytphone from Telegram to sync Shyt Lyf.');
-  }
+  const userId = await requireUser(ctx);
   const action = input?.action || 'load';
   if (action === 'load') {
     const row = await db.select().from(userShytLyf)
-      .where(eq(userShytLyf.userId, user.id)).get();
-    if (row) await tryProjectSnapshot('shytlyf', user.id, row.updatedAt, row.data);
+      .where(eq(userShytLyf.userId, userId)).get();
+    if (row) await tryProjectSnapshot('shytlyf', userId, row.updatedAt, row.data);
     return { data: row?.data || null, updatedAt: row?.updatedAt || 0 };
   }
   if (action === 'save') {
@@ -29,8 +26,8 @@ export default async function (input, ctx) {
       }
     }
     if (input.expectedUpdatedAt !== undefined && (!Number.isSafeInteger(input.expectedUpdatedAt) || input.expectedUpdatedAt < 0)) throw new EndpointError('Invalid sync version.');
-    const result = await saveLegacy(userShytLyf, 'data', user.id, data, input.expectedUpdatedAt);
-    if (result.ok) await tryProjectSnapshot('shytlyf', user.id, result.updatedAt, data);
+    const result = await saveLegacy(userShytLyf, 'data', userId, data, input.expectedUpdatedAt);
+    if (result.ok) await tryProjectSnapshot('shytlyf', userId, result.updatedAt, data);
     return result;
   }
   throw new EndpointError('Unknown Shyt Lyf action.');
