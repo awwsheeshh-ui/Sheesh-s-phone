@@ -330,21 +330,25 @@
     const type=item.classList.contains('home-todo-widget')?'todo':item.classList.contains('home-countdown-widget')?'countdown':'clock';
     contextMenu=document.createElement('div');contextMenu.className='launcher-context-backdrop';
     const title=item.querySelector('b')?.textContent|| (type==='todo'?'To-Do widget':type==='countdown'?'Countdown widget':'Clock widget');
-    contextMenu.innerHTML='<div class="launcher-context-menu" role="menu"><div class="launcher-context-title">'+title+'</div>'+(isWidget?'<button data-action="settings">Widget settings</button>':'<button data-action="info">App info</button>')+'<button data-action="remove" class="danger">Remove from home</button><button data-action="cancel">Cancel</button></div>';
+    contextMenu.innerHTML='<div class="launcher-context-menu" role="menu"><div class="launcher-context-title">'+title+'</div>'+(isWidget?'<button data-action="settings">Widget settings</button>':'<button data-action="info">App info</button>')+'<button data-action="remove">Remove from home</button>'+(isWidget?'':'<button data-action="uninstall" class="danger">Uninstall app</button>')+'<button data-action="cancel">Cancel</button></div>';
     document.body.appendChild(contextMenu);
     contextMenu.addEventListener('click',e=>{if(e.target===contextMenu){closeItemMenu();return}const action=e.target.closest('[data-action]')?.dataset.action;if(!action)return;closeItemMenu();
       if(action==='settings')openWidgetEditor(type,item);
       if(action==='info')alert((item.querySelector('b')?.textContent||'App')+'\\nShytphone app shortcut');
       if(action==='remove'){
         if(isWidget){item.remove();saveLayout()}
-        else{const id=itemId(item);removedHomeItems.add(id);write(REMOVED_KEY,[...removedHomeItems]);item.hidden=true;saveLayout()}
+        else window.ShytphoneLauncher?.remove(itemId(item));
       }
+      if(action==='uninstall'&&!isWidget){if(item.dataset.open==='appstore')return;if(confirm('Uninstall this app from Shytphone? Its saved data will be kept. You can install it again from Shyt Store.'))window.ShytphoneLauncher?.uninstall(itemId(item))}
     });
   }
+  const UNINSTALLED_KEY='shytphone-uninstalled-apps-v1';
+  const uninstalledApps=new Set(read(UNINSTALLED_KEY,[]));
   window.ShytphoneLauncher={
-    apps:()=>[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].map(el=>({id:itemId(el),route:el.dataset.open,title:el.querySelector('b')?.textContent||el.dataset.open,installed:!el.hidden,protected:el.dataset.open==='appstore'})),
-    install(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el)return false;el.hidden=false;removedHomeItems.delete(id);write(REMOVED_KEY,[...removedHomeItems]);saveLayout();return true},
-    remove(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el||el.dataset.open==='appstore')return false;el.hidden=true;removedHomeItems.add(id);write(REMOVED_KEY,[...removedHomeItems]);saveLayout();return true}
+  apps:()=>[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].map(el=>({id:itemId(el),route:el.dataset.open,title:el.querySelector('b')?.textContent||el.dataset.open,installed:!uninstalledApps.has(itemId(el)),onHome:!el.hidden&&!uninstalledApps.has(itemId(el)),protected:el.dataset.open==='appstore'})),
+    install(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el)return false;uninstalledApps.delete(id);el.hidden=false;removedHomeItems.delete(id);write(UNINSTALLED_KEY,[...uninstalledApps]);write(REMOVED_KEY,[...removedHomeItems]);saveLayout();return true},
+    remove(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el||el.dataset.open==='appstore')return false;el.hidden=true;removedHomeItems.add(id);write(REMOVED_KEY,[...removedHomeItems]);saveLayout();return true},
+    uninstall(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el||el.dataset.open==='appstore')return false;el.hidden=true;removedHomeItems.add(id);uninstalledApps.add(id);write(REMOVED_KEY,[...removedHomeItems]);write(UNINSTALLED_KEY,[...uninstalledApps]);saveLayout();return true}
   };
   function beginDrag(item,e){
     const rect=item.getBoundingClientRect(), sourceGrid=item.parentElement;
@@ -405,25 +409,37 @@
     if(!cancel)saveLayout();
     suppressClickUntil=Date.now()+650;drag=null;window.__shytphoneDragging=false;window.__launcherSuppressSwipeUntil=Date.now()+500;
   }
-  document.addEventListener('pointerdown',e=>{
-    // Touch gestures belong to the launcher pager. Starting a long-press
-    // pointer drag on touch can trigger pointercancel during a swipe and
-    // interfere with normal taps on mobile. Keep drag/reorder for mouse.
-    if(e.pointerType==='touch'||e.button!==0)return;
+  let longPressContextShown=false;
+  document.addEventListener('contextmenu',e=>{
     const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget');
-    if(!item||e.target.closest('.htw-actions button,input,textarea,select'))return;
+    if(!item)return;
+    e.preventDefault();
+    if(contextMenu)return;
+    clearTimeout(pressTimer);
+    if(drag?.pending)drag=null;
+    if(drag&&!drag.pending)finishDrag(true);
+    showItemMenu(item);
+    longPressContextShown=true;
+    suppressClickUntil=Date.now()+900;
+  });
+  document.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    const item=e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget');
+    if(!item||e.target.closest('input,textarea,select,a'))return;
+    const control=e.target.closest('button');if(control&&control!==item)return;
+    clearTimeout(pressTimer);
     const state={item,x:e.clientX,y:e.clientY,pointerId:e.pointerId};
     drag={pending:state};
     pressTimer=setTimeout(()=>{
       if(drag?.pending===state){
         beginDrag(item,{clientX:state.x,clientY:state.y,pointerId:state.pointerId});
-        if(drag){drag.startX=state.x;drag.startY=state.y;drag.moved=false}
+        if(drag){drag.startX=state.x;drag.startY=state.y;drag.moved=false;drag.longPress=true}
       }
-    },360);
+    },430);
   },{passive:true});
   document.addEventListener('pointermove',e=>{
     if(drag?.pending){
-      if(Math.hypot(e.clientX-drag.pending.x,e.clientY-drag.pending.y)>14){clearTimeout(pressTimer);drag=null}
+      if(Math.hypot(e.clientX-drag.pending.x,e.clientY-drag.pending.y)>18){clearTimeout(pressTimer);drag=null}
       return;
     }
     if(!drag)return;
@@ -436,7 +452,7 @@
     if(!drag)return;
     const item=drag.item,wasMoved=drag.moved;
     finishDrag(!wasMoved);
-    if(!wasMoved){showItemMenu(item);suppressClickUntil=Date.now()+900}
+    if(!wasMoved&&!longPressContextShown){showItemMenu(item);suppressClickUntil=Date.now()+900} longPressContextShown=false;
   });
   document.addEventListener('pointercancel',()=>{
     clearTimeout(pressTimer);

@@ -6,9 +6,10 @@
 <meta name="theme-color" content="#11131b">
 <title>Shytphone</title>
 <link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/journal-studio.css">
+<link rel="stylesheet" href="/css/journal-arena.css">
 <link rel="stylesheet" href="/css/goals.css">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/css/journal-arena.css">
 </head>
 <body>
 <main class="device">
@@ -21,8 +22,10 @@
           <button class="app-icon" data-open="gallery">
             <span class="app-art gallery-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="8" y="13" width="28" height="27" rx="5" fill="#ffffff22"/><path d="M13 13V9a3 3 0 0 1 3-3h22a3 3 0 0 1 3 3v23a3 3 0 0 1-3 3h-2"/><circle cx="17" cy="22" r="3" fill="#fff"/><path d="m12 35 8-8 5 5 4-4 5 7"/></svg></span><b>Gallery</b>
           </button>
-          <button class="app-icon" data-open="journal"><span class="app-art journal-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7h23l6 6v28H10z"/><path d="M33 7v7h6M16 21h17M16 27h17M16 33h11"/></svg></span><b>Journal</b></button>
-          <button class="app-icon" data-open="journalArena"><span class="app-art journal-art">✦</span><b>Journal Arena</b></button>
+          <button class="app-icon" data-open="music">
+            <span class="app-art music-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 34V10l20-4v24"/><path d="M19 16 39 12"/><ellipse cx="12" cy="35" rx="7" ry="5" fill="#ffffff22"/><ellipse cx="32" cy="31" rx="7" ry="5" fill="#ffffff22"/></svg></span><b>Music</b>
+          </button>          <button class="app-icon" data-open="journal"><span class="app-art journal-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7h23l6 6v28H10z"/><path d="M33 7v7h6M16 21h17M16 27h17M16 33h11"/></svg></span><b>Journal</b></button>
+          <button class="app-icon" data-open="journalArena"><span class="app-art journal-art">✦</span><b>Journal Arena</b></button><span class="app-art journal-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7h23l6 6v28H10z"/><path d="M33 7v7h6M16 21h17M16 27h17M16 33h11"/></svg></span><b>Journal</b></button>
           <button class="app-icon" data-open="notes">
             <span class="app-art notes-art">
               <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -70,9 +73,6 @@
       <section class="page">
 <div class="app-grid">
 
-          <button class="app-icon" data-open="about">
-            <span class="app-art music-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M27 8v25.5a6.5 6.5 0 1 1-4-6V13l17-4v19.5a6.5 6.5 0 1 1-4-6V5z"/><circle cx="16.5" cy="35" r="4.5" fill="#fff2"/><circle cx="33.5" cy="29" r="4.5" fill="#fff2"/></svg></span><b>Music</b>
-          </button>
           <button class="app-icon" data-open="browser">
             <span class="app-art browser-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c5 5 7 11 7 17s-2 12-7 17c-5-5-7-11-7-17s2-12 7-17zM11 14h26M11 34h26"/></svg></span><b>Browser</b>
           </button>
@@ -118,6 +118,29 @@
   </section>
 
   <!-- APP VIEWS -->
+  <section class="app-view hidden" id="musicView" aria-label="Music player">
+    <header class="music-header"><button class="back-btn" data-close aria-label="Back">←</button><div><p class="eyebrow">YOUR LIBRARY</p><h2>Music</h2></div><button type="button" id="musicSync" class="gallery-sync" aria-label="Sync music"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></header>
+    <div class="music-status" id="musicStatus" role="status" aria-live="polite">DM your Shytphone bot /music to add songs</div>
+    <details class="music-diagnostics" id="musicDiagnostics" hidden><summary>Music diagnostics · tap to inspect</summary><pre id="musicDiagnosticText"></pre><button type="button" id="musicDiagnosticCopy">Copy diagnostic report</button></details>
+    <section class="music-now-playing" id="musicNowPlaying">
+      <div class="music-artwork" id="musicArtwork"><span>♫</span></div>
+      <div class="music-track-meta"><span class="eyebrow">NOW PLAYING</span><h2 id="musicNowTitle">Choose a song</h2><p id="musicNowArtist">Your music library</p></div>
+      <div class="music-progress"><span id="musicCurrentTime">0:00</span><input id="musicSeek" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="musicDuration">0:00</span></div>
+      <div class="music-controls"><button type="button" id="musicRepeat" aria-label="Repeat playlist" title="Repeat playlist off">↻</button><button type="button" id="musicPrevious" aria-label="Previous track">|◀</button><button type="button" id="musicPlay" class="music-play" aria-label="Play">▶</button><button type="button" id="musicNext" aria-label="Next track">▶|</button></div>
+      <audio id="musicAudio" preload="metadata"></audio>
+    </section>
+    <section class="music-playlists" aria-label="Music playlists">
+      <div class="music-playlist-heading"><div><h3>Playlists</h3><small id="musicPlaylistCount">0 playlists</small></div><button type="button" id="musicPlaylistCreate">＋ New playlist</button></div>
+      <div class="music-playlist-create hidden" id="musicPlaylistCreateForm"><input id="musicPlaylistName" type="text" maxlength="80" placeholder="Playlist name" aria-label="Playlist name"><button type="button" id="musicPlaylistSave">Create</button><button type="button" id="musicPlaylistCancel">Cancel</button></div>
+      <div class="music-playlist-list" id="musicPlaylistList"><p class="music-playlist-empty">Create a playlist for your favourite songs.</p></div>
+      <div class="music-playlist-detail hidden" id="musicPlaylistDetail"><div class="music-playlist-detail-head"><div><strong id="musicPlaylistDetailName"></strong><small id="musicPlaylistDetailCount"></small></div><button type="button" id="musicPlaylistPlay">Play all</button><button type="button" id="musicPlaylistShuffle">Shuffle</button><button type="button" id="musicPlaylistDelete">Delete</button></div><div id="musicPlaylistTracks" class="music-playlist-tracks"></div></div>
+      <label class="music-add-target">Add songs to <select id="musicAddPlaylistSelect" aria-label="Choose playlist"><option value="">Select a playlist</option></select></label>
+    </section>
+    <section class="music-notification-setting"><div><strong>Notification controls</strong><small>Show playback controls in Android's media notification and lock screen when supported</small></div><label class="music-switch"><input type="checkbox" id="musicMediaControls" checked><span></span></label></section>
+    <div class="music-library-head"><div><h3>All songs</h3><span id="musicCount">0 tracks</span></div><button type="button" id="musicMore" class="hidden">Load more</button></div>
+    <div class="music-track-list" id="musicTracks"></div>
+    <div class="music-empty hidden" id="musicEmpty"><div class="music-empty-art">♫</div><strong>Your library is waiting</strong><p>Open your Shytphone bot in Telegram, send <b>/music</b>, then send audio tracks or music files. Send <b>/done</b> when finished, then sync here.</p></div>
+  </section>
   <section class="app-view hidden" id="galleryView"><div class="gallery-header"><button class="back-btn" data-close>←</button><div class="gallery-title"><p class="eyebrow">YOUR STORAGE</p><h2>Gallery</h2></div><button class="gallery-sync" id="gallerySync" aria-label="Sync gallery"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></div><div class="gallery-status" id="galleryStatus">Your private Gallery · DM the bot /gallery to add photos</div><div class="gallery-selection-bar hidden" id="gallerySelectionBar"><span id="gallerySelectionCount">0 selected</span><button type="button" id="gallerySelectionCancel">Cancel</button><button type="button" id="gallerySelectionDelete">Delete</button></div><div class="gallery-grid" id="galleryGrid"></div><button type="button" class="hidden" id="galleryMore">Load more</button><div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Open your Shytphone bot chat, send <b>/gallery</b>, then send photos or image files. Send <b>/done</b> when finished, then sync here.</p></div><div class="gallery-viewer hidden" id="galleryViewer"><button id="galleryViewerClose" aria-label="Close">×</button><img id="galleryViewerImage" alt="Gallery image"><p id="galleryViewerCaption"></p></div></section>
   <section class="app-view hidden" id="settingsView">
     <div class="settings-screen">
@@ -141,10 +164,11 @@
       <button class="back-btn" data-close>←</button>
       <div class="notes-title-wrap" id="notesTitleLongPress"><p class="eyebrow">YOUR SPACE</p><h2 id="notesTitleText">Notes</h2></div>
       <input id="notesSearchInput" class="notes-search-input hidden" type="search" placeholder="Search notes…" autocomplete="off">
-      <button class="icon-btn" id="notesArchiveToggle" aria-label="Show archived notes">Archive</button>
+      <button class="icon-btn notes-archive-button" id="notesArchiveToggle" aria-label="Show archived notes" title="Archive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM3 4h18v3H3zM9 11h6"/></svg></button>
       <button class="icon-btn" id="notesViewToggle" aria-label="Switch list or grid view" title="List or grid"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
       <button class="icon-btn" id="notesSearchBtn" aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/></svg></button>
     </div>
+    <div class="notes-selection-bar hidden" id="notesSelectionBar"><span id="notesSelectionCount">0 selected</span><button type="button" id="notesSelectionCancel">Cancel</button><button type="button" id="notesSelectionDelete">Delete</button></div>
     <p class="notes-status" id="notesStatus" role="status"></p>
     <button type="button" class="sync-conflict hidden" id="notesSyncResolve">Resolve Notes sync conflict</button>
     <button type="button" class="sync-conflict hidden" id="notesSyncBackup">Download Notes conflict backup</button>
@@ -162,59 +186,61 @@
   </section>
 
   <section class="app-view hidden" id="journalView">
-    <div class="journal-header">
-      <button class="back-btn" data-close>←</button>
-      <div><p class="eyebrow">YOUR PRIVATE NOTEBOOK</p><h2>Journal</h2></div>
-      <button class="icon-btn" id="journalExport" aria-label="Export journal">⇩</button>
-      <button class="journal-new-btn" id="journalNew">＋</button>
+    <div class="js-home" id="jsHome">
+      <header class="js-home-head">
+        <div><p class="js-eyebrow">YOUR NOTEBOOK SPACE</p><h1>Journal</h1><p class="js-subtitle">A place for pages, plans and ideas.</p></div>
+        <button class="js-round-btn" id="jsNewBook" aria-label="New notebook" title="New notebook">＋</button>
+      </header>
+      <section class="js-sync-conflict hidden" id="jsSyncConflict" aria-live="polite">
+        <strong>Two versions of your Journal</strong>
+        <p>Your device and cloud copies differ. Back up one before choosing which copy to continue with.</p>
+        <div><button id="jsKeepLocal" type="button">Keep this device</button><button id="jsUseCloud" type="button">Use cloud copy</button></div>
+      </section>
+      <div class="js-home-tools"><label class="js-search"><span>⌕</span><input id="jsSearch" placeholder="Search pages and notebooks"></label><button class="js-soft-btn" id="jsImport">Import</button><button class="js-soft-btn" id="jsExport">Export</button></div>
+      <div class="js-section-head"><h2>My notebooks</h2><button id="jsNewPageFromHome">＋ New page</button></div>
+      <div class="js-books-grid" id="jsBooks"></div>
+      <div class="js-section-head"><h2>Recent pages</h2><span id="jsPageCount">0 pages</span></div>
+      <div class="js-recent-grid" id="jsRecent"></div>
+      <div class="js-empty hidden" id="jsEmpty"><div class="js-empty-art">✧</div><strong>Your first page is waiting.</strong><p>Create a notebook page, choose its paper and make it yours.</p><button class="js-primary" id="jsEmptyCreate">Create a page</button></div>
     </div>
-    <button type="button" class="sync-conflict hidden" id="journalSyncResolve">Resolve Journal sync conflict</button>
-    <button type="button" class="sync-conflict hidden" id="journalSyncBackup">Download Journal conflict backup</button>
-    <div class="journal-scroll">
-      <div class="journal-welcome"><span id="journalTodayLabel">TODAY</span><h2>A page for your thoughts.</h2><p>Capture moments, ideas and plans in your own space.</p></div>
-      <div class="journal-controls">
-        <input type="date" id="journalDateFilter" aria-label="Filter journal by date">
-        <select id="journalNotebook"><option value="all">All entries</option><option value="daily">Daily journal</option><option value="ideas">Ideas</option><option value="study">Study notes</option><option value="plans">Plans</option></select>
+
+    <div class="js-builder hidden" id="jsBuilder">
+      <header class="js-topbar"><button class="js-back" data-js-back aria-label="Back">‹</button><strong>Create Page</strong><button class="js-reset" id="jsResetBuilder">Reset</button></header>
+      <nav class="js-tabs" aria-label="Page setup"><button class="active" data-builder-tab="customize">Customize</button><button data-builder-tab="paper">Paper</button><button data-builder-tab="templates">Templates</button></nav>
+      <div class="js-builder-preview-wrap"><div class="js-builder-preview" id="jsBuilderPreview"><span>YOUR PAGE</span></div></div>
+      <div class="js-builder-panel" id="jsCustomizePanel">
+        <div class="js-setting-row"><strong>Size</strong><div class="js-choice-group" id="jsSizeChoices"><button data-size="A4">A4</button><button data-size="A5">A5</button><button data-size="A3">A3</button><button data-size="A2">A2</button><button data-size="A1">A1</button><button data-size="9:16">9:16</button><button data-size="Letter">Letter</button></div></div>
+        <div class="js-two-cols"><div><strong>Format</strong><div class="js-choice-group vertical"><button data-format="standard">Standard</button><button data-format="screen">Screen</button></div></div><div><strong>Orientation</strong><div class="js-choice-group vertical"><button data-orientation="portrait">▯ Portrait</button><button data-orientation="landscape">▱ Landscape</button></div></div></div>
+        <div class="js-setting-block"><strong>Paper style</strong><div class="js-paper-options" id="jsPaperStyles"></div></div>
+        <div class="js-setting-block"><strong>Color</strong><div class="js-colors" id="jsPaperColors"></div></div>
+        <div class="js-setting-block"><strong>Book cover</strong><div class="js-cover-options" id="jsCoverOptions"></div></div>
+        <div class="js-setting-block"><strong>Background</strong><div class="js-background-options" id="jsBackgroundOptions"></div></div>
       </div>
-      <div class="journal-entry-list" id="journalEntryList"></div>
-      <div class="journal-empty" id="journalEmpty"><strong>Your notebook starts here</strong><p>Create your first page whenever you're ready.</p></div>
+      <div class="js-gallery-panel hidden" id="jsPaperPanel"></div>
+      <div class="js-gallery-panel hidden" id="jsTemplatesPanel"></div>
+      <footer class="js-builder-footer"><button class="js-primary" id="jsCreatePage">Create New Page</button></footer>
     </div>
-    <div class="journal-editor hidden" id="journalEditor">
-      <div class="journal-editor-top"><button type="button" id="journalEditorBack">←</button><span id="journalEditorLabel">NEW PAGE</span><button type="button" id="journalSave">Save</button></div>
-      <div class="journal-paper theme-cream" id="journalPaper">
-        <div class="journal-paper-date" id="journalAutoDate"></div>
-        <input id="journalTitle" type="hidden" maxlength="180">
-        <input id="journalEntryDate" type="hidden">
-        <input id="journalMood" type="hidden" value="🙂">
-        <input id="journalEntryNotebook" type="hidden" value="daily">
-        <button type="button" class="journal-theme-button" id="journalThemeButton" aria-label="Choose page theme" title="Page theme">◐</button>
-        <div class="journal-theme-picker hidden" id="journalThemePicker">
-          <button type="button" data-journal-theme="cream"><i class="theme-swatch cream"></i><span>Warm paper</span></button>
-          <button type="button" data-journal-theme="rose"><i class="theme-swatch rose"></i><span>Rose</span></button>
-          <button type="button" data-journal-theme="lavender"><i class="theme-swatch lavender"></i><span>Lavender</span></button>
-          <button type="button" data-journal-theme="sage"><i class="theme-swatch sage"></i><span>Sage</span></button>
-          <button type="button" data-journal-theme="ocean"><i class="theme-swatch ocean"></i><span>Ocean</span></button>
-          <button type="button" data-journal-theme="midnight"><i class="theme-swatch midnight"></i><span>Midnight</span></button>
-          <button type="button" data-journal-theme="graphite"><i class="theme-swatch graphite"></i><span>Graphite</span></button>
-        </div>
-        <textarea id="journalContent" placeholder="Start writing…"></textarea>
-        <div class="journal-sketch-wrap hidden" id="journalSketchWrap"><div class="journal-sketch-actions"><span>Sketch pad</span><button type="button" id="journalClearSketch">Clear</button></div><canvas id="journalSketch" width="900" height="320"></canvas></div>
-        <div class="journal-sticker-layer" id="journalStickerLayer" aria-label="Movable mood stickers"></div>
-        <input id="journalTags" placeholder="Tags · comma separated">
-        <input type="file" id="journalAttachment" accept="image/*" hidden>
-        <div class="journal-attachment-name" id="journalAttachmentName"></div>
-      </div>
-      <div class="journal-editor-actions"><button type="button" id="journalDelete">Delete page</button><button type="button" id="journalSaveBottom">Save page</button></div>
-      <div class="journal-format-wrap">
-        <div class="journal-format-toolbar" id="journalFormatToolbar">
-          <div class="journal-tool-group"><button type="button" data-journal-format="bold"><b>B</b></button><button type="button" data-journal-format="italic"><i>I</i></button><button type="button" data-journal-format="underline"><u>U</u></button><button type="button" data-journal-format="bullet">• List</button><button type="button" data-journal-format="check">☐ Task</button><button type="button" data-journal-format="date">Date</button></div>
-          <label class="journal-size-control">Text size <select id="journalFontSize"><option value="14">Small</option><option value="16">Regular</option><option value="18">Medium</option><option value="21">Large</option><option value="25">Extra large</option><option value="30">Huge</option></select></label>
-          <div class="journal-tool-group journal-mood-tools"><span>Mood stickers</span><button type="button" data-mood-sticker="🙂">🙂</button><button type="button" data-mood-sticker="😌">😌</button><button type="button" data-mood-sticker="😔">😔</button><button type="button" data-mood-sticker="⚡">⚡</button><button type="button" data-mood-sticker="🤔">🤔</button><button type="button" data-mood-sticker="🥰">🥰</button></div>
-          <div class="journal-tool-group"><button type="button" id="journalSketchToggle">✎ Sketch</button><button type="button" id="journalImageAttach">▧ Image</button></div>
-        </div>
-        <button type="button" class="journal-format-fab" id="journalFormatFab" aria-label="Writing toolkit">Aa</button>
-      </div>
+
+    <div class="js-workspace hidden" id="jsWorkspace">
+      <header class="js-editor-top">
+        <button class="js-back" id="jsEditorBack" aria-label="Back">‹</button>
+        <button class="js-crown" id="jsBookStyle" aria-label="Notebook style">✿</button>
+        <div class="js-editor-actions"><button id="jsUndo" aria-label="Undo" title="Undo">↶</button><button id="jsRedo" aria-label="Redo" title="Redo">↷</button><button class="js-save-btn" id="jsSave">Save</button><button id="jsPageManagerOpen" aria-label="All pages" title="All pages">▦</button><button id="jsAddPage" aria-label="Add page" title="Add page">＋</button><button id="jsMore" aria-label="More options">⋮</button></div>
+      </header>
+      <div class="js-workspace-scroll"><div class="js-page-stage"><article class="js-page" id="jsPage" aria-label="Journal page"><div class="js-page-bg" id="jsPageBg"></div><div class="js-page-header" id="jsPageHeader"></div><div class="js-page-content" id="jsPageContent" contenteditable="true" spellcheck="true" aria-label="Write on this page"></div><svg class="js-drawing-layer" id="jsDrawingLayer" viewBox="0 0 1000 1414" preserveAspectRatio="none"></svg><div class="js-page-elements" id="jsPageElements"></div><div class="js-lasso-box hidden" id="jsLassoBox"></div><div class="js-page-number" id="jsPageNumber">1/1</div></article></div></div>
+      <div class="js-tool-rail" id="jsToolRail"><button data-tool="templates"><span>▤</span>Templates</button><button data-tool="draw"><span>✎</span>Draw</button><button data-tool="shape"><span>◇</span>Shape</button><button data-tool="text"><span>T</span>Text</button><button data-tool="stickers"><span>☺</span>Stickers</button><button data-tool="images"><span>▧</span>Images</button><button data-tool="collection"><span>▣</span>Collection</button><button data-tool="multiple"><span>▣</span>Multiple</button><button data-tool="lasso"><span>⌁</span>Lasso</button><button data-tool="reorder"><span>☷</span>Reorder</button></div>
+      <div class="js-object-bar hidden" id="jsObjectBar"><button data-object-action="duplicate">Duplicate</button><button data-object-action="opacity">Opacity</button><button data-object-action="link">Hyperlink</button><button data-object-action="lock">Lock</button><button data-object-action="delete">Delete</button><button data-object-action="done">Done</button></div>
+      <div class="js-tool-panel hidden" id="jsToolPanel"></div>
     </div>
+
+    <div class="js-page-manager hidden" id="jsPageManager">
+      <header class="js-topbar"><button class="js-back" id="jsManagerBack">‹</button><strong>Planner · All Pages</strong><button class="js-soft-btn" id="jsManagerDone">Done</button></header>
+      <div class="js-manager-body"><div class="js-manager-pages" id="jsManagerPages"></div><button class="js-add-page-card" id="jsManagerAdd">＋<span>New Page</span></button></div>
+      <div class="js-manager-footer"><button id="jsDuplicatePage">Duplicate</button><button id="jsDeletePage">Delete</button><button id="jsMovePageLeft">Move left</button><button id="jsMovePageRight">Move right</button></div>
+    </div>
+    <input type="file" id="jsImageInput" accept="image/*" hidden>
+    <input type="file" id="jsImportInput" accept="application/json,.json" hidden>
+    <input type="color" id="jsCustomColor" class="hidden" value="#f8e8ee">
   </section>
 
   <section class="note-editor hidden" id="noteEditor">
@@ -222,17 +248,10 @@
       <button class="icon-btn" id="editorBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
       <div class="editor-actions">
         <button class="icon-btn" id="editorPin" aria-label="Pin" title="Pin">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 17v5"/>
-            <path d="M8 3h8l-1 7h3l-6 5-6-5h3L8 3z"/>
-          </svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 3.5h7.6l-.9 5.2 2.7 2.6v1.3H6.4v-1.3l2.7-2.6-.9-5.2Z"/><path d="M12 12.6V21M9.5 3.5h5"/></svg>
         </button>
         <button class="icon-btn" id="editorArchive" aria-label="Archive" title="Archive">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="4" rx="1"/>
-            <path d="M5 8v11a1 1 0 001 1h12a1 1 0 001-1V8"/>
-            <path d="M10 12h4"/>
-          </svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM3 4h18v3H3z"/><path d="M9 11h6M7 7v13M17 7v13"/></svg>
         </button>
         <button class="icon-btn" id="editorDelete" aria-label="Delete" title="Delete">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -247,6 +266,10 @@
     <div class="editor-body" id="editorBody">
       <div class="editor-title" id="editorTitle" contenteditable="true" data-placeholder="Title"></div>
       <div class="editor-content" id="editorContent" contenteditable="true" data-placeholder="Note"></div>
+    </div>
+    <div class="note-history-controls" aria-label="Undo and redo">
+      <button type="button" id="noteUndo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-2"/></svg></button>
+      <button type="button" id="noteRedo" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9h-9a7 7 0 0 0 0 14h2"/></svg></button>
     </div>
     <div class="format-fab-wrap">
       <div class="format-toolbar" id="formatToolbar">
@@ -264,10 +287,6 @@
       <button class="format-fab" id="formatFab">Aa</button>
     </div>
     <div class="theme-panel hidden" id="themePanel"></div>
-    <div class="note-img-preview hidden" id="noteImgPreview">
-      <button type="button" class="note-img-preview-close" id="noteImgPreviewClose" aria-label="Close">×</button>
-      <img id="noteImgPreviewImg" alt="Preview">
-    </div>
   </section>
 
   <section class="app-view hidden" id="todoView">
@@ -296,7 +315,7 @@
     </div>
     <button class="fab" id="todoFab" aria-label="New task"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <nav class="todo-tabs" id="todoTabs">
-      <button class="todo-tab" data-tab="completed"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Done</span></button>
+      <button class="todo-tab" data-tab="completed"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Completed</span></button>
       <button class="todo-tab" data-tab="upcoming"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Upcoming</span></button>
       <button class="todo-tab active" data-tab="today"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Today</span></button>
     </nav>
@@ -307,7 +326,7 @@
       <button class="icon-btn" id="taskBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
       <div class="task-top-actions">
         <button type="button" id="taskSave" class="task-save">Save</button>
-        <button class="icon-btn" id="taskCheck" aria-label="Complete"></button>
+        <button class="icon-btn task-complete-toggle" id="taskCheck" aria-label="Mark complete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></button>
         <button class="icon-btn" id="taskStar" aria-label="Star"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2z"/></svg></button>
         <button class="icon-btn" id="taskDelete" aria-label="Delete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button>
       </div>
@@ -337,7 +356,7 @@
       <nav class="lyf-tabs" id="lyfTabs" aria-label="Shyt Lyf sections">
         <button class="active" data-lyf-tab="todo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m7.5 12 3 3 6-6"/></svg><span>To-do</span></button>
         <button data-lyf-tab="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="14" r="7"/><circle cx="10" cy="14" r="3"/><path d="m14.5 9.5 6-6M16 3h5v5"/></svg><span>Goal</span></button>
-        <button data-lyf-tab="habits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4 1"/></svg><span>Habit</span></button>
+        <button data-lyf-tab="habits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3M17 3v3M4 8h16"/><rect x="4" y="5" width="16" height="16" rx="3"/><path d="m8 14 2.5 2.5L16 11"/></svg><span>Habit</span></button>
         <button data-lyf-tab="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a2 2 0 0 1 2 2v14l-8-4-8 4V6a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 11h6"/></svg><span>Plans</span></button>
       </nav>
       <div id="lyfPanel"></div>
@@ -388,6 +407,31 @@
     </div>
   </section>
 
+  <section class="sim-shade" id="simShade" aria-hidden="true" aria-label="Shytphone notification shade">
+    <button class="sim-shade-backdrop" id="simShadeBackdrop" type="button" aria-label="Close notification shade"></button>
+    <div class="sim-shade-panel" id="simShadePanel">
+      <div class="sim-shade-grabber"></div>
+      <header class="sim-shade-header"><div><div class="sim-shade-time" id="simShadeTime">12:00</div><div class="sim-shade-date" id="simShadeDate">Today</div></div><button type="button" id="simShadeSettings" aria-label="Open Shytphone settings">⚙</button></header>
+      <div class="sim-quick-grid" id="simQuickGrid">
+        <button type="button" class="sim-quick-tile active" data-quick="wifi"><span>⌁</span><b>Wi-Fi</b></button>
+        <button type="button" class="sim-quick-tile" data-quick="bluetooth"><span>ᛒ</span><b>Bluetooth</b></button>
+        <button type="button" class="sim-quick-tile" data-quick="focus"><span>◉</span><b>Focus</b></button>
+        <button type="button" class="sim-quick-tile" data-quick="battery"><span>ϟ</span><b>Battery saver</b></button>
+      </div>
+      <label class="sim-brightness"><span>☼</span><input id="simBrightness" type="range" min="35" max="100" value="85" aria-label="Simulated screen brightness"><span>☀</span></label>
+      <section class="sim-media-card hidden" id="simMediaCard" aria-label="Music playback controls">
+        <div class="sim-media-top"><span class="sim-media-app">♫ <b>Shytphone Music</b></span><span class="sim-media-playing" id="simMediaState">Ready</span></div>
+        <div class="sim-media-main"><div class="sim-media-art">♫</div><div class="sim-media-copy"><strong id="simMediaTitle">Nothing playing</strong><small id="simMediaArtist">Your music library</small></div></div>
+        <input class="sim-media-seek" id="simMediaSeek" type="range" min="0" max="1000" value="0" aria-label="Seek music">
+        <div class="sim-media-controls"><button type="button" id="simMediaPrevious" aria-label="Previous track">|◀</button><button type="button" id="simMediaPlay" class="sim-media-play" aria-label="Play">▶</button><button type="button" id="simMediaNext" aria-label="Next track">▶|</button><button type="button" id="simMediaOpen" aria-label="Open Music">↗</button></div>
+      </section>
+      <div class="sim-notifications-head"><div><h3>Notifications</h3><span id="simNotificationCount">No notifications</span></div><button type="button" id="simClearNotifications">Clear all</button></div>
+      <div class="sim-notification-list" id="simNotificationList"></div>
+      <div class="sim-notification-empty" id="simNotificationEmpty"><span>✦</span><strong>You're all caught up</strong><small>Notifications from Shytphone apps will appear here.</small></div>
+      <footer class="sim-shade-footer">Shytphone · Simulated notification shade</footer>
+    </div>
+  </section>
+
   <nav class="system-nav" id="systemNav" aria-label="Phone navigation">
     <button type="button" id="navRecent" aria-label="Recent apps" title="Recent apps">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="3" height="14" rx="1.2"/><rect x="10.5" y="5" width="3" height="14" rx="1.2"/><rect x="17" y="5" width="3" height="14" rx="1.2"/></svg>
@@ -420,9 +464,12 @@
 </main>
 <script src="/js/launcher.js"></script>
 <script src="/js/app.js"></script>
+<script src="/js/music.js"></script>
+<script src="/js/journal-studio.js"></script>
 <script src="/js/journal-arena.js"></script>
 <script src="/js/goals.js"></script>
 <script src="/js/records.js"></script>
 <script src="/js/preferences.js"></script>
+<script src="/js/notification-shade.js"></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 import { api, db } from 'sdk';
 import { eq } from 'sdk/db';
-import { galleryUploadSessions, galleryItems } from '../schema.js';
+import { galleryUploadSessions, galleryItems, musicUploadSessions, musicItems } from '../schema.js';
 
-import { STORAGE_CHANNEL_ID, GALLERY_MAX_FILE_BYTES } from '../lib/config.js';
+import { STORAGE_CHANNEL_ID, GALLERY_MAX_FILE_BYTES, MUSIC_MAX_FILE_BYTES } from '../lib/config.js';
 import { stripOwnerMarkers, isAllowedImageSize } from '../lib/gallery.js';
 
 export default async function (message) {
@@ -11,6 +11,13 @@ export default async function (message) {
   if (!userId || !chatId || message?.chat?.type !== 'private') return;
 
   const text = String(message.text || '').trim();
+  if (/^\/music(?:@\w+)?(?:\s|$)/i.test(text)) {
+    await db.delete(galleryUploadSessions).where(eq(galleryUploadSessions.userId, userId)).run();
+    await db.insert(musicUploadSessions).values({ userId, active: true, startedAt: Math.floor(Date.now() / 1000) }).onConflictDoUpdate({ target: musicUploadSessions.userId, set: { active: true, startedAt: Math.floor(Date.now() / 1000) } }).run();
+    await api.sendMessage({ chat_id: chatId, text: 'Music upload is ready. Send audio files or music tracks here (up to 8 MB each). When finished, send /done.' });
+    return;
+  }
+
   if (/^\/gallery(?:@\w+)?(?:\s|$)/i.test(text)) {
     await db.insert(galleryUploadSessions).values({
       userId, active: true, startedAt: Math.floor(Date.now() / 1000),
@@ -27,7 +34,52 @@ export default async function (message) {
 
   if (/^\/done(?:@\w+)?(?:\s|$)/i.test(text)) {
     await db.delete(galleryUploadSessions).where(eq(galleryUploadSessions.userId, userId)).run();
-    await api.sendMessage({ chat_id: chatId, text: 'Gallery upload finished.' });
+    await db.delete(musicUploadSessions).where(eq(musicUploadSessions.userId, userId)).run();
+    await api.sendMessage({ chat_id: chatId, text: 'Upload session finished.' });
+    return;
+  }
+
+  const musicSession = await db.select().from(musicUploadSessions).where(eq(musicUploadSessions.userId, userId)).get();
+  if (musicSession?.active) {
+    if (Math.floor(Date.now() / 1000) - Number(musicSession.startedAt || 0) > 1800) {
+      await db.delete(musicUploadSessions).where(eq(musicUploadSessions.userId, userId)).run();
+      await api.sendMessage({ chat_id: chatId, text: 'Music upload session expired. Send /music to start again.' });
+      return;
+    }
+    const audio = message.audio;
+    const doc = message.document;
+    const mime = String(audio?.mime_type || doc?.mime_type || '').toLowerCase();
+    const fileName = String(doc?.file_name || audio?.file_name || '');
+    const isAudio = !!audio?.file_id || mime.startsWith('audio/') || /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|wma)$/i.test(fileName);
+    if (!isAudio) {
+      if (text) await api.sendMessage({ chat_id: chatId, text: 'Send an audio track or audio file, or /done when finished.' });
+      return;
+    }
+    const media = audio || doc;
+    const size = Number(media?.file_size || 0);
+    if (!Number.isFinite(size) || size <= 0 || size > MUSIC_MAX_FILE_BYTES) {
+      await api.sendMessage({ chat_id: chatId, text: 'That audio file is too large or its size is unavailable. Please send a track no larger than 8 MB.' });
+      return;
+    }
+    const fileId = media.file_id, uniqueId = media.file_unique_id;
+    const title = String(audio?.title || fileName.replace(/\.[^.]+$/, '') || 'Untitled track').slice(0, 180);
+    const artist = String(audio?.performer || '').slice(0, 120);
+    const duration = Math.max(0, Math.min(86400, Number(audio?.duration) || 0));
+    try {
+      const copied = await api.copyMessage({ chat_id: STORAGE_CHANNEL_ID, from_chat_id: chatId, message_id: message.message_id, caption: '[shytphone_music_user:' + userId + ']' });
+      const copiedMessageId = Number(copied?.message_id);
+      const storedMedia = copied?.audio || copied?.document || media;
+      const storedFileId = storedMedia?.file_id || fileId;
+      const storedUniqueId = storedMedia?.file_unique_id || uniqueId;
+      if (!copiedMessageId || !storedFileId || !storedUniqueId) throw new Error('Telegram did not return a complete copied audio reference');
+      await db.insert(musicItems).values({ channelId: STORAGE_CHANNEL_ID, messageId: copiedMessageId, fileId: storedFileId, fileUniqueId: storedUniqueId, userId, mimeType: String(storedMedia?.mime_type || mime || 'audio/mpeg'), fileName: fileName.slice(0, 240), title, artist, duration, fileSize: size, createdAt: Math.floor(Date.now() / 1000) }).onConflictDoUpdate({ target: [musicItems.channelId, musicItems.messageId, musicItems.fileUniqueId], set: { userId } }).run();
+      await api.sendMessage({ chat_id: chatId, text: 'Saved “' + title + '” to your Shytphone Music library.' });
+    } catch (error) {
+      const code=String(error?.error_code||error?.code||'MUSIC_STORAGE_SAVE_FAILED');
+      const detail=String(error?.description||error?.message||error||'Unknown Telegram storage error').slice(0,220);
+      console.error('Music copy failed', {code,detail,userId,fileName});
+      await api.sendMessage({ chat_id: chatId, text: 'Music save failed ['+code+']: '+detail+'\nCheck that the bot can post in its storage channel, then retry /music.' });
+    }
     return;
   }
 

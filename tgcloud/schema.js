@@ -194,3 +194,55 @@ export const userWidgets = table('user_widgets', {
   itemId: text('item_id').notNull(),
   data: json('data').notNull(),
 }, t => ({ uniqueItem: uniqueIndex('uidx_user_widgets_snapshot').on(t.userId, t.version, t.position) }));
+
+
+// Journal page media is stored as Telegram file references, not base64 blobs
+// inside the JSON snapshot. Ownership is bound to the verified Mini App user.
+export const journalMedia = table('journal_media', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull(),
+  fileId: text('file_id').notNull(),
+  messageId: integer('message_id').notNull(),
+  mimeType: text('mime_type').notNull(),
+  size: integer('size').notNull(),
+  createdAt: integer('created_at').notNull().default(sql`(unixepoch())`),
+}, t => ({
+  ownerNewest: index('idx_journal_media_owner_newest').on(t.userId, t.createdAt),
+  uniqueMessage: uniqueIndex('uidx_journal_media_message').on(t.messageId),
+}));
+
+
+// Audio library items are indexed per verified Telegram owner; media bytes stay in Telegram storage.
+export const musicItems = table('music_items', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  channelId: integer('channel_id').notNull(),
+  messageId: integer('message_id').notNull(),
+  fileId: text('file_id').notNull(),
+  fileUniqueId: text('file_unique_id').notNull(),
+  userId: integer('user_id').notNull(),
+  mimeType: text('mime_type').notNull(),
+  fileName: text('file_name'),
+  title: text('title'),
+  artist: text('artist'),
+  duration: integer('duration').notNull().default(0),
+  fileSize: integer('file_size').notNull().default(0),
+  createdAt: integer('created_at').notNull().default(sql`(unixepoch())`),
+}, t => ({
+  uniqueMedia: uniqueIndex('uidx_music_media').on(t.channelId, t.messageId, t.fileUniqueId),
+  ownerNewest: index('idx_music_owner_newest').on(t.userId, t.createdAt),
+}));
+
+export const musicUploadSessions = table('music_upload_sessions', {
+  userId: integer('user_id').primaryKey(),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  startedAt: integer('started_at').notNull().default(sql`(unixepoch())`),
+});
+
+
+// Per-owner playlist snapshot; track bytes remain in Telegram storage.
+export const musicPlaylists = table('music_playlists', {
+  userId: integer('user_id').primaryKey(),
+  data: json('data').notNull(),
+  revision: integer('revision').notNull().default(0),
+  updatedAt: integer('updated_at').notNull().default(0),
+});
