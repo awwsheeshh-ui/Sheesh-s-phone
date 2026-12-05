@@ -51,13 +51,21 @@ export default async function(input, ctx) {
             (username ? '\nUsername: @' + username : '') +
             '\nAccess: ' + (member?.enabled ? 'Approved, not yet unlocked' : 'Not approved'),
         });
-        await db.insert(appAccessVisits).values({ userId, firstSeenAt: timestamp, lastSeenAt: timestamp, notifiedAt: timestamp }).run();
+        await db.insert(appAccessVisits).values({ userId, firstSeenAt: timestamp, lastSeenAt: timestamp, notifiedAt: timestamp, firstName: String(profile.first_name || '').slice(0, 64), lastName: String(profile.last_name || '').slice(0, 64), username }).run();
       } catch (error) {
         console.error('Owner lock-screen visit notification failed', { userId, message: String(error?.message || error) });
-        await db.insert(appAccessVisits).values({ userId, firstSeenAt: timestamp, lastSeenAt: timestamp, notifiedAt: 0 }).run();
+        await db.insert(appAccessVisits).values({ userId, firstSeenAt: timestamp, lastSeenAt: timestamp, notifiedAt: 0, firstName: String(profile.first_name || '').slice(0, 64), lastName: String(profile.last_name || '').slice(0, 64), username }).run();
       }
     } else {
-      await db.update(appAccessVisits).set({ lastSeenAt: now() }).where(eq(appAccessVisits.userId, userId)).run();
+      const profile = ctx?.initData?.user || {};
+      const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(' ').slice(0, 80);
+      const username = String(profile.username || '').slice(0, 64);
+      await db.update(appAccessVisits).set({
+        lastSeenAt: now(),
+        firstName: String(profile.first_name || '').slice(0, 64),
+        lastName: String(profile.last_name || '').slice(0, 64),
+        username,
+      }).where(eq(appAccessVisits.userId, userId)).run();
       if (!Number(visit.notifiedAt || 0)) {
         const profile = ctx?.initData?.user || {};
         const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(' ').slice(0, 80);
@@ -107,17 +115,28 @@ export default async function(input, ctx) {
     const saltBytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
     const salt = hex(saltBytes);
     const pinHash = await hashPin(pin, salt, ITERATIONS);
-    await db.insert(appLockSettings).values({ id: 1, salt, pinHash, iterations: ITERATIONS, updatedAt: now() })
-      .onConflictDoUpdate({ target: appLockSettings.id, set: { salt, pinHash, iterations: ITERATIONS, updatedAt: now() } }).run();
+    const existingSettings = await getSettings();
+    const values = { salt, pinHash, iterations: ITERATIONS, updatedAt: now() };
+    if (existingSettings) {
+      await db.update(appLockSettings).set(values).where(eq(appLockSettings.id, 1)).run();
+    } else {
+      await db.insert(appLockSettings).values({ id: 1, ...values }).run();
+    }
     return { ok: true, configured: true };
   }
   if (action === 'members') {
     const rows = await db.select().from(appAccessMembers).all();
     const visits = await db.select().from(appAccessVisits).all();
-    const members = rows.map(row => ({ userId: row.userId, enabled: !!row.enabled, unlocked: !!row.unlocked, requested: false, createdAt: row.createdAt, updatedAt: row.updatedAt }));
+    const visitById = new Map(visits.map(visit => [Number(visit.userId), visit]));
+    const profileFields = visit => ({
+      firstName: String(visit?.firstName || ''),
+      lastName: String(visit?.lastName || ''),
+      username: String(visit?.username || ''),
+    });
+    const members = rows.map(row => ({ userId: row.userId, ...profileFields(visitById.get(Number(row.userId))), enabled: !!row.enabled, unlocked: !!row.unlocked, requested: false, createdAt: row.createdAt, updatedAt: row.updatedAt }));
     const known = new Set(rows.map(row => Number(row.userId)));
     for (const visit of visits) {
-      if (!known.has(Number(visit.userId))) members.push({ userId: visit.userId, enabled: false, unlocked: false, requested: true, createdAt: visit.firstSeenAt, updatedAt: visit.lastSeenAt });
+      if (!known.has(Number(visit.userId))) members.push({ userId: visit.userId, ...profileFields(visit), enabled: false, unlocked: false, requested: true, createdAt: visit.firstSeenAt, updatedAt: visit.lastSeenAt });
     }
     return { members };
   }

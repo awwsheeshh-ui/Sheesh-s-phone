@@ -60,8 +60,8 @@ test('Omnitrix mobile lock keeps the dial fully visible and avoids continuous gl
   assert.ok(html.includes('viewBox="-524 -740 1048 1480"'), 'SVG viewBox includes the full strap');
   assert.ok(html.includes('aspect-ratio:1048 / 1480'), 'stage matches the complete SVG aspect ratio');
   assert.ok(html.includes('if (!bolts.length && !sparks.length)'), 'idle canvas skips particle rendering');
-  assert.ok(html.includes("--font-hud:'Chakra Petch'"), 'digit font is stable and non-glitch');
-  assert.ok(!html.includes('family=Rubik+Glitch'), 'glitch font is not loaded');
+  assert.ok(html.includes("--font-hud:'Rubik Glitch'"), 'original digit font is restored');
+  assert.ok(html.includes('if (!bolts.length && !sparks.length)'), 'idle canvas skips particle rendering');
 });
 
 test('Omnitrix inline JavaScript parses before runtime', () => {
@@ -69,4 +69,30 @@ test('Omnitrix inline JavaScript parses before runtime', () => {
   const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length, 'lock screen has an inline script');
   for (const match of scripts) new Script(match[1]);
+});
+
+test('Omnitrix restores the original Rubik Glitch number font without reintroducing heavy effects', () => {
+  const html = read('web/omnitrix-lockscreen.html');
+  assert.ok(html.includes('family=Rubik+Glitch'), 'original number font is loaded');
+  assert.ok(html.includes("--font-hud:'Rubik Glitch'"), 'digits use the original HUD font');
+  assert.ok(html.includes('@keyframes ambientBreath'), 'subtle ambient background motion is present');
+  assert.ok(html.includes('@keyframes ambientOrbit'), 'slow ambient orbit is present');
+});
+
+test('owner PIN update handles both first-time setup and subsequent changes', () => {
+  const endpoint = read('tgcloud/endpoints/access.js');
+  assert.ok(endpoint.includes('const existingSettings = await getSettings()'));
+  assert.ok(endpoint.includes('db.update(appLockSettings).set(values)'));
+  assert.ok(endpoint.includes('db.insert(appLockSettings).values({ id: 1, ...values })'));
+  assert.ok(!endpoint.includes('onConflictDoUpdate({ target: appLockSettings.id'));
+});
+
+test('access member profiles retain Telegram first and last names', () => {
+  const schema = read('tgcloud/schema.js');
+  const endpoint = read('tgcloud/endpoints/access.js');
+  const ui = read('web/js/access.js');
+  for (const field of ["firstName: text('first_name')","lastName: text('last_name')","username: text('username')"]) assert.ok(schema.includes(field), field);
+  assert.ok(endpoint.includes("firstName: String(profile.first_name || '').slice(0, 64)"));
+  assert.ok(endpoint.includes('...profileFields(visit)'));
+  assert.ok(ui.includes('member.firstName') && ui.includes('member.lastName'));
 });

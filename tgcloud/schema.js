@@ -274,4 +274,7 @@ export const appAccessVisits = table('app_access_visits', {
   firstSeenAt: integer('first_seen_at').notNull(),
   lastSeenAt: integer('last_seen_at').notNull(),
   notifiedAt: integer('notified_at').notNull().default(0),
+  firstName: text('first_name'),
+  lastName: text('last_name'),
+  username: text('username'),
 });

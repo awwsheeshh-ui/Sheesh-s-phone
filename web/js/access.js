@@ -111,9 +111,14 @@
       for (const member of members) {
         const row = document.createElement('div'); row.className = 'am-member';
         const info = document.createElement('div'), id = document.createElement('strong'), state = document.createElement('small'), revoke = document.createElement('button');
-        id.textContent = String(member.userId);
+        const fullName = [member.firstName, member.lastName].filter(Boolean).join(' ').trim();
+        const username = member.username ? '@' + member.username : '';
+        id.textContent = fullName || username || 'Telegram user';
+        const details = document.createElement('small');
+        details.textContent = [String(member.userId), username && fullName ? username : ''].filter(Boolean).join(' · ');
+
         state.textContent = member.enabled ? (member.unlocked ? 'Unlocked' : 'Approved · awaiting first unlock') : (member.requested ? 'Pending · opened the lock screen' : 'Access revoked');
-        info.append(id,state); revoke.className = member.enabled ? 'am-danger' : 'am-primary'; revoke.textContent = member.enabled ? 'Revoke' : (member.requested ? 'Approve' : 'Re-approve');
+        info.append(id,details,state); revoke.className = member.enabled ? 'am-danger' : 'am-primary'; revoke.textContent = member.enabled ? 'Revoke' : (member.requested ? 'Approve' : 'Re-approve');
         revoke.addEventListener('click', () => member.enabled ? revokeMember(member.userId) : approveMember(member.userId));
         row.append(info,revoke); host.appendChild(row);
       }
