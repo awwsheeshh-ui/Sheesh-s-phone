@@ -66,6 +66,7 @@
         frame?.contentWindow?.postMessage({ type: 'omnitrix:verify-result', requestId: data.requestId, ok: false }, location.origin);
       }
     } else if (data.type === 'omnitrix:unlocked') {
+      document.body.classList.add('access-ready');
       closeGate();
     }
   });
@@ -143,8 +144,10 @@
       const status = await call({ action: 'status' });
       if (status.isOwner) addOwnerTile();
       if (!status.allowed || !status.unlocked) {
+        document.body.classList.remove('access-ready');
         if (initial || !frame) showLock();
       } else {
+        document.body.classList.add('access-ready');
         closeGate();
       }
     } catch (_) {

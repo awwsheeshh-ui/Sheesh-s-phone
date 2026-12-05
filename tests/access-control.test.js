@@ -6,7 +6,7 @@ const read = path => readFileSync(path, 'utf8');
 
 test('Omnitrix screen keeps its dial effects and contains no demo PIN', () => {
   const html = read('web/omnitrix-lockscreen.html');
-  for (const marker of ['id="dial"', 'id="fx"', 'id="pips"', 'id="wipe"', 'omnitrix:verify', 'omnitrix:unlocked']) assert.ok(html.includes(marker), marker);
+  for (const marker of ['id="lock"', 'id="fx"', 'id="pips"', 'id="wipe"', 'omnitrix:verify', 'omnitrix:unlocked']) assert.ok(html.includes(marker), marker);
   assert.equal(html.includes("const CODE = '1010'"), false);
   assert.equal(html.includes("entry === CODE"), false);
 });
