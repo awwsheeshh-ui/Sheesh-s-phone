@@ -17,13 +17,15 @@ test('Omnitrix screen keeps its dial effects and contains no demo PIN', () => {
 });
 
 test('shared Omnitrix code is salted and PBKDF2-hashed on the server', () => {
-  const endpoint = read('tgcloud/endpoints/access.js');
+  const pin = read('tgcloud/lib/pin.js');
+  const crypto = read('tgcloud/lib/pbkdf2.js');
   const schema = read('tgcloud/schema.js');
-  assert.ok(endpoint.includes('PBKDF2'));
-  assert.ok(endpoint.includes('crypto.subtle.deriveBits'));
-  assert.ok(endpoint.includes('crypto.getRandomValues'));
+  assert.ok(pin.includes('pbkdf2Sha256'), 'PIN rows are hashed with PBKDF2');
+  assert.ok(pin.includes('getRandomValues'), 'each save mints a random salt');
+  assert.ok(crypto.includes('PBKDF2-HMAC-SHA256'), 'the portable PRF is PBKDF2-HMAC-SHA256');
   assert.ok(schema.includes("table('app_lock_settings'"));
   assert.ok(schema.includes("pin_hash"));
+  assert.ok(schema.includes("iterations: integer('iterations')"), 'the iteration count is stored per row');
 });
 
 test('all existing data endpoints enforce the central access gate', () => {
@@ -80,9 +82,9 @@ test('Omnitrix restores the original Rubik Glitch number font without reintroduc
 });
 
 test('owner PIN update handles both first-time setup and subsequent changes atomically', () => {
-  const endpoint = read('tgcloud/endpoints/access.js');
-  assert.ok(endpoint.includes('db.insert(appLockSettings).values({ id: 1, ...values })'));
-  assert.ok(endpoint.includes('onConflictDoUpdate({ target: appLockSettings.id, set: values })'));
+  const pin = read('tgcloud/lib/pin.js');
+  assert.ok(pin.includes('db.insert(appLockSettings).values({ id: 1, ...payload })'));
+  assert.ok(pin.includes('onConflictDoUpdate({ target: appLockSettings.id, set: payload })'));
 });
 
 test('access member profiles retain Telegram first and last names', () => {
@@ -97,16 +99,21 @@ test('access member profiles retain Telegram first and last names', () => {
 
 test('owner PIN save uses atomic upsert and reports server-side failures safely', () => {
   const endpoint = read('tgcloud/endpoints/access.js');
+  const pin = read('tgcloud/lib/pin.js');
   const ui = read('web/js/access.js');
-  assert.ok(endpoint.includes('onConflictDoUpdate({ target: appLockSettings.id, set: values })'));
-  assert.ok(endpoint.includes("stage = 'database-write'"));
-  assert.ok(endpoint.includes("console.error('Omnitrix owner PIN save failed'"));
-  assert.ok(endpoint.includes("PIN_SAVE_"));
-  assert.ok(endpoint.includes("secure hashing is unavailable"));
-  assert.ok(endpoint.includes("database could not save it"));
-  assert.ok(endpoint.includes("PIN generated securely"));
+  assert.ok(pin.includes('onConflictDoUpdate({ target: appLockSettings.id, set: payload })'));
+  assert.ok(pin.includes("console.error('Omnitrix PIN save failed'"));
+  assert.ok(pin.includes("'PIN_SAVE_DATABASE_FAILED'"));
+  assert.ok(pin.includes("'PIN_SAVE_RANDOM_UNAVAILABLE'"));
+  assert.ok(pin.includes("'PIN_SAVE_HASH_FAILED'"));
+  // The endpoint turns the PinError into an EndpointError carrying the code.
+  assert.ok(endpoint.includes('throw new EndpointError(error?.message'));
+  assert.ok(endpoint.includes("{ code }"));
+  assert.equal(endpoint.includes('crypto.subtle'), false, 'no runtime-specific crypto gate');
   assert.ok(ui.includes('result?.ok') && ui.includes('result?.configured'));
   assert.ok(ui.includes("button.textContent = 'Saving…'"));
+  assert.ok(ui.includes('PIN_SAVE_DATABASE_FAILED'), 'the UI explains each failure code');
+  assert.ok(ui.includes('error.code'));
 });
 
 test('Omnitrix background has restrained Ben 10 green dark dust motion', () => {
@@ -122,8 +129,13 @@ test('owner can set Omnitrix code by private bot DM without retaining the PIN me
   assert.ok(handler.includes("userId === APP_OWNER_ID"));
   assert.ok(handler.includes('/setcode'));
   assert.ok(handler.includes('api.deleteMessage'));
-  assert.ok(handler.includes('appLockSettings'));
-  assert.ok(handler.includes('PBKDF2'));
-  assert.ok(handler.includes('onConflictDoUpdate'));
   assert.ok(handler.includes('so the code was not changed'));
+  // The DM path shares the same storage as Access Manager instead of its own copy.
+  assert.ok(handler.includes("from '../lib/pin.js'"));
+  assert.ok(handler.includes('savePin(setCodeMatch[1])'));
+  assert.equal(handler.includes('appLockSettings'), false, 'no duplicated upsert in the handler');
+  assert.equal(handler.includes('crypto.subtle'), false, 'no runtime-specific crypto in the handler');
+  const deleteAt = handler.indexOf('api.deleteMessage');
+  const saveAt = handler.indexOf('savePin(setCodeMatch[1])');
+  assert.ok(deleteAt < saveAt, 'the secret message is deleted before the code is saved');
 });
