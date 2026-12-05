@@ -18,7 +18,7 @@ function makeApp({initial={},call}={}) {
     cb(null,defaults[name]||{ok:true});
   })}}};
   window.confirm=()=>true;window.alert=()=>{};window.prompt=()=>null;
-  for(const file of ['launcher','app','journal-studio','goals','preferences'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
+  for(const file of ['launcher','app','music','journal-studio','goals','preferences'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
   return {dom,window,errors};
 }
 
@@ -383,5 +383,28 @@ test('real DOM: Habit detail uses a full-width layout and clear completion contr
   check.click();assert.equal(d.querySelector('#lyfPanel [data-habit-toggle]').classList.contains('done'),true);
   d.querySelector('[data-habit-back]').click();
   assert.equal(d.getElementById('shytLyfView').classList.contains('lyf-habit-detail-open'),false);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Plans opens a proper creation page and saves structured fields',()=>{
+  const prefix='shytphone:user:123:';
+  const data={vision:'',goals:[{id:'g1',title:'NEET'}],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{}};
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-shyt-lyf-v1']:JSON.stringify(data)},call(name,input,cb){if(name==='shytlyf')cb(null,{data,updatedAt:0});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
+  const d=window.document;d.querySelector('[data-open="shytlyf"]').click();d.querySelector('[data-lyf-tab="plan"]').click();
+  d.querySelector('[data-plan-add]').click();
+  const form=d.getElementById('lyfPlanForm');assert.ok(form);assert.match(d.getElementById('lyfPanel').textContent,/Create a plan/);
+  form.elements.title.value='Revise plant kingdom';form.elements.date.value='2026-12-15';form.elements.time.value='18:30';form.elements.minutes.value='45';form.elements.goalId.value='g1';form.elements.note.value='Read NCERT first';
+  form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  assert.match(d.getElementById('lyfPanel').textContent,/Revise plant kingdom/);
+  assert.match(d.getElementById('lyfPanel').textContent,/45 min/);
+  assert.equal(data.plan.length,1);assert.equal(data.plan[0].goalId,'g1');assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Music opens its player screen and requests the private library',()=>{
+  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='music')cb(null,{items:[],count:0,indexedCount:0,nextOffset:null,failedCount:0});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
+  const d=window.document;d.querySelector('[data-open="music"]').click();
+  assert.equal(d.getElementById('musicView').classList.contains('hidden'),false);
+  assert.ok(window.ShytphoneMusic);assert.match(d.getElementById('musicEmpty').textContent,/\/music/);
+  assert.match(d.getElementById('musicStatus').textContent,/No songs yet/);
   assert.equal(errors.length,0);dom.window.close();
 });

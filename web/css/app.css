@@ -1646,3 +1646,129 @@ body[data-theme="light"] #recordsView .rc-mark-history .rc-mark-row{border-color
 .system-nav button svg{transform:translateY(-4px)}
 /* Rebuild the Habit destination symbol as a clean calendar/check glyph. */
 #shytLyfView .lyf-tabs [data-lyf-tab="habits"] svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+
+/* Shyt Lyf: Goal-style Habit details, with measured spacing and a clear hierarchy. */
+#shytLyfView.lyf-habit-detail-open>.lyf-scroll{padding:0 0 calc(132px + env(safe-area-inset-bottom))!important}
+#shytLyfView.lyf-habit-detail-open #lyfPanel{padding:0 0 26px!important}
+#shytLyfView .lyf-habit-detail{padding:0!important;min-width:0;width:100%;overflow:hidden}
+#shytLyfView .lyf-habit-detail-page{width:100%;max-width:720px;margin:0 auto;padding:0 18px 30px;min-width:0}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-back{display:flex;align-items:center;gap:8px;width:max-content;padding:12px 0 16px;color:#bca9ef;font-size:14px}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-back svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#shytLyfView .lyf-habit-detail-hero{display:block;min-width:0;margin:0 0 18px;padding:0;background:transparent;border:0;border-radius:0;overflow:visible}
+#shytLyfView .lyf-habit-detail-cover{display:block;width:100%;height:clamp(170px,31vh,245px);object-fit:cover;object-position:center;border-radius:18px;margin:0 0 17px}
+#shytLyfView .lyf-habit-detail-art{width:100%;height:150px;border-radius:18px;margin:0 0 17px;display:grid;place-items:center;background:linear-gradient(140deg,color-mix(in srgb,var(--habit-color) 30%,#211e2b),#191923);color:var(--habit-color);font-size:48px}
+#shytLyfView .lyf-habit-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+#shytLyfView .lyf-habit-detail-heading>div{min-width:0;flex:1}
+#shytLyfView .lyf-habit-detail-heading .lyf-kicker{display:block;margin-bottom:7px;letter-spacing:.19em}
+#shytLyfView .lyf-habit-detail-heading h2{font-size:clamp(25px,7vw,34px);line-height:1.12;letter-spacing:-.7px;overflow-wrap:anywhere;margin:0 0 7px}
+#shytLyfView .lyf-habit-detail-heading p{font-size:14px;color:var(--muted);line-height:1.45;margin:0}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-edit{position:static;flex:0 0 auto;min-height:44px;white-space:nowrap;border:1px solid #ffffff20;border-radius:13px;background:#ffffff09;padding:10px 13px;font-size:13px}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-edit svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-panel{margin:14px 0;padding:17px;border:1px solid #ffffff12;border-radius:18px;background:#191b25;min-width:0}
+#shytLyfView .lyf-habit-detail-page .lyf-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+#shytLyfView .lyf-habit-detail-page .lyf-panel-heading h3{font-size:18px;margin:4px 0 0}
+#shytLyfView .lyf-habit-detail-page .lyf-today-state{font-size:11px;color:#bcb4ca;padding:6px 9px;border:1px solid #ffffff16;border-radius:99px}
+#shytLyfView .lyf-habit-detail-page .lyf-today-state.is-done{color:#8bd6b4;border-color:#58b98b55;background:#58b98b12}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-check{min-height:58px;padding:12px 15px;gap:12px;border-radius:14px;font-size:15px}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-checkmark{width:28px;height:28px;flex-basis:28px;border-radius:8px}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 15px}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-metrics>div{min-width:0;padding:12px 10px;border:1px solid #ffffff0d;border-radius:13px;background:#20212c}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-metrics strong{font-size:22px;display:block}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-metrics span{font-size:10px;color:var(--muted);display:block;margin-top:3px}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-rate{font-size:24px;color:#c5b3f4}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-heatmap{grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-info-grid>div{display:grid;gap:4px;padding:11px;border-radius:12px;background:#ffffff08;min-width:0}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-info-grid small{font-size:10px;color:var(--muted)}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-info-grid strong{font-size:13px;overflow-wrap:anywhere}
+#shytLyfView .lyf-habit-linked-goal{font-size:12px;color:#c8b7ef;margin-top:12px}
+@media(max-width:380px){#shytLyfView .lyf-habit-detail-page{padding-inline:14px}#shytLyfView .lyf-habit-detail-heading{align-items:flex-start;flex-wrap:wrap}#shytLyfView .lyf-habit-detail-page .lyf-habit-edit{margin-top:4px}}
+
+/* Plans now use a real full-page form instead of chained browser prompts. */
+#shytLyfView .lyf-plans-page{padding:5px 0 22px}
+#shytLyfView .lyf-plans-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px}
+#shytLyfView .lyf-plans-header h2{font-size:28px;margin:5px 0}
+#shytLyfView .lyf-plans-header p{font-size:12px;color:var(--muted)}
+#shytLyfView .lyf-plan-add{padding:11px 13px;border:1px solid #8f7bdc55;border-radius:13px;background:#8b7cf622;color:#d6caff;font-size:13px;white-space:nowrap}
+#shytLyfView .lyf-plan-filters{display:flex;gap:7px;padding:4px;margin-bottom:13px;border-radius:13px;background:#1b1d27}
+#shytLyfView .lyf-plan-filters button{flex:1;padding:9px 5px;border-radius:10px;color:#aaa6b8;font-size:12px}
+#shytLyfView .lyf-plan-filters button.active{background:#b99bf0;color:#211a32;font-weight:700}
+#shytLyfView .lyf-plan-list{display:grid;gap:9px}
+#shytLyfView .lyf-plan-card{display:flex;align-items:center;gap:11px;padding:13px;border:1px solid #ffffff12;border-radius:15px;background:#1b1e29;min-width:0}
+#shytLyfView .lyf-plan-card[hidden]{display:none}
+#shytLyfView .lyf-plan-check{width:25px;height:25px;flex:0 0 25px;border:1.8px solid #8e84a5;border-radius:8px;display:grid;place-items:center}
+#shytLyfView .lyf-plan-check svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#shytLyfView .lyf-plan-card.is-done .lyf-plan-check{background:#8b7cf6;border-color:#8b7cf6}
+#shytLyfView .lyf-plan-main{display:grid;gap:4px;text-align:left;flex:1;min-width:0}
+#shytLyfView .lyf-plan-main strong{font-size:14px;overflow-wrap:anywhere}
+#shytLyfView .lyf-plan-main span,#shytLyfView .lyf-plan-main small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+#shytLyfView .lyf-plan-card.is-done .lyf-plan-main strong{text-decoration:line-through;opacity:.65}
+#shytLyfView .lyf-plan-delete{width:30px;height:30px;flex:0 0 30px;border-radius:9px;background:#ffffff09;color:#aaa4b7;font-size:19px}
+#shytLyfView .lyf-plan-editor-page{padding:0 0 28px}
+#shytLyfView .lyf-plan-editor-head{display:grid;gap:16px;margin-bottom:22px}
+#shytLyfView .lyf-plan-editor-head>button{justify-self:start;color:#c8b5f3;font-size:13px;padding:8px 0}
+#shytLyfView .lyf-plan-editor-head h2{font-size:28px;margin:5px 0}
+#shytLyfView .lyf-plan-editor-head p{font-size:12px;color:var(--muted)}
+#shytLyfView .lyf-plan-form{display:grid;gap:15px}
+#shytLyfView .lyf-plan-form>label{display:grid;gap:7px;font-size:12px;color:#c7c1d2}
+#shytLyfView .lyf-plan-form input,#shytLyfView .lyf-plan-form select,#shytLyfView .lyf-plan-form textarea{width:100%;min-width:0;min-height:44px;padding:11px 12px;border:1px solid #ffffff19;border-radius:12px;background:#1b1d28;color:#eeeaf6;font:inherit;font-size:14px;box-sizing:border-box}
+#shytLyfView .lyf-plan-form textarea{resize:vertical;min-height:100px}
+#shytLyfView .lyf-plan-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#shytLyfView .lyf-plan-form-row>label{display:grid;gap:7px;font-size:12px;color:#c7c1d2;min-width:0}
+#shytLyfView .lyf-plan-duration{display:flex;align-items:center;gap:10px}
+#shytLyfView .lyf-plan-duration input{max-width:130px}
+#shytLyfView .lyf-plan-duration span{color:var(--muted);font-size:12px}
+#shytLyfView .lyf-plan-form-actions{display:flex;gap:9px;margin-top:6px}
+#shytLyfView .lyf-plan-form-actions button{flex:1;min-height:46px;border-radius:12px}
+#shytLyfView .lyf-plan-cancel{border:1px solid #ffffff1c;background:#ffffff08;color:#c9c3d4}
+
+/* Shyt Lyf embedded To-do: keep the three real view tabs visible, never the filters. */
+#shytLyfView .lyf-embedded-todo .todo-tools{display:none!important}
+#shytLyfView .lyf-embedded-todo .todo-tabs,#shytLyfView .lyf-embedded-todo .lyf-embedded-switcher{position:static!important;inset:auto!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));order:0;margin:0 12px 12px;padding:5px;border:1px solid #ffffff15;border-radius:14px;background:#1b1e29;z-index:3}
+#shytLyfView .lyf-embedded-todo .todo-tab{display:flex!important;min-width:0;min-height:43px;flex-direction:row;align-items:center;justify-content:center;gap:6px;padding:8px 3px;font-size:11px}
+#shytLyfView .lyf-embedded-todo .todo-tab.active{background:#b99bf0;color:#211a32;font-weight:750}
+#shytLyfView .lyf-embedded-todo .todo-progress{margin:0 14px 10px}
+#shytLyfView .lyf-embedded-todo .todo-scroll{padding:0 12px 90px;min-height:0}
+
+/* Music player and private Telegram-backed library. */
+#musicView{display:flex;flex-direction:column;min-height:0;padding:calc(env(safe-area-inset-top) + 8px) 16px calc(72px + env(safe-area-inset-bottom));overflow-y:auto}
+#musicView.hidden{display:none!important}
+.music-header{display:flex;align-items:center;gap:13px;padding:5px 0 13px}
+.music-header>div{flex:1}
+.music-header h2{font-size:23px;margin:0}
+.music-header .eyebrow{font-size:10px;color:var(--muted);letter-spacing:.15em}
+.music-status{padding:8px 11px;border-radius:10px;background:#ffffff08;color:var(--muted);font-size:11px;margin-bottom:14px}
+.music-status[data-kind="error"]{color:#ff9a9a}.music-status[data-kind="warning"]{color:#e7c77f}
+.music-now-playing{display:grid;gap:13px;padding:16px;border:1px solid #ffffff13;border-radius:22px;background:linear-gradient(145deg,#242033,#171923 75%);box-shadow:0 12px 28px #0003}
+.music-artwork{height:clamp(170px,27vh,230px);display:grid;place-items:center;border-radius:16px;background:radial-gradient(circle at 50% 40%,#9d7be766,#473a6555 38%,#171923 72%);color:#d9c5ff;overflow:hidden}
+.music-artwork span{font-size:72px;text-shadow:0 0 28px #c6a8ff88}
+.music-artwork.is-playing span{animation:musicPulse 2s ease-in-out infinite}
+@keyframes musicPulse{50%{transform:scale(1.1);opacity:.75}}
+.music-track-meta .eyebrow{font-size:9px;letter-spacing:.18em;color:#bba8ec}
+.music-track-meta h2{font-size:20px;margin:5px 0 2px;overflow-wrap:anywhere}
+.music-track-meta p{font-size:12px;color:var(--muted)}
+.music-progress{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;align-items:center;gap:8px;font-size:10px;color:var(--muted)}
+.music-progress input{width:100%;accent-color:#b99bf0}
+.music-controls{display:flex;align-items:center;justify-content:center;gap:24px}
+.music-controls button{width:42px;height:42px;border-radius:50%;background:#ffffff0b;color:#e8e3f2;font-size:14px}
+.music-controls .music-play{width:54px;height:54px;background:#b99bf0;color:#241b34;font-size:19px;font-weight:800}
+#musicAudio{display:none}
+.music-library-head{display:flex;align-items:center;justify-content:space-between;margin:21px 2px 10px}
+.music-library-head h3{font-size:17px}.music-library-head span{font-size:10px;color:var(--muted)}
+.music-library-head button{font-size:11px;color:#c9b7f4;padding:8px}
+.music-track-list{display:grid;gap:7px}
+.music-track{display:flex;align-items:center;gap:10px;min-width:0;padding:10px;border:1px solid #ffffff10;border-radius:14px;background:#1b1e29;text-align:left}
+.music-track.active{border-color:#a78be777;background:#272235}
+.music-track-art{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border-radius:11px;background:#8b7cf622;color:#c7b5f4;font-size:22px}
+.music-track-copy{display:grid;gap:3px;flex:1;min-width:0}
+.music-track-copy strong{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-track-copy small,.music-track-duration{font-size:10px;color:var(--muted)}
+.music-track-duration{flex:0 0 auto}
+.music-track-action{width:25px;text-align:center;color:#c9b7f4;font-size:12px}
+.music-empty{padding:35px 18px;text-align:center;color:var(--muted)}
+.music-empty.hidden{display:none!important}
+.music-empty-art{font-size:42px;color:#b99bf0;margin-bottom:10px}
+.music-empty strong{display:block;color:var(--text);font-size:16px;margin-bottom:7px}
+.music-empty p{font-size:12px;line-height:1.6}
+.music-empty b{color:#d6c7fa}
