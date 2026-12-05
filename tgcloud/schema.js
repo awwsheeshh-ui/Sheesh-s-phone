@@ -246,3 +246,23 @@ export const musicPlaylists = table('music_playlists', {
   revision: integer('revision').notNull().default(0),
   updatedAt: integer('updated_at').notNull().default(0),
 });
+
+
+// Shared Omnitrix gate. The PIN hash is global; unlock state is per Telegram user.
+export const appAccessMembers = table('app_access_members', {
+  userId: integer('user_id').primaryKey(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
+  unlocked: integer('unlocked', { mode: 'boolean' }).notNull().default(false),
+  failedAttempts: integer('failed_attempts').notNull().default(0),
+  lockedUntil: integer('locked_until').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const appLockSettings = table('app_lock_settings', {
+  id: integer('id').primaryKey(),
+  salt: text('salt').notNull(),
+  pinHash: text('pin_hash').notNull(),
+  iterations: integer('iterations').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
