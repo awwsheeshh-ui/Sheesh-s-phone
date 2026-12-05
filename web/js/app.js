@@ -21,6 +21,7 @@
   const aboutView = document.getElementById('aboutView');
   const notesView = document.getElementById('notesView');
   const journalView = document.getElementById('journalView');
+  const journalArenaView = document.getElementById('journalArenaView');
   const journalEditor = document.getElementById('journalEditor');
   const todoView = document.getElementById('todoView');
   const widgetsView = document.getElementById('widgetsView');
@@ -310,12 +311,13 @@
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();
     if(name!=='notes')closeSecretNotes();
     trackRecentApp(name);
-    [galleryView, appStoreView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, appStoreView, aboutView, notesView, journalView, journalArenaView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'appstore') { appStoreView?.classList.remove('hidden'); renderStore(); }
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
     if (name === 'journal') { journalView?.classList.remove('hidden'); if(!journalLoaded)loadJournal(); else renderJournal(); }
+    if (name === 'journalArena') { journalArenaView?.classList.remove('hidden'); window.JournalArena?.open(); }
     if (name === 'widgets') { widgetsView?.classList.remove('hidden'); window.ShytphoneWidgets?.open(); }
     if (name === 'calculator') calculatorView?.classList.remove('hidden');
     if (name === 'clock') { clockView?.classList.remove('hidden'); try{startClockApp()}catch(_){} }
@@ -328,18 +330,20 @@
     try { tg?.BackButton?.show(); } catch (_) {}
   }
   function closeApp() {
+    window.JournalArena?.close?.();
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();
     closeSecretNotes();
     if (journalEditor && !journalEditor.classList.contains('hidden')) { try { saveJournalEntry(); } catch (_) {} }
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, appStoreView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, appStoreView, aboutView, notesView, journalView, journalArenaView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => openApp(btn.dataset.open)));
   document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', closeApp));
   document.getElementById('navHome')?.addEventListener('click', closeApp);
   function navigateBack() {
+    if (window.JournalArena?.isOpen?.() && window.JournalArena.back()) return;
     if (listSheet && !listSheet.classList.contains('hidden')) { listSheet.classList.add('hidden'); return; }
     if (shytLyfView && !shytLyfView.classList.contains('hidden') && document.querySelector('#lyfPanel [data-goal-cancel]')) { document.querySelector('#lyfPanel [data-goal-cancel]').click(); return; }
     if (shytLyfView && !shytLyfView.classList.contains('hidden') && lyfTab !== 'todo') { lyfTab='todo'; renderShytLyf(); return; }
