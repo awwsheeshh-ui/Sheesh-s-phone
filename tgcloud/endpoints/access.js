@@ -46,10 +46,10 @@ export default async function(input, ctx) {
       try {
         await api.sendMessage({
           chat_id: APP_OWNER_ID,
-          text: '❄️ Shytphone lock screen opened\\nTelegram ID: ' + userId +
-            (displayName ? '\\nName: ' + displayName : '') +
-            (username ? '\\nUsername: @' + username : '') +
-            '\\nAccess: ' + (member?.enabled ? 'Approved, not yet unlocked' : 'Not approved'),
+          text: '❄️ Shytphone lock screen opened\nTelegram ID: ' + userId +
+            (displayName ? '\nName: ' + displayName : '') +
+            (username ? '\nUsername: @' + username : '') +
+            '\nAccess: ' + (member?.enabled ? 'Approved, not yet unlocked' : 'Not approved'),
         });
         await db.insert(appAccessVisits).values({ userId, firstSeenAt: timestamp, lastSeenAt: timestamp, notifiedAt: timestamp }).run();
       } catch (error) {
@@ -65,10 +65,10 @@ export default async function(input, ctx) {
         try {
           await api.sendMessage({
             chat_id: APP_OWNER_ID,
-            text: '❄️ Shytphone lock screen opened\\nTelegram ID: ' + userId +
-              (displayName ? '\\nName: ' + displayName : '') +
-              (username ? '\\nUsername: @' + username : '') +
-              '\\nAccess: ' + (member?.enabled ? 'Approved, not yet unlocked' : 'Not approved'),
+            text: '❄️ Shytphone lock screen opened\nTelegram ID: ' + userId +
+              (displayName ? '\nName: ' + displayName : '') +
+              (username ? '\nUsername: @' + username : '') +
+              '\nAccess: ' + (member?.enabled ? 'Approved, not yet unlocked' : 'Not approved'),
           });
           await db.update(appAccessVisits).set({ notifiedAt: now() }).where(eq(appAccessVisits.userId, userId)).run();
         } catch (error) {
@@ -113,7 +113,13 @@ export default async function(input, ctx) {
   }
   if (action === 'members') {
     const rows = await db.select().from(appAccessMembers).all();
-    return { members: rows.map(row => ({ userId: row.userId, enabled: !!row.enabled, unlocked: !!row.unlocked, createdAt: row.createdAt, updatedAt: row.updatedAt })) };
+    const visits = await db.select().from(appAccessVisits).all();
+    const members = rows.map(row => ({ userId: row.userId, enabled: !!row.enabled, unlocked: !!row.unlocked, requested: false, createdAt: row.createdAt, updatedAt: row.updatedAt }));
+    const known = new Set(rows.map(row => Number(row.userId)));
+    for (const visit of visits) {
+      if (!known.has(Number(visit.userId))) members.push({ userId: visit.userId, enabled: false, unlocked: false, requested: true, createdAt: visit.firstSeenAt, updatedAt: visit.lastSeenAt });
+    }
+    return { members };
   }
   if (action === 'addMember') {
     if (!(await getSettings())) throw new EndpointError('Set the Omnitrix code before approving members.');
