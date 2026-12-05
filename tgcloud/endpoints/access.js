@@ -1,6 +1,6 @@
-import { db, EndpointError } from 'sdk';
+import { api, db, EndpointError } from 'sdk';
 import { eq } from 'sdk/db';
-import { appAccessMembers, appLockSettings } from '../schema.js';
+import { appAccessMembers, appLockSettings, appAccessVisits } from '../schema.js';
 import { APP_OWNER_ID } from '../lib/auth.js';
 
 const ITERATIONS = 160000;
@@ -37,6 +37,45 @@ export default async function(input, ctx) {
   if (action === 'status') {
     if (owner) return { allowed: true, unlocked: true, isOwner: true, configured: !!(await getSettings()) };
     const member = await db.select().from(appAccessMembers).where(eq(appAccessMembers.userId, userId)).get();
+    const visit = await db.select().from(appAccessVisits).where(eq(appAccessVisits.userId, userId)).get();
+    if (!visit) {
+      const timestamp = now();
+      const profile = ctx?.initData?.user || {};
+      const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(' ').slice(0, 80);
+      const username = String(profile.username || '').slice(0, 64);
+      try {
+        await api.sendMessage({
+          chat_id: APP_OWNER_ID,
+          text: '❄️ Shytphone lock screen opened\\nTelegram ID: ' + userId +
+            (displayName ? '\\nName: ' + displayName : '') +
+            (username ? '\\nUsername: @' + username : '') +
+            '\\nAccess: ' + (member?.enabled ? 'Approved, not yet unlocked' : 'Not approved'),
+        });
+        await db.insert(appAccessVisits).values({ userId, firstSeenAt: timestamp, lastSeenAt: timestamp, notifiedAt: timestamp }).run();
+      } catch (error) {
+        console.error('Owner lock-screen visit notification failed', { userId, message: String(error?.message || error) });
+        await db.insert(appAccessVisits).values({ userId, firstSeenAt: timestamp, lastSeenAt: timestamp, notifiedAt: 0 }).run();
+      }
+    } else {
+      await db.update(appAccessVisits).set({ lastSeenAt: now() }).where(eq(appAccessVisits.userId, userId)).run();
+      if (!Number(visit.notifiedAt || 0)) {
+        const profile = ctx?.initData?.user || {};
+        const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(' ').slice(0, 80);
+        const username = String(profile.username || '').slice(0, 64);
+        try {
+          await api.sendMessage({
+            chat_id: APP_OWNER_ID,
+            text: '❄️ Shytphone lock screen opened\\nTelegram ID: ' + userId +
+              (displayName ? '\\nName: ' + displayName : '') +
+              (username ? '\\nUsername: @' + username : '') +
+              '\\nAccess: ' + (member?.enabled ? 'Approved, not yet unlocked' : 'Not approved'),
+          });
+          await db.update(appAccessVisits).set({ notifiedAt: now() }).where(eq(appAccessVisits.userId, userId)).run();
+        } catch (error) {
+          console.error('Owner lock-screen visit notification failed', { userId, message: String(error?.message || error) });
+        }
+      }
+    }
     return { allowed: !!member?.enabled, unlocked: !!member?.enabled && !!member?.unlocked, isOwner: false, configured: !!(await getSettings()) };
   }
   if (action === 'verify') {
