@@ -329,6 +329,7 @@
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
+  window.ShytphoneOpenApp = openApp;
   function closeApp() {
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();
     closeSecretNotes();
@@ -596,6 +597,7 @@
     if (!currentNoteId || !notesLoaded) return;
     const n = notes.find(x => x.id === currentNoteId);
     if (!n) return;
+    const previousTitle=n.title||'',previousContent=n.content||'';
     n.title = (editorTitle?.innerText || '').trim();
     const savedContent = editorContent?.cloneNode(true);
     savedContent?.querySelectorAll('.note-img-wrap').forEach(wrap => { wrap.removeAttribute('data-bound'); wrap.classList.remove('selected'); });
@@ -604,6 +606,7 @@
     const plain = (editorContent?.innerText || '').trim();
     if (!n.title && !plain && !savedContent?.querySelector('img')) notes = notes.filter(x => x.id !== currentNoteId);
     saveNotes(); renderNotes();
+    if(n.title!==previousTitle||n.content!==previousContent)window.ShytphoneNotifications?.notify({app:'Notes',title:'Note saved',body:n.title||'Your note was saved.'});
   }
   document.getElementById('notesFab')?.addEventListener('click', () => openNoteEditor(null));
   const notesSearchBtn=document.getElementById('notesSearchBtn');
@@ -928,12 +931,17 @@
   function isUpcoming(d) { return d && d > todayStr(); }
   function createTask(partial = {}) {
     const t = { id: uid(), title: '', notes: '', completed: false, starred: false, priority: 'none', due: '', listId: 'personal', subtasks: [], created: Date.now(), updated: Date.now(), ...partial };
-    todos.unshift(t); saveTodos(); return t;
+    todos.unshift(t); saveTodos();
+    if(t.title)window.ShytphoneNotifications?.notify({app:'To-Do',title:'Task added',body:t.title});
+    return t;
   }
   function updateTask(id, changes) {
     const i = todos.findIndex(t => t.id === id);
     if (i === -1) return null;
-    todos[i] = { ...todos[i], ...changes, updated: Date.now() }; saveTodos(); return todos[i];
+    const wasCompleted=!!todos[i].completed;
+    todos[i] = { ...todos[i], ...changes, updated: Date.now() }; saveTodos();
+    if(!wasCompleted&&todos[i].completed)window.ShytphoneNotifications?.notify({app:'To-Do',title:'Task completed',body:todos[i].title||'You completed a task.'});
+    return todos[i];
   }
   function deleteTask(id) { todos = todos.filter(t => t.id !== id); saveTodos(); }
   function createNextRecurringTask(task){

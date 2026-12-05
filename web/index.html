@@ -400,6 +400,31 @@
     </div>
   </section>
 
+  <section class="sim-shade" id="simShade" aria-hidden="true" aria-label="Shytphone notification shade">
+    <button class="sim-shade-backdrop" id="simShadeBackdrop" type="button" aria-label="Close notification shade"></button>
+    <div class="sim-shade-panel" id="simShadePanel">
+      <div class="sim-shade-grabber"></div>
+      <header class="sim-shade-header"><div><div class="sim-shade-time" id="simShadeTime">12:00</div><div class="sim-shade-date" id="simShadeDate">Today</div></div><button type="button" id="simShadeSettings" aria-label="Open Shytphone settings">⚙</button></header>
+      <div class="sim-quick-grid" id="simQuickGrid">
+        <button type="button" class="sim-quick-tile active" data-quick="wifi"><span>⌁</span><b>Wi-Fi</b></button>
+        <button type="button" class="sim-quick-tile" data-quick="bluetooth"><span>ᛒ</span><b>Bluetooth</b></button>
+        <button type="button" class="sim-quick-tile" data-quick="focus"><span>◉</span><b>Focus</b></button>
+        <button type="button" class="sim-quick-tile" data-quick="battery"><span>ϟ</span><b>Battery saver</b></button>
+      </div>
+      <label class="sim-brightness"><span>☼</span><input id="simBrightness" type="range" min="35" max="100" value="85" aria-label="Simulated screen brightness"><span>☀</span></label>
+      <section class="sim-media-card hidden" id="simMediaCard" aria-label="Music playback controls">
+        <div class="sim-media-top"><span class="sim-media-app">♫ <b>Shytphone Music</b></span><span class="sim-media-playing" id="simMediaState">Ready</span></div>
+        <div class="sim-media-main"><div class="sim-media-art">♫</div><div class="sim-media-copy"><strong id="simMediaTitle">Nothing playing</strong><small id="simMediaArtist">Your music library</small></div></div>
+        <input class="sim-media-seek" id="simMediaSeek" type="range" min="0" max="1000" value="0" aria-label="Seek music">
+        <div class="sim-media-controls"><button type="button" id="simMediaPrevious" aria-label="Previous track">|◀</button><button type="button" id="simMediaPlay" class="sim-media-play" aria-label="Play">▶</button><button type="button" id="simMediaNext" aria-label="Next track">▶|</button><button type="button" id="simMediaOpen" aria-label="Open Music">↗</button></div>
+      </section>
+      <div class="sim-notifications-head"><div><h3>Notifications</h3><span id="simNotificationCount">No notifications</span></div><button type="button" id="simClearNotifications">Clear all</button></div>
+      <div class="sim-notification-list" id="simNotificationList"></div>
+      <div class="sim-notification-empty" id="simNotificationEmpty"><span>✦</span><strong>You're all caught up</strong><small>Notifications from Shytphone apps will appear here.</small></div>
+      <footer class="sim-shade-footer">Shytphone · Simulated notification shade</footer>
+    </div>
+  </section>
+
   <nav class="system-nav" id="systemNav" aria-label="Phone navigation">
     <button type="button" id="navRecent" aria-label="Recent apps" title="Recent apps">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="3" height="14" rx="1.2"/><rect x="10.5" y="5" width="3" height="14" rx="1.2"/><rect x="17" y="5" width="3" height="14" rx="1.2"/></svg>
@@ -437,5 +462,6 @@
 <script src="/js/goals.js"></script>
 <script src="/js/records.js"></script>
 <script src="/js/preferences.js"></script>
+<script src="/js/notification-shade.js"></script>
 </body>
 </html>

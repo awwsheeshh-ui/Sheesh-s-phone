@@ -1884,3 +1884,69 @@ body[data-theme="light"] #recordsView .rc-mark-history .rc-mark-row{border-color
 .music-playlist-detail-head>button:last-child{background:#ffffff10;color:#e8c1c1}
 #musicRepeat{width:34px;height:34px;border-radius:50%;background:#ffffff08;color:var(--muted);font-size:18px}
 #musicRepeat.active{background:#b99bf0;color:#211a30}
+
+
+/* Shytphone-only simulated notification shade */
+:root{--sim-screen-brightness:.85}
+.device>:not(#simShade){filter:brightness(var(--sim-screen-brightness))}
+.sim-shade{position:absolute;inset:0;z-index:110;visibility:hidden;pointer-events:none}
+.sim-shade.open{visibility:visible;pointer-events:auto}
+.sim-shade-backdrop{position:absolute;inset:0;width:100%;height:100%;background:#05060bd9;opacity:0;transition:opacity .24s ease}
+.sim-shade.open .sim-shade-backdrop{opacity:1}
+.sim-shade-panel{position:absolute;top:0;left:0;right:0;max-height:91%;min-height:64%;overflow-y:auto;overscroll-behavior:contain;padding:9px 16px calc(22px + env(safe-area-inset-bottom));border-radius:0 0 28px 28px;background:linear-gradient(155deg,#28243a 0%,#191b27 52%,#141720 100%);box-shadow:0 18px 50px #0009;transform:translateY(-105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);scrollbar-width:none}
+.sim-shade-panel::-webkit-scrollbar{display:none}
+.sim-shade.open .sim-shade-panel{transform:translateY(0)}
+.sim-shade-grabber{width:42px;height:4px;margin:0 auto 18px;border-radius:5px;background:#ffffff60}
+.sim-shade-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.sim-shade-time{font-size:42px;line-height:1.05;font-weight:650;letter-spacing:-1.8px}
+.sim-shade-date{margin-top:5px;color:#c4bfd2;font-size:13px}
+.sim-shade-header>button{width:42px;height:42px;border-radius:50%;background:#ffffff12;font-size:20px}
+.sim-quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.sim-quick-tile{min-height:62px;display:flex;align-items:center;gap:11px;padding:10px 13px;border:1px solid #ffffff12;border-radius:18px;background:#ffffff0c;color:#e8e5ef;text-align:left}
+.sim-quick-tile>span{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:#ffffff12;font-size:19px}
+.sim-quick-tile b{font-size:12px;font-weight:650}
+.sim-quick-tile.active{background:#b99bf0;color:#251c38;border-color:#c9b2ff}
+.sim-quick-tile.active>span{background:#ffffff4d}
+.sim-brightness{display:flex;align-items:center;gap:12px;margin:15px 0 17px;padding:12px 14px;border-radius:18px;background:#ffffff0d;color:#e5def3}
+.sim-brightness input{flex:1;min-width:0;accent-color:#c9b2ff}
+.sim-brightness span{font-size:18px}
+.sim-media-card{padding:13px 14px 12px;margin:0 0 18px;border:1px solid #c6b0f044;border-radius:20px;background:linear-gradient(135deg,#342b48,#211f30 70%);box-shadow:0 10px 24px #0003}
+.sim-media-card.hidden{display:none!important}
+.sim-media-top{display:flex;align-items:center;justify-content:space-between;color:#c9b7ed;font-size:10px}
+.sim-media-app{display:flex;align-items:center;gap:6px}.sim-media-app b{font-weight:700}
+.sim-media-playing{color:#b8b2c6}
+.sim-media-main{display:flex;align-items:center;gap:11px;margin:13px 0 8px}
+.sim-media-art{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#c9adf4,#7456a6);color:#2b2040;font-size:26px}
+.sim-media-copy{min-width:0;display:grid;gap:3px}.sim-media-copy strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sim-media-copy small{font-size:11px;color:#b8b1c8}
+.sim-media-seek{width:100%;height:4px;accent-color:#d3baff}
+.sim-media-controls{display:flex;align-items:center;justify-content:center;gap:23px;margin-top:7px}
+.sim-media-controls button{width:35px;height:35px;border-radius:50%;background:#ffffff10;color:#f0eafa;font-size:14px}
+.sim-media-controls .sim-media-play{width:42px;height:42px;background:#d2b8ff;color:#2b2040;font-weight:800}
+.sim-media-controls button:last-child{margin-left:auto}
+.sim-notifications-head{display:flex;align-items:center;justify-content:space-between;margin:7px 2px 10px}
+.sim-notifications-head h3{font-size:18px;letter-spacing:-.3px}
+.sim-notifications-head span{display:block;margin-top:3px;color:#aaa4b8;font-size:10px}
+.sim-notifications-head>button{padding:8px 10px;border-radius:10px;background:#ffffff10;color:#d4c4f2;font-size:10px}
+.sim-notification-list{display:grid;gap:8px}
+.sim-notification{display:grid;grid-template-columns:35px minmax(0,1fr) 26px;gap:10px;align-items:start;padding:12px;border:1px solid #ffffff10;border-radius:16px;background:#ffffff0d}
+.sim-notification-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:#b99bf026;color:#d5c3f5;font-size:17px;font-weight:750}
+.sim-notification-main{min-width:0;text-align:left}
+.sim-notification-meta{display:flex;align-items:center;gap:6px;margin-bottom:4px;color:#aaa4b8;font-size:9px}
+.sim-notification-main strong{display:block;font-size:12px;line-height:1.35}
+.sim-notification-main p{margin-top:3px;color:#c0bacb;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.sim-notification-dismiss{width:24px;height:24px;border-radius:8px;color:#aaa4b8;background:#ffffff09;font-size:16px}
+.sim-notification-empty{display:grid;justify-items:center;gap:5px;padding:30px 12px;text-align:center;color:#aaa4b8}
+.sim-notification-empty>span{font-size:27px;color:#c5aaf3}
+.sim-notification-empty strong{color:#eeeaf5;font-size:13px}
+.sim-notification-empty small{font-size:10px}
+.sim-notification-empty.hidden{display:none}
+.sim-shade-footer{padding:18px 0 3px;text-align:center;color:#8d879a;font-size:9px;letter-spacing:.06em}
+body[data-theme="light"] .sim-shade-panel{background:linear-gradient(155deg,#f5f0ff,#e8e8f2 60%,#e1e5ef);color:#282638}
+body[data-theme="light"] .sim-shade-date,body[data-theme="light"] .sim-media-copy small,body[data-theme="light"] .sim-notification-main p{color:#6f6a7e}
+body[data-theme="light"] .sim-quick-tile{color:#302b40;background:#ffffffa8;border-color:#24203a18}
+body[data-theme="light"] .sim-quick-tile.active{background:#a88be4;color:#fff}
+body[data-theme="light"] .sim-brightness,body[data-theme="light"] .sim-notification{background:#ffffffa8;color:#302b40;border-color:#24203a18}
+body[data-theme="light"] .sim-media-card{background:linear-gradient(135deg,#eee4ff,#ded6f0);border-color:#8e70c644}
+body[data-theme="light"] .sim-media-top,body[data-theme="light"] .sim-notification-meta,body[data-theme="light"] .sim-notifications-head span{color:#716985}
+body[data-theme="light"] .sim-notification-main strong,body[data-theme="light"] .sim-notification-empty strong{color:#282638}
+@media(max-height:650px){.sim-shade-panel{max-height:96%;padding-top:6px}.sim-shade-time{font-size:34px}.sim-shade-header{margin-bottom:12px}.sim-quick-tile{min-height:52px}.sim-brightness{margin:10px 0 12px}.sim-media-card{margin-bottom:12px}}
