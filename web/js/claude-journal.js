@@ -578,7 +578,7 @@ function homeWidget() {
     el = document.createElement('button'); el.type = 'button'; el.id = 'claudeJournalHomeWidget'; host.prepend(el);
     el.addEventListener('click', () => { const id = store.json('shytphone-claude-journal-widget-v1', {}).pageId; document.querySelector('[data-open="claudeJournal"]')?.click(); const p = J.entries.find(e => e.id === id); if (p) core.openEditor(bookOf(p), id); });
   }
-  el.className = 'jr-widget ' + (cfg.size === '4x2' ? 'wide' : '');
+  el.className = 'cjr-widget-slot ' + (cfg.size === '4x2' ? 'wide' : '');
   el.setAttribute('aria-label', 'Claude Journal widget');
   el.innerHTML = pageSVG(pageData(entry), entry);
 }

@@ -266,6 +266,12 @@ test('real DOM: Claude Journal opens, renders and syncs without erroring', () =>
 
   d.querySelector('[data-open="claudeJournal"]').click();
   assert.equal(d.getElementById('claudeJournalView').classList.contains('hidden'), false, 'the view opens');
+
+  // Regression: the markup used to ship an empty .jr-main that the script
+  // duplicated, so two flex:1 rows split the screen and left a blank slab.
+  const mains = d.querySelectorAll('#claudeJournalView .jr-main');
+  assert.equal(mains.length, 1, 'exactly one .jr-main may exist');
+  assert.ok(mains[0].children.length > 0, 'the single .jr-main is the rendered one');
   assert.equal(d.getElementById('journalView').classList.contains('hidden'), true, 'Journal stays closed');
   assert.match(d.getElementById('claudeJournalView').textContent, /My Journal/, 'the home screen renders');
 
@@ -274,4 +280,16 @@ test('real DOM: Claude Journal opens, renders and syncs without erroring', () =>
   assert.equal(calls.some(c => c.name === 'journal'), false, 'never calls the Journal endpoint');
   assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
   dom.window.close();
+});
+
+test('the home-screen widget is sized by the stylesheet, not left full-bleed', () => {
+  // The widget sets its class in JS and is sized in CSS. If the two names
+  // drift apart the widget renders unstyled: a full-width page slab.
+  const js = read('web/js/claude-journal.js');
+  const css = read('web/css/journal.css');
+  const m = js.match(/el\.className = '([a-z-]+) '/);
+  assert.ok(m, 'the widget still assigns a class');
+  const cls = m[1];
+  assert.match(css, new RegExp(`#journalHomeWidget\\.${cls}\\{`), `CSS must size #journalHomeWidget.${cls}`);
+  assert.ok(css.includes(`.${cls} .jr-page-svg`), 'the page inside the widget is bounded');
 });
