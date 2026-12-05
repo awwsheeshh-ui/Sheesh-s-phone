@@ -5,17 +5,14 @@ import { saveLegacy } from '../lib/legacy-sync.js';
 import { tryProjectSnapshot } from '../lib/projections.js';
 
 export default async function (input, ctx) {
-  const user = ctx?.initData?.user;
-  if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) {
-    throw new EndpointError('Open Shytphone from Telegram to sync your private Journal.');
-  }
+  const userId = await requireUser(ctx);
 
   const action = input?.action || 'load';
   if (action === 'load') {
     const row = await db.select().from(userJournal)
-      .where(eq(userJournal.userId, user.id)).get();
+      .where(eq(userJournal.userId, userId)).get();
     const entries = Array.isArray(row?.entries) ? row.entries : [];
-    if (row) await tryProjectSnapshot('journal', user.id, row.updatedAt, entries);
+    if (row) await tryProjectSnapshot('journal', userId, row.updatedAt, entries);
     return { entries, updatedAt: row?.updatedAt || 0 };
   }
 
@@ -38,8 +35,8 @@ export default async function (input, ctx) {
       }
     }
     if (input.expectedUpdatedAt !== undefined && (!Number.isSafeInteger(input.expectedUpdatedAt) || input.expectedUpdatedAt < 0)) throw new EndpointError('Invalid sync version.');
-    const result = await saveLegacy(userJournal, 'entries', user.id, entries, input.expectedUpdatedAt);
-    if (result.ok) await tryProjectSnapshot('journal', user.id, result.updatedAt, entries);
+    const result = await saveLegacy(userJournal, 'entries', userId, entries, input.expectedUpdatedAt);
+    if (result.ok) await tryProjectSnapshot('journal', userId, result.updatedAt, entries);
     return { ...result, count: entries.length };
   }
 
