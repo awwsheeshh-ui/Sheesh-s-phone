@@ -125,9 +125,18 @@
         const details = document.createElement('small');
         details.textContent = [String(member.userId), username && fullName ? username : ''].filter(Boolean).join(' · ');
 
-        state.textContent = member.enabled ? (member.unlocked ? 'Unlocked' : 'Approved · awaiting first unlock') : (member.requested ? 'Pending · opened the lock screen' : 'Access revoked');
-        info.append(id,details,state); revoke.className = member.enabled ? 'am-danger' : 'am-primary'; revoke.textContent = member.enabled ? 'Revoke' : (member.requested ? 'Approve' : 'Re-approve');
-        revoke.addEventListener('click', () => member.enabled ? revokeMember(member.userId) : approveMember(member.userId));
+        // Two independent facts: has this account dialed in (unlocked), and has
+        // the owner approved it (enabled). Unlocked accounts are let in already,
+        // so only an account with neither is a pending request.
+        const unlocked = !!member.unlocked, approved = !!member.enabled;
+        state.textContent = unlocked
+          ? (approved ? 'Unlocked · approved' : 'Unlocked · not approved')
+          : (approved ? 'Approved · awaiting first unlock' : (member.requested ? 'Pending · opened the lock screen' : 'Access revoked'));
+        info.append(id,details,state);
+        const admitted = unlocked || approved;
+        revoke.className = admitted ? 'am-danger' : 'am-primary';
+        revoke.textContent = admitted ? 'Revoke' : (member.requested ? 'Approve' : 'Re-approve');
+        revoke.addEventListener('click', () => admitted ? revokeMember(member.userId) : approveMember(member.userId));
         row.append(info,revoke); host.appendChild(row);
       }
     } catch (error) { $('amMembers').textContent = error.message || 'Could not load members.'; }

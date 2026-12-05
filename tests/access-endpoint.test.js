@@ -149,11 +149,12 @@ test('the shared code alone opens the lock for an account nobody approved', asyn
   assert.equal(opened.ok, true, 'the correct code opens the lock without approval');
   assert.equal(opened.unlocked, true);
 
-  // Dialing in must not silently mark the account as owner-approved.
+  // Dialing in must not silently mark the account as owner-approved, but the
+  // unlock itself is remembered so the account is never asked again.
   const row = store.members.get(MEMBER);
   assert.ok(row, 'a row is kept so lockouts can be tracked');
-  assert.equal(row.enabled, false, 'access is not granted by dialing in');
-  assert.equal(row.unlocked, false, 'unapproved accounts are not shown as unlocked');
+  assert.equal(row.enabled, false, 'approval is still the owner\'s separate grant');
+  assert.equal(row.unlocked, true, 'the successful dial-in is remembered');
   assert.equal(row.failedAttempts, 0);
 });
 
@@ -270,4 +271,77 @@ test('status for a first-time visitor notifies the owner exactly once', async ()
   assert.equal(store.api.sent.length, 1);
   assert.ok(store.api.sent[0].text.includes(String(MEMBER)));
   assert.equal(store.visits.get(MEMBER).notifiedAt > 0, true);
+});
+
+// --- the reported bug: access must not revoke itself ------------------------
+
+test('dialing in once is enough: re-opening never asks again', async () => {
+  // Reported: "access is auto revoking — one time only, no lock screen again
+  // unless the owner revokes". Dialing used to open the gate but store nothing
+  // for an unapproved account, so the next launch locked again.
+  const { endpoint, store } = loadEndpoint();
+  await endpoint({ action: 'setPin', pin: '2468' }, ownerCtx);
+
+  const first = await endpoint({ action: 'status' }, memberCtx);
+  assert.equal(first.unlocked, false, 'a stranger starts locked');
+
+  assert.equal((await endpoint({ action: 'verify', pin: '2468' }, memberCtx)).ok, true);
+
+  // Every later launch reads status; it must stay open with no code.
+  for (let visit = 0; visit < 3; visit++) {
+    const status = await endpoint({ action: 'status' }, memberCtx);
+    assert.equal(status.unlocked, true, `launch ${visit + 1} stays unlocked`);
+    assert.equal(status.allowed, false, 'still not owner-approved; that is optional');
+  }
+  assert.equal(store.members.get(MEMBER).enabled, false);
+});
+
+test('re-entering the code is a no-op once unlocked, and a wrong code cannot re-lock', async () => {
+  const { endpoint, store } = loadEndpoint();
+  await endpoint({ action: 'setPin', pin: '2468' }, ownerCtx);
+  await endpoint({ action: 'verify', pin: '2468' }, memberCtx);
+  // After the code changes, the already-unlocked account is untouched.
+  await endpoint({ action: 'setPin', pin: '1379' }, ownerCtx);
+  assert.equal((await endpoint({ action: 'status' }, memberCtx)).unlocked, true, 'stays unlocked after a code change');
+  assert.equal((await endpoint({ action: 'verify', pin: '0000' }, memberCtx)).ok, true, 'not re-locked by a wrong code');
+  assert.equal(store.members.get(MEMBER).unlocked, true);
+});
+
+test('only the owner revoking sends an account back to the lock screen', async () => {
+  const { endpoint } = loadEndpoint();
+  await endpoint({ action: 'setPin', pin: '2468' }, ownerCtx);
+  await endpoint({ action: 'verify', pin: '2468' }, memberCtx);
+  assert.equal((await endpoint({ action: 'status' }, memberCtx)).unlocked, true);
+
+  await endpoint({ action: 'revokeMember', userId: MEMBER }, ownerCtx);
+  const after = await endpoint({ action: 'status' }, memberCtx);
+  assert.equal(after.unlocked, false, 'revoked accounts are locked out');
+  assert.equal(after.allowed, false);
+
+  // The door still works: dialing again re-opens it.
+  assert.equal((await endpoint({ action: 'verify', pin: '2468' }, memberCtx)).ok, true);
+  assert.equal((await endpoint({ action: 'status' }, memberCtx)).unlocked, true, 'revoke is not permanent');
+});
+
+test('approving an unlocked member does not throw them back to the lock screen', async () => {
+  const { endpoint, store } = loadEndpoint();
+  await endpoint({ action: 'setPin', pin: '2468' }, ownerCtx);
+  await endpoint({ action: 'verify', pin: '2468' }, memberCtx);
+  assert.equal(store.members.get(MEMBER).unlocked, true);
+
+  await endpoint({ action: 'addMember', userId: MEMBER }, ownerCtx);
+  const row = store.members.get(MEMBER);
+  assert.equal(row.enabled, true, 'approval applied');
+  assert.equal(row.unlocked, true, 'approval must not clear the remembered unlock');
+  assert.equal((await endpoint({ action: 'status' }, memberCtx)).unlocked, true);
+});
+
+test('the members list tells approval and unlock apart', async () => {
+  const { endpoint } = loadEndpoint();
+  await endpoint({ action: 'setPin', pin: '2468' }, ownerCtx);
+  await endpoint({ action: 'verify', pin: '2468' }, memberCtx);
+  const { members } = await endpoint({ action: 'members' }, ownerCtx);
+  const row = members.find(m => m.userId === MEMBER);
+  assert.equal(row.unlocked, true, 'dialed in');
+  assert.equal(row.enabled, false, 'not approved');
 });

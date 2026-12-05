@@ -68,7 +68,10 @@ export default async function(input, ctx) {
         }
       }
     }
-    return { allowed: !!member?.enabled, unlocked: !!member?.enabled && !!member?.unlocked, isOwner: false, configured: !!(await getSettings()) };
+    // `unlocked` is the account's own remembered unlock, not an owner grant:
+    // once a code has opened this account it stays open until the owner
+    // revokes it. `allowed` is the owner's approval, which is optional.
+    return { allowed: !!member?.enabled, unlocked: !!member?.unlocked, isOwner: false, configured: !!(await getSettings()) };
   }
   if (action === 'verify') {
     if (owner) return { ok: true, unlocked: true };
@@ -77,7 +80,9 @@ export default async function(input, ctx) {
     // account, even one the owner has not approved yet; approval is only an
     // extra grant that survives code changes and revocations, so it must not
     // be a prerequisite for dialing in.
-    if (member?.enabled && member.unlocked) return { ok: true, unlocked: true };
+    // Already unlocked is already open: approval is irrelevant here, and a
+    // wrong code must never count against an account the owner let through.
+    if (member?.unlocked) return { ok: true, unlocked: true };
     if (Number(member?.lockedUntil || 0) > now()) return { ok: false, retryAfter: Number(member?.lockedUntil) - now() };
     const pin = String(input?.pin ?? '');
     if (!isValidPin(pin)) throw new EndpointError('Enter the four-digit Omnitrix code.');
@@ -106,10 +111,10 @@ export default async function(input, ctx) {
       }
       return { ok: false, retryAfter: lockedUntil > now() ? 60 : 0 };
     }
-    // A correct code opens the lock regardless of approval. Only an approved
-    // account also gets `unlocked` stored, so the Access Manager list keeps
-    // showing approved members as unlocked on their next visit.
-    const successValues = { failedAttempts: 0, lockedUntil: 0, updatedAt: now(), ...(member?.enabled ? { unlocked: true } : {}) };
+    // A correct code opens the lock regardless of approval, and the unlock is
+    // remembered for this account so it is not asked again. Approval stays the
+    // owner's separate, optional grant (`enabled`); revocation clears both.
+    const successValues = { failedAttempts: 0, lockedUntil: 0, updatedAt: now(), unlocked: true };
     if (member) {
       await db.update(appAccessMembers).set(successValues).where(eq(appAccessMembers.userId, userId)).run();
     } else {
@@ -143,6 +148,9 @@ export default async function(input, ctx) {
       username: String(visit?.username || ''),
     });
     const members = rows.map(row => ({ userId: row.userId, ...profileFields(visitById.get(Number(row.userId))), enabled: !!row.enabled, unlocked: !!row.unlocked, requested: false, createdAt: row.createdAt, updatedAt: row.updatedAt }));
+    // `unlocked` here is literally "this account has dialed in successfully".
+    // Approving must not clear it, or an approved member is sent back to the
+    // lock screen on their next visit.
     const known = new Set(rows.map(row => Number(row.userId)));
     for (const visit of visits) {
       if (!known.has(Number(visit.userId))) members.push({ userId: visit.userId, ...profileFields(visit), enabled: false, unlocked: false, requested: true, createdAt: visit.firstSeenAt, updatedAt: visit.lastSeenAt });
@@ -156,7 +164,7 @@ export default async function(input, ctx) {
     const existing = await db.select().from(appAccessMembers).where(eq(appAccessMembers.userId, targetId)).get();
     if (existing?.enabled) return { ok: true, alreadyAllowed: true };
     if (existing) {
-      await db.update(appAccessMembers).set({ enabled: true, unlocked: false, failedAttempts: 0, lockedUntil: 0, updatedAt: now() }).where(eq(appAccessMembers.userId, targetId)).run();
+      await db.update(appAccessMembers).set({ enabled: true, failedAttempts: 0, lockedUntil: 0, updatedAt: now() }).where(eq(appAccessMembers.userId, targetId)).run();
     } else {
       await db.insert(appAccessMembers).values({ userId: targetId, enabled: true, unlocked: false, failedAttempts: 0, lockedUntil: 0, createdAt: now(), updatedAt: now() }).run();
     }

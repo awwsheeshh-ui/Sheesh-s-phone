@@ -12,7 +12,9 @@ export default async function (message) {
   const userId = Number(message?.from?.id);
   const chatId = Number(message?.chat?.id);
   if (!userId || !chatId || message?.chat?.type !== 'private') return;
-  if (!(await isAppUserAllowedAndUnlocked(userId))) return;
+  // The owner is never gated here; without this the owner's own DM commands
+  // (such as /setcode) were silently dropped.
+  if (userId !== APP_OWNER_ID && !(await isAppUserAllowedAndUnlocked(userId))) return;
 
   const text = String(message.text || '').trim();
 
