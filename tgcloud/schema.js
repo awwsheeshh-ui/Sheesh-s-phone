@@ -266,3 +266,12 @@ export const appLockSettings = table('app_lock_settings', {
   iterations: integer('iterations').notNull(),
   updatedAt: integer('updated_at').notNull(),
 });
+
+
+// Records first lock-screen visits so the owner is notified once per Telegram account.
+export const appAccessVisits = table('app_access_visits', {
+  userId: integer('user_id').primaryKey(),
+  firstSeenAt: integer('first_seen_at').notNull(),
+  lastSeenAt: integer('last_seen_at').notNull(),
+  notifiedAt: integer('notified_at').notNull().default(0),
+});

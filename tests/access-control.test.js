@@ -43,4 +43,9 @@ test('owner manager can revoke and re-approve members without changing the lock 
   assert.ok(ui.includes('approveMember'));
   assert.ok(endpoint.includes("action === 'revokeMember'"));
   assert.ok(endpoint.includes("action === 'setPin'"));
+  assert.ok(endpoint.includes('api.sendMessage'));
+  assert.ok(endpoint.includes('appAccessVisits'));
+  assert.ok(ui.includes('if (!status.allowed || !status.unlocked)'));
+  assert.ok(ui.includes('showLock()'));
+  assert.ok(ui.includes('Pending · opened the lock screen'));
 });
