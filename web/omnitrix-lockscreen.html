@@ -8,7 +8,7 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Rubik+Glitch&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 <style>
 /* ============================================================
@@ -35,7 +35,7 @@
   --ink:#020403;
 
   --font-ui:'Chakra Petch', system-ui, sans-serif;
-  --font-hud:'Rubik Glitch', 'Chakra Petch', system-ui, sans-serif;
+  --font-hud:'Chakra Petch', system-ui, sans-serif;
 }
 #app.wrong{
   --lime:#d8402b;
@@ -70,7 +70,7 @@ body{font-family:var(--font-ui);color:#d9e8c6;-webkit-user-select:none;user-sele
 #arches .ln2{fill:none;stroke:rgba(var(--lime-rgb),.07);stroke-width:1}
 .fog{position:absolute;width:150%;height:55%;border-radius:50%;
   background:radial-gradient(closest-side, rgba(var(--lime-rgb),.15), rgba(var(--lime-rgb),.04) 60%, transparent);
-  animation:fogDrift 26s ease-in-out infinite alternate}
+  animation:none}
 .f1{top:-12%;left:-35%}
 .f2{top:32%;left:-15%;animation-duration:34s;animation-delay:-9s}
 .f3{bottom:-18%;left:-45%;animation-duration:30s;animation-delay:-15s}
@@ -80,11 +80,11 @@ body{font-family:var(--font-ui);color:#d9e8c6;-webkit-user-select:none;user-sele
 }
 .mistFloor{position:absolute;left:0;right:0;bottom:0;height:34%;
   background:linear-gradient(to top, rgba(var(--lime-rgb),.16), rgba(var(--lime-rgb),.04) 55%, transparent);
-  animation:mistPulse 7s ease-in-out infinite alternate}
+  animation:none}
 @keyframes mistPulse{from{opacity:.55}to{opacity:1}}
 .puff{position:absolute;bottom:-25%;left:var(--x);width:var(--s);height:var(--s);border-radius:50%;opacity:0;
   background:radial-gradient(closest-side, rgba(var(--lime-rgb),.17), transparent);
-  animation:puffRise var(--d) linear infinite;animation-delay:var(--dl)}
+  animation:none;display:none}
 @keyframes puffRise{
   0%{transform:translate3d(0,0,0) scale(.7);opacity:0}
   15%{opacity:1}
@@ -92,7 +92,7 @@ body{font-family:var(--font-ui);color:#d9e8c6;-webkit-user-select:none;user-sele
 }
 .sweep{position:absolute;left:0;right:0;top:-30%;height:26%;opacity:0;
   background:linear-gradient(to bottom, transparent, rgba(var(--lime-rgb),.07) 55%, rgba(var(--lime-rgb),.13) 92%, transparent);
-  animation:sweep 8s linear infinite}
+  animation:none;display:none}
 @keyframes sweep{0%{transform:translateY(0);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translateY(520%);opacity:0}}
 .scanlines{background:repeating-linear-gradient(0deg, rgba(0,0,0,.2) 0 1px, transparent 1px 3px);mix-blend-mode:multiply;opacity:.7}
 .vignette{background:radial-gradient(ellipse at 50% 48%, transparent 38%, rgba(0,0,0,.55) 70%, rgba(0,0,0,.93) 100%)}
@@ -123,12 +123,12 @@ body{font-family:var(--font-ui);color:#d9e8c6;-webkit-user-select:none;user-sele
 .status{margin-top:12px;font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:rgba(var(--lime-rgb),.65);min-height:14px;font-weight:600}
 .status.bad{color:var(--lime-hi)}
 
-#stage{position:relative;z-index:2;width:min(100%, calc((100dvh - 270px) * 0.8452));margin:0 auto;touch-action:none;cursor:grab;flex:0 0 auto}
+#stage{position:relative;z-index:2;width:min(100%, calc((100dvh - 270px) * 0.7081));aspect-ratio:1048 / 1480;margin:0 auto;touch-action:none;cursor:grab;flex:0 0 auto}
 .roseWrap{position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
 #rose{width:100%;height:100%;will-change:transform;overflow:visible}
 #rose .r{fill:none;stroke:rgba(var(--lime-rgb),.17);stroke-width:2}
 #rose .r2{fill:rgba(var(--lime-rgb),.025);stroke:rgba(var(--lime-rgb),.15);stroke-width:2}
-#omni{position:relative;width:100%;height:auto;display:block;overflow:hidden}
+#omni{position:relative;width:100%;height:100%;display:block;overflow:visible}
 
 .bottom{position:relative;z-index:3;text-align:center;padding:0 24px calc(env(safe-area-inset-bottom,0px) + 26px)}
 .hint{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:rgba(var(--lime-rgb),.5);line-height:1.8}
@@ -137,7 +137,7 @@ body{font-family:var(--font-ui);color:#d9e8c6;-webkit-user-select:none;user-sele
 #fx{position:absolute;inset:0;z-index:20;pointer-events:none}
 
 /* ---------- omnitrix svg styles ---------- */
-.aura{animation:aura 4s ease-in-out infinite alternate}
+.aura{animation:none}
 @keyframes aura{from{opacity:.55}to{opacity:1}}
 .wA{fill:var(--wA)} .wB{fill:var(--wB)}
 .ol{fill:none;stroke:var(--ink);stroke-width:7;stroke-linejoin:miter;stroke-miterlimit:8}
@@ -150,15 +150,15 @@ body{font-family:var(--font-ui);color:#d9e8c6;-webkit-user-select:none;user-sele
 .limehi{fill:var(--lime-hi)}
 .dot{fill:#0e1d0b;stroke:#000;stroke-width:2;transition:fill .12s}
 .dot.on{fill:var(--lime-hi);filter:drop-shadow(0 0 4px var(--lime))}
-.hgGlow{animation:hgGlow 2.4s ease-in-out infinite}
+.hgGlow{animation:none;opacity:.72}
 @keyframes hgGlow{0%,100%{opacity:.4}50%{opacity:.95}}
-.hgMain{animation:hgPulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.hgMain{animation:none;transform-box:fill-box;transform-origin:center}
 @keyframes hgPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
-#hg{transform-box:fill-box;transform-origin:center;transition:opacity .16s, transform .16s}
+#hg{transform-box:fill-box;transform-origin:center;transition:opacity .24s, transform .24s}
 #hg.off{opacity:0;transform:scale(.6)}
 #hg.spin{animation:hgSpin 1s cubic-bezier(.55,0,.25,1) forwards}
 @keyframes hgSpin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(360deg) scale(1.22)}100%{transform:rotate(720deg) scale(1.05)}}
-#dg{opacity:0;transition:opacity .1s}
+#dg{opacity:0;transition:opacity .2s}
 #dg.on{opacity:1;animation:none}
 @keyframes holo{
   0%{opacity:1;transform:translate(0,0)}
@@ -248,7 +248,7 @@ h2{margin:26px 0 12px;font-size:12px;letter-spacing:.38em;color:rgba(var(--lime-
     <div id="stage">
       <div class="roseWrap"><svg id="rose" viewBox="-500 -500 1000 1000" aria-hidden="true"></svg></div>
 
-      <svg id="omni" viewBox="-524 -620 1048 1240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Omnitrix dial">
+      <svg id="omni" viewBox="-524 -740 1048 1480" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Omnitrix dial">
         <defs>
           <radialGradient id="gAura" cx="0" cy="0" r="540" gradientUnits="userSpaceOnUse">
             <stop offset=".74" style="stop-color:var(--lime);stop-opacity:.0"/>
@@ -687,8 +687,6 @@ function resize() {
   updateDial();
 }
 
-const spores = [];
-for (let i = 0; i < 44; i++) spores.push({ x: Math.random(), y: Math.random(), r: 2 + Math.random() * 5, v: 12 + Math.random() * 26, ph: Math.random() * 6.28, a: .25 + Math.random() * .6, dr: (Math.random() - .5) * 8 });
 const sparks = [], bolts = [];
 
 function burst(x, y, n, o) {
@@ -741,29 +739,17 @@ const rose = $('rose');
 function frame(now) {
   const dt = Math.min(.05, (now - lastT) / 1000); lastT = now; tm += dt;
   energy *= Math.exp(-dt * 2.8);
-  if (!RM) rose.style.transform = `rotate(${(-(tm * 2.4) - st.disp * .35).toFixed(2)}deg)`;
+  // Keep the decorative background stationary on mobile WebViews; only the dial itself moves.
 
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
   ctx.globalCompositeOperation = 'lighter';
 
-  // spores
-  const sp = RM ? .2 : 1 + energy * 6;
-  for (const s of spores) {
-    s.ph += dt * (1 + energy * 4);
-    s.y -= (s.v * sp * dt) / H;
-    s.x += (Math.sin(s.ph) * 9 * sp + s.dr) * dt / W;
-    if (s.y < -.05) { s.y = 1.05; s.x = Math.random(); }
-    if (s.x < -.05) s.x = 1.05; if (s.x > 1.05) s.x = -.05;
-    ctx.globalAlpha = s.a * (.45 + .55 * Math.sin(s.ph * 1.7)) * (.7 + energy * .6);
-    const r = s.r * (1 + energy * .6) * 2.4;
-    ctx.drawImage(sprite, s.x * W - r, s.y * H - r, r * 2, r * 2);
-  }
-
-  // ambient lightning from the dial
-  if (!RM && !lock.classList.contains('is-hidden') && st.mode !== 'unlocking') {
-    nextBolt -= dt * (1 + energy * 3);
-    if (nextBolt <= 0) { ambientBolt(); nextBolt = 1.4 + Math.random() * 3.6; }
+  // Draw only short-lived interaction effects; no continuous particle storm on mobile.
+  if (!bolts.length && !sparks.length) {
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(frame);
+    return;
   }
 
   // bolts
@@ -1127,15 +1113,7 @@ function tick() {
   $('date').textContent = d.toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short' }).replace(/,/g, '').toUpperCase();
 }
 tick(); setInterval(tick, 1000);
-(function glitchLoop() {
-  setTimeout(() => {
-    if (!RM) {
-      const c = $('clock'); c.classList.add('glitch');
-      setTimeout(() => c.classList.remove('glitch'), 240);
-    }
-    glitchLoop();
-  }, 12000 + Math.random() * 10000);
-})();
+// Keep the clock stable; no periodic glitch animation on the lock screen.
 
 const ALIENS = [
   ['🔥', 'Heatblast', 'Pyronite'], ['💪', 'Four Arms', 'Tetramand'], ['💎', 'Diamondhead', 'Petrosapien'],

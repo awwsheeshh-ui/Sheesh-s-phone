@@ -55,6 +55,15 @@ test('owner manager can revoke and re-approve members without changing the lock 
   assert.ok(ui.includes('Pending · opened the lock screen'));
 });
 
+test('Omnitrix mobile lock keeps the dial fully visible and avoids continuous glitch effects', () => {
+  const html = read('web/omnitrix-lockscreen.html');
+  assert.ok(html.includes('viewBox="-524 -740 1048 1480"'), 'SVG viewBox includes the full strap');
+  assert.ok(html.includes('aspect-ratio:1048 / 1480'), 'stage matches the complete SVG aspect ratio');
+  assert.ok(html.includes('if (!bolts.length && !sparks.length)'), 'idle canvas skips particle rendering');
+  assert.ok(html.includes("--font-hud:'Chakra Petch'"), 'digit font is stable and non-glitch');
+  assert.ok(!html.includes('family=Rubik+Glitch'), 'glitch font is not loaded');
+});
+
 test('Omnitrix inline JavaScript parses before runtime', () => {
   const html = read('web/omnitrix-lockscreen.html');
   const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
