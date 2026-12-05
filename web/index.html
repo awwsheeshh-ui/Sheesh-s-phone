@@ -24,6 +24,9 @@
           <button class="app-icon" data-open="music">
             <span class="app-art music-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 34V10l20-4v24"/><path d="M19 16 39 12"/><ellipse cx="12" cy="35" rx="7" ry="5" fill="#ffffff22"/><ellipse cx="32" cy="31" rx="7" ry="5" fill="#ffffff22"/></svg></span><b>Music</b>
           </button>
+          <button class="app-icon" data-open="video">
+            <span class="app-art video-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="38" height="28" rx="6" fill="#ffffff18"/><path d="m20 17 12 7-12 7z" fill="#ffffffbb" stroke="none"/></svg></span><b>Video</b>
+          </button>
           <button class="app-icon" data-open="journal"><span class="app-art journal-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7h23l6 6v28H10z"/><path d="M33 7v7h6M16 21h17M16 27h17M16 33h11"/></svg></span><b>Journal</b></button>
           <button class="app-icon" data-open="notes">
             <span class="app-art notes-art">
@@ -139,6 +142,18 @@
     <div class="music-library-head"><div><h3>All songs</h3><span id="musicCount">0 tracks</span></div><button type="button" id="musicMore" class="hidden">Load more</button></div>
     <div class="music-track-list" id="musicTracks"></div>
     <div class="music-empty hidden" id="musicEmpty"><div class="music-empty-art">♫</div><strong>Your library is waiting</strong><p>Open your Shytphone bot in Telegram, send <b>/music</b>, then send audio tracks or music files. Send <b>/done</b> when finished, then sync here.</p></div>
+  </section>
+  <section class="app-view hidden" id="videoView" aria-label="Video library">
+    <header class="video-header"><button class="back-btn" data-close aria-label="Back">←</button><div><p class="eyebrow">YOUR STORAGE</p><h2>Video</h2></div><button type="button" id="videoSync" class="gallery-sync" aria-label="Sync videos"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></header>
+    <div class="video-status" id="videoStatus" role="status" aria-live="polite">Your private video library</div>
+    <div class="video-library-head"><div><h3>All videos</h3><span id="videoCount">0 videos</span></div><button type="button" id="videoMore" class="hidden">Load more</button></div>
+    <div class="video-grid" id="videoGrid"></div>
+    <div class="video-empty" id="videoEmpty"><div class="video-empty-art">▶</div><strong>Your video library is waiting</strong><p>Videos will appear here after the streaming storage is connected. The player is designed to stream supported files progressively without downloading the whole video first.</p></div>
+    <section class="video-player hidden" id="videoPlayer" aria-label="Video player">
+      <header class="video-player-head"><button type="button" id="videoPlayerBack" aria-label="Back to library">←</button><div><strong id="videoPlayerTitle">Now playing</strong><small id="videoPlayerMeta"></small></div><button type="button" id="videoPlayerClose" aria-label="Close player">×</button></header>
+      <div class="video-stage"><video id="videoElement" controls playsinline preload="metadata"></video><div class="video-player-error hidden" id="videoPlayerError"></div></div>
+      <div class="video-player-foot"><span>Original file · No app-side download</span><span id="videoPlayerQuality">Source quality</span></div>
+    </section>
   </section>
   <section class="app-view hidden" id="galleryView"><div class="gallery-header"><button class="back-btn" data-close>←</button><div class="gallery-title"><p class="eyebrow">YOUR STORAGE</p><h2>Gallery</h2></div><button class="gallery-sync" id="gallerySync" aria-label="Sync gallery"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></div><div class="gallery-status" id="galleryStatus">Your private Gallery · DM the bot /gallery to add photos</div><div class="gallery-selection-bar hidden" id="gallerySelectionBar"><span id="gallerySelectionCount">0 selected</span><button type="button" id="gallerySelectionCancel">Cancel</button><button type="button" id="gallerySelectionDelete">Delete</button></div><div class="gallery-grid" id="galleryGrid"></div><button type="button" class="hidden" id="galleryMore">Load more</button><div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Open your Shytphone bot chat, send <b>/gallery</b>, then send photos or image files. Send <b>/done</b> when finished, then sync here.</p></div><div class="gallery-viewer hidden" id="galleryViewer"><button id="galleryViewerClose" aria-label="Close">×</button><img id="galleryViewerImage" alt="Gallery image"><p id="galleryViewerCaption"></p></div></section>
   <section class="app-view hidden" id="settingsView">
@@ -458,6 +473,7 @@
 <script src="/js/launcher.js"></script>
 <script src="/js/app.js"></script>
 <script src="/js/music.js"></script>
+<script src="/js/video.js"></script>
 <script src="/js/journal-studio.js"></script>
 <script src="/js/goals.js"></script>
 <script src="/js/records.js"></script>
