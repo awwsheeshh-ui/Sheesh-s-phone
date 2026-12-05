@@ -1772,3 +1772,34 @@ body[data-theme="light"] #recordsView .rc-mark-history .rc-mark-row{border-color
 .music-empty strong{display:block;color:var(--text);font-size:16px;margin-bottom:7px}
 .music-empty p{font-size:12px;line-height:1.6}
 .music-empty b{color:#d6c7fa}
+
+
+/* Shyt Lyf: keep embedded screens comfortably inset; only habit artwork bleeds edge-to-edge. */
+#shytLyfView .goals-top{display:none!important}
+#shytLyfView .lyf-plan-editor-page{margin:12px 14px 24px!important;padding:18px 16px 22px!important;border:1px solid #ffffff16!important;border-radius:20px!important;background:#191923!important;box-sizing:border-box}
+#shytLyfView .lyf-plan-editor-head{gap:10px;margin-bottom:18px}
+#shytLyfView .lyf-plan-editor-head h2{font-size:25px;line-height:1.15}
+#shytLyfView .lyf-plan-form{gap:12px}
+#shytLyfView .lyf-plan-form>label,#shytLyfView .lyf-plan-form-row>label{font-size:12px;gap:6px}
+#shytLyfView .lyf-plan-form input,#shytLyfView .lyf-plan-form select,#shytLyfView .lyf-plan-form textarea{min-height:42px;padding:9px 11px;font-size:13px;border-radius:11px}
+#shytLyfView .lyf-plan-form textarea{min-height:76px}
+#shytLyfView .lyf-plan-form-row{gap:8px}
+#shytLyfView .lyf-plan-form-actions button{min-height:42px}
+#shytLyfView .lyf-plans-page{margin:10px 14px 24px!important;padding:17px 14px 20px!important;border:1px solid #ffffff16!important;border-radius:20px!important;background:#191923!important;box-sizing:border-box}
+#shytLyfView .lyf-plans-header{align-items:center;gap:9px;margin-bottom:14px}
+#shytLyfView .lyf-plans-header h2{font-size:26px}
+#shytLyfView .lyf-plans-header p{font-size:12px}
+#shytLyfView .lyf-plan-add{padding:9px 11px;font-size:12px}
+#shytLyfView .lyf-plan-card{padding:11px;gap:9px}
+#shytLyfView .lyf-plan-main strong{font-size:14px}
+#shytLyfView .lyf-plan-main span{font-size:11px}
+#shytLyfView .lyf-habit-detail-page{padding:0 18px 26px!important}
+#shytLyfView .lyf-habit-detail-cover{width:calc(100% + 36px)!important;max-width:none!important;height:clamp(180px,32vh,250px)!important;margin:0 -18px 16px!important;border-radius:0 0 18px 18px!important}
+#shytLyfView .lyf-habit-detail-art{width:calc(100% + 36px)!important;margin:0 -18px 16px!important;border-radius:0 0 18px 18px!important}
+#shytLyfView .lyf-habit-detail-page .lyf-habit-panel{margin:12px 0!important;padding:14px 14px!important;border:1px solid #ffffff16!important;border-radius:16px!important;background:#191923!important}
+@media(max-width:380px){
+ #shytLyfView .lyf-plan-editor-page{margin:8px 10px 20px!important;padding:15px 12px 18px!important}
+ #shytLyfView .lyf-plan-form-row{grid-template-columns:1fr 1fr;gap:7px}
+ #shytLyfView .lyf-plans-page{margin:8px 10px 20px!important;padding:14px 11px 17px!important}
+ #shytLyfView .lyf-plans-header h2{font-size:24px}
+}

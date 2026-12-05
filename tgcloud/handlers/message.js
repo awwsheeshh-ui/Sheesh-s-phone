@@ -68,8 +68,11 @@ export default async function (message) {
     try {
       const copied = await api.copyMessage({ chat_id: STORAGE_CHANNEL_ID, from_chat_id: chatId, message_id: message.message_id, caption: '[shytphone_music_user:' + userId + ']' });
       const copiedMessageId = Number(copied?.message_id);
-      if (!copiedMessageId || !fileId || !uniqueId) throw new Error('Telegram did not return a complete copied audio reference');
-      await db.insert(musicItems).values({ channelId: STORAGE_CHANNEL_ID, messageId: copiedMessageId, fileId, fileUniqueId: uniqueId, userId, mimeType: mime || 'audio/mpeg', fileName: fileName.slice(0, 240), title, artist, duration, fileSize: size, createdAt: Math.floor(Date.now() / 1000) }).onConflictDoUpdate({ target: [musicItems.channelId, musicItems.messageId, musicItems.fileUniqueId], set: { userId } }).run();
+      const storedMedia = copied?.audio || copied?.document || media;
+      const storedFileId = storedMedia?.file_id || fileId;
+      const storedUniqueId = storedMedia?.file_unique_id || uniqueId;
+      if (!copiedMessageId || !storedFileId || !storedUniqueId) throw new Error('Telegram did not return a complete copied audio reference');
+      await db.insert(musicItems).values({ channelId: STORAGE_CHANNEL_ID, messageId: copiedMessageId, fileId: storedFileId, fileUniqueId: storedUniqueId, userId, mimeType: String(storedMedia?.mime_type || mime || 'audio/mpeg'), fileName: fileName.slice(0, 240), title, artist, duration, fileSize: size, createdAt: Math.floor(Date.now() / 1000) }).onConflictDoUpdate({ target: [musicItems.channelId, musicItems.messageId, musicItems.fileUniqueId], set: { userId } }).run();
       await api.sendMessage({ chat_id: chatId, text: 'Saved “' + title + '” to your Shytphone Music library.' });
     } catch (error) {
       console.error('Music copy failed', error);
