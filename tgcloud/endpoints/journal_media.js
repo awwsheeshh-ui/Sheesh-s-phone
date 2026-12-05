@@ -1,6 +1,7 @@
 import { api, db, EndpointError, InputFile } from 'sdk';
 import { and, eq } from 'sdk/db';
 import { journalMedia } from '../schema.js';
+import { requireUser } from '../lib/auth.js';
 import { decodeJournalImage, encodeJournalImage, JOURNAL_MEDIA_MAX_BYTES } from '../lib/journal-media.js';
 import { STORAGE_CHANNEL_ID } from '../lib/config.js';
 
