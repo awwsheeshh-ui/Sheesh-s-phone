@@ -63,11 +63,15 @@
     if (event.origin !== location.origin || !frame || event.source !== frame.contentWindow) return;
     const data = event.data || {};
     if (data.type === 'omnitrix:verify') {
+      const reply = payload => frame?.contentWindow?.postMessage({ type: 'omnitrix:verify-result', requestId: data.requestId, ...payload }, location.origin);
       try {
         const result = await call({ action: 'verify', pin: String(data.pin || '') });
-        frame?.contentWindow?.postMessage({ type: 'omnitrix:verify-result', requestId: data.requestId, ok: !!result.ok, retryAfter: Number(result.retryAfter || 0) }, location.origin);
-      } catch (_) {
-        frame?.contentWindow?.postMessage({ type: 'omnitrix:verify-result', requestId: data.requestId, ok: false }, location.origin);
+        const retryAfter = Number(result.retryAfter || 0);
+        if (result.ok) reply({ ok: true });
+        else reply({ ok: false, retryAfter, code: retryAfter > 0 ? 'PIN_LOCKED' : 'PIN_WRONG' });
+      } catch (error) {
+        // Surface the endpoint's reason (code stays stable; message is for logs).
+        reply({ ok: false, code: error.code || 'PIN_VERIFY_FAILED', message: String(error.message || '') });
       }
     } else if (data.type === 'omnitrix:unlocked') {
       document.body.classList.add('access-ready');

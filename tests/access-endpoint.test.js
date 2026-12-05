@@ -135,6 +135,71 @@ test('owner sets a code end-to-end and it is stored hashed, then a member unlock
   assert.equal(store.members.get(MEMBER).unlocked, true);
 });
 
+test('the shared code alone opens the lock for an account nobody approved', async () => {
+  // The reported bug: the owner saved the code, a second Telegram account
+  // dialed it correctly, and was refused because it had no member row.
+  const { endpoint, store } = loadEndpoint();
+  await endpoint({ action: 'setPin', pin: '2468' }, ownerCtx);
+  assert.equal(store.members.size, 0, 'the second account has never been seen');
+
+  const denied = await endpoint({ action: 'verify', pin: '0000' }, memberCtx);
+  assert.equal(denied.ok, false, 'a wrong code is still refused');
+
+  const opened = await endpoint({ action: 'verify', pin: '2468' }, memberCtx);
+  assert.equal(opened.ok, true, 'the correct code opens the lock without approval');
+  assert.equal(opened.unlocked, true);
+
+  // Dialing in must not silently mark the account as owner-approved.
+  const row = store.members.get(MEMBER);
+  assert.ok(row, 'a row is kept so lockouts can be tracked');
+  assert.equal(row.enabled, false, 'access is not granted by dialing in');
+  assert.equal(row.unlocked, false, 'unapproved accounts are not shown as unlocked');
+  assert.equal(row.failedAttempts, 0);
+});
+
+test('an unapproved account is still rate limited after five wrong codes', async () => {
+  const { endpoint, store } = loadEndpoint();
+  await endpoint({ action: 'setPin', pin: '2468' }, ownerCtx);
+  let last;
+  for (let i = 0; i < 5; i++) last = await endpoint({ action: 'verify', pin: '0000' }, memberCtx);
+  assert.equal(last.ok, false);
+  assert.equal(last.retryAfter, 60);
+  const lockedOut = await endpoint({ action: 'verify', pin: '2468' }, memberCtx);
+  assert.equal(lockedOut.ok, false, 'the right code is refused during the cooldown');
+  assert.equal(lockedOut.retryAfter, 60);
+  assert.equal(store.members.get(MEMBER).enabled, false);
+});
+
+test('approved members keep the sticky unlock and show up as unlocked', async () => {
+  const { endpoint, store } = loadEndpoint();
+  await endpoint({ action: 'setPin', pin: '2468' }, ownerCtx);
+  store.members.set(MEMBER, { userId: MEMBER, enabled: true, unlocked: false, failedAttempts: 0, lockedUntil: 0, createdAt: 1, updatedAt: 1 });
+  assert.equal((await endpoint({ action: 'verify', pin: '2468' }, memberCtx)).ok, true);
+  assert.equal(store.members.get(MEMBER).unlocked, true, 'approved members stay unlocked');
+  // Even a wrong code does not re-lock an already-unlocked approved member.
+  assert.equal((await endpoint({ action: 'verify', pin: '0000' }, memberCtx)).ok, true);
+});
+
+test('a correct code clears an earlier lockout once it expires', async () => {
+  const { endpoint, store } = loadEndpoint();
+  await endpoint({ action: 'setPin', pin: '2468' }, ownerCtx);
+  store.members.set(MEMBER, { userId: MEMBER, enabled: false, unlocked: false, failedAttempts: 3, lockedUntil: 1, createdAt: 1, updatedAt: 1 });
+  const opened = await endpoint({ action: 'verify', pin: '2468' }, memberCtx);
+  assert.equal(opened.ok, true);
+  const row = store.members.get(MEMBER);
+  assert.equal(row.failedAttempts, 0);
+  assert.equal(row.lockedUntil, 0);
+});
+
+test('verifying before a code exists reports a specific reason, not a silent denial', async () => {
+  const { endpoint, store } = loadEndpoint();
+  await assert.rejects(endpoint({ action: 'verify', pin: '2468' }, memberCtx), error => {
+    assert.equal(error.parameters?.code, 'PIN_NOT_CONFIGURED');
+    return true;
+  });
+  assert.equal(store.members.size, 0);
+});
+
 test('setPin works when the runtime has no crypto.subtle at all', async () => {
   // Reproduce the reported failure: only getRandomValues is available.
   const getRandomValues = array => { for (let i = 0; i < array.length; i++) array[i] = (i * 31 + 7) & 255; return array; };

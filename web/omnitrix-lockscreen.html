@@ -963,25 +963,36 @@ function evaluate() {
   const pin = st.entered.join('');
   setStatus('Verifying DNA…');
   let settled = false;
-  const finish = ok => {
+  const finish = (ok, data) => {
     if (settled) return;
     settled = true;
     window.removeEventListener('message', onResult);
     clearTimeout(timeout);
-    if (ok) success(); else fail();
+    if (ok) success(); else fail(reasonFor(data));
+  };
+  // Say *why* it was refused: the gate is the code, so a wrong dial, a
+  // cooldown and an unconfigured lock should not all read "Access denied".
+  const reasonFor = data => {
+    const code = String(data?.code || '');
+    if (code === 'PIN_LOCKED') return 'Too many attempts — wait ' + Math.max(1, Number(data.retryAfter || 60)) + 's';
+    if (code === 'PIN_NOT_CONFIGURED') return 'No code set — ask the owner';
+    if (code === 'PIN_ROW_INVALID') return 'Lock damaged — owner must reset';
+    if (code === 'PIN_UNAVAILABLE') return 'Access service unavailable';
+    if (code === 'PIN_VERIFY_FAILED') return 'Verification failed — try again';
+    return 'Wrong DNA signature';
   };
   const onResult = event => {
     if (event.origin !== location.origin || event.source !== parent) return;
     const data = event.data || {};
-    if (data.type === 'omnitrix:verify-result' && data.requestId === requestId) finish(!!data.ok);
+    if (data.type === 'omnitrix:verify-result' && data.requestId === requestId) finish(!!data.ok, data);
   };
-  const timeout = setTimeout(() => finish(false), 12000);
+  const timeout = setTimeout(() => finish(false, { code: 'PIN_UNAVAILABLE' }), 12000);
   window.addEventListener('message', onResult);
   parent.postMessage({ type: 'omnitrix:verify', requestId, pin }, location.origin);
 }
-function fail() {
+function fail(reason) {
   setWrong(true);
-  setStatus('Access denied', true);
+  setStatus(reason || 'Access denied', true);
   sfx.wrong(); haptic('error');
   if (!RM) {
     stage.animate([

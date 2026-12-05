@@ -66,6 +66,34 @@ test('Omnitrix mobile lock keeps the dial fully visible and avoids continuous gl
   assert.ok(html.includes('if (!bolts.length && !sparks.length)'), 'idle canvas skips particle rendering');
 });
 
+test('the lock screen explains why a correct-looking code was refused', () => {
+  const html = read('web/omnitrix-lockscreen.html');
+  // Every refusal reason has to be reachable from the data the parent sends,
+  // otherwise the user only ever sees a blank "Access denied".
+  const start = html.indexOf('const reasonFor = data => {');
+  assert.ok(start > 0, 'reasonFor exists in the lock screen');
+  const end = html.indexOf('\n  };', start) + 4;
+  const box = { __out: {}, String, Math, Number };
+  new Script(`${html.slice(start, end)}\n__out.reasonFor = reasonFor;`).runInNewContext(box);
+  const reasonFor = box.__out.reasonFor;
+  assert.equal(reasonFor({ code: 'PIN_LOCKED', retryAfter: 42 }), 'Too many attempts — wait 42s');
+  assert.equal(reasonFor({ code: 'PIN_LOCKED' }), 'Too many attempts — wait 60s');
+  assert.match(reasonFor({ code: 'PIN_NOT_CONFIGURED' }), /No code set/);
+  assert.match(reasonFor({ code: 'PIN_ROW_INVALID' }), /Lock damaged/);
+  assert.match(reasonFor({ code: 'PIN_VERIFY_FAILED' }), /Verification failed/);
+  assert.equal(reasonFor({ code: 'PIN_UNAVAILABLE' }), 'Access service unavailable');
+  assert.equal(reasonFor({ code: 'PIN_WRONG' }), 'Wrong DNA signature');
+  assert.equal(reasonFor({}), 'Wrong DNA signature', 'unknown reasons fall back safely');
+  assert.equal(reasonFor(undefined), 'Wrong DNA signature', 'a missing payload does not throw');
+});
+
+test('the parent frame forwards the refusal reason to the lock screen', () => {
+  const ui = read('web/js/access.js');
+  assert.ok(ui.includes("code: retryAfter > 0 ? 'PIN_LOCKED' : 'PIN_WRONG'"), 'wrong code vs cooldown are distinguished');
+  assert.ok(ui.includes("code: error.code || 'PIN_VERIFY_FAILED'"), 'endpoint failures keep their code');
+  assert.ok(ui.includes('reply({ ok: true })'), 'a granted unlock carries no failure code');
+});
+
 test('Omnitrix inline JavaScript parses before runtime', () => {
   const html = read('web/omnitrix-lockscreen.html');
   const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
