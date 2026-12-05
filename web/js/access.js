@@ -1,9 +1,8 @@
 (() => {
   'use strict';
   const tg = window.Telegram?.WebApp;
-  const OWNER_ID = 8716863150;
   const $ = id => document.getElementById(id);
-  let overlay = null, frame = null, manager = null, pollTimer = null, ownerMode = false;
+  let overlay = null, frame = null, manager = null, pollTimer = null;
   const unwrap = (error, response) => {
     if (error) throw error;
     let value = response?.result ?? response;
@@ -103,15 +102,16 @@
       $('amPinStatus').textContent = status.configured ? 'Omnitrix code is configured.' : 'No code set yet. Set one before approving members.';
       const host = $('amMembers');
       host.replaceChildren();
-      const members = Array.isArray(result.members) ? result.members.filter(m => m.enabled) : [];
-      if (!members.length) { const empty = document.createElement('div'); empty.className = 'am-empty'; empty.textContent = 'No approved members yet.'; host.appendChild(empty); return; }
+      const members = Array.isArray(result.members) ? result.members : [];
+      if (!members.length) { const empty = document.createElement('div'); empty.className = 'am-empty'; empty.textContent = 'No member records yet.'; host.appendChild(empty); return; }
       members.sort((a,b) => Number(a.userId)-Number(b.userId));
       for (const member of members) {
         const row = document.createElement('div'); row.className = 'am-member';
         const info = document.createElement('div'), id = document.createElement('strong'), state = document.createElement('small'), revoke = document.createElement('button');
         id.textContent = String(member.userId);
-        state.textContent = member.unlocked ? 'Unlocked' : 'Approved · awaiting first unlock';
-        info.append(id,state); revoke.className = 'am-danger'; revoke.textContent = 'Revoke'; revoke.addEventListener('click', () => revokeMember(member.userId));
+        state.textContent = member.enabled ? (member.unlocked ? 'Unlocked' : 'Approved · awaiting first unlock') : 'Access revoked';
+        info.append(id,state); revoke.className = member.enabled ? 'am-danger' : 'am-primary'; revoke.textContent = member.enabled ? 'Revoke' : 'Re-approve';
+        revoke.addEventListener('click', () => member.enabled ? revokeMember(member.userId) : approveMember(member.userId));
         row.append(info,revoke); host.appendChild(row);
       }
     } catch (error) { $('amMembers').textContent = error.message || 'Could not load members.'; }
@@ -128,6 +128,10 @@
     try { await call({ action: 'addMember', userId: Number(value) }); $('amUserId').value = ''; status.textContent = 'Member approved.'; refreshManager(); }
     catch (error) { status.textContent = error.message || 'Could not approve member.'; }
   }
+  async function approveMember(userId) {
+    try { await call({ action: 'addMember', userId }); refreshManager(); }
+    catch (error) { $('amMemberStatus').textContent = error.message || 'Could not approve member.'; }
+  }
   async function revokeMember(userId) {
     try { await call({ action: 'revokeMember', userId }); refreshManager(); }
     catch (error) { $('amMemberStatus').textContent = error.message || 'Could not revoke member.'; }
@@ -135,8 +139,7 @@
   async function checkAccess(initial = false) {
     try {
       const status = await call({ action: 'status' });
-      ownerMode = !!status.isOwner;
-      if (ownerMode) addOwnerTile();
+      if (status.isOwner) addOwnerTile();
       if (!status.allowed) {
         showGate('Shytphone', true);
       } else if (!status.unlocked) {
