@@ -42,6 +42,14 @@ export const userJournal = table('user_journal', {
   updatedAt: integer('updated_at').notNull().default(sql`(unixepoch())`),
 });
 
+// Claude Journal is a separate app from Journal (user_journal). It keeps its own
+// snapshot so the two can never overwrite each other's pages.
+export const userClaudeJournal = table('user_claude_journal', {
+  userId: integer('user_id').primaryKey(),
+  entries: json('entries').notNull(),
+  updatedAt: integer('updated_at').notNull().default(sql`(unixepoch())`),
+});
+
 // Standalone Goals sync state. Legacy tables above are intentionally retained.
 export const userGoals = table('user_goals', {
   userId: integer('user_id').primaryKey(),
