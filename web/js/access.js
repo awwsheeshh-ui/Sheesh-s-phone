@@ -142,11 +142,8 @@
     try {
       const status = await call({ action: 'status' });
       if (status.isOwner) addOwnerTile();
-      if (!status.allowed) {
-        showGate('Shytphone', true);
-      } else if (!status.unlocked) {
-        if (!status.configured) showGate('Waiting for the owner to configure the Omnitrix.');
-        else if (initial || !frame) showLock();
+      if (!status.allowed || !status.unlocked) {
+        if (initial || !frame) showLock();
       } else {
         closeGate();
       }
