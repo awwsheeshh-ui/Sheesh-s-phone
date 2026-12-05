@@ -1,6 +1,7 @@
 import { api, db, EndpointError } from 'sdk';
 import { desc, eq, and } from 'sdk/db';
-import { musicItems } from '../schema.js';
+import { musicItems, musicPlaylists } from '../schema.js';
+import { loadSnapshot, saveSnapshot } from '../lib/versioned.js';
 import { STORAGE_CHANNEL_ID, MUSIC_MAX_FILE_BYTES } from '../lib/config.js';
 
 const PAGE_SIZE = 20;
@@ -40,6 +41,28 @@ function errorInfo(error, fallback) {
 export default async function(input,ctx){
   const user=ctx?.initData?.user;
   if(!user||!Number.isSafeInteger(user.id)||user.id<=0)throw new EndpointError('Open Shytphone from Telegram to access your Music library.');
+
+  if(input?.action==='playlists'){
+    const snapshot=await loadSnapshot(musicPlaylists,user.id);
+    return {playlists:Array.isArray(snapshot.data)?snapshot.data:[],revision:snapshot.revision};
+  }
+  if(input?.action==='savePlaylists'){
+    if(!Array.isArray(input.playlists)||input.playlists.length>100||!Number.isSafeInteger(input.revision)||input.revision<0)throw new EndpointError('Invalid playlist data.');
+    const playlists=input.playlists.map(p=>{
+      if(!p||typeof p.id!=='string'||p.id.length>80||typeof p.name!=='string'||!p.name.trim()||p.name.length>80||!Array.isArray(p.trackIds)||p.trackIds.length>500)throw new EndpointError('A playlist has invalid details.');
+      const ids=[...new Set(p.trackIds.map(Number))];
+      if(ids.some(id=>!Number.isSafeInteger(id)||id<=0))throw new EndpointError('A playlist contains an invalid track.');
+      return {id:p.id,name:p.name.trim(),trackIds:ids,createdAt:Number.isSafeInteger(p.createdAt)?p.createdAt:Date.now()};
+    });
+    const allIds=[...new Set(playlists.flatMap(p=>p.trackIds))];
+    if(allIds.length){
+      const owned=await db.select({id:musicItems.id}).from(musicItems).where(and(eq(musicItems.userId,user.id),eq(musicItems.channelId,STORAGE_CHANNEL_ID))).all();
+      const allowed=new Set(owned.map(row=>Number(row.id)));
+      if(allIds.some(id=>!allowed.has(id)))throw new EndpointError('A playlist references a song outside your private Music library.');
+    }
+    const result=await saveSnapshot(musicPlaylists,user.id,playlists,input.revision);
+    return {...result,count:playlists.length};
+  }
   if(input?.action==='chunk'){
     const trackId=Number(input.trackId),offset=Number(input.offset);
     if(!Number.isSafeInteger(trackId)||trackId<=0||!Number.isSafeInteger(offset)||offset<0)throw new EndpointError('Invalid audio chunk request.');

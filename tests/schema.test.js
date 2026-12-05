@@ -10,6 +10,6 @@ test('schema retains legacy tables and declares distinct normalized indexes',()=
   const table=(name,columns,build)=>{assert.equal(tables.has(name),false,`duplicate table ${name}`);const value={name,columns,indexes:build?.(columns)};tables.set(name,value);return value};
   const source=readFileSync('tgcloud/schema.js','utf8').replace(/^import .*;\n/,'').replaceAll('export const','const');
   runInNewContext(source,{table,integer:col,text:col,json:col,index,uniqueIndex:index,sql:()=>({})});
-  for(const name of ['gallery_items','gallery_upload_sessions','user_notes','user_shyt_lyf','user_journal','user_goals','user_todos','user_preferences','normalized_snapshots','note_items','journal_entries','todo_items','todo_lists','goal_items','goal_tasks','shyt_lyf_habits','shyt_lyf_plan','shyt_lyf_checkins','shyt_lyf_journal','shyt_lyf_events','user_bookmarks','user_widgets','journal_media'])assert.ok(tables.has(name),name);
+  for(const name of ['gallery_items','gallery_upload_sessions','user_notes','user_shyt_lyf','user_journal','user_goals','user_todos','user_preferences','normalized_snapshots','note_items','journal_entries','todo_items','todo_lists','goal_items','goal_tasks','shyt_lyf_habits','shyt_lyf_plan','shyt_lyf_checkins','shyt_lyf_journal','shyt_lyf_events','user_bookmarks','user_widgets','journal_media','music_items','music_upload_sessions','music_playlists'])assert.ok(tables.has(name),name);
   assert.ok(tables.get('normalized_snapshots').columns.counts);
 });

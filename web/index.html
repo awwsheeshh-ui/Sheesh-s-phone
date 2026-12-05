@@ -125,9 +125,17 @@
       <div class="music-artwork" id="musicArtwork"><span>♫</span></div>
       <div class="music-track-meta"><span class="eyebrow">NOW PLAYING</span><h2 id="musicNowTitle">Choose a song</h2><p id="musicNowArtist">Your music library</p></div>
       <div class="music-progress"><span id="musicCurrentTime">0:00</span><input id="musicSeek" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="musicDuration">0:00</span></div>
-      <div class="music-controls"><button type="button" id="musicPrevious" aria-label="Previous track">|◀</button><button type="button" id="musicPlay" class="music-play" aria-label="Play">▶</button><button type="button" id="musicNext" aria-label="Next track">▶|</button></div>
+      <div class="music-controls"><button type="button" id="musicRepeat" aria-label="Repeat playlist" title="Repeat playlist off">↻</button><button type="button" id="musicPrevious" aria-label="Previous track">|◀</button><button type="button" id="musicPlay" class="music-play" aria-label="Play">▶</button><button type="button" id="musicNext" aria-label="Next track">▶|</button></div>
       <audio id="musicAudio" preload="metadata"></audio>
     </section>
+    <section class="music-playlists" aria-label="Music playlists">
+      <div class="music-playlist-heading"><div><h3>Playlists</h3><small id="musicPlaylistCount">0 playlists</small></div><button type="button" id="musicPlaylistCreate">＋ New playlist</button></div>
+      <div class="music-playlist-create hidden" id="musicPlaylistCreateForm"><input id="musicPlaylistName" type="text" maxlength="80" placeholder="Playlist name" aria-label="Playlist name"><button type="button" id="musicPlaylistSave">Create</button><button type="button" id="musicPlaylistCancel">Cancel</button></div>
+      <div class="music-playlist-list" id="musicPlaylistList"><p class="music-playlist-empty">Create a playlist for your favourite songs.</p></div>
+      <div class="music-playlist-detail hidden" id="musicPlaylistDetail"><div class="music-playlist-detail-head"><div><strong id="musicPlaylistDetailName"></strong><small id="musicPlaylistDetailCount"></small></div><button type="button" id="musicPlaylistPlay">Play all</button><button type="button" id="musicPlaylistShuffle">Shuffle</button><button type="button" id="musicPlaylistDelete">Delete</button></div><div id="musicPlaylistTracks" class="music-playlist-tracks"></div></div>
+      <label class="music-add-target">Add songs to <select id="musicAddPlaylistSelect" aria-label="Choose playlist"><option value="">Select a playlist</option></select></label>
+    </section>
+    <section class="music-notification-setting"><div><strong>Notification controls</strong><small>Show playback controls in Android's media notification and lock screen when supported</small></div><label class="music-switch"><input type="checkbox" id="musicMediaControls" checked><span></span></label></section>
     <div class="music-library-head"><div><h3>All songs</h3><span id="musicCount">0 tracks</span></div><button type="button" id="musicMore" class="hidden">Load more</button></div>
     <div class="music-track-list" id="musicTracks"></div>
     <div class="music-empty hidden" id="musicEmpty"><div class="music-empty-art">♫</div><strong>Your library is waiting</strong><p>Open your Shytphone bot in Telegram, send <b>/music</b>, then send audio tracks or music files. Send <b>/done</b> when finished, then sync here.</p></div>

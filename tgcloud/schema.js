@@ -237,3 +237,12 @@ export const musicUploadSessions = table('music_upload_sessions', {
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
   startedAt: integer('started_at').notNull().default(sql`(unixepoch())`),
 });
+
+
+// Per-owner playlist snapshot; track bytes remain in Telegram storage.
+export const musicPlaylists = table('music_playlists', {
+  userId: integer('user_id').primaryKey(),
+  data: json('data').notNull(),
+  revision: integer('revision').notNull().default(0),
+  updatedAt: integer('updated_at').notNull().default(0),
+});

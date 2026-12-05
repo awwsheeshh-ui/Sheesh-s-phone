@@ -6,7 +6,7 @@
 
   const audio=$('musicAudio'),grid=$('musicTracks');
   if(!audio||!grid)return;
-  let tracks=[],offset=null,busy=false,loadingTrack=false,activeIndex=-1,activeBlobUrl='';
+  let tracks=[],offset=null,busy=false,loadingTrack=false,activeIndex=-1,activeBlobUrl='',playlists=[],playlistRevision=0,activePlaylistId='',playlistBusy=false,playlistQueue=[],playlistCursor=-1,repeatPlaylist=false;
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const time=value=>{const n=Math.max(0,Math.floor(Number(value)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
   function status(message,kind='info'){const el=$('musicStatus');if(el){el.textContent=message;el.dataset.kind=kind}}
@@ -39,6 +39,13 @@
       catch(error){clearTimeout(timer);reject(error)}
     });
   }
+  function mediaControlsEnabled(){return $('musicMediaControls')?.checked!==false}
+  function updateMediaSession(){
+    const session=navigator.mediaSession;if(!session)return;
+    if(!mediaControlsEnabled()){try{session.playbackState='none';session.metadata=null}catch(_){}return}
+    const track=tracks[activeIndex];
+    try{if(track&&window.MediaMetadata)session.metadata=new window.MediaMetadata({title:track.title||'Untitled track',artist:track.artist||'Shytphone Music',album:'Shytphone',artwork:[]});else session.metadata=null;session.playbackState=track?(audio.paused?'paused':'playing'):'none'}catch(error){diagnostic('MEDIA_SESSION_METADATA_FAILED','media_session',error.message||String(error))}
+  }
   function updatePlayer(){
     const track=tracks[activeIndex];
     $('musicNowTitle').textContent=track?.title||'Choose a song';
@@ -49,14 +56,17 @@
     $('musicDuration').textContent=time(audio.duration||track?.duration);
     $('musicCurrentTime').textContent=time(audio.currentTime);
     $('musicSeek').value=audio.duration?Math.round(audio.currentTime/audio.duration*1000):0;
+    updateMediaSession();
   }
   function renderTracks(){
     grid.replaceChildren();
     tracks.forEach((track,index)=>{
-      const row=document.createElement('button');row.type='button';
-      row.className='music-track '+(index===activeIndex?'active':'');
+      const row=document.createElement('div');row.setAttribute('role','group');row.className='music-track '+(index===activeIndex?'active':'');
       row.innerHTML='<span class="music-track-art">♫</span><span class="music-track-copy"><strong>'+esc(track.title||'Untitled track')+'</strong><small>'+esc(track.artist||track.fileName||'Audio file')+'</small></span><span class="music-track-duration">'+time(track.duration)+'</span><span class="music-track-action">'+(index===activeIndex&&!audio.paused?'Ⅱ':'▶')+'</span>';
-      row.addEventListener('click',()=>{if(index===activeIndex){if(audio.paused)audio.play().then(updatePlayer).catch(showPlaybackError);else audio.pause();updatePlayer();return}play(index)});
+      const addButton=document.createElement('button');addButton.type='button';addButton.className='music-track-add';addButton.textContent='＋';addButton.disabled=!$('musicAddPlaylistSelect').value;addButton.setAttribute('aria-label','Add to playlist');
+      addButton.addEventListener('click',event=>{event.stopPropagation();addTrackToSelectedPlaylist(track.id)});
+      row.appendChild(addButton);
+      row.addEventListener('click',event=>{if(event.target.closest('.music-track-add'))return;if(index===activeIndex){if(audio.paused)audio.play().then(updatePlayer).catch(showPlaybackError);else audio.pause();updatePlayer();return}play(index)});
       grid.appendChild(row);
     });
     $('musicCount').textContent=tracks.length+' track'+(tracks.length===1?'':'s');
@@ -85,8 +95,83 @@
     }
     return new Blob(chunks,{type:track.mimeType||'audio/mpeg'});
   }
-  async function play(index){
+  function renderPlaylists(){
+    const list=$('musicPlaylistList'),select=$('musicAddPlaylistSelect');
+    list.replaceChildren();select.replaceChildren(new Option('Select a playlist',''));
+    for(const p of playlists){
+      select.add(new Option(p.name,p.id));
+      const b=document.createElement('button');b.type='button';b.className='music-playlist-card';
+      b.textContent=p.name+' · '+p.trackIds.length+' songs';
+      b.addEventListener('click',()=>{activePlaylistId=p.id;renderPlaylists()});
+      if(p.id===activePlaylistId)b.classList.add('active');
+      list.appendChild(b);
+    }
+    $('musicPlaylistCount').textContent=playlists.length+' playlists';
+    if(!playlists.length){const empty=document.createElement('p');empty.textContent='Create a playlist for your favourite songs.';list.appendChild(empty)}
+    select.value=activePlaylistId;
+    const current=playlists.find(p=>p.id===activePlaylistId);
+    $('musicPlaylistDetail').classList.toggle('hidden',!current);
+    if(current){
+      $('musicPlaylistDetailName').textContent=current.name;
+      $('musicPlaylistDetailCount').textContent=current.trackIds.length+' songs';
+      const target=$('musicPlaylistTracks');target.replaceChildren();
+      for(const id of current.trackIds){
+        const track=tracks.find(t=>Number(t.id)===Number(id));if(!track)continue;
+        const row=document.createElement('div');row.className='music-playlist-track';
+        const playButton=document.createElement('button');playButton.type='button';playButton.textContent='▶ '+track.title;
+        playButton.addEventListener('click',()=>play(tracks.indexOf(track)));
+        const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';
+        remove.addEventListener('click',()=>changePlaylist(current.id,current.trackIds.filter(x=>Number(x)!==Number(id))));
+        row.append(playButton,remove);target.appendChild(row);
+      }
+    }
+    $('musicPlaylistDelete').disabled=!current;
+    renderTracks();
+  }
+  async function loadPlaylists(){
+    try{
+      const r=await callMusic({action:'playlists'});
+      playlists=Array.isArray(r.playlists)?r.playlists:[];
+      playlistRevision=Number(r.revision)||0;activePlaylistId=playlists[0]?.id||'';
+      renderPlaylists();
+    }catch(error){diagnostic('PLAYLIST_LOAD_FAILED','playlist_load',error.message||String(error))}
+  }
+  async function savePlaylistList(next){
+    if(playlistBusy)return false;playlistBusy=true;
+    try{
+      const r=await callMusic({action:'savePlaylists',playlists:next,revision:playlistRevision});
+      if(r.conflict){await loadPlaylists();status('Playlist data refreshed after a sync conflict.','warning');return false}
+      if(!r.ok)throw new Error('Playlist save was rejected.');
+      playlists=next;playlistRevision=r.revision;renderPlaylists();return true;
+    }catch(error){diagnostic('PLAYLIST_SAVE_FAILED','playlist_save',error.message||String(error));return false}
+    finally{playlistBusy=false}
+  }
+  async function changePlaylist(id,trackIds){
+    const next=playlists.map(p=>p.id===id?{...p,trackIds}:p);await savePlaylistList(next);
+  }
+  async function addTrackToSelectedPlaylist(id){
+    const p=playlists.find(x=>x.id===$('musicAddPlaylistSelect').value);
+    if(!p){status('Select a playlist first.','warning');return}
+    if(p.trackIds.includes(Number(id))){status('Song already added.','info');return}
+    if(await changePlaylistAndSave(p,[...p.trackIds,Number(id)]))status('Song added to '+p.name+'.','info');
+  }
+  async function changePlaylistAndSave(p,trackIds){
+    const next=playlists.map(x=>x.id===p.id?{...x,trackIds}:x);return savePlaylistList(next);
+  }
+  async function createPlaylist(){
+    const name=$('musicPlaylistName').value.trim();if(!name){status('Enter a playlist name.','warning');return}
+    if(playlists.some(p=>p.name.toLowerCase()===name.toLowerCase())){status('That playlist already exists.','warning');return}
+    const p={id:'pl_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),name,trackIds:[],createdAt:Date.now()};
+    if(await savePlaylistList([...playlists,p])){$('musicPlaylistName').value='';$('musicPlaylistCreateForm').classList.add('hidden');activePlaylistId=p.id;renderPlaylists()}
+  }
+  async function deletePlaylist(){
+    const p=playlists.find(x=>x.id===activePlaylistId);if(!p)return;
+    if(!window.confirm('Delete playlist '+p.name+'? Songs remain in your library.'))return;
+    const next=playlists.filter(x=>x.id!==p.id);activePlaylistId=next[0]?.id||'';await savePlaylistList(next);
+  }
+  async function play(index,keepPlaylistQueue=false){
     if(index<0||index>=tracks.length||loadingTrack)return;
+    if(!keepPlaylistQueue){playlistQueue=[];playlistCursor=-1;}
     const track=tracks[index];activeIndex=index;updatePlayer();renderTracks();
     if(track.blobUrl){audio.src=track.blobUrl;try{await audio.play();status('Now playing · '+track.title,'info');updatePlayer()}catch(error){showPlaybackError(error)}return}
     loadingTrack=true;status('Downloading '+(track.title||'track')+'…');
@@ -100,6 +185,26 @@
       diagnostic(error.code||'MUSIC_PLAY_REQUEST_FAILED',error.stage||'download_or_playback',error.message||String(error),{trackId:track.id,title:track.title,mimeType:track.mimeType,fileSize:track.fileSize});
       status('Could not load "'+(track.title||'this track')+'". Open Music diagnostics below.','error');
     }finally{loadingTrack=false}
+  }
+  function playPlaylist(shuffle=false){
+    const playlist=playlists.find(p=>p.id===activePlaylistId);if(!playlist)return;
+    playlistQueue=playlist.trackIds.map(id=>tracks.findIndex(t=>Number(t.id)===Number(id))).filter(i=>i>=0);
+    if(!playlistQueue.length){status('This playlist has no loaded songs yet.','warning');return}
+    if(shuffle){for(let i=playlistQueue.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[playlistQueue[i],playlistQueue[j]]=[playlistQueue[j],playlistQueue[i]]}}
+    playlistCursor=0;play(playlistQueue[0],true);
+  }
+  function playNext(){
+    if(playlistQueue.length){
+      if(playlistCursor+1<playlistQueue.length)playlistCursor++;
+      else if(repeatPlaylist)playlistCursor=0;
+      else{playlistQueue=[];playlistCursor=-1;updatePlayer();return}
+      play(playlistQueue[playlistCursor],true);return;
+    }
+    if(tracks.length)play(activeIndex<0?0:(activeIndex+1)%tracks.length);
+  }
+  function playPrevious(){
+    if(playlistQueue.length&&playlistCursor>0){playlistCursor--;play(playlistQueue[playlistCursor],true);return}
+    if(activeIndex>=0){audio.currentTime=0;updatePlayer()}
   }
   function showPlaybackError(error){
     const mediaError=audio.error;
@@ -136,14 +241,30 @@
       status('Music server request failed. Open diagnostics for the exact error.','error');
     }finally{busy=false;$('musicSync').classList.remove('is-loading')}
   }
+  $('musicPlaylistCreate').addEventListener('click',()=>{$('musicPlaylistCreateForm').classList.remove('hidden');$('musicPlaylistName').focus()});
+  $('musicPlaylistSave').addEventListener('click',createPlaylist);
+  $('musicPlaylistCancel').addEventListener('click',()=>{$('musicPlaylistCreateForm').classList.add('hidden');$('musicPlaylistName').value=''});
+  $('musicPlaylistName').addEventListener('keydown',event=>{if(event.key==='Enter')createPlaylist()});
+  $('musicPlaylistDelete').addEventListener('click',deletePlaylist);
+  $('musicPlaylistPlay').addEventListener('click',()=>playPlaylist(false));
+  $('musicPlaylistShuffle').addEventListener('click',()=>playPlaylist(true));
+  $('musicRepeat').addEventListener('click',()=>{repeatPlaylist=!repeatPlaylist;$('musicRepeat').classList.toggle('active',repeatPlaylist);$('musicRepeat').title='Repeat playlist '+(repeatPlaylist?'on':'off');status('Playlist repeat '+(repeatPlaylist?'on':'off')+'.','info')});
+  $('musicAddPlaylistSelect').addEventListener('change',renderTracks);
+  const mediaToggle=$('musicMediaControls');
+  try{mediaToggle.checked=localStorage.getItem('shytphone.music.mediaControls.v1')!=='off'}catch(_){}
+  mediaToggle.addEventListener('change',()=>{try{localStorage.setItem('shytphone.music.mediaControls.v1',mediaToggle.checked?'on':'off')}catch(_){}updateMediaSession();status(mediaToggle.checked?'Media controls enabled where supported.':'Media controls turned off.','info')});
+  if(navigator.mediaSession){
+    const actions={play:()=>{if(activeIndex>=0)audio.play().then(updatePlayer).catch(showPlaybackError);else if(tracks.length)play(0)},pause:()=>{audio.pause();updatePlayer()},previoustrack:playPrevious,nexttrack:playNext};
+    for(const name of Object.keys(actions)){try{navigator.mediaSession.setActionHandler(name,actions[name])}catch(_){}}
+  }
   $('musicSync').addEventListener('click',()=>{
     tracks.forEach(t=>{if(t.blobUrl)URL.revokeObjectURL(t.blobUrl)});
     tracks=[];offset=null;activeIndex=-1;audio.pause();audio.removeAttribute('src');renderTracks();load();
   });
   $('musicMore').addEventListener('click',()=>{if(offset!==null)load(true)});
   $('musicPlay').addEventListener('click',()=>{if(activeIndex<0){if(tracks.length)play(0);return}if(audio.paused)audio.play().then(updatePlayer).catch(showPlaybackError);else audio.pause();updatePlayer()});
-  $('musicPrevious').addEventListener('click',()=>play(Math.max(0,activeIndex-1)));
-  $('musicNext').addEventListener('click',()=>{if(tracks.length)play(activeIndex<0?0:(activeIndex+1)%tracks.length)});
+  $('musicPrevious').addEventListener('click',playPrevious);
+  $('musicNext').addEventListener('click',playNext);
   $('musicSeek').addEventListener('input',e=>{if(audio.duration)audio.currentTime=audio.duration*Number(e.target.value)/1000;updatePlayer()});
   $('musicDiagnosticCopy')?.addEventListener('click',async()=>{
     const text=$('musicDiagnosticText')?.textContent||'No diagnostics available.';
@@ -153,8 +274,8 @@
   audio.addEventListener('timeupdate',updatePlayer);audio.addEventListener('loadedmetadata',updatePlayer);
   audio.addEventListener('play',()=>{updatePlayer();renderTracks()});
   audio.addEventListener('pause',()=>{updatePlayer();renderTracks()});
-  audio.addEventListener('ended',()=>{if(activeIndex+1<tracks.length)play(activeIndex+1);else updatePlayer()});
+  audio.addEventListener('ended',playNext);
   audio.addEventListener('error',()=>showPlaybackError(new Error('Browser audio error '+(audio.error?.code||'unknown'))));
-  window.ShytphoneMusic={open(){if(!tracks.length)load();else renderTracks()},close(){audio.pause()}};
+  window.ShytphoneMusic={open(){if(!tracks.length)load();else renderTracks();loadPlaylists()},close(){audio.pause()}};
   renderTracks();
 })();

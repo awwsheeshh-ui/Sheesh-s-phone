@@ -1843,3 +1843,44 @@ body[data-theme="light"] #recordsView .rc-mark-history .rc-mark-row{border-color
 .music-diagnostics button{border:1px solid #ffffff22;border-radius:9px;background:#ffffff10;color:inherit;padding:8px 10px;font-size:11px}
 .music-status[data-kind="error"]{border-color:#d76e6e66;color:#ffb5b5}
 .music-status[data-kind="warning"]{border-color:#d6a45b66;color:#f1d3a3}
+
+
+/* Music playlists and media-session preference */
+.music-playlists{margin:18px 0 12px;padding:13px;border:1px solid #ffffff12;border-radius:18px;background:#191b26}
+.music-playlist-heading,.music-playlist-detail-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.music-playlist-heading h3{font-size:16px;margin:0}
+.music-playlist-heading small,.music-playlist-detail-head small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
+.music-playlist-heading>button,.music-playlist-create button{padding:9px 11px;border-radius:11px;background:#b99bf0;color:#211a30;font-size:11px;font-weight:700}
+.music-playlist-create{display:flex;gap:6px;margin-top:10px}
+.music-playlist-create input{flex:1;min-width:0;padding:9px 10px;border-radius:10px;background:#10131b;color:var(--text);border:1px solid #ffffff20;font-size:12px}
+.music-playlist-create button:last-child{background:#ffffff12;color:var(--text)}
+.music-playlist-list{display:flex;gap:8px;overflow-x:auto;padding:11px 0 3px;scrollbar-width:none}
+.music-playlist-list::-webkit-scrollbar{display:none}
+.music-playlist-card{flex:0 0 145px;display:flex;align-items:center;gap:8px;padding:9px;border:1px solid #ffffff12;border-radius:13px;background:#222431;text-align:left;color:var(--text);font-size:11px}
+.music-playlist-card.active{border-color:#b99bf0;background:#302943}
+.music-playlist-detail{padding:10px;border-radius:13px;background:#ffffff07}
+.music-playlist-detail-head strong{font-size:13px}
+.music-playlist-detail-head>button,.music-playlist-track>button:last-child{padding:7px 9px;border-radius:9px;background:#ffffff10;color:#e8c1c1;font-size:10px}
+.music-playlist-tracks{display:grid;gap:6px;margin-top:9px}
+.music-playlist-track{display:flex;align-items:center;gap:8px}
+.music-playlist-track>button:first-child{flex:1;min-width:0;text-align:left;padding:8px;border-radius:9px;background:#ffffff08;color:var(--text);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.music-add-target{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--muted);font-size:10px}
+.music-add-target select{flex:1;min-width:0;padding:8px;border-radius:9px;background:#10131b;color:var(--text);border:1px solid #ffffff20;font-size:11px}
+.music-track-add{width:28px;height:28px;flex:0 0 28px;border-radius:9px;background:#b99bf022;color:#d8c5ff;font-size:18px}
+.music-track-add:disabled{opacity:.3}
+.music-notification-setting{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 3px;margin:5px 0 10px;border-bottom:1px solid #ffffff12}
+.music-notification-setting strong,.music-notification-setting small{display:block}
+.music-notification-setting strong{font-size:12px}
+.music-notification-setting small{max-width:245px;color:var(--muted);font-size:10px;line-height:1.4;margin-top:3px}
+.music-switch{position:relative;width:42px;height:24px;flex:0 0 42px}
+.music-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.music-switch span{position:absolute;inset:0;border-radius:99px;background:#555968;transition:.2s}
+.music-switch span:before{content:'';position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.2s}
+.music-switch input:checked+span{background:#9878dc}
+.music-switch input:checked+span:before{transform:translateX(18px)}
+
+.music-playlist-detail-head{flex-wrap:wrap}
+.music-playlist-detail-head>button{background:#b99bf0;color:#211a30}
+.music-playlist-detail-head>button:last-child{background:#ffffff10;color:#e8c1c1}
+#musicRepeat{width:34px;height:34px;border-radius:50%;background:#ffffff08;color:var(--muted);font-size:18px}
+#musicRepeat.active{background:#b99bf0;color:#211a30}
