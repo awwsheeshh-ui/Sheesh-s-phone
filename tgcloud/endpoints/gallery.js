@@ -1,6 +1,7 @@
 import { api, db, EndpointError } from 'sdk';
 import { desc, eq, and } from 'sdk/db';
 import { galleryItems } from '../schema.js';
+import { requireUser } from '../lib/auth.js';
 
 import { STORAGE_CHANNEL_ID, GALLERY_MAX_FILE_BYTES } from '../lib/config.js';
 const MAX_ITEMS = 8;
