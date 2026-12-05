@@ -1,0 +1,97 @@
+import { db, EndpointError } from 'sdk';
+import { eq } from 'sdk/db';
+import { appAccessMembers, appLockSettings } from '../schema.js';
+import { APP_OWNER_ID } from '../lib/auth.js';
+
+const ITERATIONS = 160000;
+const now = () => Math.floor(Date.now() / 1000);
+function hex(bytes) { return [...new Uint8Array(bytes)].map(v => v.toString(16).padStart(2, '0')).join(''); }
+function fromHex(value) { return Uint8Array.from(String(value).match(/.{2}/g) || [], part => parseInt(part, 16)); }
+async function hashPin(pin, salt, iterations = ITERATIONS) {
+  if (!globalThis.crypto?.subtle) throw new EndpointError('Secure PIN verification is unavailable.');
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: fromHex(salt), iterations, hash: 'SHA-256' }, key, 256);
+  return hex(bits);
+}
+function sameHash(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0; for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+function getUser(ctx) {
+  const id = ctx?.initData?.user?.id;
+  if (!Number.isSafeInteger(id) || id <= 0) throw new EndpointError('Open Shytphone from Telegram.');
+  return id;
+}
+async function requireOwner(userId) {
+  if (userId !== APP_OWNER_ID) throw new EndpointError('Owner access required.');
+}
+async function getSettings() {
+  return db.select().from(appLockSettings).where(eq(appLockSettings.id, 1)).get();
+}
+
+export default async function(input, ctx) {
+  const userId = getUser(ctx);
+  const action = String(input?.action || 'status');
+  const owner = userId === APP_OWNER_ID;
+  if (action === 'status') {
+    if (owner) return { allowed: true, unlocked: true, isOwner: true, configured: !!(await getSettings()) };
+    const member = await db.select().from(appAccessMembers).where(eq(appAccessMembers.userId, userId)).get();
+    return { allowed: !!member?.enabled, unlocked: !!member?.enabled && !!member?.unlocked, isOwner: false, configured: !!(await getSettings()) };
+  }
+  if (action === 'verify') {
+    if (owner) return { ok: true, unlocked: true };
+    const member = await db.select().from(appAccessMembers).where(eq(appAccessMembers.userId, userId)).get();
+    if (!member?.enabled) throw new EndpointError('Shytphone access is unavailable.');
+    if (member.unlocked) return { ok: true, unlocked: true };
+    if (Number(member.lockedUntil || 0) > now()) return { ok: false, retryAfter: Number(member.lockedUntil) - now() };
+    const pin = String(input?.pin ?? '');
+    if (!/^\\d{4}$/.test(pin)) throw new EndpointError('Enter the four-digit Omnitrix code.');
+    const settings = await getSettings();
+    if (!settings) throw new EndpointError('The Omnitrix has not been configured yet.');
+    const candidate = await hashPin(pin, settings.salt, settings.iterations);
+    if (!sameHash(candidate, settings.pinHash)) {
+      const attempts = Number(member.failedAttempts || 0) + 1;
+      const lockedUntil = attempts >= 5 ? now() + 60 : Number(member.lockedUntil || 0);
+      await db.update(appAccessMembers).set({ failedAttempts: attempts >= 5 ? 0 : attempts, lockedUntil, updatedAt: now() }).where(eq(appAccessMembers.userId, userId)).run();
+      return { ok: false, retryAfter: lockedUntil > now() ? 60 : 0 };
+    }
+    await db.update(appAccessMembers).set({ unlocked: true, failedAttempts: 0, lockedUntil: 0, updatedAt: now() }).where(eq(appAccessMembers.userId, userId)).run();
+    return { ok: true, unlocked: true };
+  }
+
+  await requireOwner(userId);
+  if (action === 'setPin') {
+    const pin = String(input?.pin ?? '');
+    if (!/^\\d{4}$/.test(pin)) throw new EndpointError('The Omnitrix code must contain exactly four digits.');
+    const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+    const salt = hex(saltBytes);
+    const pinHash = await hashPin(pin, salt, ITERATIONS);
+    await db.insert(appLockSettings).values({ id: 1, salt, pinHash, iterations: ITERATIONS, updatedAt: now() })
+      .onConflictDoUpdate({ target: appLockSettings.id, set: { salt, pinHash, iterations: ITERATIONS, updatedAt: now() } }).run();
+    return { ok: true, configured: true };
+  }
+  if (action === 'members') {
+    const rows = await db.select().from(appAccessMembers).all();
+    return { members: rows.map(row => ({ userId: row.userId, enabled: !!row.enabled, unlocked: !!row.unlocked, createdAt: row.createdAt, updatedAt: row.updatedAt })) };
+  }
+  if (action === 'addMember') {
+    const targetId = Number(input?.userId);
+    if (!Number.isSafeInteger(targetId) || targetId <= 0 || targetId === APP_OWNER_ID) throw new EndpointError('Enter a valid Telegram user ID.');
+    const existing = await db.select().from(appAccessMembers).where(eq(appAccessMembers.userId, targetId)).get();
+    if (existing?.enabled) return { ok: true, alreadyAllowed: true };
+    if (existing) {
+      await db.update(appAccessMembers).set({ enabled: true, unlocked: false, failedAttempts: 0, lockedUntil: 0, updatedAt: now() }).where(eq(appAccessMembers.userId, targetId)).run();
+    } else {
+      await db.insert(appAccessMembers).values({ userId: targetId, enabled: true, unlocked: false, failedAttempts: 0, lockedUntil: 0, createdAt: now(), updatedAt: now() }).run();
+    }
+    return { ok: true };
+  }
+  if (action === 'revokeMember') {
+    const targetId = Number(input?.userId);
+    if (!Number.isSafeInteger(targetId) || targetId <= 0 || targetId === APP_OWNER_ID) throw new EndpointError('Invalid member ID.');
+    await db.update(appAccessMembers).set({ enabled: false, unlocked: false, failedAttempts: 0, lockedUntil: 0, updatedAt: now() }).where(eq(appAccessMembers.userId, targetId)).run();
+    return { ok: true };
+  }
+  throw new EndpointError('Unknown access action.');
+}
