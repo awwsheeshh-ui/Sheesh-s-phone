@@ -11,7 +11,11 @@
       if (next === undefined || next === value) break;
       value = next;
     }
-    if (value?.error) throw new Error(value.error.message || 'Access request failed.');
+    if (value?.error) {
+      const failure = new Error(value.error.message || value.error.description || 'Access request failed.');
+      failure.code = value.error.parameters?.code || value.error.code || null;
+      throw failure;
+    }
     return value;
   };
   function call(input) {
@@ -124,6 +128,12 @@
       }
     } catch (error) { $('amMembers').textContent = error.message || 'Could not load members.'; }
   }
+  const saveFailureCopy = code => ({
+    PIN_SAVE_RANDOM_UNAVAILABLE: 'This runtime cannot generate a secure salt, so the code was not changed. Try again from the Telegram app.',
+    PIN_SAVE_HASH_FAILED: 'The server could not hash the code, so it was not changed. Try again in a moment.',
+    PIN_SAVE_DATABASE_FAILED: 'The code was hashed but the database rejected it. Nothing changed — retry, or use /setcode in the bot DM.',
+    PIN_INVALID: 'Enter exactly four digits.',
+  }[code] || '');
   async function savePin() {
     const pin = $('amPin').value, confirmPin = $('amPinConfirm').value, status = $('amPinStatus');
     if (!/^\d{4}$/.test(pin) || pin !== confirmPin) { status.textContent = 'Enter matching four-digit codes.'; return; }
@@ -136,8 +146,10 @@
       if (!result?.ok || !result?.configured) throw new Error('The server did not confirm the save. Please try again.');
       $('amPin').value = ''; $('amPinConfirm').value = '';
       status.textContent = 'Omnitrix code saved securely.';
+      refreshManager();
     } catch (error) {
-      status.textContent = error.message || 'Could not save code. Please try again.';
+      const hint = saveFailureCopy(error.code);
+      status.textContent = hint || error.message || 'Could not save code. Please try again.';
     } finally {
       button.disabled = false;
       button.textContent = 'Save code';

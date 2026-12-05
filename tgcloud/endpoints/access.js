@@ -1,23 +1,10 @@
 import { api, db, EndpointError } from 'sdk';
 import { eq } from 'sdk/db';
-import { appAccessMembers, appLockSettings, appAccessVisits } from '../schema.js';
+import { appAccessMembers, appAccessVisits } from '../schema.js';
 import { APP_OWNER_ID } from '../lib/auth.js';
+import { PinError, getSettings, isValidPin, savePin, verifyPin } from '../lib/pin.js';
 
-const ITERATIONS = 160000;
 const now = () => Math.floor(Date.now() / 1000);
-function hex(bytes) { return [...new Uint8Array(bytes)].map(v => v.toString(16).padStart(2, '0')).join(''); }
-function fromHex(value) { return Uint8Array.from(String(value).match(/.{2}/g) || [], part => parseInt(part, 16)); }
-async function hashPin(pin, salt, iterations = ITERATIONS) {
-  if (!globalThis.crypto?.subtle) throw new EndpointError('Secure PIN verification is unavailable.');
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: fromHex(salt), iterations, hash: 'SHA-256' }, key, 256);
-  return hex(bits);
-}
-function sameHash(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  let diff = 0; for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
 function getUser(ctx) {
   const id = ctx?.initData?.user?.id;
   if (!Number.isSafeInteger(id) || id <= 0) throw new EndpointError('Open Shytphone from Telegram.');
@@ -25,9 +12,6 @@ function getUser(ctx) {
 }
 async function requireOwner(userId) {
   if (userId !== APP_OWNER_ID) throw new EndpointError('Owner access required.');
-}
-async function getSettings() {
-  return db.select().from(appLockSettings).where(eq(appLockSettings.id, 1)).get();
 }
 
 export default async function(input, ctx) {
@@ -93,11 +77,20 @@ export default async function(input, ctx) {
     if (member.unlocked) return { ok: true, unlocked: true };
     if (Number(member.lockedUntil || 0) > now()) return { ok: false, retryAfter: Number(member.lockedUntil) - now() };
     const pin = String(input?.pin ?? '');
-    if (!/^\d{4}$/.test(pin)) throw new EndpointError('Enter the four-digit Omnitrix code.');
+    if (!isValidPin(pin)) throw new EndpointError('Enter the four-digit Omnitrix code.');
     const settings = await getSettings();
     if (!settings) throw new EndpointError('The Omnitrix has not been configured yet.');
-    const candidate = await hashPin(pin, settings.salt, settings.iterations);
-    if (!sameHash(candidate, settings.pinHash)) {
+    let matches = false;
+    try { matches = verifyPin(pin, settings); }
+    catch (error) {
+      // A damaged row must read as a refused PIN, not an opaque server failure.
+      console.error('Omnitrix PIN verification failed', { code: error?.code || null });
+      if (error instanceof PinError && error.code === 'PIN_ROW_INVALID') {
+        throw new EndpointError('The Omnitrix settings are damaged. The owner must set the code again.', { code: error.code });
+      }
+      throw new EndpointError('The code could not be verified. Please try again.', { code: 'PIN_VERIFY_FAILED' });
+    }
+    if (!matches) {
       const attempts = Number(member.failedAttempts || 0) + 1;
       const lockedUntil = attempts >= 5 ? now() + 60 : Number(member.lockedUntil || 0);
       await db.update(appAccessMembers).set({ failedAttempts: attempts >= 5 ? 0 : attempts, lockedUntil, updatedAt: now() }).where(eq(appAccessMembers.userId, userId)).run();
@@ -110,33 +103,15 @@ export default async function(input, ctx) {
   await requireOwner(userId);
   if (action === 'setPin') {
     const pin = String(input?.pin ?? '');
-    if (!/^\d{4}$/.test(pin)) throw new EndpointError('The Omnitrix code must contain exactly four digits.');
-    if (!globalThis.crypto?.getRandomValues) throw new EndpointError('Secure PIN setup is unavailable.');
-    let stage = 'secure-random';
+    if (!isValidPin(pin)) throw new EndpointError('The Omnitrix code must contain exactly four digits.');
     try {
-      const saltBytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
-      const salt = hex(saltBytes);
-      stage = 'hash';
-      const pinHash = await hashPin(pin, salt, ITERATIONS);
-      stage = 'database-write';
-      const values = { salt, pinHash, iterations: ITERATIONS, updatedAt: now() };
-      // Atomic upsert avoids a read-then-write race and handles both initial setup and changes.
-      await db.insert(appLockSettings).values({ id: 1, ...values })
-        .onConflictDoUpdate({ target: appLockSettings.id, set: values }).run();
-      return { ok: true, configured: true };
+      const saved = await savePin(pin);
+      return { ok: true, configured: true, iterations: saved.iterations };
     } catch (error) {
-      console.error('Omnitrix owner PIN save failed', {
-        stage,
-        message: String(error?.message || error),
-        code: error?.code || null,
-      });
-      const stageMessages = {
-        'secure-random': 'PIN setup failed: secure random generation is unavailable.',
-        hash: 'PIN setup failed: secure hashing is unavailable.',
-        'database-write': 'PIN generated securely, but the database could not save it.',
-      };
-      const code = 'PIN_SAVE_' + stage.toUpperCase().replace(/-/g, '_');
-      throw new EndpointError((stageMessages[stage] || 'The code could not be saved. Please try again.') + ' [' + code + ']');
+      // Safe, stage-specific failure: the code stays the same and the message
+      // carries only the machine-readable reason, never the PIN or hash.
+      const code = error instanceof PinError ? error.code : 'PIN_SAVE_FAILED';
+      throw new EndpointError(error?.message || 'The code could not be saved. Please try again.', { code });
     }
   }
   if (action === 'members') {
