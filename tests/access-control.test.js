@@ -36,10 +36,16 @@ test('all existing data endpoints enforce the central access gate', () => {
   }
 });
 
-test('bot uploads silently ignore users without unlocked access', () => {
+test('bot uploads silently ignore strangers but never gate the owner', () => {
   const handler = read('tgcloud/handlers/message.js');
+  const lib = read('tgcloud/lib/access.js');
+  const auth = read('tgcloud/lib/auth.js');
   assert.ok(handler.includes('isAppUserAllowedAndUnlocked'));
-  assert.ok(handler.includes('if (!(await isAppUserAllowedAndUnlocked(userId))) return;'));
+  assert.ok(handler.includes("if (userId !== APP_OWNER_ID && !(await isAppUserAllowedAndUnlocked(userId))) return;"),
+    'the owner is never gated out of their own DM commands');
+  // An account that dialed in once is remembered; approval is an optional grant.
+  assert.ok(lib.includes('member?.enabled || member?.unlocked'), 'a remembered unlock is enough for the bot');
+  assert.ok(auth.includes('!member?.enabled && !member?.unlocked'), 'sync endpoints accept a remembered unlock');
 });
 
 test('owner manager can revoke and re-approve members without changing the lock UI', () => {
@@ -166,4 +172,30 @@ test('owner can set Omnitrix code by private bot DM without retaining the PIN me
   const deleteAt = handler.indexOf('api.deleteMessage');
   const saveAt = handler.indexOf('savePin(setCodeMatch[1])');
   assert.ok(deleteAt < saveAt, 'the secret message is deleted before the code is saved');
+});
+
+test('sync endpoints let in an account that dialed in, even unapproved', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const source = read('tgcloud/lib/auth.js')
+    .replace(/^import .*;$/gm, '')
+    .replaceAll('export ', '');
+  const make = row => {
+    const sandbox = {
+      __out: {}, APP_OWNER_ID: 1, EndpointError: class extends Error {},
+      appAccessMembers: 'appAccessMembers', eq: () => ({}),
+      db: { select: () => ({ from: () => ({ where: () => ({ get: async () => row }) }) }) },
+    };
+    runInNewContext(source + '\n;__out.fn = requireUser;', sandbox);
+    return sandbox.__out.fn;
+  };
+  const ctx = id => ({ initData: { user: { id } } });
+
+  // The reported failure: dialed in via the lock screen, no approval.
+  assert.equal(await make({ userId: 222, enabled: false, unlocked: true })(ctx(222)), 222,
+    'a remembered unlock is enough to sync');
+  // Approval alone still works.
+  assert.equal(await make({ userId: 222, enabled: true, unlocked: false })(ctx(222)), 222);
+  // Revoked, or never dialed in, is still refused.
+  await assert.rejects(make({ userId: 222, enabled: false, unlocked: false })(ctx(222)), /access is unavailable/);
+  await assert.rejects(make(null)(ctx(222)), /access is unavailable/);
 });

@@ -6,5 +6,6 @@ import { APP_OWNER_ID } from './auth.js';
 export async function isAppUserAllowedAndUnlocked(userId) {
   if (Number(userId) === APP_OWNER_ID) return true;
   const member = await db.select().from(appAccessMembers).where(eq(appAccessMembers.userId, Number(userId))).get();
-  return !!(member?.enabled && member?.unlocked);
+  // Mirrors requireUser: a remembered unlock is enough; approval is optional.
+  return !!(member?.enabled || member?.unlocked);
 }
