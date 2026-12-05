@@ -1,6 +1,7 @@
 import { api, db, EndpointError } from 'sdk';
 import { and, eq } from 'sdk/db';
 import { galleryItems } from '../schema.js';
+import { requireUser } from '../lib/auth.js';
 
 import { STORAGE_CHANNEL_ID } from '../lib/config.js';
 
