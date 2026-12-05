@@ -9,7 +9,7 @@ const table={userId:'userId'};
 class EndpointError extends Error {}
 function endpointFor({row,result,projects}){
   const db={select(){return {from(){return {where(){return {async get(){return row}}}}}}}};
-  return runInNewContext(source,{db,EndpointError,eq:()=>true,userNotes:table,sanitizeRichHtml,
+  return runInNewContext(source,{db,EndpointError,eq:()=>true,userNotes:table,sanitizeRichHtml,async requireUser(ctx){const id=ctx?.initData?.user?.id;if(!Number.isSafeInteger(id)||id<=0)throw new EndpointError('Open Shytphone from Telegram to sync your data.');return id;},
     async saveLegacy(...args){return result},async tryProjectSnapshot(...args){projects.push(args)},Number,Array,JSON});
 }
 
