@@ -70,7 +70,7 @@ body{font-family:var(--font-ui);color:#d9e8c6;-webkit-user-select:none;user-sele
 #arches .ln2{fill:none;stroke:rgba(var(--lime-rgb),.07);stroke-width:1}
 .fog{position:absolute;width:150%;height:55%;border-radius:50%;
   background:radial-gradient(closest-side, rgba(var(--lime-rgb),.15), rgba(var(--lime-rgb),.04) 60%, transparent);
-  animation:fogDrift 26s ease-in-out infinite alternate;will-change:transform}
+  animation:fogDrift 26s ease-in-out infinite alternate}
 .f1{top:-12%;left:-35%}
 .f2{top:32%;left:-15%;animation-duration:34s;animation-delay:-9s}
 .f3{bottom:-18%;left:-45%;animation-duration:30s;animation-delay:-15s}
@@ -107,9 +107,9 @@ body{font-family:var(--font-ui);color:#d9e8c6;-webkit-user-select:none;user-sele
 .clock{position:relative;display:block;font:700 64px/1 var(--font-ui);letter-spacing:.06em;color:var(--lime-hi);
   text-shadow:0 0 18px rgba(var(--lime-rgb),.55),0 0 2px rgba(var(--lime-rgb),.9)}
 .clock::before,.clock::after{content:attr(data-text);position:absolute;left:0;right:0;top:0;opacity:0;pointer-events:none}
-.clock.glitch{animation:clkShake .32s steps(2) 1}
-.clock.glitch::before{opacity:.9;color:#ff2f55;mix-blend-mode:screen;animation:clkA .32s steps(3) 1}
-.clock.glitch::after{opacity:.9;color:#eaffc0;mix-blend-mode:screen;animation:clkB .32s steps(3) 1}
+.clock.glitch{animation:clkShake .22s ease-out 1}
+.clock.glitch::before{opacity:.45;color:#ff2f55;mix-blend-mode:screen;animation:clkA .32s steps(3) 1}
+.clock.glitch::after{opacity:.45;color:#eaffc0;mix-blend-mode:screen;animation:clkB .32s steps(3) 1}
 @keyframes clkShake{0%{transform:translateX(0)}30%{transform:translateX(-3px) skewX(-6deg)}60%{transform:translateX(3px)}100%{transform:none}}
 @keyframes clkA{0%{clip-path:inset(8% 0 62% 0);transform:translate(-5px,0)}33%{clip-path:inset(56% 0 14% 0);transform:translate(4px,0)}66%{clip-path:inset(30% 0 40% 0);transform:translate(-2px,0)}100%{clip-path:inset(0 0 100% 0)}}
 @keyframes clkB{0%{clip-path:inset(60% 0 8% 0);transform:translate(5px,0)}33%{clip-path:inset(10% 0 66% 0);transform:translate(-4px,0)}66%{clip-path:inset(44% 0 24% 0);transform:translate(3px,0)}100%{clip-path:inset(0 0 100% 0)}}
@@ -128,7 +128,7 @@ body{font-family:var(--font-ui);color:#d9e8c6;-webkit-user-select:none;user-sele
 #rose{width:100%;height:100%;will-change:transform;overflow:visible}
 #rose .r{fill:none;stroke:rgba(var(--lime-rgb),.17);stroke-width:2}
 #rose .r2{fill:rgba(var(--lime-rgb),.025);stroke:rgba(var(--lime-rgb),.15);stroke-width:2}
-#omni{position:relative;width:100%;height:auto;display:block;overflow:hidden;will-change:transform}
+#omni{position:relative;width:100%;height:auto;display:block;overflow:hidden}
 
 .bottom{position:relative;z-index:3;text-align:center;padding:0 24px calc(env(safe-area-inset-bottom,0px) + 26px)}
 .hint{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:rgba(var(--lime-rgb),.5);line-height:1.8}
@@ -159,7 +159,7 @@ body{font-family:var(--font-ui);color:#d9e8c6;-webkit-user-select:none;user-sele
 #hg.spin{animation:hgSpin 1s cubic-bezier(.55,0,.25,1) forwards}
 @keyframes hgSpin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(360deg) scale(1.22)}100%{transform:rotate(720deg) scale(1.05)}}
 #dg{opacity:0;transition:opacity .1s}
-#dg.on{opacity:1;animation:holo 2.6s steps(1,end) infinite}
+#dg.on{opacity:1;animation:none}
 @keyframes holo{
   0%{opacity:1;transform:translate(0,0)}
   6%{opacity:.7;transform:translate(3px,0)}
@@ -174,7 +174,7 @@ body{font-family:var(--font-ui);color:#d9e8c6;-webkit-user-select:none;user-sele
 #dgPop{transform-box:fill-box;transform-origin:center}
 .digitText{font-family:var(--font-hud);font-size:340px;text-anchor:middle;fill:var(--lime-hi)}
 .digitGlow{font-family:var(--font-hud);font-size:340px;text-anchor:middle;fill:var(--lime)}
-.scanScroll{animation:scanMove 1.1s linear infinite}
+.scanScroll{animation:none}
 @keyframes scanMove{to{transform:translateY(8px)}}
 #flash{transform-box:fill-box;transform-origin:center;opacity:0}
 #flash2{transform-box:fill-box;transform-origin:center;opacity:0}
@@ -489,10 +489,13 @@ function haptic(kind) {
 /* ============================================================
    Audio — reuse the exact sound design from the existing repo
    ============================================================ */
-let hum = null, nbuf = null, master = null, lastChirp = 0;
+let ac = null, hum = null, nbuf = null, master = null, lastChirp = 0;
 const actx = () => {
+  if (!CONFIG.SOUND) return null;
   if (!ac) {
-    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    ac = new AudioContextClass();
     master = ac.createGain(); master.gain.value = .9;
     const comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination);
   }
@@ -502,7 +505,8 @@ const actx = () => {
 function ensureAudio() { try { actx(); } catch (e) {} }
 function tone(f, dur, o = {}) {
   try {
-    const c = actx(), os = c.createOscillator(), g = c.createGain(), t = c.currentTime + (o.delay || 0), v = o.vol || .1;
+    const c = actx(); if (!c) return;
+    const os = c.createOscillator(), os = c.createOscillator(), g = c.createGain(), t = c.currentTime + (o.delay || 0), v = o.vol || .1;
     os.type = o.type || 'sine'; os.frequency.setValueAtTime(f, t);
     if (o.to) os.frequency.exponentialRampToValueAtTime(o.to, t + dur);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
@@ -511,7 +515,8 @@ function tone(f, dur, o = {}) {
 }
 function noise(dur, o = {}) {
   try {
-    const c = actx(), t = c.currentTime + (o.delay || 0);
+    const c = actx(); if (!c) return;
+    const t = c.currentTime + (o.delay || 0);
     if (!nbuf) { nbuf = c.createBuffer(1, c.sampleRate * .5, c.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     src.buffer = nbuf; src.loop = true; f.type = o.type || 'bandpass'; f.frequency.value = o.fc || 2000; f.Q.value = o.q || 1;
@@ -544,7 +549,8 @@ const sfx = {
 };
 function humStart() {
   try {
-    const c = actx(), o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+    const c = actx(); if (!c) return;
+    const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
     o.type = 'sawtooth'; o.frequency.value = 70; f.type = 'lowpass'; f.frequency.value = 380;
     g.gain.setValueAtTime(.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(.04, c.currentTime + .12);
     o.connect(f); f.connect(g); g.connect(master); o.start(); hum = { o, g };
@@ -1125,10 +1131,10 @@ tick(); setInterval(tick, 1000);
   setTimeout(() => {
     if (!RM) {
       const c = $('clock'); c.classList.add('glitch');
-      setTimeout(() => c.classList.remove('glitch'), 340);
+      setTimeout(() => c.classList.remove('glitch'), 240);
     }
     glitchLoop();
-  }, 2500 + Math.random() * 5500);
+  }, 12000 + Math.random() * 10000);
 })();
 
 const ALIENS = [

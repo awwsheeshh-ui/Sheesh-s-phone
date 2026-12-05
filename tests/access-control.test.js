@@ -9,6 +9,10 @@ test('Omnitrix screen keeps its dial effects and contains no demo PIN', () => {
   for (const marker of ['id="lock"', 'id="fx"', 'id="pips"', 'id="wipe"', 'omnitrix:verify', 'omnitrix:unlocked']) assert.ok(html.includes(marker), marker);
   assert.equal(html.includes("const CODE = '1010'"), false);
   assert.equal(html.includes("entry === CODE"), false);
+  assert.ok(html.includes('let ac = null'), 'AudioContext is declared before use');
+  assert.ok(html.includes('if (!CONFIG.SOUND) return null'), 'sound setting is respected');
+  assert.ok(html.includes('#dg.on{opacity:1;animation:none}'), 'digit display does not strobe');
+  assert.ok(html.includes('.scanScroll{animation:none}'), 'SVG scan layer stays stable on mobile');
 });
 
 test('shared Omnitrix code is salted and PBKDF2-hashed on the server', () => {
