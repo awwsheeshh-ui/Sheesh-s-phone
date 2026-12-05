@@ -506,7 +506,7 @@ function ensureAudio() { try { actx(); } catch (e) {} }
 function tone(f, dur, o = {}) {
   try {
     const c = actx(); if (!c) return;
-    const os = c.createOscillator(), os = c.createOscillator(), g = c.createGain(), t = c.currentTime + (o.delay || 0), v = o.vol || .1;
+    const os = c.createOscillator(), g = c.createGain(), t = c.currentTime + (o.delay || 0), v = o.vol || .1;
     os.type = o.type || 'sine'; os.frequency.setValueAtTime(f, t);
     if (o.to) os.frequency.exponentialRampToValueAtTime(o.to, t + dur);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur);

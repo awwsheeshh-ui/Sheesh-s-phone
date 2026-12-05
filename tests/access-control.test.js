@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { Script } from 'node:vm';
 
 const read = path => readFileSync(path, 'utf8');
 
@@ -52,4 +53,11 @@ test('owner manager can revoke and re-approve members without changing the lock 
   assert.ok(ui.includes('if (!status.allowed || !status.unlocked)'));
   assert.ok(ui.includes('showLock()'));
   assert.ok(ui.includes('Pending · opened the lock screen'));
+});
+
+test('Omnitrix inline JavaScript parses before runtime', () => {
+  const html = read('web/omnitrix-lockscreen.html');
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+  assert.ok(scripts.length, 'lock screen has an inline script');
+  for (const match of scripts) new Script(match[1]);
 });
