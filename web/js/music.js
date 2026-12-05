@@ -186,10 +186,15 @@
       status('Could not load "'+(track.title||'this track')+'". Open Music diagnostics below.','error');
     }finally{loadingTrack=false}
   }
-  function playPlaylist(shuffle=false){
+  async function playPlaylist(shuffle=false){
     const playlist=playlists.find(p=>p.id===activePlaylistId);if(!playlist)return;
+    const wanted=new Set(playlist.trackIds.map(Number));
+    while(offset!==null&&playlist.trackIds.some(id=>!tracks.some(t=>Number(t.id)===Number(id)))){
+      const before=offset;await load(true);if(offset===before)break;
+    }
     playlistQueue=playlist.trackIds.map(id=>tracks.findIndex(t=>Number(t.id)===Number(id))).filter(i=>i>=0);
-    if(!playlistQueue.length){status('This playlist has no loaded songs yet.','warning');return}
+    if(!playlistQueue.length){status('No songs from this playlist are available in your library.','warning');return}
+    if(playlistQueue.length!==wanted.size)status('Some playlist songs are unavailable; playing the available tracks.','warning');
     if(shuffle){for(let i=playlistQueue.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[playlistQueue[i],playlistQueue[j]]=[playlistQueue[j],playlistQueue[i]]}}
     playlistCursor=0;play(playlistQueue[0],true);
   }
@@ -220,7 +225,7 @@
       const incoming=result.items;
       tracks=append?[...tracks,...incoming.filter(x=>!tracks.some(t=>String(t.id)===String(x.id)))]:incoming;
       offset=Number.isSafeInteger(result.nextOffset)?result.nextOffset:null;
-      renderTracks();
+      renderPlaylists();
       const storage=result.storage||{};
       if(result.diagnostic?.code==='MUSIC_DATABASE_READ_FAILED'){
         diagnostic(result.diagnostic.code,result.diagnostic.stage,result.diagnostic.message||'Music database could not be queried.');
