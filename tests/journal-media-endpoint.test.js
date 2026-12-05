@@ -31,6 +31,7 @@ function makeEndpoint({ row = null, userId = 22 } = {}) {
   };
   const endpoint = runInNewContext(source, {
     api, db, EndpointError, InputFile, journalMedia,
+    async requireUser(ctx) { const id = ctx?.initData?.user?.id; if (!Number.isSafeInteger(id) || id <= 0) throw new EndpointError('Open Shytphone from Telegram'); return id; },
     and: (...conditions) => conditions,
     eq: (column, value) => ({ column, value }),
     decodeJournalImage, encodeJournalImage, JOURNAL_MEDIA_MAX_BYTES, Uint8Array,
