@@ -1,0 +1,1122 @@
+From 0442eff77263d25a790d3945e35c59e8dc1d85b4 Mon Sep 17 00:00:00 2001
+From: Arena Agent <agent@arena.ai>
+Date: Sat, 5 Dec 2026 19:51:20 +0000
+Subject: [PATCH] Fix Omnitrix PIN save failures with portable PBKDF2
+
+The owner PIN save failed because tgcloud/endpoints/access.js and the
+/setcode DM handler both required crypto.subtle, which is not exposed to
+every isolate invocation. Both paths also had their own copy of the
+hashing and upsert, so a fix in one did not reach the other.
+
+- Add tgcloud/lib/pbkdf2.js: pure-JS SHA-256/HMAC/PBKDF2 (no globals),
+  verified against node:crypto and the RFC 4231/7914 vectors.
+- Add tgcloud/lib/pin.js: single save/verify path with a 5-attempt lockout,
+  atomic upsert, and PIN_SAVE_RANDOM_UNAVAILABLE / PIN_SAVE_HASH_FAILED /
+  PIN_SAVE_DATABASE_FAILED codes that never include the PIN or hash.
+- Stop hashing at 50000 iterations by default; each row stores its own
+  count, so existing 160000 rows keep verifying and no migration is needed.
+- Point the Access Manager endpoint and the /setcode handler at lib/pin.js.
+- Surface the failure code in the UI and in the owner's DM.
+- Add 23 tests: crypto vectors, PIN storage, and the endpoint end-to-end
+  against an in-memory DB, including a no-crypto.subtle runtime.
+
+Co-authored-by: arena-agent <297053741+arena-agent@users.noreply.github.com>
+---
+ tests/access-control.test.js  |  46 +++++---
+ tests/access-endpoint.test.js | 208 ++++++++++++++++++++++++++++++++++
+ tests/pin-store.test.js       | 192 +++++++++++++++++++++++++++++++
+ tests/pin.test.js             |  94 +++++++++++++++
+ tgcloud/endpoints/access.js   |  67 ++++-------
+ tgcloud/handlers/message.js   |  31 ++---
+ tgcloud/lib/pbkdf2.js         | 160 ++++++++++++++++++++++++++
+ tgcloud/lib/pin.js            | 105 +++++++++++++++++
+ web/js/access.js              |  16 ++-
+ 9 files changed, 835 insertions(+), 84 deletions(-)
+ create mode 100644 tests/access-endpoint.test.js
+ create mode 100644 tests/pin-store.test.js
+ create mode 100644 tests/pin.test.js
+ create mode 100644 tgcloud/lib/pbkdf2.js
+ create mode 100644 tgcloud/lib/pin.js
+
+diff --git a/tests/access-control.test.js b/tests/access-control.test.js
+index 19f3ed2..97c9c0a 100644
+--- a/tests/access-control.test.js
++++ b/tests/access-control.test.js
+@@ -17,13 +17,15 @@ test('Omnitrix screen keeps its dial effects and contains no demo PIN', () => {
+ });
+ 
+ test('shared Omnitrix code is salted and PBKDF2-hashed on the server', () => {
+-  const endpoint = read('tgcloud/endpoints/access.js');
++  const pin = read('tgcloud/lib/pin.js');
++  const crypto = read('tgcloud/lib/pbkdf2.js');
+   const schema = read('tgcloud/schema.js');
+-  assert.ok(endpoint.includes('PBKDF2'));
+-  assert.ok(endpoint.includes('crypto.subtle.deriveBits'));
+-  assert.ok(endpoint.includes('crypto.getRandomValues'));
++  assert.ok(pin.includes('pbkdf2Sha256'), 'PIN rows are hashed with PBKDF2');
++  assert.ok(pin.includes('getRandomValues'), 'each save mints a random salt');
++  assert.ok(crypto.includes('PBKDF2-HMAC-SHA256'), 'the portable PRF is PBKDF2-HMAC-SHA256');
+   assert.ok(schema.includes("table('app_lock_settings'"));
+   assert.ok(schema.includes("pin_hash"));
++  assert.ok(schema.includes("iterations: integer('iterations')"), 'the iteration count is stored per row');
+ });
+ 
+ test('all existing data endpoints enforce the central access gate', () => {
+@@ -80,9 +82,9 @@ test('Omnitrix restores the original Rubik Glitch number font without reintroduc
+ });
+ 
+ test('owner PIN update handles both first-time setup and subsequent changes atomically', () => {
+-  const endpoint = read('tgcloud/endpoints/access.js');
+-  assert.ok(endpoint.includes('db.insert(appLockSettings).values({ id: 1, ...values })'));
+-  assert.ok(endpoint.includes('onConflictDoUpdate({ target: appLockSettings.id, set: values })'));
++  const pin = read('tgcloud/lib/pin.js');
++  assert.ok(pin.includes('db.insert(appLockSettings).values({ id: 1, ...payload })'));
++  assert.ok(pin.includes('onConflictDoUpdate({ target: appLockSettings.id, set: payload })'));
+ });
+ 
+ test('access member profiles retain Telegram first and last names', () => {
+@@ -97,16 +99,21 @@ test('access member profiles retain Telegram first and last names', () => {
+ 
+ test('owner PIN save uses atomic upsert and reports server-side failures safely', () => {
+   const endpoint = read('tgcloud/endpoints/access.js');
++  const pin = read('tgcloud/lib/pin.js');
+   const ui = read('web/js/access.js');
+-  assert.ok(endpoint.includes('onConflictDoUpdate({ target: appLockSettings.id, set: values })'));
+-  assert.ok(endpoint.includes("stage = 'database-write'"));
+-  assert.ok(endpoint.includes("console.error('Omnitrix owner PIN save failed'"));
+-  assert.ok(endpoint.includes("PIN_SAVE_"));
+-  assert.ok(endpoint.includes("secure hashing is unavailable"));
+-  assert.ok(endpoint.includes("database could not save it"));
+-  assert.ok(endpoint.includes("PIN generated securely"));
++  assert.ok(pin.includes('onConflictDoUpdate({ target: appLockSettings.id, set: payload })'));
++  assert.ok(pin.includes("console.error('Omnitrix PIN save failed'"));
++  assert.ok(pin.includes("'PIN_SAVE_DATABASE_FAILED'"));
++  assert.ok(pin.includes("'PIN_SAVE_RANDOM_UNAVAILABLE'"));
++  assert.ok(pin.includes("'PIN_SAVE_HASH_FAILED'"));
++  // The endpoint turns the PinError into an EndpointError carrying the code.
++  assert.ok(endpoint.includes('throw new EndpointError(error?.message'));
++  assert.ok(endpoint.includes("{ code }"));
++  assert.equal(endpoint.includes('crypto.subtle'), false, 'no runtime-specific crypto gate');
+   assert.ok(ui.includes('result?.ok') && ui.includes('result?.configured'));
+   assert.ok(ui.includes("button.textContent = 'Saving…'"));
++  assert.ok(ui.includes('PIN_SAVE_DATABASE_FAILED'), 'the UI explains each failure code');
++  assert.ok(ui.includes('error.code'));
+ });
+ 
+ test('Omnitrix background has restrained Ben 10 green dark dust motion', () => {
+@@ -122,8 +129,13 @@ test('owner can set Omnitrix code by private bot DM without retaining the PIN me
+   assert.ok(handler.includes("userId === APP_OWNER_ID"));
+   assert.ok(handler.includes('/setcode'));
+   assert.ok(handler.includes('api.deleteMessage'));
+-  assert.ok(handler.includes('appLockSettings'));
+-  assert.ok(handler.includes('PBKDF2'));
+-  assert.ok(handler.includes('onConflictDoUpdate'));
+   assert.ok(handler.includes('so the code was not changed'));
++  // The DM path shares the same storage as Access Manager instead of its own copy.
++  assert.ok(handler.includes("from '../lib/pin.js'"));
++  assert.ok(handler.includes('savePin(setCodeMatch[1])'));
++  assert.equal(handler.includes('appLockSettings'), false, 'no duplicated upsert in the handler');
++  assert.equal(handler.includes('crypto.subtle'), false, 'no runtime-specific crypto in the handler');
++  const deleteAt = handler.indexOf('api.deleteMessage');
++  const saveAt = handler.indexOf('savePin(setCodeMatch[1])');
++  assert.ok(deleteAt < saveAt, 'the secret message is deleted before the code is saved');
+ });
+diff --git a/tests/access-endpoint.test.js b/tests/access-endpoint.test.js
+new file mode 100644
+index 0000000..bec021b
+--- /dev/null
++++ b/tests/access-endpoint.test.js
+@@ -0,0 +1,208 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { runInNewContext } from 'node:vm';
++import { readFileSync } from 'node:fs';
++import { pbkdf2Sync, randomBytes } from 'node:crypto';
++import * as pbkdf2 from '../tgcloud/lib/pbkdf2.js';
++
++// `lib/pin.js` imports helpers that live in `lib/pbkdf2.js`; the tests strip
++// imports, so the same helpers are handed to the vm context explicitly.
++const { hex, fromHex, sameHex, DEFAULT_ITERATIONS, MAX_ITERATIONS, pbkdf2Sha256 } = pbkdf2;
++
++const OWNER = 111;
++const MEMBER = 222;
++
++// In-memory implementation of the tgcloud db builder, limited to what the
++// access endpoint and lib/pin.js use. Rows: settings always id 1; members and
++// visits keyed by userId.
++function fakeStore() {
++  const settings = new Map();
++  const members = new Map();
++  const visits = new Map();
++  const api = { sent: [], failSend: false, async sendMessage(payload) { if (this.failSend) throw Object.assign(new Error('blocked'), { code: 403 }); this.sent.push(payload); return { message_id: 1 }; } };
++  const tableOf = table => {
++    if (table === 'appLockSettings') return { get: () => settings, key: 'id' };
++    if (table === 'appAccessMembers') return { get: () => members, key: 'userId' };
++    if (table === 'appAccessVisits') return { get: () => visits, key: 'userId' };
++    throw new Error('unknown table ' + String(table));
++  };
++  const db = {
++    select() {
++      const query = { table: null, cond: null };
++      const builder = {
++        from(table) { query.table = table; return builder; },
++        where(cond) { query.cond = cond; return builder; },
++        // Every access-endpoint lookup is by primary key (settings id 1,
++        // member/visit userId), and the fake `eq` ignores its arguments.
++        async get() { const { get } = tableOf(query.table); return [...get().values()][0] ?? null; },
++        async all() { return [...tableOf(query.table).get().values()]; },
++      };
++      return builder;
++    },
++    insert(table) {
++      const { get, key } = tableOf(table);
++      let payload;
++      const builder = {
++        values(values) { payload = values; return builder; },
++        onConflictDoUpdate(options) { builder.conflictSet = options.set; return builder; },
++        async run() {
++          try {
++            const id = payload[key];
++            get().set(id, { ...(get().get(id) || {}), ...payload, ...(builder.conflictSet || {}) });
++            return { rowsAffected: 1, rows: [] };
++          } catch (error) {
++            throw new Error('fake insert failed: table=' + String(table) + ' id=' + payload?.[key] + ' key=' + key + ' msg=' + error.message);
++          }
++        },
++      };
++      return builder;
++    },
++    update(table) {
++      const { get } = tableOf(table);
++      let changes;
++      const builder = {
++        set(values) { changes = values; return builder; },
++        where() { return builder; },
++        async run() {
++          // The tests use one member/visit row, so update the first one.
++          for (const [id, row] of get()) get().set(id, { ...row, ...changes });
++          return { rowsAffected: 1, rows: [] };
++        },
++      };
++      return builder;
++    },
++  };
++  return { db, api, settings, members, visits };
++}
++
++const source = readFileSync('tgcloud/endpoints/access.js', 'utf8')
++  .replace(/^import .*;\n/gm, '')
++  .replace('export default async function', 'async function endpoint');
++const pinSource = readFileSync('tgcloud/lib/pin.js', 'utf8')
++  .replace(/^import .*;\n/gm, '')
++  .replaceAll('export const', 'const')
++  .replaceAll('export function', 'function')
++  .replaceAll('export async function', 'async function')
++  .replaceAll('export class', 'class');
++
++class EndpointError extends Error {
++  constructor(description, parameters) { super(description); this.description = description; this.parameters = parameters; }
++}
++
++function loadEndpoint(options = {}) {
++  const store = options.store ?? fakeStore();
++  // `crypto: undefined` still leaves a global `crypto` in a vm context on
++  // Node 22, so a missing CSPRNG has to be modelled by deleting the property.
++  const sandbox = { __out: {}, DEFAULT_ITERATIONS, MAX_ITERATIONS, TextEncoder, hex, fromHex, sameHex, pbkdf2Sha256,
++    appLockSettings: 'appLockSettings', db: store.db, eq: () => null, crypto: globalThis.crypto,
++    console: { error: () => {}, log: () => {}, warn: () => {} } };
++  if ('crypto' in options) sandbox.crypto = options.crypto;
++  if (sandbox.crypto === undefined) delete sandbox.crypto;
++  runInNewContext(pinSource + '\n;__out.pin = { PinError, getSettings, isValidPin, savePin, verifyPin };', sandbox);
++  const pin = sandbox.__out.pin;
++  const ctx = {
++    __out: {},
++    EndpointError, db: store.db, api: store.api, eq: () => null,
++    appAccessMembers: 'appAccessMembers', appAccessVisits: 'appAccessVisits',
++    APP_OWNER_ID: OWNER, PinError: pin.PinError, getSettings: pin.getSettings,
++    isValidPin: pin.isValidPin, savePin: pin.savePin, verifyPin: pin.verifyPin,
++    Number, Map, Set, String, Date,
++    console: { error: () => {}, log: () => {}, warn: () => {} },
++  };
++  runInNewContext(source + '\n;__out.fn = endpoint;', ctx);
++  return { endpoint: ctx.__out.fn, store };
++}
++
++const ownerCtx = { initData: { user: { id: OWNER } } };
++const memberCtx = { initData: { user: { id: MEMBER } } };
++
++test('owner sets a code end-to-end and it is stored hashed, then a member unlocks with it', async () => {
++  const { endpoint, store } = loadEndpoint();
++  const saved = await endpoint({ action: 'setPin', pin: '2468' }, ownerCtx);
++  assert.equal(saved.ok, true);
++  assert.equal(saved.configured, true);
++  const row = store.settings.get(1);
++  assert.ok(row, 'settings row exists');
++  assert.equal(row.iterations, 50000);
++  assert.equal(JSON.stringify(row).includes('2468'), false, 'PIN is never stored in clear');
++
++  store.members.set(MEMBER, { userId: MEMBER, enabled: true, unlocked: false, failedAttempts: 0, lockedUntil: 0, createdAt: 1, updatedAt: 1 });
++  const wrong = await endpoint({ action: 'verify', pin: '1111' }, memberCtx);
++  assert.equal(wrong.ok, false);
++  assert.equal(store.members.get(MEMBER).unlocked, false);
++  const right = await endpoint({ action: 'verify', pin: '2468' }, memberCtx);
++  assert.equal(right.ok, true);
++  assert.equal(store.members.get(MEMBER).unlocked, true);
++});
++
++test('setPin works when the runtime has no crypto.subtle at all', async () => {
++  // Reproduce the reported failure: only getRandomValues is available.
++  const getRandomValues = array => { for (let i = 0; i < array.length; i++) array[i] = (i * 31 + 7) & 255; return array; };
++  const { endpoint, store } = loadEndpoint({ crypto: { getRandomValues } });
++  const result = await endpoint({ action: 'setPin', pin: '1357' }, ownerCtx);
++  assert.equal(result.ok, true);
++  const row = store.settings.get(1);
++  assert.equal(row.pinHash, pbkdf2Sync('1357', fromHex(row.salt), 50000, 32, 'sha256').toString('hex'));
++  store.members.set(MEMBER, { userId: MEMBER, enabled: true, unlocked: false, failedAttempts: 0, lockedUntil: 0, createdAt: 1, updatedAt: 1 });
++  assert.equal((await endpoint({ action: 'verify', pin: '1357' }, memberCtx)).ok, true);
++});
++
++test('a runtime without a CSPRNG returns a safe endpoint error, not a 500', async () => {
++  const { endpoint, store } = loadEndpoint({ crypto: undefined });
++  await assert.rejects(endpoint({ action: 'setPin', pin: '2468' }, ownerCtx), error => {
++    assert.equal(error instanceof EndpointError, true, 'EndpointError, so the client gets 400 + description');
++    assert.equal(error.parameters?.code, 'PIN_SAVE_RANDOM_UNAVAILABLE');
++    assert.equal(String(error.description).includes('2468'), false);
++    return true;
++  });
++  assert.equal(store.settings.size, 0);
++});
++
++test('an existing legacy row keeps verifying after the code path changes', async () => {
++  const store = fakeStore();
++  const salt = randomBytes(16);
++  store.settings.set(1, { id: 1, salt: hex(new Uint8Array(salt)), pinHash: pbkdf2Sync('8642', salt, 160000, 32, 'sha256').toString('hex'), iterations: 160000, updatedAt: 1 });
++  const { endpoint } = loadEndpoint({ store });
++  store.members.set(MEMBER, { userId: MEMBER, enabled: true, unlocked: false, failedAttempts: 0, lockedUntil: 0, createdAt: 1, updatedAt: 1 });
++  assert.equal((await endpoint({ action: 'verify', pin: '8642' }, memberCtx)).ok, true);
++});
++
++test('a damaged settings row yields a clear message instead of an internal error', async () => {
++  const store = fakeStore();
++  store.settings.set(1, { id: 1, salt: 'not-hex!', pinHash: 'ff'.repeat(32), iterations: 50000, updatedAt: 1 });
++  const { endpoint } = loadEndpoint({ store });
++  store.members.set(MEMBER, { userId: MEMBER, enabled: true, unlocked: false, failedAttempts: 0, lockedUntil: 0, createdAt: 1, updatedAt: 1 });
++  await assert.rejects(endpoint({ action: 'verify', pin: '1234' }, memberCtx), error => {
++    assert.equal(error instanceof EndpointError, true);
++    assert.match(error.description, /damaged/);
++    return true;
++  });
++});
++
++test('five wrong codes lock the member for a minute, then the right code still works', async () => {
++  const { endpoint, store } = loadEndpoint();
++  await endpoint({ action: 'setPin', pin: '2468' }, ownerCtx);
++  store.members.set(MEMBER, { userId: MEMBER, enabled: true, unlocked: false, failedAttempts: 0, lockedUntil: 0, createdAt: 1, updatedAt: 1 });
++  let last;
++  for (let i = 0; i < 5; i++) last = await endpoint({ action: 'verify', pin: '0000' }, memberCtx);
++  assert.equal(last.ok, false);
++  assert.equal(last.retryAfter, 60);
++  const locked = await endpoint({ action: 'verify', pin: '2468' }, memberCtx);
++  assert.equal(locked.ok, false, 'still locked out with the right code');
++  assert.equal(locked.retryAfter, 60);
++});
++
++test('non-owners cannot change the code', async () => {
++  const { endpoint, store } = loadEndpoint();
++  await assert.rejects(endpoint({ action: 'setPin', pin: '2468' }, memberCtx), /Owner access required/);
++  assert.equal(store.settings.size, 0);
++});
++
++test('status for a first-time visitor notifies the owner exactly once', async () => {
++  const { endpoint, store } = loadEndpoint();
++  await endpoint({ action: 'status' }, memberCtx);
++  await endpoint({ action: 'status' }, memberCtx);
++  assert.equal(store.api.sent.length, 1);
++  assert.ok(store.api.sent[0].text.includes(String(MEMBER)));
++  assert.equal(store.visits.get(MEMBER).notifiedAt > 0, true);
++});
+diff --git a/tests/pin-store.test.js b/tests/pin-store.test.js
+new file mode 100644
+index 0000000..f91ecaa
+--- /dev/null
++++ b/tests/pin-store.test.js
+@@ -0,0 +1,192 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { runInNewContext } from 'node:vm';
++import { readFileSync } from 'node:fs';
++import { pbkdf2Sync, randomBytes } from 'node:crypto';
++import { hex, pbkdf2Sha256 } from '../tgcloud/lib/pbkdf2.js';
++
++// --- a tiny in-memory stand-in for the tgcloud db builder -------------------
++// Only what lib/pin.js touches: select().from().where().get() and
++// insert().values().onConflictDoUpdate().run().
++function fakeDb(seed = null) {
++  const rows = new Map();
++  if (seed) rows.set(1, { id: 1, ...seed });
++  const state = { rows, writes: 0, failWrite: null };
++  const db = {
++    select() {
++      return { from() { return { where() { return { async get() { return rows.get(1) ?? null; } }; } }; } };
++    },
++    insert() {
++      return {
++        values(payload) {
++          return {
++            onConflictDoUpdate({ target, set }) {
++              return {
++                async run() {
++                  if (state.failWrite) throw state.failWrite;
++                  const current = rows.get(target) ?? {};
++                  const next = { ...current, ...payload, ...set };
++                  rows.set(target, next);
++                  state.writes += 1;
++                  return { rowsAffected: 1, lastInsertRowid: 0, rows: [] };
++                },
++              };
++            },
++          };
++        },
++      };
++    },
++  };
++  return { db, state };
++}
++
++// lib/pin.js imports from 'sdk', 'sdk/db' and '../schema.js'; rewrite the
++// imports exactly like tests/endpoints.test.js does for other modules.
++const source = readFileSync('tgcloud/lib/pin.js', 'utf8')
++  .replace(/^import .*;\n/gm, '')
++  .replaceAll('export const', 'const')
++  .replaceAll('export function', 'function')
++  .replaceAll('export async function', 'async function')
++  .replaceAll('export class', 'class');
++
++function loadPinModule({ db, crypto = globalThis.crypto }) {
++  const exports = {};
++  const wrapped = `${source}
++  ;Object.assign(__out, { PIN_PATTERN, PinError, isValidPin, randomSalt, hashNewPin, hashPin, verifyPin, getSettings, savePin });`;
++  const sandbox = {
++    __out: exports,
++    db,
++    eq: () => 'id=1',
++    appLockSettings: { id: 1 },
++    pbkdf2Sha256,
++    hex,
++    fromHex: value => {
++      if (typeof value !== 'string' || value.length % 2 || /[^0-9a-f]/.test(value)) throw new TypeError('bad hex');
++      return Uint8Array.from(value.match(/.{2}/g) || [], part => parseInt(part, 16));
++    },
++    sameHex: (a, b) => a === b,
++    DEFAULT_ITERATIONS: 50000,
++    MAX_ITERATIONS: 500000,
++    TextEncoder,
++    Number,
++    Date,
++    console: { error() {}, log() {}, warn() {} },
++    // Passing `crypto` (even as undefined) defines the global the module sees.
++    crypto,
++  };
++  runInNewContext(wrapped, sandbox);
++  Object.defineProperty(exports, '__sandbox', { value: sandbox, enumerable: false });
++  return exports;
++}
++
++test('a saved code verifies and is stored only as salt + hash', async () => {
++  const { db, state } = fakeDb();
++  const pin = loadPinModule({ db });
++  assert.equal(await pin.getSettings(), null);
++  const result = await pin.savePin('2468');
++  // Cross-realm objects (vm) fail deepEqual, so compare the fields directly.
++  assert.equal(result.ok, true);
++  assert.equal(result.configured, true);
++  assert.equal(result.iterations, 50000);
++  assert.equal(state.writes, 1);
++  const row = await pin.getSettings();
++  assert.equal(row.salt.length, 32);
++  assert.equal(row.pinHash.length, 64);
++  assert.equal(JSON.stringify(row).includes('2468'), false, 'the PIN itself is never stored');
++  assert.equal(pin.verifyPin('2468', row), true);
++  assert.equal(pin.verifyPin('1357', row), false);
++  assert.equal(pin.verifyPin('24680', row), false);
++  assert.equal(pin.verifyPin('2468', null), false);
++});
++
++test('changing the code overwrites the single settings row atomically', async () => {
++  const { db, state } = fakeDb();
++  const pin = loadPinModule({ db });
++  await pin.savePin('1111');
++  const first = await pin.getSettings();
++  await pin.savePin('2222');
++  const second = await pin.getSettings();
++  assert.equal(state.writes, 2);
++  assert.equal(state.rows.size, 1, 'still one row');
++  assert.notEqual(first.salt, second.salt, 'each save mints a fresh salt');
++  assert.equal(pin.verifyPin('1111', second), false);
++  assert.equal(pin.verifyPin('2222', second), true);
++});
++
++test('a legacy 160000-iteration row written by crypto.subtle still verifies', async () => {
++  const salt = randomBytes(16);
++  const iterations = 160000;
++  const pinHash = pbkdf2Sync('9876', salt, iterations, 32, 'sha256').toString('hex');
++  const { db } = fakeDb({ salt: salt.toString('hex'), pinHash, iterations, updatedAt: 1 });
++  const pin = loadPinModule({ db });
++  const row = await pin.getSettings();
++  assert.equal(pin.verifyPin('9876', row), true);
++  assert.equal(pin.verifyPin('1111', row), false);
++});
++
++test('a save works without crypto.subtle and reports a missing CSPRNG safely', async () => {
++  // The isolate only needs getRandomValues; hashing must not require subtle.
++  const getRandomValues = array => { for (let i = 0; i < array.length; i++) array[i] = i * 7 + 3; return array; };
++  const withoutSubtle = { getRandomValues };
++  const { db } = fakeDb();
++  const pin = loadPinModule({ db, crypto: withoutSubtle });
++  const saved = await pin.savePin('4321');
++  assert.equal(saved.ok, true);
++  assert.equal(pin.verifyPin('4321', await pin.getSettings()), true);
++
++  // `crypto: undefined` still leaves a global behind in vm (a fresh context
++  // exposes an undefined `crypto`), so clear it explicitly.
++  const noCrypto = loadPinModule({ db, crypto: undefined });
++  delete noCrypto.__sandbox.crypto;
++  await assert.rejects(noCrypto.savePin('4321'), error => {
++    assert.equal(error instanceof noCrypto.PinError, true);
++    assert.equal(error.code, 'PIN_SAVE_RANDOM_UNAVAILABLE');
++    assert.equal(String(error.message).includes('4321'), false);
++    return true;
++  });
++});
++
++test('a database failure is reported as PIN_SAVE_DATABASE_FAILED without leaking the PIN', async () => {
++  const { db, state } = fakeDb();
++  state.failWrite = Object.assign(new Error('SQLITE_BUSY: database is locked'), { code: 'SQLITE_BUSY' });
++  const pin = loadPinModule({ db });
++  await assert.rejects(pin.savePin('5555'), error => {
++    assert.equal(error.code, 'PIN_SAVE_DATABASE_FAILED');
++    assert.equal(String(error.message).includes('5555'), false);
++    return true;
++  });
++  assert.equal(await pin.getSettings(), null, 'a failed save leaves no partial row');
++});
++
++test('invalid codes are rejected before any hashing or write', async () => {
++  const { db, state } = fakeDb();
++  const pin = loadPinModule({ db });
++  for (const bad of ['123', '12345', 'abcd', '12 4', '', null, undefined]) {
++    await assert.rejects(pin.savePin(bad), error => error.code === 'PIN_INVALID', String(bad));
++  }
++  assert.equal(state.writes, 0);
++  assert.equal(pin.isValidPin('0000'), true);
++  // The endpoint passes String(input.pin), so a numeric body coerces.
++  assert.equal(pin.isValidPin(1234), true);
++  assert.equal(pin.isValidPin(12345), false);
++});
++
++test('a damaged stored salt surfaces as a safe row error, not a crash', () => {
++  const pin = loadPinModule({ db: fakeDb().db });
++  assert.throws(() => pin.verifyPin('1234', { salt: 'zz', pinHash: 'ff'.repeat(32), iterations: 50000 }), error => {
++    assert.equal(error.code, 'PIN_ROW_INVALID');
++    return true;
++  });
++});
++
++test('the endpoint used to gate on crypto.subtle, which some isolates lack', () => {
++  const endpoint = readFileSync('tgcloud/endpoints/access.js', 'utf8');
++  const handler = readFileSync('tgcloud/handlers/message.js', 'utf8');
++  assert.equal(endpoint.includes('crypto.subtle'), false, 'endpoint no longer needs crypto.subtle');
++  assert.equal(handler.includes('crypto.subtle'), false, 'DM command no longer needs crypto.subtle');
++  assert.ok(endpoint.includes("from '../lib/pin.js'"));
++  assert.ok(handler.includes("from '../lib/pin.js'"));
++  assert.ok(endpoint.includes('savePin(pin)'));
++  assert.ok(endpoint.includes('verifyPin(pin, settings)'));
++  assert.ok(handler.includes('savePin(setCodeMatch[1])'));
++});
+diff --git a/tests/pin.test.js b/tests/pin.test.js
+new file mode 100644
+index 0000000..8a7d9c9
+--- /dev/null
++++ b/tests/pin.test.js
+@@ -0,0 +1,94 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
++import { Sha256, sha256, hmacSha256, pbkdf2Sha256, fromHex, hex, sameHex, MAX_ITERATIONS } from '../tgcloud/lib/pbkdf2.js';
++
++const bytes = value => new TextEncoder().encode(value);
++const utf8 = value => Buffer.from(value, 'utf8');
++
++test('portable SHA-256 matches node:crypto at every padding boundary', () => {
++  for (const size of [0, 1, 55, 56, 57, 63, 64, 65, 119, 120, 127, 128, 129, 1000, 4096]) {
++    const data = randomBytes(size);
++    const expected = createHash('sha256').update(data).digest('hex');
++    assert.equal(hex(sha256(new Uint8Array(data))), expected, `one-shot ${size}`);
++    const streamed = new Sha256();
++    const split = Math.floor(size / 3);
++    for (const part of [data.subarray(0, split), data.subarray(split, split * 2), data.subarray(split * 2)]) {
++      streamed.update(new Uint8Array(part));
++    }
++    assert.equal(hex(streamed.digest()), expected, `chunked ${size}`);
++  }
++});
++
++test('portable HMAC-SHA256 matches node:crypto for short, block-sized and long keys', () => {
++  for (const keySize of [0, 1, 32, 63, 64, 65, 100, 200]) {
++    const key = randomBytes(keySize);
++    const message = randomBytes(77);
++    assert.equal(
++      hex(hmacSha256(new Uint8Array(key), new Uint8Array(message))),
++      createHmac('sha256', key).update(message).digest('hex'),
++      `key ${keySize}`,
++    );
++  }
++  // RFC 4231 test case 2.
++  assert.equal(
++    hex(hmacSha256(bytes('Jefe'), bytes('what do ya want for nothing?'))),
++    '5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843',
++  );
++});
++
++test('portable PBKDF2-HMAC-SHA256 matches node:crypto and the RFC 7914 vectors', () => {
++  // RFC 7914 §11: PBKDF2-HMAC-SHA256("passwd", "salt", 1, 64) prefix.
++  assert.equal(
++    hex(pbkdf2Sha256(bytes('passwd'), bytes('salt'), 1)),
++    '55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc',
++  );
++  for (const iterations of [1, 2, 999, 10000, 50000]) {
++    const salt = randomBytes(16);
++    const expected = pbkdf2Sync('1234', salt, iterations, 32, 'sha256').toString('hex');
++    assert.equal(hex(pbkdf2Sha256(bytes('1234'), new Uint8Array(salt), iterations)), expected, `${iterations} iterations`);
++  }
++});
++
++test('PBKDF2 caps a corrupted stored iteration count and rejects bad input', () => {
++  const salt = randomBytes(16);
++  // A row claiming an absurd count must not hang the isolate: it is capped.
++  assert.equal(
++    hex(pbkdf2Sha256(bytes('1234'), new Uint8Array(salt), MAX_ITERATIONS * 10)),
++    pbkdf2Sync('1234', salt, MAX_ITERATIONS, 32, 'sha256').toString('hex'),
++  );
++  assert.throws(() => pbkdf2Sha256(bytes('1234'), new Uint8Array(salt), 0), /positive integer/);
++  assert.throws(() => pbkdf2Sha256(bytes('1234'), new Uint8Array(salt), 1.5), /positive integer/);
++  assert.throws(() => pbkdf2Sha256("1234", new Uint8Array(salt), 1), /must be bytes/);
++});
++
++test('hex and sameHex round-trip and compare in constant shape', () => {
++  const raw = randomBytes(16);
++  assert.equal(hex(fromHex(hex(new Uint8Array(raw)))), raw.toString('hex'));
++  assert.throws(() => fromHex('abc'), /Odd-length/);
++  assert.throws(() => fromHex('zz'), /Invalid hex/);
++  assert.equal(sameHex('aabb', 'aabb'), true);
++  assert.equal(sameHex('aabb', 'aabc'), false);
++  assert.equal(sameHex('aabb', 'aabbcc'), false);
++  assert.equal(sameHex(null, null), false);
++});
++
++test('PBKDF2 output is stable for a stored salt so old rows still verify', () => {
++  // A row written by the previous crypto.subtle path stores salt, pinHash and
++  // its own iteration count; the portable implementation must reproduce it.
++  const salt = randomBytes(16);
++  const legacyIterations = 160000;
++  const stored = pbkdf2Sync('4321', salt, legacyIterations, 32, 'sha256').toString('hex');
++  assert.equal(hex(pbkdf2Sha256(bytes('4321'), new Uint8Array(salt), legacyIterations)), stored);
++  assert.notEqual(hex(pbkdf2Sha256(bytes('1234'), new Uint8Array(salt), legacyIterations)), stored);
++});
++
++test('the portable implementation is fast enough to run inside one invocation', () => {
++  const salt = randomBytes(16);
++  const started = process.hrtime.bigint();
++  pbkdf2Sha256(bytes('1234'), new Uint8Array(salt), 50000);
++  const ms = Number(process.hrtime.bigint() - started) / 1e6;
++  // Generous ceiling; local runs are ~250 ms. Guards against an accidental
++  // 100x slowdown (e.g. re-deriving HMAC pads inside the round loop).
++  assert.ok(ms < 5000, `50000 iterations took ${ms.toFixed(0)} ms`);
++});
+diff --git a/tgcloud/endpoints/access.js b/tgcloud/endpoints/access.js
+index 3cc3296..68aff78 100644
+--- a/tgcloud/endpoints/access.js
++++ b/tgcloud/endpoints/access.js
+@@ -1,23 +1,10 @@
+ import { api, db, EndpointError } from 'sdk';
+ import { eq } from 'sdk/db';
+-import { appAccessMembers, appLockSettings, appAccessVisits } from '../schema.js';
++import { appAccessMembers, appAccessVisits } from '../schema.js';
+ import { APP_OWNER_ID } from '../lib/auth.js';
++import { PinError, getSettings, isValidPin, savePin, verifyPin } from '../lib/pin.js';
+ 
+-const ITERATIONS = 160000;
+ const now = () => Math.floor(Date.now() / 1000);
+-function hex(bytes) { return [...new Uint8Array(bytes)].map(v => v.toString(16).padStart(2, '0')).join(''); }
+-function fromHex(value) { return Uint8Array.from(String(value).match(/.{2}/g) || [], part => parseInt(part, 16)); }
+-async function hashPin(pin, salt, iterations = ITERATIONS) {
+-  if (!globalThis.crypto?.subtle) throw new EndpointError('Secure PIN verification is unavailable.');
+-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: fromHex(salt), iterations, hash: 'SHA-256' }, key, 256);
+-  return hex(bits);
+-}
+-function sameHash(a, b) {
+-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+-  let diff = 0; for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+-  return diff === 0;
+-}
+ function getUser(ctx) {
+   const id = ctx?.initData?.user?.id;
+   if (!Number.isSafeInteger(id) || id <= 0) throw new EndpointError('Open Shytphone from Telegram.');
+@@ -26,9 +13,6 @@ function getUser(ctx) {
+ async function requireOwner(userId) {
+   if (userId !== APP_OWNER_ID) throw new EndpointError('Owner access required.');
+ }
+-async function getSettings() {
+-  return db.select().from(appLockSettings).where(eq(appLockSettings.id, 1)).get();
+-}
+ 
+ export default async function(input, ctx) {
+   const userId = getUser(ctx);
+@@ -93,11 +77,20 @@ export default async function(input, ctx) {
+     if (member.unlocked) return { ok: true, unlocked: true };
+     if (Number(member.lockedUntil || 0) > now()) return { ok: false, retryAfter: Number(member.lockedUntil) - now() };
+     const pin = String(input?.pin ?? '');
+-    if (!/^\d{4}$/.test(pin)) throw new EndpointError('Enter the four-digit Omnitrix code.');
++    if (!isValidPin(pin)) throw new EndpointError('Enter the four-digit Omnitrix code.');
+     const settings = await getSettings();
+     if (!settings) throw new EndpointError('The Omnitrix has not been configured yet.');
+-    const candidate = await hashPin(pin, settings.salt, settings.iterations);
+-    if (!sameHash(candidate, settings.pinHash)) {
++    let matches = false;
++    try { matches = verifyPin(pin, settings); }
++    catch (error) {
++      // A damaged row must read as a refused PIN, not an opaque server failure.
++      console.error('Omnitrix PIN verification failed', { code: error?.code || null });
++      if (error instanceof PinError && error.code === 'PIN_ROW_INVALID') {
++        throw new EndpointError('The Omnitrix settings are damaged. The owner must set the code again.', { code: error.code });
++      }
++      throw new EndpointError('The code could not be verified. Please try again.', { code: 'PIN_VERIFY_FAILED' });
++    }
++    if (!matches) {
+       const attempts = Number(member.failedAttempts || 0) + 1;
+       const lockedUntil = attempts >= 5 ? now() + 60 : Number(member.lockedUntil || 0);
+       await db.update(appAccessMembers).set({ failedAttempts: attempts >= 5 ? 0 : attempts, lockedUntil, updatedAt: now() }).where(eq(appAccessMembers.userId, userId)).run();
+@@ -110,33 +103,15 @@ export default async function(input, ctx) {
+   await requireOwner(userId);
+   if (action === 'setPin') {
+     const pin = String(input?.pin ?? '');
+-    if (!/^\d{4}$/.test(pin)) throw new EndpointError('The Omnitrix code must contain exactly four digits.');
+-    if (!globalThis.crypto?.getRandomValues) throw new EndpointError('Secure PIN setup is unavailable.');
+-    let stage = 'secure-random';
++    if (!isValidPin(pin)) throw new EndpointError('The Omnitrix code must contain exactly four digits.');
+     try {
+-      const saltBytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+-      const salt = hex(saltBytes);
+-      stage = 'hash';
+-      const pinHash = await hashPin(pin, salt, ITERATIONS);
+-      stage = 'database-write';
+-      const values = { salt, pinHash, iterations: ITERATIONS, updatedAt: now() };
+-      // Atomic upsert avoids a read-then-write race and handles both initial setup and changes.
+-      await db.insert(appLockSettings).values({ id: 1, ...values })
+-        .onConflictDoUpdate({ target: appLockSettings.id, set: values }).run();
+-      return { ok: true, configured: true };
++      const saved = await savePin(pin);
++      return { ok: true, configured: true, iterations: saved.iterations };
+     } catch (error) {
+-      console.error('Omnitrix owner PIN save failed', {
+-        stage,
+-        message: String(error?.message || error),
+-        code: error?.code || null,
+-      });
+-      const stageMessages = {
+-        'secure-random': 'PIN setup failed: secure random generation is unavailable.',
+-        hash: 'PIN setup failed: secure hashing is unavailable.',
+-        'database-write': 'PIN generated securely, but the database could not save it.',
+-      };
+-      const code = 'PIN_SAVE_' + stage.toUpperCase().replace(/-/g, '_');
+-      throw new EndpointError((stageMessages[stage] || 'The code could not be saved. Please try again.') + ' [' + code + ']');
++      // Safe, stage-specific failure: the code stays the same and the message
++      // carries only the machine-readable reason, never the PIN or hash.
++      const code = error instanceof PinError ? error.code : 'PIN_SAVE_FAILED';
++      throw new EndpointError(error?.message || 'The code could not be saved. Please try again.', { code });
+     }
+   }
+   if (action === 'members') {
+diff --git a/tgcloud/handlers/message.js b/tgcloud/handlers/message.js
+index ba88c39..9bf0c38 100644
+--- a/tgcloud/handlers/message.js
++++ b/tgcloud/handlers/message.js
+@@ -1,7 +1,8 @@
+ import { api, db } from 'sdk';
+ import { eq } from 'sdk/db';
+-import { galleryUploadSessions, galleryItems, musicUploadSessions, musicItems, appLockSettings } from '../schema.js';
++import { galleryUploadSessions, galleryItems, musicUploadSessions, musicItems } from '../schema.js';
+ import { APP_OWNER_ID } from '../lib/auth.js';
++import { isValidPin, savePin } from '../lib/pin.js';
+ 
+ import { STORAGE_CHANNEL_ID, GALLERY_MAX_FILE_BYTES, MUSIC_MAX_FILE_BYTES } from '../lib/config.js';
+ import { isAppUserAllowedAndUnlocked } from '../lib/access.js';
+@@ -16,13 +17,10 @@ export default async function (message) {
+   const text = String(message.text || '').trim();
+ 
+   // Owner-only DM fallback for configuring the shared Omnitrix code.
+-  const setCodeMatch = text.match(/^\/setcode(?:@\w+)?\s+(\d{4})$/i);
++  const setCodeMatch = text.match(/^\/setcode(?:@\w+)?(?:\s+(\d{4}))?$/i);
+   if (userId === APP_OWNER_ID && /^\/setcode(?:@\w+)?(?:\s|$)/i.test(text)) {
+-    if (!setCodeMatch) {
+-      await api.sendMessage({ chat_id: chatId, text: 'Use /setcode followed by exactly four digits. The command message is deleted before the code is saved.' });
+-      return;
+-    }
+-    // Delete the incoming command before handling the secret; fail closed if deletion fails.
++    // Delete the incoming command before touching the secret; fail closed when
++    // Telegram cannot remove it, so the PIN never lingers in chat history.
+     try {
+       await api.deleteMessage({ chat_id: chatId, message_id: message.message_id });
+     } catch (error) {
+@@ -30,21 +28,16 @@ export default async function (message) {
+       await api.sendMessage({ chat_id: chatId, text: 'I could not securely remove that message, so the code was not changed. Please use Access Manager instead.' });
+       return;
+     }
++    if (!setCodeMatch || !isValidPin(setCodeMatch[1])) {
++      await api.sendMessage({ chat_id: chatId, text: 'Use /setcode followed by exactly four digits. Your command message was deleted.' });
++      return;
++    }
+     try {
+-      const pin = setCodeMatch[1];
+-      if (!globalThis.crypto?.getRandomValues || !globalThis.crypto?.subtle) throw new Error('Secure cryptography is unavailable');
+-      const saltBytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+-      const salt = [...saltBytes].map(value => value.toString(16).padStart(2, '0')).join('');
+-      const key = await globalThis.crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+-      const bits = await globalThis.crypto.subtle.deriveBits({ name: 'PBKDF2', salt: Uint8Array.from(salt.match(/.{2}/g), part => parseInt(part, 16)), iterations: 160000, hash: 'SHA-256' }, key, 256);
+-      const pinHash = [...new Uint8Array(bits)].map(value => value.toString(16).padStart(2, '0')).join('');
+-      const values = { salt, pinHash, iterations: 160000, updatedAt: Math.floor(Date.now() / 1000) };
+-      await db.insert(appLockSettings).values({ id: 1, ...values })
+-        .onConflictDoUpdate({ target: appLockSettings.id, set: values }).run();
++      await savePin(setCodeMatch[1]);
+       await api.sendMessage({ chat_id: chatId, text: 'Omnitrix code updated successfully. Your command message was deleted.' });
+     } catch (error) {
+-      console.error('Owner PIN DM save failed', { message: String(error?.message || error), code: error?.code || null });
+-      await api.sendMessage({ chat_id: chatId, text: 'The Omnitrix code could not be saved. Please use Access Manager or try again.' });
++      console.error('Owner PIN DM save failed', { code: error?.code || null });
++      await api.sendMessage({ chat_id: chatId, text: 'The Omnitrix code could not be saved (' + (error?.code || 'PIN_SAVE_FAILED') + '). Please use Access Manager or try again.' });
+     }
+     return;
+   }
+diff --git a/tgcloud/lib/pbkdf2.js b/tgcloud/lib/pbkdf2.js
+new file mode 100644
+index 0000000..4eb5b3d
+--- /dev/null
++++ b/tgcloud/lib/pbkdf2.js
+@@ -0,0 +1,160 @@
++// Portable PBKDF2-HMAC-SHA256.
++//
++// TGCloud modules run in a bare V8 isolate: no Node built-ins, no npm at
++// runtime, and `crypto.subtle` is not guaranteed to be exposed to every
++// invocation (an Omnitrix save could fail with "Secure PIN verification is
++// unavailable." while status/members calls in the same isolate worked). This
++// module is pure JavaScript with no globals, so it behaves identically in the
++// isolate, under `node --test`, and against the FIPS/RFC reference vectors.
++//
++// Security notes:
++// - SHA-256 / HMAC / PBKDF2 are standard (FIPS 180-4, RFC 2104, RFC 8018).
++// - Not constant-time internally; it runs server-side over a random salt with
++//   a 5-attempt/60 s lockout, the same threat model as the previous
++//   crypto.subtle path. The final digest comparison is constant-time.
++// - Always verify with the iteration count stored on the row
++//   (`app_lock_settings.iterations`), so changing DEFAULT_ITERATIONS never
++//   invalidates an existing code.
++
++export const DEFAULT_ITERATIONS = 50000;
++export const MAX_ITERATIONS = 500000;
++
++const K = new Uint32Array([
++  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
++  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
++  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
++  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
++  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
++  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
++  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
++  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
++]);
++
++export class Sha256 {
++  constructor() {
++    this.h = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
++    this.w = new Uint32Array(64);
++    this.buffer = new Uint8Array(64);
++    this.used = 0;
++    this.length = 0;
++  }
++  update(data) {
++    let i = 0;
++    const n = data.length;
++    this.length += n;
++    if (this.used) {
++      while (this.used < 64 && i < n) this.buffer[this.used++] = data[i++];
++      if (this.used < 64) return this;
++      this.compress(this.buffer, 0);
++      this.used = 0;
++    }
++    while (i + 64 <= n) { this.compress(data, i); i += 64; }
++    while (i < n) this.buffer[this.used++] = data[i++];
++    return this;
++  }
++  digest() {
++    const bits = this.length * 8;
++    this.buffer[this.used++] = 0x80;
++    if (this.used > 56) {
++      while (this.used < 64) this.buffer[this.used++] = 0;
++      this.compress(this.buffer, 0);
++      this.used = 0;
++    }
++    while (this.used < 56) this.buffer[this.used++] = 0;
++    const hi = Math.floor(bits / 0x100000000), lo = bits >>> 0;
++    this.buffer[56] = hi >>> 24; this.buffer[57] = hi >>> 16; this.buffer[58] = hi >>> 8; this.buffer[59] = hi;
++    this.buffer[60] = lo >>> 24; this.buffer[61] = lo >>> 16; this.buffer[62] = lo >>> 8; this.buffer[63] = lo;
++    this.compress(this.buffer, 0);
++    const out = new Uint8Array(32);
++    for (let j = 0; j < 8; j++) {
++      const v = this.h[j];
++      out[j * 4] = v >>> 24; out[j * 4 + 1] = v >>> 16; out[j * 4 + 2] = v >>> 8; out[j * 4 + 3] = v;
++    }
++    return out;
++  }
++  compress(p, off) {
++    const w = this.w, h = this.h;
++    for (let j = 0; j < 16; j++, off += 4) w[j] = (p[off] << 24) | (p[off + 1] << 16) | (p[off + 2] << 8) | p[off + 3];
++    for (let j = 16; j < 64; j++) {
++      const x = w[j - 15], y = w[j - 2];
++      w[j] = (w[j - 16] + w[j - 7] +
++        (((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3)) +
++        (((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10))) | 0;
++    }
++    let a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], k = h[7];
++    for (let j = 0; j < 64; j++) {
++      const t1 = (k +
++        (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) +
++        ((e & f) ^ (~e & g)) + K[j] + w[j]) | 0;
++      const t2 = ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) +
++        ((a & b) ^ (a & c) ^ (b & c))) | 0;
++      k = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
++    }
++    h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;
++    h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + k) | 0;
++  }
++}
++
++export function sha256(bytes) { return new Sha256().update(bytes).digest(); }
++
++function keyedSandwich(key) {
++  // HMAC pads, computed once and reused for every PBKDF2 round.
++  const block = new Uint8Array(64);
++  block.set(key.length > 64 ? sha256(key) : key);
++  const inner = new Uint8Array(64), outer = new Uint8Array(64);
++  for (let i = 0; i < 64; i++) { inner[i] = block[i] ^ 0x36; outer[i] = block[i] ^ 0x5c; }
++  return { inner, outer };
++}
++
++export function hmacSha256(key, message) {
++  const { inner, outer } = keyedSandwich(key);
++  const ih = new Sha256().update(inner).update(message).digest();
++  return new Sha256().update(outer).update(ih).digest();
++}
++
++/**
++ * PBKDF2-HMAC-SHA256 → 32-byte Uint8Array (one block: we never need more).
++ * `iterations` is capped at MAX_ITERATIONS so a corrupted row cannot hang an
++ * invocation; a stored count (including a legacy 160000 row) is used as-is.
++ */
++export function pbkdf2Sha256(password, salt, iterations = DEFAULT_ITERATIONS) {
++  if (!(password instanceof Uint8Array) || !(salt instanceof Uint8Array)) throw new TypeError('PBKDF2 inputs must be bytes.');
++  const requested = Number(iterations);
++  if (!Number.isSafeInteger(requested) || requested < 1) throw new TypeError('PBKDF2 iterations must be a positive integer.');
++  const rounds = Math.min(MAX_ITERATIONS, requested);
++  const { inner, outer } = keyedSandwich(password);
++  const firstInner = new Uint8Array(inner.length + salt.length + 4);
++  firstInner.set(inner); firstInner.set(salt, inner.length);
++  firstInner[firstInner.length - 1] = 1; // INT(1) big-endian
++  let u = new Sha256().update(firstInner).digest();
++  u = new Sha256().update(outer).update(u).digest();
++  const acc = u.slice();
++  for (let round = 1; round < rounds; round++) {
++    // U_round = HMAC(P, U_{round-1})
++    const next = new Sha256().update(inner).update(u).digest();
++    u = new Sha256().update(outer).update(next).digest();
++    for (let i = 0; i < 32; i++) acc[i] ^= u[i];
++  }
++  return acc;
++}
++
++export function hex(bytes) { return [...new Uint8Array(bytes)].map(v => v.toString(16).padStart(2, '0')).join(''); }
++export function fromHex(value) {
++  const text = String(value || '');
++  if (text.length % 2) throw new TypeError('Odd-length hex string.');
++  const out = new Uint8Array(text.length / 2);
++  for (let i = 0; i < out.length; i++) {
++    const byte = parseInt(text.slice(i * 2, i * 2 + 2), 16);
++    if (!Number.isInteger(byte)) throw new TypeError('Invalid hex string.');
++    out[i] = byte;
++  }
++  return out;
++}
++
++/** Constant-time comparison of two hex digests. */
++export function sameHex(a, b) {
++  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
++  let diff = 0;
++  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
++  return diff === 0;
++}
+diff --git a/tgcloud/lib/pin.js b/tgcloud/lib/pin.js
+new file mode 100644
+index 0000000..d8f3ab4
+--- /dev/null
++++ b/tgcloud/lib/pin.js
+@@ -0,0 +1,105 @@
++// Shared Omnitrix PIN storage.
++//
++// One module, used by the Access Manager endpoint, the `/setcode` bot DM
++// command and PIN verification, so every writer produces a row the others can
++// read. Hashing goes through the portable implementation in `./pbkdf2.js`,
++// which needs no `crypto.subtle` from the isolate.
++//
++// Failures are classified into a machine-readable code instead of surfacing an
++// opaque 500: the front-end maps `PIN_SAVE_*` codes to actionable copy and the
++// raw error is summarised to the owner's DM.
++
++import { db } from 'sdk';
++import { eq } from 'sdk/db';
++import { appLockSettings } from '../schema.js';
++import { DEFAULT_ITERATIONS, MAX_ITERATIONS, pbkdf2Sha256, hex, fromHex, sameHex } from './pbkdf2.js';
++
++export const PIN_PATTERN = /^\d{4}$/;
++
++export function isValidPin(value) { return PIN_PATTERN.test(String(value ?? '')); }
++
++export function randomSalt() {
++  // Without getRandomValues we must not mint a guessable salt.
++  if (!globalThis.crypto?.getRandomValues) {
++    throw new PinError('PIN_SAVE_RANDOM_UNAVAILABLE', 'Secure random generation is unavailable in this runtime.');
++  }
++  return hex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
++}
++
++export class PinError extends Error {
++  constructor(code, message, cause) {
++    super(message);
++    this.name = 'PinError';
++    this.code = code;
++    this.cause = cause;
++  }
++}
++
++/** Hash a PIN with a fresh salt. Returns the full row payload. */
++export function hashNewPin(pin, iterations = DEFAULT_ITERATIONS) {
++  if (!isValidPin(pin)) throw new PinError('PIN_INVALID', 'The Omnitrix code must contain exactly four digits.');
++  const salt = randomSalt();
++  const pinHash = hashPin(pin, salt, iterations);
++  return { salt, pinHash, iterations };
++}
++
++/** Hex SHA-256 digest of PBKDF2(PIN, salt) — no DB, no globals. */
++export function hashPin(pin, salt, iterations = DEFAULT_ITERATIONS) {
++  if (!isValidPin(pin)) throw new PinError('PIN_INVALID', 'The Omnitrix code must contain exactly four digits.');
++  let saltBytes;
++  try { saltBytes = fromHex(salt); } catch {
++    throw new PinError('PIN_ROW_INVALID', 'The stored Omnitrix settings are damaged. Set the code again.');
++  }
++  if (!saltBytes.length || saltBytes.length > 64) throw new PinError('PIN_ROW_INVALID', 'The stored Omnitrix settings are damaged. Set the code again.');
++  const rounds = Number(iterations);
++  const count = Number.isSafeInteger(rounds) && rounds >= 1 ? Math.min(rounds, MAX_ITERATIONS) : DEFAULT_ITERATIONS;
++  return hex(pbkdf2Sha256(new TextEncoder().encode(String(pin)), saltBytes, count));
++}
++
++/** Verify a PIN against a stored row. Constant-time over the hex digests. */
++export function verifyPin(pin, row) {
++  if (!row) return false;
++  if (!isValidPin(pin)) return false;
++  return sameHex(hashPin(pin, row.salt, row.iterations), String(row.pinHash || ''));
++}
++
++export function getSettings() {
++  return db.select().from(appLockSettings).where(eq(appLockSettings.id, 1)).get();
++}
++
++function classify(error) {
++  if (error instanceof PinError) return error;
++  const message = String(error?.message || error || '');
++  const code = String(error?.code || '');
++  if (/random|getRandomValues/i.test(message) || code === 'PIN_SAVE_RANDOM_UNAVAILABLE') {
++    return new PinError('PIN_SAVE_RANDOM_UNAVAILABLE', 'Secure random generation is unavailable in this runtime.', error);
++  }
++  if (/subtle|crypto|hash|pbkdf2/i.test(message)) {
++    return new PinError('PIN_SAVE_HASH_FAILED', 'Secure hashing failed in this runtime.', error);
++  }
++  return new PinError('PIN_SAVE_DATABASE_FAILED', 'The code was hashed, but the database could not store it.', error);
++}
++
++/**
++ * Persist a new PIN atomically (first setup and later changes are the same
++ * upsert). Returns `{ ok, configured, iterations }`; throws PinError with a
++ * `PIN_SAVE_*` or `PIN_*` code on failure. Never logs the PIN or its hash.
++ */
++export async function savePin(pin, { iterations = DEFAULT_ITERATIONS } = {}) {
++  if (!isValidPin(pin)) throw new PinError('PIN_INVALID', 'The Omnitrix code must contain exactly four digits.');
++  let values;
++  try { values = hashNewPin(pin, iterations); }
++  catch (error) { throw classify(error); }
++  try {
++    const payload = { ...values, updatedAt: Math.floor(Date.now() / 1000) };
++    // Atomic upsert: no read-then-write race between owner devices, and the
++    // same statement covers first-time setup and subsequent changes.
++    await db.insert(appLockSettings).values({ id: 1, ...payload })
++      .onConflictDoUpdate({ target: appLockSettings.id, set: payload }).run();
++    return { ok: true, configured: true, iterations: payload.iterations };
++  } catch (error) {
++    const wrapped = classify(error);
++    console.error('Omnitrix PIN save failed', { code: wrapped.code, cause: String(error?.message || error), dbCode: error?.code || null });
++    throw wrapped;
++  }
++}
+diff --git a/web/js/access.js b/web/js/access.js
+index a0c9d0f..3e81a7e 100644
+--- a/web/js/access.js
++++ b/web/js/access.js
+@@ -11,7 +11,11 @@
+       if (next === undefined || next === value) break;
+       value = next;
+     }
+-    if (value?.error) throw new Error(value.error.message || 'Access request failed.');
++    if (value?.error) {
++      const failure = new Error(value.error.message || value.error.description || 'Access request failed.');
++      failure.code = value.error.parameters?.code || value.error.code || null;
++      throw failure;
++    }
+     return value;
+   };
+   function call(input) {
+@@ -124,6 +128,12 @@
+       }
+     } catch (error) { $('amMembers').textContent = error.message || 'Could not load members.'; }
+   }
++  const saveFailureCopy = code => ({
++    PIN_SAVE_RANDOM_UNAVAILABLE: 'This runtime cannot generate a secure salt, so the code was not changed. Try again from the Telegram app.',
++    PIN_SAVE_HASH_FAILED: 'The server could not hash the code, so it was not changed. Try again in a moment.',
++    PIN_SAVE_DATABASE_FAILED: 'The code was hashed but the database rejected it. Nothing changed — retry, or use /setcode in the bot DM.',
++    PIN_INVALID: 'Enter exactly four digits.',
++  }[code] || '');
+   async function savePin() {
+     const pin = $('amPin').value, confirmPin = $('amPinConfirm').value, status = $('amPinStatus');
+     if (!/^\d{4}$/.test(pin) || pin !== confirmPin) { status.textContent = 'Enter matching four-digit codes.'; return; }
+@@ -136,8 +146,10 @@
+       if (!result?.ok || !result?.configured) throw new Error('The server did not confirm the save. Please try again.');
+       $('amPin').value = ''; $('amPinConfirm').value = '';
+       status.textContent = 'Omnitrix code saved securely.';
++      refreshManager();
+     } catch (error) {
+-      status.textContent = error.message || 'Could not save code. Please try again.';
++      const hint = saveFailureCopy(error.code);
++      status.textContent = hint || error.message || 'Could not save code. Please try again.';
+     } finally {
+       button.disabled = false;
+       button.textContent = 'Save code';
+-- 
+2.39.5
+

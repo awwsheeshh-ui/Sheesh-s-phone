@@ -73,13 +73,16 @@ export default async function(input, ctx) {
   if (action === 'verify') {
     if (owner) return { ok: true, unlocked: true };
     const member = await db.select().from(appAccessMembers).where(eq(appAccessMembers.userId, userId)).get();
-    if (!member?.enabled) throw new EndpointError('Shytphone access is unavailable.');
-    if (member.unlocked) return { ok: true, unlocked: true };
-    if (Number(member.lockedUntil || 0) > now()) return { ok: false, retryAfter: Number(member.lockedUntil) - now() };
+    // The Omnitrix code is the gate. A correct code unlocks any Telegram
+    // account, even one the owner has not approved yet; approval is only an
+    // extra grant that survives code changes and revocations, so it must not
+    // be a prerequisite for dialing in.
+    if (member?.enabled && member.unlocked) return { ok: true, unlocked: true };
+    if (Number(member?.lockedUntil || 0) > now()) return { ok: false, retryAfter: Number(member?.lockedUntil) - now() };
     const pin = String(input?.pin ?? '');
     if (!isValidPin(pin)) throw new EndpointError('Enter the four-digit Omnitrix code.');
     const settings = await getSettings();
-    if (!settings) throw new EndpointError('The Omnitrix has not been configured yet.');
+    if (!settings) throw new EndpointError('The Omnitrix has not been configured yet.', { code: 'PIN_NOT_CONFIGURED' });
     let matches = false;
     try { matches = verifyPin(pin, settings); }
     catch (error) {
@@ -91,12 +94,28 @@ export default async function(input, ctx) {
       throw new EndpointError('The code could not be verified. Please try again.', { code: 'PIN_VERIFY_FAILED' });
     }
     if (!matches) {
-      const attempts = Number(member.failedAttempts || 0) + 1;
-      const lockedUntil = attempts >= 5 ? now() + 60 : Number(member.lockedUntil || 0);
-      await db.update(appAccessMembers).set({ failedAttempts: attempts >= 5 ? 0 : attempts, lockedUntil, updatedAt: now() }).where(eq(appAccessMembers.userId, userId)).run();
+      const attempts = Number(member?.failedAttempts || 0) + 1;
+      const lockedUntil = attempts >= 5 ? now() + 60 : Number(member?.lockedUntil || 0);
+      const failureValues = { failedAttempts: attempts >= 5 ? 0 : attempts, lockedUntil, updatedAt: now() };
+      if (member) {
+        await db.update(appAccessMembers).set(failureValues).where(eq(appAccessMembers.userId, userId)).run();
+      } else {
+        // Track lockout for unapproved accounts too, without granting access.
+        await db.insert(appAccessMembers).values({ userId, enabled: false, unlocked: false, createdAt: now(), ...failureValues })
+          .onConflictDoUpdate({ target: appAccessMembers.userId, set: failureValues }).run();
+      }
       return { ok: false, retryAfter: lockedUntil > now() ? 60 : 0 };
     }
-    await db.update(appAccessMembers).set({ unlocked: true, failedAttempts: 0, lockedUntil: 0, updatedAt: now() }).where(eq(appAccessMembers.userId, userId)).run();
+    // A correct code opens the lock regardless of approval. Only an approved
+    // account also gets `unlocked` stored, so the Access Manager list keeps
+    // showing approved members as unlocked on their next visit.
+    const successValues = { failedAttempts: 0, lockedUntil: 0, updatedAt: now(), ...(member?.enabled ? { unlocked: true } : {}) };
+    if (member) {
+      await db.update(appAccessMembers).set(successValues).where(eq(appAccessMembers.userId, userId)).run();
+    } else {
+      await db.insert(appAccessMembers).values({ userId, enabled: false, unlocked: false, createdAt: now(), ...successValues })
+        .onConflictDoUpdate({ target: appAccessMembers.userId, set: successValues }).run();
+    }
     return { ok: true, unlocked: true };
   }
 
