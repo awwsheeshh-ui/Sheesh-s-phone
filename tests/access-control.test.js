@@ -101,7 +101,10 @@ test('owner PIN save uses atomic upsert and reports server-side failures safely'
   assert.ok(endpoint.includes('onConflictDoUpdate({ target: appLockSettings.id, set: values })'));
   assert.ok(endpoint.includes("stage = 'database-write'"));
   assert.ok(endpoint.includes("console.error('Omnitrix owner PIN save failed'"));
-  assert.ok(endpoint.includes('throw new EndpointError(\'The code could not be saved. Please try again.\')'));
+  assert.ok(endpoint.includes("PIN_SAVE_"));
+  assert.ok(endpoint.includes("secure hashing is unavailable"));
+  assert.ok(endpoint.includes("database could not save it"));
+  assert.ok(endpoint.includes("PIN generated securely"));
   assert.ok(ui.includes('result?.ok') && ui.includes('result?.configured'));
   assert.ok(ui.includes("button.textContent = 'Saving…'"));
 });
@@ -111,4 +114,16 @@ test('Omnitrix background has restrained Ben 10 green dark dust motion', () => {
   assert.ok(html.includes('@keyframes dustDrift'));
   assert.ok(html.includes('rgba(182,242,60,.34)'));
   assert.ok(html.includes('48s linear infinite'));
+});
+
+
+test('owner can set Omnitrix code by private bot DM without retaining the PIN message', () => {
+  const handler = read('tgcloud/handlers/message.js');
+  assert.ok(handler.includes("userId === APP_OWNER_ID"));
+  assert.ok(handler.includes('/setcode'));
+  assert.ok(handler.includes('api.deleteMessage'));
+  assert.ok(handler.includes('appLockSettings'));
+  assert.ok(handler.includes('PBKDF2'));
+  assert.ok(handler.includes('onConflictDoUpdate'));
+  assert.ok(handler.includes('so the code was not changed'));
 });

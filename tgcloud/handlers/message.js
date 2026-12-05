@@ -1,6 +1,7 @@
 import { api, db } from 'sdk';
 import { eq } from 'sdk/db';
-import { galleryUploadSessions, galleryItems, musicUploadSessions, musicItems } from '../schema.js';
+import { galleryUploadSessions, galleryItems, musicUploadSessions, musicItems, appLockSettings } from '../schema.js';
+import { APP_OWNER_ID } from '../lib/auth.js';
 
 import { STORAGE_CHANNEL_ID, GALLERY_MAX_FILE_BYTES, MUSIC_MAX_FILE_BYTES } from '../lib/config.js';
 import { isAppUserAllowedAndUnlocked } from '../lib/access.js';
@@ -13,6 +14,40 @@ export default async function (message) {
   if (!(await isAppUserAllowedAndUnlocked(userId))) return;
 
   const text = String(message.text || '').trim();
+
+  // Owner-only DM fallback for configuring the shared Omnitrix code.
+  const setCodeMatch = text.match(/^\/setcode(?:@\w+)?\s+(\d{4})$/i);
+  if (userId === APP_OWNER_ID && /^\/setcode(?:@\w+)?(?:\s|$)/i.test(text)) {
+    if (!setCodeMatch) {
+      await api.sendMessage({ chat_id: chatId, text: 'Use /setcode followed by exactly four digits. The command message is deleted before the code is saved.' });
+      return;
+    }
+    // Delete the incoming command before handling the secret; fail closed if deletion fails.
+    try {
+      await api.deleteMessage({ chat_id: chatId, message_id: message.message_id });
+    } catch (error) {
+      console.error('Owner PIN DM command could not be deleted', { code: error?.code || null });
+      await api.sendMessage({ chat_id: chatId, text: 'I could not securely remove that message, so the code was not changed. Please use Access Manager instead.' });
+      return;
+    }
+    try {
+      const pin = setCodeMatch[1];
+      if (!globalThis.crypto?.getRandomValues || !globalThis.crypto?.subtle) throw new Error('Secure cryptography is unavailable');
+      const saltBytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+      const salt = [...saltBytes].map(value => value.toString(16).padStart(2, '0')).join('');
+      const key = await globalThis.crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+      const bits = await globalThis.crypto.subtle.deriveBits({ name: 'PBKDF2', salt: Uint8Array.from(salt.match(/.{2}/g), part => parseInt(part, 16)), iterations: 160000, hash: 'SHA-256' }, key, 256);
+      const pinHash = [...new Uint8Array(bits)].map(value => value.toString(16).padStart(2, '0')).join('');
+      const values = { salt, pinHash, iterations: 160000, updatedAt: Math.floor(Date.now() / 1000) };
+      await db.insert(appLockSettings).values({ id: 1, ...values })
+        .onConflictDoUpdate({ target: appLockSettings.id, set: values }).run();
+      await api.sendMessage({ chat_id: chatId, text: 'Omnitrix code updated successfully. Your command message was deleted.' });
+    } catch (error) {
+      console.error('Owner PIN DM save failed', { message: String(error?.message || error), code: error?.code || null });
+      await api.sendMessage({ chat_id: chatId, text: 'The Omnitrix code could not be saved. Please use Access Manager or try again.' });
+    }
+    return;
+  }
   if (/^\/music(?:@\w+)?(?:\s|$)/i.test(text)) {
     await db.delete(galleryUploadSessions).where(eq(galleryUploadSessions.userId, userId)).run();
     await db.insert(musicUploadSessions).values({ userId, active: true, startedAt: Math.floor(Date.now() / 1000) }).onConflictDoUpdate({ target: musicUploadSessions.userId, set: { active: true, startedAt: Math.floor(Date.now() / 1000) } }).run();
