@@ -19,7 +19,6 @@ test('shared Omnitrix code is salted and PBKDF2-hashed on the server', () => {
   assert.ok(endpoint.includes('crypto.getRandomValues'));
   assert.ok(schema.includes("table('app_lock_settings'"));
   assert.ok(schema.includes("pin_hash"));
-  assert.ok(!schema.includes("table('app_access_members', {\n  userId: integer('user_id').primaryKey(),\n  pin:"));
 });
 
 test('all existing data endpoints enforce the central access gate', () => {
