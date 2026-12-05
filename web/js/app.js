@@ -18,7 +18,6 @@
   const viewport = document.getElementById('viewport');
   const galleryView = document.getElementById('galleryView');
   const musicView = document.getElementById('musicView');
-  const videoView = document.getElementById('videoView');
   const appStoreView = document.getElementById('appStoreView');
   const aboutView = document.getElementById('aboutView');
   const notesView = document.getElementById('notesView');
@@ -309,15 +308,13 @@
   document.getElementById('storeSearch')?.addEventListener('input',e=>{storeQuery=e.target.value;renderStore()});
 
   function openApp(name) {
-    if(name!=='video')window.ShytphoneVideo?.close?.();
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();
     if(name!=='notes')closeSecretNotes();
     trackRecentApp(name);
-    [galleryView, musicView, videoView, appStoreView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, appStoreView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'appstore') { appStoreView?.classList.remove('hidden'); renderStore(); }
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'music') { musicView?.classList.remove('hidden'); window.ShytphoneMusic?.open(); }
-    if (name === 'video') { videoView?.classList.remove('hidden'); window.ShytphoneVideo?.open(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
     if (name === 'journal') { journalView?.classList.remove('hidden'); window.ShytphoneJournalStudio?.open(); }
@@ -334,13 +331,12 @@
   }
   window.ShytphoneOpenApp = openApp;
   function closeApp() {
-    window.ShytphoneVideo?.close?.();
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();
     closeSecretNotes();
     if (journalView && !journalView.classList.contains('hidden')) { try { window.ShytphoneJournalStudio?.close(); } catch (_) {} }
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, musicView, videoView, appStoreView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, appStoreView, aboutView, notesView, journalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => openApp(btn.dataset.open)));
