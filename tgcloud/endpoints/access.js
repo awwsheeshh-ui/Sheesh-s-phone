@@ -46,7 +46,7 @@ export default async function(input, ctx) {
     if (member.unlocked) return { ok: true, unlocked: true };
     if (Number(member.lockedUntil || 0) > now()) return { ok: false, retryAfter: Number(member.lockedUntil) - now() };
     const pin = String(input?.pin ?? '');
-    if (!/^\\d{4}$/.test(pin)) throw new EndpointError('Enter the four-digit Omnitrix code.');
+    if (!/^\d{4}$/.test(pin)) throw new EndpointError('Enter the four-digit Omnitrix code.');
     const settings = await getSettings();
     if (!settings) throw new EndpointError('The Omnitrix has not been configured yet.');
     const candidate = await hashPin(pin, settings.salt, settings.iterations);
@@ -63,7 +63,7 @@ export default async function(input, ctx) {
   await requireOwner(userId);
   if (action === 'setPin') {
     const pin = String(input?.pin ?? '');
-    if (!/^\\d{4}$/.test(pin)) throw new EndpointError('The Omnitrix code must contain exactly four digits.');
+    if (!/^\d{4}$/.test(pin)) throw new EndpointError('The Omnitrix code must contain exactly four digits.');
     const saltBytes = crypto.getRandomValues(new Uint8Array(16));
     const salt = hex(saltBytes);
     const pinHash = await hashPin(pin, salt, ITERATIONS);
