@@ -1,6 +1,7 @@
 import { api, db, EndpointError } from 'sdk';
 import { desc, eq, and } from 'sdk/db';
 import { musicItems, musicPlaylists } from '../schema.js';
+import { requireUser } from '../lib/auth.js';
 import { loadSnapshot, saveSnapshot } from '../lib/versioned.js';
 import { STORAGE_CHANNEL_ID, MUSIC_MAX_FILE_BYTES } from '../lib/config.js';
 
