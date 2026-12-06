@@ -476,7 +476,7 @@ class RumiFloatingService : Service() {
             text = "Rumi"
             setTextColor(Color.parseColor("#FFDCE2"))
             textSize = 13.5f
-            isFakeBoldText = true
+            paint.isFakeBoldText = true
             setPadding(dp(4), 0, dp(4), dp(6))
         }
         panel.addView(header)
