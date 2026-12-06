@@ -625,6 +625,37 @@ body[data-theme="light"] .secret-pin-field input{background:#f4f5fa;border-color
 .rumi-toolkit-slot-idx{font-size:11px;font-weight:700;color:var(--muted);text-align:center}
 .rumi-toolkit-slot-row select{padding:6px 8px;border-radius:9px;border:1px solid #ffffff1c;background:#161923;color:var(--text);font-size:12px;min-width:0}
 .rumi-toolkit-move{width:30px;height:30px;border-radius:8px;border:1px solid #ffffff1c;background:#ffffff0d;color:var(--text);font-size:12px;font-weight:700}
+/* Sheesh Backup & Restore Settings UI */
+.backup-head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.backup-meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.backup-meta-grid>div{display:grid;gap:2px;padding:8px 10px;border-radius:11px;background:#ffffff07;border:1px solid #ffffff10}
+.backup-meta-grid span{font-size:10.5px;color:var(--muted)}
+.backup-meta-grid b{font-size:12px;color:var(--text);word-break:break-word}
+.backup-password-box{display:grid;gap:5px;padding:9px 10px;border-radius:12px;background:#ffffff08;border:1px solid #ffffff14}
+.backup-password-box.hidden{display:none!important}
+.backup-password-box input{width:100%;box-sizing:border-box;padding:9px 11px;border-radius:9px;border:1px solid #ffffff20;background:#11141d;color:var(--text);font-size:13px}
+.backup-password-box small{font-size:10.5px;color:#f5b88e;margin:0}
+.backup-mini-btn{padding:6px 10px;border-radius:9px;font-size:11px;font-weight:700;background:#ffffff12;color:var(--text);border:1px solid #ffffff1a;white-space:nowrap}
+.backup-list{display:grid;gap:8px;max-height:310px;overflow-y:auto}
+.backup-empty{padding:14px;border-radius:12px;background:#ffffff06;font-size:12px;color:var(--muted);text-align:center}
+.backup-item{display:grid;gap:8px;padding:10px 12px;border-radius:12px;background:#ffffff07;border:1px solid #ffffff12}
+.backup-item-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.backup-item-top strong{font-size:12.5px;color:var(--text)}
+.backup-item-badges{display:flex;gap:5px;flex-wrap:wrap}
+.backup-badge{padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;background:#c7b8f322;color:var(--accent)}
+.backup-badge.enc{background:#46c98c24;color:#62e8aa}
+.backup-item-meta{font-size:11px;color:var(--muted);line-height:1.4}
+.backup-item-actions{display:flex;flex-wrap:wrap;gap:6px}
+.backup-item-actions button{padding:6px 10px;border-radius:9px;font-size:11px;font-weight:600;background:#ffffff10;color:var(--text);border:1px solid #ffffff16}
+.backup-item-actions button.primary{background:#c7b8f326;color:var(--accent);border-color:#c7b8f338}
+.backup-item-actions button.danger{background:#ff6b7a20;color:#ff9ba6;border-color:#ff6b7a33}
+.backup-inspect-panel{display:grid;gap:8px;padding:11px 12px;border-radius:12px;background:#ffffff0a;border:1px solid #c7b8f336;font-size:11.5px;line-height:1.45}
+.backup-inspect-panel.hidden{display:none!important}
+.backup-module-checks{display:grid;grid-template-columns:1fr 1fr;gap:5px;max-height:160px;overflow-y:auto}
+.backup-module-checks label{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text)}
+body[data-theme="light"] .backup-meta-grid>div,body[data-theme="light"] .backup-item,body[data-theme="light"] .backup-empty,body[data-theme="light"] .backup-password-box,body[data-theme="light"] .backup-inspect-panel{background:#20233408;border-color:#20233418}
+body[data-theme="light"] .backup-password-box input{background:#fff;border-color:#20233422;color:var(--text)}
+body[data-theme="light"] .backup-mini-btn,body[data-theme="light"] .backup-item-actions button{background:#2023340d;border-color:#2023341a;color:var(--text)}
 body[data-theme="light"] .rumi-toggle-row,body[data-theme="light"] .rumi-perm-row,body[data-theme="light"] .rumi-profile-row,body[data-theme="light"] .rumi-privacy-box,body[data-theme="light"] .rumi-toolkit-slot-row{background:#20233408;border-color:#20233414}
 body[data-theme="light"] .rumi-profile-controls select,body[data-theme="light"] .rumi-hours-row select,body[data-theme="light"] .rumi-toolkit-slot-row select{background:#fff;border-color:#20233422;color:var(--text)}
 .mini-clock:before{content:"";position:absolute;left:50%;top:22%;height:30%;width:2px;background:#d8d5e8;transform-origin:bottom;transform:rotate(35deg)}

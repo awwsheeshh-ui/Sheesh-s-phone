@@ -2,6 +2,7 @@ package com.awwsheeshh.sheeshsphone
 
 import android.os.Bundle
 import android.webkit.JavascriptInterface
+import com.awwsheeshh.sheeshsphone.backup.SheeshBackupPlugin
 import com.getcapacitor.BridgeActivity
 
 class MainActivity : BridgeActivity() {
@@ -11,6 +12,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(SheeshMediaPlugin::class.java)
         registerPlugin(SheeshNativePlugin::class.java)
         registerPlugin(RumiPlugin::class.java)
+        registerPlugin(SheeshBackupPlugin::class.java)
         super.onCreate(savedInstanceState)
 
         val webView = bridge?.webView ?: return

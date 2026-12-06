@@ -1,0 +1,681 @@
+package com.awwsheeshh.sheeshsphone
+
+import com.awwsheeshh.sheeshsphone.backup.BackupBuiltinRegistrar
+import com.awwsheeshh.sheeshsphone.backup.BackupChainState
+import com.awwsheeshh.sheeshsphone.backup.BackupCreateOptions
+import com.awwsheeshh.sheeshsphone.backup.BackupDataGateway
+import com.awwsheeshh.sheeshsphone.backup.BackupEncryptionManager
+import com.awwsheeshh.sheeshsphone.backup.BackupExportContext
+import com.awwsheeshh.sheeshsphone.backup.BackupFormat
+import com.awwsheeshh.sheeshsphone.backup.BackupImportContext
+import com.awwsheeshh.sheeshsphone.backup.BackupManifest
+import com.awwsheeshh.sheeshsphone.backup.BackupMetadataStore
+import com.awwsheeshh.sheeshsphone.backup.BackupMigrationManager
+import com.awwsheeshh.sheeshsphone.backup.BackupMigrationResult
+import com.awwsheeshh.sheeshsphone.backup.BackupModule
+import com.awwsheeshh.sheeshsphone.backup.BackupModuleImportResult
+import com.awwsheeshh.sheeshsphone.backup.BackupModuleManifestEntry
+import com.awwsheeshh.sheeshsphone.backup.BackupModulePayload
+import com.awwsheeshh.sheeshsphone.backup.BackupProviderException
+import com.awwsheeshh.sheeshsphone.backup.BackupRegistry
+import com.awwsheeshh.sheeshsphone.backup.BackupRestoreManager
+import com.awwsheeshh.sheeshsphone.backup.BackupRestoreOptions
+import com.awwsheeshh.sheeshsphone.backup.BackupSchemaMigrationStep
+import com.awwsheeshh.sheeshsphone.backup.BackupSerializer
+import com.awwsheeshh.sheeshsphone.backup.BackupTransactionRunner
+import com.awwsheeshh.sheeshsphone.backup.BackupType
+import com.awwsheeshh.sheeshsphone.backup.BackupValidationResult
+import com.awwsheeshh.sheeshsphone.backup.BackupValidator
+import com.awwsheeshh.sheeshsphone.backup.BackupEngine
+import com.awwsheeshh.sheeshsphone.backup.DriveAuthClient
+import com.awwsheeshh.sheeshsphone.backup.DriveAuthStatus
+import com.awwsheeshh.sheeshsphone.backup.DriveRemoteFile
+import com.awwsheeshh.sheeshsphone.backup.DriveRestClient
+import com.awwsheeshh.sheeshsphone.backup.GoogleDriveBackupProvider
+import com.awwsheeshh.sheeshsphone.backup.InMemoryDeviceKeyProvider
+import com.awwsheeshh.sheeshsphone.backup.LocalBackupProvider
+import com.awwsheeshh.sheeshsphone.backup.ModuleSchemaStateStore
+import com.awwsheeshh.sheeshsphone.backup.OmnitrixSecurityBackupRecord
+import com.awwsheeshh.sheeshsphone.backup.PreservedUnknownModuleEntry
+import com.awwsheeshh.sheeshsphone.backup.UnknownModuleStore
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+class SheeshBackupEngineUnitTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    // ---- Test Harness / In-Memory Transactional Gateway --------------------
+    private class InMemoryBackupGateway : BackupDataGateway {
+        val snapshots = linkedMapOf<Pair<String, String>, SheeshDatabaseHelper.SnapshotRecord>()
+        val kv = linkedMapOf<String, String>()
+        var notePin: Triple<String, String, Int>? = null
+        var omnitrixSec: OmnitrixSecurityBackupRecord? = null
+        val media = linkedMapOf<Long, SheeshDatabaseHelper.MediaItemRecord>()
+        val journalMedia = linkedMapOf<Long, SheeshDatabaseHelper.JournalMediaRecord>()
+        var rumiConfig = JSONObject().put("enabled", true).put("speechBubbles", true)
+        var rumiCustom = JSONObject().put("mood", "happy").put("app_profiles", JSONArray())
+        var rumiToolkit = JSONObject().put("open_gesture", "double_tap").put("slots", JSONArray().put(JSONObject().put("actionId", "quick_note").put("enabled", true)))
+
+        fun copyStateFrom(other: InMemoryBackupGateway) {
+            snapshots.clear(); snapshots.putAll(other.snapshots)
+            kv.clear(); kv.putAll(other.kv)
+            notePin = other.notePin
+            omnitrixSec = other.omnitrixSec
+            media.clear(); media.putAll(other.media)
+            journalMedia.clear(); journalMedia.putAll(other.journalMedia)
+            rumiConfig = JSONObject(other.rumiConfig.toString())
+            rumiCustom = JSONObject(other.rumiCustom.toString())
+            rumiToolkit = JSONObject(other.rumiToolkit.toString())
+        }
+
+        fun cloneGateway(): InMemoryBackupGateway = InMemoryBackupGateway().also { it.copyStateFrom(this) }
+
+        override fun getSnapshot(scope: String, feature: String) = snapshots[scope to feature]
+        override fun putSnapshot(scope: String, feature: String, dataJson: String, revision: Int) {
+            snapshots[scope to feature] = SheeshDatabaseHelper.SnapshotRecord(dataJson, revision, 1000L)
+        }
+        override fun listKvEntries(prefixFilters: List<String>, exactKeys: List<String>): Map<String, String> {
+            return kv.filterKeys { k ->
+                val stripped = k.removePrefix("shytphone:user:1:")
+                prefixFilters.any { k.startsWith(it) || stripped.startsWith(it) } || exactKeys.any { k == it || stripped == it }
+            }
+        }
+        override fun putKvEntry(scope: String, fullKey: String, value: String) { kv[fullKey] = value }
+        override fun getNotePin(scope: String) = notePin
+        override fun restoreNotePin(scope: String, salt: String, pinHash: String, iterations: Int) {
+            notePin = Triple(salt, pinHash, iterations)
+        }
+        override fun getOmnitrixSecurity() = omnitrixSec
+        override fun restoreOmnitrixSecurity(record: OmnitrixSecurityBackupRecord) { omnitrixSec = record }
+        override fun listMedia(kind: String) = media.values.filter { it.kind == kind }.sortedBy { it.id }
+        override fun upsertMedia(record: SheeshDatabaseHelper.MediaItemRecord): Long {
+            val existing = media.values.firstOrNull { it.kind == record.kind && record.contentHash.isNotEmpty() && it.contentHash == record.contentHash }
+            val id = existing?.id ?: record.id
+            media[id] = record.copy(id = id)
+            return id
+        }
+        override fun listJournalMedia() = journalMedia.values.sortedBy { it.id }
+        override fun upsertJournalMedia(record: SheeshDatabaseHelper.JournalMediaRecord): Long {
+            journalMedia[record.id] = record
+            return record.id
+        }
+        override fun exportRumiConfigJson() = JSONObject(rumiConfig.toString())
+        override fun importRumiConfigJson(obj: JSONObject) { rumiConfig = JSONObject(obj.toString()) }
+        override fun exportRumiCustomizationsJson() = JSONObject(rumiCustom.toString())
+        override fun importRumiCustomizationsJson(obj: JSONObject) { rumiCustom = JSONObject(obj.toString()) }
+        override fun exportRumiToolkitJson() = JSONObject(rumiToolkit.toString())
+        override fun importRumiToolkitJson(obj: JSONObject) { rumiToolkit = JSONObject(obj.toString()) }
+    }
+
+    private class InMemoryMetaStore : BackupMetadataStore {
+        var chain = BackupChainState()
+        var lastRestoreTs = 0L
+        var lastRestoreId: String? = null
+        var lastErr: String? = null
+        var lastStatus = "Ready"
+        override fun loadChainState() = chain
+        override fun saveChainState(state: BackupChainState) { chain = state }
+        override fun recordRestoreEvent(backupId: String, timestamp: Long, summary: String) {
+            lastRestoreTs = timestamp; lastRestoreId = backupId
+        }
+        override fun getLastRestoreInfo() = lastRestoreTs to lastRestoreId
+        override fun getLastBackupError() = lastErr
+        override fun setLastBackupError(error: String?) { lastErr = error }
+        override fun getLastBackupStatus() = lastStatus
+        override fun setLastBackupStatus(status: String) { lastStatus = status }
+    }
+
+    private class InMemoryUnknownStore : UnknownModuleStore {
+        val stored = linkedMapOf<String, PreservedUnknownModuleEntry>()
+        override fun saveUnknownModule(moduleId: String, schemaVersion: Int, payloadJson: String, sourceBackupId: String) {
+            stored[moduleId] = PreservedUnknownModuleEntry(moduleId, schemaVersion, payloadJson, sourceBackupId)
+        }
+        override fun listUnknownModules() = stored.values.toList()
+    }
+
+    private class InMemorySchemaStore : ModuleSchemaStateStore {
+        val schemas = linkedMapOf<String, Int>()
+        override fun saveSchemaState(moduleId: String, moduleVersion: Int, schemaVersion: Int, fingerprint: String) {
+            schemas[moduleId] = schemaVersion
+        }
+    }
+
+    private data class TestHarness(
+        val root: File,
+        val gateway: InMemoryBackupGateway,
+        val registry: BackupRegistry,
+        val migrationManager: BackupMigrationManager,
+        val metadataStore: InMemoryMetaStore,
+        val unknownStore: InMemoryUnknownStore,
+        val schemaStore: InMemorySchemaStore,
+        val localProvider: LocalBackupProvider,
+        val engine: BackupEngine,
+        val clock: () -> Long
+    )
+
+    private fun buildHarness(
+        driveAuth: DriveAuthClient? = null,
+        driveRest: DriveRestClient? = null,
+        initialTime: Long = 1_700_000_000_000L
+    ): TestHarness {
+        var now = initialTime
+        val clock: () -> Long = { now += 1000L; now }
+        val root = tempFolder.newFolder()
+        val backupsDir = File(root, "backups")
+        val workDir = File(root, "work")
+        val mediaRoot = File(root, "media").apply { mkdirs() }
+        val gateway = InMemoryBackupGateway()
+        val registry = BackupRegistry()
+        val migrationManager = BackupMigrationManager()
+        BackupBuiltinRegistrar.registerAll(registry, migrationManager, gateway)
+
+        val enc = BackupEncryptionManager(InMemoryDeviceKeyProvider())
+        val serializer = BackupSerializer(enc)
+        val validator = BackupValidator(registry)
+        val metaStore = InMemoryMetaStore()
+        val unknownStore = InMemoryUnknownStore()
+        val schemaStore = InMemorySchemaStore()
+        val localProvider = LocalBackupProvider(backupsDir, serializer)
+        val driveProvider = if (driveAuth != null && driveRest != null) GoogleDriveBackupProvider(driveAuth, driveRest) else null
+
+        val txRunner = object : BackupTransactionRunner {
+            override fun runInTransaction(block: () -> Unit) {
+                val snap = gateway.cloneGateway()
+                try {
+                    block()
+                } catch (t: Throwable) {
+                    gateway.copyStateFrom(snap)
+                    throw t
+                }
+            }
+        }
+
+        val restoreManager = BackupRestoreManager(
+            registry = registry,
+            serializer = serializer,
+            validator = validator,
+            migrationManager = migrationManager,
+            transactionRunner = txRunner,
+            unknownModuleStore = unknownStore,
+            schemaStateStore = schemaStore,
+            metadataStore = metaStore,
+            scope = "shytphone:user:1:",
+            appVersion = "1.0.28",
+            mediaRootDir = mediaRoot,
+            workRootDir = workDir
+        )
+
+        val engine = BackupEngine(
+            registry = registry,
+            encryptionManager = enc,
+            serializer = serializer,
+            validator = validator,
+            migrationManager = migrationManager,
+            restoreManager = restoreManager,
+            metadataStore = metaStore,
+            unknownModuleStore = unknownStore,
+            localProvider = localProvider,
+            driveProvider = driveProvider,
+            scope = "shytphone:user:1:",
+            appVersion = "1.0.28",
+            workRootDir = workDir,
+            clockMillis = clock
+        )
+
+        return TestHarness(root, gateway, registry, migrationManager, metaStore, unknownStore, schemaStore, localProvider, engine, clock)
+    }
+
+    private fun seedRealisticUserData(h: TestHarness) {
+        val scope = "shytphone:user:1:"
+        h.gateway.putSnapshot(scope, "notes", """[{"id":"n1","title":"Secret Idea","content":"hello","secret":true}]""", 3)
+        h.gateway.putSnapshot(scope, "todos", """[{"id":"t1","title":"Buy milk","done":false}]""", 2)
+        h.gateway.putSnapshot(scope, "goals", """{"goals":[{"id":"g1","title":"Ship Backup Engine"}],"tasks":[]}""", 1)
+        h.gateway.putSnapshot(scope, "claude_journal", """[{"id":"j1","body":"Great day"}]""", 4)
+        h.gateway.putSnapshot(scope, "sheeshlyf2", """{"plans":[{"id":"p1","title":"2026"}]}""", 1)
+        h.gateway.putSnapshot(scope, "music_playlists", """[{"id":"pl1","name":"Focus"}]""", 1)
+        h.gateway.putSnapshot(scope, "preferences", """{"shytphone-launcher-layout-v3":"{}"}""", 1)
+        h.gateway.putKvEntry(scope, "${scope}shytphone-records-v1", """{"trackers":[{"id":"r1","name":"Water"}]}""")
+        h.gateway.putKvEntry(scope, "${scope}shytphone-phone-ui-v1", """{"theme":"light"}""")
+        h.gateway.omnitrixSec = OmnitrixSecurityBackupRecord("salt1", "hash1", 120000, true)
+        h.gateway.notePin = Triple("nsalt", "nhash", 120000)
+
+        val samplePhoto = File(h.root, "sample_photo.jpg").apply { writeBytes("JPEGDATA_1234".toByteArray()) }
+        val sampleJournalImg = File(h.root, "journal_img.png").apply { writeBytes("PNGDATA_999".toByteArray()) }
+        h.gateway.upsertMedia(
+            SheeshDatabaseHelper.MediaItemRecord(
+                id = 10L, kind = "gallery", filePath = samplePhoto.absolutePath, fileName = "sample_photo.jpg",
+                mimeType = "image/jpeg", fileSize = samplePhoto.length(), title = "", artist = "", duration = 0,
+                caption = "Sunset", contentHash = BackupEncryptionManager.sha256Hex(samplePhoto.readBytes()), createdAt = 100L
+            )
+        )
+        h.gateway.upsertJournalMedia(
+            SheeshDatabaseHelper.JournalMediaRecord(
+                id = 20L, filePath = sampleJournalImg.absolutePath, mimeType = "image/png",
+                fileSize = sampleJournalImg.length(), createdAt = 101L
+            )
+        )
+    }
+
+    @Test
+    fun allDiscoveredSqliteSnapshotFeaturesAreRegisteredInBackupRegistry() {
+        val h = buildHarness()
+        val uncovered = h.registry.findUncoveredStores(
+            discoveredStores = BackupBuiltinRegistrar.COVERED_SNAPSHOT_FEATURES.keys,
+            coveredStoreMappings = BackupBuiltinRegistrar.COVERED_SNAPSHOT_FEATURES
+        )
+        assertTrue("All discovered app_snapshots features must have registered BackupModules: $uncovered", uncovered.isEmpty())
+
+        // Verify unregistered feature detection catches omissions immediately
+        val missing = h.registry.findUncoveredStores(
+            discoveredStores = BackupBuiltinRegistrar.COVERED_SNAPSHOT_FEATURES.keys + "new_unregistered_feature",
+            coveredStoreMappings = BackupBuiltinRegistrar.COVERED_SNAPSHOT_FEATURES
+        )
+        assertEquals(listOf("new_unregistered_feature"), missing)
+    }
+
+    @Test
+    fun fullBackupAndRestoreRoundTripWithAttachmentsAndSafStreams() {
+        val h = buildHarness()
+        seedRealisticUserData(h)
+
+        val createRes = h.engine.createBackup(BackupCreateOptions(description = "Full test", backupType = BackupType.FULL))
+        assertTrue(createRes.success)
+        val backupId = createRes.manifest!!.backupId
+        assertEquals(13, createRes.manifest!!.modules.size)
+        assertEquals(2, createRes.manifest!!.files.size)
+
+        // SAF export + import stream round-trip
+        val exportedBytes = ByteArrayOutputStream()
+        h.localProvider.exportToStream(backupId, exportedBytes)
+        assertTrue(exportedBytes.size() > 100)
+
+        // Wipe user data in gateway to simulate fresh install
+        h.gateway.snapshots.clear()
+        h.gateway.kv.clear()
+        h.gateway.media.clear()
+        h.gateway.journalMedia.clear()
+        h.gateway.omnitrixSec = null
+        h.gateway.notePin = null
+
+        val importedDesc = h.localProvider.importFromStream(ByteArrayInputStream(exportedBytes.toByteArray()), "portable.sheeshbackup")
+        assertEquals(backupId, importedDesc.backupId)
+
+        // Full restore must require explicit overwrite confirmation
+        val refused = h.engine.restoreBackup(backupId, BackupRestoreOptions(confirmFullOverwrite = false))
+        assertFalse(refused.success)
+
+        val restored = h.engine.restoreBackup(backupId, BackupRestoreOptions(confirmFullOverwrite = true))
+        assertTrue(restored.error ?: "", restored.success)
+        assertTrue(h.gateway.getSnapshot("shytphone:user:1:", "notes")?.data?.contains("Secret Idea") == true)
+        assertTrue(h.gateway.getSnapshot("shytphone:user:1:", "goals")?.data?.contains("Ship Backup Engine") == true)
+        assertEquals("""{"theme":"light"}""", h.gateway.kv["shytphone:user:1:shytphone-phone-ui-v1"])
+        assertEquals(1, h.gateway.listMedia("gallery").size)
+        assertTrue(File(h.gateway.listMedia("gallery").first().filePath).exists())
+        assertEquals("nhash", h.gateway.notePin?.second)
+        assertEquals("hash1", h.gateway.omnitrixSec?.pinHash)
+    }
+
+    @Test
+    fun aes256GcmPasswordEncryptionRejectsWrongPasswordAndHidesPlaintext() {
+        val h = buildHarness()
+        seedRealisticUserData(h)
+
+        val res = h.engine.createBackup(
+            BackupCreateOptions(
+                description = "Encrypted",
+                password = "SuperSecretPassword!2026"
+            )
+        )
+        assertTrue(res.success)
+        val file = res.backupFile!!
+
+        // Verify plaintext secrets and password NEVER appear anywhere in archive entries
+        ZipFile(file).use { zip ->
+            val manifestBytes = zip.getInputStream(zip.getEntry("manifest.json")).readBytes().toString(Charsets.UTF_8)
+            assertFalse(manifestBytes.contains("SuperSecretPassword"))
+            val notesEntry = zip.getEntry("modules/notes.enc")
+            assertNotNull(notesEntry)
+            val rawNotes = zip.getInputStream(notesEntry).readBytes().toString(Charsets.UTF_8)
+            assertFalse(rawNotes.contains("Secret Idea"))
+        }
+
+        // Mutate live data to verify wrong password does NOT modify live data
+        h.gateway.putSnapshot("shytphone:user:1:", "notes", """[{"id":"live","title":"Keep Me"}]""", 99)
+
+        val wrongPwd = h.engine.restoreBackup(
+            res.manifest!!.backupId,
+            BackupRestoreOptions(password = "WrongPassword", confirmFullOverwrite = true)
+        )
+        assertFalse(wrongPwd.success)
+        assertTrue(h.gateway.getSnapshot("shytphone:user:1:", "notes")!!.data!!.contains("Keep Me"))
+
+        val rightPwd = h.engine.restoreBackup(
+            res.manifest!!.backupId,
+            BackupRestoreOptions(password = "SuperSecretPassword!2026", confirmFullOverwrite = true)
+        )
+        assertTrue(rightPwd.error ?: "", rightPwd.success)
+        assertTrue(h.gateway.getSnapshot("shytphone:user:1:", "notes")!!.data!!.contains("Secret Idea"))
+    }
+
+    @Test
+    fun versionCompatibilityHandlesV1ToV2ToV3MigrationsUnknownModulesAndUnsupportedFormats() {
+        val h = buildHarness()
+        seedRealisticUserData(h)
+
+        // 1. V0 legacy payloads migrate sequentially to V1
+        val legacyArchive = File(h.root, "legacy_v0.sheeshbackup")
+        val legacyNotesJson = JSONObject().put("notes", JSONArray().put(JSONObject().put("id", "old1").put("title", "Legacy Note"))).toString()
+        val legacyManifest = BackupManifest(
+            backupFormat = 1,
+            appId = BackupFormat.APP_ID,
+            appVersion = "0.9.0",
+            backupId = "bk_legacy_v0",
+            createdAt = 1_600_000_000_000L,
+            modules = mapOf(
+                "notes" to BackupModuleManifestEntry(
+                    moduleId = "notes", moduleVersion = 1, schemaVersion = 0, required = true,
+                    priority = 20, dependencies = emptyList(), recordCount = 1,
+                    payloadFile = "modules/notes.json",
+                    payloadSha256 = BackupEncryptionManager.sha256Hex(legacyNotesJson),
+                    payloadSizeBytes = legacyNotesJson.length.toLong(),
+                    fingerprint = "fp0"
+                ),
+                // Future unknown module simulated in an archive
+                "future_ai_memory" to BackupModuleManifestEntry(
+                    moduleId = "future_ai_memory", moduleVersion = 1, schemaVersion = 3, required = false,
+                    priority = 90, dependencies = emptyList(), recordCount = 1,
+                    payloadFile = "modules/future_ai_memory.json",
+                    payloadSha256 = BackupEncryptionManager.sha256Hex("""{"memories":["alpha"]}"""),
+                    payloadSizeBytes = 22L,
+                    fingerprint = "fp_future"
+                )
+            )
+        )
+        h.engine.serializer.writeArchive(
+            BackupSerializer.ArchiveWriteRequest(
+                destinationFile = legacyArchive,
+                manifestWithoutPayloadHash = legacyManifest,
+                modulePayloads = mapOf(
+                    "notes" to BackupModulePayload("notes", 1, 0, legacyNotesJson, 1),
+                    "future_ai_memory" to BackupModulePayload("future_ai_memory", 1, 3, """{"memories":["alpha"]}""", 1)
+                ),
+                encryptionKey = null
+            )
+        )
+
+        val restoreRes = h.engine.restoreManager.restoreFromFile(
+            legacyArchive,
+            BackupRestoreOptions(confirmFullOverwrite = true)
+        )
+        assertTrue(restoreRes.error ?: "", restoreRes.success)
+        assertEquals("v0->v1", restoreRes.migratedModules["notes"])
+        assertTrue(restoreRes.initializedMissingModules.contains("todos"))
+        assertEquals(listOf("future_ai_memory"), restoreRes.preservedUnknownModules)
+        assertTrue(h.gateway.getSnapshot("shytphone:user:1:", "notes")!!.data!!.contains("Legacy Note"))
+
+        // Re-exporting full backup preserves unknown future module data!
+        val nextFull = h.engine.createBackup(BackupCreateOptions(forceFull = true))
+        assertTrue(nextFull.manifest!!.unknownModulesPreserved.contains("future_ai_memory"))
+
+        // 2. Multi-step sequential migration V1 -> V2 -> V3
+        val v3Module = object : BackupModule {
+            override val moduleId = "custom_habits"
+            override val displayName = "Habits"
+            override val moduleVersion = 3
+            override val schemaVersion = 3
+            var importedPayload = ""
+            override fun exportData(context: BackupExportContext) = BackupModulePayload(moduleId, 3, 3, importedPayload.ifBlank { "{}" }, 1)
+            override fun validatePayload(payload: BackupModulePayload, manifestEntry: BackupModuleManifestEntry) = BackupValidationResult(true)
+            override fun migratePayload(payload: BackupModulePayload, fromSchemaVersion: Int, toSchemaVersion: Int) =
+                BackupMigrationResult(true, payload, fromSchemaVersion, toSchemaVersion)
+            override fun importData(context: BackupImportContext, payload: BackupModulePayload): BackupModuleImportResult {
+                importedPayload = payload.dataJson; return BackupModuleImportResult(moduleId, true, 1)
+            }
+            override fun computeFingerprint(context: BackupExportContext) = "fp"
+        }
+        h.registry.register(v3Module)
+        h.migrationManager.registerStep(object : BackupSchemaMigrationStep {
+            override val moduleId = "custom_habits"; override val fromSchemaVersion = 1; override val toSchemaVersion = 2; override val description = "add streak"
+            override fun migrate(payload: BackupModulePayload) = payload.copy(dataJson = JSONObject(payload.dataJson).put("streak", 0).toString())
+        })
+        h.migrationManager.registerStep(object : BackupSchemaMigrationStep {
+            override val moduleId = "custom_habits"; override val fromSchemaVersion = 2; override val toSchemaVersion = 3; override val description = "add archived"
+            override fun migrate(payload: BackupModulePayload) = payload.copy(dataJson = JSONObject(payload.dataJson).put("archived", false).toString())
+        })
+        val migResult = h.migrationManager.migrateToTarget(v3Module, BackupModulePayload("custom_habits", 1, 1, """{"name":"Run"}""", 1))
+        assertTrue(migResult.success)
+        assertEquals(2, migResult.stepsApplied.size)
+        val migratedJson = JSONObject(migResult.payload.dataJson)
+        assertEquals(0, migratedJson.getInt("streak"))
+        assertEquals(false, migratedJson.getBoolean("archived"))
+
+        // 3. Unsupported future backup_format rejected safely
+        val futureArchive = File(h.root, "future_format.sheeshbackup")
+        val futureManifest = BackupManifest(backupFormat = 999, appVersion = "9.0.0", backupId = "bk_future", createdAt = 2_000_000_000L)
+        ZipOutputStream(futureArchive.outputStream()).use { zos ->
+            zos.putNextEntry(ZipEntry("manifest.json"))
+            zos.write(futureManifest.toPrettyJsonString().toByteArray())
+            zos.closeEntry()
+        }
+        val futureInsp = h.engine.restoreManager.inspectArchive(futureArchive)
+        assertFalse(futureInsp.compatible)
+        assertTrue(futureInsp.errors.first().contains("999"))
+    }
+
+    @Test
+    fun corruptedArchiveAndMidRestoreFailureRollBackSafelyWithoutDataLoss() {
+        val h = buildHarness()
+        seedRealisticUserData(h)
+
+        val good = h.engine.createBackup(BackupCreateOptions(description = "Clean"))
+        assertTrue(good.success)
+
+        // Tamper a byte inside notes.json inside a copied archive -> checksum mismatch
+        val tampered = File(h.root, "tampered.sheeshbackup")
+        ZipFile(good.backupFile!!).use { src ->
+            ZipOutputStream(tampered.outputStream()).use { dst ->
+                val entries = src.entries()
+                while (entries.hasMoreElements()) {
+                    val e = entries.nextElement()
+                    dst.putNextEntry(ZipEntry(e.name))
+                    val bytes = src.getInputStream(e).readBytes()
+                    if (e.name == "modules/notes.json") {
+                        bytes[bytes.size - 2] = (bytes[bytes.size - 2].toInt() xor 0x01).toByte()
+                    }
+                    dst.write(bytes)
+                    dst.closeEntry()
+                }
+            }
+        }
+        val corruptRes = h.engine.restoreManager.restoreFromFile(tampered, BackupRestoreOptions(confirmFullOverwrite = true))
+        assertFalse(corruptRes.success)
+        assertTrue(corruptRes.error!!.contains("Checksum") || corruptRes.error!!.contains("SHA-256"))
+
+        // Simulate mid-restore failure in a high-priority module AFTER notes already wrote inside tx
+        h.gateway.putSnapshot("shytphone:user:1:", "notes", """[{"id":"original","title":"Pre-Restore Truth"}]""", 10)
+        val failingModule = object : BackupModule {
+            override val moduleId = "failing_module"
+            override val displayName = "Failing Module"
+            override val moduleVersion = 1
+            override val schemaVersion = 1
+            override val priority = 95
+            override fun exportData(context: BackupExportContext) = BackupModulePayload(moduleId, 1, 1, """{"ok":true}""", 1)
+            override fun validatePayload(payload: BackupModulePayload, manifestEntry: BackupModuleManifestEntry) = BackupValidationResult(true)
+            override fun migratePayload(payload: BackupModulePayload, fromSchemaVersion: Int, toSchemaVersion: Int) = BackupMigrationResult(true, payload, 1, 1)
+            override fun importData(context: BackupImportContext, payload: BackupModulePayload): BackupModuleImportResult {
+                return BackupModuleImportResult(moduleId, success = false, error = "Simulated disk failure")
+            }
+            override fun computeFingerprint(context: BackupExportContext) = "fail_fp"
+        }
+        h.registry.register(failingModule)
+        val backupWithFail = h.engine.createBackup(BackupCreateOptions(forceFull = true))
+        assertTrue(backupWithFail.success)
+
+        // Mutate live note before attempting restore, then fail mid-restore -> original live note MUST survive!
+        h.gateway.putSnapshot("shytphone:user:1:", "notes", """[{"id":"live_now","title":"Current Live Note"}]""", 11)
+        val failedRestore = h.engine.restoreBackup(backupWithFail.manifest!!.backupId, BackupRestoreOptions(confirmFullOverwrite = true))
+        assertFalse(failedRestore.success)
+        assertTrue(failedRestore.rolledBack)
+        assertEquals("failing_module", failedRestore.failedModule)
+        assertTrue(h.gateway.getSnapshot("shytphone:user:1:", "notes")!!.data!!.contains("Current Live Note"))
+    }
+
+    @Test
+    fun incrementalBackupChainSkipsUnchangedMergesDeltasAndGuardsBaseDeletion() {
+        val h = buildHarness()
+        seedRealisticUserData(h)
+
+        val base = h.engine.createBackup(BackupCreateOptions(backupType = BackupType.INCREMENTAL))
+        assertTrue(base.success)
+        assertEquals(BackupType.FULL, base.manifest!!.backupType)
+
+        // Immediate second incremental skips when nothing changed
+        val skipped = h.engine.createBackup(BackupCreateOptions(backupType = BackupType.INCREMENTAL))
+        assertTrue(skipped.success)
+        assertTrue(skipped.skippedUnchanged)
+
+        // Modify ONLY todos -> incremental #2 includes todos and marks others unchanged
+        h.gateway.putSnapshot("shytphone:user:1:", "todos", """[{"id":"t2","title":"Updated Todo","done":true}]""", 3)
+        val inc2 = h.engine.createBackup(BackupCreateOptions(backupType = BackupType.INCREMENTAL))
+        assertTrue(inc2.success)
+        assertEquals(BackupType.INCREMENTAL, inc2.manifest!!.backupType)
+        assertEquals(base.manifest!!.backupId, inc2.manifest!!.baseBackupId)
+        assertEquals("included", inc2.manifest!!.modules["todos"]!!.incrementalState)
+        assertEquals("unchanged", inc2.manifest!!.modules["notes"]!!.incrementalState)
+
+        // Deleting base backup while inc2 depends on it MUST throw
+        var blocked = false
+        try {
+            h.engine.deleteBackup(base.manifest!!.backupId, forceDeleteDependents = false)
+        } catch (_: BackupProviderException) {
+            blocked = true
+        }
+        assertTrue(blocked)
+
+        // Wipe live data and restore from incremental #2 -> resolves full base + delta cleanly!
+        h.gateway.snapshots.clear()
+        val restoreInc = h.engine.restoreBackup(inc2.manifest!!.backupId, BackupRestoreOptions(confirmFullOverwrite = true))
+        assertTrue(restoreInc.error ?: "", restoreInc.success)
+        assertTrue(h.gateway.getSnapshot("shytphone:user:1:", "notes")!!.data!!.contains("Secret Idea"))
+        assertTrue(h.gateway.getSnapshot("shytphone:user:1:", "todos")!!.data!!.contains("Updated Todo"))
+    }
+
+    @Test
+    fun selectiveRestoreAndIdempotencyDoNotDuplicateRecords() {
+        val h = buildHarness()
+        seedRealisticUserData(h)
+        val full = h.engine.createBackup(BackupCreateOptions(forceFull = true))
+        assertTrue(full.success)
+
+        // Change both notes and todos
+        h.gateway.putSnapshot("shytphone:user:1:", "notes", """[{"id":"n_new","title":"Keep New Note"}]""", 5)
+        h.gateway.putSnapshot("shytphone:user:1:", "todos", """[{"id":"t_new","title":"Overwrite Me"}]""", 5)
+
+        // Selective restore ONLY todos -> notes remains untouched!
+        val sel = h.engine.restoreBackup(
+            full.manifest!!.backupId,
+            BackupRestoreOptions(selectedModules = setOf("todos"), confirmFullOverwrite = false)
+        )
+        assertTrue(sel.error ?: "", sel.success)
+        assertEquals(listOf("todos"), sel.restoredModules)
+        assertTrue(h.gateway.getSnapshot("shytphone:user:1:", "notes")!!.data!!.contains("Keep New Note"))
+        assertTrue(h.gateway.getSnapshot("shytphone:user:1:", "todos")!!.data!!.contains("Buy milk"))
+
+        // Repeated full restores remain idempotent (no duplicate gallery records)
+        h.engine.restoreBackup(full.manifest!!.backupId, BackupRestoreOptions(confirmFullOverwrite = true))
+        h.engine.restoreBackup(full.manifest!!.backupId, BackupRestoreOptions(confirmFullOverwrite = true))
+        assertEquals(1, h.gateway.listMedia("gallery").size)
+    }
+
+    @Test
+    fun googleDriveProviderHandlesUnconfiguredAuthAndMockedAppDataFolderLifecycle() {
+        // 1. Unconfigured build state never fakes auth or uploads, while local backups keep working
+        val unconfiguredAuth = object : DriveAuthClient {
+            override fun getStatus() = DriveAuthStatus(configured = false, connected = false, message = "Unconfigured")
+            override fun getAccessToken() = throw BackupProviderException("Unconfigured")
+            override fun disconnect() {}
+        }
+        val remoteFiles = linkedMapOf<String, Pair<DriveRemoteFile, ByteArray>>()
+        val fakeRest = object : DriveRestClient {
+            override fun listAppDataFiles(accessToken: String) = remoteFiles.values.map { it.first }
+            override fun uploadMultipartToAppData(
+                accessToken: String,
+                fileName: String,
+                mimeType: String,
+                appProperties: Map<String, String>,
+                fileBytes: ByteArray
+            ): DriveRemoteFile {
+                val id = "drive_${remoteFiles.size + 1}"
+                val rf = DriveRemoteFile(id, fileName, fileBytes.size.toLong(), 1000L, appProperties)
+                remoteFiles[id] = rf to fileBytes
+                return rf
+            }
+            override fun downloadFile(accessToken: String, fileId: String) =
+                remoteFiles[fileId]?.second ?: throw BackupProviderException("404")
+            override fun deleteFile(accessToken: String, fileId: String) =
+                remoteFiles.remove(fileId) != null
+        }
+
+        val h1 = buildHarness(driveAuth = unconfiguredAuth, driveRest = fakeRest)
+        seedRealisticUserData(h1)
+        assertFalse(h1.engine.driveProvider!!.isAvailable())
+        val localRes = h1.engine.createBackup()
+        assertTrue(localRes.success)
+
+        var driveThrew = false
+        try {
+            h1.engine.uploadLocalBackupToDrive(localRes.manifest!!.backupId)
+        } catch (_: BackupProviderException) {
+            driveThrew = true
+        }
+        assertTrue(driveThrew)
+
+        // 2. Connected Drive account uploads, avoids duplicates, lists, restores, and disconnects cleanly
+        var signedIn = true
+        val connectedAuth = object : DriveAuthClient {
+            override fun getStatus() = DriveAuthStatus(
+                configured = true,
+                connected = signedIn,
+                accountEmail = if (signedIn) "sheesh@example.com" else null,
+                scopeGranted = signedIn
+            )
+            override fun getAccessToken() = if (signedIn) "valid-test-token" else throw BackupProviderException("Signed out")
+            override fun disconnect() { signedIn = false }
+        }
+        val h2 = buildHarness(driveAuth = connectedAuth, driveRest = fakeRest)
+        seedRealisticUserData(h2)
+        val local2 = h2.engine.createBackup(BackupCreateOptions(password = "DrivePwd!"))
+        val uploaded = h2.engine.uploadLocalBackupToDrive(local2.manifest!!.backupId)
+        assertEquals(local2.manifest!!.backupId, uploaded.backupId)
+        // Second upload of same backup_id is idempotent (no duplicate Drive file)
+        h2.engine.uploadLocalBackupToDrive(local2.manifest!!.backupId)
+        assertEquals(1, h2.engine.listBackups(h2.engine.driveProvider!!).size)
+
+        h2.gateway.snapshots.clear()
+        val restoredFromDrive = h2.engine.restoreBackup(
+            local2.manifest!!.backupId,
+            BackupRestoreOptions(password = "DrivePwd!", confirmFullOverwrite = true),
+            provider = h2.engine.driveProvider!!
+        )
+        assertTrue(restoredFromDrive.error ?: "", restoredFromDrive.success)
+        assertTrue(h2.gateway.getSnapshot("shytphone:user:1:", "notes")!!.data!!.contains("Secret Idea"))
+
+        h2.engine.driveProvider!!.disconnect()
+        assertFalse(h2.engine.driveProvider!!.isAvailable())
+    }
+}

@@ -15,7 +15,7 @@
   - **Omnitrix Lock Screen**: Optional interactive Ben 10 Omnitrix dial lock screen with local salted PBKDF2 PIN verification and rate limiting.
   - **Rumi Companion, Calculator, Clock & Browser**: Full floating companion pet, offline utilities, and connectivity-aware web browser.
 - **Native Android Persistence**:
-  - Backed by SQLite (`sheesh_phone.db`), app-private media directories (`filesDir/media/{gallery,music,journal}`), Android Storage Access Framework (SAF) file/folder pickers, JSON workspace export/import backup, native haptics, status bar theming, and hardware back button routing.
+  - Backed by SQLite (`sheesh_phone.db`), app-private media directories (`filesDir/media/{gallery,music,journal}`), Android Storage Access Framework (SAF) file/folder pickers, the modular **Sheesh Backup Engine** (versioned `.sheeshbackup` archives, AES-256-GCM encryption, incremental chains, WorkManager auto-backups, optional Google Drive `appDataFolder` sync), native haptics, status bar theming, and hardware back button routing.
   - Zero mandatory Telegram or external CDN dependencies.
 
 ## Development & Verification
@@ -32,6 +32,11 @@ To run the standalone web app locally:
 npm run dev
 ```
 
-For full technical audit and Android build/install instructions, see:
+For full technical audit, backup system guides, and Android build/install instructions, see:
 - [`docs/MIGRATION_AUDIT.md`](docs/MIGRATION_AUDIT.md)
 - [`docs/ANDROID_BUILD.md`](docs/ANDROID_BUILD.md)
+- [`docs/BACKUP_ARCHITECTURE.md`](docs/BACKUP_ARCHITECTURE.md)
+- [`docs/BACKUP_MODULE_DEVELOPMENT.md`](docs/BACKUP_MODULE_DEVELOPMENT.md)
+- [`docs/BACKUP_RESTORE_GUIDE.md`](docs/BACKUP_RESTORE_GUIDE.md)
+- [`docs/GOOGLE_DRIVE_SETUP.md`](docs/GOOGLE_DRIVE_SETUP.md)
+- [`docs/BACKUP_MIGRATIONS.md`](docs/BACKUP_MIGRATIONS.md)

@@ -45,7 +45,7 @@
   const rawRemoveItem = Storage.prototype.removeItem;
   const rawGetItem = Storage.prototype.getItem;
 
-  function hydrateFromNativeSync() {
+  function hydrateFromNativeSync(forceOverwrite = false) {
     try {
       const syncBridge = window.__SheeshNativeSync;
       if (!syncBridge || typeof syncBridge.getAllKvJson !== 'function') return;
@@ -54,7 +54,7 @@
       const map = JSON.parse(raw);
       if (!map || typeof map !== 'object') return;
       for (const [k, v] of Object.entries(map)) {
-        if (typeof k === 'string' && typeof v === 'string' && rawGetItem.call(localStorage, k) === null) {
+        if (typeof k === 'string' && typeof v === 'string' && (forceOverwrite || rawGetItem.call(localStorage, k) === null)) {
           rawSetItem.call(localStorage, k, v);
         }
       }
@@ -1214,6 +1214,94 @@
     }
   };
 
+  const getBackupPlugin = () => window.Capacitor?.Plugins?.SheeshBackup || capPlugins.SheeshBackup || null;
+  const backup = {
+    isNativeSupported: () => !!getBackupPlugin(),
+    async getStatus() {
+      const p = getBackupPlugin();
+      if (p?.getStatus) return await p.getStatus();
+      return {
+        ok: true,
+        nativeEngine: false,
+        formatVersion: 1,
+        localCount: 0,
+        localTotalBytes: 0,
+        lastBackupTimestamp: 0,
+        lastRestoreTimestamp: 0,
+        lastStatus: 'Browser preview mode (use Export JSON or Android APK for full encrypted backups)',
+        lastError: '',
+        schedule: { frequency: 'manual', wifiOnly: true, chargingOnly: false, batteryNotLow: true, autoUploadDrive: false, useDeviceEncryption: false, includeMediaFiles: true },
+        modules: [],
+        googleDrive: { configured: false, connected: false, scopeGranted: false, accountEmail: '', message: 'Available in Android app' }
+      };
+    },
+    async createBackup(opts = {}) {
+      const p = getBackupPlugin();
+      if (!p?.createBackup) {
+        const res = await exportWorkspaceBackup();
+        return { ok: !res?.cancelled, cancelled: !!res?.cancelled, message: res?.cancelled ? 'Cancelled' : 'Exported JSON backup' };
+      }
+      return await p.createBackup(opts);
+    },
+    async listBackups(provider = 'local') {
+      const p = getBackupPlugin();
+      if (!p?.listBackups) return { ok: true, provider, backups: [] };
+      return await p.listBackups({ provider });
+    },
+    async inspectBackup(backupId, provider = 'local') {
+      const p = getBackupPlugin();
+      if (!p?.inspectBackup) throw new Error('Native backup engine unavailable');
+      return await p.inspectBackup({ backupId, provider });
+    },
+    async restoreBackup(opts = {}) {
+      const p = getBackupPlugin();
+      if (!p?.restoreBackup) {
+        const res = await importWorkspaceBackup();
+        return { ok: !res?.cancelled, cancelled: !!res?.cancelled, restoredModules: ['kv_json'] };
+      }
+      const res = await p.restoreBackup(opts);
+      if (res?.ok) {
+        hydrateFromNativeSync(true);
+      }
+      return res;
+    },
+    async deleteBackup(backupId, provider = 'local', forceDeleteDependents = false) {
+      const p = getBackupPlugin();
+      if (!p?.deleteBackup) return { ok: false, deleted: false };
+      return await p.deleteBackup({ backupId, provider, forceDeleteDependents: !!forceDeleteDependents });
+    },
+    async exportBackupSaf(backupId) {
+      const p = getBackupPlugin();
+      if (!p?.exportBackupSaf) return await exportWorkspaceBackup();
+      return await p.exportBackupSaf({ backupId });
+    },
+    async importBackupSaf() {
+      const p = getBackupPlugin();
+      if (!p?.importBackupSaf) return await importWorkspaceBackup();
+      return await p.importBackupSaf();
+    },
+    async setScheduleConfig(cfg = {}) {
+      const p = getBackupPlugin();
+      if (!p?.setScheduleConfig) return { ok: false };
+      return await p.setScheduleConfig(cfg);
+    },
+    async connectGoogleDrive() {
+      const p = getBackupPlugin();
+      if (!p?.connectGoogleDrive) throw new Error('Available in Android app');
+      return await p.connectGoogleDrive();
+    },
+    async disconnectGoogleDrive() {
+      const p = getBackupPlugin();
+      if (!p?.disconnectGoogleDrive) return { ok: true };
+      return await p.disconnectGoogleDrive();
+    },
+    async uploadBackupToDrive(backupId) {
+      const p = getBackupPlugin();
+      if (!p?.uploadBackupToDrive) throw new Error('Available in Android app');
+      return await p.uploadBackupToDrive({ backupId });
+    }
+  };
+
   window.SheeshPlatform = {
     isStandalone: !hasGenuineTelegram,
     isNativeAndroid,
@@ -1229,6 +1317,7 @@
     exportDocument,
     exportWorkspaceBackup,
     importWorkspaceBackup,
+    backup,
     shareText,
     notifyNative,
     syncThemeWithNative,

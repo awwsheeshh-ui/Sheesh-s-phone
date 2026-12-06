@@ -576,21 +576,274 @@
         window.ShytphoneAccessManager?.lockNow?.();
       });
     };
-    const exportBtn=document.getElementById('exportBackupBtn'),importBtn=document.getElementById('importBackupBtn'),backupText=document.getElementById('backupStatusText');
+    renderBackupSettings();
+  }
+  let backupSourceTab='local';
+  let backupUsePassword=false;
+  let backupIncludeMedia=true;
+  function formatBytes(bytes){
+    const n=Number(bytes)||0;
+    if(n<1024)return n+' B';
+    if(n<1048576)return (n/1024).toFixed(1)+' KB';
+    return (n/1048576).toFixed(2)+' MB';
+  }
+  function formatBackupTime(ts){
+    const n=Number(ts)||0;
+    if(!n)return 'Never';
+    try{return new Date(n).toLocaleString()}catch(_){return String(n)}
+  }
+  async function renderBackupSettings(){
+    const api=window.SheeshPlatform?.backup;
+    const statusText=document.getElementById('backupStatusText');
+    const healthPill=document.getElementById('backupHealthPill');
+    const lastDateEl=document.getElementById('backupLastDate');
+    const lastRestoreEl=document.getElementById('backupLastRestore');
+    const localCountEl=document.getElementById('backupLocalCount');
+    const chainEl=document.getElementById('backupChainInfo');
+    const incMediaBtn=document.getElementById('backupIncludeMediaToggle');
+    const usePwdBtn=document.getElementById('backupUsePasswordToggle');
+    const pwdBox=document.getElementById('backupPasswordBox');
+    const pwdInput=document.getElementById('backupPasswordInput');
+    const fullBtn=document.getElementById('backupNowFullBtn');
+    const incBtn=document.getElementById('backupNowIncBtn');
+    const importBtn=document.getElementById('importBackupBtn');
+    const exportBtn=document.getElementById('exportBackupBtn');
+    const listEl=document.getElementById('backupRestoreList');
+    const inspectEl=document.getElementById('backupInspectPanel');
+    const refreshBtn=document.getElementById('backupRefreshListBtn');
+
+    if(incMediaBtn){
+      incMediaBtn.classList.toggle('is-on',backupIncludeMedia);
+      incMediaBtn.setAttribute('aria-checked',String(backupIncludeMedia));
+      incMediaBtn.onclick=()=>{backupIncludeMedia=!backupIncludeMedia;renderBackupSettings()};
+    }
+    if(usePwdBtn&&pwdBox){
+      usePwdBtn.classList.toggle('is-on',backupUsePassword);
+      usePwdBtn.setAttribute('aria-checked',String(backupUsePassword));
+      pwdBox.classList.toggle('hidden',!backupUsePassword);
+      usePwdBtn.onclick=()=>{backupUsePassword=!backupUsePassword;if(!backupUsePassword&&pwdInput)pwdInput.value='';renderBackupSettings()};
+    }
     if(exportBtn)exportBtn.onclick=async()=>{
       try{
         const res=await window.SheeshPlatform?.exportWorkspaceBackup?.();
-        if(backupText&&!res?.cancelled)backupText.textContent='Backup exported successfully.';
-      }catch(e){if(backupText)backupText.textContent=e?.message||'Could not export backup.';}
+        if(statusText&&!res?.cancelled)statusText.textContent='JSON backup exported successfully.';
+      }catch(e){if(statusText)statusText.textContent=e?.message||'Could not export JSON backup.';}
     };
+
+    if(!api)return;
+    let statusData=null;
+    try{statusData=await api.getStatus()}catch(e){if(statusText)statusText.textContent=e?.message||'Could not load backup engine status.'}
+
+    if(statusData){
+      const hasErr=!!statusData.lastError;
+      if(statusText)statusText.textContent=hasErr?('Error: '+statusData.lastError):(statusData.lastStatus||'Offline ready');
+      if(healthPill){
+        healthPill.textContent=hasErr?'Attention':(statusData.localCount>0?'Protected':'Ready');
+        healthPill.classList.toggle('ok',!hasErr&&statusData.localCount>0);
+      }
+      if(lastDateEl)lastDateEl.textContent=formatBackupTime(statusData.lastBackupTimestamp);
+      if(lastRestoreEl)lastRestoreEl.textContent=formatBackupTime(statusData.lastRestoreTimestamp);
+      if(localCountEl)localCountEl.textContent=Number(statusData.localCount||0)+' ('+formatBytes(statusData.localTotalBytes)+')';
+      if(chainEl)chainEl.textContent=statusData.sequenceNumber?('Seq #'+statusData.sequenceNumber):'No chain yet';
+
+      // Schedule controls
+      const sched=statusData.schedule||{};
+      const updateSched=async(patch)=>{
+        try{await api.setScheduleConfig(patch);renderBackupSettings()}catch(e){if(statusText)statusText.textContent=e?.message||'Could not update schedule.'}
+      };
+      document.querySelectorAll('#backupFreqSeg [data-backup-freq]').forEach(btn=>{
+        const f=btn.dataset.backupFreq;
+        btn.classList.toggle('is-on',(sched.frequency||'manual')===f);
+        btn.onclick=()=>updateSched({frequency:f});
+      });
+      const bindSchedSwitch=(id,key,val)=>{
+        const el=document.getElementById(id);if(!el)return;
+        el.classList.toggle('is-on',!!val);
+        el.setAttribute('aria-checked',String(!!val));
+        el.onclick=()=>updateSched({[key]:!val});
+      };
+      bindSchedSwitch('backupSchedWifi','wifiOnly',sched.wifiOnly!==false);
+      bindSchedSwitch('backupSchedCharging','chargingOnly',!!sched.chargingOnly);
+      bindSchedSwitch('backupSchedBattery','batteryNotLow',sched.batteryNotLow!==false);
+      bindSchedSwitch('backupSchedDeviceEnc','useDeviceEncryption',!!sched.useDeviceEncryption);
+      bindSchedSwitch('backupSchedDrive','autoUploadDrive',!!sched.autoUploadDrive);
+
+      // Google Drive controls
+      const gd=statusData.googleDrive||{};
+      const gdText=document.getElementById('backupDriveStatusText');
+      const gdPill=document.getElementById('backupDrivePill');
+      const gdConnBtn=document.getElementById('backupDriveConnectBtn');
+      const gdDiscBtn=document.getElementById('backupDriveDisconnectBtn');
+      const gdSyncBtn=document.getElementById('backupDriveSyncLatestBtn');
+      if(gdText)gdText.textContent=gd.connected?(gd.accountEmail||'Connected to appDataFolder'):(gd.message||'Optional · Private appDataFolder only');
+      if(gdPill){
+        gdPill.textContent=gd.connected?'Connected':(gd.configured?'Ready':'Not configured');
+        gdPill.classList.toggle('ok',!!gd.connected);
+      }
+      if(gdConnBtn){
+        gdConnBtn.disabled=!gd.configured||!!gd.connected;
+        gdConnBtn.onclick=async()=>{
+          try{const r=await api.connectGoogleDrive();if(!r?.cancelled)renderBackupSettings()}
+          catch(e){if(statusText)statusText.textContent=e?.message||'Google Drive connection failed.'}
+        };
+      }
+      if(gdDiscBtn){
+        gdDiscBtn.disabled=!gd.connected;
+        gdDiscBtn.onclick=async()=>{await api.disconnectGoogleDrive();renderBackupSettings()};
+      }
+      if(gdSyncBtn){
+        gdSyncBtn.disabled=!gd.connected||!(statusData.lastBackupId);
+        gdSyncBtn.onclick=async()=>{
+          if(!statusData.lastBackupId)return;
+          try{
+            if(statusText)statusText.textContent='Uploading backup to Google Drive…';
+            await api.uploadBackupToDrive(statusData.lastBackupId);
+            if(statusText)statusText.textContent='Uploaded latest backup to Google Drive App Data.';
+            renderBackupSettings();
+          }catch(e){if(statusText)statusText.textContent=e?.message||'Drive upload failed.'}
+        };
+      }
+    }
+
+    const runCreate=async(backupType)=>{
+      const pwd=backupUsePassword?(pwdInput?.value||''):'';
+      if(backupUsePassword&&pwd.length<4){
+        if(statusText)statusText.textContent='Enter a password of at least 4 characters (or disable password lock).';
+        return;
+      }
+      try{
+        if(statusText)statusText.textContent='Creating '+backupType+' backup…';
+        const res=await api.createBackup({
+          backupType,
+          forceFull:backupType==='full',
+          includeMediaFiles:backupIncludeMedia,
+          password:pwd||undefined,
+          useDeviceEncryption:!pwd&&!!(statusData?.schedule?.useDeviceEncryption),
+          description:backupType==='incremental'?'Manual incremental backup':'Manual full backup'
+        });
+        if(pwdInput)pwdInput.value='';
+        if(statusText)statusText.textContent=res?.message||'Backup completed.';
+        renderBackupSettings();
+      }catch(e){if(statusText)statusText.textContent=e?.message||'Backup failed.'}
+    };
+    if(fullBtn)fullBtn.onclick=()=>runCreate('full');
+    if(incBtn)incBtn.onclick=()=>runCreate('incremental');
     if(importBtn)importBtn.onclick=async()=>{
       try{
-        const res=await window.SheeshPlatform?.importWorkspaceBackup?.();
+        const res=await api.importBackupSaf();
         if(res?.cancelled)return;
-        if(backupText)backupText.textContent='Restored '+Number(res?.imported||0)+' setting/data entries. Reloading…';
-        setTimeout(()=>location.reload(),600);
-      }catch(e){if(backupText)backupText.textContent=e?.message||'Could not restore backup.';}
+        if(statusText)statusText.textContent=res?.backup?.backupId?('Imported backup '+res.backup.backupId):('Restored '+Number(res?.imported||0)+' entries.');
+        if(!api.isNativeSupported()){setTimeout(()=>location.reload(),600);return}
+        renderBackupSettings();
+      }catch(e){if(statusText)statusText.textContent=e?.message||'Could not import backup file.'}
     };
+
+    document.querySelectorAll('#backupSourceSeg [data-backup-source]').forEach(btn=>{
+      btn.classList.toggle('is-on',btn.dataset.backupSource===backupSourceTab);
+      btn.onclick=()=>{backupSourceTab=btn.dataset.backupSource;if(inspectEl)inspectEl.classList.add('hidden');renderBackupSettings()};
+    });
+    if(refreshBtn)refreshBtn.onclick=()=>renderBackupSettings();
+
+    if(!listEl)return;
+    if(!api.isNativeSupported()){
+      listEl.innerHTML='<div class="backup-empty">Native encrypted backup archives &amp; restore points run on Android. Use Export JSON / Import File here in browser preview.</div>';
+      return;
+    }
+    try{
+      const listed=await api.listBackups(backupSourceTab);
+      const backups=Array.isArray(listed?.backups)?listed.backups:[];
+      if(!backups.length){
+        listEl.innerHTML='<div class="backup-empty">No backups in '+(backupSourceTab==='google_drive'?'Google Drive App Data':'local storage')+' yet.</div>';
+        return;
+      }
+      listEl.innerHTML='';
+      backups.forEach(bk=>{
+        const card=document.createElement('div');card.className='backup-item';
+        const typeLabel=bk.backupType==='incremental'?('Incremental #'+bk.sequenceNumber):'Full';
+        card.innerHTML=
+          '<div class="backup-item-top"><strong>'+escapeHtml(formatBackupTime(bk.createdAt))+'</strong><div class="backup-item-badges"><span class="backup-badge">'+escapeHtml(typeLabel)+'</span>'+(bk.encrypted?'<span class="backup-badge enc">AES-256</span>':'')+'</div></div>'+
+          '<div class="backup-item-meta">'+escapeHtml(bk.description||bk.fileName)+' · '+formatBytes(bk.sizeBytes)+' · '+Number(bk.moduleCount||0)+' modules · '+Number(bk.recordCount||0)+' records</div>'+
+          '<div class="backup-item-actions">'+
+            '<button type="button" class="primary" data-bk-act="inspect">Inspect / Restore</button>'+
+            (backupSourceTab==='local'?'<button type="button" data-bk-act="export">Export</button>':'')+
+            (backupSourceTab==='local'&&statusData?.googleDrive?.connected?'<button type="button" data-bk-act="drive">Upload Drive</button>':'')+
+            '<button type="button" class="danger" data-bk-act="delete">Delete</button>'+
+          '</div>';
+        card.querySelector('[data-bk-act="inspect"]').onclick=async()=>{
+          if(!inspectEl)return;
+          inspectEl.classList.remove('hidden');
+          inspectEl.innerHTML='Inspecting backup integrity…';
+          try{
+            const info=await api.inspectBackup(bk.backupId,backupSourceTab);
+            const modKeys=Object.keys(info.manifest?.modules||{});
+            const notesHtml=(info.compatibilityNotes||[]).map(n=>'<div>• '+escapeHtml(n)+'</div>').join('');
+            const errHtml=(info.errors||[]).map(er=>'<div style="color:#ff9ba6">• '+escapeHtml(er)+'</div>').join('');
+            const checksHtml=modKeys.map(m=>'<label><input type="checkbox" value="'+escapeHtml(m)+'" checked> '+escapeHtml(m)+'</label>').join('');
+            inspectEl.innerHTML=
+              '<div><strong>Backup '+escapeHtml(bk.backupId)+'</strong> · Format v'+Number(info.manifest?.backup_format||1)+' · App v'+escapeHtml(info.manifest?.app_version||'?')+'</div>'+
+              notesHtml+errHtml+
+              (info.requiresPassword?'<div class="backup-password-box"><input type="password" id="restorePwdInput" placeholder="Enter decryption password"><small>Required to decrypt this archive.</small></div>':'')+
+              '<div class="rumi-subhead">Modules to restore (uncheck for selective restore)</div>'+
+              '<div class="backup-module-checks" id="restoreModuleChecks">'+checksHtml+'</div>'+
+              '<div class="sc-btn-row">'+
+                '<button type="button" id="restoreFullConfirmBtn" '+(info.compatible?'':'disabled')+'>Restore Selected / Full</button>'+
+                '<button type="button" id="restoreCloseInspectBtn">Close</button>'+
+              '</div>';
+            inspectEl.querySelector('#restoreCloseInspectBtn').onclick=()=>inspectEl.classList.add('hidden');
+            inspectEl.querySelector('#restoreFullConfirmBtn').onclick=async()=>{
+              const allBoxes=Array.from(inspectEl.querySelectorAll('#restoreModuleChecks input[type="checkbox"]'));
+              const chosen=allBoxes.filter(c=>c.checked).map(c=>c.value);
+              if(!chosen.length){alert('Select at least one module to restore.');return}
+              const isSelective=chosen.length<allBoxes.length;
+              const warnMsg=isSelective
+                ?('Restore '+chosen.length+' selected module(s)? A pre-restore safety snapshot will be created first.')
+                :'FULL RESTORE WARNING: This will replace your current Notes, Todos, Goals, Journals, Settings, and Rumi data with this backup. A safety snapshot will be created automatically before restoring. Continue?';
+              if(!confirm(warnMsg))return;
+              const rPwd=inspectEl.querySelector('#restorePwdInput')?.value||'';
+              try{
+                if(statusText)statusText.textContent='Verifying checksums, creating safety snapshot, and restoring…';
+                const rRes=await api.restoreBackup({
+                  backupId:bk.backupId,
+                  provider:backupSourceTab,
+                  password:rPwd||undefined,
+                  selectedModules:isSelective?chosen:undefined,
+                  confirmFullOverwrite:!isSelective,
+                  restoreMediaFiles:true
+                });
+                if(statusText)statusText.textContent='Restored '+(rRes.restoredModules?.length||0)+' modules safely. Reloading…';
+                setTimeout(()=>location.reload(),700);
+              }catch(re){
+                if(statusText)statusText.textContent=re?.message||'Restore failed safely without corrupting data.';
+              }
+            };
+          }catch(ie){inspectEl.innerHTML='<span style="color:#ff9ba6">'+escapeHtml(ie?.message||'Inspection failed')+'</span>';}
+        };
+        card.querySelector('[data-bk-act="export"]')?.addEventListener('click',async()=>{
+          try{await api.exportBackupSaf(bk.backupId);if(statusText)statusText.textContent='Exported backup archive.'}
+          catch(e){if(statusText)statusText.textContent=e?.message||'Export failed.'}
+        });
+        card.querySelector('[data-bk-act="drive"]')?.addEventListener('click',async()=>{
+          try{await api.uploadBackupToDrive(bk.backupId);if(statusText)statusText.textContent='Uploaded to Google Drive App Data.'}
+          catch(e){if(statusText)statusText.textContent=e?.message||'Drive upload failed.'}
+        });
+        card.querySelector('[data-bk-act="delete"]').onclick=async()=>{
+          if(!confirm('Delete backup "'+bk.fileName+'"? This cannot be undone.'))return;
+          try{
+            await api.deleteBackup(bk.backupId,backupSourceTab,false);
+            renderBackupSettings();
+          }catch(e){
+            const msg=e?.message||'Delete failed.';
+            if(msg.includes('depend on it')&&confirm(msg+'\n\nDelete this backup AND its dependent incremental backups?')){
+              await api.deleteBackup(bk.backupId,backupSourceTab,true);
+              renderBackupSettings();
+            }else if(statusText){statusText.textContent=msg}
+          }
+        };
+        listEl.appendChild(card);
+      });
+    }catch(e){
+      listEl.innerHTML='<div class="backup-empty">'+escapeHtml(e?.message||'Could not load backups.')+'</div>';
+    }
   }
   applyPhoneUi();
 

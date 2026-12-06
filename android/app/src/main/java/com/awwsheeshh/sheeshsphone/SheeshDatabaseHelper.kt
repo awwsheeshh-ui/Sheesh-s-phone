@@ -100,6 +100,46 @@ class SheeshDatabaseHelper private constructor(context: Context) :
             )
             """.trimIndent()
         )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS backup_module_schemas (
+                module_id TEXT PRIMARY KEY,
+                module_version INTEGER NOT NULL,
+                schema_version INTEGER NOT NULL,
+                last_fingerprint TEXT NOT NULL DEFAULT '',
+                updated_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS backup_records (
+                backup_id TEXT PRIMARY KEY,
+                provider_id TEXT NOT NULL,
+                backup_type TEXT NOT NULL,
+                base_backup_id TEXT,
+                parent_backup_id TEXT,
+                sequence_number INTEGER NOT NULL DEFAULT 1,
+                file_name TEXT NOT NULL,
+                size_bytes INTEGER NOT NULL,
+                sha256 TEXT NOT NULL,
+                encrypted INTEGER NOT NULL,
+                created_at INTEGER NOT NULL,
+                status TEXT NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS preserved_unknown_modules (
+                module_id TEXT PRIMARY KEY,
+                schema_version INTEGER NOT NULL,
+                payload_json TEXT NOT NULL,
+                source_backup_id TEXT NOT NULL,
+                preserved_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean {
@@ -234,6 +274,43 @@ class SheeshDatabaseHelper private constructor(context: Context) :
             put("updated_at", System.currentTimeMillis() / 1000L)
         }
         writableDatabase.update("security_settings", cv, "id = 1", null)
+    }
+
+    data class SecurityHashRecord(
+        val salt: String,
+        val pinHash: String,
+        val iterations: Int,
+        val lockEnabled: Boolean
+    )
+
+    fun getSecurityHashRecord(): SecurityHashRecord? {
+        readableDatabase.rawQuery(
+            "SELECT salt, pin_hash, iterations, lock_enabled FROM security_settings WHERE id = 1",
+            null
+        ).use { c ->
+            if (c.moveToFirst()) {
+                val salt = c.getString(0) ?: ""
+                val hash = c.getString(1) ?: ""
+                if (salt.isNotEmpty() && hash.isNotEmpty()) {
+                    return SecurityHashRecord(salt, hash, c.getInt(2), c.getInt(3) == 1)
+                }
+            }
+        }
+        return null
+    }
+
+    fun restoreSecurityHashRecord(salt: String, pinHash: String, iterations: Int, lockEnabled: Boolean) {
+        val cv = ContentValues().apply {
+            put("id", 1)
+            put("lock_enabled", if (lockEnabled) 1 else 0)
+            put("salt", salt)
+            put("pin_hash", pinHash)
+            put("iterations", iterations)
+            put("failed_attempts", 0)
+            put("locked_until", 0L)
+            put("updated_at", System.currentTimeMillis() / 1000L)
+        }
+        writableDatabase.insertWithOnConflict("security_settings", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     data class VerifyResult(val ok: Boolean, val retryAfter: Long)
@@ -577,6 +654,241 @@ class SheeshDatabaseHelper private constructor(context: Context) :
         return path
     }
 
+    // ---- Backup Engine Support Helpers -------------------------------------
+    data class MediaItemRecord(
+        val id: Long,
+        val kind: String,
+        val filePath: String,
+        val fileName: String,
+        val mimeType: String,
+        val fileSize: Long,
+        val title: String,
+        val artist: String,
+        val duration: Int,
+        val caption: String,
+        val contentHash: String,
+        val createdAt: Long
+    )
+
+    data class JournalMediaRecord(
+        val id: Long,
+        val filePath: String,
+        val mimeType: String,
+        val fileSize: Long,
+        val createdAt: Long
+    )
+
+    data class PreservedUnknownModule(
+        val moduleId: String,
+        val schemaVersion: Int,
+        val payloadJson: String,
+        val sourceBackupId: String,
+        val preservedAt: Long
+    )
+
+    fun runInTransaction(block: (SQLiteDatabase) -> Unit) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            block(db)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun listAllSnapshots(scope: String): Map<String, SnapshotRecord> {
+        val out = linkedMapOf<String, SnapshotRecord>()
+        readableDatabase.rawQuery(
+            "SELECT feature, data, revision, updated_at FROM app_snapshots WHERE scope = ? ORDER BY feature ASC",
+            arrayOf(scope)
+        ).use { c ->
+            while (c.moveToNext()) {
+                out[c.getString(0)] = SnapshotRecord(
+                    data = c.getString(1),
+                    revision = c.getInt(2),
+                    updatedAt = c.getLong(3)
+                )
+            }
+        }
+        return out
+    }
+
+    fun listAllMediaRecords(kind: String? = null): List<MediaItemRecord> {
+        val out = mutableListOf<MediaItemRecord>()
+        val sql = if (kind != null) {
+            "SELECT id, kind, file_path, file_name, mime_type, file_size, title, artist, duration, caption, content_hash, created_at FROM media_items WHERE kind = ? ORDER BY id ASC"
+        } else {
+            "SELECT id, kind, file_path, file_name, mime_type, file_size, title, artist, duration, caption, content_hash, created_at FROM media_items ORDER BY id ASC"
+        }
+        val args = if (kind != null) arrayOf(kind) else null
+        readableDatabase.rawQuery(sql, args).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    MediaItemRecord(
+                        id = c.getLong(0),
+                        kind = c.getString(1),
+                        filePath = c.getString(2),
+                        fileName = c.getString(3),
+                        mimeType = c.getString(4),
+                        fileSize = c.getLong(5),
+                        title = c.getString(6),
+                        artist = c.getString(7),
+                        duration = c.getInt(8),
+                        caption = c.getString(9),
+                        contentHash = c.getString(10) ?: "",
+                        createdAt = c.getLong(11)
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    fun upsertMediaRecordFromBackup(rec: MediaItemRecord): Long {
+        val existing = if (rec.contentHash.isNotEmpty()) findMediaByHash(rec.kind, rec.contentHash) else null
+        if (existing != null) {
+            val cv = ContentValues().apply {
+                put("file_name", rec.fileName)
+                put("mime_type", rec.mimeType)
+                put("file_size", rec.fileSize)
+                put("title", rec.title)
+                put("artist", rec.artist)
+                put("duration", rec.duration)
+                put("caption", rec.caption)
+                if (rec.filePath.isNotEmpty()) put("file_path", rec.filePath)
+            }
+            writableDatabase.update("media_items", cv, "id = ?", arrayOf(existing.id.toString()))
+            return existing.id
+        }
+        val idExists = getMediaById(rec.id) != null
+        val cv = ContentValues().apply {
+            if (!idExists && rec.id > 0L) put("id", rec.id)
+            put("kind", rec.kind)
+            put("file_path", rec.filePath)
+            put("file_name", rec.fileName)
+            put("mime_type", rec.mimeType)
+            put("file_size", rec.fileSize)
+            put("title", rec.title)
+            put("artist", rec.artist)
+            put("duration", rec.duration)
+            put("caption", rec.caption)
+            put("content_hash", rec.contentHash)
+            put("created_at", rec.createdAt)
+        }
+        return writableDatabase.insertWithOnConflict("media_items", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun listAllJournalMediaRecords(): List<JournalMediaRecord> {
+        val out = mutableListOf<JournalMediaRecord>()
+        readableDatabase.rawQuery(
+            "SELECT id, file_path, mime_type, file_size, created_at FROM journal_media ORDER BY id ASC",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    JournalMediaRecord(
+                        id = c.getLong(0),
+                        filePath = c.getString(1),
+                        mimeType = c.getString(2),
+                        fileSize = c.getLong(3),
+                        createdAt = c.getLong(4)
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    fun upsertJournalMediaFromBackup(rec: JournalMediaRecord): Long {
+        val cv = ContentValues().apply {
+            if (rec.id > 0L) put("id", rec.id)
+            put("file_path", rec.filePath)
+            put("mime_type", rec.mimeType)
+            put("file_size", rec.fileSize)
+            put("created_at", rec.createdAt)
+        }
+        return writableDatabase.insertWithOnConflict("journal_media", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun getModuleSchemaVersion(moduleId: String): Int? {
+        readableDatabase.rawQuery(
+            "SELECT schema_version FROM backup_module_schemas WHERE module_id = ?",
+            arrayOf(moduleId)
+        ).use { c ->
+            if (c.moveToFirst()) return c.getInt(0)
+        }
+        return null
+    }
+
+    fun saveModuleSchemaState(moduleId: String, moduleVersion: Int, schemaVersion: Int, fingerprint: String) {
+        val cv = ContentValues().apply {
+            put("module_id", moduleId)
+            put("module_version", moduleVersion)
+            put("schema_version", schemaVersion)
+            put("last_fingerprint", fingerprint)
+            put("updated_at", System.currentTimeMillis() / 1000L)
+        }
+        writableDatabase.insertWithOnConflict("backup_module_schemas", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun savePreservedUnknownModule(moduleId: String, schemaVersion: Int, payloadJson: String, sourceBackupId: String) {
+        val cv = ContentValues().apply {
+            put("module_id", moduleId)
+            put("schema_version", schemaVersion)
+            put("payload_json", payloadJson)
+            put("source_backup_id", sourceBackupId)
+            put("preserved_at", System.currentTimeMillis() / 1000L)
+        }
+        writableDatabase.insertWithOnConflict("preserved_unknown_modules", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun listPreservedUnknownModules(): List<PreservedUnknownModule> {
+        val out = mutableListOf<PreservedUnknownModule>()
+        readableDatabase.rawQuery(
+            "SELECT module_id, schema_version, payload_json, source_backup_id, preserved_at FROM preserved_unknown_modules ORDER BY module_id ASC",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    PreservedUnknownModule(
+                        moduleId = c.getString(0),
+                        schemaVersion = c.getInt(1),
+                        payloadJson = c.getString(2),
+                        sourceBackupId = c.getString(3),
+                        preservedAt = c.getLong(4)
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    fun getNotePinFull(scope: String): Triple<String, String, Int>? {
+        readableDatabase.rawQuery(
+            "SELECT salt, pin_hash, iterations FROM note_pin_settings WHERE scope = ?",
+            arrayOf(scope)
+        ).use { cursor ->
+            if (cursor.moveToFirst()) {
+                return Triple(cursor.getString(0), cursor.getString(1), cursor.getInt(2))
+            }
+        }
+        return null
+    }
+
+    fun restoreNotePinFull(scope: String, salt: String, pinHash: String, iterations: Int) {
+        val cv = ContentValues().apply {
+            put("scope", scope)
+            put("salt", salt)
+            put("pin_hash", pinHash)
+            put("iterations", iterations)
+            put("failed_attempts", 0)
+            put("locked_until", 0L)
+            put("updated_at", System.currentTimeMillis() / 1000L)
+        }
+        writableDatabase.insertWithOnConflict("note_pin_settings", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
     private fun randomHex(byteCount: Int): String {
         val bytes = ByteArray(byteCount)
         SecureRandom().nextBytes(bytes)
@@ -595,7 +907,7 @@ class SheeshDatabaseHelper private constructor(context: Context) :
 
     companion object {
         private const val DB_NAME = "sheesh_phone.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 3
 
         @Volatile
         private var instance: SheeshDatabaseHelper? = null
