@@ -183,6 +183,7 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   const companion = read('web/js/companion.js');
 
   assert.ok(svc.includes('RumiPrefs.isHidden(this) || appInForeground'));
+  assert.ok(svc.includes('"COMPANION"') && svc.includes('CompanionIconView') && svc.includes('"Dance"'));
   assert.ok(plugin.includes('handleOnStart') && plugin.includes('handleOnStop'));
   assert.ok(plugin.includes('fun openAppInfo') && plugin.includes('fun syncState'));
   assert.ok(view.includes('#FBB7C6') && view.includes('#7B4A3A') && view.includes('#EA4A4F'));
