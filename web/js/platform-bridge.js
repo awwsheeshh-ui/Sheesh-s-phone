@@ -1089,6 +1089,14 @@
       const p = getRumiPlugin();
       return p ? await p.openOverlaySettings() : { opened: false };
     },
+    async openAppInfo() {
+      const p = getRumiPlugin();
+      return p ? await p.openAppInfo() : { opened: false };
+    },
+    async syncState(state) {
+      const p = getRumiPlugin();
+      return p?.syncState ? await p.syncState(state || {}) : { ok: false };
+    },
     async requestNotificationPermission() {
       const p = getRumiPlugin();
       return p ? await p.requestNotificationPermission() : { granted: true };

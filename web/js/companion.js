@@ -103,7 +103,7 @@ function safeInsets() {
   const c = getComputedStyle(probe);
   return { t: parseFloat(c.paddingTop) || 0, r: parseFloat(c.paddingRight) || 0, b: parseFloat(c.paddingBottom) || 0, l: parseFloat(c.paddingLeft) || 0 };
 }
-const NAV_H = 62, STATUS_H = 34, PAD = 6;
+const NAV_H = 12, STATUS_H = 34, PAD = 6;
 function bounds() {
   const dev = document.querySelector('.device'), dr = dev?.getBoundingClientRect();
   const vw = window.innerWidth, vh = window.innerHeight;
@@ -478,8 +478,18 @@ function onActivity() {
   const now = Date.now(), away = now - lastAct; lastAct = now;
   if (away > 5 * 60000 && safeToAct()) react(brain.interact('returned'));
 }
+function syncNativeRumi() {
+  try {
+    window.SheeshPlatform?.rumiOverlay?.syncState?.({
+      mood: mood || 'idle',
+      sleeping: !!data.sleeping,
+      xFraction: pos.edge === 'l' ? 0 : 1,
+      yFraction: Number(pos.yr) || 0.42
+    });
+  } catch (_) {}
+}
 function onVisibility() {
-  if (document.hidden) { hiddenAt = Date.now(); persist(); syncRunning(); return; }
+  if (document.hidden) { hiddenAt = Date.now(); persist(); syncNativeRumi(); syncRunning(); return; }
   const away = Date.now() - hiddenAt; syncRunning();
   if (hiddenAt && away > 5 * 60000 && safeToAct()) setTimeout(() => react(brain.interact('returned')), 600);
   hiddenAt = 0;

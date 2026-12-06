@@ -277,6 +277,7 @@
     const statusEl=document.getElementById('rumiNativeStatus');
     const permEl=document.getElementById('rumiPermStatus');
     const permBtn=document.getElementById('rumiPermBtn');
+    const appInfoBtn=document.getElementById('rumiAppInfoBtn');
     const hideBtn=document.getElementById('rumiNativeHideBtn');
     const resetBtn=document.getElementById('rumiNativeResetBtn');
     const panelBtn=document.getElementById('rumiNativePanelBtn');
@@ -301,14 +302,17 @@
     toggle.classList.toggle('is-on',running);
     toggle.setAttribute('aria-checked',String(running));
     if(statusEl){
-      statusEl.textContent=running?(hidden?'Floating service active (currently hidden)':'Floating Rumi is active over other apps'):(canDraw?'Ready to float across other apps':'Needs "Display over other apps" permission first');
+      statusEl.textContent=running?(hidden?'Paused (hidden) — tap Show overlay when ready':'Active — Rumi will step out to float over other apps when you leave Sheesh\'s Phone'):(canDraw?'Ready — your current Rumi will step out when you leave the app':'Needs "Display over other apps" permission first');
     }
     if(permEl){
-      permEl.textContent=canDraw?'Overlay permission granted.':'Overlay permission not granted yet. Tap Overlay permission to enable.';
+      permEl.textContent=canDraw?'Overlay permission granted (single Rumi mode: in-app here, native overlay outside).':'Overlay permission not granted yet. If greyed out on Android 13+, tap App Info → ⋮ → Allow restricted settings.';
     }
     if(permBtn){
       permBtn.textContent=canDraw?'Overlay permission (Granted)':'Grant overlay permission';
       permBtn.onclick=async()=>{await rumiApi.openOverlaySettings()};
+    }
+    if(appInfoBtn){
+      appInfoBtn.onclick=async()=>{await rumiApi.openAppInfo?.()};
     }
     if(hideBtn){
       hideBtn.disabled=!running;

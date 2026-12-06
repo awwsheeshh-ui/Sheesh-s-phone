@@ -174,4 +174,17 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   assert.ok(manifest.includes('RumiFloatingService'));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiPlugin.kt')));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiOverlayView.kt')));
+  assert.equal(typeof win.SheeshPlatform.rumiOverlay.openAppInfo, 'function');
+  assert.equal(typeof win.SheeshPlatform.rumiOverlay.syncState, 'function');
+
+  const svc = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiFloatingService.kt');
+  const plugin = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiPlugin.kt');
+  const view = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiOverlayView.kt');
+  const companion = read('web/js/companion.js');
+
+  assert.ok(svc.includes('RumiPrefs.isHidden(this) || appInForeground'));
+  assert.ok(plugin.includes('handleOnStart') && plugin.includes('handleOnStop'));
+  assert.ok(plugin.includes('fun openAppInfo') && plugin.includes('fun syncState'));
+  assert.ok(view.includes('#FBB7C6') && view.includes('#7B4A3A') && view.includes('#EA4A4F'));
+  assert.ok(companion.includes('NAV_H = 12') && companion.includes('syncNativeRumi'));
 });
