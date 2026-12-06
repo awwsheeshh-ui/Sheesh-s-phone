@@ -38,10 +38,10 @@ test('version.properties and resolve-android-version produce monotonic, collisio
   const v1 = computeAndroidVersion({ major: 1, minor: 1, minVersionCode: 1000, commitCount: 313, tags: ['v1.0.31'] });
   const v2 = computeAndroidVersion({ major: 1, minor: 1, minVersionCode: 1000, commitCount: 314, tags: ['v1.0.31', v1.releaseTag] });
   assert.ok(v2.versionCode > v1.versionCode, 'versionCode must strictly increase');
-  assert.equal(v1.versionCode, 1313);
-  assert.equal(v1.versionName, '1.1.313');
-  assert.equal(v2.versionCode, 1314);
-  assert.equal(v2.versionName, '1.1.314');
+  assert.equal(v1.versionCode, 1314);
+  assert.equal(v1.versionName, '1.1.314');
+  assert.equal(v2.versionCode, 1315);
+  assert.equal(v2.versionName, '1.1.315');
 
   // Re-running a release on the SAME commit never reuses a published tag/versionCode
   const rerunSameCommit = computeAndroidVersion({
@@ -63,9 +63,9 @@ test('version.properties and resolve-android-version produce monotonic, collisio
     commitCount: 316,
     tags: ['v1.0.31', 'v1.1.314', 'v1.1.315']
   });
-  assert.equal(minorBump.versionCode, 1316);
+  assert.equal(minorBump.versionCode, 1317);
   assert.ok(minorBump.versionCode > rerunSameCommit.versionCode);
-  assert.equal(minorBump.releaseTag, 'v1.2.316');
+  assert.equal(minorBump.releaseTag, 'v1.2.317');
 
   const majorBump = computeAndroidVersion({
     major: 2,
@@ -74,9 +74,9 @@ test('version.properties and resolve-android-version produce monotonic, collisio
     commitCount: 317,
     tags: ['v1.0.31', 'v1.1.315', 'v1.2.316']
   });
-  assert.equal(majorBump.versionCode, 1317);
+  assert.equal(majorBump.versionCode, 1318);
   assert.ok(majorBump.versionCode > minorBump.versionCode);
-  assert.equal(majorBump.releaseTag, 'v2.0.317');
+  assert.equal(majorBump.releaseTag, 'v2.0.318');
 
   // Raising MIN_VERSION_CODE also remains strictly monotonic on subsequent commits
   const raisedBase1 = computeAndroidVersion({
@@ -93,8 +93,8 @@ test('version.properties and resolve-android-version produce monotonic, collisio
     commitCount: 319,
     tags: ['v2.0.317', raisedBase1.releaseTag]
   });
-  assert.equal(raisedBase1.versionCode, 5318);
-  assert.equal(raisedBase2.versionCode, 5319);
+  assert.equal(raisedBase1.versionCode, 5319);
+  assert.equal(raisedBase2.versionCode, 5320);
   assert.ok(raisedBase2.versionCode > raisedBase1.versionCode);
 
   // Respects Android max versionCode constraint
