@@ -1,18 +1,6 @@
 name: Deploy TGCloud
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "tgcloud/**"
-      - "web/**"
-      - "scripts/**"
-      - "tests/**"
-      - "tgcloud.jsonc"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
 concurrency:

@@ -8,6 +8,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   verify-and-build-android:
     runs-on: ubuntu-latest
@@ -94,3 +97,22 @@ jobs:
           name: sheeshs-phone-release-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+
+      - name: Publish GitHub Release on main
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p release-assets
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-assets/sheeshs-phone-debug.apk
+          RELEASE_APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
+          cp "$RELEASE_APK" release-assets/sheeshs-phone-release.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab release-assets/sheeshs-phone-release.aab
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" \
+            release-assets/sheeshs-phone-release.apk \
+            release-assets/sheeshs-phone-debug.apk \
+            release-assets/sheeshs-phone-release.aab \
+            --title "Sheesh's Phone $TAG" \
+            --notes "Automated Android APK & AAB release from main (\`${GITHUB_SHA::7}\`)." \
+            --latest
