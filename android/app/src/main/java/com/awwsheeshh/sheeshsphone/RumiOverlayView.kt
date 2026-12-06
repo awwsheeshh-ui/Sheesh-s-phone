@@ -4,9 +4,12 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.PI
@@ -14,8 +17,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Native Canvas renderer faithful to Rumi's SVG design in web/js/companion-art.js
- * (200x200 normalized space, pastel pink cat #ffdce2, chocolate outline #6b463f, teal bow #7ec8c0).
+ * Native Canvas renderer faithful to Rumi's layered SVG design in web/js/companion-art.js
+ * and her red/white sleep capsule in web/js/companion.js (200x200 normalized space).
  */
 class RumiOverlayView(context: Context) : View(context) {
 
@@ -28,32 +31,54 @@ class RumiOverlayView(context: Context) : View(context) {
     private var phase = 0f
     private var animator: ValueAnimator? = null
 
-    private val strokeColor = Color.parseColor("#6B463F")
+    private val inkColor = Color.parseColor("#6B463F")
+    private val eyeColor = Color.parseColor("#4A2A24")
+    private val innerEarColor = Color.parseColor("#7B4A3A")
+    private val furHighlight = Color.parseColor("#FFF2F3")
     private val furColor = Color.parseColor("#FFDCE2")
-    private val furShadeColor = Color.parseColor("#F5C3CE")
-    private val innerEarColor = Color.parseColor("#F5A7B8")
-    private val bowColor = Color.parseColor("#7EC8C0")
-    private val bowLightColor = Color.parseColor("#B6E5DF")
-    private val cheekColor = Color.parseColor("#F79DB1")
-    private val noseColor = Color.parseColor("#EB849B")
-    private val heartColor = Color.parseColor("#F0627F")
-    private val mouthFillColor = Color.parseColor("#E36D84")
-    private val eyeIrisColor = Color.parseColor("#472C2A")
-    private val podOuterColor = Color.parseColor("#C7B8F3")
-    private val podInnerColor = Color.parseColor("#2A2442")
+    private val furShade = Color.parseColor("#F6BDCA")
+    private val earTopColor = Color.parseColor("#FFE3E7")
+    private val earBotColor = Color.parseColor("#F9C3CD")
+    private val bowTopColor = Color.parseColor("#FBB7C6")
+    private val bowBotColor = Color.parseColor("#EE8CA6")
+    private val bowKnotColor = Color.parseColor("#EC86A1")
+    private val blushColor = Color.parseColor("#F26D8B")
+    private val heartFill = Color.parseColor("#F47D9C")
+    private val heartStroke = Color.parseColor("#D9587C")
+    private val mouthFill = Color.parseColor("#EA7D87")
+    private val tongueFill = Color.parseColor("#F7A5AA")
+    private val starFill = Color.parseColor("#FFE08A")
+    private val starStroke = Color.parseColor("#E0B24F")
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = strokeColor
+        color = inkColor
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#C7B8F3")
+        color = Color.parseColor("#EDE8FF")
         textAlign = Paint.Align.CENTER
         isFakeBoldText = true
     }
+
+    private val bodyShader = RadialGradient(
+        86f, 88f, 110f,
+        intArrayOf(furHighlight, furColor, furShade),
+        floatArrayOf(0f, 0.55f, 1f),
+        Shader.TileMode.CLAMP
+    )
+    private val earShader = LinearGradient(
+        0f, 38f, 0f, 100f,
+        earTopColor, earBotColor,
+        Shader.TileMode.CLAMP
+    )
+    private val bowShader = LinearGradient(
+        0f, 26f, 0f, 52f,
+        bowTopColor, bowBotColor,
+        Shader.TileMode.CLAMP
+    )
 
     init {
         setWillNotDraw(false)
@@ -96,7 +121,7 @@ class RumiOverlayView(context: Context) : View(context) {
         canvas.scale(scale, scale)
 
         val bobY = if (expression == "sleeping") sin(phase) * 1.5f else sin(phase) * 3.5f
-        val swayDeg = if (expression == "happy" || expression == "love") sin(phase * 2f) * 3.5f else sin(phase) * 1.5f
+        val swayDeg = if (expression == "happy" || expression == "love") sin(phase * 2f) * 3.5f else sin(phase) * 1.3f
 
         if (expression == "sleeping") {
             drawSleepingPod(canvas, bobY)
@@ -106,285 +131,461 @@ class RumiOverlayView(context: Context) : View(context) {
 
         canvas.save()
         canvas.translate(0f, bobY)
-        canvas.rotate(swayDeg, 100f, 150f)
+        canvas.rotate(swayDeg, 100f, 145f)
 
-        // Tail
-        drawTail(canvas)
-
-        // Body
-        fillPaint.color = furColor
-        strokePaint.strokeWidth = 4.6f
-        val bodyPath = Path().apply {
-            moveTo(64f, 134f)
-            cubicTo(48f, 152f, 52f, 178f, 70f, 184f)
-            lineTo(130f, 184f)
-            cubicTo(148f, 178f, 152f, 152f, 136f, 134f)
+        // Feet (exact SVG paths)
+        fillPaint.shader = bodyShader
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 3f
+        val leftFoot = Path().apply {
+            moveTo(50f, 170f)
+            cubicTo(43f, 172f, 38f, 179f, 43f, 185f)
+            cubicTo(50f, 189f, 67f, 188f, 77f, 181f)
+            cubicTo(81f, 175f, 73f, 168f, 62f, 168f)
             close()
         }
-        canvas.drawPath(bodyPath, fillPaint)
-        canvas.drawPath(bodyPath, strokePaint)
-
-        // Feet
-        drawOval(canvas, 79f, 182f, 13f, 8f, furColor, strokePaint)
-        drawOval(canvas, 121f, 182f, 13f, 8f, furColor, strokePaint)
-
-        // Paws
-        val pawLift = if (expression == "happy" || expression == "surprised") -10f else 0f
-        drawOval(canvas, 60f, 148f + pawLift, 11f, 9f, furColor, strokePaint)
-        drawOval(canvas, 140f, 148f + pawLift, 11f, 9f, furColor, strokePaint)
-
-        // Ears
-        drawEar(canvas, isLeft = true)
-        drawEar(canvas, isLeft = false)
-
-        // Head
-        drawOval(canvas, 100f, 98f, 55f, 47f, furColor, strokePaint)
-
-        // Forelock tuft
-        val tuftPath = Path().apply {
-            moveTo(92f, 52f)
-            quadTo(99f, 42f, 104f, 53f)
-            quadTo(111f, 44f, 113f, 55f)
+        val rightFoot = Path().apply {
+            moveTo(150f, 170f)
+            cubicTo(157f, 172f, 162f, 179f, 157f, 185f)
+            cubicTo(150f, 189f, 133f, 188f, 123f, 181f)
+            cubicTo(119f, 175f, 127f, 168f, 138f, 168f)
+            close()
         }
-        fillPaint.color = furColor
-        canvas.drawPath(tuftPath, fillPaint)
-        canvas.drawPath(tuftPath, strokePaint)
+        canvas.drawPath(leftFoot, fillPaint)
+        canvas.drawPath(leftFoot, strokePaint)
+        canvas.drawPath(rightFoot, fillPaint)
+        canvas.drawPath(rightFoot, strokePaint)
 
-        // Signature teal bow on left ear
-        drawBow(canvas)
+        // Ears (dark brown inner ear matching companion-art.js)
+        drawEars(canvas)
 
-        // Blush cheeks
-        fillPaint.color = cheekColor
-        fillPaint.alpha = if (expression == "love") 210 else 155
-        canvas.drawOval(RectF(50f, 105f, 70f, 117f), fillPaint)
-        canvas.drawOval(RectF(130f, 105f, 150f, 117f), fillPaint)
+        // Round chubby body
+        val body = Path().apply {
+            moveTo(100f, 53f)
+            cubicTo(141f, 51f, 176f, 76f, 177f, 117f)
+            cubicTo(178f, 153f, 148f, 175f, 100f, 175f)
+            cubicTo(52f, 175f, 22f, 153f, 23f, 117f)
+            cubicTo(24f, 76f, 59f, 51f, 100f, 53f)
+            close()
+        }
+        fillPaint.shader = bodyShader
+        strokePaint.strokeWidth = 3.4f
+        canvas.drawPath(body, fillPaint)
+        canvas.drawPath(body, strokePaint)
+        fillPaint.shader = null
+
+        // Soft watercolour shading
+        fillPaint.color = Color.parseColor("#F4B3C1")
+        fillPaint.alpha = 82
+        canvas.drawOval(RectF(38f, 148f, 162f, 172f), fillPaint)
+        fillPaint.color = Color.WHITE
+        fillPaint.alpha = 128
+        canvas.save()
+        canvas.rotate(-28f, 63f, 82f)
+        canvas.drawOval(RectF(41f, 73f, 85f, 91f), fillPaint)
+        canvas.restore()
         fillPaint.alpha = 255
 
-        // Whiskers
-        strokePaint.strokeWidth = 2.6f
-        canvas.drawLine(36f, 97f, 54f, 101f, strokePaint)
-        canvas.drawLine(34f, 107f, 54f, 107f, strokePaint)
-        canvas.drawLine(37f, 117f, 54f, 113f, strokePaint)
-        canvas.drawLine(164f, 97f, 146f, 101f, strokePaint)
-        canvas.drawLine(166f, 107f, 146f, 107f, strokePaint)
-        canvas.drawLine(163f, 117f, 146f, 113f, strokePaint)
-
-        // Eyes
-        drawEyes(canvas)
-
-        // Nose
-        fillPaint.color = noseColor
-        val nose = Path().apply {
-            moveTo(96.5f, 104.5f)
-            lineTo(103.5f, 104.5f)
-            lineTo(100f, 109.5f)
-            close()
+        // Raised arms when happy/surprised/love
+        if (expression == "happy" || expression == "surprised" || expression == "love") {
+            drawArm(canvas, 34f, 128f, -125f)
+            drawArm(canvas, 166f, 128f, 125f)
         }
-        canvas.drawPath(nose, fillPaint)
+
+        // Curled forelock
+        drawForelock(canvas)
+
+        // Centered pink ribbon bow
+        drawCenteredPinkBow(canvas)
+
+        // Whiskers
+        strokePaint.color = inkColor
+        strokePaint.alpha = 190
+        strokePaint.strokeWidth = 1.9f
+        canvas.drawLine(37f, 111f, 53f, 113f, strokePaint)
+        canvas.drawLine(35f, 121f, 53f, 121f, strokePaint)
+        canvas.drawLine(39f, 131f, 54f, 128f, strokePaint)
+        canvas.drawLine(163f, 111f, 147f, 113f, strokePaint)
+        canvas.drawLine(165f, 121f, 147f, 121f, strokePaint)
+        canvas.drawLine(161f, 131f, 146f, 128f, strokePaint)
+        strokePaint.alpha = 255
+
+        // Blush cheeks
+        fillPaint.color = blushColor
+        fillPaint.alpha = if (expression == "love") 185 else 130
+        canvas.drawOval(RectF(47f, 120f, 73f, 136f), fillPaint)
+        canvas.drawOval(RectF(127f, 120f, 153f, 136f), fillPaint)
+        fillPaint.alpha = 255
+
+        // Eyes & brows
+        drawEyesAndBrows(canvas)
 
         // Mouth
         drawMouth(canvas)
 
-        // Mood sparkles
+        // Mood effects
         if (expression == "love") {
-            drawHeart(canvas, 162f, 48f - sin(phase * 2f) * 6f, 8f)
+            drawHeart(canvas, 34f, 52f - sin(phase * 2f) * 5f, 0.72f)
+            drawHeart(canvas, 168f, 48f - cos(phase * 2f) * 5f, 0.85f)
         } else if (expression == "happy") {
-            textPaint.color = Color.parseColor("#FFD878")
-            textPaint.textSize = 22f
-            canvas.drawText("✦", 162f, 48f - cos(phase * 2f) * 5f, textPaint)
+            drawStar(canvas, 17f, 58f - sin(phase * 2f) * 4f, 9f)
+            drawStar(canvas, 184f, 60f - cos(phase * 2f) * 4f, 7.5f)
         }
 
         canvas.restore()
         canvas.restore()
     }
 
-    private fun drawOval(canvas: Canvas, cx: Float, cy: Float, rx: Float, ry: Float, fill: Int, stroke: Paint) {
-        val r = RectF(cx - rx, cy - ry, cx + rx, cy + ry)
-        fillPaint.color = fill
-        canvas.drawOval(r, fillPaint)
-        canvas.drawOval(r, stroke)
-    }
-
-    private fun drawTail(canvas: Canvas) {
-        val wag = sin(phase * 1.5f) * 7f
-        val tail = Path().apply {
-            moveTo(138f, 166f)
-            cubicTo(164f, 166f + wag, 178f, 140f + wag, 165f, 126f + wag)
-            cubicTo(158f, 119f + wag, 148f, 128f + wag, 152f, 138f + wag)
-            cubicTo(157f, 149f + wag, 148f, 156f, 138f, 158f)
+    private fun drawEars(canvas: Canvas) {
+        val outerL = Path().apply {
+            moveTo(30f, 100f)
+            cubicTo(23f, 78f, 25f, 56f, 32f, 38f)
+            cubicTo(49f, 41f, 69f, 52f, 84f, 68f)
             close()
         }
-        fillPaint.color = furShadeColor
-        strokePaint.strokeWidth = 4.2f
-        canvas.drawPath(tail, fillPaint)
-        canvas.drawPath(tail, strokePaint)
+        val innerL = Path().apply {
+            moveTo(37f, 88f)
+            cubicTo(33f, 74f, 34f, 60f, 38f, 48f)
+            cubicTo(49f, 52f, 60f, 59f, 70f, 68f)
+            close()
+        }
+        val outerR = Path().apply {
+            moveTo(170f, 100f)
+            cubicTo(177f, 78f, 175f, 56f, 168f, 38f)
+            cubicTo(151f, 41f, 131f, 52f, 116f, 68f)
+            close()
+        }
+        val innerR = Path().apply {
+            moveTo(163f, 88f)
+            cubicTo(167f, 74f, 166f, 60f, 162f, 48f)
+            cubicTo(151f, 52f, 140f, 59f, 130f, 68f)
+            close()
+        }
+        fillPaint.shader = earShader
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 3.2f
+        canvas.drawPath(outerL, fillPaint)
+        canvas.drawPath(outerL, strokePaint)
+        canvas.drawPath(outerR, fillPaint)
+        canvas.drawPath(outerR, strokePaint)
+
+        fillPaint.shader = null
+        fillPaint.color = innerEarColor
+        strokePaint.strokeWidth = 1.8f
+        canvas.drawPath(innerL, fillPaint)
+        canvas.drawPath(innerL, strokePaint)
+        canvas.drawPath(innerR, fillPaint)
+        canvas.drawPath(innerR, strokePaint)
     }
 
-    private fun drawEar(canvas: Canvas, isLeft: Boolean) {
-        strokePaint.strokeWidth = 4.6f
-        val outer = Path()
-        val inner = Path()
-        if (isLeft) {
-            outer.moveTo(54f, 70f)
-            outer.quadTo(44f, 22f, 76f, 34f)
-            outer.quadTo(86f, 44f, 88f, 58f)
-            outer.close()
-            inner.moveTo(58f, 64f)
-            inner.quadTo(53f, 35f, 73f, 42f)
-            inner.quadTo(79f, 49f, 80f, 57f)
-            inner.close()
-        } else {
-            outer.moveTo(146f, 70f)
-            outer.quadTo(156f, 22f, 124f, 34f)
-            outer.quadTo(114f, 44f, 112f, 58f)
-            outer.close()
-            inner.moveTo(142f, 64f)
-            inner.quadTo(147f, 35f, 127f, 42f)
-            inner.quadTo(121f, 49f, 120f, 57f)
-            inner.close()
+    private fun drawArm(canvas: Canvas, x: Float, y: Float, rotDeg: Float) {
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.rotate(rotDeg)
+        val p = Path().apply {
+            moveTo(0f, -3f)
+            cubicTo(-9f, -3f, -12f, 9f, -10f, 22f)
+            cubicTo(-8f, 33f, 8f, 33f, 10f, 22f)
+            cubicTo(12f, 9f, 9f, -3f, 0f, -3f)
+            close()
         }
-        fillPaint.color = furColor
+        fillPaint.shader = bodyShader
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 3f
+        canvas.drawPath(p, fillPaint)
+        canvas.drawPath(p, strokePaint)
+        fillPaint.shader = null
+        canvas.restore()
+    }
+
+    private fun drawForelock(canvas: Canvas) {
+        val outer = Path().apply {
+            moveTo(76f, 77f)
+            cubicTo(70f, 57f, 84f, 42f, 102f, 44f)
+            cubicTo(123f, 46f, 129f, 67f, 115f, 79f)
+            cubicTo(104f, 87f, 83f, 86f, 76f, 77f)
+            close()
+        }
+        fillPaint.shader = bodyShader
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 3.2f
         canvas.drawPath(outer, fillPaint)
         canvas.drawPath(outer, strokePaint)
-        fillPaint.color = innerEarColor
-        canvas.drawPath(inner, fillPaint)
+        fillPaint.shader = null
+
+        val swirl = Path().apply {
+            moveTo(112f, 70f)
+            cubicTo(113f, 60f, 101f, 56f, 93f, 62f)
+            cubicTo(85f, 69f, 89f, 81f, 100f, 81f)
+            cubicTo(110f, 81f, 113f, 73f, 107f, 67f)
+            cubicTo(102f, 63f, 95f, 67f, 98f, 72f)
+        }
+        strokePaint.strokeWidth = 2.6f
+        canvas.drawPath(swirl, strokePaint)
     }
 
-    private fun drawBow(canvas: Canvas) {
-        canvas.save()
-        canvas.translate(64f, 52f)
-        canvas.rotate(-22f)
-        strokePaint.strokeWidth = 3.2f
+    private fun drawCenteredPinkBow(canvas: Canvas) {
         val leftLoop = Path().apply {
-            moveTo(-2f, 0f)
-            cubicTo(-20f, -13f, -24f, 11f, -2f, 3f)
+            moveTo(99f, 39f)
+            cubicTo(88f, 26f, 69f, 28f, 69f, 39f)
+            cubicTo(69f, 50f, 88f, 52f, 99f, 42f)
             close()
         }
         val rightLoop = Path().apply {
-            moveTo(2f, 0f)
-            cubicTo(20f, -13f, 24f, 11f, 2f, 3f)
+            moveTo(105f, 39f)
+            cubicTo(116f, 26f, 135f, 28f, 135f, 39f)
+            cubicTo(135f, 50f, 116f, 52f, 105f, 42f)
             close()
         }
-        fillPaint.color = bowColor
+        fillPaint.shader = bowShader
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 2.6f
         canvas.drawPath(leftLoop, fillPaint)
         canvas.drawPath(leftLoop, strokePaint)
         canvas.drawPath(rightLoop, fillPaint)
         canvas.drawPath(rightLoop, strokePaint)
-        drawOval(canvas, 0f, 1f, 5.5f, 4.8f, bowLightColor, strokePaint)
-        canvas.restore()
+        fillPaint.shader = null
+
+        fillPaint.color = bowKnotColor
+        val knot = RectF(95.8f, 35f, 108.2f, 47f)
+        canvas.drawOval(knot, fillPaint)
+        canvas.drawOval(knot, strokePaint)
     }
 
-    private fun drawEyes(canvas: Canvas) {
+    private fun drawEyesAndBrows(canvas: Canvas) {
         val blinking = sin(phase) > 0.96f && expression == "idle"
+        strokePaint.color = inkColor
         when {
-            blinking || expression == "sleepy" -> {
-                strokePaint.strokeWidth = 3.6f
-                canvas.drawArc(RectF(66f, 89f, 88f, 102f), 10f, 160f, false, strokePaint)
-                canvas.drawArc(RectF(112f, 89f, 134f, 102f), 10f, 160f, false, strokePaint)
+            blinking -> {
+                strokePaint.strokeWidth = 3.4f
+                canvas.drawArc(RectF(59f, 107f, 81f, 118f), 10f, 160f, false, strokePaint)
+                canvas.drawArc(RectF(119f, 107f, 141f, 118f), 10f, 160f, false, strokePaint)
             }
             expression == "happy" -> {
-                strokePaint.strokeWidth = 3.8f
-                canvas.drawArc(RectF(66f, 86f, 88f, 103f), 190f, 160f, false, strokePaint)
-                canvas.drawArc(RectF(112f, 86f, 134f, 103f), 190f, 160f, false, strokePaint)
+                strokePaint.strokeWidth = 3.6f
+                canvas.drawArc(RectF(59f, 104f, 81f, 122f), 190f, 160f, false, strokePaint)
+                canvas.drawArc(RectF(119f, 104f, 141f, 122f), 190f, 160f, false, strokePaint)
+            }
+            expression == "mischievous" -> {
+                fillPaint.color = eyeColor
+                canvas.drawOval(RectF(63.7f, 105.8f, 76.3f, 120.2f), fillPaint)
+                strokePaint.strokeWidth = 3.4f
+                canvas.drawArc(RectF(120f, 106f, 141f, 118f), 190f, 160f, false, strokePaint)
             }
             expression == "love" -> {
-                drawHeart(canvas, 77f, 94f, 10f)
-                drawHeart(canvas, 123f, 94f, 10f)
+                drawHeart(canvas, 70f, 112f, 0.95f)
+                drawHeart(canvas, 130f, 112f, 0.95f)
+            }
+            expression == "sleepy" || expression == "yawn" -> {
+                fillPaint.color = eyeColor
+                canvas.drawOval(RectF(63.6f, 112.4f, 76.4f, 119.6f), fillPaint)
+                canvas.drawOval(RectF(123.6f, 112.4f, 136.4f, 119.6f), fillPaint)
+                strokePaint.strokeWidth = 3f
+                canvas.drawArc(RectF(58f, 108f, 82f, 116f), 190f, 160f, false, strokePaint)
+                canvas.drawArc(RectF(118f, 108f, 142f, 116f), 190f, 160f, false, strokePaint)
             }
             expression == "angry" -> {
-                drawStandardEye(canvas, 77f, 94f, 8.5f)
-                drawStandardEye(canvas, 123f, 94f, 8.5f)
+                fillPaint.color = eyeColor
+                canvas.drawOval(RectF(63.7f, 105.8f, 76.3f, 120.2f), fillPaint)
+                canvas.drawOval(RectF(123.7f, 105.8f, 136.3f, 120.2f), fillPaint)
                 strokePaint.strokeWidth = 3.6f
-                canvas.drawLine(64f, 79f, 88f, 86f, strokePaint)
-                canvas.drawLine(136f, 79f, 112f, 86f, strokePaint)
+                canvas.drawLine(56f, 94f, 82f, 103f, strokePaint)
+                canvas.drawLine(144f, 94f, 118f, 103f, strokePaint)
             }
             expression == "sad" -> {
-                drawStandardEye(canvas, 77f, 96f, 8.5f)
-                drawStandardEye(canvas, 123f, 96f, 8.5f)
+                fillPaint.color = eyeColor
+                canvas.drawOval(RectF(63.7f, 105.8f, 76.3f, 120.2f), fillPaint)
+                canvas.drawOval(RectF(123.7f, 105.8f, 136.3f, 120.2f), fillPaint)
                 strokePaint.strokeWidth = 3.2f
-                canvas.drawLine(64f, 85f, 86f, 79f, strokePaint)
-                canvas.drawLine(136f, 85f, 114f, 79f, strokePaint)
+                canvas.drawLine(58f, 99f, 81f, 93f, strokePaint)
+                canvas.drawLine(142f, 99f, 119f, 93f, strokePaint)
             }
             expression == "surprised" -> {
-                drawStandardEye(canvas, 77f, 93f, 11.5f)
-                drawStandardEye(canvas, 123f, 93f, 11.5f)
+                fillPaint.color = Color.WHITE
+                strokePaint.strokeWidth = 2.8f
+                canvas.drawCircle(70f, 113f, 9.5f, fillPaint)
+                canvas.drawCircle(70f, 113f, 9.5f, strokePaint)
+                canvas.drawCircle(130f, 113f, 9.5f, fillPaint)
+                canvas.drawCircle(130f, 113f, 9.5f, strokePaint)
+                fillPaint.color = eyeColor
+                canvas.drawCircle(70f, 113f, 2.5f, fillPaint)
+                canvas.drawCircle(130f, 113f, 2.5f, fillPaint)
             }
             else -> {
-                drawStandardEye(canvas, 77f, 94f, 9.5f)
-                drawStandardEye(canvas, 123f, 94f, 9.5f)
+                fillPaint.color = eyeColor
+                canvas.drawOval(RectF(63.7f, 105.8f, 76.3f, 120.2f), fillPaint)
+                canvas.drawOval(RectF(123.7f, 105.8f, 136.3f, 120.2f), fillPaint)
             }
         }
-    }
-
-    private fun drawStandardEye(canvas: Canvas, cx: Float, cy: Float, r: Float) {
-        fillPaint.color = eyeIrisColor
-        canvas.drawCircle(cx, cy, r, fillPaint)
-        fillPaint.color = Color.WHITE
-        canvas.drawCircle(cx - r * 0.32f, cy - r * 0.32f, r * 0.34f, fillPaint)
-        canvas.drawCircle(cx + r * 0.25f, cy + r * 0.28f, r * 0.16f, fillPaint)
-    }
-
-    private fun drawHeart(canvas: Canvas, cx: Float, cy: Float, size: Float) {
-        fillPaint.color = heartColor
-        val p = Path().apply {
-            moveTo(cx, cy + size * 0.7f)
-            cubicTo(cx - size * 1.2f, cy - size * 0.1f, cx - size * 0.6f, cy - size, cx, cy - size * 0.3f)
-            cubicTo(cx + size * 0.6f, cy - size, cx + size * 1.2f, cy - size * 0.1f, cx, cy + size * 0.7f)
-            close()
-        }
-        canvas.drawPath(p, fillPaint)
     }
 
     private fun drawMouth(canvas: Canvas) {
-        strokePaint.strokeWidth = 3.2f
+        strokePaint.color = inkColor
         when (expression) {
-            "yawn", "surprised" -> {
-                fillPaint.color = mouthFillColor
-                canvas.drawOval(RectF(93f, 113f, 107f, 126f), fillPaint)
-                canvas.drawOval(RectF(93f, 113f, 107f, 126f), strokePaint)
+            "happy", "love", "eating" -> {
+                strokePaint.strokeWidth = 2.6f
+                val wPath = Path().apply {
+                    moveTo(91f, 118f)
+                    quadTo(95.5f, 124f, 100f, 118f)
+                    quadTo(104.5f, 124f, 109f, 118f)
+                }
+                canvas.drawPath(wPath, strokePaint)
+                val open = Path().apply {
+                    moveTo(92f, 124f)
+                    quadTo(100f, 126.5f, 108f, 124f)
+                    quadTo(107f, 136f, 100f, 136f)
+                    quadTo(93f, 136f, 92f, 124f)
+                    close()
+                }
+                fillPaint.color = mouthFill
+                strokePaint.strokeWidth = 2.4f
+                canvas.drawPath(open, fillPaint)
+                canvas.drawPath(open, strokePaint)
+                fillPaint.color = tongueFill
+                canvas.drawOval(RectF(95f, 129.4f, 105f, 134.6f), fillPaint)
+            }
+            "yawn" -> {
+                val yawn = Path().apply {
+                    moveTo(91f, 118f)
+                    quadTo(100f, 114f, 109f, 118f)
+                    quadTo(114f, 135f, 100f, 140f)
+                    quadTo(86f, 135f, 91f, 118f)
+                    close()
+                }
+                fillPaint.color = mouthFill
+                strokePaint.strokeWidth = 2.6f
+                canvas.drawPath(yawn, fillPaint)
+                canvas.drawPath(yawn, strokePaint)
+            }
+            "surprised" -> {
+                fillPaint.color = mouthFill
+                strokePaint.strokeWidth = 2.4f
+                canvas.drawOval(RectF(95.4f, 121f, 104.6f, 133f), fillPaint)
+                canvas.drawOval(RectF(95.4f, 121f, 104.6f, 133f), strokePaint)
             }
             "sad", "angry" -> {
-                canvas.drawArc(RectF(91f, 116f, 109f, 126f), 200f, 140f, false, strokePaint)
+                val sad = Path().apply {
+                    moveTo(89f, 133f)
+                    quadTo(93f, 121f, 100f, 126f)
+                    quadTo(107f, 121f, 111f, 133f)
+                    quadTo(100f, 127f, 89f, 133f)
+                    close()
+                }
+                fillPaint.color = Color.parseColor("#E48A94")
+                strokePaint.strokeWidth = 2.4f
+                canvas.drawPath(sad, fillPaint)
+                canvas.drawPath(sad, strokePaint)
             }
-            "eating" -> {
-                val chew = sin(phase * 4f) * 3f
-                fillPaint.color = mouthFillColor
-                canvas.drawOval(RectF(92f, 114f, 108f, 122f + chew), fillPaint)
-                canvas.drawOval(RectF(92f, 114f, 108f, 122f + chew), strokePaint)
+            "mischievous" -> {
+                val smirk = Path().apply {
+                    moveTo(90f, 124f)
+                    quadTo(95f, 130f, 99f, 124f)
+                    quadTo(104f, 130f, 113f, 119f)
+                }
+                strokePaint.strokeWidth = 2.9f
+                canvas.drawPath(smirk, strokePaint)
             }
             else -> {
                 val w = Path().apply {
-                    moveTo(89f, 115f)
-                    quadTo(95f, 122f, 100f, 115f)
-                    quadTo(105f, 122f, 111f, 115f)
+                    moveTo(91f, 121f)
+                    quadTo(95.5f, 128.5f, 100f, 121f)
+                    quadTo(104.5f, 128.5f, 109f, 121f)
                 }
+                strokePaint.strokeWidth = 2.9f
                 canvas.drawPath(w, strokePaint)
             }
         }
     }
 
-    private fun drawSleepingPod(canvas: Canvas, bobY: Float) {
+    private fun drawHeart(canvas: Canvas, cx: Float, cy: Float, scale: Float) {
         canvas.save()
-        canvas.translate(0f, bobY)
-        strokePaint.strokeWidth = 4.5f
-        drawOval(canvas, 100f, 118f, 64f, 48f, podOuterColor, strokePaint)
-        fillPaint.color = podInnerColor
-        canvas.drawOval(RectF(48f, 84f, 152f, 146f), fillPaint)
-        // Curled pink Rumi silhouette inside pod
-        fillPaint.color = furColor
-        canvas.drawOval(RectF(62f, 94f, 138f, 144f), fillPaint)
-        canvas.drawOval(RectF(62f, 94f, 138f, 144f), strokePaint)
-        // Closed eyes
-        strokePaint.strokeWidth = 3.2f
-        canvas.drawArc(RectF(75f, 112f, 93f, 122f), 10f, 160f, false, strokePaint)
-        canvas.drawArc(RectF(107f, 112f, 125f, 122f), 10f, 160f, false, strokePaint)
-        // Zzz
+        canvas.translate(cx, cy)
+        canvas.scale(scale, scale)
+        val p = Path().apply {
+            moveTo(0f, 11f)
+            cubicTo(-14f, 1f, -12f, -11f, -4f, -11f)
+            cubicTo(0f, -11f, 0f, -7f, 0f, -7f)
+            cubicTo(0f, -7f, 0f, -11f, 4f, -11f)
+            cubicTo(12f, -11f, 14f, 1f, 0f, 11f)
+            close()
+        }
+        fillPaint.color = heartFill
+        strokePaint.color = heartStroke
+        strokePaint.strokeWidth = 2f
+        canvas.drawPath(p, fillPaint)
+        canvas.drawPath(p, strokePaint)
+        canvas.restore()
+    }
+
+    private fun drawStar(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        val s = r * 0.28f
+        val p = Path().apply {
+            moveTo(cx, cy - r)
+            quadTo(cx + s, cy - s, cx + r, cy)
+            quadTo(cx + s, cy + s, cx, cy + r)
+            quadTo(cx - s, cy + s, cx - r, cy)
+            quadTo(cx - s, cy - s, cx, cy - r)
+            close()
+        }
+        fillPaint.color = starFill
+        strokePaint.color = starStroke
+        strokePaint.strokeWidth = 1.6f
+        canvas.drawPath(p, fillPaint)
+        canvas.drawPath(p, strokePaint)
+    }
+
+    private fun drawSleepingPod(canvas: Canvas, bobY: Float) {
+        // Matches POD_SVG in web/js/companion.js (red/white sleep pod + Zzz)
+        canvas.save()
+        canvas.translate(0f, bobY + 10f)
+
+        val podOutline = Color.parseColor("#4A3A3D")
+        val bandColor = Color.parseColor("#3A2F33")
+
+        // White bottom half
+        fillPaint.color = Color.parseColor("#FBF8F8")
+        strokePaint.color = podOutline
+        strokePaint.strokeWidth = 5f
+        val bot = RectF(32f, 34f, 168f, 170f)
+        canvas.drawArc(bot, 0f, 180f, true, fillPaint)
+        canvas.drawArc(bot, 0f, 180f, true, strokePaint)
+
+        // Red top dome
+        fillPaint.color = Color.parseColor("#EA4A4F")
+        canvas.drawArc(bot, 180f, 180f, true, fillPaint)
+        canvas.drawArc(bot, 180f, 180f, true, strokePaint)
+
+        // Dome highlight
+        strokePaint.color = Color.WHITE
+        strokePaint.alpha = 115
+        strokePaint.strokeWidth = 7f
+        canvas.drawArc(RectF(46f, 48f, 154f, 156f), 198f, 48f, false, strokePaint)
+        strokePaint.alpha = 255
+
+        // Center dark band
+        strokePaint.color = bandColor
+        strokePaint.strokeWidth = 8.5f
+        canvas.drawLine(32f, 102f, 168f, 102f, strokePaint)
+
+        // Center button + glowing pink LED
+        fillPaint.color = Color.WHITE
+        strokePaint.strokeWidth = 5f
+        canvas.drawCircle(100f, 114f, 15f, fillPaint)
+        canvas.drawCircle(100f, 114f, 15f, strokePaint)
+
+        val pulse = (0.5f + 0.5f * sin(phase * 1.5f))
+        fillPaint.color = Color.rgb(255, (140 + 60 * pulse).toInt(), (180 + 40 * pulse).toInt())
+        strokePaint.strokeWidth = 2.6f
+        canvas.drawCircle(100f, 114f, 7.5f, fillPaint)
+        canvas.drawCircle(100f, 114f, 7.5f, strokePaint)
+
+        // Floating Zzz
         val zDrift = ((phase / (2f * PI.toFloat())) * 24f) % 24f
         textPaint.color = Color.parseColor("#EDE8FF")
-        textPaint.textSize = 20f
-        canvas.drawText("Z", 142f, 66f - zDrift, textPaint)
-        textPaint.textSize = 15f
-        canvas.drawText("z", 156f, 52f - zDrift * 0.8f, textPaint)
+        textPaint.textSize = 22f
+        canvas.drawText("Z", 148f, 44f - zDrift, textPaint)
+        textPaint.textSize = 16f
+        canvas.drawText("z", 164f, 30f - zDrift * 0.8f, textPaint)
         canvas.restore()
     }
 }

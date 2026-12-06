@@ -25,17 +25,30 @@ import com.getcapacitor.annotation.PermissionCallback
 class RumiPlugin : Plugin() {
 
     override fun load() {
+        RumiFloatingService.setAppForeground(context, true)
         RumiFloatingService.stateListener = {
             notifyListeners("rumiStatusChanged", buildStatusObject())
         }
     }
 
+    override fun handleOnStart() {
+        super.handleOnStart()
+        RumiFloatingService.setAppForeground(context, true)
+    }
+
     override fun handleOnResume() {
         super.handleOnResume()
+        RumiFloatingService.setAppForeground(context, true)
         notifyListeners("rumiStatusChanged", buildStatusObject())
     }
 
+    override fun handleOnStop() {
+        RumiFloatingService.setAppForeground(context, false)
+        super.handleOnStop()
+    }
+
     override fun handleOnDestroy() {
+        RumiFloatingService.setAppForeground(context, false)
         RumiFloatingService.stateListener = null
         super.handleOnDestroy()
     }
@@ -53,6 +66,7 @@ class RumiPlugin : Plugin() {
             .put("canDrawOverlays", canDrawOverlays())
             .put("notificationGranted", notificationGranted())
             .put("running", RumiFloatingService.isRunning)
+            .put("appInForeground", RumiFloatingService.appInForeground)
             .put("enabled", RumiPrefs.isEnabled(context))
             .put("hidden", RumiPrefs.isHidden(context))
             .put("sizeDp", RumiPrefs.getSizeDp(context))
@@ -85,6 +99,40 @@ class RumiPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun openAppInfo(call: PluginCall) {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:${context.packageName}")
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(intent)
+            call.resolve(JSObject().put("opened", true))
+        } catch (e: Exception) {
+            call.reject("Could not open app info settings: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun syncState(call: PluginCall) {
+        call.getString("mood")?.let { RumiPrefs.setMood(context, it) }
+        call.getBoolean("sleeping")?.let { RumiPrefs.setSleeping(context, it) }
+        val xf = call.getDouble("xFraction")
+        val yf = call.getDouble("yFraction")
+        if (xf != null && yf != null) {
+            RumiPrefs.setPositionFraction(context, xf.toFloat(), yf.toFloat())
+        }
+        if (RumiFloatingService.isRunning) {
+            val intent = Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_REFRESH
+            }
+            context.startService(intent)
+        }
+        call.resolve(buildStatusObject().put("ok", true))
+    }
+
+    @PluginMethod
     fun requestNotificationPermission(call: PluginCall) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || getPermissionState("notifications") == PermissionState.GRANTED) {
             call.resolve(JSObject().put("granted", true))
@@ -110,6 +158,7 @@ class RumiPlugin : Plugin() {
         }
         RumiPrefs.setHidden(context, false)
         RumiPrefs.setEnabled(context, true)
+        RumiFloatingService.setAppForeground(context, true)
         val intent = Intent(context, RumiFloatingService::class.java).apply {
             action = RumiFloatingService.ACTION_START
         }

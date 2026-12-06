@@ -56,13 +56,32 @@ class RumiFloatingService : Service() {
         const val ACTION_REFRESH = "com.awwsheeshh.sheeshsphone.RUMI_REFRESH"
         const val ACTION_RESET_POSITION = "com.awwsheeshh.sheeshsphone.RUMI_RESET_POS"
         const val ACTION_OPEN_PANEL = "com.awwsheeshh.sheeshsphone.RUMI_OPEN_PANEL"
+        const val ACTION_SET_APP_FOREGROUND = "com.awwsheeshh.sheeshsphone.RUMI_APP_FOREGROUND"
+        const val EXTRA_IN_FOREGROUND = "in_foreground"
 
         @Volatile
         var isRunning: Boolean = false
             private set
 
         @Volatile
+        var appInForeground: Boolean = false
+            private set
+
+        @Volatile
         var stateListener: (() -> Unit)? = null
+
+        fun setAppForeground(ctx: Context, inForeground: Boolean) {
+            appInForeground = inForeground
+            if (isRunning) {
+                val intent = Intent(ctx.applicationContext, RumiFloatingService::class.java).apply {
+                    action = ACTION_SET_APP_FOREGROUND
+                    putExtra(EXTRA_IN_FOREGROUND, inForeground)
+                }
+                try {
+                    ctx.applicationContext.startService(intent)
+                } catch (_: Exception) {}
+            }
+        }
 
         private val IDLE_LINES = listOf(
             "Hi! Still watching over your screen ♡",
@@ -112,6 +131,13 @@ class RumiFloatingService : Service() {
             }
             ACTION_REFRESH -> {
                 applyConfigFromPrefs()
+                updateNotification()
+                stateListener?.invoke()
+                return START_STICKY
+            }
+            ACTION_SET_APP_FOREGROUND -> {
+                appInForeground = intent.getBooleanExtra(EXTRA_IN_FOREGROUND, appInForeground)
+                applyOverlayVisibility()
                 updateNotification()
                 stateListener?.invoke()
                 return START_STICKY
@@ -213,10 +239,16 @@ class RumiFloatingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val statusText = when {
+            hidden -> "Rumi is tucked away. Tap Show to bring her back."
+            appInForeground -> "Inside Sheesh's Phone · Rumi steps out when you leave the app"
+            else -> "Drag to move · Tap Rumi for actions"
+        }
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Rumi is floating nearby")
-            .setContentText(if (hidden) "Rumi is tucked away. Tap Show to bring her back." else "Drag to move · Tap Rumi for actions")
+            .setContentTitle("Rumi companion active")
+            .setContentText(statusText)
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(openPi)
@@ -414,12 +446,13 @@ class RumiFloatingService : Service() {
     }
 
     private fun applyOverlayVisibility() {
-        val hidden = RumiPrefs.isHidden(this)
+        val hidden = RumiPrefs.isHidden(this) || appInForeground
         rootContainer?.visibility = if (hidden) View.GONE else View.VISIBLE
         if (hidden) {
             rumiView?.stopAnimation()
             dismissInteractionPanel()
         } else {
+            rumiView?.expression = if (RumiPrefs.isSleeping(this)) "sleeping" else RumiPrefs.getMood(this)
             rumiView?.startAnimation()
         }
     }
@@ -612,7 +645,7 @@ class RumiFloatingService : Service() {
         randomBehaviorRunnable?.let { handler.removeCallbacks(it) }
         val r = object : Runnable {
             override fun run() {
-                if (isRunning && !RumiPrefs.isHidden(this@RumiFloatingService) && !RumiPrefs.isSleeping(this@RumiFloatingService)) {
+                if (isRunning && !appInForeground && !RumiPrefs.isHidden(this@RumiFloatingService) && !RumiPrefs.isSleeping(this@RumiFloatingService)) {
                     val moods = listOf("happy", "idle", "mischievous", "sleepy", "love")
                     setTemporaryMood(moods.random(), 2800L)
                     if (RumiPrefs.isSpeechBubbles(this@RumiFloatingService) && Math.random() < 0.65) {
