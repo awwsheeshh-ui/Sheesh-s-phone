@@ -632,6 +632,9 @@ window.ShytphoneCompanion = {
     rumiHomeProfile.userName = String(rumiHomeProfile.userName || '').slice(0, 32);
     brain.setPersonalities?.(rumiHomeProfile.personalities);
     root.setAttribute('aria-label', rumiHomeProfile.rumiName + ' floating companion');
+    const menuTitle = root.querySelector('.sc-menu-title');
+    if (menuTitle) menuTitle.textContent = rumiHomeProfile.rumiName;
+    character.setAttribute('aria-label', rumiHomeProfile.rumiName + ' — tap for actions, drag to move');
   },
   setWardrobeOverlay(markup) {
     const old = root.querySelector('.sc-wardrobe-overlay');
