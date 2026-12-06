@@ -425,7 +425,7 @@ object RumiToolkitActions {
         private fun readKvValue(db: SheeshDatabaseHelper, key: String): String? {
             return try {
                 val all = JSONObject(db.getAllKvJson(LOCAL_SCOPE))
-                if (all.has(key)) all.optString(key, null) else null
+                if (all.has(key) && !all.isNull(key)) all.optString(key, "") else null
             } catch (_: Exception) {
                 null
             }

@@ -18,7 +18,6 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
-import org.json.JSONArray
 
 @CapacitorPlugin(
     name = "RumiOverlay",
@@ -409,7 +408,7 @@ class RumiPlugin : Plugin() {
             call.reject("slots array is required")
             return
         }
-        val parsed = RumiToolkitPreferences.parseSlotsJson(JSONArray(rawArr.toString()).toString())
+        val parsed = RumiToolkitPreferences.parseSlotsJson(rawArr.toString())
         RumiToolkitPreferences.saveSlots(context, parsed)
         if (RumiFloatingService.isRunning) {
             context.startService(Intent(context, RumiFloatingService::class.java).apply {

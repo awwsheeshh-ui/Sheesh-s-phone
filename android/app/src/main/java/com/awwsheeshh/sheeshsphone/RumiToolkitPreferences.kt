@@ -97,24 +97,27 @@ object RumiToolkitPreferences {
 
     fun parseSlotsJson(raw: String?): List<RumiToolkitSlotConfig> {
         if (raw.isNullOrBlank()) return defaultSlots()
-        return try {
-            val arr = JSONArray(raw)
-            val parsed = mutableListOf<RumiToolkitSlotConfig>()
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                val slot = RumiToolkitSlotConfig.fromJson(obj) ?: continue
-                if (isKnownAction(slot.actionId)) parsed.add(slot)
-            }
-            if (parsed.isEmpty()) defaultSlots() else parsed
-        } catch (_: Exception) {
-            defaultSlots()
+        val trimmed = raw.trim()
+        if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) return defaultSlots()
+        val parsed = mutableListOf<RumiToolkitSlotConfig>()
+        val objRegex = Regex("""\{[^{}]*\}""")
+        val idRegex = Regex(""""actionId"\s*:\s*"([^"]+)"""")
+        val enRegex = Regex(""""enabled"\s*:\s*(true|false)""")
+        for (match in objRegex.findAll(trimmed)) {
+            val block = match.value
+            val id = idRegex.find(block)?.groupValues?.getOrNull(1)?.trim() ?: continue
+            if (!isKnownAction(id)) continue
+            val enabled = enRegex.find(block)?.groupValues?.getOrNull(1)?.toBooleanStrictOrNull() ?: true
+            parsed.add(RumiToolkitSlotConfig(actionId = id, enabled = enabled))
         }
+        return if (parsed.isEmpty()) defaultSlots() else parsed
     }
 
     fun serializeSlotsJson(slots: List<RumiToolkitSlotConfig>): String {
-        val arr = JSONArray()
-        slots.forEach { arr.put(it.toJson()) }
-        return arr.toString()
+        return slots.joinToString(prefix = "[", postfix = "]", separator = ",") { slot ->
+            val safeId = slot.actionId.replace("\"", "")
+            """{"actionId":"$safeId","enabled":${slot.enabled}}"""
+        }
     }
 
     fun reorderSlots(slots: List<RumiToolkitSlotConfig>, fromIndex: Int, toIndex: Int): List<RumiToolkitSlotConfig> {
