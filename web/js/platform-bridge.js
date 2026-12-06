@@ -1120,13 +1120,13 @@
       const p = getRumiPlugin();
       return p?.openAccessibilitySettings ? await p.openAccessibilitySettings() : { opened: false };
     },
-    async getHomeProfile() {
+    async getHomeProfile(accountId) {
       const p = getRumiPlugin();
-      return p?.getHomeProfile ? await p.getHomeProfile() : null;
+      return p?.getHomeProfile ? await p.getHomeProfile({ accountId: String(accountId || 'guest') }) : null;
     },
-    async saveHomeProfile(profile) {
+    async saveHomeProfile(profile, accountId) {
       const p = getRumiPlugin();
-      return p?.saveHomeProfile ? await p.saveHomeProfile({ profile: profile || {} }) : { ok: false };
+      return p?.saveHomeProfile ? await p.saveHomeProfile({ profile: profile || {}, accountId: String(accountId || 'guest') }) : { ok: false };
     },
     async getContextSettings() {
       const p = getRumiPlugin();

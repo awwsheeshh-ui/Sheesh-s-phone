@@ -96,6 +96,7 @@ object RumiPreferences {
     private const val KEY_APP_PROFILES = "ctx_app_profiles_json"
     private const val KEY_DETECTED_APPS = "ctx_detected_apps_json"
     private const val KEY_HOME_PROFILE = "home_profile_json"
+    private const val KEY_ACTIVE_HOME_ACCOUNT = "home_profile_active_account"
 
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -308,17 +309,61 @@ object RumiPreferences {
         }
     }
 
+    /** Raw value used only by backup import/export, including legacy unbound profiles. */
     fun getHomeProfile(ctx: Context): JSONObject {
         val raw = prefs(ctx).getString(KEY_HOME_PROFILE, null) ?: return JSONObject()
         return runCatching { JSONObject(raw) }.getOrDefault(JSONObject())
     }
 
-    fun setHomeProfile(ctx: Context, profile: JSONObject) {
+    /**
+     * Inspect the restored profile without ever handing another Telegram account's data
+     * to this account. Legacy profiles remain untouched until their owner can be proven.
+     */
+    fun inspectHomeProfile(ctx: Context, accountId: String): JSONObject {
+        if (!isValidHomeAccountId(accountId)) return JSONObject().put("status", "invalid_account")
+        val store = prefs(ctx)
+        store.edit().putString(KEY_ACTIVE_HOME_ACCOUNT, accountId).apply()
+        val raw = store.getString(KEY_HOME_PROFILE, null) ?: return JSONObject().put("status", "empty")
+        val profile = runCatching { JSONObject(raw) }.getOrNull()
+            ?: return JSONObject().put("status", "malformed")
+        val owner = profile.optString("ownerAccountId", "")
+        return when {
+            owner == accountId -> JSONObject().put("status", "owned").put("profile", profile)
+            owner.isBlank() -> JSONObject().put("status", "legacy_unbound")
+            else -> JSONObject().put("status", "other_account")
+        }
+    }
+
+    /** Profile used by the floating service is always bound to the currently active account. */
+    fun getActiveHomeProfile(ctx: Context): JSONObject {
+        val store = prefs(ctx)
+        val accountId = store.getString(KEY_ACTIVE_HOME_ACCOUNT, null) ?: return JSONObject()
+        val profile = getHomeProfile(ctx)
+        return if (profile.optString("ownerAccountId", "") == accountId) profile else JSONObject()
+    }
+
+    fun setHomeProfile(ctx: Context, accountId: String, profile: JSONObject): Boolean {
+        if (!isValidHomeAccountId(accountId)) return false
         // Bound storage and retain only a JSON object; UI fields are validated by the web layer.
+        val scoped = JSONObject(profile.toString()).put("ownerAccountId", accountId)
+        val raw = scoped.toString()
+        if (raw.length > 32_768) return false
+        prefs(ctx).edit()
+            .putString(KEY_HOME_PROFILE, raw)
+            .putString(KEY_ACTIVE_HOME_ACCOUNT, accountId)
+            .apply()
+        return true
+    }
+
+    /** Preserve unbound legacy/backup profiles exactly; never infer their Telegram owner. */
+    fun setHomeProfile(ctx: Context, profile: JSONObject) {
         val raw = profile.toString()
         if (raw.length > 32_768) return
         prefs(ctx).edit().putString(KEY_HOME_PROFILE, raw).apply()
     }
+
+    private fun isValidHomeAccountId(accountId: String): Boolean =
+        accountId == "guest" || accountId.matches(Regex("[0-9]{1,24}"))
 
     fun toSettingsJson(ctx: Context): JSONObject = JSONObject()
         .put("contextAwarenessEnabled", isContextAwarenessEnabled(ctx))

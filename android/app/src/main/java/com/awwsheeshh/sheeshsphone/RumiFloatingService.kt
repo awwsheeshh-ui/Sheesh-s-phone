@@ -469,7 +469,7 @@ class RumiFloatingService : Service() {
 
         val pet = RumiOverlayView(this).apply {
             expression = if (RumiPrefs.isSleeping(this@RumiFloatingService)) "sleeping" else RumiPrefs.getMood(this@RumiFloatingService)
-            setWardrobeProfile(RumiPreferences.getHomeProfile(this@RumiFloatingService).optJSONObject("wardrobe"))
+            setWardrobeProfile(RumiPreferences.getActiveHomeProfile(this@RumiFloatingService).optJSONObject("wardrobe"))
             startAnimation()
         }
         val petLp = FrameLayout.LayoutParams(sizePx, sizePx, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
@@ -755,7 +755,7 @@ class RumiFloatingService : Service() {
             params.height = winH
             repositionFromPrefs()
         }
-        rumiView?.setWardrobeProfile(RumiPreferences.getHomeProfile(this).optJSONObject("wardrobe"))
+        rumiView?.setWardrobeProfile(RumiPreferences.getActiveHomeProfile(this).optJSONObject("wardrobe"))
         applyOpacity()
         applyOverlayVisibility()
         if (toolkitController?.isOpen != true) {
@@ -780,7 +780,7 @@ class RumiFloatingService : Service() {
     }
 
     private fun applyOverlayVisibility() {
-        val homeProfile = RumiPreferences.getHomeProfile(this)
+        val homeProfile = RumiPreferences.getActiveHomeProfile(this)
         rumiView?.setWardrobeProfile(homeProfile.optJSONObject("wardrobe"))
         val personalityIntensity = homeProfile.optInt("intensity", 3).coerceIn(1, 5)
         rumiView?.intensityScale = 0.65f + ((personalityIntensity - 1) * 0.15f)
@@ -812,7 +812,7 @@ class RumiFloatingService : Service() {
         if (!RumiPrefs.isSpeechBubbles(this) || RumiPrefs.isHidden(this)) return
         val wrap = bubbleContainer ?: return
         val tv = bubbleText ?: return
-        val homeProfile = RumiPreferences.getHomeProfile(this)
+        val homeProfile = RumiPreferences.getActiveHomeProfile(this)
         val personalityIntensity = homeProfile.optInt("intensity", 3).coerceIn(1, 5)
         val userName = homeProfile.optString("userName", "").trim()
         var message = text

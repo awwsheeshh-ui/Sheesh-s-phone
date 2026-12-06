@@ -4,6 +4,7 @@
   const root=document.getElementById('rumiHomeView');
   if(!root||window.RumiHome)return;
   const tgUserId=Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)||0;
+  const ACCOUNT_ID=tgUserId>0?String(tgUserId):'guest';
   const KEY=(tgUserId>0?'shytphone:user:'+tgUserId+':':'shytphone:guest:')+'shytphone-rumi-home-profile-v1';
   const traits=[
     ['playful','🎈','Playful','Teasing, silly and full of energy.'],
@@ -30,7 +31,31 @@
   function load(){try{return normalizeProfile(JSON.parse(localStorage.getItem(KEY)||'null')||defaults())}catch(_){return defaults()}}
   const $=s=>root.querySelector(s);
   const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  function save(){profile=normalizeProfile(profile);try{localStorage.setItem(KEY,JSON.stringify(profile))}catch(_){};window.SheeshPlatform?.rumiOverlay?.saveHomeProfile?.(profile).catch(()=>{});applyToCompanion();renderHome();renderTraits();renderWardrobe();renderOutfits()}
+  function save(){profile=normalizeProfile(profile);try{localStorage.setItem(KEY,JSON.stringify(profile))}catch(_){};window.SheeshPlatform?.rumiOverlay?.saveHomeProfile?.(profile,ACCOUNT_ID).catch(()=>{});applyToCompanion();renderHome();renderTraits();renderWardrobe();renderOutfits()}
+  function saveBrowserProfile(value){try{localStorage.setItem(KEY,JSON.stringify(value))}catch(_){}}
+  async function reconcileStartup(){
+    const native=window.SheeshPlatform?.rumiOverlay;
+    if(!native||typeof native.getHomeProfile!=='function')return 'plugin-missing';
+    let result;
+    try{result=await native.getHomeProfile(ACCOUNT_ID)}catch(_){return 'native-read-failed'}
+    if(!result||typeof result!=='object'||Array.isArray(result))return 'native-read-invalid';
+    const status=typeof result.status==='string'?result.status:null;
+    const nativeProfile=status?result.profile:result;
+    const empty=status==='empty'||(!status&&Object.keys(result).length===0);
+    if(empty){
+      try{const saved=await native.saveHomeProfile?.(profile,ACCOUNT_ID);return saved?.ok===false?'native-write-failed':'browser-seeded'}catch(_){return 'native-write-failed'}
+    }
+    if(status==='owned'||(!status&&nativeProfile?.ownerAccountId===ACCOUNT_ID)){
+      if(!nativeProfile||typeof nativeProfile!=='object'||Array.isArray(nativeProfile)||nativeProfile.ownerAccountId!==ACCOUNT_ID)return 'native-profile-invalid';
+      profile=normalizeProfile(nativeProfile);
+      saveBrowserProfile(profile);
+      applyToCompanion();
+      return 'native-restored';
+    }
+    // Mismatched, unbound legacy, or malformed native state is intentionally not
+    // copied into this account and is never overwritten by local defaults at startup.
+    return status||'native-profile-unbound';
+  }
   function selectedNames(){return traits.filter(t=>profile.personalities.includes(t[0])).map(t=>t[2])}
   function renderHome(){
     const name=profile.rumiName||'Rumi',user=profile.userName.trim();
@@ -114,8 +139,9 @@
   $('#rhRandomOutfit').onclick=()=>{profile.wardrobe={};categories.forEach(c=>{if(Math.random()>.35)profile.wardrobe[c.id]=c.items[Math.floor(Math.random()*c.items.length)][0]});save()};
   $('#rhSaveOutfit').onclick=()=>{const name=prompt('Name this outfit','My favourite look');if(!name?.trim())return;profile.outfits.unshift({name:name.trim().slice(0,32),wardrobe:{...profile.wardrobe}});profile.outfits=profile.outfits.slice(0,20);save()};
   root.querySelectorAll('.rh-quick-grid [data-rh-tab]').forEach(btn=>btn.addEventListener('click',()=>showTab(btn.dataset.rhTab)));
-  async function open(){try{await window.SheeshPlatform?.rumiOverlay?.saveHomeProfile?.(profile)}catch(_){}renderAll();showTab('home')}
-  window.RumiHome={open,showTab,getProfile:()=>JSON.parse(JSON.stringify(profile)),save};
+  let startupPromise;
+  async function open(){try{await startupPromise}catch(_){}renderAll();showTab('home')}
+  window.RumiHome={open,showTab,getProfile:()=>JSON.parse(JSON.stringify(profile)),save,ready:()=>startupPromise};
   applyToCompanion();
-  window.SheeshPlatform?.rumiOverlay?.saveHomeProfile?.(profile).catch(()=>{});
+  startupPromise=reconcileStartup();
 })();
