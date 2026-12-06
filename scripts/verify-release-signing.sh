@@ -56,8 +56,8 @@ APK_SHA256="$(echo "$APK_VERIFY_OUT" | sed -n 's/^[[:space:]]*Signer .*certifica
 APK_SHA256_NORM="$(normalize_sha256 "$APK_SHA256")"
 
 if [[ -z "$APK_SHA256_NORM" ]]; then
-  echo "$APK_VERIFY_OUT" >&2
-  echo "::error::Failed to extract SHA-256 signing certificate fingerprint from release APK." >&2
+  SINGLE_LINE_OUT="$(echo "$APK_VERIFY_OUT" | tr '\r\n' '  ' | cut -c1-800)"
+  echo "::error::Failed to extract SHA-256 signing certificate fingerprint from release APK. apksigner output: $SINGLE_LINE_OUT" >&2
   exit 1
 fi
 
