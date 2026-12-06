@@ -345,3 +345,34 @@ test('the members list tells approval and unlock apart', async () => {
   assert.equal(row.unlocked, true, 'dialed in');
   assert.equal(row.enabled, false, 'not approved');
 });
+
+test('owner workspace login is separate, notifies owner, and can be revoked', async () => {
+  const { endpoint, store } = loadEndpoint();
+  await endpoint({ action: 'setPin', pin: '2468' }, ownerCtx);
+  const failed = await endpoint({ action: 'loginAsOwner', pin: '1111' }, memberCtx);
+  assert.equal(failed.ok, false);
+  assert.ok(store.api.sent.some(message => message.text.includes('Failed owner-workspace login attempt')));
+  const opened = await endpoint({ action: 'loginAsOwner', pin: '2468' }, memberCtx);
+  assert.equal(opened.ok, true);
+  assert.equal(store.members.get(MEMBER).ownerWorkspace, true);
+  assert.equal(store.members.get(MEMBER).unlocked, false, 'owner workspace login does not alter normal account access');
+  assert.ok(store.api.sent.some(message => message.text.includes('Owner workspace login successful')));
+  const sessions = await endpoint({ action: 'ownerSessions' }, ownerCtx);
+  assert.equal(sessions.sessions.length, 1);
+  assert.equal(sessions.sessions[0].userId, MEMBER);
+  await endpoint({ action: 'revokeOwnerWorkspace', userId: MEMBER }, ownerCtx);
+  assert.equal(store.members.get(MEMBER).ownerWorkspace, false);
+  assert.equal(store.members.get(MEMBER).unlocked, false, 'revocation preserves normal account state');
+});
+
+test('owner workspace login is rate limited after five incorrect codes', async () => {
+  const { endpoint, store } = loadEndpoint();
+  await endpoint({ action: 'setPin', pin: '2468' }, ownerCtx);
+  let last;
+  for (let i = 0; i < 5; i++) last = await endpoint({ action: 'loginAsOwner', pin: '0000' }, memberCtx);
+  assert.equal(last.ok, false);
+  assert.equal(last.retryAfter, 60);
+  const locked = await endpoint({ action: 'loginAsOwner', pin: '2468' }, memberCtx);
+  assert.equal(locked.ok, false);
+  assert.equal(locked.retryAfter, 60);
+});

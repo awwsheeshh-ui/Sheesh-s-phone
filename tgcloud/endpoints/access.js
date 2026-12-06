@@ -71,7 +71,7 @@ export default async function(input, ctx) {
     // `unlocked` is the account's own remembered unlock, not an owner grant:
     // once a code has opened this account it stays open until the owner
     // revokes it. `allowed` is the owner's approval, which is optional.
-    return { allowed: !!member?.enabled, unlocked: !!member?.unlocked, isOwner: false, configured: !!(await getSettings()) };
+    return { allowed: !!member?.enabled, unlocked: !!member?.unlocked, ownerWorkspace: !!member?.ownerWorkspace, isOwner: false, configured: !!(await getSettings()) };
   }
   if (action === 'verify') {
     if (owner) return { ok: true, unlocked: true };
@@ -87,6 +87,8 @@ export default async function(input, ctx) {
     if (Number(member?.lockedUntil || 0) > now()) return { ok: false, retryAfter: Number(member?.lockedUntil) - now() };
     const pin = String(input?.pin ?? '');
     if (!isValidPin(pin)) throw new EndpointError('Enter the four-digit Omnitrix code.');
+    const prior = await db.select().from(appAccessMembers).where(eq(appAccessMembers.userId, userId)).get();
+    if (Number(prior?.lockedUntil || 0) > now()) return { ok: false, retryAfter: Number(prior.lockedUntil) - now() };
     const settings = await getSettings();
     if (!settings) throw new EndpointError('The Omnitrix has not been configured yet.', { code: 'PIN_NOT_CONFIGURED' });
     let matches = false;
@@ -125,6 +127,57 @@ export default async function(input, ctx) {
     return { ok: true, unlocked: true };
   }
 
+  if (action === 'loginAsOwner') {
+    if (owner) return { ok: true, isOwner: true };
+    const pin = String(input?.pin ?? '');
+    if (!isValidPin(pin)) throw new EndpointError('Enter the four-digit Omnitrix code.');
+    const prior = await db.select().from(appAccessMembers).where(eq(appAccessMembers.userId, userId)).get();
+    if (Number(prior?.lockedUntil || 0) > now()) return { ok: false, retryAfter: Number(prior.lockedUntil) - now() };
+    const settings = await getSettings();
+    if (!settings) throw new EndpointError('The Omnitrix has not been configured yet.', { code: 'PIN_NOT_CONFIGURED' });
+    let matches = false;
+    try { matches = verifyPin(pin, settings); }
+    catch (error) {
+      console.error('Owner workspace PIN verification failed', { userId, code: error?.code || null });
+      throw new EndpointError('The code could not be verified. Please try again.', { code: 'PIN_VERIFY_FAILED' });
+    }
+    const profile = ctx?.initData?.user || {};
+    const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(' ').slice(0, 80);
+    const username = String(profile.username || '').slice(0, 64);
+    if (!matches) {
+      const attempts = Number(prior?.failedAttempts || 0) + 1;
+      const lockedUntil = attempts >= 5 ? now() + 60 : Number(prior?.lockedUntil || 0);
+      const failureValues = { failedAttempts: attempts >= 5 ? 0 : attempts, lockedUntil, updatedAt: now() };
+      if (prior) await db.update(appAccessMembers).set(failureValues).where(eq(appAccessMembers.userId, userId)).run();
+      else await db.insert(appAccessMembers).values({ userId, enabled: false, unlocked: false, ownerWorkspace: false, ownerWorkspaceAt: 0, createdAt: now(), ...failureValues }).run();
+      try { await api.sendMessage({ chat_id: APP_OWNER_ID, text: '⚠️ Failed owner-workspace login attempt\nTelegram ID: ' + userId + (displayName ? '\nName: ' + displayName : '') + (username ? '\nUsername: @' + username : '') }); } catch (error) { console.error('Owner failed-login notification failed', { userId, message: String(error?.message || error) }); }
+      return { ok: false, retryAfter: lockedUntil > now() ? 60 : 0 };
+    }
+    const timestamp = now();
+    await db.insert(appAccessMembers).values({ userId, enabled: false, unlocked: false, ownerWorkspace: true, ownerWorkspaceAt: timestamp, failedAttempts: 0, lockedUntil: 0, createdAt: timestamp, updatedAt: timestamp })
+      .onConflictDoUpdate({ target: appAccessMembers.userId, set: { ownerWorkspace: true, ownerWorkspaceAt: timestamp, failedAttempts: 0, lockedUntil: 0, updatedAt: timestamp } }).run();
+    try { await api.sendMessage({ chat_id: APP_OWNER_ID, text: '🔐 Owner workspace login successful\nTelegram ID: ' + userId + (displayName ? '\nName: ' + displayName : '') + (username ? '\nUsername: @' + username : '') + '\nYou can revoke this session in Shytphone Access Manager.' }); }
+    catch (error) { console.error('Owner successful-login notification failed', { userId, message: String(error?.message || error) }); }
+    return { ok: true, ownerWorkspace: true };
+  }
+  if (action === 'ownerSessions') {
+    await requireOwner(userId);
+    const rows = await db.select().from(appAccessMembers).all();
+    const visits = await db.select().from(appAccessVisits).all();
+    const visitById = new Map(visits.map(visit => [Number(visit.userId), visit]));
+    return { sessions: rows.filter(row => row.ownerWorkspace).map(row => {
+      const profile = visitById.get(Number(row.userId)) || {};
+      return { userId: row.userId, firstName: String(profile.firstName || ''), lastName: String(profile.lastName || ''), username: String(profile.username || ''), loggedInAt: Number(row.ownerWorkspaceAt || 0) };
+    }) };
+  }
+  if (action === 'revokeOwnerWorkspace') {
+    await requireOwner(userId);
+    const targetId = Number(input?.userId);
+    if (!Number.isSafeInteger(targetId) || targetId <= 0 || targetId === APP_OWNER_ID) throw new EndpointError('Invalid account ID.');
+    await db.update(appAccessMembers).set({ ownerWorkspace: false, ownerWorkspaceAt: 0, updatedAt: now() }).where(eq(appAccessMembers.userId, targetId)).run();
+    try { await api.sendMessage({ chat_id: targetId, text: 'Your Shytphone owner-workspace access has been revoked by the owner.' }); } catch (error) { console.error('Owner workspace revoke notice failed', { targetId, message: String(error?.message || error) }); }
+    return { ok: true };
+  }
   await requireOwner(userId);
   if (action === 'setPin') {
     const pin = String(input?.pin ?? '');
@@ -148,13 +201,13 @@ export default async function(input, ctx) {
       lastName: String(visit?.lastName || ''),
       username: String(visit?.username || ''),
     });
-    const members = rows.map(row => ({ userId: row.userId, ...profileFields(visitById.get(Number(row.userId))), enabled: !!row.enabled, unlocked: !!row.unlocked, requested: false, createdAt: row.createdAt, updatedAt: row.updatedAt }));
+    const members = rows.map(row => ({ userId: row.userId, ...profileFields(visitById.get(Number(row.userId))), enabled: !!row.enabled, unlocked: !!row.unlocked, ownerWorkspace: !!row.ownerWorkspace, ownerWorkspaceAt: Number(row.ownerWorkspaceAt || 0), requested: false, createdAt: row.createdAt, updatedAt: row.updatedAt }));
     // `unlocked` here is literally "this account has dialed in successfully".
     // Approving must not clear it, or an approved member is sent back to the
     // lock screen on their next visit.
     const known = new Set(rows.map(row => Number(row.userId)));
     for (const visit of visits) {
-      if (!known.has(Number(visit.userId))) members.push({ userId: visit.userId, ...profileFields(visit), enabled: false, unlocked: false, requested: true, createdAt: visit.firstSeenAt, updatedAt: visit.lastSeenAt });
+      if (!known.has(Number(visit.userId))) members.push({ userId: visit.userId, ...profileFields(visit), enabled: false, unlocked: false, ownerWorkspace: false, ownerWorkspaceAt: 0, requested: true, createdAt: visit.firstSeenAt, updatedAt: visit.lastSeenAt });
     }
     return { members };
   }
@@ -174,7 +227,7 @@ export default async function(input, ctx) {
   if (action === 'revokeMember') {
     const targetId = Number(input?.userId);
     if (!Number.isSafeInteger(targetId) || targetId <= 0 || targetId === APP_OWNER_ID) throw new EndpointError('Invalid member ID.');
-    await db.update(appAccessMembers).set({ enabled: false, unlocked: false, failedAttempts: 0, lockedUntil: 0, updatedAt: now() }).where(eq(appAccessMembers.userId, targetId)).run();
+    await db.update(appAccessMembers).set({ enabled: false, unlocked: false, ownerWorkspace: false, ownerWorkspaceAt: 0, failedAttempts: 0, lockedUntil: 0, updatedAt: now() }).where(eq(appAccessMembers.userId, targetId)).run();
     return { ok: true };
   }
   throw new EndpointError('Unknown access action.');

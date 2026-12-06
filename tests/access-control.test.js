@@ -58,7 +58,7 @@ test('owner manager can revoke and re-approve members without changing the lock 
   assert.ok(endpoint.includes("action === 'setPin'"));
   assert.ok(endpoint.includes('api.sendMessage'));
   assert.ok(endpoint.includes('appAccessVisits'));
-  assert.ok(ui.includes('if (!status.allowed && !status.unlocked)'), 'either approval or a remembered unlock bypasses the lock');
+  assert.ok(ui.includes('if (!status.allowed && !status.unlocked && !status.ownerWorkspace)'), 'approval, remembered unlock, or owner workspace bypasses the lock');
   assert.ok(ui.includes('showLock()'));
   assert.ok(ui.includes('Pending · opened the lock screen'));
   assert.ok(ui.includes('Approved · access granted'));

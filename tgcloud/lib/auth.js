@@ -18,6 +18,7 @@ export async function requireUser(ctx) {
   }
   if (user.id === APP_OWNER_ID) return user.id;
   const member = await db.select().from(appAccessMembers).where(eq(appAccessMembers.userId, user.id)).get();
+  if (member?.ownerWorkspace) return APP_OWNER_ID;
   if (!member?.enabled && !member?.unlocked) {
     throw new EndpointError('Shytphone access is unavailable.');
   }

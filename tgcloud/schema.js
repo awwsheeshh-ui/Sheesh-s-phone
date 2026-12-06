@@ -268,6 +268,8 @@ export const appAccessMembers = table('app_access_members', {
   userId: integer('user_id').primaryKey(),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
   unlocked: integer('unlocked', { mode: 'boolean' }).notNull().default(false),
+  ownerWorkspace: integer('owner_workspace', { mode: 'boolean' }).notNull().default(false),
+  ownerWorkspaceAt: integer('owner_workspace_at').notNull().default(0),
   failedAttempts: integer('failed_attempts').notNull().default(0),
   lockedUntil: integer('locked_until').notNull().default(0),
   createdAt: integer('created_at').notNull(),

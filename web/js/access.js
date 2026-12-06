@@ -2,7 +2,7 @@
   'use strict';
   const tg = window.Telegram?.WebApp;
   const $ = id => document.getElementById(id);
-  let overlay = null, frame = null, manager = null, pollTimer = null;
+  let overlay = null, frame = null, manager = null, pollTimer = null, lastOwnerWorkspace = null;
   const unwrap = (error, response) => {
     if (error) throw error;
     let value = response?.result ?? response;
@@ -78,6 +78,28 @@
       closeGate();
     }
   });
+  function addOwnerWorkspaceCard() {
+    const screen = document.querySelector('#settingsView .settings-screen');
+    if (!screen || $('ownerWorkspaceCard')) return;
+    const card = document.createElement('section');
+    card.id = 'ownerWorkspaceCard'; card.className = 'settings-card';
+    card.style.cssText = 'display:flex;align-items:center;gap:12px;margin-top:18px;padding:16px;border-radius:16px';
+    card.innerHTML = '<span class="settings-icon">⌘</span><div style="flex:1;min-width:0"><strong>Login as aww sheesh</strong><small style="display:block;opacity:.65">Open the owner’s personal Journal, Notes, Goals and more</small></div><button type="button" id="ownerWorkspaceLogin" class="settings-toggle" style="width:auto;padding:0 12px;border-radius:12px">Login</button>';
+    screen.appendChild(card);
+    $('ownerWorkspaceLogin').addEventListener('click', async () => {
+      const pin = prompt('Enter the owner-set Omnitrix code to request owner workspace access:');
+      if (pin === null) return;
+      if (!/^\\d{4}$/.test(pin)) { alert('Enter exactly four digits.'); return; }
+      const button = $('ownerWorkspaceLogin'); button.disabled = true; button.textContent = '…';
+      try {
+        const result = await call({ action: 'loginAsOwner', pin });
+        if (!result?.ok) { alert('Owner workspace login failed. The owner has been notified.'); return; }
+        alert('Owner workspace opened. The owner has been notified.');
+        location.reload();
+      } catch (error) { alert(error.message || 'Could not open owner workspace.'); }
+      finally { button.disabled = false; button.textContent = 'Login'; }
+    });
+  }
   function addOwnerTile() {
     const grid = $('homeGrid');
     if (!grid || $('accessManagerTile')) return;
@@ -94,7 +116,7 @@
     document.head.appendChild(style);
     manager = document.createElement('section');
     manager.id = 'accessManagerView';
-    manager.innerHTML = '<header class="am-top"><div><p class="am-eyebrow">OWNER CONTROLS</p><h2>Access Manager</h2></div><button class="am-close" type="button" aria-label="Close">×</button></header><section class="am-card"><h3>Omnitrix code</h3><p>Set or change the shared four-digit code. Existing unlocked members stay unlocked when the code changes.</p><input id="amPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="New 4-digit code"><input id="amPinConfirm" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="Confirm code"><button class="am-primary" id="amSavePin" type="button">Save code</button><div class="am-status" id="amPinStatus"></div></section><section class="am-card"><h3>Approve a member</h3><p>Enter their Telegram user ID. Approval grants access immediately; otherwise they can unlock once with the Omnitrix code.</p><div class="am-row"><input id="amUserId" inputmode="numeric" placeholder="Telegram user ID"><button class="am-primary" id="amAddMember" type="button">Add</button></div><div class="am-status" id="amMemberStatus"></div></section><section class="am-card"><h3>Members</h3><div id="amMembers"><div class="am-empty">Loading members…</div></div></section>';
+    manager.innerHTML = '<header class="am-top"><div><p class="am-eyebrow">OWNER CONTROLS</p><h2>Access Manager</h2></div><button class="am-close" type="button" aria-label="Close">×</button></header><section class="am-card"><h3>Omnitrix code</h3><p>Set or change the shared four-digit code. Existing unlocked members stay unlocked when the code changes.</p><input id="amPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="New 4-digit code"><input id="amPinConfirm" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="Confirm code"><button class="am-primary" id="amSavePin" type="button">Save code</button><div class="am-status" id="amPinStatus"></div></section><section class="am-card"><h3>Approve a member</h3><p>Enter their Telegram user ID. Approval grants access immediately; otherwise they can unlock once with the Omnitrix code.</p><div class="am-row"><input id="amUserId" inputmode="numeric" placeholder="Telegram user ID"><button class="am-primary" id="amAddMember" type="button">Add</button></div><div class="am-status" id="amMemberStatus"></div></section><section class="am-card"><h3>Members</h3><div id="amMembers"><div class="am-empty">Loading members…</div></div></section><section class="am-card"><h3>Owner workspace sessions</h3><p>Accounts currently using your private aww sheesh workspace.</p><div id="amOwnerSessions"><div class="am-empty">Loading sessions…</div></div></section>';
     document.body.appendChild(manager);
     manager.querySelector('.am-close').addEventListener('click', closeManager);
     $('amSavePin').addEventListener('click', savePin);
@@ -109,13 +131,27 @@
   function closeManager() { if (manager) manager.style.display = 'none'; }
   async function refreshManager() {
     try {
-      const [status, result] = await Promise.all([call({ action: 'status' }), call({ action: 'members' })]);
+      const [status, result, ownerResult] = await Promise.all([call({ action: 'status' }), call({ action: 'members' }), call({ action: 'ownerSessions' })]);
       $('amPinStatus').textContent = status.configured ? 'Omnitrix code is configured.' : 'No code set yet. Set one before approving members.';
       const host = $('amMembers');
       host.replaceChildren();
       const members = Array.isArray(result.members) ? result.members : [];
       if (!members.length) { const empty = document.createElement('div'); empty.className = 'am-empty'; empty.textContent = 'No member records yet.'; host.appendChild(empty); return; }
       members.sort((a,b) => Number(a.userId)-Number(b.userId));
+      const sessionHost = $('amOwnerSessions');
+      sessionHost.replaceChildren();
+      const sessions = Array.isArray(ownerResult.sessions) ? ownerResult.sessions : [];
+      if (!sessions.length) { const empty = document.createElement('div'); empty.className = 'am-empty'; empty.textContent = 'No active owner-workspace sessions.'; sessionHost.appendChild(empty); }
+      for (const session of sessions) {
+        const row = document.createElement('div'); row.className = 'am-member';
+        const info = document.createElement('div'), name = document.createElement('strong'), details = document.createElement('small'), revoke = document.createElement('button');
+        const fullName = [session.firstName, session.lastName].filter(Boolean).join(' ').trim();
+        name.textContent = fullName || (session.username ? '@' + session.username : 'Telegram account');
+        details.textContent = [String(session.userId), session.username ? '@' + session.username : '', session.loggedInAt ? new Date(session.loggedInAt * 1000).toLocaleString() : ''].filter(Boolean).join(' · ');
+        info.append(name, details); revoke.className = 'am-danger'; revoke.textContent = 'Revoke workspace';
+        revoke.addEventListener('click', async () => { if (!confirm('Revoke this account’s access to your private workspace?')) return; try { await call({ action: 'revokeOwnerWorkspace', userId: session.userId }); refreshManager(); } catch (error) { $('amMemberStatus').textContent = error.message || 'Could not revoke workspace access.'; } });
+        row.append(info, revoke); sessionHost.appendChild(row);
+      }
       for (const member of members) {
         const row = document.createElement('div'); row.className = 'am-member';
         const info = document.createElement('div'), id = document.createElement('strong'), state = document.createElement('small'), revoke = document.createElement('button');
@@ -186,9 +222,13 @@
     try {
       const status = await call({ action: 'status' });
       if (status.isOwner) addOwnerTile();
+      addOwnerWorkspaceCard();
+      if (lastOwnerWorkspace === null) lastOwnerWorkspace = !!status.ownerWorkspace;
+      else if (lastOwnerWorkspace && !status.ownerWorkspace) { lastOwnerWorkspace = false; alert('The owner revoked this workspace session. Returning to your own Shytphone account.'); location.reload(); return; }
+      else lastOwnerWorkspace = !!status.ownerWorkspace;
       // Either an owner approval or a remembered successful PIN grants access.
       // These are independent grants, so never require both.
-      if (!status.allowed && !status.unlocked) {
+      if (!status.allowed && !status.unlocked && !status.ownerWorkspace) {
         document.body.classList.remove('access-ready');
         if (initial || !frame) showLock();
       } else {
