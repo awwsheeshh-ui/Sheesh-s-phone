@@ -27,7 +27,7 @@ test('real DOM: Journal opens from the single Journal tile',()=>{
   const d=window.document;
   const tile=d.querySelector('[data-open="journal"]');
   assert.ok(tile);
-  assert.equal(tile.textContent.trim(),'✎Journal');
+  assert.equal(tile.textContent.trim(),'Journal');
   tile.click();
   assert.equal(d.getElementById('claudeJournalView').classList.contains('hidden'),false);
   assert.equal(d.getElementById('journalView'),null);
