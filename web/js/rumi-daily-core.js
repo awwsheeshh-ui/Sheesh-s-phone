@@ -119,8 +119,14 @@
     if(task.due===today)return task.dueTime ? 'due':'upcoming';
     return task.due && task.due>today ? 'upcoming':'in_progress';
   }
+  function advanceFocusSession(session, now = Date.now(), breakMs = 5 * 60000, maxTransitions = 288) {
+    if (!session || !Number.isFinite(Number(session.endsAt)) || !Number.isFinite(Number(now))) return {transitions:0,completed:[],phase:session?.phase||null};
+    const completed=[];let transitions=0;const duration=Math.max(1,Math.min(1440,Number(session.minutes)||25))*60000;
+    while(Number(session.endsAt)<=Number(now)&&transitions<maxTransitions){const at=Number(session.endsAt);if(session.phase==='focus'){completed.push({startedAt:Number(session.startedAt)||at,endedAt:at,minutes:duration/60000});session.phase='break';session.focusCompletedAt=at;session.endsAt=at+Math.max(60000,Number(breakMs)||300000);}else if(session.phase==='break'){session.phase='focus';session.startedAt=at;session.endsAt=at+duration;}else return {transitions,completed,phase:session.phase};transitions++;}
+    return {transitions,completed,phase:session.phase};
+  }
   function interventionLevel(ignoreCount, requestedMax = 4) { return Math.max(1,Math.min(4,Math.min(requestedMax,1+Math.floor(Math.max(0,ignoreCount)/2)))); }
-  const api = {EVENT_TYPES,CATALOGUE,createEventBus,parseTaskRequest,renderLine,dateKey,timeBand,quietHoursContain,taskState,interventionLevel};
+  const api = {EVENT_TYPES,CATALOGUE,createEventBus,parseTaskRequest,renderLine,dateKey,timeBand,quietHoursContain,taskState,interventionLevel,advanceFocusSession};
   if (typeof window !== 'undefined') window.RumiDailyCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') globalThis.RumiDailyCore = api;

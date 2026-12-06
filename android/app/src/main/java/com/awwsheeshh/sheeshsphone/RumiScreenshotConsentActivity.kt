@@ -9,7 +9,7 @@ import android.os.Bundle
 /**
  * Transparent single-shot Activity used solely to present Android's required
  * MediaProjection screen-capture consent dialog when the user taps Screenshot
- * in Rumi's Radial Toolkit, or to open Device Admin / Settings consent flows.
+ * in Rumi's companion panel, or to open Device Admin / Settings consent flows.
  */
 class RumiScreenshotConsentActivity : Activity() {
 

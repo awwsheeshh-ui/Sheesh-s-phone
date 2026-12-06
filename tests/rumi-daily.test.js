@@ -37,3 +37,29 @@ test('quiet hours wrap midnight and adaptive accountability remains explicitly c
   assert.equal(core.interventionLevel(100, 3), 3);
   assert.equal(core.interventionLevel(1, 4), 1);
 });
+
+test('Study Mode advances focus and break phases against persisted deadlines after background delay', () => {
+  const started = Date.parse('2026-12-06T10:00:00Z');
+  const session = {id:'focus:test', startedAt:started, endsAt:started+25*60000, minutes:25, phase:'focus'};
+  const result = core.advanceFocusSession(session, started+32*60000);
+  assert.equal(result.transitions, 2);
+  assert.equal(result.phase, 'focus');
+  assert.equal(result.completed.length, 1);
+  assert.equal(session.endsAt, started+55*60000);
+  assert.deepEqual(core.advanceFocusSession(session, started+32*60000).transitions, 0);
+  const afterBreak = core.advanceFocusSession(session, started+61*60000);
+  assert.equal(afterBreak.phase, 'focus');
+  assert.equal(afterBreak.completed.length, 1);
+  assert.equal(session.startedAt, started+60*60000);
+  assert.equal(session.endsAt, started+85*60000);
+});
+
+test('daily Journal report persistence uses a date-stable id so retries remain idempotent', () => {
+  const journal = readFileSync(new URL('../web/js/claude-journal.js',import.meta.url),'utf8');
+  const daily = readFileSync(new URL('../web/js/rumi-daily.js',import.meta.url),'utf8');
+  assert.match(journal,/const reportId='rumi-report:'\+reportDate/);
+  assert.match(journal,/entry\.id===reportId\|\|entry\.rumiReportId===reportId/);
+  assert.match(daily,/createRumiReport\(reportDate,text\)/);
+  assert.match(daily,/state\.pendingReport\?\.date===reportDate/);
+  assert.doesNotMatch(daily,/setTimeout\(\(\)=>saveReport\(/);
+});
