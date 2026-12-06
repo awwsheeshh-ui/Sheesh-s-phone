@@ -188,4 +188,37 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   assert.ok(plugin.includes('fun openAppInfo') && plugin.includes('fun syncState'));
   assert.ok(view.includes('#FBB7C6') && view.includes('#7B4A3A') && view.includes('#EA4A4F'));
   assert.ok(companion.includes('NAV_H = 12') && companion.includes('syncNativeRumi'));
+
+  // Rumi 2.0 Context Engine, Permissions & Privacy Guarantees
+  for (const fn of [
+    'openNotificationListenerSettings',
+    'openUsageAccessSettings',
+    'openAccessibilitySettings',
+    'getContextSettings',
+    'updateContextSettings',
+    'getAppProfiles',
+    'saveAppProfile',
+    'getContextState',
+    'reportInAppTyping'
+  ]) {
+    assert.equal(typeof win.SheeshPlatform.rumiOverlay[fn], 'function');
+  }
+  assert.ok(manifest.includes('RumiNotificationListenerService'));
+  assert.ok(manifest.includes('RumiTypingAccessibilityService'));
+  assert.ok(manifest.includes('RumiBootReceiver'));
+  assert.ok(manifest.includes('PACKAGE_USAGE_STATS'));
+
+  const a11yXml = read('android/app/src/main/res/xml/rumi_accessibility_config.xml');
+  const a11ySvc = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiTypingAccessibilityService.kt');
+  const notifSvc = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNotificationListenerService.kt');
+  assert.ok(a11yXml.includes('android:canRetrieveWindowContent="false"'));
+  assert.ok(a11ySvc.includes('event.isPassword') && !a11ySvc.includes('event.getText') && !a11ySvc.includes('rootInActiveWindow'));
+  assert.ok(!notifSvc.includes('EXTRA_TEXT') && !notifSvc.includes('EXTRA_TITLE'));
+
+  const html = read('web/index.html');
+  assert.ok(html.includes('id="rumiCtxEnabled"'));
+  assert.ok(html.includes('id="rumiActivityToggles"'));
+  assert.ok(html.includes('id="rumiProfileList"'));
+  assert.ok(html.includes('id="rumiPermissionsCard"'));
+  assert.ok(html.includes('id="rumiPrivacySummary"'));
 });

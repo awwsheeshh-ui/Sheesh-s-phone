@@ -500,10 +500,46 @@ function onOutsidePointer(e) {
 }
 const onKey = e => { if (e.key === 'Escape') closeMenu(); };
 const onNotifEvt = () => onNotification();
+let inAppMusicPlaying = false, lastInAppTrack = '';
+const onMediaEvt = e => {
+  const d = e?.detail || {};
+  const playing = !!d.playing;
+  const trackSig = (d.title || '') + '|' + (d.artist || '');
+  if (!data.opts.enabled || data.sleeping || data.peeking || !animating) return;
+  if (playing && !inAppMusicPlaying) {
+    inAppMusicPlaying = true;
+    lastInAppTrack = trackSig;
+    if (!busy && !dragging && !menuOpen) {
+      setMood('happy');
+      playAnim('a-dance');
+      emit('note');
+      if (d.title && data.opts.bubbles) say('Ooh, ' + String(d.title).slice(0, 28) + ' ♪', 2400);
+    }
+  } else if (playing && trackSig && trackSig !== lastInAppTrack) {
+    lastInAppTrack = trackSig;
+    if (!busy && !dragging) { emit('note'); emit('star'); }
+  } else if (!playing && inAppMusicPlaying) {
+    inAppMusicPlaying = false;
+    if (!busy && animName === 'a-dance') { stopAnim(); setMood('idle'); }
+  }
+};
+const isEditableEl = el => !!(el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'submit', 'file'].includes(el.type)) || el.isContentEditable));
+const onFocusIn = e => {
+  if (!isEditableEl(e.target)) return;
+  try { window.SheeshPlatform?.rumiOverlay?.reportInAppTyping?.(true); } catch (_) {}
+  if (safeToAct()) { look(0, 2.5); setMood('mischievous', 2200); }
+};
+const onFocusOut = () => {
+  try { window.SheeshPlatform?.rumiOverlay?.reportInAppTyping?.(false); } catch (_) {}
+  if (!busy) look(0, 0);
+};
 document.addEventListener('pointerdown', onOutsidePointer, { capture: true, passive: true });
 document.addEventListener('keydown', onKey);
 document.addEventListener('visibilitychange', onVisibility);
+document.addEventListener('focusin', onFocusIn, true);
+document.addEventListener('focusout', onFocusOut, true);
 window.addEventListener('shytphone:notification-added', onNotifEvt);
+window.addEventListener('shytphone:media', onMediaEvt);
 window.addEventListener('resize', reflow);
 window.addEventListener('orientationchange', reflow);
 window.addEventListener('pagehide', persist);
@@ -577,6 +613,8 @@ function destroy() {
   [moodT, bubbleT, menuT, randomT].forEach(clearTimeout);
   document.removeEventListener('pointerdown', onOutsidePointer, true); document.removeEventListener('keydown', onKey);
   document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('shytphone:notification-added', onNotifEvt);
+  document.removeEventListener('focusin', onFocusIn, true); document.removeEventListener('focusout', onFocusOut, true);
+  window.removeEventListener('shytphone:media', onMediaEvt);
   window.removeEventListener('resize', reflow); window.removeEventListener('orientationchange', reflow); window.removeEventListener('pagehide', persist);
   shadeObs?.disconnect(); root.remove(); probe.remove(); window.__shyCompanionLoaded = false; delete window.ShytphoneCompanion;
 }

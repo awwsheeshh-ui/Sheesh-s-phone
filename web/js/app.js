@@ -286,18 +286,28 @@
     const opInput=document.getElementById('rumiNativeOpacity');
     const opVal=document.getElementById('rumiNativeOpacityVal');
     const controlsWrap=document.getElementById('rumiNativeControls');
+    const ctxGeneralCard=document.getElementById('rumiContextGeneralCard');
+    const actCard=document.getElementById('rumiActivityCard');
+    const profCard=document.getElementById('rumiProfilesCard');
+    const permCard=document.getElementById('rumiPermissionsCard');
+    const privacySummary=document.getElementById('rumiPrivacySummary');
     if(!toggle||!rumiApi)return;
     if(!rumiApi.isSupported()){
       toggle.classList.remove('is-on');toggle.setAttribute('aria-checked','false');toggle.disabled=true;
       if(statusEl)statusEl.textContent='System-wide floating overlay is only available in the Android APK build.';
       if(permEl)permEl.textContent='Using in-app companion inside browser preview.';
-      if(controlsWrap)controlsWrap.querySelectorAll('button,input').forEach(el=>{el.disabled=true});
+      [controlsWrap,ctxGeneralCard,actCard,profCard,permCard].forEach(c=>{c?.querySelectorAll('button,input,select').forEach(el=>{el.disabled=true})});
+      const profList=document.getElementById('rumiProfileList');
+      if(profList)profList.innerHTML='<small>App personality profiles are configurable in the Android APK build.</small>';
       return;
     }
     const st=await rumiApi.getStatus();
     const running=!!st.running;
     const canDraw=!!st.canDrawOverlays;
     const hidden=!!st.hidden;
+    const cfg=st.settings||{};
+    const setSwitch=(el,on)=>{if(!el)return;el.classList.toggle('is-on',!!on);el.setAttribute('aria-checked',String(!!on));el.disabled=false};
+
     toggle.disabled=false;
     toggle.classList.toggle('is-on',running);
     toggle.setAttribute('aria-checked',String(running));
@@ -353,6 +363,121 @@
       }
       renderRumiNativeSettings();
     };
+
+    // Context 2.0 General & Activity controls
+    const liveEl=document.getElementById('rumiLiveContextText');
+    if(liveEl){
+      const extra=[st.mediaPlaying?(st.mediaKind==='video'?'Watching video':'Music playing'):null,st.foregroundLabel||null].filter(Boolean).join(' · ');
+      liveEl.textContent='Live state: '+(st.contextState||'IDLE')+(extra?' ('+extra+')':'')+' · On-device only';
+    }
+    const ctxEnabledBtn=document.getElementById('rumiCtxEnabled');
+    const quietBtn=document.getElementById('rumiGlobalQuiet');
+    const battBtn=document.getElementById('rumiBatteryFriendly');
+    setSwitch(ctxEnabledBtn,cfg.contextAwarenessEnabled!==false);
+    setSwitch(quietBtn,!!cfg.globalQuietMode);
+    setSwitch(battBtn,!!cfg.batteryFriendlyMode);
+    if(ctxEnabledBtn)ctxEnabledBtn.onclick=async()=>{await rumiApi.updateContextSettings({contextAwarenessEnabled:!(cfg.contextAwarenessEnabled!==false)});renderRumiNativeSettings()};
+    if(quietBtn)quietBtn.onclick=async()=>{await rumiApi.updateContextSettings({globalQuietMode:!cfg.globalQuietMode});renderRumiNativeSettings()};
+    if(battBtn)battBtn.onclick=async()=>{await rumiApi.updateContextSettings({batteryFriendlyMode:!cfg.batteryFriendlyMode});renderRumiNativeSettings()};
+
+    document.querySelectorAll('[data-rumi-intensity]').forEach(btn=>{
+      const cur=cfg.animationIntensity||'normal';
+      btn.disabled=false;
+      btn.classList.toggle('is-on',btn.dataset.rumiIntensity===cur);
+      btn.onclick=async()=>{await rumiApi.updateContextSettings({animationIntensity:btn.dataset.rumiIntensity});renderRumiNativeSettings()};
+    });
+
+    const fillHours=(selEl,selected)=>{
+      if(!selEl)return;
+      selEl.disabled=false;
+      if(!selEl.options.length){
+        for(let h=0;h<24;h++){const o=document.createElement('option');o.value=String(h);o.textContent=String(h).padStart(2,'0')+':00';selEl.appendChild(o);}
+      }
+      selEl.value=String(selected);
+    };
+    const qsEl=document.getElementById('rumiQuietStart'),qeEl=document.getElementById('rumiQuietEnd');
+    fillHours(qsEl,Number.isFinite(Number(cfg.quietStartHour))?Number(cfg.quietStartHour):23);
+    fillHours(qeEl,Number.isFinite(Number(cfg.quietEndHour))?Number(cfg.quietEndHour):6);
+    if(qsEl)qsEl.onchange=async()=>{await rumiApi.updateContextSettings({quietStartHour:Number(qsEl.value)});renderRumiNativeSettings()};
+    if(qeEl)qeEl.onchange=async()=>{await rumiApi.updateContextSettings({quietEndHour:Number(qeEl.value)});renderRumiNativeSettings()};
+
+    document.querySelectorAll('[data-rumi-act]').forEach(btn=>{
+      const key=btn.dataset.rumiAct;
+      const on=cfg[key]!==false;
+      setSwitch(btn,on);
+      btn.onclick=async()=>{await rumiApi.updateContextSettings({[key]:!on});renderRumiNativeSettings()};
+    });
+
+    // Optional Android context permissions
+    const notifBadge=document.getElementById('rumiPermNotifBadge');
+    const usageBadge=document.getElementById('rumiPermUsageBadge');
+    const a11yBadge=document.getElementById('rumiPermA11yBadge');
+    const setBadge=(el,ok)=>{if(!el)return;el.textContent=ok?'Enabled':'Off (optional)';el.classList.toggle('ok',!!ok)};
+    setBadge(notifBadge,st.notificationListenerGranted);
+    setBadge(usageBadge,st.usageAccessGranted);
+    setBadge(a11yBadge,st.accessibilityGranted);
+    const openNotifBtn=document.getElementById('rumiOpenNotifListenerBtn');
+    const openUsageBtn=document.getElementById('rumiOpenUsageAccessBtn');
+    const openA11yBtn=document.getElementById('rumiOpenA11yBtn');
+    if(openNotifBtn){openNotifBtn.disabled=false;openNotifBtn.onclick=async()=>{await rumiApi.openNotificationListenerSettings()}}
+    if(openUsageBtn){openUsageBtn.disabled=false;openUsageBtn.onclick=async()=>{await rumiApi.openUsageAccessSettings()}}
+    if(openA11yBtn){openA11yBtn.disabled=false;openA11yBtn.onclick=async()=>{await rumiApi.openAccessibilitySettings()}}
+
+    if(privacySummary){
+      const activeSignals=[
+        canDraw?'Overlay':null,
+        st.notificationListenerGranted?'MediaSession & Ping':'AudioManager fallback',
+        st.usageAccessGranted?'App category':'No app-usage access',
+        st.accessibilityGranted?'Focus-only typing':'In-app focus fallback',
+        'Battery & local time'
+      ].filter(Boolean).join(' · ');
+      privacySummary.innerHTML=
+        '<div><b>Active signals:</b> '+escapeHtml(activeSignals)+'</div>'+
+        '<div><b>Processed locally:</b> Playback state/metadata, foreground app category, text-field focus boolean, battery/charging state, and local clock.</div>'+
+        '<div><b>Never collected:</b> Typed text, passwords, messages, notification bodies, screenshots, screen video, or microphone audio.</div>';
+    }
+
+    // App personality profiles
+    const profList=document.getElementById('rumiProfileList');
+    if(profList){
+      const profRes=await rumiApi.getAppProfiles();
+      const profiles=Array.isArray(profRes?.profiles)?profRes.profiles:[];
+      profList.innerHTML='';
+      const cats=['MUSIC','VIDEO','MESSAGING','SOCIAL','BROWSER','READING','GAMING','PRODUCTIVITY','OTHER'];
+      const behs=[['auto','Auto'],['dance','Dance'],['watch','Popcorn'],['peek','Peek'],['read','Read'],['cheer','Cheer'],['quiet','Quiet']];
+      profiles.forEach(p=>{
+        const row=document.createElement('div');row.className='rumi-profile-row';
+        const top=document.createElement('div');top.className='rumi-profile-top';
+        const titleBox=document.createElement('div');
+        const nameEl=document.createElement('strong');nameEl.textContent=p.label||p.packageName;
+        const pkgEl=document.createElement('small');pkgEl.textContent=p.packageName;
+        titleBox.append(nameEl,pkgEl);
+        const enBtn=document.createElement('button');enBtn.type='button';enBtn.className='settings-toggle'+(p.enabled!==false?' is-on':'');
+        enBtn.setAttribute('role','switch');enBtn.setAttribute('aria-checked',String(p.enabled!==false));enBtn.innerHTML='<span></span>';
+        enBtn.onclick=async()=>{await rumiApi.saveAppProfile({...p,enabled:p.enabled===false});renderRumiNativeSettings()};
+        top.append(titleBox,enBtn);
+
+        const ctrls=document.createElement('div');ctrls.className='rumi-profile-controls';
+        const catSel=document.createElement('select');
+        cats.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;catSel.appendChild(o)});
+        catSel.value=p.category||'OTHER';
+        catSel.onchange=async()=>{await rumiApi.saveAppProfile({...p,category:catSel.value});renderRumiNativeSettings()};
+
+        const behSel=document.createElement('select');
+        behs.forEach(([v,lbl])=>{const o=document.createElement('option');o.value=v;o.textContent=lbl;behSel.appendChild(o)});
+        behSel.value=p.preferredBehaviour||'auto';
+        behSel.onchange=async()=>{await rumiApi.saveAppProfile({...p,preferredBehaviour:behSel.value});renderRumiNativeSettings()};
+
+        const hideSel=document.createElement('select');
+        [['show','Show'],['quiet','Quiet'],['hide','Hide']].forEach(([v,lbl])=>{const o=document.createElement('option');o.value=v;o.textContent=lbl;hideSel.appendChild(o)});
+        hideSel.value=p.hideInApp?'hide':(p.quietMode?'quiet':'show');
+        hideSel.onchange=async()=>{await rumiApi.saveAppProfile({...p,hideInApp:hideSel.value==='hide',quietMode:hideSel.value==='quiet'});renderRumiNativeSettings()};
+
+        ctrls.append(catSel,behSel,hideSel);
+        row.append(top,ctrls);
+        profList.appendChild(row);
+      });
+    }
   }
   window.SheeshPlatform?.rumiOverlay?.addStatusListener?.(()=>{
     if(settingsView&&!settingsView.classList.contains('hidden'))renderRumiNativeSettings();
