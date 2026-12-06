@@ -1467,7 +1467,23 @@
     panel.querySelector('[data-lyf-action="reset-journey"]')?.addEventListener('click',()=>{if(!confirm('This will erase your entire Shyt Lyf journey for this account. Continue?'))return;const phrase=prompt('Type RESET to confirm the second step:');if(phrase!=='RESET')return;lyfData={vision:'',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:cfg};lyfSave();renderShytLyf()});
   }
   document.getElementById('lyfTabs')?.addEventListener('click',e=>{const b=e.target.closest('[data-lyf-tab]');if(!b)return;lyfTab=b.dataset.lyfTab;renderShytLyf()});
-  document.getElementById('lyfQuickAdd')?.addEventListener('click',()=>{const choice=prompt('Create what? Type: goal, habit, or plan','goal');if(!choice)return;lyfTab=choice.toLowerCase().startsWith('h')?'habits':choice.toLowerCase().startsWith('p')?'plan':'goals';renderShytLyf();document.querySelector('#lyfPanel [data-lyf-action="add-'+(lyfTab==='habits'?'habit':lyfTab==='plan'?'plan':'goal')+'"]')?.click()});
+  document.getElementById('lyfQuickAdd')?.addEventListener('click',()=>{
+    const layer=document.createElement('div');layer.className='lyf-quick-add-overlay';
+    layer.innerHTML='<section class="lyf-quick-add-sheet" role="dialog" aria-modal="true" aria-label="Quick create"><header><h3>Create something</h3><button type="button" data-quick-close aria-label="Close">×</button></header><div class="lyf-quick-add-options"><button type="button" data-create="todo"><span>✓</span>To-do task</button><button type="button" data-create="goal"><span>◎</span>Goal</button><button type="button" data-create="habit"><span>↗</span>Habit</button><button type="button" data-create="plan"><span>▤</span>Plan</button></div></section>';
+    shytLyfView.appendChild(layer);
+    const close=()=>layer.remove();
+    layer.querySelector('[data-quick-close]').onclick=close;
+    layer.addEventListener('click',e=>{if(e.target===layer)close()});
+    layer.querySelectorAll('[data-create]').forEach(button=>button.addEventListener('click',()=>{
+      const kind=button.dataset.create;close();
+      lyfTab=kind==='todo'?'todo':kind==='goal'?'goals':kind==='habit'?'habits':'plan';
+      renderShytLyf();
+      requestAnimationFrame(()=>{
+        const target=kind==='todo'?'#todoFab':kind==='goal'?'[data-goal-create]':kind==='habit'?'[data-habit-create]':'[data-plan-add]';
+        document.querySelector('#lyfPanel '+target)?.click();
+      });
+    }));
+  });
 
   function checkTodoReminders(){
     const now=Date.now();

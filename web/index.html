@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#11131b">
 <title>Shytphone</title>
 <link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/shyt-lyf-redesign.css">
 <link rel="stylesheet" href="/css/journal-studio.css">
 <link rel="stylesheet" href="/css/journal.css">
 <link rel="stylesheet" href="/css/journal-arena.css">
@@ -369,9 +370,13 @@
     <button type="button" class="sync-conflict hidden" id="lyfSyncResolve">Resolve Shyt Lyf sync conflict</button>
     <button type="button" class="sync-conflict hidden" id="lyfSyncBackup">Download Shyt Lyf conflict backup</button>
     <div class="lyf-scroll">
+      <header class="lyf-shell-head">
+        <div class="lyf-shell-copy"><span class="lyf-shell-kicker">PERSONAL WORKSPACE</span><h1>Shyt Lyf</h1><p>Make room for what matters.</p></div>
+        <button type="button" class="lyf-shell-add" id="lyfQuickAdd" aria-label="Create a goal, habit or plan">+</button>
+      </header>
       <nav class="lyf-tabs" id="lyfTabs" aria-label="Shyt Lyf sections">
         <button class="active" data-lyf-tab="todo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m7.5 12 3 3 6-6"/></svg><span>To-do</span></button>
-        <button data-lyf-tab="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="14" r="7"/><circle cx="10" cy="14" r="3"/><path d="m14.5 9.5 6-6M16 3h5v5"/></svg><span>Goal</span></button>
+        <button data-lyf-tab="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="14" r="7"/><circle cx="10" cy="14" r="3"/><path d="m14.5 9.5 6-6M16 3h5v5"/></svg><span>Goals</span></button>
         <button data-lyf-tab="habits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3M17 3v3M4 8h16"/><rect x="4" y="5" width="16" height="16" rx="3"/><path d="m8 14 2.5 2.5L16 11"/></svg><span>Habit</span></button>
         <button data-lyf-tab="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a2 2 0 0 1 2 2v14l-8-4-8 4V6a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 11h6"/></svg><span>Plans</span></button>
       </nav>
