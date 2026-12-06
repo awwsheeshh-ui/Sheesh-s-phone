@@ -31,6 +31,8 @@ interface BackupDataGateway {
     fun importRumiCustomizationsJson(obj: JSONObject)
     fun exportRumiToolkitJson(): JSONObject
     fun importRumiToolkitJson(obj: JSONObject)
+    fun exportRumiDailyReportsJson(scope: String): JSONObject
+    fun importRumiDailyReportsJson(scope: String, obj: JSONObject): Boolean
 }
 
 data class OmnitrixSecurityBackupRecord(
@@ -73,7 +75,8 @@ object BackupBuiltinRegistrar {
         "gallery",
         "rumi_config",
         "rumi_customizations",
-        "rumi_toolkit"
+        "rumi_toolkit",
+        "rumi_daily_reports"
     )
 
     fun registerAll(
@@ -94,6 +97,7 @@ object BackupBuiltinRegistrar {
         registry.register(RumiConfigBackupModule(gateway))
         registry.register(RumiCustomizationsBackupModule(gateway))
         registry.register(RumiToolkitBackupModule(gateway))
+        registry.register(RumiDailyReportsBackupModule(gateway))
 
         // Sequential schema migrations (supporting legacy V0 -> V1 upgrades cleanly)
         migrationManager.registerStep(NotesV0ToV1MigrationStep())
@@ -807,6 +811,28 @@ class RumiToolkitBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule
         val obj = JSONObject(payload.dataJson)
         gateway.importRumiToolkitJson(obj)
         return BackupModuleImportResult(moduleId, true, obj.optJSONArray("slots")?.length() ?: 6)
+    }
+}
+
+class RumiDailyReportsBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(gateway) {
+    override val moduleId = "rumi_daily_reports"
+    override val displayName = "Rumi Daily Reports & Pending Snapshots"
+    override val moduleVersion = 1
+    override val schemaVersion = 1
+    override val dependencies = listOf("rumi_config")
+    override val priority = 85
+
+    override fun exportData(context: BackupExportContext): BackupModulePayload {
+        val root = gateway.exportRumiDailyReportsJson(context.scope)
+        val snapshots = root.optJSONObject("snapshots")?.length() ?: 0
+        val reports = root.optJSONObject("reports")?.length() ?: 0
+        return BackupModulePayload(moduleId, moduleVersion, schemaVersion, root.toString(), snapshots + reports)
+    }
+
+    override fun importData(context: BackupImportContext, payload: BackupModulePayload): BackupModuleImportResult {
+        val ok = gateway.importRumiDailyReportsJson(context.scope, JSONObject(payload.dataJson))
+        return BackupModuleImportResult(moduleId, ok, if (ok) payload.recordCount else 0,
+            warnings = if (ok) emptyList() else listOf("Rumi report backup belongs to a different account or has an unsupported schema."))
     }
 }
 

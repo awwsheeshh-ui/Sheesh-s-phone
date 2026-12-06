@@ -18,7 +18,10 @@ class RumiBootReceiver : BroadcastReceiver() {
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_DATE_CHANGED,
             "android.intent.action.TIME_SET",
-            Intent.ACTION_MY_PACKAGE_REPLACED -> RumiReminderScheduler.restoreSaved(context)
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                RumiReminderScheduler.restoreSaved(context)
+                RumiDailyReportScheduler.restoreSaved(context)
+            }
             else -> return
         }
         if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return

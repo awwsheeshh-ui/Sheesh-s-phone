@@ -171,6 +171,24 @@ class AndroidBackupGateway(
         }
     }
 
+    override fun exportRumiDailyReportsJson(scope: String): JSONObject {
+        val accountId = accountIdFromScope(scope) ?: return JSONObject().put("version", 1)
+        return com.awwsheeshh.sheeshsphone.RumiDailyReportScheduler.exportBackup(context, accountId)
+    }
+
+    override fun importRumiDailyReportsJson(scope: String, obj: JSONObject): Boolean {
+        val accountId = accountIdFromScope(scope) ?: return false
+        return com.awwsheeshh.sheeshsphone.RumiDailyReportScheduler.importBackup(context, accountId, obj)
+    }
+
+    private fun accountIdFromScope(scope: String): String? {
+        if (scope.contains(":guest:")) return "guest"
+        val scopedOwner = Regex("(?:^|:)user:([0-9]{1,24})(?::|$)").find(scope)?.groupValues?.getOrNull(1)
+        if (scopedOwner != null) return scopedOwner
+        val activeOwner = RumiPreferences.getActiveHomeProfile(context).optString("ownerAccountId", "")
+        return activeOwner.takeIf { it.matches(Regex("[0-9]{1,24}")) || it == "guest" }
+    }
+
     override fun importRumiToolkitJson(obj: JSONObject) {
         if (obj.has("open_gesture")) {
             RumiToolkitPreferences.setOpenGesture(context, obj.optString("open_gesture", "double_tap"))

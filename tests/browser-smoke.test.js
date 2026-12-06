@@ -507,10 +507,15 @@ test('Rumi report saves a visible Journal page once and remains idempotent on re
   const first=journal.createRumiReport(date,text);
   assert.equal(first.ok,true);assert.equal(first.created,true);
   const second=journal.createRumiReport(date,'different retry copy');
-  assert.equal(second.ok,true);assert.equal(second.created,false);
+  assert.equal(second.ok,true);assert.equal(second.created,false);assert.equal(second.id,first.id);
+  assert.match(first.id,new RegExp('^rumi-report:[a-f0-9]{24}:'+date+'$'));
+  const nativeId='rumi-report:0123456789abcdef01234567:'+date;
+  const native=journal.createRumiReport(date,'Native handoff', {accountId:'123',reportId:nativeId});
+  assert.equal(native.id,nativeId);
   const stored=JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-claude-journal-local-v1'));
-  const entry=stored.find(item=>item.id==='rumi-report:'+date);
+  const entry=stored.find(item=>item.id===first.id);
   assert.ok(entry);assert.equal(entry.bookId,'rumi-reports-book');
+  assert.equal(entry.title,"Rumi’s Report");
   assert.match(entry.page.objects[0].text,/Tasks: 1\/2 completed/);
   assert.equal(errors.length,0,errors.map(e=>e.message).join('; '));
   dom.window.close();

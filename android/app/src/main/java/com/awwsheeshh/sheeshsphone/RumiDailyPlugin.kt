@@ -40,6 +40,48 @@ class RumiDailyPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun syncDailyReport(call: PluginCall) {
+        val accountId = call.getString("accountId")
+        val configRaw = call.getString("config")
+        val snapshotRaw = call.getString("snapshot")
+        if (accountId.isNullOrBlank() || configRaw.isNullOrBlank() || configRaw.length > 20_000 || (snapshotRaw?.length ?: 0) > 500_000) {
+            call.reject("Valid report account, settings, and snapshot are required")
+            return
+        }
+        try {
+            val importedLegacy = RumiDailyReportScheduler.sync(
+                context,
+                accountId,
+                JSONObject(configRaw),
+                snapshotRaw?.takeIf { it.isNotBlank() }?.let { JSONObject(it) }
+            )
+            call.resolve(JSObject().put("ok", true).put("legacyPendingImported", importedLegacy))
+        } catch (error: Exception) {
+            call.reject("Could not schedule Rumi's daily report", error)
+        }
+    }
+
+    @PluginMethod
+    fun getPendingDailyReports(call: PluginCall) {
+        val accountId = call.getString("accountId")
+        if (accountId.isNullOrBlank()) { call.reject("accountId is required"); return }
+        call.resolve(JSObject().put("reports", RumiDailyReportScheduler.pending(context, accountId)))
+    }
+
+    @PluginMethod
+    fun acknowledgeDailyReport(call: PluginCall) {
+        val accountId = call.getString("accountId")
+        val reportId = call.getString("reportId")
+        val localDate = call.getString("date")
+        if (accountId.isNullOrBlank() || reportId.isNullOrBlank() || localDate.isNullOrBlank()) {
+            call.reject("accountId, reportId, and date are required")
+            return
+        }
+        val saved = RumiDailyReportScheduler.acknowledge(context, accountId, reportId, localDate)
+        call.resolve(JSObject().put("ok", saved))
+    }
+
+    @PluginMethod
     fun cancelAll(call: PluginCall) {
         val accountId = call.getString("accountId")
         if (accountId.isNullOrBlank()) { call.reject("accountId is required"); return }

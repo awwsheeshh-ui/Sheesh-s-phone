@@ -1014,6 +1014,24 @@
     try { return await capPlugins.RumiDaily.syncReminders({accountId:String(accountId||''),payload:JSON.stringify({reminders:Array.isArray(reminders)?reminders:[],policy:policy&&typeof policy==='object'?policy:{}})}); }
     catch (_) { return {ok:false}; }
   }
+  async function syncRumiDailyReport(accountId, config, snapshot) {
+    if (!capPlugins.RumiDaily?.syncDailyReport) return {ok:false, unsupported:true};
+    try {
+      return await capPlugins.RumiDaily.syncDailyReport({
+        accountId:String(accountId||''),
+        config:JSON.stringify(config&&typeof config==='object'?config:{}),
+        snapshot:snapshot&&typeof snapshot==='object'?JSON.stringify(snapshot):''
+      });
+    } catch (_) { return {ok:false}; }
+  }
+  async function getPendingRumiDailyReports(accountId) {
+    try { return await capPlugins.RumiDaily?.getPendingDailyReports?.({accountId:String(accountId||'')}) || {reports:[]}; }
+    catch (_) { return {reports:[]}; }
+  }
+  async function acknowledgeRumiDailyReport(accountId, reportId, date) {
+    try { return await capPlugins.RumiDaily?.acknowledgeDailyReport?.({accountId:String(accountId||''),reportId:String(reportId||''),date:String(date||'')}) || {ok:false}; }
+    catch (_) { return {ok:false}; }
+  }
   async function getRumiReminderStatus() {
     try { return await capPlugins.RumiDaily?.getStatus?.() || {supported:false,notificationsEnabled:false}; }
     catch (_) { return {supported:false,notificationsEnabled:false}; }
@@ -1343,6 +1361,9 @@
     shareText,
     notifyNative,
     syncRumiReminders,
+    syncRumiDailyReport,
+    getPendingRumiDailyReports,
+    acknowledgeRumiDailyReport,
     getRumiReminderStatus,
     requestRumiReminderPermission,
     syncThemeWithNative,

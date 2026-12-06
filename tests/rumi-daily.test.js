@@ -54,12 +54,27 @@ test('Study Mode advances focus and break phases against persisted deadlines aft
   assert.equal(session.endsAt, started+85*60000);
 });
 
-test('daily Journal report persistence uses a date-stable id so retries remain idempotent', () => {
+test('daily Journal persistence uses an account-and-date stable ID and retries idempotently', () => {
   const journal = readFileSync(new URL('../web/js/claude-journal.js',import.meta.url),'utf8');
   const daily = readFileSync(new URL('../web/js/rumi-daily.js',import.meta.url),'utf8');
-  assert.match(journal,/const reportId='rumi-report:'\+reportDate/);
+  assert.match(journal,/const reportId=\/\^rumi-report:\[a-f0-9\]\{24\}/);
+  assert.match(journal,/title:"Rumi’s Report"/);
   assert.match(journal,/entry\.id===reportId\|\|entry\.rumiReportId===reportId/);
-  assert.match(daily,/createRumiReport\(reportDate,text\)/);
-  assert.match(daily,/state\.pendingReport\?\.date===reportDate/);
+  assert.match(daily,/createRumiReport\(pending\.date,pending\.content/);
+  assert.match(daily,/acknowledgeRumiDailyReport/);
+  assert.match(daily,/reportSourceSnapshot/);
   assert.doesNotMatch(daily,/setTimeout\(\(\)=>saveReport\(/);
+});
+
+test('native report worker uses durable work and account-scoped snapshot, ledger, and backup state', () => {
+  const scheduler=readFileSync(new URL('../android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiDailyReportScheduler.kt',import.meta.url),'utf8');
+  const plugin=readFileSync(new URL('../android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiDailyPlugin.kt',import.meta.url),'utf8');
+  const backup=readFileSync(new URL('../android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModulesBuiltin.kt',import.meta.url),'utf8');
+  assert.match(scheduler,/OneTimeWorkRequestBuilder<RumiDailyReportWorker>/);
+  assert.match(scheduler,/\.commit\(\)/);
+  assert.match(scheduler,/stableReportId/);
+  assert.match(scheduler,/capturedAt/);
+  assert.match(plugin,/fun syncDailyReport/);
+  assert.match(plugin,/fun acknowledgeDailyReport/);
+  assert.match(backup,/rumi_daily_reports/);
 });
