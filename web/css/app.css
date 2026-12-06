@@ -1684,6 +1684,7 @@ body[data-theme="light"] #recordsView .rc-mark-history .rc-mark-row{border-color
 .goals-art{background:linear-gradient(145deg,#c9b8ff,#7958cb)!important;color:#fff!important}
 .goals-art img{width:100%;height:100%;object-fit:contain;padding:6px;filter:drop-shadow(0 2px 3px #0003)}
 .shytlyf-art{background:linear-gradient(145deg,#9ee7d8,#378f83)!important;color:#fff!important}
+.musicv2-art{background:linear-gradient(145deg,#9fb4ff,#4a5fd0)!important;color:#fff!important}
 @media(max-width:360px){.note-editor .editor-actions{gap:6px}.note-editor .editor-actions .icon-btn{width:43px;height:43px}.note-history-controls{left:12px}.note-history-controls button{width:42px;height:42px}}
 
 /* Shyt Lyf embedded To-do: use the real page switcher instead of search/filter controls. */
@@ -2032,3 +2033,20 @@ body[data-theme="light"] .sim-media-card{background:linear-gradient(135deg,#eee4
 body[data-theme="light"] .sim-media-top,body[data-theme="light"] .sim-notification-meta,body[data-theme="light"] .sim-notifications-head span{color:#716985}
 body[data-theme="light"] .sim-notification-main strong,body[data-theme="light"] .sim-notification-empty strong{color:#282638}
 @media(max-height:650px){.sim-shade-panel{max-height:96%;padding-top:6px}.sim-shade-time{font-size:34px}.sim-shade-header{margin-bottom:12px}.sim-quick-tile{min-height:52px}.sim-brightness{margin:10px 0 12px}.sim-media-card{margin-bottom:12px}}
+
+/* App logo palette: one distinct hue per app so no two tiles look alike. */
+.gallery-art{background:linear-gradient(145deg,#5fd3c4,#23837f)!important}
+.music-art{background:linear-gradient(145deg,#b59cff,#6c4bd0)!important}
+.musicv2-art{background:linear-gradient(145deg,#9fb4ff,#3f5bd6)!important}
+.journal-art{background:linear-gradient(145deg,#ffb4ce,#c65e91)!important}
+.notes-art{background:linear-gradient(145deg,#ffd77f,#df8d43)!important}
+.store-art{background:linear-gradient(145deg,#ff8a8a,#c94b5a)!important}
+.settings-art{background:linear-gradient(145deg,#a6a5ff,#4f47b8)!important}
+.todo-art{background:linear-gradient(145deg,#83e2b0,#359b7e)!important}
+.widgets-art{background:linear-gradient(145deg,#f3a3e6,#a64bb0)!important}
+.calc-art{background:linear-gradient(145deg,#a7caff,#557ac4)!important}
+.clock-art{background:linear-gradient(145deg,#f4ca83,#cb785d)!important}
+.tools-art{background:linear-gradient(145deg,#b7c5d8,#657c9e)!important}
+.records-art{background:linear-gradient(145deg,#a8e0c5,#478f79)!important}
+.shytlyf-art{background:linear-gradient(145deg,#ffe38a,#d4a017)!important}
+.browser-art{background:linear-gradient(145deg,#8be0e8,#348cb6)!important}
