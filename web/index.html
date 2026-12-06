@@ -7,9 +7,7 @@
 <title>Shytphone</title>
 <link rel="stylesheet" href="/css/app.css">
 <link rel="stylesheet" href="/css/shyt-lyf-redesign.css">
-<link rel="stylesheet" href="/css/journal-studio.css">
 <link rel="stylesheet" href="/css/journal.css">
-<link rel="stylesheet" href="/css/journal-arena.css">
 <link rel="stylesheet" href="/css/goals.css">
 <link rel="stylesheet" href="/css/sheesh-lyf.css">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -32,9 +30,7 @@
           </button>
           <button class="app-icon" data-open="music">
             <span class="app-art music-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 34V10l20-4v24"/><path d="M19 16 39 12"/><ellipse cx="12" cy="35" rx="7" ry="5" fill="#ffffff22"/><ellipse cx="32" cy="31" rx="7" ry="5" fill="#ffffff22"/></svg></span><b>Music</b>
-          </button>          <button class="app-icon" data-open="journal"><span class="app-art journal-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7h23l6 6v28H10z"/><path d="M33 7v7h6M16 21h17M16 27h17M16 33h11"/></svg></span><b>Journal</b></button>
-          <button class="app-icon" data-open="journalArena"><span class="app-art journal-art">✦</span><b>Journal Arena</b></button>
-          <button class="app-icon" data-open="claudeJournal"><span class="app-art claude-journal-art">✎</span><b>Claude Journal</b></button>
+          </button>          <button class="app-icon" data-open="journal"><span class="app-art claude-journal-art">✎</span><b>Journal</b></button>
           <button class="app-icon" data-open="sheeshLyf"><span class="app-art sheesh-lyf-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="15" r="7" fill="#ffd24d" stroke="none"/><path d="M24 40V28M24 32c0-6-4-8-10-8 0 6 4 8 10 8zM24 30c0-5 3-7 9-7 0 5-3 7-9 7z"/></svg></span><b>Sheesh's Lyf</b></button>
           <button class="app-icon" data-open="notes">
             <span class="app-art notes-art">
@@ -189,73 +185,9 @@
     <button class="fab" id="notesFab" aria-label="New note"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   </section>
 
-  <section class="app-view hidden" id="journalArenaView">
-    <section data-ja-screen="home"><div class="ja-top"><button data-ja-back>←</button><h2>Journal Arena</h2><button id="jaExport">Export</button></div><div class="ja-main"><div class="ja-home-head"><small>YOUR CREATIVE SPACE</small><h1>My journals</h1><p>Build a notebook, then make each page your own.</p></div><div class="ja-books" id="jaBooks"></div></div></section>
-    <section data-ja-screen="book" class="hidden"><div class="ja-top"><button data-ja-back>←</button><h2 id="jaBookTitle">Journal</h2><button id="jaDeleteBook">•••</button></div><div class="ja-main"><div class="ja-home-head"><small>ALL PAGES</small><h1>Your pages</h1></div><div class="ja-pages" id="jaPages"></div></div></section>
-    <section data-ja-screen="editor" class="hidden"><div class="ja-top"><button data-ja-back>←</button><h2>Page editor</h2><button id="jaSave">Save</button></div><div class="ja-editor-wrap"><div class="ja-controls"><label>Paper <select id="jaPaperChoice"><option value="lined">Lined</option><option value="grid">Grid</option><option value="dots">Dotted</option><option value="plain">Plain</option></select></label><label>Color <input type="color" data-ja-color value="#fffdf9"></label><span class="ja-count" id="jaCounter"></span></div><div class="ja-editor-tools"><button data-ja-tool="pen" class="active">✎ Pen</button><button data-ja-tool="marker">▰ Marker</button><button id="jaClearDraw">Clear drawing</button><button id="jaAddText">＋ Text sticker</button><button id="jaAddSticker">✿ Sticker</button><button data-paper="lined">Lined</button><button data-paper="grid">Grid</button><button data-paper="dots">Dots</button><button data-paper="plain">Blank</button><button data-color="#344155" class="active">●</button><button data-color="#e56b91">●</button><button data-color="#54b9ad">●</button><button data-color="#8163c9">●</button></div><div class="ja-paper paper-lined" id="jaPaper"><input id="jaTitle" maxlength="100" placeholder="Page title"><textarea id="jaText" placeholder="Your thoughts go here…"></textarea><canvas class="ja-canvas" id="jaCanvas" width="900" height="1200"></canvas><div class="ja-elements" id="jaElements"></div></div><p>Autosave is local to this browser profile. Use Export to keep a portable JSON backup.</p></div></section>
-  </section>
-
   <section class="app-view hidden" id="claudeJournalView">
-    <button type="button" class="sync-conflict hidden" id="claudeJournalSyncResolve">Resolve Claude Journal sync conflict</button>
-    <button type="button" class="sync-conflict hidden" id="claudeJournalSyncBackup">Download Claude Journal conflict backup</button>
-  </section>
-
-  <section class="app-view hidden" id="journalView">
-    <div class="js-home" id="jsHome">
-      <header class="js-home-head">
-        <div><p class="js-eyebrow">YOUR NOTEBOOK SPACE</p><h1>Journal</h1><p class="js-subtitle">A place for pages, plans and ideas.</p></div>
-        <button class="js-round-btn" id="jsNewBook" aria-label="New notebook" title="New notebook">＋</button>
-      </header>
-      <section class="js-sync-conflict hidden" id="jsSyncConflict" aria-live="polite">
-        <strong>Two versions of your Journal</strong>
-        <p>Your device and cloud copies differ. Back up one before choosing which copy to continue with.</p>
-        <div><button id="jsKeepLocal" type="button">Keep this device</button><button id="jsUseCloud" type="button">Use cloud copy</button></div>
-      </section>
-      <div class="js-home-tools"><label class="js-search"><span>⌕</span><input id="jsSearch" placeholder="Search pages and notebooks"></label><button class="js-soft-btn" id="jsImport">Import</button><button class="js-soft-btn" id="jsExport">Export</button></div>
-      <div class="js-section-head"><h2>My notebooks</h2><button id="jsNewPageFromHome">＋ New page</button></div>
-      <div class="js-books-grid" id="jsBooks"></div>
-      <div class="js-section-head"><h2>Recent pages</h2><span id="jsPageCount">0 pages</span></div>
-      <div class="js-recent-grid" id="jsRecent"></div>
-      <div class="js-empty hidden" id="jsEmpty"><div class="js-empty-art">✧</div><strong>Your first page is waiting.</strong><p>Create a notebook page, choose its paper and make it yours.</p><button class="js-primary" id="jsEmptyCreate">Create a page</button></div>
-    </div>
-
-    <div class="js-builder hidden" id="jsBuilder">
-      <header class="js-topbar"><button class="js-back" data-js-back aria-label="Back">‹</button><strong>Create Page</strong><button class="js-reset" id="jsResetBuilder">Reset</button></header>
-      <nav class="js-tabs" aria-label="Page setup"><button class="active" data-builder-tab="customize">Customize</button><button data-builder-tab="paper">Paper</button><button data-builder-tab="templates">Templates</button></nav>
-      <div class="js-builder-preview-wrap"><div class="js-builder-preview" id="jsBuilderPreview"><span>YOUR PAGE</span></div></div>
-      <div class="js-builder-panel" id="jsCustomizePanel">
-        <div class="js-setting-row"><strong>Size</strong><div class="js-choice-group" id="jsSizeChoices"><button data-size="A4">A4</button><button data-size="A5">A5</button><button data-size="A3">A3</button><button data-size="A2">A2</button><button data-size="A1">A1</button><button data-size="9:16">9:16</button><button data-size="Letter">Letter</button></div></div>
-        <div class="js-two-cols"><div><strong>Format</strong><div class="js-choice-group vertical"><button data-format="standard">Standard</button><button data-format="screen">Screen</button></div></div><div><strong>Orientation</strong><div class="js-choice-group vertical"><button data-orientation="portrait">▯ Portrait</button><button data-orientation="landscape">▱ Landscape</button></div></div></div>
-        <div class="js-setting-block"><strong>Paper style</strong><div class="js-paper-options" id="jsPaperStyles"></div></div>
-        <div class="js-setting-block"><strong>Color</strong><div class="js-colors" id="jsPaperColors"></div></div>
-        <div class="js-setting-block"><strong>Book cover</strong><div class="js-cover-options" id="jsCoverOptions"></div></div>
-        <div class="js-setting-block"><strong>Background</strong><div class="js-background-options" id="jsBackgroundOptions"></div></div>
-      </div>
-      <div class="js-gallery-panel hidden" id="jsPaperPanel"></div>
-      <div class="js-gallery-panel hidden" id="jsTemplatesPanel"></div>
-      <footer class="js-builder-footer"><button class="js-primary" id="jsCreatePage">Create New Page</button></footer>
-    </div>
-
-    <div class="js-workspace hidden" id="jsWorkspace">
-      <header class="js-editor-top">
-        <button class="js-back" id="jsEditorBack" aria-label="Back">‹</button>
-        <button class="js-crown" id="jsBookStyle" aria-label="Notebook style">✿</button>
-        <div class="js-editor-actions"><button id="jsUndo" aria-label="Undo" title="Undo">↶</button><button id="jsRedo" aria-label="Redo" title="Redo">↷</button><button class="js-save-btn" id="jsSave">Save</button><button id="jsPageManagerOpen" aria-label="All pages" title="All pages">▦</button><button id="jsAddPage" aria-label="Add page" title="Add page">＋</button><button id="jsMore" aria-label="More options">⋮</button></div>
-      </header>
-      <div class="js-workspace-scroll"><div class="js-page-stage"><article class="js-page" id="jsPage" aria-label="Journal page"><div class="js-page-bg" id="jsPageBg"></div><div class="js-page-header" id="jsPageHeader"></div><div class="js-page-content" id="jsPageContent" contenteditable="true" spellcheck="true" aria-label="Write on this page"></div><svg class="js-drawing-layer" id="jsDrawingLayer" viewBox="0 0 1000 1414" preserveAspectRatio="none"></svg><div class="js-page-elements" id="jsPageElements"></div><div class="js-lasso-box hidden" id="jsLassoBox"></div><div class="js-page-number" id="jsPageNumber">1/1</div></article></div></div>
-      <div class="js-tool-rail" id="jsToolRail"><button data-tool="templates"><span>▤</span>Templates</button><button data-tool="draw"><span>✎</span>Draw</button><button data-tool="shape"><span>◇</span>Shape</button><button data-tool="text"><span>T</span>Text</button><button data-tool="stickers"><span>☺</span>Stickers</button><button data-tool="images"><span>▧</span>Images</button><button data-tool="collection"><span>▣</span>Collection</button><button data-tool="multiple"><span>▣</span>Multiple</button><button data-tool="lasso"><span>⌁</span>Lasso</button><button data-tool="reorder"><span>☷</span>Reorder</button></div>
-      <div class="js-object-bar hidden" id="jsObjectBar"><button data-object-action="duplicate">Duplicate</button><button data-object-action="opacity">Opacity</button><button data-object-action="link">Hyperlink</button><button data-object-action="lock">Lock</button><button data-object-action="delete">Delete</button><button data-object-action="done">Done</button></div>
-      <div class="js-tool-panel hidden" id="jsToolPanel"></div>
-    </div>
-
-    <div class="js-page-manager hidden" id="jsPageManager">
-      <header class="js-topbar"><button class="js-back" id="jsManagerBack">‹</button><strong>Planner · All Pages</strong><button class="js-soft-btn" id="jsManagerDone">Done</button></header>
-      <div class="js-manager-body"><div class="js-manager-pages" id="jsManagerPages"></div><button class="js-add-page-card" id="jsManagerAdd">＋<span>New Page</span></button></div>
-      <div class="js-manager-footer"><button id="jsDuplicatePage">Duplicate</button><button id="jsDeletePage">Delete</button><button id="jsMovePageLeft">Move left</button><button id="jsMovePageRight">Move right</button></div>
-    </div>
-    <input type="file" id="jsImageInput" accept="image/*" hidden>
-    <input type="file" id="jsImportInput" accept="application/json,.json" hidden>
-    <input type="color" id="jsCustomColor" class="hidden" value="#f8e8ee">
+    <button type="button" class="sync-conflict hidden" id="claudeJournalSyncResolve">Resolve Journal sync conflict</button>
+    <button type="button" class="sync-conflict hidden" id="claudeJournalSyncBackup">Download Journal conflict backup</button>
   </section>
 
   <section class="app-view hidden" id="sheeshLyfView" aria-label="Sheesh's Lyf"></section>
@@ -487,8 +419,6 @@
 <script src="/js/launcher.js"></script>
 <script src="/js/app.js"></script>
 <script src="/js/music.js"></script>
-<script src="/js/journal-studio.js"></script>
-<script src="/js/journal-arena.js"></script>
 <script src="/js/claude-journal-assets.js"></script>
 <script src="/js/claude-journal.js"></script>
 <script src="/js/claude-journal-editor.js"></script>

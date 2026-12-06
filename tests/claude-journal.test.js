@@ -160,27 +160,21 @@ test('each account keeps its own Claude Journal', async () => {
   assert.equal(b.entries.length, 0, 'a different Telegram account sees nothing');
 });
 
-// --- the two apps coexist in the shipped front-end ------------------------
-test('Notebook Studio is kept and Claude Journal is added beside it', () => {
+// --- only Claude Journal remains in the shipped front-end ----------------
+test('Claude Journal is the only Journal app and is named Journal', () => {
   const html = read('web/index.html');
-  // Both stylesheets and both scripts are present.
-  assert.ok(html.includes('/css/journal-studio.css'), 'Notebook Studio stylesheet stays');
-  assert.ok(html.includes('/css/journal.css'), 'Claude Journal stylesheet is added');
-  assert.ok(html.includes('/js/journal-studio.js'), 'Notebook Studio script stays');
-  assert.ok(html.includes('/js/claude-journal.js'), 'Claude Journal script is added');
-  assert.ok(html.includes('/js/claude-journal-editor.js'), 'Claude Journal editor is added');
-  // Two distinct views, two distinct tiles.
-  assert.ok(html.includes('id="journalView"'));
+  assert.ok(html.includes('/css/journal.css'));
+  assert.ok(html.includes('/js/claude-journal.js'));
+  assert.ok(html.includes('/js/claude-journal-editor.js'));
   assert.ok(html.includes('id="claudeJournalView"'));
   assert.ok(html.includes('data-open="journal"'));
-  assert.ok(html.includes('data-open="claudeJournal"'));
-  assert.ok(html.includes('<b>Claude Journal</b>'));
-  // The stray duplicated Journal fragment that shipped in main is gone.
-  assert.equal(html.includes('✦</span><b>Journal Arena</b></button><span class="app-art journal-art">'), false,
-    'no leftover duplicate Journal markup');
+  assert.ok(html.includes('<b>Journal</b>'));
+  for (const removed of ['/css/journal-studio.css','/css/journal-arena.css','/js/journal-studio.js','/js/journal-arena.js','id="journalView"','id="journalArenaView"','data-open="claudeJournal"','Journal Arena','Notebook Studio']) {
+    assert.equal(html.includes(removed), false, 'removed app reference: ' + removed);
+  }
 });
 
-test('Claude Journal is scoped away from the Journal app in code and storage', () => {
+test('the retained Journal keeps Claude Journal storage and endpoint intact', () => {
   const journal = read('web/js/claude-journal.js');
   const editor = read('web/js/claude-journal-editor.js');
   const assets = read('web/js/claude-journal-assets.js');
@@ -209,17 +203,13 @@ test('Claude Journal is scoped away from the Journal app in code and storage', (
   assert.equal(css.includes('#journalView{'), false, 'does not style the Journal view');
 });
 
-test('opening one journal app closes the others', () => {
+test('the Journal launcher opens the retained Claude Journal implementation', () => {
   const app = read('web/js/app.js');
-  const line = app.split('\n').find(l => l.includes("name === 'claudeJournal'"));
-  assert.ok(line, 'the launcher handles the new app');
-  assert.ok(line.includes('ShytphoneClaudeJournal?.open()'));
-  assert.ok(line.includes("window.JournalArena?.close?.()"), 'closes Journal Arena');
-  assert.ok(line.includes('ShytphoneJournalStudio?.close()'), 'closes Notebook Studio');
-  assert.ok(app.includes("if (name === 'journal') { try { window.ShytphoneClaudeJournal?.close(); } catch (_) {} }"),
-    'opening Journal closes Claude Journal');
-  assert.ok(app.includes("try { window.ShytphoneClaudeJournal?.close(); } catch (_) {}"), 'home screen closes it');
-  assert.ok(app.includes('claudeJournalView'), 'the view is hidden with the others');
+  assert.ok(app.includes("if (name === 'journal') { claudeJournalView?.classList.remove('hidden'); window.ShytphoneClaudeJournal?.open(); }"));
+  assert.equal(app.includes("name === 'claudeJournal'"), false);
+  assert.equal(app.includes("name === 'journalArena'"), false);
+  assert.equal(app.includes('ShytphoneJournalStudio'), false);
+  assert.equal(app.includes('JournalArena'), false);
 });
 
 // --- the app actually runs in a DOM --------------------------------------
@@ -255,16 +245,15 @@ test('real DOM: Claude Journal opens, renders and syncs without erroring', () =>
   const ctx = new Proxy({ canvas: {} }, { get: (t, k) => (k in t ? t[k] : () => ({ addColorStop() {} })), set: () => true });
   window.HTMLCanvasElement.prototype.getContext = () => ctx;
   window.HTMLCanvasElement.prototype.toDataURL = () => '';
-  for (const file of ['launcher', 'app', 'music', 'journal-studio', 'claude-journal-assets', 'claude-journal', 'claude-journal-editor']) {
+  for (const file of ['launcher', 'app', 'music', 'claude-journal-assets', 'claude-journal', 'claude-journal-editor']) {
     window.eval(read(`web/js/${file}.js`));
   }
   const d = window.document;
 
-  // Notebook Studio is still installed alongside the new app.
-  assert.equal(typeof window.ShytphoneJournalStudio, 'object', 'Notebook Studio stays loaded');
-  assert.equal(typeof window.ShytphoneClaudeJournal, 'object', 'Claude Journal is loaded');
+  assert.equal(typeof window.ShytphoneJournalStudio, 'undefined', 'removed Journal Studio is not loaded');
+  assert.equal(typeof window.ShytphoneClaudeJournal, 'object', 'Journal is powered by the retained Claude Journal code');
 
-  d.querySelector('[data-open="claudeJournal"]').click();
+  d.querySelector('[data-open="journal"]').click();
   assert.equal(d.getElementById('claudeJournalView').classList.contains('hidden'), false, 'the view opens');
 
   // Regression: the markup used to ship an empty .jr-main that the script
@@ -272,7 +261,7 @@ test('real DOM: Claude Journal opens, renders and syncs without erroring', () =>
   const mains = d.querySelectorAll('#claudeJournalView .jr-main');
   assert.equal(mains.length, 1, 'exactly one .jr-main may exist');
   assert.ok(mains[0].children.length > 0, 'the single .jr-main is the rendered one');
-  assert.equal(d.getElementById('journalView').classList.contains('hidden'), true, 'Journal stays closed');
+  assert.equal(d.getElementById('journalView'), null, 'the removed Journal view is absent');
   assert.match(d.getElementById('claudeJournalView').textContent, /My Journal/, 'the home screen renders');
 
   // It synced against its own endpoint and never the Journal one.

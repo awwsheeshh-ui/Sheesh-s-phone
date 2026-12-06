@@ -18,25 +18,22 @@ function makeApp({initial={},call}={}) {
     cb(null,defaults[name]||{ok:true});
   })}}};
   window.confirm=()=>true;window.alert=()=>{};window.prompt=()=>null;
-  for(const file of ['launcher','app','music','journal-studio','goals','preferences'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
+  for(const file of ['launcher','app','music','goals','preferences'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
   return {dom,window,errors};
 }
 
-test('real DOM: Journal Arena is separate, creates a notebook, and navigates between views',()=>{
-  const {dom,window,errors}=makeApp();const d=window.document;let promptCount=0;window.prompt=()=>++promptCount===1?'Sketchbook':null;
-  window.HTMLCanvasElement.prototype.getContext=()=>({clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},drawImage(){}});window.HTMLCanvasElement.prototype.toDataURL=()=>'';
-  window.eval(readFileSync('web/js/journal-arena.js','utf8'));
-  d.querySelector('[data-open="journalArena"]').click();
-  assert.equal(d.getElementById('journalArenaView').classList.contains('hidden'),false);
-  assert.equal(d.getElementById('journalView').classList.contains('hidden'),true);
-  d.getElementById('jaCreateBook').click();
-  assert.equal(d.getElementById('jaBookTitle').textContent,'Sketchbook');
-  assert.equal(JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-journal-arena-v1'))[0].name,'Sketchbook');
-  d.querySelector('#journalArenaView [data-ja-back]').click();
-  assert.equal(d.getElementById('journalArenaView').classList.contains('hidden'),false);
-  d.querySelector('#journalArenaView [data-ja-back]').click();
-  assert.equal(d.getElementById('journalArenaView').classList.contains('hidden'),true);
-  assert.equal(errors.length,0);dom.window.close();
+test('real DOM: Journal opens from the single Journal tile',()=>{
+  const {dom,window,errors}=makeApp();
+  const d=window.document;
+  const tile=d.querySelector('[data-open="journal"]');
+  assert.ok(tile);
+  assert.equal(tile.textContent.trim(),'✎Journal');
+  tile.click();
+  assert.equal(d.getElementById('claudeJournalView').classList.contains('hidden'),false);
+  assert.equal(d.getElementById('journalView'),null);
+  assert.equal(d.getElementById('journalArenaView'),null);
+  assert.equal(errors.length,0,errors.map(e=>e.message).join('; '));
+  dom.window.close();
 });
 
 test('real DOM: Goals opens, creates a goal and navigates back',()=>{
@@ -106,53 +103,6 @@ test('real DOM: To-Do conflict can choose cloud while retaining a local backup',
   assert.equal(errors.length,0);dom.window.close();
 });
 
-test('real DOM: Journal opens the new notebook studio and loads cloud pages',()=>{
-  const calls=[];
-  const remote=[{id:'cloud-page',title:'Cloud page',content:'Cloud text',date:'2026-12-03',bookId:'default',bookName:'My Journal',design:{style:'lined',color:'#fffdf8'},objects:[],strokes:[]}];
-  const {dom,window,errors}=makeApp({call(name,input,cb){
-    calls.push({name,input});
-    if(name==='journal'&&input.action==='load')cb(null,{entries:remote,updatedAt:30});
-    else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true});
-  }});
-  const d=window.document;d.querySelector('[data-open="journal"]').click();
-  assert.equal(d.getElementById('jsHome').classList.contains('hidden'),false);
-  assert.match(d.getElementById('jsRecent').textContent,/Cloud page/);
-  assert.ok(calls.some(c=>c.name==='journal'&&c.input.action==='load'));
-  assert.equal(typeof window.ShytphoneJournalStudio.open,'function');
-  assert.equal(errors.length,0);dom.window.close();
-});
-
-test('real DOM: Journal conflict keeps a backup before syncing this device copy',()=>{
-  const prefix='shytphone:user:123:';const key=prefix+'shytphone-journal-studio-local-v1';const calls=[];
-  const local={pages:[{id:'local-page',title:'Local page',content:'Local text',date:'2026-12-03',bookId:'default',bookName:'My Journal',design:{style:'lined',color:'#fffdf8'},objects:[],strokes:[]}],books:[],version:29};
-  const remote=[{id:'cloud-page',title:'Cloud page',content:'Cloud text',date:'2026-12-03',bookId:'default',bookName:'My Journal',design:{style:'lined',color:'#fffdf8'},objects:[],strokes:[]}];
-  const {dom,window,errors}=makeApp({initial:{[key]:JSON.stringify(local)},call(name,input,cb){
-    calls.push({name,input});
-    if(name==='journal'&&input.action==='load')cb(null,{entries:remote,updatedAt:30});
-    else if(name==='journal'&&input.action==='save')cb(null,{ok:true,updatedAt:31});
-    else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true});
-  }});
-  const d=window.document;d.querySelector('[data-open="journal"]').click();
-  assert.equal(d.getElementById('jsSyncConflict').classList.contains('hidden'),false);
-  d.getElementById('jsKeepLocal').click();
-  const backup=JSON.parse(window.localStorage.getItem(key+'-cloud-backup-v1'));
-  assert.equal(backup.entries[0].title,'Cloud page');
-  const save=calls.find(c=>c.name==='journal'&&c.input.action==='save');
-  assert.equal(save.input.expectedUpdatedAt,30);assert.equal(save.input.entries[0].title,'Local page');
-  assert.equal(errors.length,0);dom.window.close();
-});
-
-test('real DOM: Journal can choose cloud after backing up the local notebook copy',()=>{
-  const prefix='shytphone:user:123:';const key=prefix+'shytphone-journal-studio-local-v1';
-  const local={pages:[{id:'local-page',title:'Local page',content:'Local text',date:'2026-12-03',bookId:'default',bookName:'My Journal',design:{style:'lined',color:'#fffdf8'},objects:[],strokes:[]}],books:[],version:29};
-  const remote=[{id:'cloud-page',title:'Cloud page',content:'Cloud text',date:'2026-12-03',bookId:'default',bookName:'My Journal',design:{style:'lined',color:'#fffdf8'},objects:[],strokes:[]}];
-  const {dom,window,errors}=makeApp({initial:{[key]:JSON.stringify(local)},call(name,input,cb){if(name==='journal'&&input.action==='load')cb(null,{entries:remote,updatedAt:30});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true})}});
-  const d=window.document;d.querySelector('[data-open="journal"]').click();d.getElementById('jsUseCloud').click();
-  const backup=JSON.parse(window.localStorage.getItem(key+'-local-backup-v1'));
-  assert.equal(backup.pages[0].title,'Local page');
-  assert.match(d.getElementById('jsRecent').textContent,/Cloud page/);
-  assert.equal(errors.length,0);dom.window.close();
-});
 test('real DOM: Shyt Lyf conflict keeps a backup before using cloud data',()=>{
   const prefix='shytphone:user:123:';
   const local={vision:'Local vision',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{}};
