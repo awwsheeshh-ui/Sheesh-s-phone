@@ -1,0 +1,381 @@
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { JSDOM, VirtualConsole } from 'jsdom';
+
+const activeDoms=new Set();
+afterEach(()=>{for(const dom of activeDoms){dom.window.close();activeDoms.delete(dom)}});
+
+function makeApp({initial={},call}={}) {
+  const errors=[];
+  const virtualConsole=new VirtualConsole();virtualConsole.on('jsdomError',err=>errors.push(err));
+  const dom=new JSDOM(readFileSync('web/index.html','utf8'),{url:'https://shytphone.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole});
+  const {window}=dom;activeDoms.add(dom);
+  const closeWindow=window.close.bind(window);window.close=()=>{activeDoms.delete(dom);closeWindow()};
+  for(const [k,v] of Object.entries(initial))window.localStorage.setItem(k,v);
+  window.Telegram={WebApp:{initDataUnsafe:{user:{id:123}},ready(){},expand(){},BackButton:{show(){},hide(){},onClick(fn){window.__back=fn}},showAlert(){},Serverless:{call:call||((name,input,cb)=>{
+    const defaults={preferences:{data:null,revision:0},goals:{goals:[],tasks:[],revision:0},todos:{data:null,revision:0},notes:{notes:[],updatedAt:0},journal:{entries:[],updatedAt:0},shytlyf:{data:null,updatedAt:0}};
+    cb(null,defaults[name]||{ok:true});
+  })}}};
+  window.confirm=()=>true;window.alert=()=>{};window.prompt=()=>null;
+  for(const file of ['launcher','app','music','goals','preferences'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
+  return {dom,window,errors};
+}
+
+test('real DOM: Journal opens from the single Journal tile',()=>{
+  const {dom,window,errors}=makeApp();
+  const d=window.document;
+  const tile=d.querySelector('[data-open="journal"]');
+  assert.ok(tile);
+  assert.equal(tile.textContent.trim(),'Journal');
+  tile.click();
+  assert.equal(d.getElementById('claudeJournalView').classList.contains('hidden'),false);
+  assert.equal(d.getElementById('journalView'),null);
+  assert.equal(d.getElementById('journalArenaView'),null);
+  assert.equal(errors.length,0,errors.map(e=>e.message).join('; '));
+  dom.window.close();
+});
+
+test('real DOM: Goals opens, creates a goal and navigates back',()=>{
+  const {dom,window,errors}=makeApp();
+  const d=window.document;
+  d.querySelector('[data-open="goals"]').click();
+  assert.equal(d.getElementById('goalsView').classList.contains('hidden'),false);
+  d.querySelector('[data-goal-create]').click();
+  assert.match(d.getElementById('goalsView').textContent,/Select life area/);
+  d.querySelector('[data-area-skip]').click();
+  const form=d.getElementById('lgCreateForm');form.elements.title.value='Read more';
+  form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  assert.match(d.getElementById('goalsView').textContent,/Read more/);
+  d.getElementById('navBack').click();
+  assert.match(d.getElementById('goalsView').textContent,/My goals/);
+  assert.equal(errors.length,0);
+  dom.window.close();
+});
+
+test('real DOM: Goals conflict resolution backs up the remote copy before overwriting',()=>{
+  const prefix='shytphone:user:123:';const calls=[];
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-goals-v1']:JSON.stringify([{id:'local',title:'Local'}]),[prefix+'shytphone-goal-tasks-v1']:'[]',[prefix+'shytphone-goals-sync-v1']:JSON.stringify({revision:1,dirty:true})},call(name,input,cb){
+    calls.push({name,input});
+    if(name==='goals'&&input.action==='load')cb(null,{goals:[{id:'remote',title:'Remote'}],tasks:[],revision:2});
+    else if(name==='goals'&&input.action==='save')cb(null,{ok:true,revision:3});
+    else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{});
+  }});
+  window.document.querySelector('[data-open="goals"]').click();
+  const button=window.document.querySelector('[data-goals-resolve]');assert.ok(button);button.click();
+  const backup=JSON.parse(window.localStorage.getItem(prefix+'shytphone-goals-conflict-backup-v1'));
+  assert.equal(backup.goals[0].title,'Remote');
+  const save=calls.find(c=>c.name==='goals'&&c.input.action==='save');
+  assert.equal(save.input.revision,2);assert.equal(save.input.goals[0].title,'Local');
+  assert.equal(errors.length,0);
+  dom.window.close();
+});
+
+test('real DOM: Notes conflict resolution retains a downloadable cloud backup',()=>{
+  const prefix='shytphone:user:123:';const calls=[];
+  const local=[{id:'a',title:'Local',content:'<b>local</b>'}];
+  const remote=[{id:'b',title:'Cloud',content:'cloud'}];
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-notes-unsynced-v1']:JSON.stringify(local)},call(name,input,cb){
+    calls.push({name,input});
+    if(name==='notes'&&input.action==='load')cb(null,{notes:remote,updatedAt:42});
+    else if(name==='notes'&&input.action==='save')cb(null,{ok:true,updatedAt:43});
+    else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{});
+  }});
+  window.document.querySelector('[data-open="notes"]').click();
+  const button=window.document.getElementById('notesSyncResolve');assert.equal(button.classList.contains('hidden'),false);button.click();
+  assert.equal(JSON.parse(window.localStorage.getItem(prefix+'shytphone-notes-conflict-backup-v1'))[0].title,'Cloud');
+  const save=calls.find(c=>c.name==='notes'&&c.input.action==='save');assert.equal(save.input.expectedUpdatedAt,42);assert.equal(save.input.notes[0].title,'Local');
+  assert.equal(window.document.getElementById('notesSyncBackup').classList.contains('hidden'),false);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: To-Do conflict can choose cloud while retaining a local backup',()=>{
+  const prefix='shytphone:user:123:';
+  const local=[{id:'a',title:'Local task',listId:'personal',subtasks:[]}];
+  const remote={todos:[{id:'b',title:'Cloud task',listId:'personal',subtasks:[]}],lists:[{id:'personal',name:'Personal',color:'#fff'}]};
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-todos-v1']:JSON.stringify(local),[prefix+'shytphone-todos-sync-v1']:JSON.stringify({revision:1,dirty:true})},call(name,input,cb){
+    if(name==='todos')cb(null,{data:remote,revision:2});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{});
+  }});
+  let confirms=0;window.confirm=()=>++confirms===2;
+  window.document.querySelector('[data-open="todo"]').click();window.document.getElementById('todoSyncResolve').click();
+  assert.equal(JSON.parse(window.localStorage.getItem(prefix+'shytphone-todos-conflict-backup-v1')).todos[0].title,'Local task');
+  assert.match(window.document.getElementById('todoList').textContent,/Cloud task/);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Shyt Lyf conflict keeps a backup before using cloud data',()=>{
+  const prefix='shytphone:user:123:';
+  const local={vision:'Local vision',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{}};
+  const remote={vision:'Cloud vision',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{}};
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-shyt-lyf-v1']:JSON.stringify(local),[prefix+'shytphone-shyt-lyf-sync-v1']:JSON.stringify({version:10,dirty:true})},call(name,input,cb){
+    if(name==='shytlyf')cb(null,{data:remote,updatedAt:11});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{});
+  }});
+  let confirms=0;window.confirm=()=>++confirms===2;
+  window.document.querySelector('[data-open="shytlyf"]').click();
+  const button=window.document.getElementById('lyfSyncResolve');assert.equal(button.classList.contains('hidden'),false);button.click();
+  assert.equal(JSON.parse(window.localStorage.getItem(prefix+'shytphone-shyt-lyf-conflict-backup-v1')).vision,'Local vision');
+  assert.equal(JSON.parse(window.localStorage.getItem(prefix+'shytphone-shyt-lyf-v1')).vision,'Cloud vision');
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: opening a legacy note removes active HTML and unsafe links',()=>{
+  const notes=[{id:'n',title:'<img src=x onerror=evil()>',content:'<p>Hello <b>safe</b><a href="javascript:evil()" onclick="evil()">link</a><img src=x onerror="evil()"><svg onload="evil()"></svg></p>'}];
+  const {dom,window,errors}=makeApp({call(name,input,cb){
+    if(name==='notes')cb(null,{notes,updatedAt:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{});
+  }});
+  window.document.querySelector('[data-open="notes"]').click();window.document.querySelector('.note-card').click();
+  const editor=window.document.getElementById('editorContent');
+  assert.ok(editor.querySelector('b'));assert.equal(editor.querySelector('img'),null);assert.equal(editor.querySelector('svg'),null);
+  assert.equal(editor.querySelector('a').getAttribute('href'),null);assert.equal(editor.querySelector('a').hasAttribute('onclick'),false);
+  assert.equal(window.document.getElementById('editorTitle').querySelector('img'),null);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: custom To-Do list is created and stored without tasks',()=>{
+  const {dom,window,errors}=makeApp();window.prompt=()=> 'Study';
+  window.document.querySelector('[data-open="todo"]').click();window.document.getElementById('todoFilterBtn').click();
+  [...window.document.querySelectorAll('#listSheetItems button')].find(b=>b.textContent.includes('Create list')).click();
+  const lists=JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-todo-lists-v1'));
+  assert.ok(lists.some(l=>l.name==='Study'));assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Phone settings persist theme and scroll navigation switches',()=>{
+  const {dom,window,errors}=makeApp();window.document.querySelector('[data-open="settings"]').click();
+  const theme=window.document.getElementById('themeToggle'),autoHide=window.document.getElementById('navAutoHideToggle');
+  theme.click();assert.equal(window.document.body.dataset.theme,'light');assert.equal(theme.getAttribute('aria-checked'),'true');
+  autoHide.click();assert.equal(autoHide.getAttribute('aria-checked'),'true');
+  const saved=JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-phone-ui-v1'));assert.equal(saved.theme,'light');assert.equal(saved.autoHideNavigation,true);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Shyt Lyf Goal tab mounts the actual Goals app and returns in-app',()=>{
+  const data={vision:'',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{}};
+  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='shytlyf')cb(null,{data,updatedAt:1});else if(name==='goals')cb(null,{data:{goals:[],tasks:[]},revision:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
+  window.document.querySelector('[data-open="shytlyf"]').click();window.document.querySelector('[data-lyf-tab="goals"]').click();
+  const goalApp=window.document.getElementById('goalsView');assert.equal(goalApp.parentElement.id,'lyfPanel');assert.ok(goalApp.querySelector('[data-goal-create]'));
+  goalApp.querySelector('[data-goals-close]').click();assert.equal(window.document.getElementById('shytLyfView').classList.contains('hidden'),false);assert.equal(goalApp.classList.contains('hidden'),true);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Shyt Lyf To-do tab mounts the real To-Do app and restores it when switching tabs',()=>{
+  const {dom,window,errors}=makeApp();window.document.querySelector('[data-open="shytlyf"]').click();
+  const todo=window.document.getElementById('todoView');assert.equal(todo.parentElement.id,'lyfPanel');assert.ok(todo.querySelector('#todoFab'));
+  window.document.querySelector('[data-lyf-tab="habits"]').click();assert.notEqual(todo.parentElement.id,'lyfPanel');
+  assert.equal(errors.length,0,errors.join('\n'));dom.window.close();
+});
+
+test('Goals subtasks automatically complete and reopen their parent task',()=>{
+  const prefix='shytphone:user:123:';
+  const goals=[{id:'goal1',title:'Study',area:'Education',milestones:[],progressHistory:[]}];
+  const tasks=[{id:'task1',goalId:'goal1',title:'Revise',done:false,subtasks:[{id:'s1',title:'One',done:false},{id:'s2',title:'Two',done:false}]}];
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-goals-v1']:JSON.stringify(goals),[prefix+'shytphone-goal-tasks-v1']:JSON.stringify(tasks),[prefix+'shytphone-goals-sync-v1']:JSON.stringify({revision:1,dirty:false})},call(name,input,cb){
+    if(name==='goals'&&input.action==='load')cb(null,{goals,tasks,revision:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true,revision:2});
+  }});
+  const d=window.document;d.querySelector('[data-open="goals"]').click();d.querySelector('[data-goal-open="goal1"]').click();d.querySelector('[data-tab="tasks"]').click();
+  d.querySelector('[data-task-toggle-expand="task1"]').click();
+  d.querySelector('[data-inline-subtask="task1|s1"]').click();
+  assert.equal(JSON.parse(window.localStorage.getItem(prefix+'shytphone-goal-tasks-v1'))[0].done,false);
+  assert.equal(d.querySelector('[data-sublist="task1"]').hidden,false);
+  d.querySelector('[data-inline-subtask="task1|s2"]').click();
+  assert.equal(JSON.parse(window.localStorage.getItem(prefix+'shytphone-goal-tasks-v1'))[0].done,true);
+  assert.ok(d.querySelector('[data-task-done="task1"]').classList.contains('done'));
+  d.querySelector('[data-inline-subtask="task1|s1"]').click();
+  assert.equal(JSON.parse(window.localStorage.getItem(prefix+'shytphone-goal-tasks-v1'))[0].done,false);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('adding an unfinished subtask reopens a completed Goals task',()=>{
+  const prefix='shytphone:user:123:';const goals=[{id:'g',title:'Goal',milestones:[],progressHistory:[]}];
+  const tasks=[{id:'t',goalId:'g',title:'Task',done:true,subtasks:[{id:'s',title:'Done',done:true}]}];
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-goals-v1']:JSON.stringify(goals),[prefix+'shytphone-goal-tasks-v1']:JSON.stringify(tasks),[prefix+'shytphone-goals-sync-v1']:JSON.stringify({revision:1,dirty:false})},call(name,input,cb){if(name==='goals'&&input.action==='load')cb(null,{goals,tasks,revision:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true,revision:2})}});
+  const d=window.document;d.querySelector('[data-open="goals"]').click();d.querySelector('[data-goal-open="g"]').click();d.querySelector('[data-tab="tasks"]').click();d.querySelector('[data-task-toggle-expand="t"]').click();d.querySelector('[data-subtask-plus="t"]').click();
+  const form=d.querySelector('[data-inline-add="t"]');form.elements.title.value='Next step';form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  const saved=JSON.parse(window.localStorage.getItem(prefix+'shytphone-goal-tasks-v1'))[0];assert.equal(saved.done,false);assert.equal(saved.subtasks.length,2);
+  assert.equal(d.querySelector('[data-sublist="t"]').hidden,false);assert.equal(errors.length,0);dom.window.close();
+});
+
+test('Goals home is simplified and custom areas are saved on the clean detail page',()=>{
+  const {dom,window,errors}=makeApp();const d=window.document;
+  d.querySelector('[data-open="goals"]').click();
+  assert.equal(d.querySelector('#lgSearch'),null);assert.equal(d.querySelector('[data-goals-filter]'),null);
+  assert.equal(d.querySelectorAll('#goalsView h2').length,1);
+  d.querySelector('[data-goal-create]').click();
+  assert.deepEqual(Array.from(d.querySelectorAll('[data-area]'),x=>x.dataset.area),['Work & Career','Health','Personal development','Academic','Custom']);
+  d.querySelector('[data-area="Custom"]').click();const form=d.querySelector('#lgCreateForm');
+  assert.equal(form.elements.customArea.required,true);assert.equal(d.querySelector('.lg-custom-area').hidden,false);
+  form.elements.title.value='Learn piano';form.elements.customArea.value='Music';
+  form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  const saved=JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-goals-v1'));
+  assert.equal(saved[0].area,'Music');assert.equal(d.querySelector('.lg-hero-area').textContent,'Music');
+  assert.equal(d.querySelectorAll('#goalsView h2').length,1);assert.equal(d.querySelector('#goalsView h2').textContent,'Learn piano');
+  assert.ok(d.querySelector('.lg-cover-wrap [data-goals-back]'));assert.ok(d.querySelector('.lg-cover-wrap [data-goal-menu]'));
+  d.querySelector('[data-complete]').click();assert.equal(JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-goals-v1'))[0].done,true);
+  d.querySelector('[data-goals-back]').click();assert.ok(d.querySelector('#lgFilter'));assert.equal(errors.length,0);dom.window.close();
+});
+
+test('Goals cards show compact progress, impact and deadline without a completion shortcut',()=>{
+  const prefix='shytphone:user:123:';const tomorrow=new Date();tomorrow.setDate(tomorrow.getDate()+1);
+  const deadline=[tomorrow.getFullYear(),String(tomorrow.getMonth()+1).padStart(2,'0'),String(tomorrow.getDate()).padStart(2,'0')].join('-');
+  const goals=[{id:'g',title:'Write daily',area:'Health',impact:'High',targetDate:deadline,progress:45,done:false,milestones:[],progressHistory:[]}];
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-goals-v1']:JSON.stringify(goals),[prefix+'shytphone-goal-tasks-v1']:'[]',[prefix+'shytphone-goals-sync-v1']:JSON.stringify({revision:1,dirty:false})},call(name,input,cb){if(name==='goals'&&input.action==='load')cb(null,{goals,tasks:[],revision:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true,revision:2})}});
+  const d=window.document;d.querySelector('[data-open="goals"]').click();const card=d.querySelector('.lg-card');
+  assert.equal(card.querySelector('strong').textContent,'Write daily');assert.equal(card.querySelector('[role=progressbar]').getAttribute('aria-valuenow'),'45');
+  assert.match(card.querySelector('.lg-card-impact').textContent,/High/);assert.equal(card.querySelector('.lg-card-deadline').textContent,'1 day left');
+  assert.equal(card.querySelector('[data-goal-toggle]'),null);assert.ok(d.querySelector('.goals-art img').getAttribute('src').endsWith('/assets/goals-logo.png'));
+  card.querySelector('[data-goal-open]').click();assert.equal(d.querySelector('.lg-hero-info h2').textContent,'Write daily');assert.ok(d.querySelector('[data-complete]'));
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('To-Do drafts open without creating an untitled task and can be saved and edited',()=>{
+  const {dom,window,errors}=makeApp();const d=window.document,key='shytphone:user:123:shytphone-todos-v1';
+  d.querySelector('[data-open="todo"]').click();d.querySelector('#todoFab').click();
+  assert.equal(d.querySelector('#taskEditor').classList.contains('hidden'),false);
+  assert.equal(d.activeElement.id,'taskTitle');assert.deepEqual(JSON.parse(window.localStorage.getItem(key)||'[]'),[]);
+  d.querySelector('#taskSave').click();assert.equal(d.querySelector('#taskEditor').classList.contains('hidden'),false);
+  d.querySelector('#taskBack').click();assert.deepEqual(JSON.parse(window.localStorage.getItem(key)||'[]'),[]);
+  d.querySelector('#todoFab').click();d.querySelector('#taskTitle').value='Buy milk';d.querySelector('#taskNotes').value='Two cartons';d.querySelector('#taskSave').click();
+  let saved=JSON.parse(window.localStorage.getItem(key));assert.equal(saved.length,1);assert.equal(saved[0].title,'Buy milk');assert.equal(saved[0].notes,'Two cartons');
+  d.querySelector('.todo-item-body').click();assert.equal(d.querySelector('#taskEditor').classList.contains('hidden'),false);
+  d.querySelector('#taskTitle').value='Buy bread';d.querySelector('#taskSave').click();saved=JSON.parse(window.localStorage.getItem(key));assert.equal(saved.length,1);assert.equal(saved[0].title,'Buy bread');
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('To-Do widget opens a draft and existing untitled tasks can be renamed',()=>{
+  const prefix='shytphone:user:123:',key=prefix+'shytphone-todos-v1';const old=[{id:'old',title:'',notes:'',completed:false,subtasks:[],listId:'personal'}];
+  const {dom,window,errors}=makeApp({initial:{[key]:JSON.stringify(old)}});const d=window.document;
+  d.querySelector('[data-open="todo"]').click();d.querySelector('.todo-item-body').click();
+  d.querySelector('#taskTitle').value='Recovered task';d.querySelector('#taskSave').click();assert.equal(JSON.parse(window.localStorage.getItem(key))[0].title,'Recovered task');
+  d.querySelector('#navHome').click();d.querySelector('#htwAdd').click();assert.equal(d.querySelector('#taskEditor').classList.contains('hidden'),false);assert.equal(JSON.parse(window.localStorage.getItem(key)).length,1);
+  d.querySelector('#taskTitle').value='Widget task';d.querySelector('#taskSave').click();assert.equal(JSON.parse(window.localStorage.getItem(key)).length,2);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('Goals task and subtask edit and delete controls preserve task completion',()=>{
+  const prefix='shytphone:user:123:', key=prefix+'shytphone-goal-tasks-v1';
+  const goals=[{id:'g',title:'Goal',milestones:[],progressHistory:[]}];
+  const tasks=[{id:'t',goalId:'g',title:'Task',done:false,subtasks:[{id:'s1',title:'First',done:true},{id:'s2',title:'Second',done:false}]}];
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-goals-v1']:JSON.stringify(goals),[key]:JSON.stringify(tasks),[prefix+'shytphone-goals-sync-v1']:JSON.stringify({revision:1,dirty:false})},call(name,input,cb){if(name==='goals'&&input.action==='load')cb(null,{goals,tasks,revision:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true,revision:2})}});
+  const d=window.document;d.querySelector('[data-open="goals"]').click();d.querySelector('[data-goal-open="g"]').click();d.querySelector('[data-tab="tasks"]').click();
+  assert.equal(d.querySelector('.lg-task-chevron'),null);d.querySelector('[data-task-toggle-expand="t"]').click();
+  const node=d.querySelector('[data-subtask-id="s1"]');node.querySelector('[data-inline-edit]').click();const form=node.querySelector('.lg-subtask-edit');form.elements.title.value='Updated';form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  assert.equal(JSON.parse(window.localStorage.getItem(key))[0].subtasks[0].title,'Updated');
+  window.confirm=()=>false;d.querySelector('[data-subtask-id="s2"] [data-inline-remove]').click();assert.equal(JSON.parse(window.localStorage.getItem(key))[0].subtasks.length,2);
+  window.confirm=()=>true;d.querySelector('[data-subtask-id="s2"] [data-inline-remove]').click();let saved=JSON.parse(window.localStorage.getItem(key));assert.equal(saved[0].subtasks.length,1);assert.equal(saved[0].done,true);
+  d.querySelector('[data-task-edit="t"]').click();const title=d.querySelector('#lgTaskTitle');title.value='Edited task';title.dispatchEvent(new window.Event('change',{bubbles:true}));d.querySelector('[data-goals-back]').click();
+  assert.equal(JSON.parse(window.localStorage.getItem(key))[0].title,'Edited task');d.querySelector('[data-task-remove="t"]').click();assert.equal(JSON.parse(window.localStorage.getItem(key)).length,0);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Shyt Store lists built-in apps and reinstalls a removed home shortcut',()=>{
+  const {dom,window,errors}=makeApp();const d=window.document;
+  try{
+  const notes=window.ShytphoneLauncher.apps().find(app=>app.route==='notes');assert.ok(notes);
+  assert.equal(window.ShytphoneLauncher.remove(notes.id),true);
+  const shortcut=[...d.querySelectorAll('.app-icon[data-open="notes"]')].find(el=>el.dataset.launcherId===notes.id);
+  assert.equal(shortcut.hidden,true);
+  d.querySelector('[data-open="appstore"]').click();
+  assert.match(d.getElementById('storeList').textContent,/Notes/);
+  const get=d.querySelector('[data-store-action="'+notes.id+'"]');assert.notEqual(get.textContent,'Open');get.click();
+  assert.equal(shortcut.hidden,false);
+  assert.equal(d.querySelector('[data-store-action="'+notes.id+'"]').textContent,'Open');
+  d.querySelector('[data-store-detail="'+notes.id+'"]').click();
+  assert.equal(d.getElementById('appStoreView').classList.contains('is-detail'),true);
+  assert.match(d.getElementById('storeDetail').textContent,/Private by design/);
+  d.querySelector('[data-store-back]').click();
+  assert.equal(d.getElementById('appStoreView').classList.contains('is-detail'),false);
+  assert.equal(errors.length,0);
+  }finally{dom.window.close()}
+});
+
+
+test('Notes: long-press selection supports bulk deleting multiple notes',()=>{
+  const notes=[{id:'one',title:'First',content:'A'},{id:'two',title:'Second',content:'B'},{id:'three',title:'Third',content:'C'}];
+  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='notes')cb(null,{notes,updatedAt:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true})}});
+  const d=window.document;d.querySelector('[data-open="notes"]').click();
+  const first=d.querySelector('.note-card[data-id="one"]'),second=d.querySelector('.note-card[data-id="two"]');
+  first.dispatchEvent(new window.MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+  first.dispatchEvent(new window.MouseEvent('click',{bubbles:true}));
+  second.dispatchEvent(new window.MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+  assert.equal(d.getElementById('notesSelectionBar').classList.contains('hidden'),false);
+  assert.equal(d.getElementById('notesSelectionCount').textContent,'2 selected');
+  d.getElementById('notesSelectionDelete').click();
+  const saved=JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-notes-unsynced-v1'));
+  assert.deepEqual(saved.map(n=>n.id),['three']);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('Notes: editor toolbar closes outside, and undo/redo restores text',async()=>{
+  const notes=[{id:'note',title:'History',content:'<p>Start</p>'}];
+  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='notes')cb(null,{notes,updatedAt:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true})}});
+  const d=window.document;d.querySelector('[data-open="notes"]').click();d.querySelector('.note-card').click();
+  const toolbar=d.getElementById('formatToolbar');d.getElementById('formatFab').click();assert.equal(toolbar.classList.contains('open'),true);
+  d.body.dispatchEvent(new window.Event('pointerdown',{bubbles:true}));assert.equal(toolbar.classList.contains('open'),false);
+  const editor=d.getElementById('editorContent');editor.innerHTML='<p>First edit</p>';editor.dispatchEvent(new window.Event('input',{bubbles:true}));
+  await new Promise(resolve=>window.setTimeout(resolve,220));
+  editor.innerHTML='<p>Second edit</p>';editor.dispatchEvent(new window.Event('input',{bubbles:true}));
+  await new Promise(resolve=>window.setTimeout(resolve,220));
+  d.getElementById('noteUndo').click();assert.match(editor.textContent,/First edit/);
+  d.getElementById('noteRedo').click();assert.match(editor.textContent,/Second edit/);
+  d.getElementById('editorBack').click();assert.equal(d.getElementById('noteEditor').classList.contains('hidden'),true);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Shyt Lyf embeds the To-do Today/Upcoming/Completed switcher instead of filters',()=>{
+  const {dom,window,errors}=makeApp();const d=window.document;
+  d.querySelector('[data-open="shytlyf"]').click();
+  const view=d.getElementById('todoView'),tabs=d.getElementById('todoTabs');
+  assert.equal(view.classList.contains('lyf-embedded-todo'),true);
+  assert.equal(view.querySelector('.todo-tools').classList.contains('lyf-tools-hidden'),true);
+  assert.equal(tabs.nextElementSibling.id,'todoScroll');
+  assert.deepEqual([...tabs.querySelectorAll('[data-tab]')].map(x=>x.dataset.tab),['completed','upcoming','today']);
+  tabs.querySelector('[data-tab="upcoming"]').click();
+  assert.equal(d.getElementById('todoViewTitle').textContent,'Upcoming');
+  d.getElementById('lyfTabs').querySelector('[data-lyf-tab="habits"]').click();
+  assert.equal(view.classList.contains('lyf-embedded-todo'),false);
+  assert.equal(view.querySelector('.todo-tools').classList.contains('lyf-tools-hidden'),false);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Habit detail uses a full-width layout and clear completion control',()=>{
+  const prefix='shytphone:user:123:';
+  const habit={id:'habit-1',title:'Read',trackType:'boolean',entries:[],schedule:{repeat:'daily',days:[]},priority:'Normal',tag:'Study',icon:'✦',color:'#8b7cf6'};
+  const data={vision:'',goals:[],habits:[habit],plan:[],journal:[],events:[],checkins:[],settings:{agentName:'Shyt Lyf',habitLabel:'Habits',shareTitle:'My journey',shareQuote:'Small steps.'}};
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-shyt-lyf-v1']:JSON.stringify(data)},call(name,input,cb){if(name==='shytlyf')cb(null,{data,updatedAt:0});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
+  const d=window.document;d.querySelector('[data-open="shytlyf"]').click();d.getElementById('lyfTabs').querySelector('[data-lyf-tab="habits"]').click();
+  d.querySelector('[data-habit-open="habit-1"]').click();
+  assert.equal(d.getElementById('shytLyfView').classList.contains('lyf-habit-detail-open'),true);
+  assert.equal(d.querySelector('#lyfPanel.lyf-habit-detail .lyf-habit-edit').textContent.trim(),'Edit habit');
+  const check=d.querySelector('#lyfPanel [data-habit-toggle]');
+  assert.ok(check.querySelector('.lyf-habit-checkmark svg'));
+  check.click();assert.equal(d.querySelector('#lyfPanel [data-habit-toggle]').classList.contains('done'),true);
+  assert.equal(d.querySelector('[data-habit-back]'),null);
+  assert.equal(d.querySelector('#lyfPanel .lyf-habit-detail-cover'),null);
+  assert.equal(d.getElementById('shytLyfView').classList.contains('lyf-habit-detail-open'),true);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Plans opens a proper creation page and saves structured fields',()=>{
+  const prefix='shytphone:user:123:';
+  const data={vision:'',goals:[{id:'g1',title:'NEET'}],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{}};
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-shyt-lyf-v1']:JSON.stringify(data)},call(name,input,cb){if(name==='shytlyf')cb(null,{data,updatedAt:0});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
+  const d=window.document;d.querySelector('[data-open="shytlyf"]').click();d.querySelector('[data-lyf-tab="plan"]').click();
+  d.querySelector('[data-plan-add]').click();
+  const form=d.getElementById('lyfPlanForm');assert.ok(form);assert.match(d.getElementById('lyfPanel').textContent,/Create a plan/);
+  form.elements.title.value='Revise plant kingdom';form.elements.date.value='2026-12-15';form.elements.time.value='18:30';form.elements.minutes.value='45';form.elements.goalId.value='g1';form.elements.note.value='Read NCERT first';
+  form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  assert.match(d.getElementById('lyfPanel').textContent,/Revise plant kingdom/);
+  assert.match(d.getElementById('lyfPanel').textContent,/45 min/);
+  assert.equal(data.plan.length,1);assert.equal(data.plan[0].goalId,'g1');assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Music opens its player screen and reports an empty private library',async()=>{
+  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='music')cb(null,{items:[],count:0,indexedCount:0,nextOffset:null,failedCount:0});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
+  const d=window.document;d.querySelector('[data-open="music"]').click();
+  assert.equal(d.getElementById('musicView').classList.contains('hidden'),false);
+  assert.ok(window.ShytphoneMusic);assert.match(d.getElementById('musicEmpty').textContent,/\/music/);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(d.getElementById('musicStatus').textContent,/No tracks found/);
+  assert.equal(d.getElementById('musicDiagnostics').hidden,false);
+  assert.match(d.getElementById('musicDiagnosticText').textContent,/MUSIC_LIBRARY_EMPTY/);
+  assert.equal(errors.length,0);dom.window.close();
+});

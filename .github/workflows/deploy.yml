@@ -1,0 +1,83 @@
+name: Deploy TGCloud
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tgcloud/**"
+      - "web/**"
+      - "scripts/**"
+      - "tests/**"
+      - "tgcloud.jsonc"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: shytphone-tgcloud-deploy
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check and test
+        run: |
+          npm run check
+          npm test
+
+      - name: Fetch current TGCloud project
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        run: npx tgcloud fetch
+
+      - name: Deploy TGCloud project
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        run: |
+          for attempt in 1 2 3 4; do
+            output=$(npx tgcloud push 2>&1) && { echo "$output"; exit 0; }
+            echo "$output"
+            wait_seconds=$(printf '%s' "$output" | grep -oE 'retry after [0-9]+' | grep -oE '[0-9]+' | head -1)
+            if [ -z "$wait_seconds" ]; then wait_seconds=$((30 * attempt)); fi
+            wait_seconds=$((wait_seconds + 5))
+            echo "TGCloud deploy attempt $attempt was rate-limited or failed; retrying in $wait_seconds seconds."
+            sleep "$wait_seconds"
+          done
+          echo "TGCloud deployment failed after 4 attempts."
+          exit 1
+
+      - name: Sync Telegram webhook update types
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if npx tgcloud webhook sync; then
+              exit 0
+            fi
+            echo "Webhook sync attempt $attempt failed; retrying with backoff..."
+            sleep $((attempt * 2))
+          done
+          echo "Webhook sync failed after 5 attempts."
+          exit 1
+
+      - name: Apply database migrations
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        run: npx tgcloud migrate --safe
