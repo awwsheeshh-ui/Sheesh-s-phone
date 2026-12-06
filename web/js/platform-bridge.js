@@ -1180,6 +1180,32 @@
       const p = getRumiPlugin();
       return p ? await p.openInteractionPanel() : { ok: false };
     },
+    async getToolkitConfig() {
+      const p = getRumiPlugin();
+      return p?.getToolkitConfig ? await p.getToolkitConfig() : { openGesture: 'double_tap', slots: [], catalog: [] };
+    },
+    async saveToolkitSlots(slots) {
+      const p = getRumiPlugin();
+      return p?.saveToolkitSlots ? await p.saveToolkitSlots({ slots }) : { ok: false };
+    },
+    async restoreToolkitDefaults() {
+      const p = getRumiPlugin();
+      return p?.restoreToolkitDefaults ? await p.restoreToolkitDefaults() : { ok: false };
+    },
+    async openDeviceAdminSettings() {
+      const p = getRumiPlugin();
+      return p?.openDeviceAdminSettings ? await p.openDeviceAdminSettings() : { opened: false };
+    },
+    async consumeQuickNoteDirty() {
+      const p = getRumiPlugin();
+      return p?.consumeQuickNoteDirty ? await p.consumeQuickNoteDirty() : { dirty: false };
+    },
+    addQuickNotesListener(cb) {
+      const p = getRumiPlugin();
+      if (!p?.addListener || typeof cb !== 'function') return () => {};
+      const handlePromise = Promise.resolve(p.addListener('rumiQuickNotesUpdated', cb));
+      return () => handlePromise.then(h => h?.remove?.()).catch(() => {});
+    },
     addStatusListener(cb) {
       const p = getRumiPlugin();
       if (!p?.addListener || typeof cb !== 'function') return () => {};

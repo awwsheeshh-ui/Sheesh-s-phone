@@ -221,4 +221,31 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   assert.ok(html.includes('id="rumiProfileList"'));
   assert.ok(html.includes('id="rumiPermissionsCard"'));
   assert.ok(html.includes('id="rumiPrivacySummary"'));
+
+  // Rumi Radial Toolkit bridge, manifest, privacy & Settings UI checks
+  for (const fn of [
+    'getToolkitConfig',
+    'saveToolkitSlots',
+    'restoreToolkitDefaults',
+    'openDeviceAdminSettings',
+    'consumeQuickNoteDirty',
+    'addQuickNotesListener'
+  ]) {
+    assert.equal(typeof win.SheeshPlatform.rumiOverlay[fn], 'function');
+  }
+  assert.ok(manifest.includes('FOREGROUND_SERVICE_MEDIA_PROJECTION'));
+  assert.ok(manifest.includes('RumiDeviceAdminReceiver'));
+  assert.ok(manifest.includes('RumiScreenshotConsentActivity'));
+  assert.ok(!manifest.includes('android.permission.CAMERA'));
+  assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/res/xml/rumi_device_admin.xml')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitController.kt')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiRadialLayout.kt')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitActions.kt')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitPreferences.kt')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitAnimationController.kt')));
+  assert.ok(html.includes('id="rumiToolkitCard"'));
+  assert.ok(html.includes('id="rumiToolkitSlotList"'));
+  assert.ok(html.includes('id="rumiToolkitRestoreBtn"'));
+  assert.ok(html.includes('id="rumiPermDeviceAdminBadge"'));
+  assert.ok(html.includes('id="rumiOpenDeviceAdminBtn"'));
 });

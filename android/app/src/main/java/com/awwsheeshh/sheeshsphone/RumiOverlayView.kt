@@ -30,7 +30,7 @@ class RumiOverlayView(context: Context) : View(context) {
             }
         }
 
-    var prop: String = "none" // none | headphones | popcorn | book | cheer | cozy
+    var prop: String = "none" // none | headphones | popcorn | book | cheer | cozy | camera | pencil | lock | arrow_back | torch
         set(value) {
             if (field != value) {
                 field = value
@@ -267,14 +267,16 @@ class RumiOverlayView(context: Context) : View(context) {
         drawMouth(canvas)
 
         // Mood effects & contextual layered props (preserves Rumi's silhouette)
-        if (prop == "headphones") {
-            drawHeadphonesProp(canvas)
-        } else if (prop == "popcorn") {
-            drawPopcornProp(canvas)
-        } else if (prop == "book") {
-            drawBookProp(canvas)
-        } else if (prop == "cozy") {
-            drawCozyProp(canvas)
+        when (prop) {
+            "headphones" -> drawHeadphonesProp(canvas)
+            "popcorn" -> drawPopcornProp(canvas)
+            "book" -> drawBookProp(canvas)
+            "cozy" -> drawCozyProp(canvas)
+            "camera" -> drawCameraProp(canvas)
+            "pencil" -> drawPencilProp(canvas)
+            "lock" -> drawLockProp(canvas)
+            "arrow_back" -> drawBackArrowProp(canvas)
+            "torch" -> drawTorchProp(canvas)
         }
 
         if (expression == "love") {
@@ -373,6 +375,85 @@ class RumiOverlayView(context: Context) : View(context) {
         canvas.drawRoundRect(scarf, 10f, 10f, fillPaint)
         canvas.drawRoundRect(scarf, 10f, 10f, strokePaint)
         fillPaint.alpha = 255
+    }
+
+    private fun drawCameraProp(canvas: Canvas) {
+        // Cute mini pastel/dark camera in front
+        fillPaint.color = Color.parseColor("#2A2D3E")
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 2.4f
+        val body = RectF(70f, 144f, 130f, 180f)
+        canvas.drawRoundRect(body, 9f, 9f, fillPaint)
+        canvas.drawRoundRect(body, 9f, 9f, strokePaint)
+        fillPaint.color = Color.parseColor("#7EB8F7")
+        canvas.drawCircle(100f, 162f, 11f, fillPaint)
+        canvas.drawCircle(100f, 162f, 11f, strokePaint)
+        fillPaint.color = Color.parseColor("#FFE08A")
+        canvas.drawCircle(120f, 151f, 3.5f, fillPaint)
+    }
+
+    private fun drawPencilProp(canvas: Canvas) {
+        // Small notebook + pencil
+        fillPaint.color = Color.parseColor("#FFF8E8")
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 2.2f
+        val pad = RectF(72f, 146f, 118f, 184f)
+        canvas.drawRoundRect(pad, 6f, 6f, fillPaint)
+        canvas.drawRoundRect(pad, 6f, 6f, strokePaint)
+        // Diagonal golden pencil
+        canvas.save()
+        canvas.translate(122f, 156f)
+        canvas.rotate(32f)
+        fillPaint.color = Color.parseColor("#FFD77F")
+        canvas.drawRoundRect(RectF(-4f, -18f, 4f, 16f), 2f, 2f, fillPaint)
+        canvas.drawRoundRect(RectF(-4f, -18f, 4f, 16f), 2f, 2f, strokePaint)
+        canvas.restore()
+    }
+
+    private fun drawLockProp(canvas: Canvas) {
+        strokePaint.color = Color.parseColor("#C7B8F3")
+        strokePaint.strokeWidth = 4f
+        canvas.drawArc(RectF(86f, 136f, 114f, 164f), 180f, 180f, false, strokePaint)
+        fillPaint.color = Color.parseColor("#E889B0")
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 2.4f
+        val body = RectF(80f, 152f, 120f, 182f)
+        canvas.drawRoundRect(body, 8f, 8f, fillPaint)
+        canvas.drawRoundRect(body, 8f, 8f, strokePaint)
+        fillPaint.color = Color.WHITE
+        canvas.drawCircle(100f, 167f, 4f, fillPaint)
+    }
+
+    private fun drawBackArrowProp(canvas: Canvas) {
+        fillPaint.color = Color.parseColor("#C7B8F3")
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 2.4f
+        val badge = RectF(24f, 126f, 62f, 156f)
+        canvas.drawRoundRect(badge, 12f, 12f, fillPaint)
+        canvas.drawRoundRect(badge, 12f, 12f, strokePaint)
+        strokePaint.color = Color.parseColor("#28243A")
+        strokePaint.strokeWidth = 3f
+        canvas.drawLine(50f, 141f, 34f, 141f, strokePaint)
+        canvas.drawLine(41f, 134f, 34f, 141f, strokePaint)
+        canvas.drawLine(41f, 148f, 34f, 141f, strokePaint)
+    }
+
+    private fun drawTorchProp(canvas: Canvas) {
+        // Warm light glow + tiny lantern/torch
+        val glowAlpha = (110 + 45 * sin(phase * 3f)).toInt().coerceIn(60, 180)
+        fillPaint.color = Color.parseColor("#FFE08A")
+        fillPaint.alpha = glowAlpha
+        canvas.drawCircle(148f, 138f, 24f, fillPaint)
+        fillPaint.alpha = 255
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 2.2f
+        val handle = RectF(138f, 146f, 154f, 180f)
+        fillPaint.color = Color.parseColor("#4A4458")
+        canvas.drawRoundRect(handle, 5f, 5f, fillPaint)
+        canvas.drawRoundRect(handle, 5f, 5f, strokePaint)
+        fillPaint.color = Color.parseColor("#FFE08A")
+        canvas.drawCircle(146f, 142f, 9f, fillPaint)
+        canvas.drawCircle(146f, 142f, 9f, strokePaint)
     }
 
     private fun drawEars(canvas: Canvas) {

@@ -441,6 +441,12 @@
         <div class="rumi-profile-list" id="rumiProfileList"></div>
       </section>
 
+      <section class="sc-settings-card" id="rumiToolkitCard">
+        <div><strong>Rumi's Radial Toolkit (Double-Tap)</strong><small>Double-tap floating Rumi over any app to expand 6 quick-action bubbles around her. Customize or reorder slots below.</small></div>
+        <div class="rumi-toolkit-slots" id="rumiToolkitSlotList"></div>
+        <div class="sc-btn-row"><button type="button" id="rumiToolkitRestoreBtn">Restore default 6 actions</button></div>
+      </section>
+
       <section class="sc-settings-card" id="rumiPermissionsCard">
         <div><strong>Android Context Permissions</strong><small>Every permission is optional and degrades gracefully when disabled</small></div>
         <div class="rumi-perm-list" id="rumiPermList">
@@ -455,9 +461,14 @@
             <div class="rumi-perm-actions"><button type="button" id="rumiOpenUsageAccessBtn">Open Usage Access</button></div>
           </div>
           <div class="rumi-perm-row">
-            <div class="rumi-perm-head"><strong>Typing Focus (Accessibility)</strong><span class="rumi-perm-pill" id="rumiPermA11yBadge">Optional</span></div>
-            <p>Optional opt-in focus detector for typing curiosity. Detects only editable-field focus transitions; never reads typed text, passwords, or chat content.</p>
+            <div class="rumi-perm-head"><strong>Typing Focus &amp; Back (Accessibility)</strong><span class="rumi-perm-pill" id="rumiPermA11yBadge">Optional</span></div>
+            <p>Optional opt-in helper for typing curiosity and performing Android Back from the Radial Toolkit. Never reads typed text, passwords, or chat content.</p>
             <div class="rumi-perm-actions"><button type="button" id="rumiOpenA11yBtn">Open Accessibility Settings</button></div>
+          </div>
+          <div class="rumi-perm-row">
+            <div class="rumi-perm-head"><strong>Lock Screen (Device Admin)</strong><span class="rumi-perm-pill" id="rumiPermDeviceAdminBadge">Optional</span></div>
+            <p>Optional lock-only Device Administrator authorization for the Lock Phone quick action in Rumi's Radial Toolkit.</p>
+            <div class="rumi-perm-actions"><button type="button" id="rumiOpenDeviceAdminBtn">Manage Device Admin</button></div>
           </div>
         </div>
       </section>

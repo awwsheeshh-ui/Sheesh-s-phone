@@ -1,12 +1,15 @@
 package com.awwsheeshh.sheeshsphone
 
 import android.Manifest
+import android.app.admin.DevicePolicyManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
@@ -29,6 +32,9 @@ class RumiPlugin : Plugin() {
         RumiFloatingService.stateListener = {
             notifyListeners("rumiStatusChanged", buildStatusObject())
         }
+        RumiFloatingService.quickNoteListener = {
+            notifyListeners("rumiQuickNotesUpdated", JSObject().put("dirty", true))
+        }
     }
 
     override fun handleOnStart() {
@@ -39,6 +45,9 @@ class RumiPlugin : Plugin() {
     override fun handleOnResume() {
         super.handleOnResume()
         RumiFloatingService.setAppForeground(context, true)
+        if (RumiFloatingService.quickNoteDirty) {
+            notifyListeners("rumiQuickNotesUpdated", JSObject().put("dirty", true))
+        }
         notifyListeners("rumiStatusChanged", buildStatusObject())
     }
 
@@ -50,10 +59,16 @@ class RumiPlugin : Plugin() {
     override fun handleOnDestroy() {
         RumiFloatingService.setAppForeground(context, false)
         RumiFloatingService.stateListener = null
+        RumiFloatingService.quickNoteListener = null
         super.handleOnDestroy()
     }
 
     private fun canDrawOverlays(): Boolean = Settings.canDrawOverlays(context)
+
+    private fun deviceAdminGranted(): Boolean {
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+        return dpm?.isAdminActive(RumiDeviceAdminReceiver.componentName(context)) == true
+    }
 
     private fun notificationGranted(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
@@ -69,6 +84,8 @@ class RumiPlugin : Plugin() {
             .put("notificationListenerGranted", RumiNotificationListenerService.isPermissionGranted(context))
             .put("usageAccessGranted", RumiAppActivityMonitor.hasUsageAccess(context))
             .put("accessibilityGranted", RumiTypingAccessibilityService.isAccessibilityEnabled(context))
+            .put("deviceAdminGranted", deviceAdminGranted())
+            .put("quickNoteDirty", RumiFloatingService.quickNoteDirty)
             .put("running", RumiFloatingService.isRunning)
             .put("appInForeground", RumiFloatingService.appInForeground)
             .put("enabled", RumiPrefs.isEnabled(context))
@@ -84,6 +101,7 @@ class RumiPlugin : Plugin() {
             .put("mediaPlaying", ctxJson.optBoolean("mediaPlaying", false))
             .put("foregroundLabel", ctxJson.optString("foregroundLabel", ""))
             .put("settings", JSObject(RumiPreferences.toSettingsJson(context).toString()))
+            .put("toolkit", JSObject(RumiToolkitPreferences.toToolkitConfigJson(context).toString()))
             .put("sdkInt", Build.VERSION.SDK_INT)
     }
 
@@ -377,5 +395,67 @@ class RumiPlugin : Plugin() {
             ContextCompat.startForegroundService(context, intent)
         }
         call.resolve(buildStatusObject().put("ok", true))
+    }
+
+    @PluginMethod
+    fun getToolkitConfig(call: PluginCall) {
+        call.resolve(JSObject(RumiToolkitPreferences.toToolkitConfigJson(context).toString()))
+    }
+
+    @PluginMethod
+    fun saveToolkitSlots(call: PluginCall) {
+        val rawArr: JSArray = call.getArray("slots") ?: run {
+            call.reject("slots array is required")
+            return
+        }
+        val parsed = RumiToolkitPreferences.parseSlotsJson(rawArr.toString())
+        RumiToolkitPreferences.saveSlots(context, parsed)
+        if (RumiFloatingService.isRunning) {
+            context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_REFRESH
+            })
+        }
+        call.resolve(buildStatusObject().put("ok", true))
+    }
+
+    @PluginMethod
+    fun restoreToolkitDefaults(call: PluginCall) {
+        RumiToolkitPreferences.restoreDefaults(context)
+        if (RumiFloatingService.isRunning) {
+            context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_REFRESH
+            })
+        }
+        call.resolve(buildStatusObject().put("ok", true))
+    }
+
+    @PluginMethod
+    fun openDeviceAdminSettings(call: PluginCall) {
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+        val active = dpm?.isAdminActive(RumiDeviceAdminReceiver.componentName(context)) == true
+        val intent = if (!active) {
+            Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+                putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, RumiDeviceAdminReceiver.componentName(context))
+                putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, context.getString(R.string.rumi_device_admin_description))
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        } else {
+            Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        try {
+            context.startActivity(intent)
+            call.resolve(JSObject().put("opened", true))
+        } catch (e: Exception) {
+            call.reject("Could not open device admin settings: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun consumeQuickNoteDirty(call: PluginCall) {
+        val wasDirty = RumiFloatingService.quickNoteDirty
+        RumiFloatingService.quickNoteDirty = false
+        call.resolve(JSObject().put("dirty", wasDirty))
     }
 }

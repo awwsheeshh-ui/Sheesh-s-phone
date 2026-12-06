@@ -620,8 +620,13 @@ body[data-theme="light"] .secret-pin-field input{background:#f4f5fa;border-color
 .rumi-hours-row select{padding:8px;border-radius:10px;border:1px solid #ffffff1a;background:#161923;color:var(--text);font-size:12px}
 .rumi-privacy-box{display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:#ffffff08;font-size:11.5px;line-height:1.45;color:var(--muted)}
 .rumi-privacy-box b{color:var(--text)}
-body[data-theme="light"] .rumi-toggle-row,body[data-theme="light"] .rumi-perm-row,body[data-theme="light"] .rumi-profile-row,body[data-theme="light"] .rumi-privacy-box{background:#20233408;border-color:#20233414}
-body[data-theme="light"] .rumi-profile-controls select,body[data-theme="light"] .rumi-hours-row select{background:#fff;border-color:#20233422;color:var(--text)}
+.rumi-toolkit-slots{display:grid;gap:8px}
+.rumi-toolkit-slot-row{display:grid;grid-template-columns:24px 1fr auto auto auto;align-items:center;gap:6px;padding:8px 10px;border-radius:12px;background:#ffffff07;border:1px solid #ffffff10}
+.rumi-toolkit-slot-idx{font-size:11px;font-weight:700;color:var(--muted);text-align:center}
+.rumi-toolkit-slot-row select{padding:6px 8px;border-radius:9px;border:1px solid #ffffff1c;background:#161923;color:var(--text);font-size:12px;min-width:0}
+.rumi-toolkit-move{width:30px;height:30px;border-radius:8px;border:1px solid #ffffff1c;background:#ffffff0d;color:var(--text);font-size:12px;font-weight:700}
+body[data-theme="light"] .rumi-toggle-row,body[data-theme="light"] .rumi-perm-row,body[data-theme="light"] .rumi-profile-row,body[data-theme="light"] .rumi-privacy-box,body[data-theme="light"] .rumi-toolkit-slot-row{background:#20233408;border-color:#20233414}
+body[data-theme="light"] .rumi-profile-controls select,body[data-theme="light"] .rumi-hours-row select,body[data-theme="light"] .rumi-toolkit-slot-row select{background:#fff;border-color:#20233422;color:var(--text)}
 .mini-clock:before{content:"";position:absolute;left:50%;top:22%;height:30%;width:2px;background:#d8d5e8;transform-origin:bottom;transform:rotate(35deg)}
 
 

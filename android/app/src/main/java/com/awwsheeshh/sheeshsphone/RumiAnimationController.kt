@@ -14,9 +14,43 @@ class RumiAnimationController(
     private val handler = Handler(Looper.getMainLooper())
     private var currentState: RumiContextState = RumiContextState.IDLE
     private var manualLockUntilMs = 0L
+    private var toolkitOverrideActive = false
+    private var lastContextDecision: RumiBehaviourDecision? = null
     private var lastStateChangeAtMs = 0L
     private var lastBubbleAtMs = 0L
     private var entryRunnable: Runnable? = null
+
+    fun setToolkitOverride(expression: String, prop: String = "none", pose: String = "float", bubble: String? = null, durationMs: Long = 2400L) {
+        toolkitOverrideActive = true
+        entryRunnable?.let { handler.removeCallbacks(it) }
+        val view = viewProvider() ?: return
+        view.expression = expression
+        view.prop = prop
+        view.pose = pose
+        if (!bubble.isNullOrBlank()) {
+            bubbleCallback(bubble, durationMs)
+            lastBubbleAtMs = System.currentTimeMillis()
+        }
+    }
+
+    fun clearToolkitOverride() {
+        if (!toolkitOverrideActive) return
+        toolkitOverrideActive = false
+        entryRunnable?.let { handler.removeCallbacks(it) }
+        val view = viewProvider() ?: return
+        val prev = lastContextDecision
+        if (prev != null) {
+            view.expression = prev.expression
+            view.prop = prev.prop
+            view.pose = prev.pose
+            currentState = prev.state
+        } else {
+            view.expression = "idle"
+            view.prop = "none"
+            view.pose = "float"
+            currentState = RumiContextState.IDLE
+        }
+    }
 
     fun applyManualReaction(expression: String, prop: String = "none", durationMs: Long = 3500L, bubble: String? = null) {
         val now = System.currentTimeMillis()
@@ -52,6 +86,8 @@ class RumiAnimationController(
     }
 
     fun applyDecision(decision: RumiBehaviourDecision, trackChanged: Boolean = false) {
+        lastContextDecision = decision
+        if (toolkitOverrideActive) return
         val now = System.currentTimeMillis()
         if (now < manualLockUntilMs && decision.state != RumiContextState.NIGHT_IDLE && decision.interruptible) {
             return

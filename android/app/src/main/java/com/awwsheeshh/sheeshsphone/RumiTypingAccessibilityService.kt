@@ -23,7 +23,27 @@ class RumiTypingAccessibilityService : AccessibilityService() {
             private set
 
         @Volatile
+        private var activeInstance: RumiTypingAccessibilityService? = null
+
+        @Volatile
         var typingFocusCallback: ((focused: Boolean, packageName: String?) -> Unit)? = null
+
+        fun performGlobalBack(): Boolean {
+            return try {
+                activeInstance?.performGlobalAction(GLOBAL_ACTION_BACK) == true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        fun performGlobalLockScreen(): Boolean {
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P) return false
+            return try {
+                activeInstance?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) == true
+            } catch (_: Exception) {
+                false
+            }
+        }
 
         fun isAccessibilityEnabled(ctx: Context): Boolean {
             return try {
@@ -41,10 +61,12 @@ class RumiTypingAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         isServiceRunning = true
+        activeInstance = this
     }
 
     override fun onDestroy() {
         isServiceRunning = false
+        if (activeInstance === this) activeInstance = null
         typingFocusCallback?.invoke(false, null)
         super.onDestroy()
     }
