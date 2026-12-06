@@ -1,7 +1,47 @@
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 
-def hasReleaseKeystore = System.getenv('SHEESH_KEYSTORE_PATH') && file(System.getenv('SHEESH_KEYSTORE_PATH')).exists()
+def versionPropsFile = rootProject.file('version.properties')
+def versionProps = new Properties()
+if (versionPropsFile.exists()) {
+    versionPropsFile.withInputStream { versionProps.load(it) }
+}
+def versionMajor = (versionProps.getProperty('VERSION_MAJOR') ?: '1').trim()
+def versionMinor = (versionProps.getProperty('VERSION_MINOR') ?: '1').trim()
+def localVersionCode = Integer.parseInt((versionProps.getProperty('LOCAL_VERSION_CODE') ?: '1000').trim())
+def envVersionCode = System.getenv('SHEESH_VERSION_CODE')?.trim() ?: (project.findProperty('SHEESH_VERSION_CODE')?.toString()?.trim())
+def envVersionName = System.getenv('SHEESH_VERSION_NAME')?.trim() ?: (project.findProperty('SHEESH_VERSION_NAME')?.toString()?.trim())
+def resolvedVersionCode = envVersionCode ? Integer.parseInt(envVersionCode) : localVersionCode
+def resolvedVersionName = envVersionName ?: "${versionMajor}.${versionMinor}.0-dev"
+
+if (resolvedVersionCode < 1 || resolvedVersionCode > 2100000000) {
+    throw new GradleException("Invalid Android versionCode (${resolvedVersionCode}). Must be between 1 and 2100000000.")
+}
+if (!resolvedVersionName) {
+    throw new GradleException("Invalid Android versionName: must not be empty.")
+}
+
+def releaseKeystorePath = System.getenv('SHEESH_KEYSTORE_PATH')?.trim() ?: ''
+def releaseKeystorePassword = System.getenv('SHEESH_KEYSTORE_PASSWORD')?.trim() ?: ''
+def releaseKeyAlias = System.getenv('SHEESH_KEY_ALIAS')?.trim() ?: ''
+def releaseKeyPassword = System.getenv('SHEESH_KEY_PASSWORD')?.trim() ?: ''
+
+def releaseSigningErrors = []
+if (!releaseKeystorePath) {
+    releaseSigningErrors << 'SHEESH_KEYSTORE_PATH is missing'
+} else if (!file(releaseKeystorePath).exists() || !file(releaseKeystorePath).isFile()) {
+    releaseSigningErrors << "SHEESH_KEYSTORE_PATH file does not exist: ${releaseKeystorePath}"
+}
+if (!releaseKeystorePassword) {
+    releaseSigningErrors << 'SHEESH_KEYSTORE_PASSWORD is missing'
+}
+if (!releaseKeyAlias) {
+    releaseSigningErrors << 'SHEESH_KEY_ALIAS is missing'
+}
+if (!releaseKeyPassword) {
+    releaseSigningErrors << 'SHEESH_KEY_PASSWORD is missing'
+}
+def hasValidReleaseSigning = releaseSigningErrors.isEmpty()
 
 android {
     namespace "com.awwsheeshh.sheeshsphone"
@@ -10,8 +50,8 @@ android {
         applicationId "com.awwsheeshh.sheeshsphone"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0.0"
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
@@ -26,24 +66,40 @@ android {
     }
     signingConfigs {
         release {
-            if (hasReleaseKeystore) {
-                storeFile file(System.getenv('SHEESH_KEYSTORE_PATH'))
-                storePassword System.getenv('SHEESH_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('SHEESH_KEY_ALIAS')
-                keyPassword System.getenv('SHEESH_KEY_PASSWORD')
+            if (hasValidReleaseSigning) {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseKeystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
             }
         }
     }
     buildTypes {
         release {
-            if (hasReleaseKeystore) {
+            if (hasValidReleaseSigning) {
                 signingConfig signingConfigs.release
-            } else {
-                signingConfig signingConfigs.debug
             }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def wantsReleaseTask = taskGraph.allTasks.any { task ->
+        task.project == project &&
+            task.name.toLowerCase().contains('release') &&
+            !task.name.toLowerCase().contains('test')
+    }
+    if (wantsReleaseTask && !hasValidReleaseSigning) {
+        throw new GradleException(
+            "Release build refused: permanent release signing credentials are incomplete (${releaseSigningErrors.join('; ')}). " +
+            "Release builds NEVER fall back to debug signing. Provide SHEESH_KEYSTORE_PATH, SHEESH_KEYSTORE_PASSWORD, " +
+            "SHEESH_KEY_ALIAS, and SHEESH_KEY_PASSWORD, or run debug tasks (e.g. ./gradlew assembleDebug testDebugUnitTest)."
+        )
     }
 }
 
