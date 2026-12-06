@@ -87,17 +87,19 @@ test('art: one body for every expression and no duplicated identity features', (
 const active = new Set();
 afterEach(() => { for (const d of active) { d.window.close(); active.delete(d); } });
 
-function boot({ storage = {} } = {}) {
+function boot({ storage = {}, userId = 123, nativeProfile = { status: 'empty' }, nativeReadError = false, nativePlugin = true } = {}) {
   const errors = [];
   const vc = new VirtualConsole(); vc.on('jsdomError', e => errors.push(e));
   const dom = new JSDOM(readFileSync('web/index.html', 'utf8'), { url: 'https://shytphone.test/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc });
   active.add(dom);
   const { window } = dom;
   for (const [k, v] of Object.entries(storage)) window.localStorage.setItem(k, v);
-  window.Telegram = { WebApp: { initDataUnsafe: { user: { id: 123 } }, ready() {}, expand() {}, BackButton: { show() {}, hide() {}, onClick() {} }, showAlert() {}, Serverless: { call: (n, i, cb) => cb(null, { ok: true }) } } };
+  window.Telegram = { WebApp: { initDataUnsafe: { user: { id: userId } }, ready() {}, expand() {}, BackButton: { show() {}, hide() {}, onClick() {} }, showAlert() {}, Serverless: { call: (n, i, cb) => cb(null, { ok: true }) } } };
+  const nativeWrites=[];
+  if(nativePlugin)window.SheeshPlatform={rumiOverlay:{isSupported:()=>false,getHomeProfile:async accountId=>{if(nativeReadError)throw new Error('native read failed');return typeof nativeProfile==='function'?nativeProfile(accountId):nativeProfile},saveHomeProfile:async(profile,accountId)=>{nativeWrites.push({profile,accountId});return {ok:true}}}};
   window.confirm = () => true; window.alert = () => {}; window.prompt = () => null;
-  for (const f of ['launcher', 'app', 'notification-shade', 'companion-art', 'companion-brain', 'companion']) window.eval(readFileSync(`web/js/${f}.js`, 'utf8'));
-  return { dom, window, errors };
+  for (const f of ['launcher', 'app', 'notification-shade', 'companion-art', 'companion-brain', 'companion', 'rumi-home']) window.eval(readFileSync(`web/js/${f}.js`, 'utf8'));
+  return { dom, window, errors, nativeWrites };
 }
 const KEY = 'shytphone:user:123:shytphone-companion-v2';
 
@@ -158,4 +160,95 @@ test('destroy() removes the element and its listeners cleanly', () => {
   window.ShytphoneCompanion.destroy();
   assert.equal(window.document.getElementById('shy-companion'), null);
   assert.equal(window.__shyCompanionLoaded, false);
+});
+
+test('Rumi Home opens with editable identity and a working wardrobe preview', async () => {
+  const { window } = boot();
+  const d = window.document;
+  d.querySelector('[data-open="rumiHome"]').click();
+  await window.RumiHome.open();
+  assert.equal(d.getElementById('rumiHomeView').classList.contains('hidden'), false);
+  assert.equal(d.getElementById('settingsView').querySelector('#rumiNativeToggle'), null, 'native Rumi controls no longer live in general Settings');
+  assert.ok(d.getElementById('rumiHomeView').querySelector('#rumiNativeToggle'), 'native Rumi controls live in Rumi Home');
+  d.querySelector('[data-rh-tab="personality"].rh-tab').click();
+  d.getElementById('rhRumiName').value = 'Mochi';
+  d.getElementById('rhUserName').value = 'Sheesh';
+  d.getElementById('rhSavePersonality').click();
+  const profile = JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-rumi-home-profile-v1'));
+  assert.equal(profile.rumiName, 'Mochi');
+  assert.equal(profile.userName, 'Sheesh');
+  d.querySelector('.rh-tab[data-rh-tab="wardrobe"]').click();
+  d.querySelector('#rhWardrobeItems [data-item="beanie"]').click();
+  const updated = JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-rumi-home-profile-v1'));
+  assert.equal(updated.wardrobe.headwear, 'beanie');
+  assert.ok(d.querySelector('#shy-companion .sc-wardrobe-overlay'), 'floating in-app Rumi receives wardrobe layers');
+  window.ShytphoneCompanion.destroy();
+});
+
+test('Rumi Home startup restores native backup data over stale or empty browser storage', async () => {
+  const restored={ownerAccountId:'123',rumiName:'Backup Rumi',userName:'Backup User',useUserName:true,personalities:['sweet','curious'],intensity:4,wardrobe:{headwear:'beanie',outfit:'hoodie'},outfits:[{name:'Backup Look',wardrobe:{glasses:'round',outfit:'dress'}}]};
+  const staleKey='shytphone:user:123:shytphone-rumi-home-profile-v1';
+  const stale={version:1,rumiName:'Stale Browser',userName:'Old Name',personalities:['sassy'],wardrobe:{headwear:'cap'},outfits:[]};
+  const withStale=boot({storage:{[staleKey]:JSON.stringify(stale)},nativeProfile:{status:'owned',profile:restored}});
+  await withStale.window.RumiHome.ready();
+  assert.equal(withStale.window.RumiHome.getProfile().rumiName,'Backup Rumi');
+  assert.equal(withStale.window.RumiHome.getProfile().userName,'Backup User');
+  assert.deepEqual([...withStale.window.RumiHome.getProfile().personalities],['sweet','curious']);
+  assert.equal(withStale.window.RumiHome.getProfile().wardrobe.headwear,'beanie');
+  assert.equal(withStale.window.RumiHome.getProfile().outfits[0].name,'Backup Look');
+  assert.equal(JSON.parse(withStale.window.localStorage.getItem(staleKey)).rumiName,'Backup Rumi');
+  assert.equal(withStale.nativeWrites.length,0,'restored native state is not overwritten during startup');
+
+  const emptyBrowser=boot({nativeProfile:{status:'owned',profile:restored}});
+  await emptyBrowser.window.RumiHome.ready();
+  assert.equal(emptyBrowser.window.RumiHome.getProfile().rumiName,'Backup Rumi');
+  assert.equal(emptyBrowser.window.RumiHome.getProfile().wardrobe.outfit,'hoodie');
+  assert.equal(emptyBrowser.window.RumiHome.getProfile().outfits[0].wardrobe.glasses,'round');
+  withStale.window.ShytphoneCompanion.destroy();
+  emptyBrowser.window.ShytphoneCompanion.destroy();
+});
+
+test('Rumi Home startup never crosses account boundaries or overwrites unreadable native backups', async () => {
+  const native={status:'owned',profile:{ownerAccountId:'123',rumiName:'Private Account',userName:'Owner',personalities:['sweet'],wardrobe:{headwear:'beanie'},outfits:[]}};
+  const other=boot({userId:456,nativeProfile:native});
+  await other.window.RumiHome.ready();
+  assert.equal(other.window.RumiHome.getProfile().rumiName,'Rumi');
+  assert.equal(other.nativeWrites.length,0);
+  const unreadable=boot({nativeProfile:native,nativeReadError:true});
+  await unreadable.window.RumiHome.ready();
+  assert.equal(unreadable.nativeWrites.length,0,'a failed read must not trigger a default-profile write');
+  const legacy=boot({nativeProfile:{status:'legacy_unbound',profile:{rumiName:'Legacy Backup',personalities:['sweet']}}});
+  await legacy.window.RumiHome.ready();
+  assert.equal(legacy.nativeWrites.length,0,'unbound legacy backup data stays intact');
+  const malformed=boot({nativeProfile:{status:'malformed'}});
+  await malformed.window.RumiHome.ready();
+  assert.equal(malformed.nativeWrites.length,0,'malformed native data is not replaced by defaults');
+  const noPlugin=boot({nativePlugin:false});
+  await noPlugin.window.RumiHome.ready();
+  assert.equal(noPlugin.window.RumiHome.getProfile().rumiName,'Rumi');
+  other.window.ShytphoneCompanion.destroy();
+  unreadable.window.ShytphoneCompanion.destroy();
+  legacy.window.ShytphoneCompanion.destroy();
+  malformed.window.ShytphoneCompanion.destroy();
+  noPlugin.window.ShytphoneCompanion.destroy();
+});
+
+test('Rumi Home identity and wardrobe storage are isolated by active account', async () => {
+  const first = boot();
+  first.window.RumiHome.save();
+  first.window.document.getElementById('rhRumiName').value = 'Account One';
+  first.window.document.getElementById('rhSavePersonality').click();
+  assert.ok(first.window.localStorage.getItem('shytphone:user:123:shytphone-rumi-home-profile-v1'));
+  const second = boot({ userId: 456 });
+  assert.equal(second.window.RumiHome.getProfile().rumiName, 'Rumi');
+  assert.equal(second.window.localStorage.getItem('shytphone:user:456:shytphone-rumi-home-profile-v1'), null);
+  first.window.ShytphoneCompanion.destroy();
+  second.window.ShytphoneCompanion.destroy();
+});
+
+test('selected Rumi personality traits contribute their own dialogue', () => {
+  const { window } = boot();
+  const brain = window.ShytCompanionBrain.create({ rng: () => 0.999 });
+  brain.setPersonalities(['sassy']);
+  assert.match(brain.line('sassy'), /Bold choice|That’s certainly|I would never/);
 });

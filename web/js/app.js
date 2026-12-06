@@ -31,6 +31,7 @@
   const clockView = document.getElementById('clockView');
   const shytLyfView = document.getElementById('shytLyfView');
   const settingsView = document.getElementById('settingsView');
+  const rumiHomeView = document.getElementById('rumiHomeView');
   const goalsView = document.getElementById('goalsView');
   const recordsView = document.getElementById('recordsView');
   const browserView = document.getElementById('browserView');
@@ -544,12 +545,78 @@
       if(notesView&&!notesView.classList.contains('hidden'))loadNotesFromCloud();
       window.SheeshPlatform?.rumiOverlay?.consumeQuickNoteDirty?.().catch(()=>{});
     }
-    if(settingsView&&!settingsView.classList.contains('hidden'))renderRumiNativeSettings();
+    if(rumiHomeView&&!rumiHomeView.classList.contains('hidden'))renderRumiNativeSettings();
   });
+  let updaterListenerSet=false;
+  let updaterDownloadFailed=false;
+  const updater=()=>window.Capacitor?.Plugins?.SheeshUpdater;
+  const updateFormatBytes=n=>{if(!n)return '0 B';const u=['B','KB','MB','GB'];let x=n,i=0;while(x>=1024&&i<u.length-1){x/=1024;i++}return `${x.toFixed(i?1:0)} ${u[i]}`};
+  function showUpdateDialog(state){
+    const dialog=document.getElementById('updateDetailsDialog');if(!dialog||!state?.updateAvailable)return;
+    const title=document.getElementById('updateDialogTitle'),summary=document.getElementById('updateDialogSummary'),changelog=document.getElementById('updateDialogChangelog');
+    if(title)title.textContent=`Sheesh's Phone ${state.latestVersionName||''}`;
+    if(summary)summary.textContent=state.critical?'A recommended important update is available. Installation is always your choice.':'A fresh upgrade is ready whenever you are.';
+    if(changelog)changelog.textContent=state.changelog||'Release notes were not provided.';
+    if(!dialog.open)dialog.showModal();
+  }
+  async function renderUpdater(){
+    const api=updater();if(!api)return;
+    const status=document.getElementById('updateStatus');if(!status)return;
+    const current=document.getElementById('updateCurrentVersion'),latest=document.getElementById('updateLatestVersion');
+    const checkBtn=document.getElementById('updateCheckButton'),downloadBtn=document.getElementById('updateDownloadButton'),cancelBtn=document.getElementById('updateCancelButton'),retryBtn=document.getElementById('updateRetryButton'),installBtn=document.getElementById('updateInstallButton');
+    const progressWrap=document.getElementById('updateProgressWrap');
+    const paint=async state=>{
+      if(current)current.textContent=state.installedVersionName||'Unknown';
+      if(latest)latest.textContent=state.latestVersionName||'—';
+      const last=document.getElementById('updateLastCheck');if(last)last.textContent=state.lastSuccessfulCheck?new Date(state.lastSuccessfulCheck).toLocaleString():'Not checked yet';
+      const changelogWrap=document.getElementById('updateChangelogWrap'),changelog=document.getElementById('updateChangelog'),releaseV=document.getElementById('updateReleaseVersion');
+      changelogWrap?.classList.toggle('hidden',!state.updateAvailable);
+      if(changelog)changelog.textContent=state.changelog||'Release notes were not provided.';
+      if(releaseV)releaseV.textContent=state.latestVersionName?`· ${state.latestVersionName}`:'';
+      if(state.installedRecently){status.textContent=`You're all updated to ${state.installedVersionName}! Your app data stayed right where it belongs.`}
+      else if(state.updateAvailable)status.textContent=`Version ${state.latestVersionName} is available${state.critical?' · important update':''}. Download and verification happen privately on this device.`;
+      else status.textContent=state.lastSuccessfulCheck?'You’re up to date. No newer stable release is available.':'Release checks contact GitHub only. Downloads are verified on this device.';
+      checkBtn?.classList.remove('hidden');downloadBtn?.classList.toggle('hidden',!state.updateAvailable||state.downloadReady||state.downloadActive||updaterDownloadFailed);cancelBtn?.classList.toggle('hidden',!state.downloadActive);retryBtn?.classList.toggle('hidden',!state.updateAvailable||state.downloadReady||state.downloadActive||!updaterDownloadFailed);installBtn?.classList.toggle('hidden',!state.downloadReady);
+      if(progressWrap)progressWrap.classList.toggle('hidden',!state.downloadActive&&!state.downloadReady);
+      if(state.downloadReady){const t=document.getElementById('updateProgressText');if(t)t.textContent='Verified and ready';const p=document.getElementById('updateProgressPercent');if(p)p.textContent='100%';const bar=document.getElementById('updateProgress');if(bar)bar.value=100;status.textContent='The APK passed checksum, package, version and permanent signing-certificate verification. Android is ready to install it.'}
+      const prefs=await api.getPreferences?.().catch(()=>null);if(prefs){for(const [id,key] of [['updateAutoToggle','autoChecksEnabled'],['updateRumiToggle','rumiAnnouncementsEnabled']]){const b=document.getElementById(id);b?.classList.toggle('is-on',!!prefs[key]);b?.setAttribute('aria-checked',String(!!prefs[key]))}}
+    };
+    try{await paint(await api.getState())}catch(e){status.textContent=e?.message||'Native update service is unavailable in this build.'}
+    if(updaterListenerSet)return;updaterListenerSet=true;
+    api.addListener?.('updateProgress',async ev=>{
+      const wrap=document.getElementById('updateProgressWrap'),bar=document.getElementById('updateProgress'),txt=document.getElementById('updateProgressText'),pct=document.getElementById('updateProgressPercent'),bytes=document.getElementById('updateByteProgress');
+      const state=ev?.state||'';wrap?.classList.toggle('hidden',!['downloading','ready'].includes(state));
+      if(state==='downloading'){
+        const p=Number(ev.percent)||0;if(bar)bar.value=p;if(pct)pct.textContent=`${p}%`;if(txt)txt.textContent='Downloading and verifying';
+        if(bytes)bytes.textContent=`${updateFormatBytes(ev.downloadedBytes||0)} of ${ev.totalBytes?updateFormatBytes(ev.totalBytes):'unknown size'}`;
+        const s=document.getElementById('updateStatus');if(s)s.textContent='Downloading to private app storage. Rumi may react as the download progresses.';
+        downloadBtn?.classList.add('hidden');cancelBtn?.classList.remove('hidden');retryBtn?.classList.add('hidden');installBtn?.classList.add('hidden');
+      } else {
+        if(state==='ready'){if(bar)bar.value=100;if(pct)pct.textContent='100%';if(txt)txt.textContent='Verified and ready';if(bytes)bytes.textContent=`${updateFormatBytes(ev.size||0)} · SHA-256 and signing certificate verified`}
+        if(state==='error'||state==='cancelled'){updaterDownloadFailed=true;const s=document.getElementById('updateStatus');if(s)s.textContent=ev.message||(state==='cancelled'?'Download cancelled. You can retry when ready.':'Download failed. Please retry.');cancelBtn?.classList.add('hidden');retryBtn?.classList.remove('hidden')}
+        await renderUpdater();
+      }
+    });
+    api.addListener?.('updateStateChanged',()=>renderUpdater());
+  }
+  function setupUpdaterControls(){
+    const api=updater();if(!api){const s=document.getElementById('updateStatus');if(s)s.textContent='Native update installation is available in the Sheesh’s Phone Android app.';const b=document.getElementById('updateCheckButton');if(b)b.disabled=true;document.getElementById('updateAutoToggle')?.setAttribute('disabled','');document.getElementById('updateRumiToggle')?.setAttribute('disabled','');return;}
+    const on=(id,fn)=>{const el=document.getElementById(id);if(el&&!el.dataset.updaterBound){el.dataset.updaterBound='1';el.addEventListener('click',fn)}};
+    on('updateCheckButton',async()=>{const b=document.getElementById('updateCheckButton'),s=document.getElementById('updateStatus');if(b)b.disabled=true;if(s)s.textContent='Checking GitHub for the latest stable release…';try{const result=await api.checkForUpdates();await renderUpdater();if(result.updateAvailable)showUpdateDialog(result)}catch(e){if(s)s.textContent=e?.message||'Could not check for updates. Check your connection and try again.'}finally{if(b)b.disabled=false}});
+    const startDownload=async()=>{updaterDownloadFailed=false;const s=document.getElementById('updateStatus');if(s)s.textContent='Downloading the release APK to private app storage…';try{await api.downloadUpdate()}catch(e){if(s)s.textContent=e?.message||'Download failed. You can retry.';document.getElementById('updateRetryButton')?.classList.remove('hidden')}await renderUpdater()};
+    on('updateDownloadButton',startDownload);on('updateRetryButton',startDownload);on('updateDialogDownload',()=>{document.getElementById('updateDetailsDialog')?.close();startDownload()});on('updateDialogLater',()=>document.getElementById('updateDetailsDialog')?.close());
+    on('updateCancelButton',async()=>{await api.cancelDownload().catch(()=>{});const s=document.getElementById('updateStatus');if(s)s.textContent='Download cancelled. Your current app and its data are unchanged.';await renderUpdater()});
+    on('updateInstallButton',async()=>{let message='';try{const r=await api.installUpdate();if(r.permissionRequired)message='Allow Sheesh’s Phone to install updates on the Android screen that just opened, then return and tap Install Update again.'}catch(e){message=e?.message||'Android could not start the installer.'}await renderUpdater();if(message){const s=document.getElementById('updateStatus');if(s)s.textContent=message}});
+    for(const [id,key] of [['updateAutoToggle','autoChecksEnabled'],['updateRumiToggle','rumiAnnouncementsEnabled']])on(id,async()=>{const b=document.getElementById(id);const next=!b?.classList.contains('is-on');await api.setPreferences({[key]:next});await renderUpdater()});
+    on('updateNotificationsButton',async()=>{try{await api.requestNotificationPermission();const b=document.getElementById('updateNotificationsButton');if(b)b.textContent='Notification settings updated'}catch(e){const s=document.getElementById('updateStatus');if(s)s.textContent=e?.message||'Notification permission was not granted.'}});
+    if(!updaterListenerSet)renderUpdater();
+  }
+  window.addEventListener('sheesh-update-open',()=>{openApp('settings');setTimeout(async()=>{document.getElementById('updaterCard')?.scrollIntoView({behavior:'smooth',block:'start'});await renderUpdater();try{showUpdateDialog(await updater()?.getState())}catch(_){}},250)});
   function renderPhoneSettings(){
+    setupUpdaterControls();
+
     const theme=document.getElementById('themeToggle');
     if(theme){theme.classList.toggle('is-on',phoneUi.theme==='light');theme.setAttribute('aria-checked',String(phoneUi.theme==='light'));theme.setAttribute('aria-label',phoneUi.theme==='light'?'Switch to dark theme':'Switch to white theme');theme.onclick=()=>{phoneUi.theme=phoneUi.theme==='light'?'dark':'light';savePhoneUi()}}
-    renderRumiNativeSettings();
     const lockToggle=document.getElementById('lockScreenToggle'),lockHint=document.getElementById('lockStatusHint'),lockSummary=document.getElementById('lockPinSummary');
     if(lockToggle && tg?.Serverless?.call){
       tg.Serverless.call('access',{action:'status'},(err,res)=>{
@@ -965,7 +1032,7 @@
   function openApp(name) {
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, musicView, musicV2View, appStoreView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'appstore') { appStoreView?.classList.remove('hidden'); renderStore(); }
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'music') { musicView?.classList.remove('hidden'); window.ShytphoneMusic?.open(); }
@@ -983,6 +1050,7 @@
     if (name === 'todo') { todoView?.classList.remove('hidden'); todoTab = 'today'; try { renderTodos(); loadTodosCloud(); } catch(_){} }
     if (name === 'shytlyf') { shytLyfView?.classList.remove('hidden'); if(!lyfLoaded)loadShytLyfFromCloud(); else renderShytLyf(); }
     if (name === 'settings') { settingsView?.classList.remove('hidden'); renderPhoneSettings(); }
+    if (name === 'rumiHome') { rumiHomeView?.classList.remove('hidden'); window.RumiHome?.open?.(); renderRumiNativeSettings(); }
     if (name === 'goals') { goalsView?.classList.remove('hidden'); window.ShytphoneGoals?.open(); }
     if (name === 'records') { recordsView?.classList.remove('hidden'); window.ShytphoneRecords?.open(); }
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
@@ -999,7 +1067,7 @@
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, recordsView, browserView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   window.SheeshCloseApp = closeApp;
@@ -1027,7 +1095,7 @@
     if (!taskEditor?.classList.contains('hidden')) { try{saveCurrentTask()}catch(_){} closeTaskEditor(); return true; }
     if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden');currentNoteId=null;formatToolbar?.classList.remove('open');return true; }
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].some(v=>v&&!v.classList.contains('hidden'));
+    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, recordsView, browserView].some(v=>v&&!v.classList.contains('hidden'));
     if(!anyOpen)return false;
     closeApp();
     return true;

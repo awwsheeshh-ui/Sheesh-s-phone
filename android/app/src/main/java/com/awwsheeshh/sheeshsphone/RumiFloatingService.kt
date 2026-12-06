@@ -72,6 +72,11 @@ class RumiFloatingService : Service() {
         const val ACTION_SCREENSHOT_RESULT = "com.awwsheeshh.sheeshsphone.RUMI_SCREENSHOT_RESULT"
         const val ACTION_SET_APP_FOREGROUND = "com.awwsheeshh.sheeshsphone.RUMI_APP_FOREGROUND"
         const val ACTION_IN_APP_TYPING = "com.awwsheeshh.sheeshsphone.RUMI_IN_APP_TYPING"
+        const val ACTION_UPDATE_DISCOVERED = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_DISCOVERED"
+        const val ACTION_UPDATE_PROGRESS = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_PROGRESS"
+        const val ACTION_UPDATE_READY = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_READY"
+        const val ACTION_UPDATE_INSTALLED = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_INSTALLED"
+        const val EXTRA_UPDATE_MESSAGE = "update_message"
         const val EXTRA_IN_FOREGROUND = "in_foreground"
         const val EXTRA_TYPING_ACTIVE = "typing_active"
         const val EXTRA_RESULT_CODE = "result_code"
@@ -194,6 +199,15 @@ class RumiFloatingService : Service() {
             ACTION_IN_APP_TYPING -> {
                 val active = intent.getBooleanExtra(EXTRA_TYPING_ACTIVE, false)
                 behaviourController?.reportInAppTyping(active)
+                return START_STICKY
+            }
+            ACTION_UPDATE_DISCOVERED, ACTION_UPDATE_PROGRESS, ACTION_UPDATE_READY, ACTION_UPDATE_INSTALLED -> {
+                if (isRunning && RumiPrefs.isEnabled(this) && Settings.canDrawOverlays(this)) {
+                    val isReady = intent.action == ACTION_UPDATE_READY
+                    val isCelebration = intent.action == ACTION_UPDATE_INSTALLED || intent.action == ACTION_UPDATE_DISCOVERED
+                    setTemporaryMood(if (isCelebration) "dance" else if (isReady) "love" else "happy", 5000L)
+                    showBubble(intent.getStringExtra(EXTRA_UPDATE_MESSAGE).orEmpty().ifBlank { "A Sheesh's Phone update is here! ✨" }, 5200L)
+                }
                 return START_STICKY
             }
         }
@@ -455,6 +469,7 @@ class RumiFloatingService : Service() {
 
         val pet = RumiOverlayView(this).apply {
             expression = if (RumiPrefs.isSleeping(this@RumiFloatingService)) "sleeping" else RumiPrefs.getMood(this@RumiFloatingService)
+            setWardrobeProfile(RumiPreferences.getActiveHomeProfile(this@RumiFloatingService).optJSONObject("wardrobe"))
             startAnimation()
         }
         val petLp = FrameLayout.LayoutParams(sizePx, sizePx, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
@@ -740,6 +755,7 @@ class RumiFloatingService : Service() {
             params.height = winH
             repositionFromPrefs()
         }
+        rumiView?.setWardrobeProfile(RumiPreferences.getActiveHomeProfile(this).optJSONObject("wardrobe"))
         applyOpacity()
         applyOverlayVisibility()
         if (toolkitController?.isOpen != true) {
@@ -764,6 +780,11 @@ class RumiFloatingService : Service() {
     }
 
     private fun applyOverlayVisibility() {
+        val homeProfile = RumiPreferences.getActiveHomeProfile(this)
+        rumiView?.setWardrobeProfile(homeProfile.optJSONObject("wardrobe"))
+        val personalityIntensity = homeProfile.optInt("intensity", 3).coerceIn(1, 5)
+        rumiView?.intensityScale = 0.65f + ((personalityIntensity - 1) * 0.15f)
+        rumiView?.contentDescription = (homeProfile.optString("rumiName", "Rumi").ifBlank { "Rumi" }) + " floating companion"
         val hidden = RumiPrefs.isHidden(this) || appInForeground || hiddenForCurrentApp || hiddenForCapture
         rootContainer?.visibility = if (hidden) View.GONE else View.VISIBLE
         if (hidden) {
@@ -791,7 +812,31 @@ class RumiFloatingService : Service() {
         if (!RumiPrefs.isSpeechBubbles(this) || RumiPrefs.isHidden(this)) return
         val wrap = bubbleContainer ?: return
         val tv = bubbleText ?: return
-        tv.text = text
+        val homeProfile = RumiPreferences.getActiveHomeProfile(this)
+        val personalityIntensity = homeProfile.optInt("intensity", 3).coerceIn(1, 5)
+        val userName = homeProfile.optString("userName", "").trim()
+        var message = text
+        if (userName.isNotBlank() && homeProfile.optBoolean("useUserName", true) && kotlin.random.Random.nextFloat() < 0.22f && !message.contains(userName, ignoreCase = true)) {
+            message = "Hey $userName, " + message.replaceFirstChar { it.lowercase() }
+        }
+        val traits = homeProfile.optJSONArray("personalities")
+        val activeTraits = (0 until (traits?.length() ?: 0)).mapNotNull { traits?.optString(it) }.toSet()
+        val traitChance = (0.04f + personalityIntensity.coerceIn(1, 5) * 0.025f)
+        if (kotlin.random.Random.nextFloat() < traitChance) {
+            val flavour = when (activeTraits.randomOrNull()) {
+                "sweet" -> " ♡"
+                "playful" -> " Hehe!"
+                "chaotic" -> " CHAOS!!"
+                "sassy" -> " Hmph. 😼"
+                "shy" -> " ...♡"
+                "sleepy" -> " zzz…"
+                "curious" -> " Ooh? 👀"
+                "dramatic" -> " THE DRAMA!!"
+                else -> ""
+            }
+            message += flavour
+        }
+        tv.text = message
         wrap.visibility = View.VISIBLE
         bubbleHideRunnable?.let { handler.removeCallbacks(it) }
         val r = Runnable { wrap.visibility = View.GONE }

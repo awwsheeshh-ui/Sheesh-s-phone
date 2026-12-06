@@ -166,6 +166,41 @@ class RumiPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun getHomeProfile(call: PluginCall) {
+        val accountId = call.getString("accountId")
+        if (accountId.isNullOrBlank()) {
+            call.reject("accountId is required")
+            return
+        }
+        call.resolve(JSObject(RumiPreferences.inspectHomeProfile(context, accountId).toString()))
+        refreshFloatingHomeProfile()
+    }
+
+    @PluginMethod
+    fun saveHomeProfile(call: PluginCall) {
+        val profile = call.getObject("profile")
+        val accountId = call.getString("accountId")
+        if (profile == null || accountId.isNullOrBlank()) {
+            call.reject("profile and accountId are required")
+            return
+        }
+        if (!RumiPreferences.setHomeProfile(context, accountId, org.json.JSONObject(profile.toString()))) {
+            call.reject("Could not save account-scoped Rumi Home profile")
+            return
+        }
+        refreshFloatingHomeProfile()
+        call.resolve(JSObject().put("ok", true))
+    }
+
+    private fun refreshFloatingHomeProfile() {
+        if (RumiFloatingService.isRunning) {
+            context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_REFRESH
+            })
+        }
+    }
+
+    @PluginMethod
     fun getContextSettings(call: PluginCall) {
         call.resolve(JSObject(RumiPreferences.toSettingsJson(context).toString()))
     }

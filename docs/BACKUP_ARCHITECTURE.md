@@ -41,7 +41,7 @@ Sheesh Backup Engine is the permanent, modular, offline-first backup and restore
 | `playlists` | 55 | `music_playlists` snapshot (depends on `music_library`) |
 | `gallery` | 60 | `media_items(kind="gallery")` + photo files |
 | `rumi_config` | 70 | Rumi overlay & Context 2.0 settings + companion brain state |
-| `rumi_customizations` | 75 | Rumi per-app personality profiles, size, opacity, position, mood (depends on `rumi_config`) |
+| `rumi_customizations` | 75 | Rumi Home identity, user nickname, personality traits, wardrobe, saved outfits, per-app profiles, size, opacity, position, mood (depends on `rumi_config`) |
 | `rumi_toolkit` | 80 | Rumi Radial Toolkit 6-slot configuration & open gesture (depends on `rumi_config`) |
 
 ## Archive Layout (`.sheeshbackup`)

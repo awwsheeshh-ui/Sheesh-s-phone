@@ -68,7 +68,12 @@ class SheeshBackupEngineUnitTest {
         val media = linkedMapOf<Long, SheeshDatabaseHelper.MediaItemRecord>()
         val journalMedia = linkedMapOf<Long, SheeshDatabaseHelper.JournalMediaRecord>()
         var rumiConfig = JSONObject().put("enabled", true).put("speechBubbles", true)
-        var rumiCustom = JSONObject().put("mood", "happy").put("app_profiles", JSONArray())
+        var rumiCustom = JSONObject().put("mood", "happy").put("home_profile", JSONObject()
+            .put("ownerAccountId", "123").put("rumiName", "Mochi").put("userName", "Backup User")
+            .put("personalities", JSONArray().put("sweet").put("curious"))
+            .put("wardrobe", JSONObject().put("headwear", "beanie").put("outfit", "hoodie"))
+            .put("outfits", JSONArray().put(JSONObject().put("name", "Cozy").put("wardrobe", JSONObject().put("glasses", "round")))))
+            .put("app_profiles", JSONArray())
         var rumiToolkit = JSONObject().put("open_gesture", "double_tap").put("slots", JSONArray().put(JSONObject().put("actionId", "quick_note").put("enabled", true)))
 
         fun copyStateFrom(other: InMemoryBackupGateway) {
@@ -323,6 +328,13 @@ class SheeshBackupEngineUnitTest {
         assertTrue(restored.error ?: "", restored.success)
         assertTrue(h.gateway.getSnapshot("shytphone:user:1:", "notes")?.data?.contains("Secret Idea") == true)
         assertTrue(h.gateway.getSnapshot("shytphone:user:1:", "goals")?.data?.contains("Ship Backup Engine") == true)
+        val restoredHome = h.gateway.rumiCustom.optJSONObject("home_profile")!!
+        assertEquals("123", restoredHome.optString("ownerAccountId"))
+        assertEquals("Mochi", restoredHome.optString("rumiName"))
+        assertEquals("Backup User", restoredHome.optString("userName"))
+        assertEquals("sweet", restoredHome.optJSONArray("personalities")?.optString(0))
+        assertEquals("beanie", restoredHome.optJSONObject("wardrobe")?.optString("headwear"))
+        assertEquals("Cozy", restoredHome.optJSONArray("outfits")?.optJSONObject(0)?.optString("name"))
         assertEquals("""{"theme":"light"}""", h.gateway.kv["shytphone:user:1:shytphone-phone-ui-v1"])
         assertEquals(1, h.gateway.listMedia("gallery").size)
         assertTrue(File(h.gateway.listMedia("gallery").first().filePath).exists())
