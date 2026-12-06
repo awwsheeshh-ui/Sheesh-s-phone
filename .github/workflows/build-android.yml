@@ -42,10 +42,15 @@ jobs:
         run: npx cap sync android
 
       - name: Decode optional release keystore
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "${{ runner.temp }}/sheesh-release.jks"
-          echo "SHEESH_KEYSTORE_PATH=${{ runner.temp }}/sheesh-release.jks" >> "$GITHUB_ENV"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/sheesh-release.jks"
+            echo "SHEESH_KEYSTORE_PATH=${{ runner.temp }}/sheesh-release.jks" >> "$GITHUB_ENV"
+          else
+            echo "No ANDROID_KEYSTORE_BASE64 secret configured; release APK will use debug signing fallback."
+          fi
 
       - name: Run Android Gradle tests & build Debug APK, Release APK, and Release AAB
         env:
