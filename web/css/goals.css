@@ -1,0 +1,288 @@
+#goalsView{padding:calc(env(safe-area-inset-top) + 8px) 14px 0;background:#111014;color:#f3f1fa;display:flex;flex-direction:column}
+#goalsView.hidden{display:none!important}
+.goals-top{display:flex;align-items:center;gap:11px;min-height:48px;flex-shrink:0}
+.goals-top>div{flex:1;min-width:0}.goals-top h2{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goals-menu,.goals-skip,.goals-save{border:0;border-radius:12px;background:#282431;color:#eee9ff;padding:9px 12px;font-size:14px}
+.goals-save{background:#6652e8;font-size:20px;padding:5px 13px}
+.goals-scroll{flex:1;overflow-y:auto;min-height:0;padding:0 1px 40px;-webkit-overflow-scrolling:touch}
+#goalsView .lg-shell{padding:4px 2px 32px}
+#goalsView .lg-head{padding-top:14px}
+#goalsView .lg-head h2{font-size:29px}
+#goalsView .lg-form{padding:4px 2px 30px}
+#goalsView .lg-form>label{display:flex;flex-direction:column;gap:8px;color:#d8d3e6;font-size:11px}
+#goalsView .lg-form input:not([type=radio]),#goalsView .lg-form textarea,#goalsView .lg-form select{box-sizing:border-box;width:100%;border:1px solid #34303f;border-radius:12px;background:#191722;color:#f5f1ff;padding:13px;font:inherit;font-size:13px;outline:none}
+#goalsView .lg-form textarea{min-height:88px;resize:vertical}
+#goalsView .lg-title-field input{font-weight:750;letter-spacing:.3px}
+#goalsView .lg-goal-icon{align-self:center;position:relative;width:72px;height:72px;border:0;border-radius:17px;background:#282531;color:#c5b8ff;font-size:32px;margin:12px 0 2px}
+#goalsView .lg-goal-icon small{position:absolute;right:5px;bottom:3px;font-size:12px}
+#goalsView .lg-form-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:10px 12px;border:1px solid #ffffff0c;border-radius:13px;background:#1c1a22;color:#eeeaf6;font-size:12px;text-align:left}
+#goalsView .lg-form-row b{font-size:11px;color:#b7acd8;font-weight:600}
+#goalsView .lg-form-row input,#goalsView .lg-form-row select{max-width:58%;background:transparent;border:0;color:#e9e4f3;font-size:11px;text-align:right}
+#goalsView .lg-form-label{display:flex;flex-direction:column;gap:8px;color:#cfc9dc;font-size:11px}
+#goalsView .lg-submit{width:100%;border:0;border-radius:13px;background:#6652e8;color:white;padding:14px;font-weight:750}
+#goalsView .lg-area-list{display:flex;flex-direction:column;gap:7px;padding:18px 2px}
+#goalsView .lg-area-option{display:flex;align-items:center;gap:12px;width:100%;padding:15px;border:1px solid #ffffff0c;border-radius:14px;background:#201e27;color:#e9e5f0;text-align:left;font-size:13px}
+#goalsView .lg-area-option span{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:#ffffff0b;color:#a99aff;font-size:17px}
+#goalsView .lg-area-option b{margin-left:auto;color:#888197;font-size:19px}
+#goalsView .lg-history{display:flex;align-items:end;gap:8px;min-height:105px;padding-top:10px}
+#goalsView .lg-history>span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:end;height:90px;gap:5px}
+#goalsView .lg-history i{display:block;width:100%;max-width:20px;min-height:4px;border-radius:5px 5px 2px 2px;background:#8b7cf6}
+#goalsView .lg-history small{font-size:8px;color:#8f899f;writing-mode:vertical-rl}
+@media(max-width:360px){#goalsView .lg-field-grid{grid-template-columns:1fr}}
+
+.goals-art{background:linear-gradient(145deg,#a99aff,#6755d9)!important;color:#fff}
+
+
+/* Goal cover upload + refined progress treatment */
+#goalsView .lg-banner-upload{width:100%;min-height:64px;border:1px dashed #625a78;border-radius:14px;background:#1b1924;color:#d9d1f4;margin:8px 0 14px;font-size:13px}
+#goalsView .lg-banner-preview{position:relative;margin:8px 0 14px}
+#goalsView .lg-banner-preview img{display:block;width:100%;height:145px;object-fit:cover;border-radius:14px}
+#goalsView .lg-banner-preview button{position:absolute;right:8px;bottom:8px;border:0;border-radius:9px;padding:7px 10px;background:#17151dcc;color:#fff}
+#goalsView .lg-detail-cover{width:100%;height:155px;object-fit:cover;border-radius:16px;margin-bottom:15px;display:block}
+#goalsView .lg-card .lg-track{height:10px!important;border-radius:99px!important;background:#302b3d!important;overflow:hidden;box-shadow:inset 0 1px 3px #0008}
+#goalsView .lg-card .lg-track i{height:100%;display:block;border-radius:99px;background:linear-gradient(90deg,#7663ed,#b5a5ff)!important;box-shadow:0 0 12px #8b7cf666;transition:width .45s ease}
+#goalsView .lg-big-progress .lg-track{height:14px;border-radius:99px;background:#302b3d;overflow:hidden;box-shadow:inset 0 1px 3px #0008}
+#goalsView .lg-big-progress .lg-track i{height:100%;display:block;border-radius:99px;background:linear-gradient(90deg,#6754e8,#a99aff 75%,#d2c9ff);box-shadow:0 0 16px #8b7cf677;transition:width .5s ease}
+
+#goalsView .lg-icon{width:62px;height:62px;flex:0 0 62px;overflow:hidden;border-radius:15px;background:#282531;display:grid;place-items:center}
+#goalsView .lg-icon img{width:100%;height:100%;object-fit:cover;display:block}
+#goalsView .lg-detail-cover{width:100%;height:190px;object-fit:cover;border-radius:17px;margin-bottom:15px;display:block}
+#goalsView .lg-crop-frame{width:100%;height:170px;overflow:hidden;border-radius:14px;background:#201d2a}
+#goalsView .lg-crop-frame img{width:100%;height:100%;object-fit:cover}
+#goalsView .lg-crop-tools{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px 2px}
+#goalsView .lg-crop-tools label{font-size:10px;color:#aaa2bc;display:grid;gap:5px}
+#goalsView .lg-crop-tools input{width:100%;accent-color:#9b8cff}
+#goalsView .lg-chart-wrap{width:100%;padding-top:10px}
+#goalsView .lg-history-chart{width:100%;height:auto;overflow:visible}
+#goalsView .lg-chart-grid{stroke:#ffffff12;stroke-width:1;stroke-dasharray:3 4}
+#goalsView .lg-chart-axis{stroke:#777087;stroke-width:1;fill:none}
+#goalsView .lg-chart-label{fill:#918aa1;font-size:9px}
+#goalsView .lg-chart-line{fill:none;stroke:#a99aff;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+#goalsView .lg-chart-dot{fill:#d5ceff;stroke:#7867ed;stroke-width:2}
+#goalsView .lg-chart-dates{display:flex;justify-content:space-between;color:#918aa1;font-size:9px}
+#goalsView .lg-task-backdrop{position:absolute;inset:0;z-index:40;background:#08070bcc;display:flex;align-items:flex-end;padding:12px}
+#goalsView .lg-task-composer{width:100%;max-height:88%;overflow:auto;border:1px solid #393346;border-radius:20px;background:#1b1923;padding:12px 15px 20px;box-shadow:0 -12px 40px #0008}
+#goalsView .lg-task-grabber{width:38px;height:4px;border-radius:8px;background:#6b6577;margin:0 auto 14px}
+#goalsView .lg-task-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#goalsView .lg-task-head h3{font-size:17px}
+#goalsView .lg-task-head button{border:0;background:transparent;color:#d8d0ec;font-size:24px}
+#goalsView .lg-task-composer>label{display:grid;gap:6px;margin:10px 0;color:#aaa2bc;font-size:10px}
+#goalsView .lg-task-composer input:not([type=checkbox]),#goalsView .lg-task-composer textarea,#goalsView .lg-task-composer select{width:100%;box-sizing:border-box;border:1px solid #393446;border-radius:10px;background:#24212e;color:#f2eef9;padding:11px;font:inherit;font-size:12px}
+#goalsView .lg-task-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#goalsView .lg-task-composer .lg-task-check{display:flex;align-items:center;gap:9px;font-size:12px}
+
+/* Clean Goals redesign: artwork is a single choice (logo OR image). */
+#goalsView .lg-clean-form{gap:12px;padding-bottom:28px}
+#goalsView .lg-art-picker{display:flex;flex-direction:column;align-items:center;gap:10px;margin:4px 0 12px}
+#goalsView .lg-art-button{width:100%;min-height:86px;border:1px dashed #514b60;border-radius:15px;background:#201d29;color:#e9e4f5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+#goalsView .lg-art-button>span{font-size:28px;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;overflow:hidden}
+#goalsView .lg-art-button img{width:100%;height:100%;object-fit:cover}
+#goalsView .lg-art-button small{font-size:10px;color:#a9a2b7}
+#goalsView .lg-art-options{display:flex;gap:8px;width:100%}
+#goalsView .lg-art-options button,#goalsView .lg-impact-options button{flex:1;border:1px solid #393447;border-radius:10px;background:#24212e;color:#d8d1e6;padding:10px;font-size:11px}
+#goalsView .lg-icon-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;width:100%}
+#goalsView .lg-icon-grid button{aspect-ratio:1;border:1px solid #393447;border-radius:9px;background:#24212e;color:#eee;font-size:20px}
+#goalsView .lg-clean-form>input[name=title],#goalsView .lg-clean-form>textarea{width:100%;box-sizing:border-box;border:1px solid #393447;border-radius:12px;background:#211e29;color:#f5f1fb;padding:13px;font:inherit;font-size:13px}
+#goalsView .lg-clean-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #ffffff12;color:#b8b1c5;font-size:12px}
+#goalsView .lg-impact-options{display:flex;gap:6px}
+#goalsView .lg-impact-options button{padding:7px 11px}
+#goalsView .lg-impact-options button.selected{background:#443b70;border-color:#8e7cf4;color:#fff}
+#goalsView .lg-clean-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#goalsView .lg-clean-dates label,#goalsView .lg-clean-area{display:grid;gap:6px;color:#aaa2bc;font-size:11px}
+#goalsView .lg-clean-dates input,#goalsView .lg-clean-area select{width:100%;box-sizing:border-box;background:#211e29;color:#eee;border:1px solid #393447;border-radius:10px;padding:10px;font:inherit}
+#goalsView .lg-clean-colors{display:grid;gap:10px;color:#aaa2bc;font-size:11px;padding:5px 0}
+#goalsView .lg-color-palette{display:flex;gap:12px;flex-wrap:wrap}
+#goalsView .lg-color-palette button{width:27px;height:27px;border-radius:50%;border:2px solid transparent;background:var(--swatch)}
+#goalsView .lg-color-palette button.selected{outline:2px solid #eee;outline-offset:3px}
+#goalsView .lg-clean-hero{padding:0 0 18px;overflow:hidden}
+#goalsView .lg-full-cover{width:calc(100% + 32px);height:230px;margin:0 -16px 18px;display:block;object-fit:cover;border-radius:0}
+#goalsView .lg-large-logo{width:100%;height:150px;margin:0 0 18px;border-radius:0;background:#24212e;display:grid;place-items:center;font-size:54px}
+#goalsView .lg-clean-hero>.lg-eyebrow,#goalsView .lg-clean-hero>h2,#goalsView .lg-clean-hero>p,#goalsView .lg-clean-hero>.lg-more{margin-left:16px}
+#goalsView .lg-detail-tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr 1fr;background:#191720;border-radius:12px;padding:4px;margin:10px 0 14px}
+#goalsView .lg-detail-tabs button{border:0;border-radius:9px;background:transparent;color:#aaa2b8;padding:11px;font-size:12px}
+#goalsView .lg-detail-tabs button.active{background:#37314f;color:#fff}
+#goalsView .lg-clean-panel{margin-bottom:12px}
+#goalsView .lg-task-list-clean{display:grid;gap:4px}
+#goalsView .lg-task-item-clean{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:12px 2px;border:0;border-bottom:1px solid #ffffff12;background:transparent;color:#eee}
+#goalsView .lg-task-check{width:18px;height:18px;border:1.5px solid #89819a;border-radius:50%;display:grid;place-items:center;flex:0 0 18px}
+#goalsView .lg-task-check.done{background:#8c7cf3;border-color:#8c7cf3}
+#goalsView .lg-task-item-copy{display:grid;gap:4px;flex:1;min-width:0}
+#goalsView .lg-task-item-copy strong{font-size:12px;font-weight:600}
+#goalsView .lg-task-item-copy small{font-size:10px;color:#9991a8}
+#goalsView .lg-clean-task{display:grid;gap:12px}
+#goalsView .lg-clean-task>input[name=title],#goalsView .lg-clean-task>textarea{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid #ffffff20;background:transparent;color:#f4f0fb;padding:10px 2px;font:inherit;font-size:14px;outline:none}
+#goalsView .lg-task-meta{display:flex;gap:8px}
+#goalsView .lg-task-meta button{border:1px solid #393447;background:#24212e;color:#bcb4ce;border-radius:20px;padding:8px 11px;font-size:10px}
+#goalsView .lg-task-link{padding:10px;border-radius:9px;background:#24212e;color:#bcb4ce;font-size:11px}
+#goalsView .lg-task-detail{padding:8px 18px 30px}
+#goalsView .lg-task-detail-title label{display:flex;align-items:center;gap:10px}
+#goalsView #lgTaskTitle{flex:1;min-width:0;background:transparent;border:0;color:#f5f1fb;font-size:20px;font-weight:650;padding:10px 0}
+#goalsView #lgTaskDescription{width:100%;box-sizing:border-box;margin:12px 0;background:transparent;border:0;color:#c5bed0;font:inherit;resize:vertical}
+#goalsView .lg-task-detail-meta{display:flex;gap:8px;color:#a9a1b5;font-size:11px;padding:12px 0;border-bottom:1px solid #ffffff18}
+#goalsView .lg-subtasks{margin-top:22px}
+#goalsView .lg-subtask-row{display:flex;align-items:center;gap:10px;padding:12px 2px;border-bottom:1px solid #ffffff12;color:#eee;font-size:13px}
+#goalsView .lg-subtask-row span{flex:1}
+#goalsView .lg-subtask-row button{border:0;background:transparent;color:#958da2;font-size:18px}
+#goalsView .lg-subtask-add{display:flex;gap:8px;margin-top:12px}
+#goalsView .lg-subtask-add input{flex:1;min-width:0;background:#211e29;border:1px solid #393447;border-radius:10px;padding:11px;color:#fff}
+#goalsView .lg-subtask-add button{border:0;border-radius:10px;background:#7464df;color:#fff;padding:0 14px}
+
+/* Goals reference-style floating navigation and expanded task rows */
+#goalsView .lg-floating-nav{position:fixed;z-index:30;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);width:min(92%,430px);display:flex;align-items:center;gap:8px;padding:7px;border-radius:40px;background:#292633ef;border:1px solid #ffffff18;box-shadow:0 10px 32px #0009;backdrop-filter:blur(18px)}
+#goalsView .lg-floating-switch{display:flex;flex:1;min-width:0;gap:4px}
+#goalsView .lg-floating-switch button{flex:1;border:0;border-radius:28px;background:transparent;color:#c2bdcd;padding:13px 10px;font-size:13px;white-space:nowrap}
+#goalsView .lg-floating-switch button.active{background:#4a4168;color:#fff}
+#goalsView .lg-floating-add{width:56px;height:56px;flex:0 0 56px;border:0;border-radius:50%;background:#6652e8;color:#fff;font-size:34px;line-height:1}
+#goalsView .goals-scroll{padding-bottom:112px}
+#goalsView .lg-task-selected{min-height:2px}
+#goalsView .lg-picker-backdrop{position:absolute;inset:0;z-index:52;background:#08070bcc;display:flex;align-items:flex-end;padding:12px}
+#goalsView .lg-picker-card{width:100%;border:1px solid #393346;border-radius:19px;background:#211e2a;padding:13px 15px 18px;box-shadow:0 -10px 34px #0009}
+#goalsView .lg-picker-card>input{box-sizing:border-box;width:100%;padding:13px;border:1px solid #393447;border-radius:11px;background:#292633;color:#fff;font:inherit}
+#goalsView .lg-picker-options{display:grid;gap:7px;margin:12px 0}
+#goalsView .lg-picker-options button{padding:12px;border:1px solid #393447;border-radius:11px;background:#292633;color:#eee;text-align:left}
+#goalsView .lg-picker-options button.selected{border-color:#9b8cff;background:#423a5e}
+#goalsView .lg-picker-card .lg-submit{margin-top:14px}
+#goalsView .lg-task-expand{border-bottom:1px solid #ffffff12}
+#goalsView .lg-task-row{display:flex;align-items:center;gap:12px}
+#goalsView .lg-task-item-clean{flex:1;padding:14px 3px;gap:14px;border:0}
+#goalsView .lg-task-check{width:36px;height:36px;flex:0 0 36px;border:2px solid #777183;border-radius:10px;font-size:18px;color:#fff;background:transparent;display:grid;place-items:center}
+#goalsView .lg-task-check.done{background:#8c7cf3;border-color:#8c7cf3}
+#goalsView .lg-task-chevron{font-size:20px;color:#a59db2;transition:transform .2s}
+#goalsView .lg-task-item-clean.expanded .lg-task-chevron{transform:rotate(180deg)}
+#goalsView .lg-task-sublist{padding:2px 4px 12px 48px}
+#goalsView .lg-subtask-inline{display:flex;align-items:center;gap:11px;padding:9px 0;color:#dcd7e7;font-size:12px}
+#goalsView .lg-subtask-inline input{appearance:none;width:25px;height:25px;flex:0 0 25px;border:2px solid #777183;border-radius:8px;background:transparent}
+#goalsView .lg-subtask-inline input:checked{background:#8c7cf3;border-color:#8c7cf3;box-shadow:inset 0 0 0 5px #8c7cf3}
+#goalsView .lg-inline-subtask-add{display:flex;gap:8px;margin-top:8px}
+#goalsView .lg-inline-subtask-add input{flex:1;min-width:0;padding:10px;border:1px solid #393447;border-radius:10px;background:#211e29;color:#fff}
+#goalsView .lg-inline-subtask-add button{width:40px;border:0;border-radius:10px;background:#6652e8;color:#fff;font-size:20px}
+#goalsView #lgBannerRemove{position:static;display:block;margin:8px 0 0 auto}
+#goalsView .lg-crop-tools{position:relative;z-index:1}
+@media(max-width:380px){#goalsView .lg-floating-switch button{font-size:11px;padding:12px 7px}#goalsView .lg-floating-add{width:50px;height:50px;flex-basis:50px}}
+
+/* Reference-matched goal detail: edge-to-edge artwork and native-safe floating controls */
+#goalsView .lg-detail-scroll{padding-left:0;padding-right:0;padding-bottom:150px}
+#goalsView .lg-detail-scroll>.lg-shell{padding:0 14px 32px;background:transparent;border:0;border-radius:0;box-shadow:none}
+#goalsView .lg-detail-hero.lg-clean-hero{margin:0 -14px 16px;padding:0 14px 18px;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
+#goalsView .lg-clean-hero .lg-full-cover{width:calc(100% + 28px);height:clamp(230px,42vh,360px);margin:0 -14px 18px;border:0;border-radius:0;object-fit:cover;display:block}
+#goalsView .lg-clean-hero>.lg-eyebrow,#goalsView .lg-clean-hero>h2,#goalsView .lg-clean-hero>p,#goalsView .lg-clean-hero>.lg-more{margin-left:0}
+#goalsView .lg-floating-nav{bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:35}
+#goalsView .lg-detail-scroll{scroll-padding-bottom:150px}
+#goalsView .lg-task-sublist[hidden],#goalsView .lg-inline-subtask-add[hidden],#goalsView .lg-subtask-plus[hidden]{display:none!important}
+#goalsView .lg-task-sublist{padding:2px 4px 12px 50px}
+#goalsView .lg-subtask-inline{gap:8px;padding:6px 0;font-size:11px;color:#c9c3d4}
+#goalsView .lg-subtask-inline input{appearance:none;width:20px;height:20px;flex:0 0 20px;border:1.8px solid #777183;border-radius:6px;background:transparent;display:grid;place-items:center}
+#goalsView .lg-subtask-inline input:checked{background:#8c7cf3;border-color:#8c7cf3;box-shadow:inset 0 0 0 4px #211e29}
+#goalsView .lg-subtask-plus{width:30px;height:30px;margin-top:5px;border:1px solid #6554d6;border-radius:9px;background:#6652e8;color:white;font-size:20px;line-height:1}
+#goalsView .lg-inline-subtask-add{display:flex;gap:7px;margin-top:7px}
+#goalsView .lg-inline-subtask-add input{min-width:0;flex:1;padding:8px 10px;border:1px solid #393447;border-radius:9px;background:#211e29;color:#fff;font-size:11px}
+#goalsView .lg-inline-subtask-add button{padding:0 12px;border:0;border-radius:9px;background:#6652e8;color:#fff;font-size:11px}
+#goalsView .lg-no-subtasks{margin:4px 0;color:#827b91;font-size:10px}
+#goalsView .lg-roadmap-row input[type=checkbox],#goalsView #lgTaskDone{appearance:none;width:28px;height:28px;flex:0 0 28px;border:2px solid #777183;border-radius:8px;background:transparent;display:grid;place-items:center;margin:0}
+#goalsView .lg-roadmap-row input[type=checkbox]:checked,#goalsView #lgTaskDone:checked{background:#8c7cf3;border-color:#8c7cf3}
+#goalsView .lg-roadmap-row input[type=checkbox]:checked:after,#goalsView #lgTaskDone:checked:after{content:'✓';color:#fff;font-size:18px;font-weight:700}
+#goalsView .lg-roadmap-row{gap:12px;min-height:62px}
+#goalsView .lg-task-detail-title #lgTaskDone{width:30px;height:30px;flex-basis:30px}
+@media(max-width:380px){#goalsView .lg-floating-nav{width:calc(100% - 28px);bottom:calc(env(safe-area-inset-bottom) + 10px)}}
+
+/* Compact reference-style Overview / Tasks switcher; task creation belongs to Tasks */
+#goalsView .lg-floating-nav{width:min(76%,310px);max-width:310px;padding:5px;gap:0;border-radius:32px;}
+#goalsView .lg-floating-switch{width:100%;flex:1;gap:3px}
+#goalsView .lg-floating-switch button{min-height:42px;padding:10px 9px;font-size:13px;line-height:1.1}
+#goalsView .lg-floating-add{display:none!important}
+#goalsView .lg-task-page-add{width:38px;height:38px;flex:0 0 38px;border:1px solid #4b435f;border-radius:12px;background:#292633;color:#cfc5f4;font-size:23px;line-height:1}
+#goalsView .lg-crop-frame{height:auto;aspect-ratio:16/9;max-height:250px;border-radius:13px}
+#goalsView .lg-crop-frame img,#goalsView .lg-banner-preview img{width:100%;height:100%;object-fit:cover;aspect-ratio:16/9}
+#goalsView .lg-banner-preview img{height:auto;max-height:250px}
+#goalsView .lg-detail-cover.lg-full-cover{width:calc(100% + 28px);height:clamp(210px,34vh,300px);aspect-ratio:16/9;object-fit:cover}
+@media(max-width:380px){#goalsView .lg-floating-nav{width:min(78%,290px)}#goalsView .lg-floating-switch button{font-size:12px;padding:9px 7px}}
+
+/* Fit the launcher artwork to its tile rather than rendering a smaller tile inside it. */
+.app-icon .goals-art svg{width:100%!important;height:100%!important;display:block;filter:none}
+
+/* Balanced, readable roadmap and consistently centered add controls. */
+#goalsView .lg-roadmap-row{gap:10px;min-height:54px;padding:10px 0}
+#goalsView .lg-roadmap-row input[type=checkbox]{width:22px;height:22px;flex:0 0 22px;border-radius:6px}
+#goalsView .lg-roadmap-row input[type=checkbox]:checked:after{font-size:14px}
+#goalsView .lg-step-no{font-size:11px}
+#goalsView .lg-step-copy strong{font-size:14px;line-height:1.3}
+#goalsView .lg-step-copy small{font-size:11px;line-height:1.3}
+#goalsView .lg-panel-head .lg-roadmap-add,#goalsView .lg-panel-head .lg-task-page-add{box-sizing:border-box;width:36px;height:36px;min-width:36px;flex:0 0 36px;padding:0;display:grid;place-items:center;border:1px solid #4b435f;border-radius:11px;background:#292633;color:#d7cdf7}
+#goalsView .lg-roadmap-add svg,#goalsView .lg-task-page-add svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+
+/* A real tick instead of the inset-square checked state. */
+#goalsView .lg-subtask-inline input[type=checkbox],#goalsView .lg-subtask-row input[type=checkbox]{appearance:none;-webkit-appearance:none;box-sizing:border-box;width:20px;height:20px;flex:0 0 20px;margin:0;border:1.8px solid #8c8499;border-radius:6px;background:transparent;display:grid;place-items:center;cursor:pointer}
+#goalsView .lg-subtask-inline input[type=checkbox]:checked,#goalsView .lg-subtask-row input[type=checkbox]:checked{background:#8c7cf3;border-color:#8c7cf3;box-shadow:none}
+#goalsView .lg-subtask-inline input[type=checkbox]:checked::after,#goalsView .lg-subtask-row input[type=checkbox]:checked::after{content:'';width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+#goalsView .lg-subtask-inline input:focus-visible,#goalsView .lg-subtask-row input:focus-visible,#goalsView .lg-roadmap-row input:focus-visible{outline:2px solid #d2c9ff;outline-offset:3px}
+
+/* Compact pill with separately sized icons and labels. */
+#goalsView .lg-floating-nav{width:min(70%,270px);max-width:270px;padding:3px;border-radius:28px}
+#goalsView .lg-floating-switch{gap:2px}
+#goalsView .lg-floating-switch button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:40px;padding:8px 6px;font-size:12px;line-height:1.1}
+#goalsView .lg-floating-switch svg{width:14px;height:14px;flex:0 0 14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:380px){#goalsView .lg-floating-nav{width:min(72%,260px)}#goalsView .lg-floating-switch button{font-size:12px;padding:8px 5px}}
+
+/* Simplified Goals home and immersive detail cover. */
+#goalsView .lg-toolbar{justify-content:flex-end;margin-bottom:14px}
+#goalsView .lg-toolbar select{min-height:40px;max-width:none;padding:0 12px;font-size:12px}
+#goalsView .lg-section-title{justify-content:flex-end;margin-bottom:12px}
+#goalsView .lg-custom-area{display:flex;flex-direction:column;gap:8px;color:#cfc9dc;font-size:12px}
+#goalsView .lg-custom-area[hidden]{display:none}
+#goalsView .lg-custom-area input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #393447;border-radius:10px;background:#211e29;color:#fff;font:inherit}
+#goalsView .lg-detail-scroll{margin: -8px -14px 0;width:calc(100% + 28px);padding-bottom:150px;scroll-padding-bottom:150px}
+#goalsView .lg-detail-scroll>.lg-shell{padding:0 14px 32px}
+#goalsView .lg-detail-hero.lg-clean-hero{margin:0 -14px 16px;padding:0 0 18px}
+#goalsView .lg-cover-wrap{position:relative;width:100%;height:clamp(230px,36vh,330px);overflow:hidden;background:#211e2b}
+#goalsView .lg-cover-wrap .lg-detail-cover.lg-full-cover{width:100%;height:100%;margin:0;aspect-ratio:auto;object-fit:cover}
+#goalsView .lg-cover-fallback{height:100%;display:grid;place-items:center;background:linear-gradient(145deg,color-mix(in srgb,var(--lg-accent) 38%,#24202d),#17151c);color:#fff;font-size:72px}
+#goalsView .lg-cover-control{position:absolute;top:calc(env(safe-area-inset-top) + 14px);display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#111015e8;color:#fff;font-size:26px;line-height:1;box-shadow:0 3px 12px #0004}
+#goalsView .lg-cover-back{left:16px}#goalsView .lg-cover-menu{right:16px}
+#goalsView .lg-hero-info{padding:18px 17px 0}
+#goalsView .lg-hero-area{color:#aaa3b5;font-size:13px;line-height:1.4}
+#goalsView .lg-hero-info h2{margin:8px 0 12px;font-size:25px;overflow-wrap:anywhere}
+#goalsView .lg-hero-meta{display:flex;flex-wrap:wrap;gap:8px}
+#goalsView .lg-hero-meta span{padding:7px 10px;border:1px dashed #ffffff35;border-radius:11px;color:#b7b0c2;font-size:12px}
+#goalsView .lg-hero-info .lg-more{margin-top:12px}
+
+/* Original supplied Goals artwork fills the launcher tile. */
+.app-icon .goals-art img{width:100%;height:100%;display:block;object-fit:cover}
+
+/* Compact goal cards: title, progress, impact and deadline. */
+#goalsView .lg-card{padding:12px;margin-bottom:9px;border-radius:18px}
+#goalsView .lg-card-main{min-width:0;gap:12px}
+#goalsView .lg-card .lg-icon{width:52px;height:52px;flex:0 0 52px;border-radius:13px}
+#goalsView .lg-card-copy{gap:7px;min-width:0}
+#goalsView .lg-card-copy strong{font-size:15px;line-height:1.2}
+#goalsView .lg-card-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;color:#a8a1b4;font-size:11px;line-height:1.3}
+#goalsView .lg-card-progress{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#goalsView .lg-card .lg-card-progress .lg-track{display:block;width:30px;height:6px!important;flex:0 0 30px;margin:0;box-shadow:none}
+#goalsView .lg-card-impact{color:#c3b7f1;white-space:nowrap}
+#goalsView .lg-card-deadline{white-space:nowrap}
+#goalsView .lg-card-main:focus-visible{outline:2px solid #c8bcff;outline-offset:4px;border-radius:10px}
+
+/* Center the composer in the usable area above system navigation. */
+#goalsView .lg-task-backdrop{inset:0 0 env(safe-area-inset-bottom) 0;align-items:center;justify-content:center;padding:16px}
+#goalsView .lg-task-composer{max-width:440px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 12px 40px #0008}
+#goalsView .lg-picker-backdrop{align-items:center;justify-content:center;padding:12px}
+#goalsView .lg-picker-card{max-width:420px;max-height:100%;overflow-y:auto}
+
+/* Task tree with action buttons kept separate from the expand control. */
+#goalsView .lg-task-row{gap:8px}
+#goalsView .lg-task-check{width:27px;height:27px;flex:0 0 27px;border-radius:8px;font-size:15px;padding:0}
+#goalsView .lg-task-item-clean{width:auto;min-width:0;flex:1;padding:12px 3px}
+#goalsView .lg-task-item-copy strong{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+#goalsView .lg-task-item-copy small{font-size:11px}
+#goalsView .lg-row-action{display:grid;place-items:center;flex:0 0 32px;width:32px;height:36px;padding:7px;color:#a9a1b5;background:transparent;border:0;border-radius:8px}
+#goalsView .lg-row-action svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#goalsView .lg-row-action:focus-visible,#goalsView .lg-task-item-clean:focus-visible{outline:2px solid #d2c9ff;outline-offset:1px}
+#goalsView .lg-task-sublist{position:relative;margin-left:13px;padding:2px 0 12px 25px;border-left:1px solid #736994}
+#goalsView .lg-subtask-node{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:2px;min-width:0}
+#goalsView .lg-subtask-node::before{content:'';position:absolute;left:-25px;top:20px;width:18px;border-top:1px solid #736994}
+#goalsView .lg-subtask-node::after{content:'';position:absolute;left:-10px;top:17px;width:5px;height:5px;border-top:1px solid #a99bcf;border-right:1px solid #a99bcf;transform:rotate(45deg)}
+#goalsView .lg-subtask-inline{flex:1;min-width:0;gap:9px;padding:7px 0;font-size:14px;line-height:1.3}
+#goalsView .lg-subtask-inline span{min-width:0;overflow-wrap:anywhere}
+#goalsView .lg-subtask-edit{display:flex;flex:0 0 100%;gap:6px;padding:4px 0 8px}
+#goalsView .lg-subtask-edit[hidden]{display:none}
+#goalsView .lg-subtask-edit input{flex:1;min-width:0;padding:8px;border:1px solid #62577d;border-radius:8px;background:#211e29;color:#fff;font:inherit;font-size:13px}
+#goalsView .lg-subtask-edit button{padding:8px;border-radius:8px;background:#373047;color:#eee;font-size:11px}

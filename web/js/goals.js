@@ -1,0 +1,251 @@
+(() => {
+  'use strict';
+  const root=document.getElementById('goalsView');
+  if(!root)return;
+  const rootAnchor=document.createComment?.('goals-app-anchor')||null;if(rootAnchor)root.parentNode?.insertBefore(rootAnchor,root);
+  let embedded=false;
+  const tg=window.Telegram?.WebApp;
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const userId=Number(tg?.initDataUnsafe?.user?.id)||0;
+  const prefix=userId?'shytphone:user:'+userId+':':'shytphone:guest:';
+  const key=prefix+'shytphone-goals-v1';
+  const legacyKey=prefix+'shytphone-shyt-lyf-v1';
+  const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))??fallback}catch(_){return fallback}};
+  const today=()=>new Date().toLocaleDateString('en-CA');
+  const areas=['Work & Career','Health','Personal development','Academic','Custom'];
+  const areaIcons={'Work & Career':'▣','Health':'◎','Personal development':'✦','Academic':'⌘','Custom':'◇'};
+  const colors=['#8b7cf6','#e879a8','#f08b62','#e5b85c','#62b99b','#5ba9d8','#9b91d1','#d47777','#7d9a83'];
+  const icons=['✦','◎','↗','◈','♡','⌁','⌂','✧','☼','⌘','△','◇','⚕','★','♧','☘'];
+  const legacy=read(legacyKey,{});
+  let goals=read(key,null);
+  if(!Array.isArray(goals)){
+    goals=Array.isArray(legacy.goals)?legacy.goals.map(g=>({...g,progressHistory:Array.isArray(g.progressHistory)?g.progressHistory:[]})):[];
+    localStorage.setItem(key,JSON.stringify(goals));
+  }
+  let tasks=read(prefix+'shytphone-goal-tasks-v1',null);
+  if(!Array.isArray(tasks)){tasks=Array.isArray(legacy.plan)?legacy.plan.filter(t=>t.goalId).map(t=>({id:t.id||uid(),title:t.title||'Untitled task',date:t.date||'',done:!!t.done,goalId:t.goalId})):[];localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks));}
+  let selectedArea='';
+  let currentGoal=null;
+  let currentTab='overview';
+  const expandedTasks=new Set();
+  function updateTaskCompletion(t){
+    if(Array.isArray(t.subtasks)&&t.subtasks.length)t.done=t.subtasks.every(sub=>!!sub.done);
+    if(t.todoId)todoApi()?.update(t.todoId,{completed:!!t.done,subtasks:(t.subtasks||[]).map(sub=>({text:sub.title,done:!!sub.done}))});
+  }
+  const syncKey=prefix+'shytphone-goals-sync-v1';
+  const syncBackupKey=prefix+'shytphone-goals-conflict-backup-v1';
+  const storedSync=read(syncKey,null);
+  let syncRevision=Number.isSafeInteger(storedSync?.revision)?storedSync.revision:0;
+  let syncDirty=storedSync ? !!storedSync.dirty : !!(goals.length||tasks.length);
+  let syncLoaded=false,syncLoading=false,syncBusy=false,syncTimer=null,syncGeneration=0,syncConflict=false;
+  function persistSync(){localStorage.setItem(syncKey,JSON.stringify({revision:syncRevision,dirty:syncDirty}))}
+  function callGoals(input,callback){
+    if(!tg?.Serverless?.call){callback(new Error('Open Shytphone in Telegram to sync Goals.'));return}
+    try{tg.Serverless.call('goals',input,(error,response)=>{
+      if(response===undefined){if(error instanceof Error||error?.message||error?.error){callback(error);return}response=error;error=null}
+      if(error){callback(error);return}
+      const result=response?.result??response;
+      if(result?.error){callback(new Error(result.error));return}
+      callback(null,result);
+    })}catch(error){callback(error)}
+  }
+  function warnConflict(){
+    syncConflict=true;
+    const message='Goals could not sync because another device has newer changes. Your local Goals are still saved on this device; do not clear app data.';
+    console.warn(message);
+    if(tg?.showAlert){try{tg.showAlert(message)}catch(_){}}
+    if(!root.classList.contains('hidden')&&!root.querySelector('[data-goals-back]'))renderHome();
+  }
+  function resolveGoalsConflict(){
+    if(!syncConflict||syncBusy)return;
+    const useDevice=confirm('Use Goals from this device? The cloud copy will be backed up on this device before it is replaced.');
+    if(!useDevice&&!confirm('Use cloud Goals instead? This device copy will be backed up before it is replaced. Cancel keeps both unchanged.'))return;
+    const generation=syncGeneration;
+    callGoals({action:'load'},(error,result)=>{
+      if(error||!Array.isArray(result?.goals)||!Array.isArray(result?.tasks)||!Number.isSafeInteger(result.revision)){alert('Could not load the cloud copy. Nothing was changed.');return}
+      if(generation!==syncGeneration){alert('Goals changed while resolving. Please try again.');return}
+      try{localStorage.setItem(syncBackupKey,JSON.stringify(useDevice?{goals:result.goals,tasks:result.tasks,revision:result.revision}:{goals,tasks,revision:syncRevision}))}catch(_){alert('Could not save a backup on this device. Nothing was changed.');return}
+      syncRevision=result.revision;syncConflict=false;syncLoaded=true;
+      if(useDevice){syncDirty=true;persistSync();flushGoals()}else{goals=result.goals;tasks=result.tasks;syncDirty=false;localStorage.setItem(key,JSON.stringify(goals));localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks));persistSync()}
+      renderHome();
+    });
+  }
+  function loadGoals(){
+    if(syncLoaded){flushGoals();return}
+    if(syncLoading||!tg?.Serverless?.call)return;
+    syncLoading=true;
+    callGoals({action:'load'},(error,result)=>{
+      syncLoading=false;
+      if(error||!Array.isArray(result?.goals)||!Array.isArray(result?.tasks)||!Number.isSafeInteger(result?.revision)){console.warn('Goals load failed',error||result);return}
+      syncLoaded=true;
+      if(syncDirty){
+        if(syncRevision!==result.revision){warnConflict();return}
+        flushGoals();return;
+      }
+      if(root.querySelector('[data-goals-back]')){syncLoaded=false;return}
+      syncRevision=result.revision;
+      goals=result.goals;tasks=result.tasks;
+      localStorage.setItem(key,JSON.stringify(goals));localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks));persistSync();
+      if(!root.classList.contains('hidden')&&!root.querySelector('[data-goals-back]'))renderHome();
+    });
+  }
+  function flushGoals(){
+    if(syncTimer){clearTimeout(syncTimer);syncTimer=null}
+    if(!syncLoaded||syncBusy||!syncDirty||syncConflict)return;
+    syncBusy=true;const generation=syncGeneration;
+    const snapshot={action:'save',goals:JSON.parse(JSON.stringify(goals)),tasks:JSON.parse(JSON.stringify(tasks)),revision:syncRevision};
+    callGoals(snapshot,(error,result)=>{
+      syncBusy=false;
+      if(error){console.warn('Goals sync failed',error);return}
+      if(result?.conflict){warnConflict();return}
+      if(!result?.ok||!Number.isSafeInteger(result.revision)){console.warn('Goals sync returned an invalid response');return}
+      syncRevision=result.revision;syncDirty=syncGeneration!==generation;persistSync();
+      if(syncDirty)flushGoals();
+    });
+  }
+  const save=()=>{
+    localStorage.setItem(key,JSON.stringify(goals));localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks));
+    syncDirty=true;syncGeneration++;persistSync();
+    if(syncTimer)clearTimeout(syncTimer);syncTimer=setTimeout(flushGoals,500);
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushGoals()});
+  window.addEventListener('pagehide',flushGoals);
+  const safeColor=value=>/^#[0-9a-f]{3,8}$/i.test(String(value||''))?value:colors[0];
+  const safePosition=value=>/^(?:100|\d{1,2})% (?:100|\d{1,2})%$/.test(String(value||''))?value:'50% 50%';
+  const safeBanner=value=>/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(String(value||''))?value:'';
+  const pct=g=>Math.max(0,Math.min(100,Number(g.progress)||0));
+  const dateLabel=s=>s?new Date(s+'T12:00:00').toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'}):'Not set';
+  const remaining=g=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(g.targetDate||'')))return 'No deadline';const date=new Date(g.targetDate+'T12:00:00'),now=new Date();if(!Number.isFinite(date.getTime()))return 'No deadline';const n=Math.round((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);return n<0?'Overdue':n===0?'Due today':n===1?'1 day left':n+' days left'};
+  const goalTasks=g=>tasks.filter(t=>t.goalId===g.id);
+  const todoApi=()=>window.ShytphoneTodos;
+  window.ShytphoneGoals={open,close,back,renderInto(container){if(!container)return;embedded=true;container.replaceChildren(root);root.classList.remove('hidden');renderHome();loadGoals()},unmountEmbedded(){if(!embedded)return;embedded=false;root.classList.add('hidden');rootAnchor.parentNode?.insertBefore(root,rootAnchor.nextSibling)},list:()=>goals.map(g=>({id:g.id,title:g.title})),linkHabit:(habitId,goalId,title,done)=>{const id='habit:'+habitId;let task=tasks.find(t=>t.habitId===habitId);if(!goalId){tasks=tasks.filter(t=>t.habitId!==habitId);save();return}if(!task){task={id,habitId,title:'Habit: '+title,goalId,done:!!done,subtasks:[],date:''};tasks.unshift(task)}else{task.title='Habit: '+title;task.goalId=goalId;task.done=!!done}save()},linkTodo:(todoId,goalId)=>{const todo=todoApi()?.list?.().find(t=>t.id===todoId);tasks=tasks.filter(t=>t.todoId!==todoId);if(todo&&goalId)tasks.unshift({id:todoId,todoId,title:todo.title,description:todo.notes||'',date:todo.due||'',done:!!todo.completed,goalId,subtasks:(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))});save()}};
+  function open(){renderHome();root.classList.remove('hidden');loadGoals();try{tg?.BackButton?.show()}catch(_){}}
+  function back(){
+    const overlay=root.querySelector('.lg-task-backdrop');
+    if(overlay){overlay.remove();return true}
+    const button=root.querySelector('[data-goals-back]');
+    if(button){button.click();return true}
+    return false;
+  }
+  function close(){if(embedded){window.ShytphoneGoals.unmountEmbedded();window.ShytphoneLyf?.showTab('todo')}else root.classList.add('hidden')}
+  function renderHome(){
+    currentGoal=null;
+    const active=goals.filter(g=>!g.done),completed=goals.filter(g=>g.done);
+    root.innerHTML='<div class="goals-top"><button class="back-btn" data-goals-close>←</button><div></div></div><div class="goals-scroll">'+(syncConflict?'<button class="sync-conflict" data-goals-resolve>Resolve Goals sync conflict</button>':'')+(localStorage.getItem(syncBackupKey)?'<button class="sync-conflict" data-goals-backup>Download Goals conflict backup</button>':'')+'<header class="lg-head"><div><span class="lg-eyebrow">MAKE YOUR DAYS COUNT</span><h2>My goals<span>.</span></h2><p>Small steps. A life that feels like yours.</p></div><button class="lg-add" data-goal-create aria-label="Create goal">＋</button></header><div class="lg-summary"><div><strong>'+active.length+'</strong><span>Active</span></div><div><strong>'+completed.length+'</strong><span>Completed</span></div><div><strong>'+(goals.length?Math.round(goals.reduce((n,g)=>n+pct(g),0)/goals.length):0)+'%</strong><span>Average progress</span></div></div><div class="lg-toolbar"><select id="lgFilter" aria-label="Filter goals"><option value="active">Active goals</option><option value="all">All goals</option><option value="completed">Completed</option></select></div><div class="lg-section-title"><span>'+goals.length+' total</span></div><div id="lgGoalList"></div></div>';
+    const list=root.querySelector('#lgGoalList');
+    const card=g=>'<article class="lg-card" style="--lg-accent:'+safeColor(g.color)+'"><button class="lg-card-main" data-goal-open="'+esc(g.id)+'"><span class="lg-icon">'+(safeBanner(g.banner)?'<img src="'+safeBanner(g.banner)+'" alt="" style="object-position:'+safePosition(g.bannerPosition)+'">':esc(g.icon||'✦'))+'</span><span class="lg-card-copy"><strong>'+esc(g.title)+'</strong><span class="lg-card-meta"><span class="lg-card-progress"><span class="lg-track" role="progressbar" aria-label="Goal progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct(g)+'"><i style="width:'+pct(g)+'%"></i></span><span>'+pct(g)+'%</span></span><span class="lg-card-impact">⚡ '+esc(g.impact||'No impact set')+'</span><span class="lg-card-deadline">'+esc(remaining(g))+'</span></span></span></button></article>';
+    const filter=()=>{const f=root.querySelector('#lgFilter')?.value||'active';const found=goals.filter(g=>f==='all'||(f==='completed'?g.done:!g.done));list.innerHTML=found.length?found.map(card).join(''):'<div class="lg-empty"><span>✧</span><h3>'+(goals.length?'No matching goals':'Nothing on the horizon yet.')+'</h3><p>'+(goals.length?'Try another filter.':'Choose something that matters to you. We’ll turn it into a clear plan.')+'</p><button data-goal-create>＋ Create a goal</button></div>';bind()};
+    const bind=()=>{root.querySelectorAll('[data-goal-open]').forEach(b=>b.addEventListener('click',()=>renderDetail(goals.find(g=>g.id===b.dataset.goalOpen),'overview')));root.querySelectorAll('[data-goal-create]').forEach(b=>b.addEventListener('click',renderAreaPicker))};
+    root.querySelector('#lgFilter').addEventListener('change',filter);
+    root.querySelector('[data-goals-close]').addEventListener('click',()=>{if(embedded)close();else document.getElementById('navHome')?.click()});
+    root.querySelector('[data-goals-resolve]')?.addEventListener('click',resolveGoalsConflict);
+    root.querySelector('[data-goals-backup]')?.addEventListener('click',()=>{const data=localStorage.getItem(syncBackupKey);if(!data)return;if(window.SheeshPlatform?.exportDocument){window.SheeshPlatform.exportDocument('shytphone-goals-backup.json',data,'application/json');return;}const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='shytphone-goals-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+    filter();
+  }
+  function renderAreaPicker(){
+    root.innerHTML='<div class="goals-top"><button class="back-btn" data-goals-back>←</button><div><p class="eyebrow">NEW GOAL</p><h2>Select life area</h2></div><button class="goals-skip" data-area-skip>Skip</button></div><div class="goals-scroll"><div class="lg-area-list">'+areas.map(a=>'<button class="lg-area-option" data-area="'+esc(a)+'"><span>'+areaIcons[a]+'</span>'+esc(a)+'<b>›</b></button>').join('')+'</div></div>';
+    root.querySelector('[data-goals-back]').addEventListener('click',renderHome);
+    root.querySelectorAll('[data-area]').forEach(b=>b.addEventListener('click',()=>{selectedArea=b.dataset.area;renderCreate()}));
+    root.querySelector('[data-area-skip]').addEventListener('click',()=>{selectedArea='Personal development';renderCreate()});
+  }
+  function renderCreate(){
+    const startDate=today();
+    const names=['Lavender','Rose','Coral','Gold','Mint','Blue','Lilac','Blush','Sage'];
+    let bannerData='',bannerPosition='50% 50%',chosenIcon='✦',visualMode='icon',chosenColor=colors[0];
+    root.innerHTML='<div class="goals-top"><button class="back-btn" data-goals-back>←</button><div><p class="eyebrow">NEW GOAL</p><h2>Create goal</h2></div><button class="goals-save" form="lgCreateForm" aria-label="Save goal">✓</button></div><div class="goals-scroll"><form id="lgCreateForm" class="lg-form lg-clean-form"><div class="lg-art-picker"><button type="button" id="lgArtButton" class="lg-art-button"><span id="lgArtPreview">✦</span><small>Choose artwork</small></button><input type="file" id="lgBannerFile" accept="image/*" hidden><div class="lg-art-options hidden" id="lgArtOptions"><button type="button" data-art-mode="icon">Choose logo</button><button type="button" data-art-mode="image">Upload image</button></div><div id="lgIconGrid" class="lg-icon-grid hidden">'+icons.map(x=>'<button type="button" data-goal-icon="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div><div id="lgBannerPreview" class="lg-banner-preview hidden"><div class="lg-crop-frame"><img alt="Artwork preview"></div><div class="lg-crop-tools"><label>Horizontal<input id="lgCropX" type="range" min="0" max="100" value="50"></label><label>Vertical<input id="lgCropY" type="range" min="0" max="100" value="50"></label></div><button type="button" id="lgBannerRemove">Remove image</button></div></div><input name="title" maxlength="120" required placeholder="Goal name"><textarea name="why" rows="2" placeholder="Why does this goal matter? (optional)"></textarea><div class="lg-clean-row"><span>Impact</span><div class="lg-impact-options">'+['Low','Medium','High'].map(x=>'<button type="button" data-impact="'+x+'" class="'+(x==='High'?'selected':'')+'">'+x+'</button>').join('')+'</div><input type="hidden" name="impact" value="High"></div><div class="lg-clean-dates"><label>Start date<input name="startDate" type="date" value="'+startDate+'"></label><label>Deadline<input name="targetDate" type="date"></label></div><div class="lg-clean-colors"><span>Goal colour</span><div class="lg-color-palette">'+colors.map((c,i)=>'<button type="button" data-goal-color="'+c+'" aria-label="'+names[i]+'" title="'+names[i]+'" class="'+(i===0?'selected':'')+'" style="--swatch:'+c+'"></button>').join('')+'</div></div><label class="lg-clean-area">Life area<select name="area">'+areas.map(a=>'<option '+(a===selectedArea?'selected':'')+'>'+esc(a)+'</option>').join('')+'</select></label><label class="lg-custom-area" hidden>Custom life area<input name="customArea" maxlength="80" placeholder="Name your life area"></label><button class="lg-submit" type="submit">Create goal</button></form></div>';
+    root.querySelector('[data-goals-back]').addEventListener('click',renderAreaPicker);
+    const areaSelect=root.querySelector('[name=area]'),customArea=root.querySelector('[name=customArea]'),customLabel=root.querySelector('.lg-custom-area');
+    const updateCustomArea=()=>{const custom=areaSelect.value==='Custom';customLabel.hidden=!custom;customArea.required=custom};
+    areaSelect.addEventListener('change',updateCustomArea);customArea.addEventListener('input',()=>customArea.setCustomValidity(''));updateCustomArea();
+    const artOptions=root.querySelector('#lgArtOptions'),iconGrid=root.querySelector('#lgIconGrid'),preview=root.querySelector('#lgBannerPreview'),artPreview=root.querySelector('#lgArtPreview');
+    root.querySelector('#lgArtButton').addEventListener('click',()=>artOptions.classList.toggle('hidden'));
+    root.querySelectorAll('[data-art-mode]').forEach(b=>b.addEventListener('click',()=>{artOptions.classList.add('hidden');if(b.dataset.artMode==='icon'){visualMode='icon';bannerData='';preview.classList.add('hidden');root.querySelector('#lgBannerFile').value='';iconGrid.classList.remove('hidden');artPreview.textContent=chosenIcon;artPreview.style.backgroundImage='none'}else{visualMode='image';iconGrid.classList.add('hidden');root.querySelector('#lgBannerFile').click()}}));
+    root.querySelectorAll('[data-goal-icon]').forEach(b=>b.addEventListener('click',()=>{chosenIcon=b.dataset.goalIcon;visualMode='icon';bannerData='';preview.classList.add('hidden');artPreview.textContent=chosenIcon;artPreview.style.backgroundImage='none';iconGrid.classList.add('hidden')}));
+    root.querySelector('#lgBannerFile').addEventListener('change',e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/'))return alert('Choose an image file.');const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const scale=Math.min(1,1200/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);bannerData=canvas.toDataURL('image/jpeg',.76);visualMode='image';preview.querySelector('img').src=bannerData;preview.classList.remove('hidden');iconGrid.classList.add('hidden');artPreview.innerHTML='<img src="'+bannerData+'" alt="">'};img.src=reader.result};reader.readAsDataURL(file)});
+    ['#lgCropX','#lgCropY'].forEach(sel=>root.querySelector(sel).addEventListener('input',()=>{bannerPosition=root.querySelector('#lgCropX').value+'% '+root.querySelector('#lgCropY').value+'%';preview.querySelector('img').style.objectPosition=bannerPosition}));
+    root.querySelector('#lgBannerRemove').addEventListener('click',()=>{bannerData='';visualMode='icon';preview.classList.add('hidden');root.querySelector('#lgBannerFile').value='';artPreview.textContent=chosenIcon;artPreview.querySelector('img')?.remove()});
+    root.querySelectorAll('[data-impact]').forEach(b=>b.addEventListener('click',()=>{root.querySelectorAll('[data-impact]').forEach(x=>x.classList.toggle('selected',x===b));root.querySelector('[name="impact"]').value=b.dataset.impact}));
+    root.querySelectorAll('[data-goal-color]').forEach(b=>b.addEventListener('click',()=>{chosenColor=b.dataset.goalColor;root.querySelectorAll('[data-goal-color]').forEach(x=>x.classList.toggle('selected',x===b))}));
+    root.querySelector('#lgCreateForm').addEventListener('submit',e=>{e.preventDefault();const d=new FormData(e.currentTarget),title=String(d.get('title')||'').trim();if(!title)return;if(d.get('area')==='Custom'&&!String(d.get('customArea')||'').trim()){customArea.setCustomValidity('Enter a life area');customArea.reportValidity();return}const g={id:uid(),title,why:String(d.get('why')||'').trim(),area:String(d.get('area')==='Custom'?d.get('customArea')||'':d.get('area')||selectedArea||'Personal development').trim(),impact:String(d.get('impact')||'High'),startDate:String(d.get('startDate')||''),targetDate:String(d.get('targetDate')||''),icon:visualMode==='icon'?chosenIcon:'',banner:visualMode==='image'?bannerData:'',bannerPosition,color:chosenColor,progress:0,done:false,created:Date.now(),milestones:[],subgoals:[],progressHistory:[],metric:null};goals.unshift(g);save();renderDetail(g,'overview')});
+  }
+  function milestoneRows(g){return g.milestones.map((m,i)=>'<label class="lg-roadmap-row"><input type="checkbox" data-milestone="'+esc(m.id)+'" '+(m.done?'checked':'')+'><span class="lg-step-no">'+(i+1)+'</span><span class="lg-step-copy"><strong>'+esc(m.title)+'</strong><small>'+(m.done?'Completed':'Milestone')+'</small></span><button type="button" data-remove-milestone="'+esc(m.id)+'">×</button></label>').join('')||'<p class="lg-muted">Add a milestone when you are ready.</p>'}
+  function updateMilestoneProgress(g,refresh){const total=g.milestones.length,complete=g.milestones.filter(x=>x.done).length;if(total){g.progress=Math.round(complete/total*100);g.progressHistory.push({date:today(),value:g.progress});g.done=g.progress===100}if(refresh)renderDetail(g,'overview')}
+  function openMilestoneComposer(g){
+    const layer=document.createElement('div');layer.className='lg-task-backdrop';
+    layer.innerHTML='<form class="lg-task-composer lg-milestone-composer" aria-label="Add milestones"><div class="lg-task-head"><h3>Add milestones</h3><button type="button" data-milestone-close aria-label="Close">×</button></div><label for="lgMilestoneTitle">Milestone name</label><input id="lgMilestoneTitle" name="title" maxlength="140" placeholder="Enter a milestone" autocomplete="off"><p class="lg-milestone-hint" aria-live="polite">Add milestones one at a time, then save.</p><div class="lg-milestone-actions"><button type="button" data-milestone-more>Add more</button><button type="submit">Save</button></div></form>';
+    root.append(layer);const form=layer.querySelector('form'),input=form.elements.title,hint=layer.querySelector('.lg-milestone-hint');let added=0;
+    const close=()=>layer.remove();
+    const add=()=>{const title=input.value.trim();if(!title){input.focus();return false}g.milestones.push({id:uid(),title,done:false});updateMilestoneProgress(g,false);save();root.querySelector('.lg-roadmap').innerHTML=milestoneRows(g);added++;hint.textContent=added+' milestone'+(added===1?'':'s')+' added';input.value='';input.focus();return true};
+    layer.querySelector('[data-milestone-more]').addEventListener('click',add);
+    form.addEventListener('submit',e=>{e.preventDefault();if(input.value.trim()){if(add())close()}else if(added)close();else input.focus()});
+    layer.querySelector('[data-milestone-close]').addEventListener('click',close);
+    layer.addEventListener('click',e=>{if(e.target===layer)close()});input.focus();
+  }
+
+  function openTaskPicker(layer,type,form){
+    layer.querySelector('.lg-picker-backdrop')?.remove();const labels={date:'Choose date',priority:'Choose priority',tag:'Add tag'};const value=type==='date'?form.elements.date.value:type==='priority'?form.elements.priority.value:form.elements.tag.value;const sheet=document.createElement('div');sheet.className='lg-picker-backdrop';
+    sheet.innerHTML='<div class="lg-picker-card"><div class="lg-task-grabber"></div><div class="lg-task-head"><h3>'+labels[type]+'</h3><button type="button" data-picker-close>×</button></div>'+(type==='date'?'<input type="date" data-picker-value value="'+esc(value)+'">':type==='priority'?'<div class="lg-picker-options">'+['Normal','High','Low'].map(x=>'<button type="button" data-picker-option="'+x+'" class="'+(x===value?'selected':'')+'">'+x+'</button>').join('')+'</div>':'<input data-picker-value maxlength="40" placeholder="Add a tag" value="'+esc(value)+'">')+'<button type="button" class="lg-submit" data-picker-save>Save</button></div>';
+    layer.append(sheet);let selected=value;const close=()=>sheet.remove();sheet.querySelector('[data-picker-close]').addEventListener('click',close);sheet.querySelectorAll('[data-picker-option]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.pickerOption;sheet.querySelectorAll('[data-picker-option]').forEach(x=>x.classList.toggle('selected',x===b))}));
+    sheet.querySelector('[data-picker-save]').addEventListener('click',()=>{if(type==='date')form.elements.date.value=sheet.querySelector('[data-picker-value]').value;else if(type==='priority')form.elements.priority.value=selected;else form.elements.tag.value=sheet.querySelector('[data-picker-value]').value.trim();const v=type==='date'?form.elements.date.value:type==='priority'?form.elements.priority.value:form.elements.tag.value;layer.querySelector('[data-task-'+type+']').textContent=v?({date:'▣ ',priority:'◉ ',tag:'# '}[type]+v):'＋ '+({date:'Date',priority:'Priority',tag:'Tags'}[type]);close()});sheet.addEventListener('click',e=>{if(e.target===sheet)close()});
+  }
+  function openGoalTaskComposer(g){
+    const layer=document.createElement('div');layer.className='lg-task-backdrop';
+    layer.innerHTML='<form class="lg-task-composer lg-clean-task"><div class="lg-task-grabber"></div><div class="lg-task-head"><h3>New task</h3><button type="button" data-task-close>×</button></div><select name="existingTodo"><option value="">Create a new To-Do</option>'+(todoApi()?.list?.()||[]).filter(t=>!t.goalId).map(t=>'<option value="'+esc(t.id)+'">Link: '+esc(t.title||'Untitled')+'</option>').join('')+'</select><input name="title" maxlength="140" placeholder="Task name"><textarea name="description" rows="2" placeholder="Description (optional)"></textarea><div class="lg-task-meta"><button type="button" data-task-date>＋ Date</button><button type="button" data-task-priority>＋ Priority</button><button type="button" data-task-tag>＋ Tags</button></div><input type="date" name="date" hidden><select name="priority" hidden><option>Normal</option><option>High</option><option>Low</option></select><input name="tag" hidden><div class="lg-task-selected" aria-live="polite"></div><button class="lg-submit" type="submit">Create task</button></form>';
+    root.append(layer);const form=layer.querySelector('form'),close=()=>layer.remove();
+    layer.addEventListener('click',e=>{if(e.target===layer||e.target.closest('[data-task-close]'))close()});
+    layer.querySelector('[data-task-date]').addEventListener('click',()=>openTaskPicker(layer,'date',form));
+    layer.querySelector('[data-task-priority]').addEventListener('click',()=>openTaskPicker(layer,'priority',form));
+    layer.querySelector('[data-task-tag]').addEventListener('click',()=>openTaskPicker(layer,'tag',form));
+    form.addEventListener('submit',e=>{e.preventDefault();const d=new FormData(form),title=String(d.get('title')||'').trim();if(!title)return;const existing=String(d.get('existingTodo')||'');let todo;if(existing){todo=todoApi()?.list?.().find(x=>x.id===existing);if(!todo)return;todoApi()?.update(existing,{goalId:g.id});}else{if(!title)return;todo=todoApi()?.create({title,notes:String(d.get('description')||''),due:String(d.get('date')||''),completed:false,goalId:g.id,subtasks:[]})||{id:uid(),title,done:false,goalId:g.id,subtasks:[]};}tasks.unshift({id:todo.id,todoId:todo.id,title:todo.title,description:todo.notes||'',date:todo.due||'',priority:String(d.get('priority')||'Normal'),tag:String(d.get('tag')||''),done:!!todo.completed,goalId:g.id,subtasks:(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))});save();close();renderDetail(g,'tasks')});
+  }
+  function renderGoalTask(g,t){
+    t.subtasks=Array.isArray(t.subtasks)?t.subtasks:[];
+    root.innerHTML='<div class="goals-top"><button class="back-btn" data-goals-back>←</button><div><p class="eyebrow">TASK</p><h2>Task details</h2></div><button class="goals-menu" data-task-delete>⋮</button></div><div class="goals-scroll lg-task-detail"><div class="lg-task-detail-title"><label><input type="checkbox" id="lgTaskDone" '+(t.done?'checked':'')+'><input id="lgTaskTitle" value="'+esc(t.title)+'" maxlength="140"></label><textarea id="lgTaskDescription" placeholder="Description">'+esc(t.description||'')+'</textarea></div><div class="lg-task-detail-meta"><span>'+esc(t.priority||'Normal')+'</span><span>'+esc(t.date||'No due date')+'</span></div><section class="lg-subtasks"><div class="lg-panel-head"><h3>Subtasks</h3><span>'+t.subtasks.filter(x=>x.done).length+'/'+t.subtasks.length+'</span></div><div id="lgSubtaskList">'+t.subtasks.map(x=>'<label class="lg-subtask-row"><input type="checkbox" data-subtask="'+esc(x.id)+'" '+(x.done?'checked':'')+'><span>'+esc(x.title)+'</span><button type="button" data-subtask-remove="'+esc(x.id)+'">×</button></label>').join('')+'</div><form id="lgSubtaskForm" class="lg-subtask-add"><input name="title" required placeholder="＋ Add subtask"><button type="submit">Add</button></form></section></div>';
+    root.querySelector('[data-goals-back]').addEventListener('click',()=>renderDetail(g,'tasks'));
+    root.querySelector('#lgTaskDone').addEventListener('change',e=>{t.done=e.target.checked;t.subtasks.forEach(s=>s.done=t.done);if(t.todoId)todoApi()?.update(t.todoId,{completed:t.done,subtasks:t.subtasks.map(s=>({text:s.title,done:s.done}))});save();renderGoalTask(g,t)});
+    root.querySelector('#lgTaskTitle').addEventListener('change',e=>{t.title=e.target.value.trim()||t.title;if(t.todoId)todoApi()?.update(t.todoId,{title:t.title});save()});
+    root.querySelector('#lgTaskDescription').addEventListener('change',e=>{t.description=e.target.value;if(t.todoId)todoApi()?.update(t.todoId,{notes:t.description});save()});
+    root.querySelector('#lgSubtaskForm').addEventListener('submit',e=>{e.preventDefault();const input=e.currentTarget.elements.title,title=input.value.trim();if(!title)return;t.subtasks.push({id:uid(),title,done:false});updateTaskCompletion(t);save();renderGoalTask(g,t)});
+    root.querySelectorAll('[data-subtask]').forEach(el=>el.addEventListener('change',()=>{const sub=t.subtasks.find(x=>x.id===el.dataset.subtask);if(sub){sub.done=el.checked;updateTaskCompletion(t);save();renderGoalTask(g,t)}}));
+    root.querySelectorAll('[data-subtask-remove]').forEach(el=>el.addEventListener('click',()=>{t.subtasks=t.subtasks.filter(x=>x.id!==el.dataset.subtask);updateTaskCompletion(t);save();renderGoalTask(g,t)}));
+    root.querySelector('[data-task-delete]').addEventListener('click',()=>{if(confirm('Delete this task?')){tasks=tasks.filter(x=>x.id!==t.id);save();renderDetail(g,'tasks')}});
+  }
+  const editIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
+  const deleteIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7M14 10v7"/></svg>';
+  function renderDetail(g,tab){
+    if(!g)return renderHome();currentGoal=g;currentTab=tab;g.milestones=g.milestones||[];g.subgoals=g.subgoals||[];g.progressHistory=g.progressHistory||[];
+    const linked=goalTasks(g);linked.forEach(t=>{const todo=t.todoId&&todoApi()?.list?.().find(x=>x.id===t.todoId);if(todo){t.title=todo.title;t.description=todo.notes||'';t.date=todo.due||'';t.done=!!todo.completed;t.subtasks=(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))}});const doneTasks=linked.filter(t=>t.done).length,doneMilestones=g.milestones.filter(m=>m.done).length;
+    const nav='';
+    const artwork=safeBanner(g.banner)?'<img class="lg-detail-cover lg-full-cover" src="'+safeBanner(g.banner)+'" style="object-position:'+safePosition(g.bannerPosition)+'" alt="Goal cover">':'<div class="lg-detail-cover lg-cover-fallback"><span>'+esc(g.icon||'✦')+'</span></div>';
+    let body='';
+    if(tab==='overview')body='<section class="lg-panel lg-clean-panel"><div class="lg-panel-head"><div><span class="lg-eyebrow">PROGRESS</span><h3>Your progress</h3></div><button data-progress>Update</button></div><div class="lg-big-progress"><strong>'+pct(g)+'<small>%</small></strong><div class="lg-track"><i style="width:'+pct(g)+'%"></i></div><span>'+esc(remaining(g))+'</span></div><div class="lg-metrics"><div><strong>'+doneMilestones+'/'+g.milestones.length+'</strong><span>Milestones</span></div><div><strong>'+doneTasks+'/'+linked.length+'</strong><span>Tasks done</span></div><div><strong>'+esc(g.impact||'—')+'</strong><span>Impact</span></div></div></section><section class="lg-panel lg-clean-panel"><div class="lg-panel-head"><h3>Roadmap</h3><button type="button" class="lg-roadmap-add" data-add-milestone aria-label="Add milestone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="lg-roadmap">'+(g.milestones.map((m,i)=>'<label class="lg-roadmap-row"><input type="checkbox" data-milestone="'+esc(m.id)+'" '+(m.done?'checked':'')+'><span class="lg-step-no">'+(i+1)+'</span><span class="lg-step-copy"><strong>'+esc(m.title)+'</strong><small>'+(m.done?'Completed':'Milestone')+'</small></span><button type="button" data-remove-milestone="'+esc(m.id)+'">×</button></label>').join('')||'<p class="lg-muted">Add a milestone when you are ready.</p>')+'</div></section><section class="lg-panel lg-clean-panel"><div class="lg-panel-head"><h3>Why it matters</h3></div><p class="lg-reason">'+esc(g.why||'No description added.')+'</p><div class="lg-dates"><span>Start <b>'+esc(dateLabel(g.startDate))+'</b></span><span>Deadline <b>'+esc(dateLabel(g.targetDate))+'</b></span></div></section>';
+    if(tab==='tasks')body='<section class="lg-panel lg-clean-panel"><div class="lg-panel-head"><div><span class="lg-eyebrow">NEXT ACTIONS</span><h3>Tasks</h3></div><button type="button" class="lg-task-page-add" data-add-task aria-label="Add task"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="lg-task-list-clean">'+(linked.map(t=>'<div class="lg-task-expand"><div class="lg-task-row"><button class="lg-task-check '+(t.done?'done':'')+'" type="button" data-task-done="'+esc(t.id)+'">'+(t.done?'✓':'')+'</button><button class="lg-task-item-clean '+(expandedTasks.has(t.id)?'expanded':'')+'" type="button" aria-expanded="'+(expandedTasks.has(t.id)?'true':'false')+'" data-task-toggle-expand="'+esc(t.id)+'"><span class="lg-task-item-copy"><strong>'+esc(t.title)+'</strong><small>'+(t.subtasks?.length||0)+' subtasks · '+esc(t.date||'No date')+'</small></span></button><button type="button" class="lg-row-action" data-task-edit="'+esc(t.id)+'" aria-label="Edit task">'+editIcon+'</button><button type="button" class="lg-row-action" data-task-remove="'+esc(t.id)+'" aria-label="Delete task">'+deleteIcon+'</button></div><div class="lg-task-sublist" data-sublist="'+esc(t.id)+'" '+(expandedTasks.has(t.id)?'':'hidden')+'><div class="lg-subtask-list">'+((t.subtasks||[]).map(s=>'<div class="lg-subtask-node" data-subtask-id="'+esc(s.id)+'"><label class="lg-subtask-inline"><input type="checkbox" data-inline-subtask="'+esc(t.id)+'|'+esc(s.id)+'" '+(s.done?'checked':'')+'><span>'+esc(s.title)+'</span></label><button type="button" class="lg-row-action" data-inline-edit aria-label="Edit subtask">'+editIcon+'</button><button type="button" class="lg-row-action" data-inline-remove aria-label="Delete subtask">'+deleteIcon+'</button><form class="lg-subtask-edit" hidden><input name="title" value="'+esc(s.title)+'" maxlength="140" required aria-label="Subtask name"><button type="submit">Save</button><button type="button" data-edit-cancel>Cancel</button></form></div>').join('')||'<p class="lg-no-subtasks">No subtasks yet</p>')+'</div><button type="button" class="lg-subtask-plus" data-subtask-plus="'+esc(t.id)+'" aria-label="Add subtask">＋</button><form class="lg-inline-subtask-add" data-inline-add="'+esc(t.id)+'" hidden><input name="title" placeholder="Subtask name" required><button type="submit">Add</button></form></div></div>').join('')||'<div class="lg-empty"><h3>No tasks yet</h3><p>Add one small action to get started.</p></div>')+'</div></section>';
+    root.innerHTML='<div class="goals-scroll lg-detail-scroll"><div class="lg-shell"><header class="lg-detail-hero lg-clean-hero" style="--lg-accent:'+safeColor(g.color)+'"><div class="lg-cover-wrap">'+artwork+'<button type="button" class="lg-cover-control lg-cover-back" data-goals-back aria-label="Back to goals">←</button><button type="button" class="lg-cover-control lg-cover-menu" data-goal-menu aria-label="Delete goal">⋮</button></div><div class="lg-hero-info"><div class="lg-hero-area">'+esc(g.area||'Personal development')+'</div><h2>'+esc(g.title)+'</h2><div class="lg-hero-meta"><span>⚡ '+esc(g.impact||'No impact set')+'</span><span>⚑ '+esc(g.targetDate?dateLabel(g.targetDate):'No deadline')+'</span></div><button class="lg-more" data-complete>'+(g.done?'Reopen goal':'Mark complete')+'</button></div></header>'+body+'</div></div><div class="lg-floating-nav"><div class="lg-floating-switch"><button data-tab="overview" class="'+(tab==='overview'?'active':'')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg><span>Overview</span></button><button data-tab="tasks" class="'+(tab==='tasks'?'active':'')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg><span>Tasks</span></button></div></div>';
+    root.querySelector('[data-goals-back]').addEventListener('click',renderHome);
+    root.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>renderDetail(g,b.dataset.tab)));
+    root.querySelector('[data-complete]').addEventListener('click',()=>{g.done=!g.done;g.progress=g.done?100:Math.min(99,pct(g));save();renderDetail(g,'overview')});
+    root.querySelector('[data-goal-menu]').addEventListener('click',()=>{if(confirm('Delete this goal? Its linked tasks will also be removed.')){goals=goals.filter(x=>x.id!==g.id);tasks=tasks.filter(t=>t.goalId!==g.id);save();renderHome()}});
+    root.querySelector('[data-progress]')?.addEventListener('click',()=>{const v=prompt('Set progress from 0 to 100',String(pct(g)));if(v===null||v.trim()===''||!Number.isFinite(Number(v)))return;g.progress=Math.max(0,Math.min(100,Number(v)));g.done=g.progress===100;g.progressHistory.push({date:today(),value:g.progress});save();renderDetail(g,'overview')});
+    root.querySelectorAll('[data-add-milestone]').forEach(b=>b.addEventListener('click',()=>openMilestoneComposer(g)));
+    root.querySelectorAll('[data-milestone]').forEach(el=>el.addEventListener('change',()=>{const m=g.milestones.find(x=>x.id===el.dataset.milestone);if(!m)return;m.done=el.checked;updateMilestoneProgress(g,false);save()}));
+    root.querySelectorAll('[data-remove-milestone]').forEach(b=>b.addEventListener('click',()=>{g.milestones=g.milestones.filter(m=>m.id!==b.dataset.removeMilestone);updateMilestoneProgress(g,false);save()}));
+    root.querySelectorAll('[data-add-task]').forEach(b=>b.addEventListener('click',()=>openGoalTaskComposer(g)));
+    root.querySelectorAll('[data-task-toggle-expand]').forEach(b=>b.addEventListener('click',()=>{const panel=b.closest('.lg-task-expand')?.querySelector('[data-sublist]');if(!panel)return;panel.hidden=!panel.hidden;b.classList.toggle('expanded',!panel.hidden);b.setAttribute('aria-expanded',String(!panel.hidden));if(panel.hidden)expandedTasks.delete(b.dataset.taskToggleExpand);else expandedTasks.add(b.dataset.taskToggleExpand)}));
+    root.querySelectorAll('[data-task-edit]').forEach(b=>b.addEventListener('click',()=>{const t=linked.find(x=>x.id===b.dataset.taskEdit);if(t)renderGoalTask(g,t)}));
+    root.querySelectorAll('[data-task-remove]').forEach(b=>b.addEventListener('click',()=>{const t=linked.find(x=>x.id===b.dataset.taskRemove);if(t&&confirm('Delete this task and its subtasks?')){tasks=tasks.filter(x=>x!==t);expandedTasks.delete(t.id);save();renderDetail(g,'tasks')}}));
+    root.querySelectorAll('.lg-subtask-node').forEach(node=>{
+      const taskId=node.closest('[data-sublist]').dataset.sublist,t=linked.find(x=>x.id===taskId),sub=t?.subtasks?.find(x=>x.id===node.dataset.subtaskId),form=node.querySelector('.lg-subtask-edit');
+      if(!sub)return;
+      node.querySelector('[data-inline-edit]').addEventListener('click',()=>{form.hidden=false;form.elements.title.focus();form.elements.title.select()});
+      node.querySelector('[data-edit-cancel]').addEventListener('click',()=>{form.hidden=true;form.elements.title.value=sub.title});
+      form.addEventListener('submit',e=>{e.preventDefault();const title=form.elements.title.value.trim();if(!title)return;sub.title=title;save();renderDetail(g,'tasks')});
+      node.querySelector('[data-inline-remove]').addEventListener('click',()=>{if(!confirm('Delete this subtask?'))return;t.subtasks=t.subtasks.filter(x=>x!==sub);updateTaskCompletion(t);save();renderDetail(g,'tasks')});
+    });
+    root.querySelectorAll('[data-task-done]').forEach(b=>b.addEventListener('click',()=>{const t=linked.find(x=>x.id===b.dataset.taskDone);if(t){t.done=!t.done;t.subtasks=Array.isArray(t.subtasks)?t.subtasks:[];t.subtasks.forEach(s=>s.done=t.done);save();renderDetail(g,'tasks')}}));
+    root.querySelectorAll('[data-inline-subtask]').forEach(el=>el.addEventListener('change',()=>{const [taskId,subId]=el.dataset.inlineSubtask.split('|'),t=tasks.find(x=>x.id===taskId),sub=t?.subtasks?.find(x=>x.id===subId);if(sub){sub.done=el.checked;updateTaskCompletion(t);save();renderDetail(g,'tasks')}}));
+    root.querySelectorAll('[data-subtask-plus]').forEach(b=>b.addEventListener('click',()=>{const form=b.closest('[data-sublist]')?.querySelector('[data-inline-add]');if(form){form.hidden=false;form.querySelector('input').focus();b.hidden=true}}));
+    root.querySelectorAll('[data-inline-add]').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();const t=tasks.find(x=>x.id===form.dataset.inlineAdd),title=form.elements.title.value.trim();if(!t||!title)return;t.subtasks=Array.isArray(t.subtasks)?t.subtasks:[];t.subtasks.push({id:uid(),title,done:false});updateTaskCompletion(t);expandedTasks.add(t.id);save();renderDetail(g,'tasks')}));
+  }
+
+})();
