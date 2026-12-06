@@ -127,4 +127,3 @@ test("Sheesh's Lyf 2 endpoint validates and saves to its own table", async () =>
   assert.equal(saved[0][0], 'user_sheesh_lyf2');
 });
 
-=================== PATCH: lyf2-existing-files.patch ===================
