@@ -218,7 +218,7 @@
   const field = (label, nameAttr, value, extra = '') => `<label class="sl-field">${label}<input name="${nameAttr}" value="${esc(value)}" ${extra}></label>`;
 
   function habitSheet(h) {
-    const draft = h ? {...h} : {id: 'h:' + uid(), k: 'h', title: '', plant: habits().length % 5, color: COLORS[habits().length % COLORS.length], days: [], target: 1, unit: '', start: ymd(), order: Date.now(), goal: ''};
+    const draft = h ? {...h} : {id: 'h:' + uid(), k: 'h', title: '', plant: habits().length % 5, color: COLORS[habits().length % COLORS.length], days: [], target: 1, unit: '', start: ymd(), order: Date.now(), goal: '', rumiReminderEnabled: true, rumiReminderTime: '20:00'};
     const preview = () => plant(draft, 4);
     openSheet(h ? 'Edit habit' : 'Plant a habit', `<form>${field('Habit', 'title', draft.title, 'maxlength="80" required placeholder="Read 20 pages"')}
       <div class="sl-preview">${preview()}</div>
@@ -226,10 +226,12 @@
       <fieldset><legend>Colour</legend><div class="sl-swatches">${COLORS.map(c => `<button type="button" data-set="color" data-v="${c}" class="${draft.color === c ? 'on' : ''}" style="--c:${c}" aria-label="Colour ${c}"></button>`).join('')}</div></fieldset>
       <fieldset><legend>Days</legend><div class="sl-week">${WEEK.map((d, i) => `<button type="button" data-set="days" data-v="${i}" class="${!draft.days.length || draft.days.includes(i) ? 'on' : ''}" aria-label="${DAYNAMES[i]}">${d}</button>`).join('')}</div></fieldset>
       <div class="sl-two">${field('Times a day', 'target', draft.target, 'type="number" inputmode="numeric" min="1" max="10000"')}${field('Counted in', 'unit', draft.unit, 'maxlength="16" placeholder="glasses"')}</div>
+      <label class="sl-field"><span>Rumi reminder</span><input type="checkbox" name="rumiReminderEnabled" ${draft.rumiReminderEnabled !== false ? 'checked' : ''}></label>
+      ${field('Rumi reminder time', 'rumiReminderTime', draft.rumiReminderTime || '20:00', 'type="time"')}
       ${goalOptions(draft.goal)}<button class="sl-primary wide">${h ? 'Save habit' : 'Plant it'}</button></form>`,
     f => {
       const title = f.get('title').trim(); if (!title) return;
-      C.put({...draft, title, target: Math.min(10000, Math.max(1, Math.round(+f.get('target')) || 1)), unit: f.get('unit').trim(), goal: f.get('goal'), days: draft.days.length === 7 ? [] : draft.days});
+      C.put({...draft, title, target: Math.min(10000, Math.max(1, Math.round(+f.get('target')) || 1)), unit: f.get('unit').trim(), goal: f.get('goal'), days: draft.days.length === 7 ? [] : draft.days, rumiReminderEnabled: !!f.get('rumiReminderEnabled'), rumiReminderTime: /^\d{2}:\d{2}$/.test(String(f.get('rumiReminderTime')||'')) ? String(f.get('rumiReminderTime')) : '20:00'});
       closeSheet(); toast(h ? 'Habit saved' : 'Planted'); render();
     },
     (key, v, button) => {

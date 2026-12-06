@@ -1719,20 +1719,32 @@
   function isPast(d) { return d && d < todayStr(); }
   function isUpcoming(d) { return d && d > todayStr(); }
   function createTask(partial = {}) {
-    const t = { id: uid(), title: '', notes: '', completed: false, starred: false, priority: 'none', due: '', listId: 'personal', subtasks: [], created: Date.now(), updated: Date.now(), ...partial };
+    const t = { id: uid(), title: '', notes: '', completed: false, starred: false, priority: 'none', due: '', dueTime: '', duration: 0, rumiReminderEnabled: true, listId: 'personal', subtasks: [], created: Date.now(), updated: Date.now(), ...partial };
     todos.unshift(t); saveTodos();
     if(t.title)window.ShytphoneNotifications?.notify({app:'To-Do',title:'Task added',body:t.title});
+    window.RumiIntegration?.publish?.('task.created',{task:{...t}},'todo');
     return t;
   }
   function updateTask(id, changes) {
     const i = todos.findIndex(t => t.id === id);
     if (i === -1) return null;
-    const wasCompleted=!!todos[i].completed;
+    const before={...todos[i]},wasCompleted=!!todos[i].completed;
     todos[i] = { ...todos[i], ...changes, updated: Date.now() }; saveTodos();
-    if(!wasCompleted&&todos[i].completed)window.ShytphoneNotifications?.notify({app:'To-Do',title:'Task completed',body:todos[i].title||'You completed a task.'});
+    if(!wasCompleted&&todos[i].completed){window.ShytphoneNotifications?.notify({app:'To-Do',title:'Task completed',body:todos[i].title||'You completed a task.'});window.RumiIntegration?.publish?.('task.completed',{task:{...todos[i]},previous:before},'todo')}
+    else if(todos[i].due!==before.due||todos[i].postponedUntil!==before.postponedUntil)window.RumiIntegration?.publish?.('task.postponed',{task:{...todos[i]},previous:before},'todo');
+    else if(JSON.stringify(before)!==JSON.stringify(todos[i]))window.RumiIntegration?.publish?.('task.updated',{task:{...todos[i]},previous:before},'todo');
     return todos[i];
   }
   function deleteTask(id) { todos = todos.filter(t => t.id !== id); saveTodos(); }
+  function createTodoFromRumi(partial,requestId){
+    const key=String(requestId||'').slice(0,100);
+    if(!key)return {ok:false,error:'request_id_required'};
+    const existing=todos.find(t=>t.rumiRequestId===key);
+    if(existing)return {ok:true,created:false,task:{...existing}};
+    const task=createTask({...partial,rumiRequestId:key,createdBy:'rumi'});
+    return todos.some(t=>t.id===task.id&&t.rumiRequestId===key)?{ok:true,created:true,task:{...task}}:{ok:false,error:'local_save_failed'};
+  }
+  window.ShytphoneTodos={list:()=>todos.map(t=>({...t,subtasks:(t.subtasks||[]).map(x=>({...x}))})),create:partial=>createTask(partial),createFromRumi:createTodoFromRumi,update:(id,changes)=>updateTask(id,changes),open:()=>openApp('todo')};
   function createNextRecurringTask(task){
     const repeat=task.repeat||'none';if(repeat==='none')return;
     const next=new Date((task.due||todayStr())+'T12:00:00');
@@ -1781,7 +1793,7 @@
     const dueLabel = t.due ? (isToday(t.due) ? 'Today' : isPast(t.due) ? 'Overdue' : t.due) : '';
     const dueClass = t.due && isPast(t.due) && !t.completed ? 'overdue' : '';
     const prio = ['high','medium','low'].includes(t.priority) ? `<span class="prio-${t.priority}">${t.priority}</span>` : '';
-    const extraMeta=[...(t.repeat&&t.repeat!=='none'?['↻ '+t.repeat]:[]),...(t.remindAt?['Reminder']:[]),...(t.duration?[t.duration+' min']:[]),...(t.tags||[]).map(x=>'#'+x)].map(x=>`<span class="todo-extra-meta">${escapeHtml(x)}</span>`).join('');
+    const extraMeta=[...(t.dueTime?[new Date('2000-01-01T'+t.dueTime).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})]:[]),...(t.repeat&&t.repeat!=='none'?['↻ '+t.repeat]:[]),...(t.remindAt?['Reminder']:[]),...(t.duration?[t.duration+' min']:[]),...(t.tags||[]).map(x=>'#'+x)].map(x=>`<span class="todo-extra-meta">${escapeHtml(x)}</span>`).join('');
     const starSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="${t.starred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2z"/></svg>`;
     const subs = t.subtasks || [];
     const expanded = expandedTodos.has(t.id);
@@ -1790,7 +1802,6 @@
     return `<div class="todo-item ${t.completed ? 'done' : ''} ${expanded ? 'expanded' : ''}" data-id="${escapeHtml(t.id)}"><div class="todo-item-main"><button class="todo-check ${t.completed ? 'checked' : ''}" aria-label="Toggle"></button><div class="todo-item-body"><div class="todo-item-title">${escapeHtml(t.title || 'Untitled')} ${expandHint}</div><div class="todo-item-meta">${list ? `<span style="color:${/^#[0-9a-f]{3,8}$/i.test(list.color||'')?list.color:'#c7b8f3'}">${escapeHtml(list.name)}</span>` : ''}${dueLabel ? `<span class="due ${dueClass}">${escapeHtml(dueLabel)}</span>` : ''}${prio}${extraMeta}</div></div><button class="todo-star-btn ${t.starred ? 'starred' : ''}" aria-label="Star">${starSvg}</button></div>${subHtml}</div>`;
   }
   function renderTodos() {
-    window.ShytphoneTodos={list:()=>todos.map(t=>({...t,subtasks:(t.subtasks||[]).map(x=>({...x}))})),create:partial=>createTask(partial),update:(id,changes)=>updateTask(id,changes)};
   try { renderHomeWidget(); } catch(_) {}
     const list = getFilteredTodos();
     if (todoEmpty) todoEmpty.style.display = list.length ? 'none' : '';
@@ -1854,6 +1865,9 @@
     document.getElementById('taskTitle').value = t.title || '';
     document.getElementById('taskNotes').value = t.notes || '';
     document.getElementById('taskDue').value = t.due || '';
+    document.getElementById('taskDueTime').value = /^\d{2}:\d{2}$/.test(t.dueTime||'') ? t.dueTime : '';
+    document.getElementById('taskDuration').value = Number(t.duration)||'';
+    document.getElementById('taskRumiReminder').checked = t.rumiReminderEnabled !== false;
 
     document.getElementById('taskCheck').classList.toggle('checked', !!t.completed);
     document.getElementById('taskCheck').setAttribute('aria-label',t.completed?'Mark incomplete':'Mark complete');
@@ -1879,6 +1893,7 @@
     })).filter(s => s.text);
     const changes = {
       title, notes: notesVal, due: document.getElementById('taskDue').value || '',
+      dueTime: document.getElementById('taskDueTime').value || '', duration:Math.max(0,Math.min(1440,Number(document.getElementById('taskDuration').value)||0)), rumiReminderEnabled:document.getElementById('taskRumiReminder').checked,
       listId: document.getElementById('taskList').value, goalId: document.getElementById('taskGoal')?.value||'',
       completed: document.getElementById('taskCheck').classList.contains('checked'),
       starred: document.getElementById('taskStar').classList.contains('active-pin'), subtasks

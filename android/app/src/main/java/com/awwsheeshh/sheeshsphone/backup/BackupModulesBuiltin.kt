@@ -243,6 +243,7 @@ class AppPreferencesBackupModule(gateway: BackupDataGateway) : BaseJsonBackupMod
         "shytphone-browser-bookmarks",
         "shytphone-recent-apps",
         "shytphone-notes-view-mode",
+        "shytphone-rumi-daily",
         "shytphone-phone-ui",
         "shytphone-preferences-sync",
         "shytphone:simulated-notifications",

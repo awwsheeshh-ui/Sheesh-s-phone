@@ -607,6 +607,18 @@ window.ShytphoneClaudeJournalCore = core;
 window.ShytphoneClaudeJournal = {
   open() { if (!J.loaded) load(); else { syncButtons(); render(); } },
   close: leave, back,
+  createRumiReport(reportDate, content) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(reportDate||'')) || !String(content||'').trim()) return {ok:false, retryable:false, error:'invalid_report'};
+    if (!J.loaded) { load(); return {ok:false, retryable:true, error:'journal_loading'}; }
+    const reportId='rumi-report:'+reportDate;
+    if (J.entries.some(entry=>entry.id===reportId||entry.rumiReportId===reportId)) return {ok:true, created:false, id:reportId, localOnly:!J.ready};
+    const bookId='rumi-reports-book';
+    if (!J.entries.some(entry=>entry.id===bookId)) J.entries.push({id:bookId,kind:'book',title:"Rumi's Report",content:'',date:reportDate,cover:4,category:'Personal'});
+    const reportText=String(content).slice(0,12000),fontSize=22,width=760;
+    J.entries.push({id:reportId,rumiReportId:reportId,kind:'page',bookId,title:'Rumi · '+reportDate,content:reportText,date:reportDate,updatedAt:Date.now(),order:J.entries.filter(entry=>entry.bookId===bookId).length,page:{style:defaultStyle(),objects:[{id:'rumi-report-text',type:'text',text:reportText,x:70,y:70,w:width,size:fontSize,color:'#222',...textBox(reportText,fontSize,width,{})}]}});
+    persist(); syncButtons();
+    return {ok:true,created:true,id:reportId,localOnly:!J.ready};
+  }
 };
 syncButtons(); render();
 if (store.json('shytphone-claude-journal-widget-v1', null)) load();

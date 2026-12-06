@@ -85,7 +85,7 @@
       }
       if(root.querySelector('[data-goals-back]')){syncLoaded=false;return}
       syncRevision=result.revision;
-      goals=result.goals;tasks=result.tasks;
+      goals=result.goals;tasks=result.tasks;goalEventSnapshot=new Map(goals.map(g=>[g.id,{progress:Number(g.progress)||0,done:!!g.done,milestones:new Map((g.milestones||[]).map(m=>[m.id,!!m.done]))}]));
       localStorage.setItem(key,JSON.stringify(goals));localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks));persistSync();
       if(!root.classList.contains('hidden')&&!root.querySelector('[data-goals-back]'))renderHome();
     });
@@ -104,7 +104,16 @@
       if(syncDirty)flushGoals();
     });
   }
+  let goalEventSnapshot=new Map(goals.map(g=>[g.id,{progress:Number(g.progress)||0,done:!!g.done,milestones:new Map((g.milestones||[]).map(m=>[m.id,!!m.done]))}]));
+  function publishGoalChanges(){
+    for(const g of goals){const previous=goalEventSnapshot.get(g.id);if(!previous)continue;const progress=Number(g.progress)||0;
+      if(progress!==previous.progress)window.RumiIntegration?.publish?.('goal.progress_updated',{goal:{id:g.id,title:g.title,progress,targetDate:g.targetDate||''},previousProgress:previous.progress},'goals');
+      for(const m of g.milestones||[])if(m.done&&!previous.milestones.get(m.id))window.RumiIntegration?.publish?.('goal.milestone_reached',{goal:{id:g.id,title:g.title,progress},milestone:{id:m.id,title:m.title}},'goals');
+    }
+    goalEventSnapshot=new Map(goals.map(g=>[g.id,{progress:Number(g.progress)||0,done:!!g.done,milestones:new Map((g.milestones||[]).map(m=>[m.id,!!m.done]))}]));
+  }
   const save=()=>{
+    publishGoalChanges();
     localStorage.setItem(key,JSON.stringify(goals));localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks));
     syncDirty=true;syncGeneration++;persistSync();
     if(syncTimer)clearTimeout(syncTimer);syncTimer=setTimeout(flushGoals,500);
@@ -119,7 +128,7 @@
   const remaining=g=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(g.targetDate||'')))return 'No deadline';const date=new Date(g.targetDate+'T12:00:00'),now=new Date();if(!Number.isFinite(date.getTime()))return 'No deadline';const n=Math.round((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);return n<0?'Overdue':n===0?'Due today':n===1?'1 day left':n+' days left'};
   const goalTasks=g=>tasks.filter(t=>t.goalId===g.id);
   const todoApi=()=>window.ShytphoneTodos;
-  window.ShytphoneGoals={open,close,back,renderInto(container){if(!container)return;embedded=true;container.replaceChildren(root);root.classList.remove('hidden');renderHome();loadGoals()},unmountEmbedded(){if(!embedded)return;embedded=false;root.classList.add('hidden');rootAnchor.parentNode?.insertBefore(root,rootAnchor.nextSibling)},list:()=>goals.map(g=>({id:g.id,title:g.title})),linkHabit:(habitId,goalId,title,done)=>{const id='habit:'+habitId;let task=tasks.find(t=>t.habitId===habitId);if(!goalId){tasks=tasks.filter(t=>t.habitId!==habitId);save();return}if(!task){task={id,habitId,title:'Habit: '+title,goalId,done:!!done,subtasks:[],date:''};tasks.unshift(task)}else{task.title='Habit: '+title;task.goalId=goalId;task.done=!!done}save()},linkTodo:(todoId,goalId)=>{const todo=todoApi()?.list?.().find(t=>t.id===todoId);tasks=tasks.filter(t=>t.todoId!==todoId);if(todo&&goalId)tasks.unshift({id:todoId,todoId,title:todo.title,description:todo.notes||'',date:todo.due||'',done:!!todo.completed,goalId,subtasks:(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))});save()}};
+  window.ShytphoneGoals={open,close,back,renderInto(container){if(!container)return;embedded=true;container.replaceChildren(root);root.classList.remove('hidden');renderHome();loadGoals()},unmountEmbedded(){if(!embedded)return;embedded=false;root.classList.add('hidden');rootAnchor.parentNode?.insertBefore(root,rootAnchor.nextSibling)},list:()=>goals.map(g=>({id:g.id,title:g.title})),dailySnapshot:()=>goals.map(g=>({id:g.id,title:g.title,progress:Number(g.progress)||0,targetDate:g.targetDate||'',done:!!g.done,milestones:(g.milestones||[]).map(m=>({id:m.id,title:m.title,done:!!m.done}))})),linkHabit:(habitId,goalId,title,done)=>{const id='habit:'+habitId;let task=tasks.find(t=>t.habitId===habitId);if(!goalId){tasks=tasks.filter(t=>t.habitId!==habitId);save();return}if(!task){task={id,habitId,title:'Habit: '+title,goalId,done:!!done,subtasks:[],date:''};tasks.unshift(task)}else{task.title='Habit: '+title;task.goalId=goalId;task.done=!!done}save()},linkTodo:(todoId,goalId)=>{const todo=todoApi()?.list?.().find(t=>t.id===todoId);tasks=tasks.filter(t=>t.todoId!==todoId);if(todo&&goalId)tasks.unshift({id:todoId,todoId,title:todo.title,description:todo.notes||'',date:todo.due||'',done:!!todo.completed,goalId,subtasks:(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))});save()}};
   function open(){renderHome();root.classList.remove('hidden');loadGoals();try{tg?.BackButton?.show()}catch(_){}}
   function back(){
     const overlay=root.querySelector('.lg-task-backdrop');

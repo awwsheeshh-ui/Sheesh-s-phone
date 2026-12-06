@@ -1009,6 +1009,20 @@
     return false;
   }
 
+  async function syncRumiReminders(accountId, reminders, policy) {
+    if (!capPlugins.RumiDaily?.syncReminders) return {ok:false, unsupported:true};
+    try { return await capPlugins.RumiDaily.syncReminders({accountId:String(accountId||''),payload:JSON.stringify({reminders:Array.isArray(reminders)?reminders:[],policy:policy&&typeof policy==='object'?policy:{}})}); }
+    catch (_) { return {ok:false}; }
+  }
+  async function getRumiReminderStatus() {
+    try { return await capPlugins.RumiDaily?.getStatus?.() || {supported:false,notificationsEnabled:false}; }
+    catch (_) { return {supported:false,notificationsEnabled:false}; }
+  }
+  async function requestRumiReminderPermission() {
+    try { return await capPlugins.RumiDaily?.requestNotificationPermission?.() || {granted:false}; }
+    catch (_) { return {granted:false}; }
+  }
+
   async function notifyNative({ title, body, id }) {
     if (!capPlugins.LocalNotifications) return;
     try {
@@ -1328,6 +1342,9 @@
     backup,
     shareText,
     notifyNative,
+    syncRumiReminders,
+    getRumiReminderStatus,
+    requestRumiReminderPermission,
     syncThemeWithNative,
     rumiOverlay,
     isOnline: () => navigator.onLine !== false,
