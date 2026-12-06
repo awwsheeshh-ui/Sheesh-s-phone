@@ -272,7 +272,7 @@
     const parent = item?.k === 'p' && item.parent && C.get(item.parent);
     top.innerHTML = item
       ? `<button type="button" class="sx-icon" data-a="up" aria-label="Back">${ic('back')}</button><div class="sx-crumb"><small>${item.k === 'h' ? 'Habit' : item.k === 'goal' ? 'Goal' : parent ? esc(parent.title) : 'Plan'}</small></div><button type="button" class="sx-icon" data-a="edit" data-v="${esc(item.id)}" aria-label="Edit">${ic('edit')}</button>`
-      : `<h1 class="sx-title">${TABS.find(t => t[0] === S.tab)[1] === 'Today' ? 'Sheesh\'s Lyf 2' : TABS.find(t => t[0] === S.tab)[1]}</h1><button type="button" class="sx-icon" data-a="search" aria-label="Search">${ic('search')}</button><button type="button" class="sx-icon" data-a="more" aria-label="More">${ic('more')}</button>`;
+      : `<button type="button" class="sx-icon" data-a="exit" aria-label="Back to launcher">${ic('back')}</button><h1 class="sx-title">${TABS.find(t => t[0] === S.tab)[1] === 'Today' ? 'Sheesh\'s Lyf 2' : TABS.find(t => t[0] === S.tab)[1]}</h1><button type="button" class="sx-icon" data-a="search" aria-label="Search">${ic('search')}</button><button type="button" class="sx-icon" data-a="more" aria-label="More">${ic('more')}</button>`;
     main.innerHTML = item ? ({h: habitScreen, goal: goalScreen, p: planScreen})[item.k](item) : ({today: todayScreen, tasks: tasksScreen, habits: habitsScreen, goals: goalsScreen, plans: plansScreen})[S.tab]();
     main.dataset.screen = key; main.scrollTop = keep;
     tabs.innerHTML = TABS.map(([k, l]) => `<button type="button" data-a="tab" data-v="${k}" class="${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''}>${ic(k)}<span>${l}</span></button>`).join('');
@@ -296,6 +296,7 @@
     return {title: text.replace(/\s+/g, ' ').trim(), high, date, tags};
   }
   const actions = {
+    exit: () => { if (typeof window.SheeshCloseApp === 'function') window.SheeshCloseApp(); else { close(); view.classList.add('hidden'); } },
     tab: v => { S.tab = v; S.stack = []; S.tag = ''; render(); },
     up: () => { S.stack.pop(); render(); },
     open: v => { S.stack.push({id: v}); S.month = ymd().slice(0, 7); render(); },

@@ -1,6 +1,6 @@
 .sheesh-lyf2-art{background:linear-gradient(145deg,#0d7c7a,#17a3a0)!important;color:#fff}
 .sheesh-lyf2-art svg{width:32px;height:32px}
-#sheeshLyf2View{--bg:#f5f6f8;--surf:#fff;--ink:#151a22;--mut:#667085;--line:#e4e7ec;--acc:#0d7c7a;--accs:#e2f3f2;--bad:#c2410c;--bads:#fdeee4;--sh:0 1px 2px rgba(16,24,40,.06);padding:0 0 calc(62px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,"Segoe UI",Roboto,system-ui,sans-serif;overflow:hidden}
+#sheeshLyf2View{--bg:#f5f6f8;--surf:#fff;--ink:#151a22;--mut:#667085;--line:#e4e7ec;--acc:#0d7c7a;--accs:#e2f3f2;--bad:#c2410c;--bads:#fdeee4;--sh:0 1px 2px rgba(16,24,40,.06);padding:0 0 env(safe-area-inset-bottom,0px);background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,"Segoe UI",Roboto,system-ui,sans-serif;overflow:hidden}
 @media (prefers-color-scheme:dark){#sheeshLyf2View{--bg:#0e1116;--surf:#171b22;--ink:#eceff4;--mut:#98a2b3;--line:#262c36;--acc:#3cc4c0;--accs:#12302f;--bad:#fb923c;--bads:#2e1d12;--sh:none}}
 #sheeshLyf2View *{box-sizing:border-box}
 #sheeshLyf2View button,#sheeshLyf2View input,#sheeshLyf2View select,#sheeshLyf2View textarea{font:inherit;color:inherit}

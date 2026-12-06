@@ -132,3 +132,46 @@ test('standalone Serverless compatibility layer persists Notes, To-Do, Goals, Sh
   assert.equal(mus.standalone, true);
   assert.ok(Array.isArray(mus.items));
 });
+
+test('standalone note_settings validates PINs securely without exposing salt or pinHash', async () => {
+  const win = createStandaloneWindow();
+  const st0 = await callLocal(win, 'note_settings', { action: 'status' });
+  assert.equal(st0.configured, false);
+  assert.equal('pinHash' in st0, false);
+  assert.equal('salt' in st0, false);
+
+  const created = await callLocal(win, 'note_settings', { action: 'create', pin: '2468' });
+  assert.equal(created.ok, true);
+  assert.equal(created.configured, true);
+
+  const st1 = await callLocal(win, 'note_settings', { action: 'status' });
+  assert.equal(st1.configured, true);
+  assert.equal('settings' in st1, false);
+  assert.equal('pinHash' in st1, false);
+
+  const wrong = await callLocal(win, 'note_settings', { action: 'verify', pin: '0000' });
+  assert.equal(wrong.ok, false);
+
+  const right = await callLocal(win, 'note_settings', { action: 'verify', pin: '2468' });
+  assert.equal(right.ok, true);
+
+  const changed = await callLocal(win, 'note_settings', { action: 'change', currentPin: '2468', newPin: '9753' });
+  assert.equal(changed.ok, true);
+  assert.equal((await callLocal(win, 'note_settings', { action: 'verify', pin: '9753' })).ok, true);
+
+  const reset = await callLocal(win, 'note_settings', { action: 'reset' });
+  assert.equal(reset.ok, true);
+  assert.equal((await callLocal(win, 'note_settings', { action: 'status' })).configured, false);
+});
+
+test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlugin exist', () => {
+  const win = createStandaloneWindow();
+  assert.ok(win.SheeshPlatform.rumiOverlay);
+  assert.equal(win.SheeshPlatform.rumiOverlay.isSupported(), false);
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  assert.ok(manifest.includes('SYSTEM_ALERT_WINDOW'));
+  assert.ok(manifest.includes('FOREGROUND_SERVICE_SPECIAL_USE'));
+  assert.ok(manifest.includes('RumiFloatingService'));
+  assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiPlugin.kt')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiOverlayView.kt')));
+});

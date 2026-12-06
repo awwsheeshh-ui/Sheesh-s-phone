@@ -36,7 +36,6 @@
   const browserView = document.getElementById('browserView');
   const noteEditor = document.getElementById('noteEditor');
   const taskEditor = document.getElementById('taskEditor');
-  const recentApps = document.getElementById('recentApps');
   const listSheet = document.getElementById('listSheet');
   const lyfTodoNodes=[todoView,taskEditor,listSheet].filter(Boolean).map(node=>{const anchor=document.createComment('lyf-embedded-todo-anchor');node.parentNode?.insertBefore(anchor,node);return {node,anchor}});
   let lyfTodoMounted=false;
@@ -222,7 +221,8 @@
           const keys=result&&typeof result==='object'?Object.keys(result).join(', '):typeof result;
           galleryStatus('Gallery response format unexpected ('+keys+'). Tap Sync to retry.','error');return
         }
-        const incoming=result.items.filter(item=>item&&typeof item.dataUrl==='string'&&item.dataUrl.startsWith('data:image/'));
+        const isUsableGalleryUrl=u=>typeof u==='string'&&(u.startsWith('data:image/')||u.startsWith('/_capacitor_file_')||u.startsWith('http://localhost/_capacitor_file_')||u.startsWith('https://localhost/_capacitor_file_')||u.startsWith('capacitor://localhost/_capacitor_file_')||u.startsWith('blob:'));
+        const incoming=result.items.filter(item=>item&&isUsableGalleryUrl(item.dataUrl));
         galleryItems=append ? [...galleryItems,...incoming.filter(item=>!galleryItems.some(existing=>existing.id===item.id))] : incoming;
         galleryNextOffset=Number.isSafeInteger(result.nextOffset)?result.nextOffset:null;
         document.getElementById('galleryMore')?.classList.toggle('hidden',galleryNextOffset===null);
@@ -248,7 +248,11 @@
       const res=await window.SheeshPlatform.importGalleryPhotos();
       if(res?.cancelled){galleryStatus(galleryItems.length?galleryItems.length+' photos loaded':'Import cancelled.');return}
       await loadGallery();
-      if(res?.imported)galleryStatus('Imported '+res.imported+' photo'+(res.imported===1?'':'s')+' to your private Gallery.');
+      const parts=[];
+      if(res?.imported)parts.push('Imported '+res.imported+' photo'+(res.imported===1?'':'s'));
+      if(res?.skippedDuplicates)parts.push(res.skippedDuplicates+' duplicate'+(res.skippedDuplicates===1?'':'s')+' skipped');
+      if(res?.failed)parts.push(res.failed+' failed'+(res?.errors?.[0]?' ('+res.errors[0]+')':''));
+      if(parts.length)galleryStatus(parts.join(' · '),res?.failed?'warning':'info');
     }catch(error){galleryStatus(error?.message||'Could not import photos.','error')}
   };
   document.getElementById('galleryImport')?.addEventListener('click',runGalleryImport);
@@ -259,19 +263,100 @@
   document.getElementById('galleryViewer')?.addEventListener('click',e=>{if(e.target.id==='galleryViewer')e.currentTarget.classList.add('hidden')});
 
   const PHONE_UI_KEY='shytphone-phone-ui-v1';
-  let phoneUi={theme:'dark',autoHideNavigation:false};
+  let phoneUi={theme:'dark'};
   try{phoneUi={...phoneUi,...JSON.parse(scopedStorage.getItem(PHONE_UI_KEY)||'{}')}}catch(_){}
   function applyPhoneUi(){
     const theme=phoneUi.theme==='light'?'light':'dark';
     document.documentElement.dataset.theme=theme;document.body.dataset.theme=theme;
-    if(!phoneUi.autoHideNavigation)document.body.classList.remove('nav-auto-hidden');
     window.SheeshPlatform?.syncThemeWithNative?.(theme);
   }
   function savePhoneUi(){scopedStorage.setItem(PHONE_UI_KEY,JSON.stringify(phoneUi));applyPhoneUi();renderPhoneSettings()}
+  async function renderRumiNativeSettings(){
+    const rumiApi=window.SheeshPlatform?.rumiOverlay;
+    const toggle=document.getElementById('rumiNativeToggle');
+    const statusEl=document.getElementById('rumiNativeStatus');
+    const permEl=document.getElementById('rumiPermStatus');
+    const permBtn=document.getElementById('rumiPermBtn');
+    const hideBtn=document.getElementById('rumiNativeHideBtn');
+    const resetBtn=document.getElementById('rumiNativeResetBtn');
+    const panelBtn=document.getElementById('rumiNativePanelBtn');
+    const sizeInput=document.getElementById('rumiNativeSize');
+    const sizeVal=document.getElementById('rumiNativeSizeVal');
+    const opInput=document.getElementById('rumiNativeOpacity');
+    const opVal=document.getElementById('rumiNativeOpacityVal');
+    const controlsWrap=document.getElementById('rumiNativeControls');
+    if(!toggle||!rumiApi)return;
+    if(!rumiApi.isSupported()){
+      toggle.classList.remove('is-on');toggle.setAttribute('aria-checked','false');toggle.disabled=true;
+      if(statusEl)statusEl.textContent='System-wide floating overlay is only available in the Android APK build.';
+      if(permEl)permEl.textContent='Using in-app companion inside browser preview.';
+      if(controlsWrap)controlsWrap.querySelectorAll('button,input').forEach(el=>{el.disabled=true});
+      return;
+    }
+    const st=await rumiApi.getStatus();
+    const running=!!st.running;
+    const canDraw=!!st.canDrawOverlays;
+    const hidden=!!st.hidden;
+    toggle.disabled=false;
+    toggle.classList.toggle('is-on',running);
+    toggle.setAttribute('aria-checked',String(running));
+    if(statusEl){
+      statusEl.textContent=running?(hidden?'Floating service active (currently hidden)':'Floating Rumi is active over other apps'):(canDraw?'Ready to float across other apps':'Needs "Display over other apps" permission first');
+    }
+    if(permEl){
+      permEl.textContent=canDraw?'Overlay permission granted.':'Overlay permission not granted yet. Tap Overlay permission to enable.';
+    }
+    if(permBtn){
+      permBtn.textContent=canDraw?'Overlay permission (Granted)':'Grant overlay permission';
+      permBtn.onclick=async()=>{await rumiApi.openOverlaySettings()};
+    }
+    if(hideBtn){
+      hideBtn.disabled=!running;
+      hideBtn.textContent=hidden?'Show overlay':'Hide overlay';
+      hideBtn.onclick=async()=>{await rumiApi.setHidden(!hidden);renderRumiNativeSettings()};
+    }
+    if(resetBtn){
+      resetBtn.disabled=!canDraw;
+      resetBtn.onclick=async()=>{await rumiApi.resetPosition();renderRumiNativeSettings()};
+    }
+    if(panelBtn){
+      panelBtn.disabled=!canDraw;
+      panelBtn.onclick=async()=>{await rumiApi.openInteractionPanel();renderRumiNativeSettings()};
+    }
+    if(sizeInput&&sizeVal){
+      const dp=Number(st.sizeDp)||88;
+      sizeInput.value=String(dp);sizeVal.textContent=dp+' dp';
+      sizeInput.oninput=()=>{sizeVal.textContent=sizeInput.value+' dp'};
+      sizeInput.onchange=async()=>{await rumiApi.updateConfig({sizeDp:Number(sizeInput.value)});renderRumiNativeSettings()};
+    }
+    if(opInput&&opVal){
+      const pct=Math.round((Number(st.opacity)||1)*100);
+      opInput.value=String(pct);opVal.textContent=pct+'%';
+      opInput.oninput=()=>{opVal.textContent=opInput.value+'%'};
+      opInput.onchange=async()=>{await rumiApi.updateConfig({opacity:Number(opInput.value)/100});renderRumiNativeSettings()};
+    }
+    toggle.onclick=async()=>{
+      if(running){
+        await rumiApi.stopFloating();
+      }else{
+        if(!canDraw){
+          if(permEl)permEl.textContent='Please allow "Display over other apps" in Android Settings, then return here.';
+          await rumiApi.openOverlaySettings();
+          return;
+        }
+        try{await rumiApi.requestNotificationPermission()}catch(_){}
+        await rumiApi.startFloating();
+      }
+      renderRumiNativeSettings();
+    };
+  }
+  window.SheeshPlatform?.rumiOverlay?.addStatusListener?.(()=>{
+    if(settingsView&&!settingsView.classList.contains('hidden'))renderRumiNativeSettings();
+  });
   function renderPhoneSettings(){
-    const theme=document.getElementById('themeToggle'),nav=document.getElementById('navAutoHideToggle');
+    const theme=document.getElementById('themeToggle');
     if(theme){theme.classList.toggle('is-on',phoneUi.theme==='light');theme.setAttribute('aria-checked',String(phoneUi.theme==='light'));theme.setAttribute('aria-label',phoneUi.theme==='light'?'Switch to dark theme':'Switch to white theme');theme.onclick=()=>{phoneUi.theme=phoneUi.theme==='light'?'dark':'light';savePhoneUi()}}
-    if(nav){nav.classList.toggle('is-on',!!phoneUi.autoHideNavigation);nav.setAttribute('aria-checked',String(!!phoneUi.autoHideNavigation));nav.onclick=()=>{phoneUi.autoHideNavigation=!phoneUi.autoHideNavigation;savePhoneUi()}}
+    renderRumiNativeSettings();
     const lockToggle=document.getElementById('lockScreenToggle'),lockHint=document.getElementById('lockStatusHint'),lockSummary=document.getElementById('lockPinSummary');
     if(lockToggle && tg?.Serverless?.call){
       tg.Serverless.call('access',{action:'status'},(err,res)=>{
@@ -315,14 +400,6 @@
     };
   }
   applyPhoneUi();
-  let navScrollTimer=null;
-  document.addEventListener('scroll',e=>{
-    if(!phoneUi.autoHideNavigation)return;
-    const target=e.target,scrollable=target===document||target===document.documentElement||target===document.body||(target?.nodeType===1&&target.scrollHeight>target.clientHeight+2);
-    if(!scrollable)return;
-    document.body.classList.add('nav-auto-hidden');clearTimeout(navScrollTimer);
-    navScrollTimer=setTimeout(()=>document.body.classList.remove('nav-auto-hidden'),700);
-  },true);
 
   /* ------------------------------------------------------------------
      Shyt Store v2
@@ -442,7 +519,6 @@
   function openApp(name) {
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();
     if(name!=='notes')closeSecretNotes();
-    trackRecentApp(name);
     [galleryView, musicView, musicV2View, appStoreView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'appstore') { appStoreView?.classList.remove('hidden'); renderStore(); }
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
@@ -471,26 +547,34 @@
     try { window.SheeshLyf?.close(); } catch (_) {}
     try { window.SheeshLyf2?.close(); } catch (_) {}
     try { window.ShytphoneClaudeJournal?.close(); } catch (_) {}
+    try { window.ShytphoneRecords?.close?.(); } catch (_) {}
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();
+    closeSecretPinModal();
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView, noteEditor, taskEditor, recentApps, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
+  window.SheeshCloseApp = closeApp;
   document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => openApp(btn.dataset.open)));
   document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', closeApp));
-  document.getElementById('navHome')?.addEventListener('click', closeApp);
   function navigateBack() {
+    const pinModal=document.getElementById('secretPinModal');
+    if(pinModal&&!pinModal.classList.contains('hidden')){closeSecretPinModal();return true}
+    const accessModal=document.getElementById('accessManagerView');
+    if(accessModal&&!accessModal.classList.contains('hidden')){accessModal.classList.add('hidden');return true}
     const shade=document.getElementById('simShade');
     if(shade&&shade.classList.contains('open')){shade.querySelector('#simShadeBackdrop')?.click();return true}
-    if(recentApps&&!recentApps.classList.contains('hidden')){recentApps.classList.add('hidden');return true}
     const viewer=document.getElementById('galleryViewer');
     if(viewer&&!viewer.classList.contains('hidden')){viewer.classList.add('hidden');return true}
     const storeDet=document.getElementById('storeDetail');
     if(storeDet&&!storeDet.classList.contains('hidden')){storeDet.classList.add('hidden');return true}
     if (sheeshLyfView && !sheeshLyfView.classList.contains('hidden') && window.SheeshLyf?.back()) return true;
     if (sheeshLyf2View && !sheeshLyf2View.classList.contains('hidden') && window.SheeshLyf2?.back()) return true;
+    if (musicView && !musicView.classList.contains('hidden') && window.ShytphoneMusic?.back?.()) return true;
+    if (musicV2View && !musicV2View.classList.contains('hidden') && window.ShytphoneMusicV2?.back?.()) return true;
+    if (claudeJournalView && !claudeJournalView.classList.contains('hidden') && window.ShytphoneClaudeJournal?.back?.()) return true;
     if (listSheet && !listSheet.classList.contains('hidden')) { listSheet.classList.add('hidden'); return true; }
     if (shytLyfView && !shytLyfView.classList.contains('hidden') && document.querySelector('#lyfPanel [data-goal-cancel]')) { document.querySelector('#lyfPanel [data-goal-cancel]').click(); return true; }
     if (shytLyfView && !shytLyfView.classList.contains('hidden') && lyfTab !== 'todo') { lyfTab='todo'; renderShytLyf(); return true; }
@@ -503,61 +587,6 @@
     return true;
   }
   window.SheeshNavigateBack = navigateBack;
-  document.getElementById('navBack')?.addEventListener('click', navigateBack);
-  const recentAppsList = recentApps?.querySelector('.recent-apps-list');
-  const recentStorageKey = 'shytphone-recent-apps-v1';
-  let recentOrder = [];
-  try { recentOrder = JSON.parse(scopedStorage.getItem(recentStorageKey) || '[]'); } catch (_) {}
-  if (!Array.isArray(recentOrder)) recentOrder = [];
-  const recentTemplates = new Map([...(recentAppsList?.children || [])].map(card => {
-    const name = card.querySelector('[data-reopen]')?.dataset.reopen;
-    return [name, card.cloneNode(true)];
-  }).filter(([name]) => !!name));
-  function renderRecentApps() {
-    if (!recentAppsList) return;
-    recentAppsList.replaceChildren();
-    recentOrder.forEach(name => {
-      const template = recentTemplates.get(name);
-      if (template) recentAppsList.appendChild(template.cloneNode(true));
-    });
-    if (!recentAppsList.children.length) {
-      const empty = document.createElement('div');
-      empty.className = 'recent-empty';
-      empty.textContent = 'No recent apps';
-      recentAppsList.appendChild(empty);
-    }
-  }
-  function trackRecentApp(name) {
-    if (!recentTemplates.has(name)) return;
-    recentOrder = [name, ...recentOrder.filter(item => item !== name)].slice(0, 8);
-    try { scopedStorage.setItem(recentStorageKey, JSON.stringify(recentOrder)); } catch (_) {}
-    renderRecentApps();
-  }
-  renderRecentApps();
-  document.getElementById('navRecent')?.addEventListener('click', () => {
-    renderRecentApps();
-    recentApps?.classList.toggle('hidden');
-  });
-  recentApps?.addEventListener('click', e => {
-    const dismiss = e.target.closest('[data-dismiss-recent]');
-    if (dismiss) {
-      const name = dismiss.dataset.dismissRecent;
-      recentOrder = recentOrder.filter(item => item !== name);
-      try { scopedStorage.setItem(recentStorageKey, JSON.stringify(recentOrder)); } catch (_) {}
-      renderRecentApps();
-      return;
-    }
-    const open = e.target.closest('[data-reopen]');
-    if (open) {
-      recentApps?.classList.add('hidden');
-      openApp(open.dataset.reopen);
-    }
-  });
-  document.getElementById('recentClear')?.addEventListener('click', () => {
-    recentOrder = [];
-    try { scopedStorage.setItem(recentStorageKey, '[]'); } catch (_) {}
-    renderRecentApps();
-  });
   try {
     tg?.BackButton?.onClick(navigateBack);
   } catch (_) {}
@@ -777,7 +806,7 @@
   let secretTitleTimer=null,secretTitleTriggered=false;
   function noteSettingsCall(input){
     return new Promise((resolve,reject)=>{
-      if(!tg?.Serverless?.call){reject(new Error('Open Shytphone in Telegram to unlock Secret Notes.'));return}
+      if(!tg?.Serverless?.call){reject(new Error('Secret Notes lock is unavailable right now.'));return}
       try{tg.Serverless.call('note_settings',input,(error,response)=>{
         if(response===undefined){if(error instanceof Error||error?.message||error?.error){reject(error);return}response=error;error=null}
         if(error){reject(error);return}const result=response?.result??response;
@@ -785,42 +814,139 @@
       })}catch(error){reject(error)}
     });
   }
-  async function derivePin(pin,salt){
-    const bytes=Uint8Array.from(salt.match(/../g).map(x=>parseInt(x,16)));
-    const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
-    const hash=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:bytes,iterations:210000},key,256);
-    return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('');
-  }
+
+  let secretModalMode='unlock';
   let secretUnlockBusy=false;
+  function closeSecretPinModal(){
+    const modal=document.getElementById('secretPinModal');
+    if(!modal)return;
+    modal.classList.add('hidden');
+    const errEl=document.getElementById('secretPinError');
+    if(errEl){errEl.textContent='';errEl.classList.add('hidden');}
+    ['secretPinCurrent','secretPinInput','secretPinConfirm'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+    document.getElementById('secretPinResetBox')?.classList.add('hidden');
+    document.getElementById('secretPinForm')?.classList.remove('hidden');
+  }
+  function showSecretPinError(msg){
+    const errEl=document.getElementById('secretPinError');
+    if(!errEl)return;
+    errEl.textContent=String(msg||'');
+    errEl.classList.toggle('hidden',!msg);
+  }
+  function openSecretPinModal(mode){
+    secretModalMode=mode;
+    const modal=document.getElementById('secretPinModal');
+    if(!modal)return;
+    const titleEl=document.getElementById('secretPinTitle');
+    const descEl=document.getElementById('secretPinDesc');
+    const curWrap=document.getElementById('secretPinCurrentWrap');
+    const inpLabel=document.getElementById('secretPinInputLabel');
+    const confWrap=document.getElementById('secretPinConfirmWrap');
+    const submitBtn=document.getElementById('secretPinSubmit');
+    const links=document.getElementById('secretPinLinks');
+    const resetBox=document.getElementById('secretPinResetBox');
+    const form=document.getElementById('secretPinForm');
+    showSecretPinError('');
+    ['secretPinCurrent','secretPinInput','secretPinConfirm'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+    resetBox?.classList.add('hidden');
+    form?.classList.remove('hidden');
+    if(mode==='create'){
+      if(titleEl)titleEl.textContent='Create Secret Notes Passcode';
+      if(descEl)descEl.textContent='Choose a 4-digit numeric passcode for Secret Notes. This is a UI lock to keep casual eyes out, not file encryption.';
+      curWrap?.classList.add('hidden');
+      if(inpLabel)inpLabel.textContent='New 4-digit passcode';
+      confWrap?.classList.remove('hidden');
+      if(submitBtn)submitBtn.textContent='Save passcode';
+      links?.classList.add('hidden');
+    }else if(mode==='change'){
+      if(titleEl)titleEl.textContent='Change Secret Notes Passcode';
+      if(descEl)descEl.textContent='Enter your current 4-digit passcode and choose a new one. This is a UI lock, not encryption.';
+      curWrap?.classList.remove('hidden');
+      if(inpLabel)inpLabel.textContent='New 4-digit passcode';
+      confWrap?.classList.remove('hidden');
+      if(submitBtn)submitBtn.textContent='Update passcode';
+      links?.classList.add('hidden');
+    }else{
+      if(titleEl)titleEl.textContent='Unlock Secret Notes';
+      if(descEl)descEl.textContent='Enter your 4-digit Secret Notes passcode to view hidden notes.';
+      curWrap?.classList.add('hidden');
+      if(inpLabel)inpLabel.textContent='4-digit passcode';
+      confWrap?.classList.add('hidden');
+      if(submitBtn)submitBtn.textContent='Unlock';
+      links?.classList.remove('hidden');
+    }
+    modal.classList.remove('hidden');
+    setTimeout(()=>document.getElementById(mode==='change'?'secretPinCurrent':'secretPinInput')?.focus(),40);
+  }
+  async function submitSecretPinForm(e){
+    e.preventDefault();
+    if(secretUnlockBusy)return;
+    const pin=String(document.getElementById('secretPinInput')?.value||'').trim();
+    const confirmPin=String(document.getElementById('secretPinConfirm')?.value||'').trim();
+    const currentPin=String(document.getElementById('secretPinCurrent')?.value||'').trim();
+    if(!/^\d{4}$/.test(pin)){showSecretPinError('Passcode must be exactly 4 numeric digits.');return;}
+    if((secretModalMode==='create'||secretModalMode==='change')&&pin!==confirmPin){
+      showSecretPinError('Passcodes do not match. Please enter the same 4 digits twice.');
+      return;
+    }
+    secretUnlockBusy=true;
+    try{
+      if(secretModalMode==='create'){
+        const res=await noteSettingsCall({action:'create',pin});
+        if(!res?.ok){showSecretPinError(res?.error||'Could not save passcode.');return;}
+        closeSecretPinModal();
+        if(notesView?.classList.contains('hidden')||document.visibilityState==='hidden')return;
+        notesSecretMode=true;notesQuery='';if(notesSearchInput)notesSearchInput.value='';renderNotes();
+      }else if(secretModalMode==='change'){
+        if(!/^\d{4}$/.test(currentPin)){showSecretPinError('Enter your current 4-digit passcode.');return;}
+        const res=await noteSettingsCall({action:'change',currentPin,newPin:pin});
+        if(!res?.ok){showSecretPinError(res?.error||'Could not change passcode.');return;}
+        closeSecretPinModal();
+        notesSecretMode=true;notesQuery='';if(notesSearchInput)notesSearchInput.value='';renderNotes();
+      }else{
+        const res=await noteSettingsCall({action:'verify',pin});
+        if(!res?.ok){
+          showSecretPinError(res?.retryAfter?`Too many attempts. Try again in ${res.retryAfter}s.`:'Incorrect 4-digit passcode.');
+          return;
+        }
+        closeSecretPinModal();
+        if(notesView?.classList.contains('hidden')||document.visibilityState==='hidden')return;
+        notesSecretMode=true;notesQuery='';if(notesSearchInput)notesSearchInput.value='';renderNotes();
+      }
+    }catch(error){
+      showSecretPinError(error?.message||'Could not verify Secret Notes passcode.');
+    }finally{secretUnlockBusy=false}
+  }
+  document.getElementById('secretPinForm')?.addEventListener('submit',submitSecretPinForm);
+  document.getElementById('secretPinClose')?.addEventListener('click',closeSecretPinModal);
+  document.getElementById('secretPinBackdrop')?.addEventListener('click',closeSecretPinModal);
+  document.getElementById('secretPinChangeBtn')?.addEventListener('click',()=>openSecretPinModal('change'));
+  document.getElementById('secretPinResetBtn')?.addEventListener('click',()=>{
+    document.getElementById('secretPinForm')?.classList.add('hidden');
+    document.getElementById('secretPinLinks')?.classList.add('hidden');
+    document.getElementById('secretPinResetBox')?.classList.remove('hidden');
+  });
+  document.getElementById('secretPinResetCancel')?.addEventListener('click',()=>openSecretPinModal('unlock'));
+  document.getElementById('secretPinResetConfirm')?.addEventListener('click',async()=>{
+    try{
+      await noteSettingsCall({action:'reset'});
+      openSecretPinModal('create');
+    }catch(error){showSecretPinError(error?.message||'Could not reset passcode.');}
+  });
   async function toggleSecretNotes(){
     if(secretUnlockBusy)return;
     if(notesSecretMode){closeSecretNotes();return}
     secretUnlockBusy=true;
     try{
-      if(!window.crypto?.subtle)throw new Error('Secure PIN verification is not available in this browser.');
-      const accountId=tg?.initDataUnsafe?.user?.id||'local';
-      const legacyKey='shytphone-secret-notes-passcode-v2-'+accountId;
-      let settings=(await noteSettingsCall({action:'load'}))?.settings;
-      if(!settings){
-        const legacy=scopedStorage.getItem(legacyKey);
-        const first=prompt(legacy?'Enter your existing device PIN to sync it to your account':'Create a 4-digit passcode for Secret Notes. This is a UI lock, not encryption.');
-        if(first===null)return;
-        if(!/^\d{4}$/.test(first)){alert('Use exactly 4 digits.');return}
-        if(legacy && first!==legacy){alert('Incorrect passcode.');return}
-        if(!legacy && prompt('Confirm your 4-digit passcode')!==first){alert('Passcodes did not match.');return}
-        const salt=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
-        settings={salt,pinHash:await derivePin(first,salt)};
-        const result=await noteSettingsCall({action:'create',...settings});
-        if(!result?.ok){alert('A PIN was set on another device. Please try again.');return}
-        scopedStorage.removeItem(legacyKey);
-      }
-      const entered=prompt('Enter Secret Notes passcode');if(entered===null)return;
-      if(!/^\d{4}$/.test(entered)||await derivePin(entered,settings.salt)!==settings.pinHash){alert('Incorrect passcode.');return}
-      scopedStorage.removeItem(legacyKey);
-      if(notesView?.classList.contains('hidden') || document.visibilityState==='hidden')return;
-      notesSecretMode=true;notesQuery='';if(notesSearchInput)notesSearchInput.value='';renderNotes();
-    }catch(error){console.warn('Secret Notes unlock failed',error);alert(error?.message||'Could not unlock Secret Notes. Check your connection and retry.')}finally{secretUnlockBusy=false}
+      const st=await noteSettingsCall({action:'status'});
+      if(notesView?.classList.contains('hidden'))return;
+      openSecretPinModal(st?.configured?'unlock':'create');
+    }catch(error){
+      console.warn('Secret Notes status failed',error);
+      openSecretPinModal('create');
+    }finally{secretUnlockBusy=false}
   }
+  document.getElementById('notesSecretBtn')?.addEventListener('click',toggleSecretNotes);
   function closeSecretNotes(){
     if(!notesSecretMode)return;
     if(currentNoteId&&!noteEditor?.classList.contains('hidden')){saveCurrentNote();noteEditor?.classList.add('hidden');currentNoteId=null}

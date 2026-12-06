@@ -273,7 +273,7 @@
     const item = S.detail && C.get(S.detail); if (S.detail && !item) S.detail = null;
     const keep = main.dataset.screen === (S.detail || S.tab) ? main.scrollTop : 0;
     const bed = main.querySelector('.sl-bed')?.scrollLeft || 0;
-    top.innerHTML = `${item ? `<button type="button" class="sl-mini quiet" data-a="up" aria-label="Back">${icon('back')}</button>` : ''}<div><b>${esc(name())}'s Lyf</b><small class="sl-status ${C.status()}">${STATUS[C.status()]}</small></div><button type="button" class="sl-mini quiet" data-a="settings" aria-label="Settings">${icon('gear')}</button>`;
+    top.innerHTML = `<button type="button" class="sl-mini quiet" data-a="${item ? 'up' : 'exit'}" aria-label="${item ? 'Back' : 'Back to launcher'}">${icon('back')}</button><div><b>${esc(name())}'s Lyf</b><small class="sl-status ${C.status()}">${STATUS[C.status()]}</small></div><button type="button" class="sl-mini quiet" data-a="settings" aria-label="Settings">${icon('gear')}</button>`;
     main.innerHTML = item ? (item.k === 'h' ? habitScreen(item) : goalScreen(item)) : ({today: todayScreen, garden: gardenScreen, goals: goalsScreen, focus: focusScreen, diary: diaryScreen})[S.tab]();
     main.dataset.screen = S.detail || S.tab; main.scrollTop = keep;
     const newBed = main.querySelector('.sl-bed'); if (newBed) newBed.scrollLeft = bed;
@@ -290,6 +290,7 @@
     render();
   }
   const actions = {
+    exit: () => { if (typeof window.SheeshCloseApp === 'function') window.SheeshCloseApp(); else { close(); view.classList.add('hidden'); } },
     tab: v => { S.tab = v; S.detail = null; S.month = ymd().slice(0, 7); S.day = ymd(); render(); },
     up: () => { S.detail = null; render(); },
     open: v => { S.detail = v; S.month = ymd().slice(0, 7); render(); },

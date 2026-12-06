@@ -370,10 +370,8 @@
   <section class="app-view hidden" id="galleryView"><div class="gallery-header"><button class="back-btn" data-close>←</button><div class="gallery-title"><p class="eyebrow">YOUR STORAGE</p><h2>Gallery</h2></div><button class="gallery-sync" id="galleryImport" aria-label="Import photos" title="Import photos"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="gallery-sync" id="gallerySync" aria-label="Sync gallery"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></div><div class="gallery-status" id="galleryStatus">Your private Gallery · tap + to import photos from your device</div><div class="gallery-selection-bar hidden" id="gallerySelectionBar"><span id="gallerySelectionCount">0 selected</span><button type="button" id="gallerySelectionCancel">Cancel</button><button type="button" id="gallerySelectionDelete">Delete</button></div><div class="gallery-grid" id="galleryGrid"></div><button type="button" class="hidden" id="galleryMore">Load more</button><div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Import photos from your device storage using the + button above. Photos stay private on your phone.</p><button type="button" class="gallery-import-btn" id="galleryImportEmpty">Import photos</button></div><div class="gallery-viewer hidden" id="galleryViewer"><button id="galleryViewerClose" aria-label="Close">×</button><img id="galleryViewerImage" alt="Gallery image"><p id="galleryViewerCaption"></p></div></section>
   <section class="app-view hidden" id="settingsView">
     <div class="settings-screen">
-      <header class="settings-header"><div><p class="eyebrow">PHONE</p><h2>Settings</h2></div></header>
+      <header class="settings-header"><button class="back-btn" data-close aria-label="Back to launcher">←</button><div><p class="eyebrow">PHONE</p><h2>Settings</h2></div></header>
       <section class="settings-card"><span class="settings-icon">◐</span><div><strong>Appearance</strong><small>Choose your app theme</small></div><button type="button" id="themeToggle" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></section>
-      <section class="settings-card"><span class="settings-icon">↕</span><div><strong>Auto-hide navigation</strong><small>Hide the phone buttons while scrolling</small></div><button type="button" id="navAutoHideToggle" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></section>
-      <p class="settings-note">Navigation buttons return when scrolling stops.</p>
       <h3 class="sc-settings-title">Security &amp; Lock</h3>
       <section class="settings-card"><span class="settings-icon">⌘</span><div><strong>Omnitrix Lock Screen</strong><small id="lockStatusHint">Require your 4-digit dial code on launch</small></div><button type="button" id="lockScreenToggle" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></section>
       <section class="sc-settings-card"><div><strong>Omnitrix PIN &amp; Lock</strong><small id="lockPinSummary">Manage your 4-digit Omnitrix code or lock now.</small></div><div class="sc-btn-row"><button type="button" id="lockManageBtn">Set / Change PIN</button><button type="button" id="lockNowBtn">Lock phone</button></div></section>
@@ -385,6 +383,22 @@
       <section class="settings-card"><span class="settings-icon">“</span><div><strong>Speech bubbles</strong><small>Short, privacy-safe chatter</small></div><button type="button" id="scBubbles" class="settings-toggle" role="switch" aria-checked="true" aria-label="Speech bubbles"><span></span></button></section>
       <section class="sc-settings-card"><div><strong>Interaction frequency</strong><small>How often she acts up on her own</small></div><div class="sc-seg" role="group" aria-label="Interaction frequency"><button type="button" data-sc-freq="calm">Calm</button><button type="button" data-sc-freq="normal">Normal</button><button type="button" data-sc-freq="chatty">Chatty</button></div></section>
       <section class="sc-settings-card"><div><strong>Controls</strong><small class="sc-status" id="scStatus" role="status" aria-live="polite">Awake and floating around.</small></div><div class="sc-btn-row"><button type="button" id="scReset">Reset position</button><button type="button" id="scSleep">Put to sleep</button><button type="button" id="scWake">Wake up</button></div></section>
+      <h3 class="sc-settings-title" id="rumiNativeTitle">System-Wide Floating Rumi (Android)</h3>
+      <section class="settings-card"><span class="settings-icon">🐾</span><div><strong>Floating Rumi across other apps</strong><small id="rumiNativeStatus">Available on Android with Display over other apps permission.</small></div><button type="button" id="rumiNativeToggle" class="settings-toggle" role="switch" aria-checked="false" aria-label="Enable system-wide floating Rumi"><span></span></button></section>
+      <section class="sc-settings-card" id="rumiNativeControls">
+        <div><strong>Overlay permission &amp; actions</strong><small id="rumiPermStatus">Checking Android overlay permission…</small></div>
+        <div class="sc-btn-row">
+          <button type="button" id="rumiPermBtn">Overlay permission</button>
+          <button type="button" id="rumiNativeHideBtn">Hide overlay</button>
+          <button type="button" id="rumiNativeResetBtn">Reset position</button>
+          <button type="button" id="rumiNativePanelBtn">Open Rumi menu</button>
+        </div>
+        <div class="rumi-sliders">
+          <label class="rumi-slider-row"><span>Size</span><input type="range" id="rumiNativeSize" min="64" max="132" step="4" value="88"><b id="rumiNativeSizeVal">88 dp</b></label>
+          <label class="rumi-slider-row"><span>Transparency</span><input type="range" id="rumiNativeOpacity" min="35" max="100" step="5" value="100"><b id="rumiNativeOpacityVal">100%</b></label>
+        </div>
+        <p class="settings-note" id="rumiNativeNote">Uses Android's system overlay permission and a low-priority notification with Hide/Stop actions. Android battery savers or force-stopping the app can still pause background overlays.</p>
+      </section>
     </div>
   </section>
 
@@ -403,6 +417,7 @@
       <input id="notesSearchInput" class="notes-search-input hidden" type="search" placeholder="Search notes…" autocomplete="off">
       <button class="icon-btn notes-archive-button" id="notesArchiveToggle" aria-label="Show archived notes" title="Archive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM3 4h18v3H3zM9 11h6"/></svg></button>
       <button class="icon-btn" id="notesViewToggle" aria-label="Switch list or grid view" title="List or grid"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
+      <button class="icon-btn" id="notesSecretBtn" aria-label="Secret Notes" title="Secret Notes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
       <button class="icon-btn" id="notesSearchBtn" aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/></svg></button>
     </div>
     <div class="notes-selection-bar hidden" id="notesSelectionBar"><span id="notesSelectionCount">0 selected</span><button type="button" id="notesSelectionCancel">Cancel</button><button type="button" id="notesSelectionDelete">Delete</button></div>
@@ -414,6 +429,36 @@
       <div class="notes-empty" id="notesEmpty"><strong>No notes yet</strong><p>Tap + to write something.</p></div>
     </div>
     <button class="fab" id="notesFab" aria-label="New note"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <div class="secret-pin-modal hidden" id="secretPinModal" role="dialog" aria-modal="true" aria-labelledby="secretPinTitle">
+      <div class="secret-pin-backdrop" id="secretPinBackdrop"></div>
+      <div class="secret-pin-card">
+        <header class="secret-pin-head">
+          <div><p class="eyebrow">SECRET NOTES</p><h3 id="secretPinTitle">Secret Notes Passcode</h3></div>
+          <button type="button" class="icon-btn" id="secretPinClose" aria-label="Close">×</button>
+        </header>
+        <p class="secret-pin-desc" id="secretPinDesc"></p>
+        <form id="secretPinForm" class="secret-pin-form" autocomplete="off">
+          <label class="secret-pin-field hidden" id="secretPinCurrentWrap"><span>Current 4-digit passcode</span><input id="secretPinCurrent" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="••••"></label>
+          <label class="secret-pin-field" id="secretPinInputWrap"><span id="secretPinInputLabel">4-digit passcode</span><input id="secretPinInput" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="••••" required></label>
+          <label class="secret-pin-field hidden" id="secretPinConfirmWrap"><span>Confirm 4-digit passcode</span><input id="secretPinConfirm" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="••••"></label>
+          <p class="secret-pin-error hidden" id="secretPinError" role="alert"></p>
+          <div class="secret-pin-actions">
+            <button type="submit" class="secret-pin-submit" id="secretPinSubmit">Continue</button>
+          </div>
+        </form>
+        <div class="secret-pin-links hidden" id="secretPinLinks">
+          <button type="button" id="secretPinChangeBtn">Change passcode</button>
+          <button type="button" id="secretPinResetBtn" class="danger">Reset passcode</button>
+        </div>
+        <div class="secret-pin-reset-box hidden" id="secretPinResetBox">
+          <p><strong>Reset Secret Notes passcode?</strong> Resetting removes your current 4-digit passcode lock so you can set a new one. Your existing secret notes stay saved on this device unless you delete them.</p>
+          <div class="secret-pin-actions">
+            <button type="button" id="secretPinResetCancel">Cancel</button>
+            <button type="button" id="secretPinResetConfirm" class="danger">Remove passcode lock</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="app-view hidden" id="claudeJournalView">
@@ -535,6 +580,7 @@
     <button type="button" class="sync-conflict hidden" id="lyfSyncBackup">Download Shyt Lyf conflict backup</button>
     <div class="lyf-scroll">
       <header class="lyf-shell-head">
+        <button type="button" class="back-btn" data-close aria-label="Back to launcher">←</button>
         <div class="lyf-shell-copy"><span class="lyf-shell-kicker">PERSONAL WORKSPACE</span><h1>Shyt Lyf</h1><p>Make room for what matters.</p></div>
         <button type="button" class="lyf-shell-add" id="lyfQuickAdd" aria-label="Create a goal, habit or plan">+</button>
       </header>
@@ -616,38 +662,6 @@
       <footer class="sim-shade-footer">Shytphone · Simulated notification shade</footer>
     </div>
   </section>
-
-  <nav class="system-nav" id="systemNav" aria-label="Phone navigation">
-    <button type="button" id="navRecent" aria-label="Recent apps" title="Recent apps">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="3" height="14" rx="1.2"/><rect x="10.5" y="5" width="3" height="14" rx="1.2"/><rect x="17" y="5" width="3" height="14" rx="1.2"/></svg>
-    </button>
-    <button type="button" id="navHome" aria-label="Home" title="Home">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/></svg>
-    </button>
-    <button type="button" id="navBack" aria-label="Back" title="Back">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg>
-    </button>
-  </nav>
-
-  <div class="recent-apps hidden" id="recentApps">
-    <div class="recent-apps-inner">
-      <div class="recent-apps-top"><div><p class="eyebrow">OVERVIEW</p><h2>Recent apps</h2></div><button type="button" id="recentClear">Clear all</button></div>
-      <div class="recent-apps-list">
-        <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="notes"><div class="recent-card-screen notes"><span class="screen-bar">Notes</span><i></i><i></i><i class="short"></i></div><span class="recent-card-label"><span class="recent-icon notes-art">N</span>Notes</span></button><button type="button" class="recent-card-close" data-dismiss-recent="notes" aria-label="Dismiss Notes">×</button></article>
-        <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="todo"><div class="recent-card-screen todo"><span class="screen-bar">Today</span><i></i><i></i><i class="short"></i></div><span class="recent-card-label"><span class="recent-icon todo-art">✓</span>To-Do</span></button><button type="button" class="recent-card-close" data-dismiss-recent="todo" aria-label="Dismiss To-Do">×</button></article>
-        <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="sheeshLyf"><div class="recent-card-screen"><strong>❀</strong></div><span class="recent-card-label">Sheesh's Lyf</span></button><button type="button" class="recent-card-close" data-dismiss-recent="sheeshLyf" aria-label="Dismiss Sheesh's Lyf">×</button></article>
-        <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="sheeshLyf2"><div class="recent-card-screen"><strong>✓</strong></div><span class="recent-card-label">Sheesh's Lyf 2</span></button><button type="button" class="recent-card-close" data-dismiss-recent="sheeshLyf2" aria-label="Dismiss Sheesh's Lyf 2">×</button></article>
-        <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="journal"><div class="recent-card-screen"><strong>✎</strong></div><span class="recent-card-label">Journal</span></button><button type="button" class="recent-card-close" data-dismiss-recent="journal" aria-label="Dismiss Journal">×</button></article>
-        <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="widgets"><div class="recent-card-screen"><strong>▦</strong></div><span class="recent-card-label">Widgets</span></button><button type="button" class="recent-card-close" data-dismiss-recent="widgets" aria-label="Dismiss Widgets">×</button></article>
-        <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="goals"><div class="recent-card-screen"><strong>✦</strong></div><span class="recent-card-label">Goals</span></button><button type="button" class="recent-card-close" data-dismiss-recent="goals" aria-label="Dismiss Goals">×</button></article>
-        <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="shytlyf"><div class="recent-card-screen"><strong>☘</strong></div><span class="recent-card-label">Shyt Lyf</span></button><button type="button" class="recent-card-close" data-dismiss-recent="shytlyf" aria-label="Dismiss Shyt Lyf">×</button></article>
-        <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="browser"><div class="recent-card-screen"><strong>◎</strong></div><span class="recent-card-label">Browser</span></button><button type="button" class="recent-card-close" data-dismiss-recent="browser" aria-label="Dismiss Browser">×</button></article>
-        <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="gallery"><div class="recent-card-screen gallery"><i></i><i></i><i></i><i></i></div><span class="recent-card-label"><span class="recent-icon gallery-art">G</span>Gallery</span></button><button type="button" class="recent-card-close" data-dismiss-recent="gallery" aria-label="Dismiss Gallery">×</button></article>
-        <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="calculator"><div class="recent-card-screen calculator"><strong>0</strong><i></i><i></i><i></i><i></i></div><span class="recent-card-label"><span class="recent-icon calc-art">∑</span>Calculator</span></button><button type="button" class="recent-card-close" data-dismiss-recent="calculator" aria-label="Dismiss Calculator">×</button></article>
-        <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="clock"><div class="recent-card-screen clock"><span class="mini-clock"></span></div><span class="recent-card-label"><span class="recent-icon clock-art">◷</span>Clock</span></button><button type="button" class="recent-card-close" data-dismiss-recent="clock" aria-label="Dismiss Clock">×</button></article>
-      </div>
-    </div>
-  </div>
 </main>
 <script src="/js/launcher.js"></script>
 <script src="/js/app.js"></script>

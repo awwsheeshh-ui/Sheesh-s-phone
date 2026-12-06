@@ -105,7 +105,22 @@
   }
   function diagnostic(code, stage, message, extra = {}) {
     const panel = $('musicDiagnostics'), pre = $('musicDiagnosticText');
-    const report = { time: new Date().toISOString(), code, stage, message, ...extra };
+    const t = current();
+    const report = {
+      time: new Date().toISOString(),
+      code,
+      stage,
+      message,
+      fileName: t?.fileName || extra.fileName || '',
+      mimeType: t?.mimeType || extra.mimeType || '',
+      fileSize: t?.fileSize ?? extra.fileSize ?? 0,
+      storedLocation: t?.storedLocation || extra.storedLocation || '',
+      dbStatus: t?.dbStatus || extra.dbStatus || (window.SheeshPlatform?.isStandalone ? 'indexed' : 'remote'),
+      playbackSourceType: t?._sourceType || extra.playbackSourceType || (t?.fileUrl ? 'capacitor_file_blob' : 'chunked_bridge_blob'),
+      lastPlaybackError: message,
+      nativeBridgeResponse: extra.nativeBridgeResponse ?? null,
+      ...extra
+    };
     if (pre) pre.textContent = JSON.stringify(report, null, 2);
     if (panel) { panel.hidden = false; panel.open = true; }
     console.error('[Shytphone Music]', report);
@@ -139,21 +154,37 @@
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     return bytes;
   }
+  const MAX_LOCAL_AUDIO_BYTES = 256 * 1024 * 1024;
   async function fetchTrackBlob(track) {
+    if (track.fileUrl && typeof fetch === 'function') {
+      try {
+        const res = await fetch(track.fileUrl);
+        if (res.ok) {
+          const rawBlob = await res.blob();
+          if (rawBlob && rawBlob.size > 0) {
+            track._sourceType = 'capacitor_file_blob';
+            return rawBlob.type ? rawBlob : new Blob([rawBlob], { type: track.mimeType || 'audio/mpeg' });
+          }
+        }
+      } catch (_) {}
+    }
+    const maxBytes = window.SheeshPlatform?.isStandalone ? MAX_LOCAL_AUDIO_BYTES : 8 * 1024 * 1024;
+    const maxChunks = window.SheeshPlatform?.isStandalone ? 512 : 16;
     const chunks = []; let position = 0, total = -1, chunkCount = 0;
     while (total < 0 || position < total) {
       const part = await callMusic({ action: 'chunk', trackId: Number(track.id), offset: position }, 35000);
-      if (!part?.ok || typeof part.chunkBase64 !== 'string') throw Object.assign(new Error(part?.error?.message || 'The server returned an invalid audio chunk.'), { code: part?.error?.code || 'INVALID_AUDIO_CHUNK', stage: part?.error?.stage || 'audio_chunk' });
+      if (!part?.ok || typeof part.chunkBase64 !== 'string') throw Object.assign(new Error(part?.error?.message || 'The server returned an invalid audio chunk.'), { code: part?.error?.code || 'INVALID_AUDIO_CHUNK', stage: part?.error?.stage || 'audio_chunk', nativeBridgeResponse: part || null });
       if (total < 0) total = Number(part.totalBytes);
-      if (!Number.isSafeInteger(total) || total <= 0 || total > 8 * 1024 * 1024) throw Object.assign(new Error('The audio file size is missing or exceeds the 8 MB limit.'), { code: 'INVALID_AUDIO_SIZE', stage: 'audio_chunk' });
+      if (!Number.isSafeInteger(total) || total <= 0 || total > maxBytes) throw Object.assign(new Error('The audio file size is missing or exceeds the supported playback limit.'), { code: 'INVALID_AUDIO_SIZE', stage: 'audio_chunk', nativeBridgeResponse: { totalBytes: part.totalBytes, maxBytes } });
       if (Number(part.offset) !== position) throw Object.assign(new Error('The server returned an audio chunk at the wrong offset.'), { code: 'AUDIO_CHUNK_OFFSET_MISMATCH', stage: 'audio_chunk' });
       const bytes = base64Bytes(part.chunkBase64);
       if (!bytes.length) throw Object.assign(new Error('The server returned an empty audio chunk.'), { code: 'EMPTY_AUDIO_CHUNK', stage: 'audio_chunk' });
       chunks.push(bytes); position += bytes.length; chunkCount++;
-      if (chunkCount > 16) throw Object.assign(new Error('Too many audio chunks were required.'), { code: 'AUDIO_CHUNK_LIMIT', stage: 'audio_chunk' });
+      if (chunkCount > maxChunks) throw Object.assign(new Error('Too many audio chunks were required.'), { code: 'AUDIO_CHUNK_LIMIT', stage: 'audio_chunk' });
       if (part.nextOffset === null && position !== total) throw Object.assign(new Error('Audio download ended before the complete file arrived.'), { code: 'INCOMPLETE_AUDIO_DOWNLOAD', stage: 'audio_chunk' });
       if (part.nextOffset !== null && Number(part.nextOffset) !== position) throw Object.assign(new Error('Audio chunk sequence is inconsistent.'), { code: 'AUDIO_CHUNK_SEQUENCE_ERROR', stage: 'audio_chunk' });
     }
+    track._sourceType = 'chunked_bridge_blob';
     return new Blob(chunks, { type: track.mimeType || 'audio/mpeg' });
   }
   function getBlobUrl(track) {
@@ -248,6 +279,7 @@
       audio.src = url; audio.defaultPlaybackRate = speed; audio.playbackRate = speed; applyVolume();
       try { audio.currentTime = 0; } catch (_) {}
       loadingId = null; refresh();
+      await window.SheeshPlatform?.requestAudioFocus?.();
       await audio.play();
       plays[currentId] = (plays[currentId] || 0) + 1; store.set('plays', plays);
       status('Now playing · ' + (track.title || 'Untitled track'), 'info');
@@ -256,7 +288,17 @@
       if (token !== playToken) return;
       if (stage === 'playback') showPlaybackError(error);
       else {
-        diagnostic(error.code || 'MUSIC_PLAY_REQUEST_FAILED', error.stage || 'download_or_playback', error.message || String(error), { trackId: track.id, title: track.title, mimeType: track.mimeType, fileSize: track.fileSize });
+        diagnostic(error.code || 'MUSIC_PLAY_REQUEST_FAILED', error.stage || 'download_or_playback', error.message || String(error), {
+          trackId: track.id,
+          title: track.title,
+          fileName: track.fileName || '',
+          mimeType: track.mimeType || '',
+          fileSize: track.fileSize || 0,
+          storedLocation: track.storedLocation || '',
+          dbStatus: track.dbStatus || 'indexed',
+          playbackSourceType: track._sourceType || (track.fileUrl ? 'capacitor_file_blob' : 'chunked_bridge_blob'),
+          nativeBridgeResponse: error.nativeBridgeResponse ?? null
+        });
         status('Could not load "' + (track.title || 'this track') + '". Open Music diagnostics.', 'error');
       }
     } finally { if (token === playToken) { loadingId = null; refresh(); } }
@@ -715,6 +757,7 @@
       '<div class="mx-opts">' +
       (window.SheeshPlatform?.isStandalone ? opt('import-music', 'plus', 'Import audio files from device') + opt('import-music-folder', 'plus', 'Import music folder') : '') +
       opt('sync', 'sync', window.SheeshPlatform?.isStandalone ? 'Refresh local library' : 'Re-sync library from Telegram') +
+      opt('open-diagnostics', 'sliders', 'Open Music diagnostics') +
       opt('clear-history', 'clock', 'Clear listening history & play counts', '', 'danger') + '</div>' +
       '<p class="mx-hint">' + (window.SheeshPlatform?.isStandalone ? 'All imported tracks are saved privately inside Sheesh\'s Phone for offline playback.' : 'Add songs: DM your Shytphone bot <b>/music</b>, send audio files, then <b>/done</b>.') + '</p>');
   }
@@ -767,7 +810,11 @@
           const res = await window.SheeshPlatform.importMusicFiles();
           if (res?.cancelled) { status('Import cancelled', 'info'); break; }
           await load(false);
-          if (res?.imported) status('Imported ' + plural(res.imported, 'song'), 'info');
+          const notes = [];
+          if (res?.imported) notes.push('Imported ' + plural(res.imported, 'song'));
+          if (res?.skippedDuplicates) notes.push(res.skippedDuplicates + ' duplicate' + (res.skippedDuplicates === 1 ? '' : 's') + ' skipped');
+          if (res?.failed) notes.push(res.failed + ' failed');
+          status(notes.length ? notes.join(' · ') : 'No new audio files imported', res?.failed ? 'warning' : 'info');
         } catch (err) { status(err?.message || 'Could not import audio files', 'warning'); }
         break;
       }
@@ -779,7 +826,11 @@
           const res = await window.SheeshPlatform.importMusicFolder();
           if (res?.cancelled) { status('Import cancelled', 'info'); break; }
           await load(false);
-          if (res?.imported) status('Imported ' + plural(res.imported, 'song') + ' from folder', 'info');
+          const notes = [];
+          if (res?.imported) notes.push('Imported ' + plural(res.imported, 'song') + ' from folder');
+          if (res?.skippedDuplicates) notes.push(res.skippedDuplicates + ' duplicate' + (res.skippedDuplicates === 1 ? '' : 's') + ' skipped');
+          if (res?.failed) notes.push(res.failed + ' failed');
+          status(notes.length ? notes.join(' · ') : 'No new audio files found in folder', res?.failed ? 'warning' : 'info');
         } catch (err) { status(err?.message || 'Could not import music folder', 'warning'); }
         break;
       }
@@ -824,6 +875,22 @@
         try { await navigator.clipboard.writeText(text); status('Diagnostic report copied.', 'info'); } catch (_) { status('Could not copy automatically. Select the diagnostic text instead.', 'warning'); }
         break;
       }
+      case 'open-diagnostics': {
+        closeSheet();
+        const t = current() || tracks[0];
+        diagnostic('DIAGNOSTICS_SNAPSHOT', 'manual_inspect', 'Current Music library & playback diagnostics', {
+          indexedTracks: tracks.length,
+          fileName: t?.fileName || '',
+          mimeType: t?.mimeType || '',
+          fileSize: t?.fileSize || 0,
+          storedLocation: t?.storedLocation || '',
+          dbStatus: t?.dbStatus || (tracks.length ? 'indexed' : 'empty'),
+          playbackSourceType: t?._sourceType || (t?.fileUrl ? 'capacitor_file_blob' : 'chunked_bridge_blob'),
+          lastPlaybackError: audio.error ? (audio.error.message || ('MediaError ' + audio.error.code)) : 'none',
+          nativeBridgeResponse: t ? { id: t.id, hasFileUrl: !!t.fileUrl } : null
+        });
+        break;
+      }
     }
   });
   root.addEventListener('keydown', e => {
@@ -866,7 +933,14 @@
   /* ---------- public API (used by app.js + notification shade) ---------- */
   window.ShytphoneMusicV2 = {
     open() { if (!tracks.length) load(); else renderAll(); loadPlaylists(); },
-    close() { audio.pause(); closePlayer(); closeSheet(); },
+    close() { audio.pause(); window.SheeshPlatform?.abandonAudioFocus?.(); closePlayer(); closeSheet(); },
+    back() {
+      if ($('mxSheet')?.classList.contains('open')) { closeSheet(); return true; }
+      if (root.classList.contains('mx-player-open')) { closePlayer(); return true; }
+      if (detail) { goBack(); return true; }
+      if (page !== 'home') { setPage('home'); return true; }
+      return false;
+    },
     getMediaState() { const t = current(); return { title: t?.title || '', artist: t?.artist || 'Shytphone Music', playing: !!t && !audio.paused, currentTime: Number(audio.currentTime) || 0, duration: Number(audio.duration) || Number(t?.duration) || 0 }; },
     togglePlayback,
     next: () => playNext(false),

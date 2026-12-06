@@ -166,7 +166,7 @@
 #goalsView .lg-detail-hero.lg-clean-hero{margin:0 -14px 16px;padding:0 14px 18px;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
 #goalsView .lg-clean-hero .lg-full-cover{width:calc(100% + 28px);height:clamp(230px,42vh,360px);margin:0 -14px 18px;border:0;border-radius:0;object-fit:cover;display:block}
 #goalsView .lg-clean-hero>.lg-eyebrow,#goalsView .lg-clean-hero>h2,#goalsView .lg-clean-hero>p,#goalsView .lg-clean-hero>.lg-more{margin-left:0}
-#goalsView .lg-floating-nav{bottom:calc(62px + env(safe-area-inset-bottom) + 12px);z-index:35}
+#goalsView .lg-floating-nav{bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:35}
 #goalsView .lg-detail-scroll{scroll-padding-bottom:150px}
 #goalsView .lg-task-sublist[hidden],#goalsView .lg-inline-subtask-add[hidden],#goalsView .lg-subtask-plus[hidden]{display:none!important}
 #goalsView .lg-task-sublist{padding:2px 4px 12px 50px}
@@ -183,7 +183,7 @@
 #goalsView .lg-roadmap-row input[type=checkbox]:checked:after,#goalsView #lgTaskDone:checked:after{content:'✓';color:#fff;font-size:18px;font-weight:700}
 #goalsView .lg-roadmap-row{gap:12px;min-height:62px}
 #goalsView .lg-task-detail-title #lgTaskDone{width:30px;height:30px;flex-basis:30px}
-@media(max-width:380px){#goalsView .lg-floating-nav{width:calc(100% - 28px);bottom:calc(62px + env(safe-area-inset-bottom) + 8px)}}
+@media(max-width:380px){#goalsView .lg-floating-nav{width:calc(100% - 28px);bottom:calc(env(safe-area-inset-bottom) + 10px)}}
 
 /* Compact reference-style Overview / Tasks switcher; task creation belongs to Tasks */
 #goalsView .lg-floating-nav{width:min(76%,310px);max-width:310px;padding:5px;gap:0;border-radius:32px;}
@@ -262,7 +262,7 @@
 #goalsView .lg-card-main:focus-visible{outline:2px solid #c8bcff;outline-offset:4px;border-radius:10px}
 
 /* Center the composer in the usable area above system navigation. */
-#goalsView .lg-task-backdrop{inset:0 0 calc(62px + env(safe-area-inset-bottom)) 0;align-items:center;justify-content:center;padding:16px}
+#goalsView .lg-task-backdrop{inset:0 0 env(safe-area-inset-bottom) 0;align-items:center;justify-content:center;padding:16px}
 #goalsView .lg-task-composer{max-width:440px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 12px 40px #0008}
 #goalsView .lg-picker-backdrop{align-items:center;justify-content:center;padding:12px}
 #goalsView .lg-picker-card{max-width:420px;max-height:100%;overflow-y:auto}

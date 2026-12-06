@@ -47,7 +47,7 @@ test('real DOM: Goals opens, creates a goal and navigates back',()=>{
   const form=d.getElementById('lgCreateForm');form.elements.title.value='Read more';
   form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
   assert.match(d.getElementById('goalsView').textContent,/Read more/);
-  d.getElementById('navBack').click();
+  assert.equal(window.SheeshNavigateBack(),true);
   assert.match(d.getElementById('goalsView').textContent,/My goals/);
   assert.equal(errors.length,0);
   dom.window.close();
@@ -139,12 +139,16 @@ test('real DOM: custom To-Do list is created and stored without tasks',()=>{
   assert.ok(lists.some(l=>l.name==='Study'));assert.equal(errors.length,0);dom.window.close();
 });
 
-test('real DOM: Phone settings persist theme and scroll navigation switches',()=>{
+test('real DOM: Phone settings persist theme and remove simulated Android navigation shell',()=>{
   const {dom,window,errors}=makeApp();window.document.querySelector('[data-open="settings"]').click();
-  const theme=window.document.getElementById('themeToggle'),autoHide=window.document.getElementById('navAutoHideToggle');
-  theme.click();assert.equal(window.document.body.dataset.theme,'light');assert.equal(theme.getAttribute('aria-checked'),'true');
-  autoHide.click();assert.equal(autoHide.getAttribute('aria-checked'),'true');
-  const saved=JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-phone-ui-v1'));assert.equal(saved.theme,'light');assert.equal(saved.autoHideNavigation,true);
+  const d=window.document;
+  assert.equal(d.getElementById('systemNav'),null);
+  assert.equal(d.getElementById('recentApps'),null);
+  assert.equal(d.getElementById('navAutoHideToggle'),null);
+  const theme=d.getElementById('themeToggle');
+  theme.click();assert.equal(d.body.dataset.theme,'light');assert.equal(theme.getAttribute('aria-checked'),'true');
+  const saved=JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-phone-ui-v1'));assert.equal(saved.theme,'light');
+  assert.ok(d.getElementById('rumiNativeToggle'));
   assert.equal(errors.length,0);dom.window.close();
 });
 
@@ -245,7 +249,7 @@ test('To-Do widget opens a draft and existing untitled tasks can be renamed',()=
   const {dom,window,errors}=makeApp({initial:{[key]:JSON.stringify(old)}});const d=window.document;
   d.querySelector('[data-open="todo"]').click();d.querySelector('.todo-item-body').click();
   d.querySelector('#taskTitle').value='Recovered task';d.querySelector('#taskSave').click();assert.equal(JSON.parse(window.localStorage.getItem(key))[0].title,'Recovered task');
-  d.querySelector('#navHome').click();d.querySelector('#htwAdd').click();assert.equal(d.querySelector('#taskEditor').classList.contains('hidden'),false);assert.equal(JSON.parse(window.localStorage.getItem(key)).length,1);
+  window.SheeshCloseApp();d.querySelector('#htwAdd').click();assert.equal(d.querySelector('#taskEditor').classList.contains('hidden'),false);assert.equal(JSON.parse(window.localStorage.getItem(key)).length,1);
   d.querySelector('#taskTitle').value='Widget task';d.querySelector('#taskSave').click();assert.equal(JSON.parse(window.localStorage.getItem(key)).length,2);
   assert.equal(errors.length,0);dom.window.close();
 });
@@ -377,5 +381,117 @@ test('real DOM: Music opens its player screen and reports an empty private libra
   assert.match(d.getElementById('musicStatus').textContent,/No tracks found/);
   assert.equal(d.getElementById('musicDiagnostics').hidden,false);
   assert.match(d.getElementById('musicDiagnosticText').textContent,/MUSIC_LIBRARY_EMPTY/);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Gallery renders imported Capacitor file URLs alongside data URLs',async()=>{
+  const items=[
+    {id:'g1',dataUrl:'https://localhost/_capacitor_file_/data/user/0/com.awwsheeshh.sheeshsphone/files/sheesh_media/gallery/photo.jpg',title:'photo.jpg',mimeType:'image/jpeg'},
+    {id:'g2',dataUrl:'data:image/png;base64,iVBORw0KGgo=',title:'inline.png',mimeType:'image/png'}
+  ];
+  const {dom,window,errors}=makeApp({call(name,input,cb){
+    if(name==='gallery')cb(null,{items,count:2,indexedCount:2,nextOffset:null,failedCount:0});
+    else if(name==='preferences')cb(null,{data:null,revision:0});
+    else cb(null,{});
+  }});
+  const d=window.document;
+  d.querySelector('[data-open="gallery"]').click();
+  await new Promise(resolve=>setImmediate(resolve));
+  const imgs=[...d.querySelectorAll('#galleryGrid img')];
+  assert.equal(imgs.length,2);
+  assert.equal(imgs[0].getAttribute('src'),items[0].dataUrl);
+  assert.match(d.getElementById('galleryStatus').textContent,/2 photos loaded/);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Secret Notes uses in-app PIN modal without window.prompt or hash leaks',async()=>{
+  let configured=false;
+  const notes=[{id:'n1',title:'Hidden note',content:'Top secret',secret:true,updated:10}];
+  const {dom,window,errors}=makeApp({call(name,input,cb){
+    if(name==='notes')cb(null,{notes,updatedAt:10});
+    else if(name==='note_settings'){
+      if(input.action==='status')cb(null,{ok:true,configured});
+      else if(input.action==='create'){configured=true;cb(null,{ok:true,configured:true});}
+      else if(input.action==='verify')cb(null,{ok:input.pin==='1357'});
+      else if(input.action==='reset'){configured=false;cb(null,{ok:true,configured:false});}
+      else cb(null,{ok:true});
+    }
+    else if(name==='preferences')cb(null,{data:null,revision:0});
+    else cb(null,{});
+  }});
+  let promptCalled=false;
+  window.prompt=()=>{promptCalled=true;return null};
+  const d=window.document;
+  d.querySelector('[data-open="notes"]').click();
+  await new Promise(resolve=>setImmediate(resolve));
+  d.getElementById('notesSecretBtn').click();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(promptCalled,false);
+  assert.equal(d.getElementById('secretPinModal').classList.contains('hidden'),false);
+  // Mismatched confirmation shows inline error
+  d.getElementById('secretPinInput').value='1357';
+  d.getElementById('secretPinConfirm').value='9999';
+  d.getElementById('secretPinForm').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(d.getElementById('secretPinError').classList.contains('hidden'),false);
+  // Matching 4 digits saves and opens secret notes
+  d.getElementById('secretPinConfirm').value='1357';
+  d.getElementById('secretPinForm').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(d.getElementById('secretPinModal').classList.contains('hidden'),true);
+  assert.match(d.getElementById('notesGrid').textContent,/Hidden note/);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Music loads large tracks (>8MB) via fileUrl fetch without rejecting size',async()=>{
+  const tracks=[{
+    id:101,fileId:'m1',title:'queen and joker',fileName:'queen and joker.mp3',
+    mimeType:'audio/mpeg',fileSize:14*1024*1024,fileUrl:'https://localhost/_capacitor_file_/music/queen.mp3',
+    storedLocation:'/music/queen.mp3',dbStatus:'indexed',sourceType:'local-file',source:'local-saf',chunkCount:4
+  }];
+  const {dom,window,errors}=makeApp({call(name,input,cb){
+    if(name==='music')cb(null,{items:tracks,count:1,indexedCount:1,nextOffset:null,failedCount:0});
+    else if(name==='preferences')cb(null,{data:null,revision:0});
+    else cb(null,{});
+  }});
+  let fetchedUrl=null;
+  window.HTMLMediaElement.prototype.play=async()=>{};
+  window.HTMLMediaElement.prototype.pause=()=>{};
+  window.fetch=async(url)=>{fetchedUrl=url;return {ok:true,blob:async()=>new window.Blob([new Uint8Array(1024)],{type:'audio/mpeg'})};};
+  window.URL.createObjectURL=()=>'blob:music-queen';
+  window.URL.revokeObjectURL=()=>{};
+  const d=window.document;
+  d.querySelector('[data-open="music"]').click();
+  await new Promise(resolve=>setImmediate(resolve));
+  await new Promise(resolve=>setImmediate(resolve));
+  d.querySelector('#musicView [data-act="tab"][data-page="songs"]').click();
+  d.querySelector('#muSongs [data-act="play-ctx"][data-id="101"]').click();
+  await new Promise(resolve=>setImmediate(resolve));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(fetchedUrl,tracks[0].fileUrl);
+  assert.doesNotMatch(d.getElementById('musicStatus').textContent,/Could not load/);
+  assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Sheesh Lyf 1 & 2 expose root Exit buttons and clean back navigation',()=>{
+  const {dom,window,errors}=makeApp();
+  // Load sheesh-lyf-core / sheesh-lyf / sheesh-lyf2-core / sheesh-lyf2 in script order
+  for(const file of ['sheesh-lyf-core','sheesh-lyf','sheesh-lyf2-core','sheesh-lyf2']){
+    window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
+  }
+  const d=window.document;
+  d.querySelector('[data-open="sheeshLyf"]').click();
+  assert.equal(d.getElementById('sheeshLyfView').classList.contains('hidden'),false);
+  const exit1=d.querySelector('#sheeshLyfView [data-a="exit"]');
+  assert.ok(exit1,'Sheesh Lyf 1 renders a root Exit button');
+  exit1.click();
+  assert.equal(d.getElementById('sheeshLyfView').classList.contains('hidden'),true);
+
+  d.querySelector('[data-open="sheeshLyf2"]').click();
+  assert.equal(d.getElementById('sheeshLyf2View').classList.contains('hidden'),false);
+  const exit2=d.querySelector('#sheeshLyf2View [data-a="exit"]');
+  assert.ok(exit2,'Sheesh Lyf 2 renders a root Exit button');
+  exit2.click();
+  assert.equal(d.getElementById('sheeshLyf2View').classList.contains('hidden'),true);
   assert.equal(errors.length,0);dom.window.close();
 });

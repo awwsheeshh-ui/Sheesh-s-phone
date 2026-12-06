@@ -87,7 +87,8 @@
     pick: null, menu: null, addTo: null, confirmFn: null, sheetT: 0, toastT: 0
   };
   const savePrefs = () => store.set('prefs.v2', { shuffle: S.shuffle, repeat: S.repeat, speed: S.speed });
-  const T = id => S.byId.get(Number(id));
+  const normId = id => (id == null || id === '') ? id : ((typeof id === 'number' || /^\d+$/.test(String(id))) ? Number(id) : String(id));
+  const T = id => S.byId.get(normId(id));
   const curId = () => S.queue[S.qIndex];
   const cur = () => T(curId());
   const playlist = id => S.playlists.find(p => p.id === id);
@@ -146,7 +147,22 @@
   }
   function diagnostic(code, stage, message, extra = {}) {
     const panel = $('musicDiagnostics'), pre = $('musicDiagnosticText');
-    const report = { time: new Date().toISOString(), code, stage, message, ...extra };
+    const t = cur();
+    const report = {
+      time: new Date().toISOString(),
+      code,
+      stage,
+      message,
+      fileName: t?.fileName || extra.fileName || '',
+      mimeType: t?.mimeType || extra.mimeType || '',
+      fileSize: t?.fileSize ?? extra.fileSize ?? 0,
+      storedLocation: t?.storedLocation || extra.storedLocation || '',
+      dbStatus: t?.dbStatus || extra.dbStatus || (window.SheeshPlatform?.isStandalone ? 'indexed' : 'remote'),
+      playbackSourceType: t?._sourceType || extra.playbackSourceType || (t?.fileUrl ? 'capacitor_file_blob' : 'chunked_bridge_blob'),
+      lastPlaybackError: message,
+      nativeBridgeResponse: extra.nativeBridgeResponse ?? null,
+      ...extra
+    };
     if (pre) pre.textContent = JSON.stringify(report, null, 2);
     if (panel) panel.hidden = false;
     S.hasDiag = true; root.classList.add('has-diag');
@@ -177,22 +193,38 @@
     });
   }
   function base64Bytes(raw) { const bin = atob(raw), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return bytes; }
-  const aerr = (message, code, stage = 'audio_chunk') => Object.assign(new Error(message), { code, stage });
+  const aerr = (message, code, stage = 'audio_chunk', extra = {}) => Object.assign(new Error(message), { code, stage, ...extra });
+  const MAX_LOCAL_AUDIO_BYTES = 256 * 1024 * 1024;
   async function fetchTrackBlob(track) {
+    if (track.fileUrl && typeof fetch === 'function') {
+      try {
+        const res = await fetch(track.fileUrl);
+        if (res.ok) {
+          const rawBlob = await res.blob();
+          if (rawBlob && rawBlob.size > 0) {
+            track._sourceType = 'capacitor_file_blob';
+            return rawBlob.type ? rawBlob : new Blob([rawBlob], { type: track.mimeType || 'audio/mpeg' });
+          }
+        }
+      } catch (_) {}
+    }
+    const maxBytes = window.SheeshPlatform?.isStandalone ? MAX_LOCAL_AUDIO_BYTES : 8 * 1024 * 1024;
+    const maxChunks = window.SheeshPlatform?.isStandalone ? 512 : 16;
     const chunks = []; let position = 0, total = -1, count = 0;
     while (total < 0 || position < total) {
       const part = await callMusic({ action: 'chunk', trackId: Number(track.id), offset: position }, 35000);
-      if (!part?.ok || typeof part.chunkBase64 !== 'string') throw aerr(part?.error?.message || 'The server returned an invalid audio chunk.', part?.error?.code || 'INVALID_AUDIO_CHUNK', part?.error?.stage || 'audio_chunk');
+      if (!part?.ok || typeof part.chunkBase64 !== 'string') throw aerr(part?.error?.message || 'The server returned an invalid audio chunk.', part?.error?.code || 'INVALID_AUDIO_CHUNK', part?.error?.stage || 'audio_chunk', { nativeBridgeResponse: part || null });
       if (total < 0) total = Number(part.totalBytes);
-      if (!Number.isSafeInteger(total) || total <= 0 || total > 8 * 1024 * 1024) throw aerr('The audio file size is missing or exceeds the 8 MB limit.', 'INVALID_AUDIO_SIZE');
+      if (!Number.isSafeInteger(total) || total <= 0 || total > maxBytes) throw aerr('The audio file size is missing or exceeds the supported playback limit.', 'INVALID_AUDIO_SIZE', 'audio_chunk', { nativeBridgeResponse: { totalBytes: part.totalBytes, maxBytes } });
       if (Number(part.offset) !== position) throw aerr('The server returned an audio chunk at the wrong offset.', 'AUDIO_CHUNK_OFFSET_MISMATCH');
       const bytes = base64Bytes(part.chunkBase64);
       if (!bytes.length) throw aerr('The server returned an empty audio chunk.', 'EMPTY_AUDIO_CHUNK');
       chunks.push(bytes); position += bytes.length; count++;
-      if (count > 16) throw aerr('Too many audio chunks were required.', 'AUDIO_CHUNK_LIMIT');
+      if (count > maxChunks) throw aerr('Too many audio chunks were required.', 'AUDIO_CHUNK_LIMIT');
       if (part.nextOffset === null && position !== total) throw aerr('Audio download ended before the complete file arrived.', 'INCOMPLETE_AUDIO_DOWNLOAD');
       if (part.nextOffset !== null && Number(part.nextOffset) !== position) throw aerr('Audio chunk sequence is inconsistent.', 'AUDIO_CHUNK_SEQUENCE_ERROR');
     }
+    track._sourceType = 'chunked_bridge_blob';
     return new Blob(chunks, { type: track.mimeType || 'audio/mpeg' });
   }
 
@@ -434,6 +466,7 @@
       if (token !== S.token) return;
       S.loadingId = 0;
       audio.src = url; audio.defaultPlaybackRate = S.speed; audio.playbackRate = S.speed;
+      await window.SheeshPlatform?.requestAudioFocus?.();
       await audio.play();
       if (token !== S.token) return;
       window.ShytphoneNotifications?.notify({ app: 'Music', title: 'Now playing', body: t.title + (t.artist ? ' · ' + t.artist : '') });
@@ -456,7 +489,7 @@
     if (!ids.length) { status('Nothing to play here yet.', 'warning'); return; }
     if (typeof shuf === 'boolean') { S.shuffle = shuf; savePrefs(); }
     S.base = ids; S.ctxLabel = ctxLabel(src);
-    let start = startId != null ? Number(startId) : null;
+    let start = startId != null ? normId(startId) : null;
     if (start == null || !ids.includes(start)) start = S.shuffle ? ids[Math.floor(Math.random() * ids.length)] : ids[0];
     if (S.shuffle) { S.queue = [start, ...shuffled(ids.filter(x => x !== start))]; playAt(0); }
     else { S.queue = [...ids]; playAt(S.queue.indexOf(start)); }
@@ -526,7 +559,24 @@
   /* ───────────────────────── Library loading ───────────────────────── */
   function ingest(items, replace) {
     const list = items.map(x => {
-      const id = Number(x.id), data = { id, title: String(x.title || x.fileName || 'Untitled track'), artist: String(x.artist || ''), duration: Number(x.duration) || 0, mimeType: x.mimeType || 'audio/mpeg', fileName: x.fileName || '', fileSize: x.fileSize || 0, date: x.date || 0 };
+      const id = normId(x.id);
+      const data = {
+        id,
+        fileId: x.fileId ?? id,
+        title: String(x.title || x.fileName || 'Untitled track'),
+        artist: String(x.artist || ''),
+        duration: Number(x.duration) || 0,
+        mimeType: x.mimeType || 'audio/mpeg',
+        fileName: x.fileName || '',
+        fileSize: x.fileSize || 0,
+        date: x.date || 0,
+        fileUrl: x.fileUrl || '',
+        storedLocation: x.storedLocation || '',
+        dbStatus: x.dbStatus || '',
+        sourceType: x.sourceType || '',
+        source: x.source || '',
+        chunkCount: Number(x.chunkCount) || 0
+      };
       let t = S.byId.get(id);
       if (t) Object.assign(t, data); else { t = data; S.byId.set(id, t); }
       return t;
@@ -725,13 +775,13 @@
     'set-speed': el => { setSpeed(Number(el.dataset.v)); closeSheet(); },
     'set-sleep': el => { setSleep(el.dataset.v === 'eot' ? 'eot' : Number(el.dataset.v)); closeSheet(); },
     'play-ctx': el => {
-      const id = Number(el.dataset.id), src = el.dataset.src;
+      const id = normId(el.dataset.id), src = el.dataset.src;
       if (id === curId() && S.ctxLabel === ctxLabel(src) && cur()) { togglePlay(); return; }
       startContext(src, id);
     },
     'play-all': el => startContext(el.dataset.src, null, false),
     'shuffle-ctx': el => startContext(el.dataset.src, null, true),
-    'track-menu': el => openTrackMenu(Number(el.dataset.id), el.dataset.src),
+    'track-menu': el => openTrackMenu(normId(el.dataset.id), el.dataset.src),
     'open-album': el => openDetail('album', el.dataset.id),
     'open-playlist': el => openDetail('playlist', el.dataset.id),
     'open-liked': () => openDetail('liked', 'liked'),
@@ -763,7 +813,7 @@
     'pl-up': el => movePl(Number(el.dataset.k), -1),
     'pl-down': el => movePl(Number(el.dataset.k), 1),
     'pl-remove': el => { const p = playlist(S.detail?.id), vis = pickIndexList(); if (!p) return; const ids = [...p.trackIds]; ids.splice(vis[Number(el.dataset.k)], 1); changePlaylist(p.id, ids); },
-    pick: el => { const P = S.pick; if (!P) return; const id = Number(el.dataset.id), i = P.ids.indexOf(id); if (i >= 0) P.ids.splice(i, 1); else P.ids.push(id); el.classList.toggle('on', i < 0); updatePickMeta(); },
+    pick: el => { const P = S.pick; if (!P) return; const id = normId(el.dataset.id), i = P.ids.indexOf(id); if (i >= 0) P.ids.splice(i, 1); else P.ids.push(id); el.classList.toggle('on', i < 0); updatePickMeta(); },
     'pick-all': () => {
       const P = S.pick; if (!P) return; const q = P.q.trim().toLowerCase();
       const vis = S.tracks.filter(t => !q || (t.title + ' ' + t.artist).toLowerCase().includes(q)).map(t => t.id);
@@ -867,7 +917,15 @@
   /* Public API (kept compatible with app.js and notification-shade.js) */
   window.ShytphoneMusic = {
     open() { if (!S.tracks.length) loadLibrary(); loadPlaylists(); renderPage(); renderSongs(); },
-    close() { audio.pause(); },
+    close() { audio.pause(); window.SheeshPlatform?.abandonAudioFocus?.(); },
+    back() {
+      if ($('muSheetHost')?.classList.contains('open')) { closeSheet(); return true; }
+      if ($('muSettings')?.classList.contains('open')) { setOverlay('muSettings', false); return true; }
+      if ($('muNow')?.classList.contains('open')) { setOverlay('muNow', false); return true; }
+      if (S.detail) { closeDetail(); return true; }
+      if (S.page !== 'home') { setPage('home'); return true; }
+      return false;
+    },
     getMediaState() { const t = cur(); return { title: t?.title || '', artist: t?.artist || 'Shytphone Music', playing: !!t && !audio.paused, currentTime: Number(audio.currentTime) || 0, duration: Number(audio.duration) || Number(t?.duration) || 0 }; },
     togglePlayback: togglePlay, next: playNext, previous: playPrevious,
     seek(seconds) { if (Number.isFinite(Number(seconds)) && audio.duration) audio.currentTime = Math.max(0, Math.min(audio.duration, Number(seconds))); updateProgress(); }

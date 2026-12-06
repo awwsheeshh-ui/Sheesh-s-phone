@@ -114,29 +114,85 @@ class SheeshStoragePlugin : Plugin() {
     }
 
     @PluginMethod
+    fun getNotePinState(call: PluginCall) {
+        val scope = call.getString("scope") ?: "shytphone:user:1:"
+        val state = db.getNotePinState(scope)
+        call.resolve(
+            JSObject()
+                .put("configured", state.configured)
+                .put("failedAttempts", state.failedAttempts)
+                .put("lockedUntil", state.lockedUntil)
+        )
+    }
+
+    @PluginMethod
+    fun createNotePin(call: PluginCall) {
+        val scope = call.getString("scope") ?: "shytphone:user:1:"
+        val pin = call.getString("pin") ?: ""
+        if (!Regex("^\\d{4}$").matches(pin)) {
+            call.resolve(JSObject().put("ok", false).put("error", "Enter exactly 4 numeric digits."))
+            return
+        }
+        val ok = db.createNotePin(scope, pin)
+        call.resolve(JSObject().put("ok", ok).put("configured", ok))
+    }
+
+    @PluginMethod
+    fun verifyNotePin(call: PluginCall) {
+        val scope = call.getString("scope") ?: "shytphone:user:1:"
+        val pin = call.getString("pin") ?: ""
+        if (!Regex("^\\d{4}$").matches(pin)) {
+            call.resolve(JSObject().put("ok", false).put("retryAfter", 0))
+            return
+        }
+        val res = db.verifyNotePin(scope, pin)
+        call.resolve(JSObject().put("ok", res.ok).put("retryAfter", res.retryAfter))
+    }
+
+    @PluginMethod
+    fun changeNotePin(call: PluginCall) {
+        val scope = call.getString("scope") ?: "shytphone:user:1:"
+        val currentPin = call.getString("currentPin") ?: ""
+        val newPin = call.getString("newPin") ?: ""
+        if (!Regex("^\\d{4}$").matches(newPin)) {
+            call.resolve(JSObject().put("ok", false).put("error", "New passcode must be 4 numeric digits."))
+            return
+        }
+        val state = db.getNotePinState(scope)
+        if (state.configured) {
+            val verify = db.verifyNotePin(scope, currentPin)
+            if (!verify.ok) {
+                call.resolve(
+                    JSObject()
+                        .put("ok", false)
+                        .put("retryAfter", verify.retryAfter)
+                        .put("error", if (verify.retryAfter > 0) "Too many attempts. Try again in ${verify.retryAfter}s." else "Current passcode is incorrect.")
+                )
+                return
+            }
+        }
+        val ok = db.createNotePin(scope, newPin)
+        call.resolve(JSObject().put("ok", ok).put("configured", ok))
+    }
+
+    @PluginMethod
+    fun resetNotePin(call: PluginCall) {
+        val scope = call.getString("scope") ?: "shytphone:user:1:"
+        db.resetNotePin(scope)
+        call.resolve(JSObject().put("ok", true).put("configured", false))
+    }
+
+    @PluginMethod
     fun getNotePin(call: PluginCall) {
         val scope = call.getString("scope") ?: "shytphone:user:1:"
-        val pair = db.getNotePin(scope)
-        val ret = JSObject()
-        if (pair != null) {
-            ret.put("settings", JSObject().put("salt", pair.first).put("pinHash", pair.second))
-        } else {
-            ret.put("settings", JSONObject.NULL)
-        }
-        call.resolve(ret)
+        val state = db.getNotePinState(scope)
+        // Never leak salt or pinHash to the WebView.
+        call.resolve(JSObject().put("configured", state.configured))
     }
 
     @PluginMethod
     fun saveNotePin(call: PluginCall) {
-        val scope = call.getString("scope") ?: "shytphone:user:1:"
-        val salt = call.getString("salt") ?: ""
-        val pinHash = call.getString("pinHash") ?: ""
-        if (salt.isEmpty() || pinHash.isEmpty()) {
-            call.resolve(JSObject().put("ok", false))
-            return
-        }
-        db.saveNotePin(scope, salt, pinHash)
-        call.resolve(JSObject().put("ok", true))
+        call.resolve(JSObject().put("ok", false).put("error", "Use createNotePin instead."))
     }
 
     @PluginMethod

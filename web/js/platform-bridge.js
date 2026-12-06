@@ -473,23 +473,77 @@
     }
 
     if (endpoint === 'note_settings') {
-      if (input?.action === 'load') {
-        if (nativeStorage) {
-          try {
-            const res = await nativeStorage.getNotePin();
-            if (res?.settings) return { settings: res.settings };
-          } catch (_) {}
+      const act = String(input?.action || 'status');
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (nativeStorage) {
+        if (act === 'status' || act === 'load') {
+          const st = await nativeStorage.getNotePinState({ scope: LOCAL_SCOPE });
+          return { configured: !!st?.configured, failedAttempts: Number(st?.failedAttempts) || 0, lockedUntil: Number(st?.lockedUntil) || 0 };
         }
-        return { settings: readJson(NOTE_PIN_KEY, null) };
+        if (act === 'create') {
+          return await nativeStorage.createNotePin({ scope: LOCAL_SCOPE, pin: String(input?.pin ?? '') });
+        }
+        if (act === 'verify') {
+          return await nativeStorage.verifyNotePin({ scope: LOCAL_SCOPE, pin: String(input?.pin ?? '') });
+        }
+        if (act === 'change') {
+          return await nativeStorage.changeNotePin({ scope: LOCAL_SCOPE, currentPin: String(input?.currentPin ?? ''), newPin: String(input?.newPin ?? '') });
+        }
+        if (act === 'reset') {
+          return await nativeStorage.resetNotePin({ scope: LOCAL_SCOPE });
+        }
       }
-      if (input?.action === 'create') {
-        const settings = { salt: String(input.salt || ''), pinHash: String(input.pinHash || '') };
-        if (!settings.salt || !settings.pinHash) return { ok: false };
-        if (nativeStorage) {
-          try { await nativeStorage.saveNotePin(settings); } catch (_) {}
+      // Browser standalone fallback (PBKDF2-SHA256; never returns salt or pinHash to caller)
+      const stored = readJson(NOTE_PIN_KEY, null);
+      if (act === 'status' || act === 'load') {
+        return {
+          configured: !!(stored && stored.salt && stored.pinHash),
+          failedAttempts: Number(stored?.failedAttempts) || 0,
+          lockedUntil: Number(stored?.lockedUntil) || 0
+        };
+      }
+      if (act === 'create') {
+        const pin = String(input?.pin ?? '');
+        if (!/^\d{4}$/.test(pin)) return { ok: false, error: 'Enter exactly 4 numeric digits.' };
+        const salt = randomHex(16);
+        const pinHash = await pbkdf2Hex(pin, salt, 120000);
+        writeJson(NOTE_PIN_KEY, { salt, pinHash, iterations: 120000, failedAttempts: 0, lockedUntil: 0 });
+        return { ok: true, configured: true };
+      }
+      if (act === 'verify') {
+        if (!stored || !stored.salt || !stored.pinHash) return { ok: false, retryAfter: 0 };
+        if (stored.lockedUntil && stored.lockedUntil > nowSec) {
+          return { ok: false, retryAfter: stored.lockedUntil - nowSec };
         }
-        writeJson(NOTE_PIN_KEY, settings);
-        return { ok: true };
+        const pin = String(input?.pin ?? '');
+        if (!/^\d{4}$/.test(pin)) return { ok: false, retryAfter: 0 };
+        const candidate = stored.iterations
+          ? await pbkdf2Hex(pin, stored.salt, stored.iterations)
+          : bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stored.salt + ':' + pin))));
+        if (candidate === stored.pinHash) {
+          const updated = stored.iterations
+            ? { ...stored, failedAttempts: 0, lockedUntil: 0 }
+            : { salt: stored.salt, pinHash: await pbkdf2Hex(pin, stored.salt, 120000), iterations: 120000, failedAttempts: 0, lockedUntil: 0 };
+          writeJson(NOTE_PIN_KEY, updated);
+          return { ok: true, retryAfter: 0 };
+        }
+        const nextFailed = (Number(stored.failedAttempts) || 0) + 1;
+        const lockedUntil = nextFailed >= 5 ? nowSec + 60 : 0;
+        writeJson(NOTE_PIN_KEY, { ...stored, failedAttempts: nextFailed >= 5 ? 0 : nextFailed, lockedUntil });
+        return { ok: false, retryAfter: lockedUntil > nowSec ? 60 : 0 };
+      }
+      if (act === 'change') {
+        const newPin = String(input?.newPin ?? '');
+        if (!/^\d{4}$/.test(newPin)) return { ok: false, error: 'New passcode must be 4 numeric digits.' };
+        if (stored && stored.salt && stored.pinHash) {
+          const check = await dispatchLocalServerless('note_settings', { action: 'verify', pin: input?.currentPin });
+          if (!check?.ok) return { ok: false, retryAfter: check?.retryAfter || 0, error: check?.retryAfter ? `Too many attempts. Try again in ${check.retryAfter}s.` : 'Current passcode is incorrect.' };
+        }
+        return await dispatchLocalServerless('note_settings', { action: 'create', pin: newPin });
+      }
+      if (act === 'reset') {
+        try { localStorage.removeItem(NOTE_PIN_KEY); } catch (_) {}
+        return { ok: true, configured: false };
       }
     }
 
@@ -646,6 +700,8 @@
         mimeType: t.mimeType || 'audio/mpeg',
         fileName: t.fileName || '',
         fileSize: t.fileSize || 0,
+        storedLocation: 'indexeddb://music/' + t.id,
+        dbStatus: 'indexed',
         date: t.date || 0
       }));
       return {
@@ -984,24 +1040,90 @@
   }
 
   // ---- 9. Native Capacitor Lifecycle (Back button, StatusBar, Splash) ------
-  if (capPlugins.App?.addListener) {
-    capPlugins.App.addListener('backButton', ({ canGoBack }) => {
-      if (typeof window.SheeshNavigateBack === 'function') {
-        const handled = window.SheeshNavigateBack();
-        if (handled) return;
-      } else if (backCallback) {
-        backCallback();
-        return;
-      }
-      if (canGoBack) window.history.back();
-      else capPlugins.App.minimizeApp?.();
-    });
+  let lastBackHandledAt = 0;
+  function handleAndroidBack(canGoBack = false) {
+    const now = Date.now();
+    if (now - lastBackHandledAt < 80) return;
+    lastBackHandledAt = now;
+    if (typeof window.SheeshNavigateBack === 'function') {
+      const handled = window.SheeshNavigateBack();
+      if (handled) return;
+    } else if (backCallback) {
+      backCallback();
+      return;
+    }
+    if (canGoBack) {
+      window.history.back();
+      return;
+    }
+    const appPlugin = window.Capacitor?.Plugins?.App || capPlugins.App;
+    appPlugin?.minimizeApp?.();
   }
+
+  let capBackAttached = false;
+  function attachCapBackListener() {
+    const appPlugin = window.Capacitor?.Plugins?.App || capPlugins.App;
+    if (!capBackAttached && appPlugin?.addListener) {
+      capBackAttached = true;
+      appPlugin.addListener('backButton', ({ canGoBack }) => handleAndroidBack(!!canGoBack));
+    }
+  }
+  attachCapBackListener();
+  document.addEventListener('DOMContentLoaded', attachCapBackListener, { once: true });
+  document.addEventListener('backbutton', () => handleAndroidBack(false));
+
   if (capPlugins.SplashScreen?.hide) {
     window.addEventListener('load', () => {
       setTimeout(() => capPlugins.SplashScreen.hide().catch(() => {}), 150);
     }, { once: true });
   }
+
+  const getRumiPlugin = () => window.Capacitor?.Plugins?.RumiOverlay || capPlugins.RumiOverlay || null;
+  const rumiOverlay = {
+    isSupported: () => !!getRumiPlugin(),
+    async getStatus() {
+      const p = getRumiPlugin();
+      return p ? await p.getStatus() : { supported: false, canDrawOverlays: false, running: false, enabled: false, hidden: false, sizeDp: 88, opacity: 1, speechBubbles: true };
+    },
+    async openOverlaySettings() {
+      const p = getRumiPlugin();
+      return p ? await p.openOverlaySettings() : { opened: false };
+    },
+    async requestNotificationPermission() {
+      const p = getRumiPlugin();
+      return p ? await p.requestNotificationPermission() : { granted: true };
+    },
+    async startFloating() {
+      const p = getRumiPlugin();
+      return p ? await p.startFloating() : { ok: false };
+    },
+    async stopFloating() {
+      const p = getRumiPlugin();
+      return p ? await p.stopFloating() : { ok: false };
+    },
+    async setHidden(hidden) {
+      const p = getRumiPlugin();
+      return p ? await p.setHidden({ hidden: !!hidden }) : { ok: false };
+    },
+    async resetPosition() {
+      const p = getRumiPlugin();
+      return p ? await p.resetPosition() : { ok: false };
+    },
+    async updateConfig(cfg) {
+      const p = getRumiPlugin();
+      return p ? await p.updateConfig(cfg || {}) : { ok: false };
+    },
+    async openInteractionPanel() {
+      const p = getRumiPlugin();
+      return p ? await p.openInteractionPanel() : { ok: false };
+    },
+    addStatusListener(cb) {
+      const p = getRumiPlugin();
+      if (!p?.addListener || typeof cb !== 'function') return () => {};
+      const handlePromise = Promise.resolve(p.addListener('rumiStatusChanged', cb));
+      return () => handlePromise.then(h => h?.remove?.()).catch(() => {});
+    }
+  };
 
   window.SheeshPlatform = {
     isStandalone: !hasGenuineTelegram,
@@ -1013,12 +1135,15 @@
     importMusicFiles,
     importMusicFolder,
     deleteMusicTrack,
+    requestAudioFocus: () => nativeMedia?.requestAudioFocus?.().catch(() => ({ granted: true })) || Promise.resolve({ granted: true }),
+    abandonAudioFocus: () => nativeMedia?.abandonAudioFocus?.().catch(() => ({ ok: true })) || Promise.resolve({ ok: true }),
     exportDocument,
     exportWorkspaceBackup,
     importWorkspaceBackup,
     shareText,
     notifyNative,
     syncThemeWithNative,
+    rumiOverlay,
     isOnline: () => navigator.onLine !== false,
     callLocal: dispatchLocalServerless
   };

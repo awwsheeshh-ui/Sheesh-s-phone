@@ -62,6 +62,9 @@ class SheeshDatabaseHelper private constructor(context: Context) :
                 scope TEXT PRIMARY KEY,
                 salt TEXT NOT NULL,
                 pin_hash TEXT NOT NULL,
+                iterations INTEGER NOT NULL DEFAULT 120000,
+                failed_attempts INTEGER NOT NULL DEFAULT 0,
+                locked_until INTEGER NOT NULL DEFAULT 0,
                 updated_at INTEGER NOT NULL
             )
             """.trimIndent()
@@ -79,11 +82,13 @@ class SheeshDatabaseHelper private constructor(context: Context) :
                 artist TEXT NOT NULL,
                 duration INTEGER NOT NULL,
                 caption TEXT NOT NULL,
+                content_hash TEXT NOT NULL DEFAULT '',
                 created_at INTEGER NOT NULL
             )
             """.trimIndent()
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_media_kind_created ON media_items (kind, created_at DESC, id DESC)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_media_kind_hash ON media_items (kind, content_hash)")
         db.execSQL(
             """
             CREATE TABLE IF NOT EXISTS journal_media (
@@ -97,8 +102,31 @@ class SheeshDatabaseHelper private constructor(context: Context) :
         )
     }
 
+    private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean {
+        db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            val nameIdx = c.getColumnIndex("name")
+            while (c.moveToNext()) {
+                if (nameIdx >= 0 && c.getString(nameIdx) == column) return true
+            }
+        }
+        return false
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         onCreate(db)
+        if (!hasColumn(db, "media_items", "content_hash")) {
+            db.execSQL("ALTER TABLE media_items ADD COLUMN content_hash TEXT NOT NULL DEFAULT ''")
+        }
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_media_kind_hash ON media_items (kind, content_hash)")
+        if (!hasColumn(db, "note_pin_settings", "iterations")) {
+            db.execSQL("ALTER TABLE note_pin_settings ADD COLUMN iterations INTEGER NOT NULL DEFAULT 0")
+        }
+        if (!hasColumn(db, "note_pin_settings", "failed_attempts")) {
+            db.execSQL("ALTER TABLE note_pin_settings ADD COLUMN failed_attempts INTEGER NOT NULL DEFAULT 0")
+        }
+        if (!hasColumn(db, "note_pin_settings", "locked_until")) {
+            db.execSQL("ALTER TABLE note_pin_settings ADD COLUMN locked_until INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     fun getAllKvJson(scope: String): String {
@@ -253,6 +281,106 @@ class SheeshDatabaseHelper private constructor(context: Context) :
         return VerifyResult(false, if (nextLockedUntil > nowSec) 60L else 0L)
     }
 
+    data class NotePinState(
+        val configured: Boolean,
+        val failedAttempts: Int,
+        val lockedUntil: Long
+    )
+
+    fun getNotePinState(scope: String): NotePinState {
+        readableDatabase.rawQuery(
+            "SELECT salt, pin_hash, failed_attempts, locked_until FROM note_pin_settings WHERE scope = ?",
+            arrayOf(scope)
+        ).use { cursor ->
+            if (cursor.moveToFirst()) {
+                val salt = cursor.getString(0) ?: ""
+                val hash = cursor.getString(1) ?: ""
+                return NotePinState(
+                    configured = salt.isNotEmpty() && hash.isNotEmpty(),
+                    failedAttempts = cursor.getInt(2),
+                    lockedUntil = cursor.getLong(3)
+                )
+            }
+        }
+        return NotePinState(configured = false, failedAttempts = 0, lockedUntil = 0L)
+    }
+
+    fun createNotePin(scope: String, pin: String): Boolean {
+        if (!Regex("^\\d{4}$").matches(pin)) return false
+        val salt = randomHex(16)
+        val iterations = 120000
+        val hash = pbkdf2Hex(pin, salt, iterations)
+        val cv = ContentValues().apply {
+            put("scope", scope)
+            put("salt", salt)
+            put("pin_hash", hash)
+            put("iterations", iterations)
+            put("failed_attempts", 0)
+            put("locked_until", 0L)
+            put("updated_at", System.currentTimeMillis() / 1000L)
+        }
+        writableDatabase.insertWithOnConflict("note_pin_settings", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        return true
+    }
+
+    fun verifyNotePin(scope: String, pin: String): VerifyResult {
+        val nowSec = System.currentTimeMillis() / 1000L
+        var salt = ""
+        var storedHash = ""
+        var iterations = 120000
+        var failed = 0
+        var lockedUntil = 0L
+        readableDatabase.rawQuery(
+            "SELECT salt, pin_hash, iterations, failed_attempts, locked_until FROM note_pin_settings WHERE scope = ?",
+            arrayOf(scope)
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return VerifyResult(false, 0L)
+            salt = cursor.getString(0) ?: ""
+            storedHash = cursor.getString(1) ?: ""
+            iterations = cursor.getInt(2)
+            failed = cursor.getInt(3)
+            lockedUntil = cursor.getLong(4)
+        }
+        if (lockedUntil > nowSec) {
+            return VerifyResult(false, lockedUntil - nowSec)
+        }
+        if (salt.isEmpty() || storedHash.isEmpty()) return VerifyResult(false, 0L)
+        val matches = if (iterations <= 0) {
+            // Legacy SHA-256(salt + ':' + pin) migration support
+            val legacyDigest = MessageDigest.getInstance("SHA-256")
+                .digest("$salt:$pin".toByteArray())
+                .joinToString("") { "%02x".format(it) }
+            val ok = MessageDigest.isEqual(legacyDigest.toByteArray(), storedHash.toByteArray())
+            if (ok) createNotePin(scope, pin) // Upgrade legacy hash to PBKDF2-SHA256
+            ok
+        } else {
+            val candidate = pbkdf2Hex(pin, salt, iterations.coerceIn(10000, 300000))
+            MessageDigest.isEqual(candidate.toByteArray(), storedHash.toByteArray())
+        }
+        if (matches) {
+            val cv = ContentValues().apply {
+                put("failed_attempts", 0)
+                put("locked_until", 0L)
+                put("updated_at", nowSec)
+            }
+            writableDatabase.update("note_pin_settings", cv, "scope = ?", arrayOf(scope))
+            return VerifyResult(true, 0L)
+        }
+        val nextFailed = failed + 1
+        val nextLockedUntil = if (nextFailed >= 5) nowSec + 60L else 0L
+        val cv = ContentValues().apply {
+            put("failed_attempts", if (nextFailed >= 5) 0 else nextFailed)
+            put("locked_until", nextLockedUntil)
+            put("updated_at", nowSec)
+        }
+        writableDatabase.update("note_pin_settings", cv, "scope = ?", arrayOf(scope))
+        return VerifyResult(false, if (nextLockedUntil > nowSec) 60L else 0L)
+    }
+
+    fun resetNotePin(scope: String) {
+        writableDatabase.delete("note_pin_settings", "scope = ?", arrayOf(scope))
+    }
+
     fun getNotePin(scope: String): Pair<String, String>? {
         readableDatabase.rawQuery(
             "SELECT salt, pin_hash FROM note_pin_settings WHERE scope = ?",
@@ -270,6 +398,9 @@ class SheeshDatabaseHelper private constructor(context: Context) :
             put("scope", scope)
             put("salt", salt)
             put("pin_hash", pinHash)
+            put("iterations", 0)
+            put("failed_attempts", 0)
+            put("locked_until", 0L)
             put("updated_at", System.currentTimeMillis() / 1000L)
         }
         writableDatabase.insertWithOnConflict("note_pin_settings", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
@@ -289,6 +420,35 @@ class SheeshDatabaseHelper private constructor(context: Context) :
         val createdAt: Long
     )
 
+    fun findMediaByHash(kind: String, contentHash: String): MediaItem? {
+        if (contentHash.isEmpty()) return null
+        readableDatabase.rawQuery(
+            """
+            SELECT id, kind, file_path, file_name, mime_type, file_size, title, artist, duration, caption, created_at
+            FROM media_items WHERE kind = ? AND content_hash = ?
+            LIMIT 1
+            """.trimIndent(),
+            arrayOf(kind, contentHash)
+        ).use { c ->
+            if (c.moveToFirst()) {
+                return MediaItem(
+                    id = c.getLong(0),
+                    kind = c.getString(1),
+                    filePath = c.getString(2),
+                    fileName = c.getString(3),
+                    mimeType = c.getString(4),
+                    fileSize = c.getLong(5),
+                    title = c.getString(6),
+                    artist = c.getString(7),
+                    duration = c.getInt(8),
+                    caption = c.getString(9),
+                    createdAt = c.getLong(10)
+                )
+            }
+        }
+        return null
+    }
+
     fun insertMediaItem(
         kind: String,
         filePath: String,
@@ -298,7 +458,8 @@ class SheeshDatabaseHelper private constructor(context: Context) :
         title: String,
         artist: String,
         duration: Int,
-        caption: String
+        caption: String,
+        contentHash: String = ""
     ): Long {
         val cv = ContentValues().apply {
             put("kind", kind)
@@ -310,6 +471,7 @@ class SheeshDatabaseHelper private constructor(context: Context) :
             put("artist", artist)
             put("duration", duration)
             put("caption", caption)
+            put("content_hash", contentHash)
             put("created_at", System.currentTimeMillis() / 1000L)
         }
         return writableDatabase.insert("media_items", null, cv)
@@ -433,7 +595,7 @@ class SheeshDatabaseHelper private constructor(context: Context) :
 
     companion object {
         private const val DB_NAME = "sheesh_phone.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
 
         @Volatile
         private var instance: SheeshDatabaseHelper? = null

@@ -10,6 +10,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(SheeshStoragePlugin::class.java)
         registerPlugin(SheeshMediaPlugin::class.java)
         registerPlugin(SheeshNativePlugin::class.java)
+        registerPlugin(RumiPlugin::class.java)
         super.onCreate(savedInstanceState)
 
         val webView = bridge?.webView ?: return
