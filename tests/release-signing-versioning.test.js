@@ -27,7 +27,7 @@ test('build.gradle removes debug-signing fallback for release builds and validat
   assert.ok(gradle.includes('version.properties'));
 });
 
-test('version.properties and resolve-android-version produce monotonic, collision-free versionCodes', () => {
+test('version.properties and resolve-android-version produce monotonic, collision-free versionCodes across reruns and major/minor bumps', () => {
   const props = parseVersionProperties(read('android/version.properties'));
   assert.equal(props.major >= 1, true);
   assert.equal(props.minVersionCode >= 1000, true);
@@ -55,6 +55,48 @@ test('version.properties and resolve-android-version produce monotonic, collisio
   assert.equal(rerunSameCommit.versionCode, 1315);
   assert.equal(rerunSameCommit.releaseTag, 'v1.1.315');
 
+  // Minor and major version bumps preserve strictly monotonic versionCodes and emit new v<major>.<minor>.<seq> tags
+  const minorBump = computeAndroidVersion({
+    major: 1,
+    minor: 2,
+    minVersionCode: 1000,
+    commitCount: 316,
+    tags: ['v1.0.31', 'v1.1.314', 'v1.1.315']
+  });
+  assert.equal(minorBump.versionCode, 1316);
+  assert.ok(minorBump.versionCode > rerunSameCommit.versionCode);
+  assert.equal(minorBump.releaseTag, 'v1.2.316');
+
+  const majorBump = computeAndroidVersion({
+    major: 2,
+    minor: 0,
+    minVersionCode: 1000,
+    commitCount: 317,
+    tags: ['v1.0.31', 'v1.1.315', 'v1.2.316']
+  });
+  assert.equal(majorBump.versionCode, 1317);
+  assert.ok(majorBump.versionCode > minorBump.versionCode);
+  assert.equal(majorBump.releaseTag, 'v2.0.317');
+
+  // Raising MIN_VERSION_CODE also remains strictly monotonic on subsequent commits
+  const raisedBase1 = computeAndroidVersion({
+    major: 2,
+    minor: 0,
+    minVersionCode: 5000,
+    commitCount: 318,
+    tags: ['v2.0.317']
+  });
+  const raisedBase2 = computeAndroidVersion({
+    major: 2,
+    minor: 0,
+    minVersionCode: 5000,
+    commitCount: 319,
+    tags: ['v2.0.317', raisedBase1.releaseTag]
+  });
+  assert.equal(raisedBase1.versionCode, 5318);
+  assert.equal(raisedBase2.versionCode, 5319);
+  assert.ok(raisedBase2.versionCode > raisedBase1.versionCode);
+
   // Respects Android max versionCode constraint
   assert.throws(
     () => computeAndroidVersion({ major: 1, minor: 1, minVersionCode: 1000, commitCount: ANDROID_MAX_VERSION_CODE, tags: [] }),
@@ -67,7 +109,7 @@ test('version.properties and resolve-android-version produce monotonic, collisio
   assert.match(ws.versionName, /^\d+\.\d+\.\d+$/);
 });
 
-test('GitHub Actions workflow enforces signing secrets, debug safety, cleanup, and APK/AAB verification', () => {
+test('GitHub Actions workflow enforces main-only release publishing, secret checks, cleanup order, and post-verify uploads', () => {
   const wf = read('.github/workflows/build-android.yml');
   for (const secret of [
     'ANDROID_KEYSTORE_BASE64',
@@ -83,23 +125,45 @@ test('GitHub Actions workflow enforces signing secrets, debug safety, cleanup, a
   assert.ok(!wf.includes('echo "$ANDROID_KEYSTORE_PASSWORD"'));
   assert.ok(!wf.includes('echo "$ANDROID_KEY_PASSWORD"'));
 
-  // Must decode to runner.temp and clean up with if: always()
-  assert.ok(wf.includes('${{ runner.temp }}/sheesh-release.jks'));
+  // Release job and release publishing must be restricted to refs/heads/main (no accidental branch dispatch release)
+  assert.ok(
+    wf.includes("if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_release == true))"),
+    'build-and-publish-release job must only run on refs/heads/main'
+  );
+  assert.ok(wf.includes("if: success() && github.ref == 'refs/heads/main'"), 'Publish step must require success() and refs/heads/main');
+
+  // Keystore cleanup (if: always()) must run right after Gradle build, and verification must precede upload and publish
+  const buildIdx = wf.indexOf('Build signed Release APK and Release AAB');
+  const cleanupIdx = wf.indexOf('Clean up temporary release keystore immediately after Gradle build');
+  const verifyIdx = wf.indexOf('Verify Release APK & AAB signing certificates');
+  const uploadApkIdx = wf.indexOf('Upload Release APK');
+  const uploadAabIdx = wf.indexOf('Upload Release AAB');
+  const publishIdx = wf.indexOf('Publish signed GitHub Release on main');
+
+  assert.ok(buildIdx > 0 && cleanupIdx > buildIdx, 'Cleanup must immediately follow Gradle build');
+  assert.ok(verifyIdx > cleanupIdx, 'Verification must run after cleanup');
+  assert.ok(uploadApkIdx > verifyIdx && uploadAabIdx > verifyIdx, 'Release artifacts must not upload before verification');
+  assert.ok(publishIdx > uploadAabIdx, 'GitHub Release must not publish before verification and upload');
   assert.ok(wf.includes('if: always()'));
   assert.ok(wf.includes('rm -f "${{ runner.temp }}/sheesh-release.jks"'));
 
-  // Must run negative release test in debug job and certificate verification in release job
+  // Must run negative release test and throwaway keystore verification self-test in debug job
   assert.ok(wf.includes('Verify release build fails cleanly when signing secrets are missing'));
+  assert.ok(wf.includes('Test verify-release-signing.sh with throwaway self-signed keystore'));
   assert.ok(wf.includes('scripts/verify-release-signing.sh'));
   assert.ok(wf.includes('EXPECTED_RELEASE_CERT_SHA256'));
   assert.ok(wf.includes('fetch-depth: 0'));
   assert.ok(wf.includes('fetch-tags: true'));
 });
 
-test('verify-release-signing.sh enforces apksigner, jarsigner, keytool, non-debug cert, and expected fingerprint check', () => {
+test('verify-release-signing.sh handles self-signed Android AABs safely while rejecting tampered, unsigned, or debug artifacts', () => {
   const script = read('scripts/verify-release-signing.sh');
   assert.ok(script.includes('apksigner'));
-  assert.ok(script.includes('jarsigner -verify -strict'));
+  assert.ok(script.includes('jarsigner -verify -verbose -certs'));
+  assert.ok(!script.includes('jarsigner -verify -strict'), 'Must not pass -strict to jarsigner on self-signed Android AABs');
+  assert.ok(script.includes('jar verified\\.'));
+  assert.ok(script.includes('jar is unsigned|unsigned entries|cannot be verified'));
+  assert.ok(script.includes('has expired|is not yet valid|disabled algorithm'));
   assert.ok(script.includes('keytool -printcert -jarfile'));
   assert.ok(script.includes('CN=Android Debug'));
   assert.ok(script.includes('EXPECTED_RELEASE_CERT_SHA256'));
@@ -126,7 +190,7 @@ test('ANDROID_BUILD.md documents secrets, versioning, verification, fingerprint 
     '2100000000',
     'verify-release-signing.sh',
     'apksigner',
-    'jarsigner'
+    'jarsigner -verify -verbose -certs'
   ]) {
     assert.ok(doc.includes(required), `docs/ANDROID_BUILD.md missing documentation for "${required}"`);
   }

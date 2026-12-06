@@ -95,7 +95,7 @@ Certificate SHA-256 fingerprints are **public verification metadata** (not secre
 
 CI automatically runs `scripts/verify-release-signing.sh <release-apk> <release-aab> [debug-apk]`, which:
 1. Runs `apksigner verify --verbose --print-certs` on `app-release.apk` and confirms it is valid and **not** signed with `CN=Android Debug` or the debug APK's certificate.
-2. Runs `jarsigner -verify -strict -verbose` and `keytool -printcert -jarfile` on `app-release.aab` to confirm valid bundle signing and matching non-debug SHA-256 certificate.
+2. Runs `jarsigner -verify -verbose -certs` (avoiding `-strict`, which treats self-signed Android release certificates as fatal errors, while explicitly rejecting unsigned jars, unsigned/unverifiable entries, tampered digests, and expired/weak certificates) and `keytool -printcert -jarfile` on `app-release.aab` to confirm valid bundle signing and matching non-debug SHA-256 certificate.
 3. Prints the public SHA-256 certificate fingerprint and verifies it against `EXPECTED_RELEASE_CERT_SHA256` when configured.
 
 You can also run it locally after building a signed release:

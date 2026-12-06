@@ -2,13 +2,15 @@
 set -euo pipefail
 
 # Verifies release APK & AAB signatures, rejects Android Debug certificates,
-# prints the public SHA-256 certificate fingerprint, and optionally checks against
-# EXPECTED_RELEASE_CERT_SHA256. Never prints passwords or private key material.
+# handles valid self-signed Android release certificates without allowing
+# unsigned/tampered/expired artifacts, prints the public SHA-256 certificate
+# fingerprint, and optionally checks against EXPECTED_RELEASE_CERT_SHA256.
+# Never prints passwords or private key material.
 
 RELEASE_APK="${1:-}"
 RELEASE_AAB="${2:-}"
-EXPECTED_SHA256="${EXPECTED_RELEASE_CERT_SHA256:-}"
 DEBUG_APK="${3:-}"
+EXPECTED_SHA256="${EXPECTED_RELEASE_CERT_SHA256:-}"
 
 if [[ -z "$RELEASE_APK" || -z "$RELEASE_AAB" ]]; then
   echo "Usage: $0 <release-apk-path> <release-aab-path> [debug-apk-path]" >&2
@@ -75,15 +77,31 @@ fi
 echo "Release APK SHA-256 Fingerprint: $APK_SHA256_NORM"
 
 echo "==> Verifying Release AAB with jarsigner and keytool..."
-JARSIGNER_OUT="$(jarsigner -verify -strict -verbose "$RELEASE_AAB" 2>&1)" || {
+# Note: Do NOT pass -strict here because Android release keystores use self-signed
+# certificates, which -strict treats as a fatal error. Instead we run jarsigner -verify
+# (which fails non-zero on any tamper/digest/signature error) and explicitly enforce
+# all integrity, completeness, validity, and certificate checks below.
+JARSIGNER_OUT="$(jarsigner -verify -verbose -certs "$RELEASE_AAB" 2>&1)" || {
   echo "$JARSIGNER_OUT" >&2
   echo "::error::jarsigner verification failed for '$RELEASE_AAB'" >&2
   exit 1
 }
 
-if ! echo "$JARSIGNER_OUT" | grep -qi "jar verified"; then
+if ! echo "$JARSIGNER_OUT" | grep -qi "jar verified\."; then
   echo "$JARSIGNER_OUT" >&2
-  echo "::error::Release AAB is not properly signed (jarsigner did not report 'jar verified')." >&2
+  echo "::error::Release AAB is not properly signed (jarsigner did not report 'jar verified.')." >&2
+  exit 1
+fi
+
+if echo "$JARSIGNER_OUT" | grep -qiE "jar is unsigned|unsigned entries|cannot be verified"; then
+  echo "$JARSIGNER_OUT" >&2
+  echo "::error::Release AAB contains unsigned or unverifiable entries." >&2
+  exit 1
+fi
+
+if echo "$JARSIGNER_OUT" | grep -qiE "has expired|is not yet valid|disabled algorithm"; then
+  echo "$JARSIGNER_OUT" >&2
+  echo "::error::Release AAB signing certificate is expired, not yet valid, or uses a disabled algorithm." >&2
   exit 1
 fi
 

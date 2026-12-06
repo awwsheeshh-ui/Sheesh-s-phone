@@ -52,7 +52,8 @@ export function computeAndroidVersion({
   const safeCommitCount = Number.isInteger(commitCount) && commitCount > 0 ? commitCount : 1;
   const maxTagSeq = extractMaxTagSequence(tags);
   const releaseSeq = Math.max(maxTagSeq + 1, safeCommitCount);
-  const versionCode = Math.max(minVersionCode, baseOffset + releaseSeq);
+  const effectiveBase = Math.max(minVersionCode, baseOffset);
+  const versionCode = effectiveBase + releaseSeq;
 
   if (!Number.isInteger(versionCode) || versionCode < 1 || versionCode > ANDROID_MAX_VERSION_CODE) {
     throw new Error(

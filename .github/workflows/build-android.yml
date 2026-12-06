@@ -100,6 +100,82 @@ jobs:
       - name: Verify generated Debug APK
         run: ls -lh android/app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Test verify-release-signing.sh with throwaway self-signed keystore
+        run: |
+          chmod +x scripts/verify-release-signing.sh
+          TMP_TEST_DIR="$(mktemp -d "${{ runner.temp }}/signing-selftest.XXXXXX")"
+          trap 'rm -rf "$TMP_TEST_DIR"' EXIT
+
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER_BIN="$(find "$SDK_DIR/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -n 1)"
+
+          TEST_KS="$TMP_TEST_DIR/throwaway.jks"
+          TEST_PASS="throwaway-pass-123"
+          TEST_ALIAS="throwaway"
+
+          keytool -genkeypair -v -keystore "$TEST_KS" -storetype JKS \
+            -keyalg RSA -keysize 2048 -validity 30 \
+            -alias "$TEST_ALIAS" -storepass "$TEST_PASS" -keypass "$TEST_PASS" \
+            -dname "CN=Sheesh Test Release, O=Sheesh, C=US" > /dev/null 2>&1
+
+          TEST_SHA256="$(keytool -list -v -keystore "$TEST_KS" -storepass "$TEST_PASS" -alias "$TEST_ALIAS" | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test -n "$TEST_SHA256"
+
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$TMP_TEST_DIR/test-release.apk"
+          "$APKSIGNER_BIN" sign --ks "$TEST_KS" --ks-pass "pass:$TEST_PASS" --ks-key-alias "$TEST_ALIAS" --key-pass "pass:$TEST_PASS" "$TMP_TEST_DIR/test-release.apk"
+
+          mkdir -p "$TMP_TEST_DIR/aab-src/base/manifest"
+          printf 'dummy-manifest' > "$TMP_TEST_DIR/aab-src/base/manifest/AndroidManifest.xml"
+          printf 'dummy-config' > "$TMP_TEST_DIR/aab-src/BundleConfig.pb"
+          (cd "$TMP_TEST_DIR/aab-src" && zip -q -r "$TMP_TEST_DIR/test-release.aab" .)
+          jarsigner -keystore "$TEST_KS" -storepass "$TEST_PASS" -keypass "$TEST_PASS" "$TMP_TEST_DIR/test-release.aab" "$TEST_ALIAS" > /dev/null
+
+          # 1. Valid self-signed release APK + AAB must pass
+          ./scripts/verify-release-signing.sh "$TMP_TEST_DIR/test-release.apk" "$TMP_TEST_DIR/test-release.aab" "android/app/build/outputs/apk/debug/app-debug.apk"
+
+          # 2. Matching EXPECTED_RELEASE_CERT_SHA256 must pass
+          EXPECTED_RELEASE_CERT_SHA256="$TEST_SHA256" ./scripts/verify-release-signing.sh "$TMP_TEST_DIR/test-release.apk" "$TMP_TEST_DIR/test-release.aab" "android/app/build/outputs/apk/debug/app-debug.apk"
+
+          # 3. Mismatched EXPECTED_RELEASE_CERT_SHA256 must fail
+          if EXPECTED_RELEASE_CERT_SHA256="0000000000000000000000000000000000000000000000000000000000000000" ./scripts/verify-release-signing.sh "$TMP_TEST_DIR/test-release.apk" "$TMP_TEST_DIR/test-release.aab" 2>/dev/null; then
+            echo "::error::Expected verification to fail on mismatched EXPECTED_RELEASE_CERT_SHA256"
+            exit 1
+          fi
+
+          # 4. Tampered AAB (modified signed entry) must fail
+          cp "$TMP_TEST_DIR/test-release.aab" "$TMP_TEST_DIR/tampered.aab"
+          printf 'tampered!' > "$TMP_TEST_DIR/aab-src/BundleConfig.pb"
+          (cd "$TMP_TEST_DIR/aab-src" && zip -q -u "$TMP_TEST_DIR/tampered.aab" BundleConfig.pb)
+          if ./scripts/verify-release-signing.sh "$TMP_TEST_DIR/test-release.apk" "$TMP_TEST_DIR/tampered.aab" 2>/dev/null; then
+            echo "::error::Expected verification to fail on tampered AAB"
+            exit 1
+          fi
+
+          # 5. Unsigned AAB must fail
+          cp "$TMP_TEST_DIR/test-release.aab" "$TMP_TEST_DIR/unsigned.aab"
+          zip -q -d "$TMP_TEST_DIR/unsigned.aab" 'META-INF/*'
+          if ./scripts/verify-release-signing.sh "$TMP_TEST_DIR/test-release.apk" "$TMP_TEST_DIR/unsigned.aab" 2>/dev/null; then
+            echo "::error::Expected verification to fail on unsigned AAB"
+            exit 1
+          fi
+
+          # 6. AAB with appended unsigned entry must fail
+          cp "$TMP_TEST_DIR/test-release.aab" "$TMP_TEST_DIR/partial.aab"
+          printf 'extra-unsigned' > "$TMP_TEST_DIR/aab-src/extra.txt"
+          (cd "$TMP_TEST_DIR/aab-src" && zip -q -u "$TMP_TEST_DIR/partial.aab" extra.txt)
+          if ./scripts/verify-release-signing.sh "$TMP_TEST_DIR/test-release.apk" "$TMP_TEST_DIR/partial.aab" 2>/dev/null; then
+            echo "::error::Expected verification to fail on AAB with unsigned entries"
+            exit 1
+          fi
+
+          # 7. Debug APK passed as release APK must fail
+          if ./scripts/verify-release-signing.sh "android/app/build/outputs/apk/debug/app-debug.apk" "$TMP_TEST_DIR/test-release.aab" 2>/dev/null; then
+            echo "::error::Expected verification to fail on debug-signed APK"
+            exit 1
+          fi
+
+          echo "All positive and negative APK/AAB signing verification tests passed."
+
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -109,7 +185,7 @@ jobs:
 
   build-and-publish-release:
     needs: verify-and-build-debug
-    if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || (github.event_name == 'workflow_dispatch' && inputs.build_release == true)
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_release == true))
     runs-on: ubuntu-latest
 
     steps:
@@ -200,6 +276,10 @@ jobs:
             exit $rc
           fi
 
+      - name: Clean up temporary release keystore immediately after Gradle build
+        if: always()
+        run: rm -f "${{ runner.temp }}/sheesh-release.jks"
+
       - name: Download Debug APK for cross-check
         uses: actions/download-artifact@v4
         with:
@@ -214,10 +294,6 @@ jobs:
           RELEASE_APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
           RELEASE_AAB="android/app/build/outputs/bundle/release/app-release.aab"
           ./scripts/verify-release-signing.sh "$RELEASE_APK" "$RELEASE_AAB" "/tmp/debug-artifact/app-debug.apk"
-
-      - name: Clean up temporary release keystore
-        if: always()
-        run: rm -f "${{ runner.temp }}/sheesh-release.jks"
 
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
@@ -234,7 +310,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish signed GitHub Release on main
-        if: github.ref == 'refs/heads/main'
+        if: success() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
