@@ -49,13 +49,14 @@ APK_VERIFY_OUT="$("$APKSIGNER_BIN" verify --verbose --print-certs "$RELEASE_APK"
   exit 1
 }
 
-echo "$APK_VERIFY_OUT" | grep -E "Verifies|Verified using|Signer #1 certificate DN:|Signer #1 certificate SHA-256 digest:" || true
+echo "$APK_VERIFY_OUT" | grep -E "Verifies|Verified using|certificate DN:|certificate SHA-256 digest:" || true
 
-APK_DN="$(echo "$APK_VERIFY_OUT" | sed -n 's/.*Signer #1 certificate DN: //p' | head -n 1)"
-APK_SHA256="$(echo "$APK_VERIFY_OUT" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n 1)"
+APK_DN="$(echo "$APK_VERIFY_OUT" | sed -n 's/^[[:space:]]*Signer .*certificate DN: //p' | head -n 1)"
+APK_SHA256="$(echo "$APK_VERIFY_OUT" | sed -n 's/^[[:space:]]*Signer .*certificate SHA-256 digest: //p' | head -n 1)"
 APK_SHA256_NORM="$(normalize_sha256 "$APK_SHA256")"
 
 if [[ -z "$APK_SHA256_NORM" ]]; then
+  echo "$APK_VERIFY_OUT" >&2
   echo "::error::Failed to extract SHA-256 signing certificate fingerprint from release APK." >&2
   exit 1
 fi
@@ -66,7 +67,7 @@ if echo "$APK_DN" | grep -qi "CN=Android Debug"; then
 fi
 
 if [[ -n "$DEBUG_APK" && -f "$DEBUG_APK" ]]; then
-  DEBUG_SHA256="$("$APKSIGNER_BIN" verify --print-certs "$DEBUG_APK" 2>/dev/null | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n 1 || true)"
+  DEBUG_SHA256="$("$APKSIGNER_BIN" verify --print-certs "$DEBUG_APK" 2>/dev/null | sed -n 's/^[[:space:]]*Signer .*certificate SHA-256 digest: //p' | head -n 1 || true)"
   DEBUG_SHA256_NORM="$(normalize_sha256 "$DEBUG_SHA256")"
   if [[ -n "$DEBUG_SHA256_NORM" && "$APK_SHA256_NORM" == "$DEBUG_SHA256_NORM" ]]; then
     echo "::error::Release APK certificate SHA-256 matches the debug APK certificate! Refusing release." >&2
@@ -112,10 +113,11 @@ AAB_CERT_OUT="$(keytool -printcert -jarfile "$RELEASE_AAB" 2>&1)" || {
 }
 
 AAB_OWNER="$(echo "$AAB_CERT_OUT" | sed -n 's/^[[:space:]]*Owner: //p' | head -n 1)"
-AAB_SHA256="$(echo "$AAB_CERT_OUT" | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1)"
+AAB_SHA256="$(echo "$AAB_CERT_OUT" | sed -n 's/^[[:space:]]*SHA-*256:[[:space:]]*//p' | head -n 1)"
 AAB_SHA256_NORM="$(normalize_sha256 "$AAB_SHA256")"
 
 if [[ -z "$AAB_SHA256_NORM" ]]; then
+  echo "$AAB_CERT_OUT" >&2
   echo "::error::Failed to extract SHA-256 signing certificate fingerprint from release AAB." >&2
   exit 1
 fi
