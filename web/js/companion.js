@@ -41,12 +41,15 @@ function loadData() {
   return d;
 }
 const data = loadData();
+const RUMI_HOME_PROFILE_KEY = 'shytphone-rumi-home-profile-v1';
+let rumiHomeProfile = readJSON(RUMI_HOME_PROFILE_KEY) || { rumiName: 'Rumi', userName: '', useUserName: true, personalities: ['playful', 'sweet'], intensity: 3 };
 let saveT = 0;
 function persist() { clearTimeout(saveT); saveT = 0; data.brain = brain.serialize(); data.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {} }
 const save = () => { if (!saveT) saveT = setTimeout(persist, 400); };
 
 /* -------------------------------------------------------------------- brain */
 const brain = Brain.create({ frequency: data.opts.frequency, state: data.brain });
+brain.setPersonalities?.(rumiHomeProfile.personalities);
 const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
 
 /* --------------------------------------------------------------------- DOM */
@@ -185,6 +188,8 @@ function react(r) {
 function say(text, ms, force) {
   if (!text || data.opts.enabled === false || root.classList.contains('is-peeking')) return;
   if (!force && !data.opts.bubbles) return;
+  const userName = String(rumiHomeProfile.userName || '').trim();
+  if (rumiHomeProfile.useUserName !== false && userName && Math.random() < (0.08 + Math.min(5, Number(rumiHomeProfile.intensity) || 3) * 0.035) && !String(text).toLowerCase().includes(userName.toLowerCase())) text = 'Hey ' + userName + ', ' + text.charAt(0).toLowerCase() + text.slice(1);
   bubble.textContent = text; bubble.classList.add('show'); brain.noteBubble();
   clearTimeout(bubbleT); bubbleT = setTimeout(hideBubble, ms || Math.min(5200, 1800 + text.length * 55));
 }
@@ -620,6 +625,26 @@ function destroy() {
 }
 
 window.ShytphoneCompanion = {
+  configureProfile(profile) {
+    if (!profile || typeof profile !== 'object') return;
+    rumiHomeProfile = { ...rumiHomeProfile, ...profile };
+    rumiHomeProfile.rumiName = String(rumiHomeProfile.rumiName || 'Rumi').slice(0, 24);
+    rumiHomeProfile.userName = String(rumiHomeProfile.userName || '').slice(0, 32);
+    brain.setPersonalities?.(rumiHomeProfile.personalities);
+    root.setAttribute('aria-label', rumiHomeProfile.rumiName + ' floating companion');
+  },
+  setWardrobeOverlay(markup) {
+    const old = root.querySelector('.sc-wardrobe-overlay');
+    old?.remove();
+    if (!markup) return;
+    const holder = document.createElement('div');
+    holder.innerHTML = String(markup);
+    const svg = holder.querySelector('svg');
+    if (!svg) return;
+    svg.classList.add('sc-wardrobe-overlay');
+    svg.setAttribute('aria-hidden', 'true');
+    character.appendChild(svg);
+  },
   show() { setOption('enabled', true); },
   hide() { setOption('enabled', false); },       // switch the companion off (same as Settings)
   peek() { if (!busy && !data.sleeping) doHide(); },
