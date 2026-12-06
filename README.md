@@ -23,3 +23,7 @@ Notes are sanitized both in the client and on the server. The isolate-compatible
 ## Database compatibility
 
 Existing per-user snapshot tables remain authoritative, so legacy clients and rows are retained. New per-record tables provide versioned projections for Notes, Journal, To-Do, Goals, Shyt Lyf, widgets and bookmarks. They are backfilled lazily when a user loads a feature and refreshed after successful saves. Projection errors leave the authoritative snapshot intact and are retried on a later load. A projection consumer must compare the manifest version and counts with the current snapshot before using it; old versions can be removed during concurrent backfills. Run safe migrations before relying on the new endpoints or projections.
+
+## Floating companion
+
+A pink, cat-like companion floats above the launcher and every app. Code: `web/js/companion-art.js` (layered SVG, one body for every expression), `web/js/companion-brain.js` (personality / state engine, no DOM), `web/js/companion.js` (controller: drag, menu, sleeping pod, notifications, settings) and `web/css/companion.css`. Preferences, position and her sleeping state are stored per account in `localStorage` under `shytphone-companion-v2`. Notification reactions only use the fact that something arrived; titles and bodies are never read. Settings live in Settings → Companion. Tests: `tests/companion.test.js`.
