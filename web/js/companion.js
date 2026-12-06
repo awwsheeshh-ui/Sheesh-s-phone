@@ -41,7 +41,7 @@ function loadData() {
   return d;
 }
 const data = loadData();
-const RUMI_HOME_PROFILE_KEY = 'shytphone-rumi-home-profile-v1';
+const RUMI_HOME_PROFILE_KEY = scope + 'shytphone-rumi-home-profile-v1';
 let rumiHomeProfile = readJSON(RUMI_HOME_PROFILE_KEY) || { rumiName: 'Rumi', userName: '', useUserName: true, personalities: ['playful', 'sweet'], intensity: 3 };
 let saveT = 0;
 function persist() { clearTimeout(saveT); saveT = 0; data.brain = brain.serialize(); data.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {} }
