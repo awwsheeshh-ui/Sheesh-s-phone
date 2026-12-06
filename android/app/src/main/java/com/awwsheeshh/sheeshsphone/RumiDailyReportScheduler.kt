@@ -375,7 +375,7 @@ internal object RumiDailyReportScheduler {
             val done = (0 until items.length()).mapNotNull { items.optJSONObject(it) }.filter { it.optBoolean("done") }.map { it.optString("title") }
             if (done.isNotEmpty()) lines += "Checked off: ${done.joinToString(", ")}."
         }
-        val goals = sources.optJSONObject("goals")?.optJSONArray("items") ?: JSONArray()
+        val goals = sources.optJSONObject("goals")?.optJSONObject("data")?.optJSONArray("items") ?: JSONArray()
         if (selected.optBoolean("goals", false)) {
             if (goals.length() == 0) lines += "Goals: no goal records were returned by the enabled Goals source."
             else lines += "Goals: " + (0 until goals.length()).mapNotNull { goals.optJSONObject(it) }
