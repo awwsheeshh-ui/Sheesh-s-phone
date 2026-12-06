@@ -61,10 +61,14 @@ class RumiPlugin : Plugin() {
     }
 
     private fun buildStatusObject(): JSObject {
+        val ctxJson = RumiFloatingService.latestContextJson
         return JSObject()
             .put("supported", true)
             .put("canDrawOverlays", canDrawOverlays())
             .put("notificationGranted", notificationGranted())
+            .put("notificationListenerGranted", RumiNotificationListenerService.isPermissionGranted(context))
+            .put("usageAccessGranted", RumiAppActivityMonitor.hasUsageAccess(context))
+            .put("accessibilityGranted", RumiTypingAccessibilityService.isAccessibilityEnabled(context))
             .put("running", RumiFloatingService.isRunning)
             .put("appInForeground", RumiFloatingService.appInForeground)
             .put("enabled", RumiPrefs.isEnabled(context))
@@ -74,6 +78,12 @@ class RumiPlugin : Plugin() {
             .put("speechBubbles", RumiPrefs.isSpeechBubbles(context))
             .put("mood", RumiPrefs.getMood(context))
             .put("sleeping", RumiPrefs.isSleeping(context))
+            .put("contextState", ctxJson.optString("state", "IDLE"))
+            .put("contextProp", ctxJson.optString("prop", "none"))
+            .put("mediaKind", ctxJson.optString("mediaKind", "none"))
+            .put("mediaPlaying", ctxJson.optBoolean("mediaPlaying", false))
+            .put("foregroundLabel", ctxJson.optString("foregroundLabel", ""))
+            .put("settings", JSObject(RumiPreferences.toSettingsJson(context).toString()))
             .put("sdkInt", Build.VERSION.SDK_INT)
     }
 
@@ -96,6 +106,143 @@ class RumiPlugin : Plugin() {
         } catch (e: Exception) {
             call.reject("Could not open overlay permission settings: ${e.message}")
         }
+    }
+
+    @PluginMethod
+    fun openNotificationListenerSettings(call: PluginCall) {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(intent)
+            call.resolve(JSObject().put("opened", true))
+        } catch (e: Exception) {
+            call.reject("Could not open notification access settings: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun openUsageAccessSettings(call: PluginCall) {
+        val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(intent)
+            call.resolve(JSObject().put("opened", true))
+        } catch (e: Exception) {
+            call.reject("Could not open usage access settings: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun openAccessibilitySettings(call: PluginCall) {
+        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(intent)
+            call.resolve(JSObject().put("opened", true))
+        } catch (e: Exception) {
+            call.reject("Could not open accessibility settings: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun getContextSettings(call: PluginCall) {
+        call.resolve(JSObject(RumiPreferences.toSettingsJson(context).toString()))
+    }
+
+    @PluginMethod
+    fun updateContextSettings(call: PluginCall) {
+        call.getBoolean("contextAwarenessEnabled")?.let { RumiPreferences.setContextAwarenessEnabled(context, it) }
+        call.getString("animationIntensity")?.let { RumiPreferences.setAnimationIntensity(context, it) }
+        call.getBoolean("globalQuietMode")?.let { RumiPreferences.setGlobalQuietMode(context, it) }
+        call.getBoolean("batteryFriendlyMode")?.let { RumiPreferences.setBatteryFriendlyMode(context, it) }
+        call.getInt("quietStartHour")?.let { RumiPreferences.setQuietStartHour(context, it) }
+        call.getInt("quietEndHour")?.let { RumiPreferences.setQuietEndHour(context, it) }
+        call.getBoolean("musicReactions")?.let { RumiPreferences.setMusicReactions(context, it) }
+        call.getBoolean("videoReactions")?.let { RumiPreferences.setVideoReactions(context, it) }
+        call.getBoolean("typingReactions")?.let { RumiPreferences.setTypingReactions(context, it) }
+        call.getBoolean("browsingReactions")?.let { RumiPreferences.setBrowsingReactions(context, it) }
+        call.getBoolean("gamingReactions")?.let { RumiPreferences.setGamingReactions(context, it) }
+        call.getBoolean("readingReactions")?.let { RumiPreferences.setReadingReactions(context, it) }
+        call.getBoolean("chargingReactions")?.let { RumiPreferences.setChargingReactions(context, it) }
+        call.getBoolean("notificationReactions")?.let { RumiPreferences.setNotificationReactions(context, it) }
+        call.getBoolean("nightBehaviour")?.let { RumiPreferences.setNightBehaviour(context, it) }
+        if (RumiFloatingService.isRunning) {
+            val intent = Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_REFRESH
+            }
+            context.startService(intent)
+        }
+        call.resolve(buildStatusObject().put("ok", true))
+    }
+
+    @PluginMethod
+    fun getAppProfiles(call: PluginCall) {
+        val merged = RumiPreferences.getMergedAppProfiles(context)
+        val arr = com.getcapacitor.JSArray()
+        merged.values.forEach { arr.put(JSObject(it.toJson().toString())) }
+        call.resolve(JSObject().put("profiles", arr))
+    }
+
+    @PluginMethod
+    fun saveAppProfile(call: PluginCall) {
+        val pkg = call.getString("packageName")?.trim().orEmpty()
+        if (pkg.isEmpty()) {
+            call.reject("packageName is required")
+            return
+        }
+        val existing = RumiPreferences.getMergedAppProfiles(context)[pkg]
+        val profile = RumiAppProfile(
+            packageName = pkg,
+            label = call.getString("label") ?: existing?.label ?: pkg,
+            category = RumiAppCategory.fromKey(call.getString("category") ?: existing?.category?.key),
+            enabled = call.getBoolean("enabled") ?: existing?.enabled ?: true,
+            preferredBehaviour = call.getString("preferredBehaviour") ?: existing?.preferredBehaviour ?: "auto",
+            intensity = call.getString("intensity") ?: existing?.intensity ?: "inherit",
+            hideInApp = call.getBoolean("hideInApp") ?: existing?.hideInApp ?: false,
+            quietMode = call.getBoolean("quietMode") ?: existing?.quietMode ?: false
+        )
+        RumiPreferences.saveAppProfile(context, profile)
+        if (RumiFloatingService.isRunning) {
+            context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_REFRESH
+            })
+        }
+        call.resolve(JSObject().put("ok", true).put("profile", JSObject(profile.toJson().toString())))
+    }
+
+    @PluginMethod
+    fun removeAppProfile(call: PluginCall) {
+        val pkg = call.getString("packageName")?.trim().orEmpty()
+        if (pkg.isNotEmpty()) {
+            RumiPreferences.removeAppProfile(context, pkg)
+            if (RumiFloatingService.isRunning) {
+                context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                    action = RumiFloatingService.ACTION_REFRESH
+                })
+            }
+        }
+        call.resolve(JSObject().put("ok", true))
+    }
+
+    @PluginMethod
+    fun getContextState(call: PluginCall) {
+        call.resolve(JSObject(RumiFloatingService.latestContextJson.toString()))
+    }
+
+    @PluginMethod
+    fun reportInAppTyping(call: PluginCall) {
+        val active = call.getBoolean("active", false) ?: false
+        if (RumiFloatingService.isRunning) {
+            val intent = Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_IN_APP_TYPING
+                putExtra(RumiFloatingService.EXTRA_TYPING_ACTIVE, active)
+            }
+            context.startService(intent)
+        }
+        call.resolve(JSObject().put("ok", true))
     }
 
     @PluginMethod

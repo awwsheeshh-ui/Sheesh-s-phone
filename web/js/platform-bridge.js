@@ -1083,7 +1083,22 @@
     isSupported: () => !!getRumiPlugin(),
     async getStatus() {
       const p = getRumiPlugin();
-      return p ? await p.getStatus() : { supported: false, canDrawOverlays: false, running: false, enabled: false, hidden: false, sizeDp: 88, opacity: 1, speechBubbles: true };
+      return p ? await p.getStatus() : {
+        supported: false,
+        canDrawOverlays: false,
+        notificationGranted: false,
+        notificationListenerGranted: false,
+        usageAccessGranted: false,
+        accessibilityGranted: false,
+        running: false,
+        enabled: false,
+        hidden: false,
+        sizeDp: 88,
+        opacity: 1,
+        speechBubbles: true,
+        contextState: 'IDLE',
+        settings: {}
+      };
     },
     async openOverlaySettings() {
       const p = getRumiPlugin();
@@ -1092,6 +1107,46 @@
     async openAppInfo() {
       const p = getRumiPlugin();
       return p ? await p.openAppInfo() : { opened: false };
+    },
+    async openNotificationListenerSettings() {
+      const p = getRumiPlugin();
+      return p?.openNotificationListenerSettings ? await p.openNotificationListenerSettings() : { opened: false };
+    },
+    async openUsageAccessSettings() {
+      const p = getRumiPlugin();
+      return p?.openUsageAccessSettings ? await p.openUsageAccessSettings() : { opened: false };
+    },
+    async openAccessibilitySettings() {
+      const p = getRumiPlugin();
+      return p?.openAccessibilitySettings ? await p.openAccessibilitySettings() : { opened: false };
+    },
+    async getContextSettings() {
+      const p = getRumiPlugin();
+      return p?.getContextSettings ? await p.getContextSettings() : {};
+    },
+    async updateContextSettings(cfg) {
+      const p = getRumiPlugin();
+      return p?.updateContextSettings ? await p.updateContextSettings(cfg || {}) : { ok: false };
+    },
+    async getAppProfiles() {
+      const p = getRumiPlugin();
+      return p?.getAppProfiles ? await p.getAppProfiles() : { profiles: [] };
+    },
+    async saveAppProfile(profile) {
+      const p = getRumiPlugin();
+      return p?.saveAppProfile ? await p.saveAppProfile(profile || {}) : { ok: false };
+    },
+    async removeAppProfile(packageName) {
+      const p = getRumiPlugin();
+      return p?.removeAppProfile ? await p.removeAppProfile({ packageName }) : { ok: false };
+    },
+    async getContextState() {
+      const p = getRumiPlugin();
+      return p?.getContextState ? await p.getContextState() : { state: 'IDLE' };
+    },
+    async reportInAppTyping(active) {
+      const p = getRumiPlugin();
+      return p?.reportInAppTyping ? await p.reportInAppTyping({ active: !!active }) : { ok: false };
     },
     async syncState(state) {
       const p = getRumiPlugin();

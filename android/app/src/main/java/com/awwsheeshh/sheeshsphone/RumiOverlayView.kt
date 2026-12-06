@@ -24,11 +24,33 @@ class RumiOverlayView(context: Context) : View(context) {
 
     var expression: String = "idle"
         set(value) {
-            field = value
-            invalidate()
+            if (field != value) {
+                field = value
+                invalidate()
+            }
         }
 
+    var prop: String = "none" // none | headphones | popcorn | book | cheer | cozy
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    var pose: String = "float" // float | sit | peek | cheer | curl
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    var batteryFriendly: Boolean = false
+    var intensityScale: Float = 1.0f // 0.65f calm, 1.0f normal, 1.25f lively
+
     private var phase = 0f
+    private var lastFrameAtMs = 0L
     private var animator: ValueAnimator? = null
 
     private val inkColor = Color.parseColor("#6B463F")
@@ -92,6 +114,10 @@ class RumiOverlayView(context: Context) : View(context) {
             repeatCount = ValueAnimator.INFINITE
             interpolator = LinearInterpolator()
             addUpdateListener {
+                val now = android.os.SystemClock.uptimeMillis()
+                val minFrameMs = if (batteryFriendly) 55L else 16L
+                if (now - lastFrameAtMs < minFrameMs) return@addUpdateListener
+                lastFrameAtMs = now
                 phase = it.animatedValue as Float
                 invalidate()
             }
@@ -120,15 +146,19 @@ class RumiOverlayView(context: Context) : View(context) {
         canvas.translate((w - 200f * scale) / 2f, (h - 200f * scale) / 2f)
         canvas.scale(scale, scale)
 
-        val bobY = when (expression) {
-            "sleeping" -> sin(phase) * 1.5f
-            "dance" -> -kotlin.math.abs(sin(phase * 4f)) * 9f
-            else -> sin(phase) * 3.5f
+        val bobY = when {
+            expression == "sleeping" -> sin(phase) * 1.5f
+            expression == "dance" -> -kotlin.math.abs(sin(phase * 4f)) * 9f * intensityScale
+            pose == "sit" -> sin(phase) * 1.2f * intensityScale
+            pose == "peek" -> sin(phase * 1.5f) * 2.2f * intensityScale
+            else -> sin(phase) * 3.5f * intensityScale
         }
-        val swayDeg = when (expression) {
-            "dance" -> sin(phase * 2f) * 7f
-            "happy", "love" -> sin(phase * 2f) * 3.5f
-            else -> sin(phase) * 1.3f
+        val swayDeg = when {
+            expression == "dance" -> sin(phase * 2f) * 7f * intensityScale
+            pose == "cheer" -> sin(phase * 3f) * 5f * intensityScale
+            expression == "happy" || expression == "love" -> sin(phase * 2f) * 3.5f * intensityScale
+            pose == "sit" -> 0.5f * sin(phase)
+            else -> sin(phase) * 1.3f * intensityScale
         }
 
         if (expression == "sleeping") {
@@ -194,8 +224,8 @@ class RumiOverlayView(context: Context) : View(context) {
         canvas.restore()
         fillPaint.alpha = 255
 
-        // Raised arms when happy/surprised/love/dance
-        if (expression == "dance") {
+        // Raised arms when happy/surprised/love/dance/cheer
+        if (expression == "dance" || pose == "cheer") {
             val lRot = -110f + sin(phase * 2f) * 40f
             val rRot = 110f + sin(phase * 2f) * 40f
             drawArm(canvas, 34f, 128f, lRot)
@@ -236,11 +266,21 @@ class RumiOverlayView(context: Context) : View(context) {
         // Mouth
         drawMouth(canvas)
 
-        // Mood effects
+        // Mood effects & contextual layered props (preserves Rumi's silhouette)
+        if (prop == "headphones") {
+            drawHeadphonesProp(canvas)
+        } else if (prop == "popcorn") {
+            drawPopcornProp(canvas)
+        } else if (prop == "book") {
+            drawBookProp(canvas)
+        } else if (prop == "cozy") {
+            drawCozyProp(canvas)
+        }
+
         if (expression == "love") {
             drawHeart(canvas, 34f, 52f - sin(phase * 2f) * 5f, 0.72f)
             drawHeart(canvas, 168f, 48f - cos(phase * 2f) * 5f, 0.85f)
-        } else if (expression == "happy") {
+        } else if (expression == "happy" || prop == "cheer") {
             drawStar(canvas, 17f, 58f - sin(phase * 2f) * 4f, 9f)
             drawStar(canvas, 184f, 60f - cos(phase * 2f) * 4f, 7.5f)
         } else if (expression == "dance") {
@@ -253,6 +293,86 @@ class RumiOverlayView(context: Context) : View(context) {
 
         canvas.restore()
         canvas.restore()
+    }
+
+    private fun drawHeadphonesProp(canvas: Canvas) {
+        strokePaint.color = Color.parseColor("#4A3A4D")
+        strokePaint.strokeWidth = 6f
+        canvas.drawArc(RectF(21f, 34f, 179f, 152f), 192f, 156f, false, strokePaint)
+        strokePaint.color = Color.parseColor("#C7B8F3")
+        strokePaint.strokeWidth = 3f
+        canvas.drawArc(RectF(21f, 34f, 179f, 152f), 192f, 156f, false, strokePaint)
+
+        // Cushioned earcups over side cheeks
+        fillPaint.color = Color.parseColor("#8F7AE0")
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 2.6f
+        canvas.drawOval(RectF(12f, 88f, 32f, 126f), fillPaint)
+        canvas.drawOval(RectF(12f, 88f, 32f, 126f), strokePaint)
+        canvas.drawOval(RectF(168f, 88f, 188f, 126f), fillPaint)
+        canvas.drawOval(RectF(168f, 88f, 188f, 126f), strokePaint)
+    }
+
+    private fun drawPopcornProp(canvas: Canvas) {
+        // Red & white striped popcorn bucket in front
+        val bucket = Path().apply {
+            moveTo(74f, 146f)
+            lineTo(126f, 146f)
+            lineTo(118f, 184f)
+            lineTo(82f, 184f)
+            close()
+        }
+        fillPaint.color = Color.parseColor("#FFFDF9")
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 2.4f
+        canvas.drawPath(bucket, fillPaint)
+        fillPaint.color = Color.parseColor("#EA5A67")
+        canvas.drawRect(86f, 148f, 95f, 182f, fillPaint)
+        canvas.drawRect(105f, 148f, 114f, 182f, fillPaint)
+        canvas.drawPath(bucket, strokePaint)
+
+        // Fluffy popcorn kernels on top
+        fillPaint.color = Color.parseColor("#FFE799")
+        val kernels = listOf(82f to 143f, 94f to 138f, 106f to 139f, 117f to 143f, 100f to 145f)
+        kernels.forEach { (kx, ky) ->
+            canvas.drawCircle(kx, ky, 7.5f, fillPaint)
+            canvas.drawCircle(kx, ky, 7.5f, strokePaint)
+        }
+    }
+
+    private fun drawBookProp(canvas: Canvas) {
+        val leftPage = Path().apply {
+            moveTo(100f, 150f)
+            quadTo(82f, 143f, 68f, 149f)
+            lineTo(68f, 178f)
+            quadTo(84f, 172f, 100f, 178f)
+            close()
+        }
+        val rightPage = Path().apply {
+            moveTo(100f, 150f)
+            quadTo(118f, 143f, 132f, 149f)
+            lineTo(132f, 178f)
+            quadTo(116f, 172f, 100f, 178f)
+            close()
+        }
+        fillPaint.color = Color.parseColor("#FFFDF8")
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 2.4f
+        canvas.drawPath(leftPage, fillPaint)
+        canvas.drawPath(leftPage, strokePaint)
+        canvas.drawPath(rightPage, fillPaint)
+        canvas.drawPath(rightPage, strokePaint)
+    }
+
+    private fun drawCozyProp(canvas: Canvas) {
+        fillPaint.color = Color.parseColor("#C7B8F3")
+        fillPaint.alpha = 210
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 2.4f
+        val scarf = RectF(56f, 148f, 144f, 168f)
+        canvas.drawRoundRect(scarf, 10f, 10f, fillPaint)
+        canvas.drawRoundRect(scarf, 10f, 10f, strokePaint)
+        fillPaint.alpha = 255
     }
 
     private fun drawEars(canvas: Canvas) {

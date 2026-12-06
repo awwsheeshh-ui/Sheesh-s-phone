@@ -50,6 +50,9 @@ class RumiFloatingService : Service() {
     private var bubbleHideRunnable: Runnable? = null
     private var moodResetRunnable: Runnable? = null
     private var randomBehaviorRunnable: Runnable? = null
+    private var animationController: RumiAnimationController? = null
+    private var behaviourController: RumiBehaviourController? = null
+    private var hiddenForCurrentApp: Boolean = false
 
     companion object {
         const val CHANNEL_ID = "rumi_overlay_channel"
@@ -61,7 +64,9 @@ class RumiFloatingService : Service() {
         const val ACTION_RESET_POSITION = "com.awwsheeshh.sheeshsphone.RUMI_RESET_POS"
         const val ACTION_OPEN_PANEL = "com.awwsheeshh.sheeshsphone.RUMI_OPEN_PANEL"
         const val ACTION_SET_APP_FOREGROUND = "com.awwsheeshh.sheeshsphone.RUMI_APP_FOREGROUND"
+        const val ACTION_IN_APP_TYPING = "com.awwsheeshh.sheeshsphone.RUMI_IN_APP_TYPING"
         const val EXTRA_IN_FOREGROUND = "in_foreground"
+        const val EXTRA_TYPING_ACTIVE = "typing_active"
 
         @Volatile
         var isRunning: Boolean = false
@@ -69,6 +74,10 @@ class RumiFloatingService : Service() {
 
         @Volatile
         var appInForeground: Boolean = false
+            private set
+
+        @Volatile
+        var latestContextJson: org.json.JSONObject = org.json.JSONObject()
             private set
 
         @Volatile
@@ -135,15 +144,22 @@ class RumiFloatingService : Service() {
             }
             ACTION_REFRESH -> {
                 applyConfigFromPrefs()
+                behaviourController?.refreshPreferences()
                 updateNotification()
                 stateListener?.invoke()
                 return START_STICKY
             }
             ACTION_SET_APP_FOREGROUND -> {
                 appInForeground = intent.getBooleanExtra(EXTRA_IN_FOREGROUND, appInForeground)
+                behaviourController?.setSelfAppForeground(appInForeground)
                 applyOverlayVisibility()
                 updateNotification()
                 stateListener?.invoke()
+                return START_STICKY
+            }
+            ACTION_IN_APP_TYPING -> {
+                val active = intent.getBooleanExtra(EXTRA_TYPING_ACTIVE, false)
+                behaviourController?.reportInAppTyping(active)
                 return START_STICKY
             }
         }
@@ -162,6 +178,31 @@ class RumiFloatingService : Service() {
         } else {
             applyConfigFromPrefs()
         }
+        if (behaviourController == null) {
+            val anim = RumiAnimationController(
+                viewProvider = { rumiView },
+                bubbleCallback = { text, durationMs -> showBubble(text, durationMs) }
+            )
+            animationController = anim
+            val beh = RumiBehaviourController(
+                context = this,
+                animationController = anim,
+                onAppVisibilityChanged = { shouldHide ->
+                    hiddenForCurrentApp = shouldHide
+                    applyOverlayVisibility()
+                },
+                onStatusUpdated = {
+                    behaviourController?.let { latestContextJson = it.buildContextStatusJson() }
+                    stateListener?.invoke()
+                }
+            )
+            behaviourController = beh
+            beh.setSelfAppForeground(appInForeground)
+            beh.start()
+            latestContextJson = beh.buildContextStatusJson()
+        } else {
+            behaviourController?.refreshPreferences()
+        }
         scheduleRandomBehavior()
         updateNotification()
         stateListener?.invoke()
@@ -179,6 +220,9 @@ class RumiFloatingService : Service() {
     override fun onDestroy() {
         isRunning = false
         handler.removeCallbacksAndMessages(null)
+        behaviourController?.stop()
+        behaviourController = null
+        animationController = null
         removeOverlayViews()
         stateListener?.invoke()
         super.onDestroy()
@@ -186,6 +230,9 @@ class RumiFloatingService : Service() {
 
     private fun stopSelfGracefully() {
         isRunning = false
+        behaviourController?.stop()
+        behaviourController = null
+        animationController = null
         removeOverlayViews()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -359,11 +406,14 @@ class RumiFloatingService : Service() {
 
     private fun bindDragAndTap(view: View) {
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
         var startRawX = 0f
         var startRawY = 0f
         var startX = 0
         var startY = 0
         var moved = false
+        var longPressed = false
+        var longPressRunnable: Runnable? = null
 
         view.setOnTouchListener { _, event ->
             val params = overlayParams ?: return@setOnTouchListener false
@@ -375,6 +425,20 @@ class RumiFloatingService : Service() {
                     startX = params.x
                     startY = params.y
                     moved = false
+                    longPressed = false
+                    longPressRunnable?.let { handler.removeCallbacks(it) }
+                    val lpRun = Runnable {
+                        if (!moved) {
+                            longPressed = true
+                            showBubble("Opening Rumi controls…", 1400L)
+                            val launch = Intent(this, MainActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            }
+                            startActivity(launch)
+                        }
+                    }
+                    longPressRunnable = lpRun
+                    handler.postDelayed(lpRun, longPressTimeout)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -382,6 +446,7 @@ class RumiFloatingService : Service() {
                     val dy = (event.rawY - startRawY).roundToInt()
                     if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                         moved = true
+                        longPressRunnable?.let { handler.removeCallbacks(it) }
                         dismissInteractionPanel()
                     }
                     if (moved) {
@@ -393,16 +458,16 @@ class RumiFloatingService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    longPressRunnable?.let { handler.removeCallbacks(it) }
                     if (moved) {
                         val (sw, sh) = screenMetrics()
                         val maxX = maxOf(1, sw - params.width)
                         val maxY = maxOf(1, sh - params.height)
-                        // Snap horizontally toward nearest screen edge for neatness
                         val snappedX = if (params.x + params.width / 2 < sw / 2) 0 else maxX
                         params.x = snappedX
                         try { wm.updateViewLayout(view, params) } catch (_: Exception) {}
                         RumiPrefs.setPositionFraction(this, params.x.toFloat() / maxX, params.y.toFloat() / maxY)
-                    } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    } else if (event.actionMasked == MotionEvent.ACTION_UP && !longPressed) {
                         if (RumiPrefs.isSleeping(this)) {
                             wakeRumi()
                         } else {
@@ -451,13 +516,20 @@ class RumiFloatingService : Service() {
     }
 
     private fun applyOverlayVisibility() {
-        val hidden = RumiPrefs.isHidden(this) || appInForeground
+        val hidden = RumiPrefs.isHidden(this) || appInForeground || hiddenForCurrentApp
         rootContainer?.visibility = if (hidden) View.GONE else View.VISIBLE
         if (hidden) {
             rumiView?.stopAnimation()
             dismissInteractionPanel()
         } else {
-            rumiView?.expression = if (RumiPrefs.isSleeping(this)) "sleeping" else RumiPrefs.getMood(this)
+            val dec = behaviourController?.getCurrentDecision()
+            rumiView?.expression = when {
+                RumiPrefs.isSleeping(this) -> "sleeping"
+                dec != null -> dec.expression
+                else -> RumiPrefs.getMood(this)
+            }
+            rumiView?.prop = if (RumiPrefs.isSleeping(this)) "none" else (dec?.prop ?: "none")
+            rumiView?.pose = if (RumiPrefs.isSleeping(this)) "curl" else (dec?.pose ?: "float")
             rumiView?.startAnimation()
         }
     }
@@ -476,12 +548,21 @@ class RumiFloatingService : Service() {
 
     private fun setTemporaryMood(mood: String, durationMs: Long = 3500L) {
         RumiPrefs.setMood(this, mood)
-        rumiView?.expression = mood
+        animationController?.applyManualReaction(
+            expression = mood,
+            prop = if (mood == "dance") "headphones" else "none",
+            durationMs = durationMs
+        ) ?: run {
+            rumiView?.expression = mood
+        }
         moodResetRunnable?.let { handler.removeCallbacks(it) }
         val r = Runnable {
             if (!RumiPrefs.isSleeping(this)) {
                 RumiPrefs.setMood(this, "idle")
-                rumiView?.expression = "idle"
+                animationController?.clearManualLock()
+                behaviourController?.evaluateAndApply() ?: run {
+                    rumiView?.expression = "idle"
+                }
             }
         }
         moodResetRunnable = r
@@ -490,8 +571,10 @@ class RumiFloatingService : Service() {
 
     private fun wakeRumi() {
         RumiPrefs.setSleeping(this, false)
+        animationController?.clearManualLock()
         setTemporaryMood("happy", 3000L)
         showBubble("Mrrp~ I'm awake!")
+        behaviourController?.evaluateAndApply()
         stateListener?.invoke()
     }
 
@@ -841,17 +924,20 @@ class RumiFloatingService : Service() {
         randomBehaviorRunnable?.let { handler.removeCallbacks(it) }
         val r = object : Runnable {
             override fun run() {
-                if (isRunning && !appInForeground && !RumiPrefs.isHidden(this@RumiFloatingService) && !RumiPrefs.isSleeping(this@RumiFloatingService)) {
+                val curState = behaviourController?.getCurrentDecision()?.state ?: RumiContextState.IDLE
+                val quiet = RumiPreferences.isGlobalQuietMode(this@RumiFloatingService)
+                if (isRunning && !appInForeground && !hiddenForCurrentApp && !RumiPrefs.isHidden(this@RumiFloatingService) && !RumiPrefs.isSleeping(this@RumiFloatingService) && !quiet && curState == RumiContextState.IDLE) {
                     val moods = listOf("happy", "idle", "mischievous", "sleepy", "love")
                     setTemporaryMood(moods.random(), 2800L)
-                    if (RumiPrefs.isSpeechBubbles(this@RumiFloatingService) && Math.random() < 0.65) {
+                    if (RumiPrefs.isSpeechBubbles(this@RumiFloatingService) && Math.random() < 0.55) {
                         showBubble(IDLE_LINES.random(), 3200L)
                     }
                 }
-                handler.postDelayed(this, 26000L)
+                val intervalMs = if (RumiPreferences.isBatteryFriendlyMode(this@RumiFloatingService)) 42000L else 28000L
+                handler.postDelayed(this, intervalMs)
             }
         }
         randomBehaviorRunnable = r
-        handler.postDelayed(r, 26000L)
+        handler.postDelayed(r, 28000L)
     }
 }

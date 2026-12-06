@@ -594,6 +594,34 @@ body[data-theme="light"] .secret-pin-field input{background:#f4f5fa;border-color
 .rumi-slider-row{display:grid;grid-template-columns:92px 1fr 48px;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
 .rumi-slider-row input[type="range"]{width:100%;accent-color:#9878dc}
 .rumi-slider-row b{font-size:12px;color:var(--text);text-align:right}
+.rumi-subhead{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:4px 0 0}
+.rumi-toggle-list{display:grid;gap:8px}
+.rumi-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:12px;background:#ffffff08}
+.rumi-toggle-row span{font-size:12.5px;color:var(--text);display:grid;gap:2px}
+.rumi-toggle-row small{font-size:11px;color:var(--muted);margin:0}
+.rumi-perm-list{display:grid;gap:10px}
+.rumi-perm-row{display:grid;gap:8px;padding:10px 12px;border-radius:12px;background:#ffffff08;border:1px solid #ffffff10}
+.rumi-perm-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rumi-perm-head strong{font-size:13px}
+.rumi-perm-pill{padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:700;background:#ffffff14;color:var(--muted)}
+.rumi-perm-pill.ok{background:#46c98c24;color:#62e8aa}
+.rumi-perm-row p{margin:0;font-size:11.5px;line-height:1.4;color:var(--muted)}
+.rumi-perm-actions{display:flex;gap:8px;flex-wrap:wrap}
+.rumi-perm-actions button{padding:8px 12px;border-radius:10px;font-size:11.5px;font-weight:600;background:#c7b8f31f;color:var(--accent);border:1px solid #c7b8f32e}
+.rumi-profile-list{display:grid;gap:8px;max-height:280px;overflow-y:auto;padding-right:2px}
+.rumi-profile-row{display:grid;gap:8px;padding:10px;border-radius:12px;background:#ffffff07;border:1px solid #ffffff10}
+.rumi-profile-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rumi-profile-top strong{font-size:12.5px}
+.rumi-profile-top small{font-size:10.5px;color:var(--muted);margin:0}
+.rumi-profile-controls{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:center}
+.rumi-profile-controls select{padding:6px 8px;border-radius:9px;border:1px solid #ffffff1c;background:#161923;color:var(--text);font-size:11px}
+.rumi-hours-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rumi-hours-row label{display:grid;gap:4px;font-size:11.5px;color:var(--muted)}
+.rumi-hours-row select{padding:8px;border-radius:10px;border:1px solid #ffffff1a;background:#161923;color:var(--text);font-size:12px}
+.rumi-privacy-box{display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:#ffffff08;font-size:11.5px;line-height:1.45;color:var(--muted)}
+.rumi-privacy-box b{color:var(--text)}
+body[data-theme="light"] .rumi-toggle-row,body[data-theme="light"] .rumi-perm-row,body[data-theme="light"] .rumi-profile-row,body[data-theme="light"] .rumi-privacy-box{background:#20233408;border-color:#20233414}
+body[data-theme="light"] .rumi-profile-controls select,body[data-theme="light"] .rumi-hours-row select{background:#fff;border-color:#20233422;color:var(--text)}
 .mini-clock:before{content:"";position:absolute;left:50%;top:22%;height:30%;width:2px;background:#d8d5e8;transform-origin:bottom;transform:rotate(35deg)}
 
 

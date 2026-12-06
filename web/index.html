@@ -400,6 +400,76 @@
         </div>
         <p class="settings-note" id="rumiNativeNote">Uses Android's system overlay permission and a low-priority notification with Hide/Stop actions. Android battery savers or force-stopping the app can still pause background overlays.</p>
       </section>
+
+      <h3 class="sc-settings-title">Rumi Context &amp; Behaviour 2.0</h3>
+      <section class="sc-settings-card" id="rumiContextGeneralCard">
+        <div><strong>General Context Engine</strong><small id="rumiLiveContextText">Live state: IDLE · On-device only</small></div>
+        <div class="rumi-toggle-list">
+          <label class="rumi-toggle-row"><span><b>Enable context awareness</b><small>React to music, video, apps, battery, and late hours</small></span><button type="button" id="rumiCtxEnabled" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Global quiet mode</b><small>Suppresses speech bubbles and energetic jumps everywhere</small></span><button type="button" id="rumiGlobalQuiet" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Battery-friendly mode</b><small>Reduces frame rate and background usage check frequency</small></span><button type="button" id="rumiBatteryFriendly" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></label>
+        </div>
+        <div class="rumi-subhead">Animation intensity</div>
+        <div class="sc-seg" role="group" aria-label="Animation intensity" id="rumiIntensitySeg">
+          <button type="button" data-rumi-intensity="calm">Calm</button>
+          <button type="button" data-rumi-intensity="normal" class="is-on">Normal</button>
+          <button type="button" data-rumi-intensity="lively">Lively</button>
+        </div>
+        <div class="rumi-hours-row">
+          <label>Quiet night starts<select id="rumiQuietStart"></select></label>
+          <label>Quiet night ends<select id="rumiQuietEnd"></select></label>
+        </div>
+      </section>
+
+      <section class="sc-settings-card" id="rumiActivityCard">
+        <div><strong>Activity Awareness</strong><small>Choose which Android signals Rumi reacts to</small></div>
+        <div class="rumi-toggle-list" id="rumiActivityToggles">
+          <label class="rumi-toggle-row"><span><b>Music reactions 🎧</b><small>Headphones &amp; gentle dance when music plays</small></span><button type="button" data-rumi-act="musicReactions" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Video reactions 🍿</b><small>Popcorn &amp; watching pose during videos</small></span><button type="button" data-rumi-act="videoReactions" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Typing &amp; messaging 👀</b><small>Curious peeks when a text field is focused</small></span><button type="button" data-rumi-act="typingReactions" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Browsing 🌐</b><small>Casual sitting &amp; idle postures in browsers</small></span><button type="button" data-rumi-act="browsingReactions" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Gaming 🎮</b><small>Excited cheering reactions in games</small></span><button type="button" data-rumi-act="gamingReactions" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Reading 📖</b><small>Quiet tiny book pose without disturbing you</small></span><button type="button" data-rumi-act="readingReactions" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Charging &amp; low battery 🔋</b><small>Cozy rest on charger, tired look under 15%</small></span><button type="button" data-rumi-act="chargingReactions" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Notification glance 🔔</b><small>Quick curious look when a notification pings</small></span><button type="button" data-rumi-act="notificationReactions" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Night behaviour 🌙</b><small>Sleepy yawns &amp; quiet rest during night hours</small></span><button type="button" data-rumi-act="nightBehaviour" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+        </div>
+      </section>
+
+      <section class="sc-settings-card" id="rumiProfilesCard">
+        <div><strong>App Personality Profiles</strong><small>Customize category, behaviour, quiet mode, or hide Rumi in specific apps</small></div>
+        <div class="rumi-profile-list" id="rumiProfileList"></div>
+      </section>
+
+      <section class="sc-settings-card" id="rumiPermissionsCard">
+        <div><strong>Android Context Permissions</strong><small>Every permission is optional and degrades gracefully when disabled</small></div>
+        <div class="rumi-perm-list" id="rumiPermList">
+          <div class="rumi-perm-row">
+            <div class="rumi-perm-head"><strong>Notification &amp; Media Access</strong><span class="rumi-perm-pill" id="rumiPermNotifBadge">Optional</span></div>
+            <p>Enables MediaSession detection (Spotify, YT Music, YouTube, VLC) and brief ping glances. Never reads notification text or sender names.</p>
+            <div class="rumi-perm-actions"><button type="button" id="rumiOpenNotifListenerBtn">Open Notification Access</button></div>
+          </div>
+          <div class="rumi-perm-row">
+            <div class="rumi-perm-head"><strong>Usage Access (App Category)</strong><span class="rumi-perm-pill" id="rumiPermUsageBadge">Optional</span></div>
+            <p>Detects only the active app package so Rumi knows whether you are gaming, reading, or browsing. Never stores usage history or app content.</p>
+            <div class="rumi-perm-actions"><button type="button" id="rumiOpenUsageAccessBtn">Open Usage Access</button></div>
+          </div>
+          <div class="rumi-perm-row">
+            <div class="rumi-perm-head"><strong>Typing Focus (Accessibility)</strong><span class="rumi-perm-pill" id="rumiPermA11yBadge">Optional</span></div>
+            <p>Optional opt-in focus detector for typing curiosity. Detects only editable-field focus transitions; never reads typed text, passwords, or chat content.</p>
+            <div class="rumi-perm-actions"><button type="button" id="rumiOpenA11yBtn">Open Accessibility Settings</button></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sc-settings-card" id="rumiPrivacyCard">
+        <div><strong>Privacy &amp; On-Device Guarantee</strong><small>100% local processing — zero tracking, zero uploads</small></div>
+        <div class="rumi-privacy-box" id="rumiPrivacySummary">
+          <div><b>Active signals:</b> Checking permissions…</div>
+          <div><b>Processed locally:</b> Playback state/metadata (when enabled), current app category, text-field focus state, charging, battery, and local clock.</div>
+          <div><b>Never collected:</b> Typed characters, passwords, message/chat contents, notification bodies, screenshots, screen video, or microphone audio.</div>
+        </div>
+      </section>
     </div>
   </section>
 
