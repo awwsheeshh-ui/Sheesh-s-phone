@@ -166,6 +166,8 @@ test('Rumi Home opens with editable identity and a working wardrobe preview', as
   d.querySelector('[data-open="rumiHome"]').click();
   await window.RumiHome.open();
   assert.equal(d.getElementById('rumiHomeView').classList.contains('hidden'), false);
+  assert.equal(d.getElementById('settingsView').querySelector('#rumiNativeToggle'), null, 'native Rumi controls no longer live in general Settings');
+  assert.ok(d.getElementById('rumiHomeView').querySelector('#rumiNativeToggle'), 'native Rumi controls live in Rumi Home');
   d.querySelector('[data-rh-tab="personality"].rh-tab').click();
   d.getElementById('rhRumiName').value = 'Mochi';
   d.getElementById('rhUserName').value = 'Sheesh';
@@ -179,4 +181,11 @@ test('Rumi Home opens with editable identity and a working wardrobe preview', as
   assert.equal(updated.wardrobe.headwear, 'beanie');
   assert.ok(d.querySelector('#shy-companion .sc-wardrobe-overlay'), 'floating in-app Rumi receives wardrobe layers');
   window.ShytphoneCompanion.destroy();
+});
+
+test('selected Rumi personality traits contribute their own dialogue', () => {
+  const { window } = boot();
+  const brain = window.ShytCompanionBrain.create({ rng: () => 0.999 });
+  brain.setPersonalities(['sassy']);
+  assert.match(brain.line('sassy'), /Bold choice|That’s certainly|I would never/);
 });
