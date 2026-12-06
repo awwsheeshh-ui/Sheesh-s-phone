@@ -45,6 +45,9 @@ internal object UpdatePolicy {
     fun certificateMatches(observedSha256: String): Boolean = normalizeSha256(observedSha256) == normalizeSha256(EXPECTED_CERT_SHA256)
     fun shouldNotify(releaseTag: String, lastNotifiedTag: String, quiet: Boolean, updateInProgress: Boolean): Boolean = releaseTag.isNotBlank() && releaseTag != lastNotifiedTag && !quiet && !updateInProgress
     fun shouldUseRumi(announcements: Boolean, rumiEnabled: Boolean, overlayPermission: Boolean, running: Boolean): Boolean = announcements && rumiEnabled && overlayPermission && running
+    fun shouldRumiAnnounce(announcements: Boolean, notificationReactions: Boolean, quiet: Boolean, rumiEnabled: Boolean, overlayPermission: Boolean): Boolean = announcements && notificationReactions && !quiet && rumiEnabled && overlayPermission
+    fun isDuplicateAnnouncement(key: String, previousKey: String, previousAt: Long, now: Long, windowMillis: Long): Boolean = key.isNotBlank() && key == previousKey && now >= previousAt && now - previousAt < windowMillis
+    fun shouldAnnounceProgress(percent: Int, previousMilestone: Int): Boolean = percent >= 50 && previousMilestone < 50
     fun installedUpdateDetected(installedCode: Long, pendingCode: Long): Boolean = pendingCode > 0 && installedCode >= pendingCode
     fun quietHoursContain(hour: Int, start: Int, end: Int, globalQuiet: Boolean): Boolean {
         if (globalQuiet) return true

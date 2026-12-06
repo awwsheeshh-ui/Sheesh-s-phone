@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/css/music.css">
 <link rel="stylesheet" href="/css/music-v2.css">
 <link rel="stylesheet" href="/css/companion.css">
+<link rel="stylesheet" href="/css/rumi-home.css">
 <script src="/js/platform-bridge.js"></script>
   <style>
     /* Keep the launcher hidden until the access gate confirms an unlocked session. */
@@ -43,6 +44,7 @@
             <span class="app-art notes-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M11 6h19l8 8v26a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill="#fff"/><path d="M30 6v8h8z" fill="#00000030"/><path d="M15 22h18M15 28h18M15 34h11" stroke="#00000030" stroke-width="2.4" stroke-linecap="round"/></svg></span><b>Notes</b>
           </button>
           <button class="app-icon" data-open="appstore" data-launcher-id="appstore"><span class="app-art store-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 18h32l-3 23H11L8 18Z"/><path d="M17 18a7 7 0 0 1 14 0M18 27h12M24 22v10"/></svg></span><b>Shyt Store</b></button>
+          <button class="app-icon rumi-home-app-icon" data-open="rumiHome"><span class="app-art rumi-home-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" aria-hidden="true"><path d="M24 5c-4 6-12 8-12 18 0 9 5 16 12 20 7-4 12-11 12-20C36 13 28 11 24 5Z" fill="#ffd9e5" stroke="#9a6379" stroke-width="2"/><path d="M18 24c2-3 10-3 12 0M19 30c3 3 7 3 10 0" stroke="#9a6379" stroke-width="2" stroke-linecap="round"/><path d="M11 11l2 3m22-3-2 3" stroke="#e99ab4" stroke-width="2" stroke-linecap="round"/></svg></span><b>Rumi's Home</b></button>
           <button class="app-icon" data-open="settings">
             <span class="app-art settings-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 5h7l1.4 5.1a15 15 0 0 1 3.2 1.3l4.8-2.2 4.9 4.9-2.2 4.8a15 15 0 0 1 1.3 3.2L46 23.5v7l-5.1 1.4a15 15 0 0 1-1.3 3.2l2.2 4.8-4.9 4.9-4.8-2.2a15 15 0 0 1-3.2 1.3L27.5 48h-7l-1.4-5.1a15 15 0 0 1-3.2-1.3l-4.8 2.2-4.9-4.9 2.2-4.8a15 15 0 0 1-1.3-3.2L2 29.5v-7l5.1-1.4a15 15 0 0 1 1.3-3.2l-2.2-4.8 4.9-4.9 4.8 2.2a15 15 0 0 1 3.2-1.3z" transform="translate(0 -2) scale(1)"/><circle cx="24" cy="22" r="7"/></svg></span><b>Settings</b>
           </button>
@@ -467,6 +469,56 @@
           <button type="button" id="backupDriveSyncLatestBtn">Upload Latest</button>
         </div>
       </section>
+      <h3 class="sc-settings-title">Your companion</h3>
+      <section class="settings-card"><span class="settings-icon">♡</span><div><strong>Rumi's Home</strong><small>Her identity, personality, wardrobe and companion controls</small></div><button type="button" class="settings-action" data-open="rumiHome">Open Rumi's Home ↗</button></section>
+    </div>
+  </section>
+
+  <section class="app-view hidden" id="rumiHomeView" aria-label="Rumi's Home">
+    <div class="rh-screen">
+      <header class="rh-header"><button class="back-btn" data-close aria-label="Back to launcher">←</button><div><p class="eyebrow">HER LITTLE CORNER</p><h2>Rumi's Home</h2></div><span class="rh-live-dot" aria-label="Rumi's home"></span></header>
+      <nav class="rh-tabs" aria-label="Rumi sections">
+        <button type="button" class="rh-tab is-active" data-rh-tab="home">♡ Home</button>
+        <button type="button" class="rh-tab" data-rh-tab="personality">✦ Personality</button>
+        <button type="button" class="rh-tab" data-rh-tab="wardrobe">♧ Wardrobe</button>
+        <button type="button" class="rh-tab" data-rh-tab="companion">⚙ Companion</button>
+      </nav>
+      <section class="rh-panel" data-rh-panel="home">
+        <div class="rh-welcome"><span class="rh-eyebrow">WELCOME HOME</span><h1 id="rhGreeting">Hewwooo! 💗</h1><p id="rhSubGreeting">I made this little place ours.</p></div>
+        <div class="rh-hero-card">
+          <div class="rh-character-stage" id="rhHomeCharacter" aria-label="Rumi character preview"></div>
+          <div class="rh-character-spark rh-spark-one">✦</div><div class="rh-character-spark rh-spark-two">♡</div>
+          <div class="rh-hero-caption"><strong id="rhHeroName">Rumi</strong><span id="rhHeroPersonality">Playful · Sweet</span></div>
+        </div>
+        <div class="rh-quick-grid">
+          <button type="button" data-rh-tab="wardrobe"><span>♧</span><b>Dress her up</b><small>Pick today's look</small></button>
+          <button type="button" data-rh-tab="personality"><span>✦</span><b>Her personality</b><small>Make her more Rumi</small></button>
+        </div>
+        <div class="rh-note-card"><span>💌</span><div><strong>A little note from Rumi</strong><p id="rhRandomNote">I'm glad you're here. Now come give me attention.</p></div></div>
+      </section>
+      <section class="rh-panel hidden" data-rh-panel="personality">
+        <div class="rh-section-intro"><span class="rh-eyebrow">WHO AM I TODAY?</span><h2>My personality</h2><p>Mix the traits you like. Rumi will use them to shape her reactions and little messages.</p></div>
+        <div class="rh-identity-card">
+          <label>Rumi's name<input id="rhRumiName" maxlength="24" autocomplete="off" placeholder="Rumi"></label>
+          <label>What should I call you?<input id="rhUserName" maxlength="32" autocomplete="nickname" placeholder="Your name or nickname"></label>
+          <label class="rh-check"><input type="checkbox" id="rhUseUserName" checked><span>Use my name naturally in random moments</span></label>
+        </div>
+        <div class="rh-trait-grid" id="rhTraitGrid"></div>
+        <div class="rh-intensity-card"><div><strong>Personality intensity</strong><small>How strongly her selected traits come through</small></div><input id="rhPersonalityIntensity" type="range" min="1" max="5" value="3"><b id="rhIntensityValue">Balanced</b></div>
+        <button type="button" class="rh-primary" id="rhSavePersonality">Save personality</button><p class="rh-feedback" id="rhPersonalityFeedback" role="status"></p>
+      </section>
+      <section class="rh-panel hidden" data-rh-panel="wardrobe">
+        <div class="rh-section-intro"><span class="rh-eyebrow">THE DRESSING CORNER</span><h2>Rumi's wardrobe</h2><p>Mix little accessories and outfits. Every piece can be changed independently.</p></div>
+        <div class="rh-wardrobe-layout">
+          <div class="rh-mirror-card"><div class="rh-mirror-glow"></div><div class="rh-character-stage" id="rhWardrobeCharacter"></div><strong id="rhWardrobeLookName">Everyday Rumi</strong><small>Mirror preview · changes instantly</small></div>
+          <div class="rh-wardrobe-picker"><div class="rh-category-tabs" id="rhWardrobeCategories"></div><div class="rh-item-grid" id="rhWardrobeItems"></div></div>
+        </div>
+        <div class="rh-outfit-actions"><button type="button" id="rhClearWardrobe">Remove accessories</button><button type="button" id="rhRandomOutfit">Surprise me ✨</button><button type="button" id="rhSaveOutfit">Save outfit</button></div>
+        <div class="rh-saved-outfits"><h3>Saved looks</h3><div id="rhSavedOutfits"><p class="rh-muted">No saved outfits yet.</p></div></div>
+      </section>
+      <section class="rh-panel hidden" data-rh-panel="companion">
+        <div class="rh-section-intro"><span class="rh-eyebrow">HER SETTINGS</span><h2>Companion controls</h2><p>All the controls that used to live in general Settings are now here.</p></div>
+        <div class="rh-settings-content">
       <h3 class="sc-settings-title" id="scSettingsTitle">Companion</h3>
       <section class="settings-card"><span class="settings-icon">♡</span><div><strong>Show companion</strong><small>A tiny floating pet that stays with you in every app</small></div><button type="button" id="scEnabled" class="settings-toggle" role="switch" aria-checked="true" aria-label="Show companion"><span></span></button></section>
       <section class="settings-card"><span class="settings-icon">✦</span><div><strong>Random behaviour</strong><small>Moods, tantrums and idle surprises on her own</small></div><button type="button" id="scRandom" class="settings-toggle" role="switch" aria-checked="true" aria-label="Random behaviour"><span></span></button></section>
@@ -569,6 +621,9 @@
           <div><b>Active signals:</b> Checking permissions…</div>
           <div><b>Processed locally:</b> Playback state/metadata (when enabled), current app category, text-field focus state, charging, battery, and local clock.</div>
           <div><b>Never collected:</b> Typed characters, passwords, message/chat contents, notification bodies, screenshots, screen video, or microphone audio.</div>
+        </div>
+      </section>
+
         </div>
       </section>
     </div>
@@ -857,5 +912,6 @@
 <script src="/js/companion-art.js"></script>
 <script src="/js/companion-brain.js"></script>
 <script src="/js/companion.js"></script>
+<script src="/js/rumi-home.js"></script>
 </body>
 </html>

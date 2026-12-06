@@ -87,16 +87,16 @@ test('art: one body for every expression and no duplicated identity features', (
 const active = new Set();
 afterEach(() => { for (const d of active) { d.window.close(); active.delete(d); } });
 
-function boot({ storage = {} } = {}) {
+function boot({ storage = {}, userId = 123 } = {}) {
   const errors = [];
   const vc = new VirtualConsole(); vc.on('jsdomError', e => errors.push(e));
   const dom = new JSDOM(readFileSync('web/index.html', 'utf8'), { url: 'https://shytphone.test/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc });
   active.add(dom);
   const { window } = dom;
   for (const [k, v] of Object.entries(storage)) window.localStorage.setItem(k, v);
-  window.Telegram = { WebApp: { initDataUnsafe: { user: { id: 123 } }, ready() {}, expand() {}, BackButton: { show() {}, hide() {}, onClick() {} }, showAlert() {}, Serverless: { call: (n, i, cb) => cb(null, { ok: true }) } } };
+  window.Telegram = { WebApp: { initDataUnsafe: { user: { id: userId } }, ready() {}, expand() {}, BackButton: { show() {}, hide() {}, onClick() {} }, showAlert() {}, Serverless: { call: (n, i, cb) => cb(null, { ok: true }) } } };
   window.confirm = () => true; window.alert = () => {}; window.prompt = () => null;
-  for (const f of ['launcher', 'app', 'notification-shade', 'companion-art', 'companion-brain', 'companion']) window.eval(readFileSync(`web/js/${f}.js`, 'utf8'));
+  for (const f of ['launcher', 'app', 'notification-shade', 'companion-art', 'companion-brain', 'companion', 'rumi-home']) window.eval(readFileSync(`web/js/${f}.js`, 'utf8'));
   return { dom, window, errors };
 }
 const KEY = 'shytphone:user:123:shytphone-companion-v2';
@@ -158,4 +158,47 @@ test('destroy() removes the element and its listeners cleanly', () => {
   window.ShytphoneCompanion.destroy();
   assert.equal(window.document.getElementById('shy-companion'), null);
   assert.equal(window.__shyCompanionLoaded, false);
+});
+
+test('Rumi Home opens with editable identity and a working wardrobe preview', async () => {
+  const { window } = boot();
+  const d = window.document;
+  d.querySelector('[data-open="rumiHome"]').click();
+  await window.RumiHome.open();
+  assert.equal(d.getElementById('rumiHomeView').classList.contains('hidden'), false);
+  assert.equal(d.getElementById('settingsView').querySelector('#rumiNativeToggle'), null, 'native Rumi controls no longer live in general Settings');
+  assert.ok(d.getElementById('rumiHomeView').querySelector('#rumiNativeToggle'), 'native Rumi controls live in Rumi Home');
+  d.querySelector('[data-rh-tab="personality"].rh-tab').click();
+  d.getElementById('rhRumiName').value = 'Mochi';
+  d.getElementById('rhUserName').value = 'Sheesh';
+  d.getElementById('rhSavePersonality').click();
+  const profile = JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-rumi-home-profile-v1'));
+  assert.equal(profile.rumiName, 'Mochi');
+  assert.equal(profile.userName, 'Sheesh');
+  d.querySelector('.rh-tab[data-rh-tab="wardrobe"]').click();
+  d.querySelector('#rhWardrobeItems [data-item="beanie"]').click();
+  const updated = JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-rumi-home-profile-v1'));
+  assert.equal(updated.wardrobe.headwear, 'beanie');
+  assert.ok(d.querySelector('#shy-companion .sc-wardrobe-overlay'), 'floating in-app Rumi receives wardrobe layers');
+  window.ShytphoneCompanion.destroy();
+});
+
+test('Rumi Home identity and wardrobe storage are isolated by active account', async () => {
+  const first = boot();
+  first.window.RumiHome.save();
+  first.window.document.getElementById('rhRumiName').value = 'Account One';
+  first.window.document.getElementById('rhSavePersonality').click();
+  assert.ok(first.window.localStorage.getItem('shytphone:user:123:shytphone-rumi-home-profile-v1'));
+  const second = boot({ userId: 456 });
+  assert.equal(second.window.RumiHome.getProfile().rumiName, 'Rumi');
+  assert.equal(second.window.localStorage.getItem('shytphone:user:456:shytphone-rumi-home-profile-v1'), null);
+  first.window.ShytphoneCompanion.destroy();
+  second.window.ShytphoneCompanion.destroy();
+});
+
+test('selected Rumi personality traits contribute their own dialogue', () => {
+  const { window } = boot();
+  const brain = window.ShytCompanionBrain.create({ rng: () => 0.999 });
+  brain.setPersonalities(['sassy']);
+  assert.match(brain.line('sassy'), /Bold choice|That’s certainly|I would never/);
 });

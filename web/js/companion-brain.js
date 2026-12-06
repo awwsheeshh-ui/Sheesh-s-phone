@@ -23,6 +23,18 @@
     chatty: { min: 22000,  max: 55000,  bubble: 38000 }
   };
 
+  var PERSONALITY_LINES = {
+    playful: { tap: ['Hehe, boop!', 'Catch me if you can!', 'I have mischief plans.'], mischief: ['I definitely did that on purpose.', 'Hehe. Tiny chaos!', 'Who, me? Never.'], happy: ['Wheee! This is fun!', 'Yay yay yay!'] },
+    sweet: { love: ['You make my little heart happy. 💗', 'A tiny hug for you.', 'I’m right here, okay?'], happy: ['You make everything cozier.', 'Sending you a pocket-sized smile.'] },
+    chaotic: { tap: ['BEEP BEEP. CHAOS.', 'I have no plan. Let’s go.', 'WOO— wait, what?'], mischief: ['I regret nothing.', 'The chaos has chosen us.', 'Oopsie. Probably.'] },
+    sassy: { sassy: ['Bold choice. Interesting.', 'I would never. (I would.)', 'That’s certainly a decision.'], tap: ['Yes? Make it quick. Kidding. Maybe.'] },
+    shy: { happy: ['Oh! You noticed me…', 'H-hi. I was just… here.'], love: ['Can I stay close? ♡', 'You’re really nice…'] },
+    sleepy: { sleepy: ['Mmm… five more minutes.', 'Wake me when snacks arrive.'], night: ['Shhh… cozy hours.', 'Can we nap first?'] },
+    curious: { curious: ['Ooh! What’s that?', 'Wait, tell me more!', 'I’m observing. Scientifically.'], glance: ['What was that?', 'Ooh, a thing!'] },
+    dramatic: { surprised: ['THE PLOT THICKENS!', 'I cannot believe this development!'], sad: ['Alas… my tiny heart.', 'A tragedy in three acts.'], angry: ['I DEMAND A TINY APOLOGY!'] }
+  };
+  var activePersonalities = ['playful', 'sweet'];
+
   var LINES = {
     greet:    ['Hewwooo!', 'You came back! 💗', 'Hi hi hi!', 'Oh! It\u2019s you!'],
     returned: ['You\u2019re BACK! 🎉', 'I missed you!!', 'Where were you?! Never mind, hi!', 'Finally!! Hewwooo!'],
@@ -91,7 +103,11 @@
 
     // Pick a line from a pool, avoiding the last few used.
     function line(kind) {
-      var pool = LINES[kind] || LINES.tap;
+      var pool = (LINES[kind] || LINES.tap).slice();
+      activePersonalities.forEach(function (trait) {
+        var extra = PERSONALITY_LINES[trait] && PERSONALITY_LINES[trait][kind];
+        if (extra) pool = pool.concat(extra);
+      });
       var fresh = pool.filter(function (l) { return s.recent.indexOf(l) === -1; });
       var list = fresh.length ? fresh : pool;
       var pick = list[Math.floor(rng() * list.length)];
@@ -113,6 +129,7 @@
     }
 
     function setFrequency(f) { if (FREQ[f]) freq = f; }
+    function setPersonalities(list) { activePersonalities = Array.isArray(list) ? list.filter(function (x) { return Object.prototype.hasOwnProperty.call(PERSONALITY_LINES, x); }).slice(0, 8) : ['playful', 'sweet']; }
     function getFrequency() { return freq; }
 
     function nextDelay() {
@@ -282,7 +299,7 @@
       MOODS: MOODS, state: s,
       interact: interact, randomTick: randomTick, onNotification: onNotification,
       line: line, nextDelay: nextDelay, noteBubble: noteBubble,
-      setFrequency: setFrequency, getFrequency: getFrequency,
+      setFrequency: setFrequency, getFrequency: getFrequency, setPersonalities: setPersonalities,
       hydrate: hydrate, serialize: serialize, currentAffection: currentAffection,
       touch: function (dA, dE) { touch(nowFn(), dA, dE); }
     };

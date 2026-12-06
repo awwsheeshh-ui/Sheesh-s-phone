@@ -95,6 +95,7 @@ object RumiPreferences {
     // App profiles & recently observed app packages (no usage history, package+label only)
     private const val KEY_APP_PROFILES = "ctx_app_profiles_json"
     private const val KEY_DETECTED_APPS = "ctx_detected_apps_json"
+    private const val KEY_HOME_PROFILE = "home_profile_json"
 
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -305,6 +306,18 @@ object RumiPreferences {
             p.contains("game") || p.contains("roblox") || p.contains("minecraft") || p.contains("pubg") -> RumiAppCategory.GAMING
             else -> RumiAppCategory.OTHER
         }
+    }
+
+    fun getHomeProfile(ctx: Context): JSONObject {
+        val raw = prefs(ctx).getString(KEY_HOME_PROFILE, null) ?: return JSONObject()
+        return runCatching { JSONObject(raw) }.getOrDefault(JSONObject())
+    }
+
+    fun setHomeProfile(ctx: Context, profile: JSONObject) {
+        // Bound storage and retain only a JSON object; UI fields are validated by the web layer.
+        val raw = profile.toString()
+        if (raw.length > 32_768) return
+        prefs(ctx).edit().putString(KEY_HOME_PROFILE, raw).apply()
     }
 
     fun toSettingsJson(ctx: Context): JSONObject = JSONObject()

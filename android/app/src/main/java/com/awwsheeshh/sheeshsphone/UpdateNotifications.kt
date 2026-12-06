@@ -67,20 +67,29 @@ internal object UpdateNotifications {
             try { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification); announced = true }
             catch (_: SecurityException) { /* Notification permission is optional. */ }
         }
-        if (settings.rumiAnnouncementsEnabled && RumiPrefs.isEnabled(context) && android.provider.Settings.canDrawOverlays(context)) {
-            announced = announceRumi(context, RumiFloatingService.ACTION_UPDATE_DISCOVERED, body) || announced
-        }
+        announced = announceRumi(context, RumiFloatingService.ACTION_UPDATE_DISCOVERED, body, "release:${release.tag}") || announced
         // A denied/blocked alert remains discoverable in Settings and may be announced
         // later if the user grants notifications; do not mark an invisible announcement.
         if (announced) settings.notifiedReleaseTag = release.tag
     }
 
-    fun announceRumi(context: Context, action: String, message: String): Boolean {
-        if (!RumiPrefs.isEnabled(context) || !Settings.canDrawOverlays(context)) return false
+    fun announceRumi(context: Context, action: String, message: String, announcementKey: String): Boolean {
+        val preferences = UpdatePreferences(context)
+        if (!preferences.rumiAnnouncementsEnabled || !RumiPrefs.isEnabled(context) || !Settings.canDrawOverlays(context)) return false
+        val rumiSettings = RumiPreferences.toSettingsJson(context)
+        val allowed = UpdatePolicy.shouldRumiAnnounce(
+            preferences.rumiAnnouncementsEnabled,
+            rumiSettings.optBoolean("notificationReactions", true),
+            isQuietTime(context),
+            RumiPrefs.isEnabled(context),
+            Settings.canDrawOverlays(context)
+        )
+        if (!allowed) return false
         val reaction = Intent(context, RumiFloatingService::class.java).apply {
             this.action = action
             putExtra(RumiFloatingService.EXTRA_UPDATE_MESSAGE, message)
         }
+        if (!preferences.claimRumiAnnouncement(announcementKey)) return false
         return runCatching {
             if (RumiFloatingService.isRunning) {
                 context.startService(reaction)

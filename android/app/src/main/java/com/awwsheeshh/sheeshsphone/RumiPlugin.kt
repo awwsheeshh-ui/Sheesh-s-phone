@@ -166,6 +166,27 @@ class RumiPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun getHomeProfile(call: PluginCall) {
+        call.resolve(JSObject(RumiPreferences.getHomeProfile(context).toString()))
+    }
+
+    @PluginMethod
+    fun saveHomeProfile(call: PluginCall) {
+        val profile = call.getObject("profile")
+        if (profile == null) {
+            call.reject("profile object is required")
+            return
+        }
+        RumiPreferences.setHomeProfile(context, org.json.JSONObject(profile.toString()))
+        if (RumiFloatingService.isRunning) {
+            context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_REFRESH
+            })
+        }
+        call.resolve(JSObject().put("ok", true))
+    }
+
+    @PluginMethod
     fun getContextSettings(call: PluginCall) {
         call.resolve(JSObject(RumiPreferences.toSettingsJson(context).toString()))
     }

@@ -22,6 +22,15 @@ internal class UpdatePreferences(context: Context) {
     var installedCelebrationVersionName: String
         get() = prefs.getString("installed_celebration_version_name", "").orEmpty()
         set(value) { prefs.edit().putString("installed_celebration_version_name", value).apply() }
+
+    fun claimRumiAnnouncement(key: String, now: Long = System.currentTimeMillis()): Boolean = synchronized(prefs) {
+        if (key.isBlank()) return@synchronized false
+        val previousKey = prefs.getString("rumi_last_announcement_key", "").orEmpty()
+        val previousAt = prefs.getLong("rumi_last_announcement_at", 0L)
+        if (UpdatePolicy.isDuplicateAnnouncement(key, previousKey, previousAt, now, 24L * 60L * 60L * 1000L)) return@synchronized false
+        prefs.edit().putString("rumi_last_announcement_key", key).putLong("rumi_last_announcement_at", now).apply()
+        true
+    }
     var autoChecksEnabled: Boolean
         get() = prefs.getBoolean("auto_checks_enabled", true)
         set(value) { prefs.edit().putBoolean("auto_checks_enabled", value).apply() }

@@ -24,6 +24,7 @@ class UpdatePlugin : Plugin() {
     private val settings by lazy { UpdatePreferences(context) }
     @Volatile private var downloadActive = false
     @Volatile private var lastProgressAnnounced = -1
+    @Volatile private var lastProgressNotification = 0
 
     override fun load() {
         if (settings.updateInProgress && settings.pendingInstallVersion == 0L) {
@@ -94,6 +95,7 @@ class UpdatePlugin : Plugin() {
         settings.updateInProgress = true
         manager.prepareDownload()
         lastProgressAnnounced = -1
+        lastProgressNotification = 0
         notifyListeners("updateProgress", JSObject().put("state", "downloading").put("downloadedBytes", 0).put("totalBytes", 0).put("percent", 0))
         executor.execute {
             try {
@@ -101,17 +103,20 @@ class UpdatePlugin : Plugin() {
                     val percent = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
                     val payload = JSObject().put("state", "downloading").put("downloadedBytes", downloaded).put("totalBytes", total).put("percent", percent)
                     activity.runOnUiThread { notifyListeners("updateProgress", payload) }
-                    if (percent >= lastProgressAnnounced + 25) {
-                        lastProgressAnnounced = percent
-                        if (settings.rumiAnnouncementsEnabled) UpdateNotifications.announceRumi(context, RumiFloatingService.ACTION_UPDATE_PROGRESS, "Your update is ${percent}% downloaded! ✨")
+                    if (percent >= lastProgressNotification + 25) {
+                        lastProgressNotification = percent
                         UpdateNotifications.notifyProgress(context, percent)
+                    }
+                    if (UpdatePolicy.shouldAnnounceProgress(percent, lastProgressAnnounced)) {
+                        lastProgressAnnounced = 50
+                        UpdateNotifications.announceRumi(context, RumiFloatingService.ACTION_UPDATE_PROGRESS, "Your update is halfway downloaded! ✨", "progress:${release.tag}:50")
                     }
                 }
                 settings.markReady(file, release.versionCode)
                 downloadActive = false
                 settings.updateInProgress = false
                 UpdateNotifications.notifyProgress(context, 100, true)
-                if (settings.rumiAnnouncementsEnabled) UpdateNotifications.announceRumi(context, RumiFloatingService.ACTION_UPDATE_READY, "Your new Sheesh's Phone update is ready to install! 💖")
+                UpdateNotifications.announceRumi(context, RumiFloatingService.ACTION_UPDATE_READY, "Your new Sheesh's Phone update is ready to install! 💖", "ready:${release.tag}")
                 val payload = JSObject().put("state", "ready").put("versionCode", release.versionCode).put("size", file.length())
                 activity.runOnUiThread { call.resolve(payload); notifyListeners("updateProgress", payload); notifyListeners("updateStateChanged", payload) }
             } catch (e: Exception) {

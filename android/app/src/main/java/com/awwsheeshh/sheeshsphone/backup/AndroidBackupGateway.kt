@@ -135,10 +135,12 @@ class AndroidBackupGateway(
             put("mood", RumiPreferences.getMood(context))
             put("sleeping", RumiPreferences.isSleeping(context))
             put("app_profiles", profilesArr)
+            put("home_profile", RumiPreferences.getHomeProfile(context))
         }
     }
 
     override fun importRumiCustomizationsJson(obj: JSONObject) {
+        obj.optJSONObject("home_profile")?.let { RumiPreferences.setHomeProfile(context, it) }
         if (obj.has("x_frac") && obj.has("y_frac")) {
             RumiPreferences.setPositionFraction(
                 context,

@@ -38,7 +38,7 @@ class MainActivity : BridgeActivity() {
             if (installedCode >= pendingVersion) {
                 state.installedCelebrationVersionName = info?.versionName ?: "new version"
                 if (state.rumiAnnouncementsEnabled && RumiPrefs.isEnabled(this) && android.provider.Settings.canDrawOverlays(this)) {
-                    UpdateNotifications.announceRumi(this, RumiFloatingService.ACTION_UPDATE_INSTALLED, "We did it! Sheesh's Phone is all upgraded. Thanks for keeping me up to date! 🎉")
+                    UpdateNotifications.announceRumi(this, RumiFloatingService.ACTION_UPDATE_INSTALLED, "We did it! Sheesh's Phone is all upgraded. Thanks for keeping me up to date! 🎉", "installed:$pendingVersion")
                 }
             }
             state.pendingInstallVersion = 0L

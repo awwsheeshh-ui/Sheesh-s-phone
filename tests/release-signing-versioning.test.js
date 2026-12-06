@@ -131,6 +131,9 @@ test('GitHub Actions workflow enforces main-only release publishing, secret chec
     'build-and-publish-release job must only run on refs/heads/main'
   );
   assert.ok(wf.includes("if: success() && github.ref == 'refs/heads/main'"), 'Publish step must require success() and refs/heads/main');
+  assert.match(wf, /permissions:\n  contents: read/, 'Workflow default permissions must be read-only');
+  assert.match(wf, /build-and-publish-release:[\s\S]*?permissions:\n      contents: write/, 'Only release publishing may get contents:write');
+  assert.ok(!wf.slice(0, wf.indexOf('jobs:')).includes('contents: write'), 'Debug and PR jobs must not receive write permissions');
 
   // Keystore cleanup (if: always()) must run right after Gradle build, and verification must precede upload and publish
   const buildIdx = wf.indexOf('Build signed Release APK and Release AAB');

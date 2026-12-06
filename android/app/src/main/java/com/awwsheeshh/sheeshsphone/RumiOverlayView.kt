@@ -11,6 +11,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.view.View
+import org.json.JSONObject
 import android.view.animation.LinearInterpolator
 import kotlin.math.PI
 import kotlin.math.cos
@@ -45,6 +46,9 @@ class RumiOverlayView(context: Context) : View(context) {
                 invalidate()
             }
         }
+
+    private var wardrobeProfile: JSONObject = JSONObject()
+    fun setWardrobeProfile(profile: JSONObject?) { wardrobeProfile = profile ?: JSONObject(); invalidate() }
 
     var batteryFriendly: Boolean = false
     var intensityScale: Float = 1.0f // 0.65f calm, 1.0f normal, 1.25f lively
@@ -223,6 +227,7 @@ class RumiOverlayView(context: Context) : View(context) {
         canvas.drawOval(RectF(41f, 73f, 85f, 91f), fillPaint)
         canvas.restore()
         fillPaint.alpha = 255
+        drawWardrobeOutfit(canvas)
 
         // Raised arms when happy/surprised/love/dance/cheer
         if (expression == "dance" || pose == "cheer") {
@@ -240,6 +245,8 @@ class RumiOverlayView(context: Context) : View(context) {
 
         // Centered pink ribbon bow
         drawCenteredPinkBow(canvas)
+        drawWardrobeHeadwear(canvas)
+        drawWardrobeHeadphones(canvas)
 
         // Whiskers
         strokePaint.color = inkColor
@@ -262,9 +269,11 @@ class RumiOverlayView(context: Context) : View(context) {
 
         // Eyes & brows
         drawEyesAndBrows(canvas)
+        drawWardrobeGlasses(canvas)
 
         // Mouth
         drawMouth(canvas)
+        drawWardrobeNeck(canvas)
 
         // Mood effects & contextual layered props (preserves Rumi's silhouette)
         when (prop) {
@@ -295,6 +304,109 @@ class RumiOverlayView(context: Context) : View(context) {
 
         canvas.restore()
         canvas.restore()
+    }
+
+    private fun drawWardrobeOutfit(canvas: Canvas) {
+        when (wardrobeProfile.optString("outfit", "")) {
+            "hoodie" -> {
+                val p = Path().apply { moveTo(58f,116f); quadTo(100f,99f,142f,116f); lineTo(160f,168f); quadTo(100f,185f,40f,168f); close() }
+                fillPaint.color = Color.parseColor("#B9A4E8"); strokePaint.color = inkColor; strokePaint.strokeWidth = 3f
+                canvas.drawPath(p, fillPaint); canvas.drawPath(p, strokePaint)
+                canvas.drawArc(RectF(79f,113f,121f,150f), 0f, 180f, false, strokePaint)
+                canvas.drawLine(100f,137f,100f,163f,strokePaint)
+            }
+            "sweater" -> {
+                val p = Path().apply { moveTo(49f,118f); quadTo(100f,102f,151f,118f); lineTo(158f,166f); quadTo(100f,180f,42f,166f); close() }
+                fillPaint.color = Color.parseColor("#E9A7BD"); strokePaint.color = inkColor; strokePaint.strokeWidth = 3f
+                canvas.drawPath(p, fillPaint); canvas.drawPath(p, strokePaint)
+                strokePaint.color = Color.parseColor("#FFF2F3"); strokePaint.strokeWidth = 3f
+                canvas.drawLine(51f,137f,149f,137f,strokePaint); canvas.drawLine(51f,145f,149f,145f,strokePaint)
+            }
+            "dress" -> {
+                val p = Path().apply { moveTo(77f,113f); quadTo(100f,123f,123f,113f); lineTo(151f,169f); quadTo(100f,187f,49f,169f); close() }
+                fillPaint.color = Color.parseColor("#F4B7C9"); strokePaint.color = inkColor; strokePaint.strokeWidth = 3f
+                canvas.drawPath(p, fillPaint); canvas.drawPath(p, strokePaint)
+            }
+            "pajamas" -> {
+                val p = Path().apply { moveTo(55f,117f); quadTo(100f,104f,145f,117f); lineTo(155f,168f); quadTo(100f,182f,45f,168f); close() }
+                fillPaint.color = Color.parseColor("#A9C8E9"); strokePaint.color = inkColor; strokePaint.strokeWidth = 3f
+                canvas.drawPath(p, fillPaint); canvas.drawPath(p, strokePaint)
+                fillPaint.color = Color.WHITE
+                canvas.drawCircle(76f,143f,3f,fillPaint); canvas.drawCircle(100f,151f,3f,fillPaint); canvas.drawCircle(124f,140f,3f,fillPaint)
+            }
+        }
+    }
+
+    private fun drawWardrobeHeadwear(canvas: Canvas) {
+        when (wardrobeProfile.optString("headwear", "")) {
+            "beanie" -> {
+                val p = Path().apply { moveTo(43f,70f); quadTo(48f,23f,100f,23f); quadTo(152f,24f,157f,70f); quadTo(100f,59f,43f,70f); close() }
+                fillPaint.color = Color.parseColor("#E99AB5"); strokePaint.color = inkColor; strokePaint.strokeWidth = 3f
+                canvas.drawPath(p,fillPaint); canvas.drawPath(p,strokePaint)
+                canvas.drawOval(RectF(47f,63f,153f,79f),fillPaint); canvas.drawOval(RectF(47f,63f,153f,79f),strokePaint)
+                fillPaint.color = Color.WHITE; canvas.drawCircle(100f,23f,6f,fillPaint)
+            }
+            "cap" -> {
+                val p = Path().apply { moveTo(48f,67f); quadTo(56f,30f,101f,31f); quadTo(139f,31f,151f,65f); quadTo(95f,58f,48f,67f); close() }
+                fillPaint.color = Color.parseColor("#8FB9DC"); strokePaint.color = inkColor; strokePaint.strokeWidth = 3f
+                canvas.drawPath(p,fillPaint); canvas.drawPath(p,strokePaint)
+                canvas.drawOval(RectF(105f,60f,165f,83f),fillPaint); canvas.drawOval(RectF(105f,60f,165f,83f),strokePaint)
+            }
+            "bucket" -> {
+                val p = Path().apply { moveTo(48f,65f); quadTo(52f,29f,100f,29f); quadTo(148f,29f,152f,65f); lineTo(166f,76f); quadTo(100f,91f,34f,76f); close() }
+                fillPaint.color = Color.parseColor("#E8C6A4"); strokePaint.color = inkColor; strokePaint.strokeWidth = 3f
+                canvas.drawPath(p,fillPaint); canvas.drawPath(p,strokePaint)
+            }
+        }
+        when (wardrobeProfile.optString("hairpin", "")) {
+            "clip" -> { strokePaint.color = Color.parseColor("#E98EAA"); strokePaint.strokeWidth = 5f; canvas.drawLine(130f,65f,148f,73f,strokePaint); canvas.drawLine(128f,72f,146f,80f,strokePaint) }
+            "star" -> drawStar(canvas, 143f, 65f, 9f)
+            "ribbon" -> drawCenteredPinkBow(canvas)
+        }
+    }
+
+    private fun drawWardrobeHeadphones(canvas: Canvas) {
+        if (wardrobeProfile.optString("headphones", "") !in setOf("headphones", "gaming")) return
+        strokePaint.color = if (wardrobeProfile.optString("headphones") == "gaming") Color.parseColor("#8E7AD0") else Color.parseColor("#4A3A4D")
+        strokePaint.strokeWidth = 8f
+        canvas.drawArc(RectF(35f,32f,165f,151f),192f,156f,false,strokePaint)
+        fillPaint.color = Color.parseColor("#D5B9ED"); strokePaint.color = inkColor; strokePaint.strokeWidth = 2.5f
+        val left = RectF(31f,91f,53f,128f); val right = RectF(147f,91f,169f,128f)
+        canvas.drawRoundRect(left,8f,8f,fillPaint); canvas.drawRoundRect(left,8f,8f,strokePaint)
+        canvas.drawRoundRect(right,8f,8f,fillPaint); canvas.drawRoundRect(right,8f,8f,strokePaint)
+    }
+
+    private fun drawWardrobeGlasses(canvas: Canvas) {
+        val style = wardrobeProfile.optString("glasses", "")
+        if (style !in setOf("round", "square", "shades")) return
+        strokePaint.color = inkColor; strokePaint.strokeWidth = 3.5f
+        if (style == "round") {
+            fillPaint.color = Color.TRANSPARENT
+            canvas.drawCircle(73f,111f,13f,strokePaint); canvas.drawCircle(127f,111f,13f,strokePaint)
+        } else {
+            val left = RectF(57f,98f,89f,123f); val right = RectF(111f,98f,143f,123f)
+            if (style == "shades") { fillPaint.color = Color.parseColor("#473D55"); canvas.drawRoundRect(left,8f,8f,fillPaint); canvas.drawRoundRect(right,8f,8f,fillPaint) }
+            canvas.drawRoundRect(left,5f,5f,strokePaint); canvas.drawRoundRect(right,5f,5f,strokePaint)
+        }
+        canvas.drawLine(86f,108f,114f,108f,strokePaint)
+    }
+
+    private fun drawWardrobeNeck(canvas: Canvas) {
+        when (wardrobeProfile.optString("neck", "")) {
+            "scarf" -> {
+                val p = Path().apply { moveTo(67f,145f); quadTo(100f,158f,133f,145f); lineTo(129f,158f); quadTo(100f,170f,71f,158f); close() }
+                fillPaint.color = Color.parseColor("#E78DA9"); strokePaint.color = inkColor; strokePaint.strokeWidth = 2.5f
+                canvas.drawPath(p,fillPaint); canvas.drawPath(p,strokePaint)
+                val tail = Path().apply { moveTo(120f,155f); lineTo(132f,179f); lineTo(118f,175f); lineTo(114f,157f); close() }
+                canvas.drawPath(tail,fillPaint); canvas.drawPath(tail,strokePaint)
+            }
+            "bandana" -> {
+                val p = Path().apply { moveTo(70f,143f); quadTo(100f,156f,130f,143f); lineTo(100f,178f); close() }
+                fillPaint.color = Color.parseColor("#9FC7DF"); strokePaint.color = inkColor; strokePaint.strokeWidth = 2.5f
+                canvas.drawPath(p,fillPaint); canvas.drawPath(p,strokePaint)
+            }
+            "bow" -> drawCenteredPinkBow(canvas)
+        }
     }
 
     private fun drawHeadphonesProp(canvas: Canvas) {

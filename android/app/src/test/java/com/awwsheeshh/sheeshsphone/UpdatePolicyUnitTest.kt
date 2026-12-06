@@ -78,6 +78,22 @@ class UpdatePolicyUnitTest {
         assertFalse(UpdatePolicy.shouldUseRumi(true, false, true, true))
         assertFalse(UpdatePolicy.shouldUseRumi(true, true, false, true))
         assertTrue(UpdatePolicy.shouldUseRumi(true, true, true, true))
+        assertTrue(UpdatePolicy.shouldRumiAnnounce(true, true, false, true, true))
+        assertFalse(UpdatePolicy.shouldRumiAnnounce(false, true, false, true, true))
+        assertFalse(UpdatePolicy.shouldRumiAnnounce(true, false, false, true, true))
+        assertFalse(UpdatePolicy.shouldRumiAnnounce(true, true, true, true, true))
+        assertFalse(UpdatePolicy.shouldRumiAnnounce(true, true, false, false, true))
+        assertFalse(UpdatePolicy.shouldRumiAnnounce(true, true, false, true, false))
+    }
+
+    @Test fun updaterRumiAnnouncementKeysDeduplicateAndProgressIsRateLimited() {
+        assertTrue(UpdatePolicy.isDuplicateAnnouncement("ready:v2", "ready:v2", 100L, 200L, 1000L))
+        assertFalse(UpdatePolicy.isDuplicateAnnouncement("release:v2", "ready:v2", 100L, 200L, 1000L))
+        assertFalse(UpdatePolicy.isDuplicateAnnouncement("ready:v2", "ready:v2", 100L, 1200L, 1000L))
+        assertFalse(UpdatePolicy.isDuplicateAnnouncement("", "", 0L, 1L, 1000L))
+        assertFalse(UpdatePolicy.shouldAnnounceProgress(49, -1))
+        assertTrue(UpdatePolicy.shouldAnnounceProgress(50, -1))
+        assertFalse(UpdatePolicy.shouldAnnounceProgress(100, 50))
     }
 
     @Test fun detectsInstalledUpdateAfterInstallerAndPreservesPendingOnCancellation() {
