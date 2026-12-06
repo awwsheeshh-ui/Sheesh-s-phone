@@ -159,6 +159,8 @@ test('GitHub Actions workflow enforces main-only release publishing, secret chec
 test('verify-release-signing.sh handles self-signed Android AABs safely while rejecting tampered, unsigned, or debug artifacts', () => {
   const script = read('scripts/verify-release-signing.sh');
   assert.ok(script.includes('apksigner'));
+  assert.ok(script.includes('Signer[^:]*:*[[:space:]]*certificate DN:'));
+  assert.ok(script.includes('Signer[^:]*:*[[:space:]]*certificate SHA-256 digest:'));
   assert.ok(script.includes('jarsigner -verify -verbose -certs'));
   assert.ok(!script.includes('jarsigner -verify -strict'), 'Must not pass -strict to jarsigner on self-signed Android AABs');
   assert.ok(script.includes('jar verified\\.'));

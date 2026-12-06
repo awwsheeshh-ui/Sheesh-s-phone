@@ -51,8 +51,8 @@ APK_VERIFY_OUT="$("$APKSIGNER_BIN" verify --verbose --print-certs "$RELEASE_APK"
 
 echo "$APK_VERIFY_OUT" | grep -E "Verifies|Verified using|certificate DN:|certificate SHA-256 digest:" || true
 
-APK_DN="$(echo "$APK_VERIFY_OUT" | sed -n 's/^[[:space:]]*Signer .*certificate DN: //p' | head -n 1)"
-APK_SHA256="$(echo "$APK_VERIFY_OUT" | sed -n 's/^[[:space:]]*Signer .*certificate SHA-256 digest: //p' | head -n 1)"
+APK_DN="$(echo "$APK_VERIFY_OUT" | sed -n 's/.*Signer[^:]*:*[[:space:]]*certificate DN: //p' | head -n 1)"
+APK_SHA256="$(echo "$APK_VERIFY_OUT" | sed -n 's/.*Signer[^:]*:*[[:space:]]*certificate SHA-256 digest: //p' | head -n 1)"
 APK_SHA256_NORM="$(normalize_sha256 "$APK_SHA256")"
 
 if [[ -z "$APK_SHA256_NORM" ]]; then
@@ -67,7 +67,7 @@ if echo "$APK_DN" | grep -qi "CN=Android Debug"; then
 fi
 
 if [[ -n "$DEBUG_APK" && -f "$DEBUG_APK" ]]; then
-  DEBUG_SHA256="$("$APKSIGNER_BIN" verify --print-certs "$DEBUG_APK" 2>/dev/null | sed -n 's/^[[:space:]]*Signer .*certificate SHA-256 digest: //p' | head -n 1 || true)"
+  DEBUG_SHA256="$("$APKSIGNER_BIN" verify --print-certs "$DEBUG_APK" 2>/dev/null | sed -n 's/.*Signer[^:]*:*[[:space:]]*certificate SHA-256 digest: //p' | head -n 1 || true)"
   DEBUG_SHA256_NORM="$(normalize_sha256 "$DEBUG_SHA256")"
   if [[ -n "$DEBUG_SHA256_NORM" && "$APK_SHA256_NORM" == "$DEBUG_SHA256_NORM" ]]; then
     echo "::error::Release APK certificate SHA-256 matches the debug APK certificate! Refusing release." >&2
