@@ -25,7 +25,7 @@ class RumiDailyReportSchedulerUnitTest {
                 .put("total", 1).put("completed", 1).put("items", JSONArray().put(JSONObject().put("title", "Walk").put("done", true)))))
             .put("goals", JSONObject().put("available", true).put("data", JSONObject().put("items", JSONArray().put(JSONObject().put("title", "Exams").put("progress", 50)))))
             .put("study", JSONObject().put("available", true).put("data", JSONObject().put("sessions", 1).put("minutes", 25)))
-            .put("checkin", JSONObject().put("available", true).put("data", JSONObject().put("checkedIn", true))))
+            .put("checkin", JSONObject().put("available", true).put("data", JSONObject().put("date", date).put("checkedIn", true).put("at", dueAt - 120_000L))))
 
     @Test fun workCanProcessInBackgroundAfterDeadlineUsingOnlyPriorTimestampedSnapshot() {
         assertTrue(RumiDailyReportScheduler.shouldProcess(true, false, dueAt, dueAt + 5_000L, dueAt - 60_000L))
