@@ -455,6 +455,7 @@ class RumiFloatingService : Service() {
 
         val pet = RumiOverlayView(this).apply {
             expression = if (RumiPrefs.isSleeping(this@RumiFloatingService)) "sleeping" else RumiPrefs.getMood(this@RumiFloatingService)
+            setWardrobeProfile(RumiPreferences.getHomeProfile(this@RumiFloatingService).optJSONObject("wardrobe"))
             startAnimation()
         }
         val petLp = FrameLayout.LayoutParams(sizePx, sizePx, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
@@ -740,6 +741,7 @@ class RumiFloatingService : Service() {
             params.height = winH
             repositionFromPrefs()
         }
+        rumiView?.setWardrobeProfile(RumiPreferences.getHomeProfile(this).optJSONObject("wardrobe"))
         applyOpacity()
         applyOverlayVisibility()
         if (toolkitController?.isOpen != true) {
