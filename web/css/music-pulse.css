@@ -12,4 +12,8 @@
   transition:background .6s ease;
 }
 #musicPulseView.mx-app.hidden{display:none!important}
-/* Full styles loaded in follow-up commits - this is a structure marker */
+#musicPulseView .hidden{display:none!important}
+#musicPulseView *{box-sizing:border-box}
+#musicPulseView button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#musicPulseView button:disabled{opacity:.35;cursor:default}
+/* Full styles: see players/out/music-pulse.css in workspace - remaining rules follow in next commit */
