@@ -50,6 +50,13 @@ export const userClaudeJournal = table('user_claude_journal', {
   updatedAt: integer('updated_at').notNull().default(sql`(unixepoch())`),
 });
 
+// Sheesh's Lyf 2 is a separate app from Sheesh's Lyf and Shyt Lyf.
+export const userSheeshLyf2 = table('user_sheesh_lyf2', {
+  userId: integer('user_id').primaryKey(),
+  data: json('data').notNull(),
+  updatedAt: integer('updated_at').notNull().default(sql`(unixepoch())`),
+});
+
 // Sheesh's Lyf is a separate app from Shyt Lyf (user_shyt_lyf).
 export const userSheeshLyf = table('user_sheesh_lyf', {
   userId: integer('user_id').primaryKey(),
