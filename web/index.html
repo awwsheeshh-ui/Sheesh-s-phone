@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/css/journal.css">
 <link rel="stylesheet" href="/css/journal-arena.css">
 <link rel="stylesheet" href="/css/goals.css">
+<link rel="stylesheet" href="/css/sheesh-lyf.css">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     /* Keep the launcher hidden until the server confirms an unlocked session. */
@@ -33,6 +34,7 @@
           </button>          <button class="app-icon" data-open="journal"><span class="app-art journal-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7h23l6 6v28H10z"/><path d="M33 7v7h6M16 21h17M16 27h17M16 33h11"/></svg></span><b>Journal</b></button>
           <button class="app-icon" data-open="journalArena"><span class="app-art journal-art">✦</span><b>Journal Arena</b></button>
           <button class="app-icon" data-open="claudeJournal"><span class="app-art claude-journal-art">✎</span><b>Claude Journal</b></button>
+          <button class="app-icon" data-open="sheeshLyf"><span class="app-art sheesh-lyf-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="15" r="7" fill="#ffd24d" stroke="none"/><path d="M24 40V28M24 32c0-6-4-8-10-8 0 6 4 8 10 8zM24 30c0-5 3-7 9-7 0 5-3 7-9 7z"/></svg></span><b>Sheesh's Lyf</b></button>
           <button class="app-icon" data-open="notes">
             <span class="app-art notes-art">
               <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -255,6 +257,8 @@
     <input type="color" id="jsCustomColor" class="hidden" value="#f8e8ee">
   </section>
 
+  <section class="app-view hidden" id="sheeshLyfView" aria-label="Sheesh's Lyf"></section>
+
   <section class="note-editor hidden" id="noteEditor">
     <div class="editor-top">
       <button class="icon-btn" id="editorBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
@@ -462,6 +466,7 @@
       <div class="recent-apps-list">
         <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="notes"><div class="recent-card-screen notes"><span class="screen-bar">Notes</span><i></i><i></i><i class="short"></i></div><span class="recent-card-label"><span class="recent-icon notes-art">N</span>Notes</span></button><button type="button" class="recent-card-close" data-dismiss-recent="notes" aria-label="Dismiss Notes">×</button></article>
         <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="todo"><div class="recent-card-screen todo"><span class="screen-bar">Today</span><i></i><i></i><i class="short"></i></div><span class="recent-card-label"><span class="recent-icon todo-art">✓</span>To-Do</span></button><button type="button" class="recent-card-close" data-dismiss-recent="todo" aria-label="Dismiss To-Do">×</button></article>
+        <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="sheeshLyf"><div class="recent-card-screen"><strong>❀</strong></div><span class="recent-card-label">Sheesh's Lyf</span></button><button type="button" class="recent-card-close" data-dismiss-recent="sheeshLyf" aria-label="Dismiss Sheesh's Lyf">×</button></article>
         <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="journal"><div class="recent-card-screen"><strong>✎</strong></div><span class="recent-card-label">Journal</span></button><button type="button" class="recent-card-close" data-dismiss-recent="journal" aria-label="Dismiss Journal">×</button></article>
         <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="widgets"><div class="recent-card-screen"><strong>▦</strong></div><span class="recent-card-label">Widgets</span></button><button type="button" class="recent-card-close" data-dismiss-recent="widgets" aria-label="Dismiss Widgets">×</button></article>
         <article class="recent-card"><button type="button" class="recent-card-open" data-reopen="goals"><div class="recent-card-screen"><strong>✦</strong></div><span class="recent-card-label">Goals</span></button><button type="button" class="recent-card-close" data-dismiss-recent="goals" aria-label="Dismiss Goals">×</button></article>
@@ -482,6 +487,8 @@
 <script src="/js/claude-journal-assets.js"></script>
 <script src="/js/claude-journal.js"></script>
 <script src="/js/claude-journal-editor.js"></script>
+<script src="/js/sheesh-lyf-core.js"></script>
+<script src="/js/sheesh-lyf.js"></script>
 <script src="/js/goals.js"></script>
 <script src="/js/records.js"></script>
 <script src="/js/preferences.js"></script>

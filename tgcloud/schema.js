@@ -50,6 +50,13 @@ export const userClaudeJournal = table('user_claude_journal', {
   updatedAt: integer('updated_at').notNull().default(sql`(unixepoch())`),
 });
 
+// Sheesh's Lyf is a separate app from Shyt Lyf (user_shyt_lyf).
+export const userSheeshLyf = table('user_sheesh_lyf', {
+  userId: integer('user_id').primaryKey(),
+  data: json('data').notNull(),
+  updatedAt: integer('updated_at').notNull().default(sql`(unixepoch())`),
+});
+
 // Standalone Goals sync state. Legacy tables above are intentionally retained.
 export const userGoals = table('user_goals', {
   userId: integer('user_id').primaryKey(),
