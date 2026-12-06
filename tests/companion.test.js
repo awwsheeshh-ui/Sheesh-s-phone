@@ -170,12 +170,12 @@ test('Rumi Home opens with editable identity and a working wardrobe preview', as
   d.getElementById('rhRumiName').value = 'Mochi';
   d.getElementById('rhUserName').value = 'Sheesh';
   d.getElementById('rhSavePersonality').click();
-  const profile = JSON.parse(window.localStorage.getItem('shytphone-rumi-home-profile-v1'));
+  const profile = JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-rumi-home-profile-v1'));
   assert.equal(profile.rumiName, 'Mochi');
   assert.equal(profile.userName, 'Sheesh');
   d.querySelector('.rh-tab[data-rh-tab="wardrobe"]').click();
   d.querySelector('#rhWardrobeItems [data-item="beanie"]').click();
-  const updated = JSON.parse(window.localStorage.getItem('shytphone-rumi-home-profile-v1'));
+  const updated = JSON.parse(window.localStorage.getItem('shytphone:user:123:shytphone-rumi-home-profile-v1'));
   assert.equal(updated.wardrobe.headwear, 'beanie');
   assert.ok(d.querySelector('#shy-companion .sc-wardrobe-overlay'), 'floating in-app Rumi receives wardrobe layers');
   window.ShytphoneCompanion.destroy();
