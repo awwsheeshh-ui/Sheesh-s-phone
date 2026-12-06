@@ -9,9 +9,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -23,7 +28,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -291,16 +295,17 @@ class RumiFloatingService : Service() {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#EE1D1A2B"))
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.parseColor("#66C7B8F3"))
+                setColor(Color.parseColor("#FFF8FB"))
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(2), Color.parseColor("#F3B4C8"))
             }
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setPadding(dp(12), dp(7), dp(12), dp(7))
         }
         val bubbleTv = TextView(this).apply {
-            setTextColor(Color.parseColor("#F5F2FF"))
-            textSize = 11.5f
-            maxWidth = dp(168)
+            setTextColor(Color.parseColor("#5A3A37"))
+            textSize = 12.5f
+            paint.isFakeBoldText = true
+            maxWidth = dp(180)
         }
         bubbleWrap.addView(bubbleTv)
         val bubbleLp = FrameLayout.LayoutParams(
@@ -490,6 +495,138 @@ class RumiFloatingService : Service() {
         stateListener?.invoke()
     }
 
+    private class CompanionIconView(
+        context: Context,
+        private val iconId: String,
+        strokeColor: Int
+    ) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = strokeColor
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val s = minOf(width, height) / 24f
+            if (s <= 0f) return
+            canvas.save()
+            canvas.scale(s, s)
+            paint.strokeWidth = 1.85f
+            when (iconId) {
+                "dance" -> {
+                    val stem = Path().apply {
+                        moveTo(9f, 18f)
+                        lineTo(9f, 6f)
+                        lineTo(19f, 4f)
+                        lineTo(19f, 16f)
+                    }
+                    canvas.drawPath(stem, paint)
+                    canvas.drawCircle(6.5f, 18f, 2.5f, paint)
+                    canvas.drawCircle(16.5f, 16f, 2.5f, paint)
+                }
+                "play" -> {
+                    canvas.drawCircle(12f, 12f, 8f, paint)
+                    val seam1 = Path().apply {
+                        moveTo(4.6f, 9.5f)
+                        cubicTo(9f, 10f, 14f, 14f, 15f, 19.6f)
+                    }
+                    val seam2 = Path().apply {
+                        moveTo(8f, 4.6f)
+                        cubicTo(8.5f, 8.6f, 11.5f, 12.6f, 19.4f, 13.6f)
+                    }
+                    canvas.drawPath(seam1, paint)
+                    canvas.drawPath(seam2, paint)
+                }
+                "pet" -> {
+                    canvas.drawOval(RectF(7f, 12.7f, 17f, 20.3f), paint)
+                    canvas.drawCircle(5.5f, 11f, 1.9f, paint)
+                    canvas.drawCircle(9.5f, 6.8f, 1.9f, paint)
+                    canvas.drawCircle(14.5f, 6.8f, 1.9f, paint)
+                    canvas.drawCircle(18.5f, 11f, 1.9f, paint)
+                }
+                "hug" -> {
+                    val heart = Path().apply {
+                        moveTo(12f, 20f)
+                        cubicTo(12f, 20f, 5f, 15.4f, 5f, 10f)
+                        cubicTo(5f, 6.5f, 9.2f, 5.2f, 12f, 7.4f)
+                        cubicTo(14.8f, 5.2f, 19f, 6.5f, 19f, 10f)
+                        cubicTo(19f, 15.4f, 12f, 20f, 12f, 20f)
+                        close()
+                    }
+                    canvas.drawPath(heart, paint)
+                }
+                "feed" -> {
+                    val berry = Path().apply {
+                        moveTo(12f, 21f)
+                        cubicTo(8f, 19f, 5.8f, 15f, 6f, 12f)
+                        cubicTo(6.1f, 10f, 8.2f, 9f, 12f, 9f)
+                        cubicTo(15.8f, 9f, 17.9f, 10f, 18f, 12f)
+                        cubicTo(18.2f, 15f, 16f, 19f, 12f, 21f)
+                        close()
+                    }
+                    val leaf = Path().apply {
+                        moveTo(8.5f, 8.5f)
+                        lineTo(12f, 5f)
+                        lineTo(15.5f, 8.5f)
+                        moveTo(12f, 5f)
+                        lineTo(12f, 3f)
+                    }
+                    canvas.drawPath(berry, paint)
+                    canvas.drawPath(leaf, paint)
+                }
+                "sleep" -> {
+                    val moon = Path().apply {
+                        addArc(RectF(4f, 4f, 20f, 20f), 15f, 255f)
+                        quadTo(12.2f, 14.5f, 20f, 14.5f)
+                    }
+                    canvas.drawPath(moon, paint)
+                }
+                "talk" -> {
+                    val msg = Path().apply {
+                        moveTo(4f, 5f)
+                        lineTo(20f, 5f)
+                        lineTo(20f, 16f)
+                        lineTo(10.5f, 16f)
+                        lineTo(6f, 20f)
+                        lineTo(6f, 16f)
+                        lineTo(4f, 16f)
+                        close()
+                    }
+                    canvas.drawPath(msg, paint)
+                }
+                "hide" -> {
+                    val eye = Path().apply {
+                        moveTo(3f, 12f)
+                        quadTo(12f, 3.5f, 21f, 12f)
+                        quadTo(12f, 20.5f, 3f, 12f)
+                        close()
+                    }
+                    canvas.drawPath(eye, paint)
+                    canvas.drawCircle(12f, 12f, 2.6f, paint)
+                    canvas.drawLine(4f, 4f, 20f, 20f, paint)
+                }
+            }
+            canvas.restore()
+        }
+    }
+
+    private fun tileBackground(): StateListDrawable {
+        val pressed = GradientDrawable().apply {
+            setColor(Color.parseColor("#33E889B0"))
+            cornerRadius = dp(14).toFloat()
+        }
+        val normal = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            cornerRadius = dp(14).toFloat()
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), pressed)
+            addState(intArrayOf(), normal)
+        }
+    }
+
     private fun showInteractionPanel() {
         dismissInteractionPanel()
         val wm = windowManager ?: return
@@ -497,65 +634,80 @@ class RumiFloatingService : Service() {
 
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#F5171422"))
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.parseColor("#55C7B8F3"))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#F728243A"), Color.parseColor("#F71A1E28"))
+            ).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.parseColor("#24FFFFFF"))
             }
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
         }
 
-        val header = TextView(this).apply {
-            text = "Rumi"
-            setTextColor(Color.parseColor("#FFDCE2"))
-            textSize = 13.5f
-            paint.isFakeBoldText = true
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), 0, dp(4), dp(6))
         }
-        panel.addView(header)
-
-        fun addActionRow(items: List<Pair<String, () -> Unit>>) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
+        val pinkDot = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#E889B0"))
             }
-            items.forEachIndexed { idx, (label, onClick) ->
-                val btn = Button(this).apply {
-                    text = label
-                    isAllCaps = false
-                    textSize = 11.5f
-                    setTextColor(Color.parseColor("#F3F0FF"))
-                    background = GradientDrawable().apply {
-                        setColor(Color.parseColor("#2A2540"))
-                        cornerRadius = dp(10).toFloat()
-                    }
-                    setPadding(dp(8), dp(4), dp(8), dp(4))
-                    minimumHeight = dp(34)
-                    minHeight = dp(34)
-                    setOnClickListener {
-                        dismissInteractionPanel()
-                        onClick()
-                    }
-                }
-                val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    if (idx > 0) marginStart = dp(6)
-                }
-                row.addView(btn, lp)
-            }
-            val rowLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(6)
-            }
-            panel.addView(row, rowLp)
         }
+        titleRow.addView(pinkDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply {
+            marginEnd = dp(6)
+        })
+        val header = TextView(this).apply {
+            text = "COMPANION"
+            setTextColor(Color.parseColor("#8A889C"))
+            textSize = 10f
+            letterSpacing = 0.14f
+        }
+        titleRow.addView(header, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-        addActionRow(listOf(
-            "Pet" to { setTemporaryMood("love"); showBubble("Purr~ ♡") },
-            "Play" to { setTemporaryMood("mischievous"); showBubble("Catch me if you can!") },
-            "Hug" to { setTemporaryMood("love"); showBubble("Warmest hug!") }
-        ))
-        addActionRow(listOf(
-            "Feed" to { setTemporaryMood("eating"); showBubble("Nom nom~ strawberry!") },
-            "Talk" to { setTemporaryMood("happy"); showBubble(IDLE_LINES.random()) },
-            (if (RumiPrefs.isSleeping(this)) "Wake" else "Sleep") to {
+        fun addHeaderChip(label: String, onClick: () -> Unit) {
+            val chip = TextView(this).apply {
+                text = label
+                setTextColor(Color.parseColor("#B5B1C8"))
+                textSize = 9.5f
+                paint.isFakeBoldText = true
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#18FFFFFF"))
+                    cornerRadius = dp(8).toFloat()
+                }
+                setPadding(dp(7), dp(2), dp(7), dp(2))
+                setOnClickListener {
+                    dismissInteractionPanel()
+                    onClick()
+                }
+            }
+            titleRow.addView(chip, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(5) })
+        }
+        addHeaderChip("App") {
+            val launch = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            startActivity(launch)
+        }
+        addHeaderChip("Stop") {
+            RumiPrefs.setEnabled(this, false)
+            stopSelfGracefully()
+        }
+        panel.addView(titleRow)
+
+        val lavender = Color.parseColor("#C7B8F3")
+        val pink = Color.parseColor("#E889B0")
+        val actions: List<Triple<String, String, () -> Unit>> = listOf(
+            Triple("dance", "Dance") { setTemporaryMood("dance", 4200L); showBubble("La la la~ ♪") },
+            Triple("play", "Play") { setTemporaryMood("mischievous"); showBubble("Catch me if you can!") },
+            Triple("pet", "Pet") { setTemporaryMood("love"); showBubble("Purr~ ♡") },
+            Triple("hug", "Hug") { setTemporaryMood("love"); showBubble("Warmest hug!") },
+            Triple("feed", "Feed") { setTemporaryMood("eating"); showBubble("Nom nom~ strawberry!") },
+            Triple("sleep", if (RumiPrefs.isSleeping(this)) "Wake" else "Sleep") {
                 if (RumiPrefs.isSleeping(this)) wakeRumi()
                 else {
                     RumiPrefs.setSleeping(this, true)
@@ -563,33 +715,77 @@ class RumiFloatingService : Service() {
                     showBubble("Zzz… goodnight")
                     stateListener?.invoke()
                 }
-            }
-        ))
-        addActionRow(listOf(
-            "Hide" to {
+            },
+            Triple("talk", "Talk") { setTemporaryMood("happy"); showBubble(IDLE_LINES.random()) },
+            Triple("hide", "Hide") {
                 RumiPrefs.setHidden(this, true)
                 applyOverlayVisibility()
                 updateNotification()
                 stateListener?.invoke()
-            },
-            "Open App" to {
-                val launch = Intent(this, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                }
-                startActivity(launch)
-            },
-            "Stop" to {
-                RumiPrefs.setEnabled(this, false)
-                stopSelfGracefully()
             }
-        ))
+        )
 
-        val panelW = dp(224)
-        val panelH = dp(176)
+        for (rowIdx in 0 until 2) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (colIdx in 0 until 4) {
+                val itemIdx = rowIdx * 4 + colIdx
+                val (iconId, label, onClick) = actions[itemIdx]
+                val iconColor = if (itemIdx % 2 == 0) lavender else pink
+
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    minimumHeight = dp(54)
+                    background = tileBackground()
+                    setPadding(dp(2), dp(6), dp(2), dp(5))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        dismissInteractionPanel()
+                        onClick()
+                    }
+                }
+                val iconView = CompanionIconView(this, iconId, iconColor)
+                tile.addView(iconView, LinearLayout.LayoutParams(dp(23), dp(23)))
+
+                val labelTv = TextView(this).apply {
+                    text = label
+                    setTextColor(Color.parseColor("#E8E6F0"))
+                    textSize = 10.5f
+                    paint.isFakeBoldText = true
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                }
+                tile.addView(labelTv, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(2) })
+
+                row.addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (colIdx > 0) marginStart = dp(4)
+                })
+            }
+            panel.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                if (rowIdx == 0) bottomMargin = dp(4)
+            })
+        }
+
+        val panelW = dp(248)
+        val panelH = dp(148)
+        val sizePx = dp(RumiPrefs.getSizeDp(this))
         val (sw, sh) = screenMetrics()
-        val px = (baseParams.x + (baseParams.width - panelW) / 2).coerceIn(dp(12), maxOf(dp(12), sw - panelW - dp(12)))
-        val aboveY = baseParams.y - panelH - dp(8)
-        val py = if (aboveY >= dp(28)) aboveY else (baseParams.y + baseParams.height + dp(8)).coerceAtMost(maxOf(dp(28), sh - panelH - dp(24)))
+        val isLeftEdge = baseParams.x + baseParams.width / 2 < sw / 2
+        val rumiLeft = baseParams.x + (baseParams.width - sizePx) / 2
+        val rumiRight = baseParams.x + (baseParams.width + sizePx) / 2
+        val rawPx = if (isLeftEdge) rumiLeft else (rumiRight - panelW)
+        val px = rawPx.coerceIn(dp(12), maxOf(dp(12), sw - panelW - dp(12)))
+        val aboveY = baseParams.y + baseParams.height - sizePx - panelH - dp(2)
+        val py = if (aboveY >= dp(28)) aboveY else (baseParams.y + baseParams.height + dp(4)).coerceAtMost(maxOf(dp(28), sh - panelH - dp(24)))
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY

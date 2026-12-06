@@ -120,8 +120,16 @@ class RumiOverlayView(context: Context) : View(context) {
         canvas.translate((w - 200f * scale) / 2f, (h - 200f * scale) / 2f)
         canvas.scale(scale, scale)
 
-        val bobY = if (expression == "sleeping") sin(phase) * 1.5f else sin(phase) * 3.5f
-        val swayDeg = if (expression == "happy" || expression == "love") sin(phase * 2f) * 3.5f else sin(phase) * 1.3f
+        val bobY = when (expression) {
+            "sleeping" -> sin(phase) * 1.5f
+            "dance" -> -kotlin.math.abs(sin(phase * 4f)) * 9f
+            else -> sin(phase) * 3.5f
+        }
+        val swayDeg = when (expression) {
+            "dance" -> sin(phase * 2f) * 7f
+            "happy", "love" -> sin(phase * 2f) * 3.5f
+            else -> sin(phase) * 1.3f
+        }
 
         if (expression == "sleeping") {
             drawSleepingPod(canvas, bobY)
@@ -186,8 +194,13 @@ class RumiOverlayView(context: Context) : View(context) {
         canvas.restore()
         fillPaint.alpha = 255
 
-        // Raised arms when happy/surprised/love
-        if (expression == "happy" || expression == "surprised" || expression == "love") {
+        // Raised arms when happy/surprised/love/dance
+        if (expression == "dance") {
+            val lRot = -110f + sin(phase * 2f) * 40f
+            val rRot = 110f + sin(phase * 2f) * 40f
+            drawArm(canvas, 34f, 128f, lRot)
+            drawArm(canvas, 166f, 128f, rRot)
+        } else if (expression == "happy" || expression == "surprised" || expression == "love") {
             drawArm(canvas, 34f, 128f, -125f)
             drawArm(canvas, 166f, 128f, 125f)
         }
@@ -230,6 +243,12 @@ class RumiOverlayView(context: Context) : View(context) {
         } else if (expression == "happy") {
             drawStar(canvas, 17f, 58f - sin(phase * 2f) * 4f, 9f)
             drawStar(canvas, 184f, 60f - cos(phase * 2f) * 4f, 7.5f)
+        } else if (expression == "dance") {
+            textPaint.color = Color.parseColor("#8F7AE0")
+            textPaint.textSize = 24f
+            canvas.drawText("♪", 20f, 56f - sin(phase * 2f) * 6f, textPaint)
+            textPaint.color = Color.parseColor("#E889B0")
+            canvas.drawText("♪", 180f, 52f - cos(phase * 2f) * 6f, textPaint)
         }
 
         canvas.restore()
@@ -361,7 +380,7 @@ class RumiOverlayView(context: Context) : View(context) {
                 canvas.drawArc(RectF(59f, 107f, 81f, 118f), 10f, 160f, false, strokePaint)
                 canvas.drawArc(RectF(119f, 107f, 141f, 118f), 10f, 160f, false, strokePaint)
             }
-            expression == "happy" -> {
+            expression == "happy" || expression == "dance" -> {
                 strokePaint.strokeWidth = 3.6f
                 canvas.drawArc(RectF(59f, 104f, 81f, 122f), 190f, 160f, false, strokePaint)
                 canvas.drawArc(RectF(119f, 104f, 141f, 122f), 190f, 160f, false, strokePaint)
@@ -422,7 +441,7 @@ class RumiOverlayView(context: Context) : View(context) {
     private fun drawMouth(canvas: Canvas) {
         strokePaint.color = inkColor
         when (expression) {
-            "happy", "love", "eating" -> {
+            "happy", "love", "eating", "dance" -> {
                 strokePaint.strokeWidth = 2.6f
                 val wPath = Path().apply {
                     moveTo(91f, 118f)
