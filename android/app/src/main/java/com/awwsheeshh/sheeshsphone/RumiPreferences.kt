@@ -334,6 +334,11 @@ object RumiPreferences {
         }
     }
 
+    /** Hide a previously active account's Home identity while a new WebView account is resolved. */
+    fun clearActiveHomeAccount(ctx: Context) {
+        prefs(ctx).edit().remove(KEY_ACTIVE_HOME_ACCOUNT).apply()
+    }
+
     /** Profile used by the floating service is always bound to the currently active account. */
     fun getActiveHomeProfile(ctx: Context): JSONObject {
         val store = prefs(ctx)

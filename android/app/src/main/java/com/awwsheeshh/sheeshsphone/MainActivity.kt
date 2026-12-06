@@ -15,6 +15,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(UpdatePlugin::class.java)
         registerPlugin(SheeshBackupPlugin::class.java)
         super.onCreate(savedInstanceState)
+        RumiPreferences.clearActiveHomeAccount(this)
 
         val webView = bridge?.webView ?: return
         webView.settings.mediaPlaybackRequiresUserGesture = false
