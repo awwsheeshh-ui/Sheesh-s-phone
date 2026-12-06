@@ -288,7 +288,7 @@ jobs:
 
       - name: Verify Release APK & AAB signing certificates
         env:
-          EXPECTED_RELEASE_CERT_SHA256: ${{ vars.EXPECTED_RELEASE_CERT_SHA256 }}
+          EXPECTED_RELEASE_CERT_SHA256: ${{ vars.EXPECTED_RELEASE_CERT_SHA256 || 'B9:22:FD:B3:7A:CD:3E:75:EA:00:9A:09:54:A7:E0:A1:BB:86:7F:5E:6C:61:E7:C3:F4:3F:43:30:A8:C0:45:1E' }}
         run: |
           chmod +x scripts/verify-release-signing.sh
           RELEASE_APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
@@ -309,21 +309,42 @@ jobs:
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
-      - name: Publish signed GitHub Release on main
+      - name: Prepare complete release metadata and checksum
         if: success() && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p release-assets
           cp /tmp/debug-artifact/app-debug.apk release-assets/sheeshs-phone-debug.apk
           RELEASE_APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
           cp "$RELEASE_APK" release-assets/sheeshs-phone-release.apk
           cp android/app/build/outputs/bundle/release/app-release.aab release-assets/sheeshs-phone-release.aab
+          {
+            echo "# Sheesh's Phone $SHEESH_VERSION_NAME"
+            echo
+            echo "Stable Android release · versionCode $SHEESH_VERSION_CODE · commit ${GITHUB_SHA::7}."
+            echo
+            echo "## Changes"
+            git log -8 --pretty=format:'- %s (%h)' | head -n 8
+            echo
+            echo
+            echo "The signed APK, AAB, SHA-256 checksum, and release metadata were verified before publication."
+          } > release-assets/CHANGELOG.md
+          node scripts/create-release-metadata.mjs release-assets/sheeshs-phone-release.apk release-assets
+
+      - name: Publish complete stable GitHub Release on main
+        if: success() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
           TAG="$SHEESH_RELEASE_TAG"
           gh release create "$TAG" \
             release-assets/sheeshs-phone-release.apk \
-            release-assets/sheeshs-phone-debug.apk \
+            release-assets/sheeshs-phone-release.apk.sha256 \
             release-assets/sheeshs-phone-release.aab \
+            release-assets/sheeshs-phone-debug.apk \
+            release-assets/release-metadata.json \
+            release-assets/CHANGELOG.md \
+            --draft \
             --title "Sheesh's Phone $TAG" \
-            --notes "Signed Android APK & AAB release $SHEESH_VERSION_NAME (versionCode $SHEESH_VERSION_CODE) from main (\`${GITHUB_SHA::7}\`)." \
-            --latest
+            --notes-file release-assets/CHANGELOG.md
+          # Only publish after every expected asset is attached to the draft.
+          gh release edit "$TAG" --draft=false --latest

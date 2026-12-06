@@ -72,6 +72,11 @@ class RumiFloatingService : Service() {
         const val ACTION_SCREENSHOT_RESULT = "com.awwsheeshh.sheeshsphone.RUMI_SCREENSHOT_RESULT"
         const val ACTION_SET_APP_FOREGROUND = "com.awwsheeshh.sheeshsphone.RUMI_APP_FOREGROUND"
         const val ACTION_IN_APP_TYPING = "com.awwsheeshh.sheeshsphone.RUMI_IN_APP_TYPING"
+        const val ACTION_UPDATE_DISCOVERED = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_DISCOVERED"
+        const val ACTION_UPDATE_PROGRESS = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_PROGRESS"
+        const val ACTION_UPDATE_READY = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_READY"
+        const val ACTION_UPDATE_INSTALLED = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_INSTALLED"
+        const val EXTRA_UPDATE_MESSAGE = "update_message"
         const val EXTRA_IN_FOREGROUND = "in_foreground"
         const val EXTRA_TYPING_ACTIVE = "typing_active"
         const val EXTRA_RESULT_CODE = "result_code"
@@ -194,6 +199,15 @@ class RumiFloatingService : Service() {
             ACTION_IN_APP_TYPING -> {
                 val active = intent.getBooleanExtra(EXTRA_TYPING_ACTIVE, false)
                 behaviourController?.reportInAppTyping(active)
+                return START_STICKY
+            }
+            ACTION_UPDATE_DISCOVERED, ACTION_UPDATE_PROGRESS, ACTION_UPDATE_READY, ACTION_UPDATE_INSTALLED -> {
+                if (isRunning && RumiPrefs.isEnabled(this) && Settings.canDrawOverlays(this)) {
+                    val isReady = intent.action == ACTION_UPDATE_READY
+                    val isCelebration = intent.action == ACTION_UPDATE_INSTALLED || intent.action == ACTION_UPDATE_DISCOVERED
+                    setTemporaryMood(if (isCelebration) "dance" else if (isReady) "love" else "happy", 5000L)
+                    showBubble(intent.getStringExtra(EXTRA_UPDATE_MESSAGE).orEmpty().ifBlank { "A Sheesh's Phone update is here! ✨" }, 5200L)
+                }
                 return START_STICKY
             }
         }

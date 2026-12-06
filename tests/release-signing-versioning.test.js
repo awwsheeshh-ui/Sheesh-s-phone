@@ -138,12 +138,15 @@ test('GitHub Actions workflow enforces main-only release publishing, secret chec
   const verifyIdx = wf.indexOf('Verify Release APK & AAB signing certificates');
   const uploadApkIdx = wf.indexOf('Upload Release APK');
   const uploadAabIdx = wf.indexOf('Upload Release AAB');
-  const publishIdx = wf.indexOf('Publish signed GitHub Release on main');
+  const metadataIdx = wf.indexOf('Prepare complete release metadata and checksum');
+  const publishIdx = wf.indexOf('Publish complete stable GitHub Release on main');
 
   assert.ok(buildIdx > 0 && cleanupIdx > buildIdx, 'Cleanup must immediately follow Gradle build');
   assert.ok(verifyIdx > cleanupIdx, 'Verification must run after cleanup');
   assert.ok(uploadApkIdx > verifyIdx && uploadAabIdx > verifyIdx, 'Release artifacts must not upload before verification');
-  assert.ok(publishIdx > uploadAabIdx, 'GitHub Release must not publish before verification and upload');
+  assert.ok(metadataIdx > uploadAabIdx, 'Metadata/checksum must be generated after signed assets have been verified');
+  assert.ok(publishIdx > metadataIdx, 'GitHub Release must not publish before verification, checksum, metadata, and upload');
+  assert.ok(wf.includes('--draft') && wf.includes('--draft=false'), 'Release assets must all be staged before publication');
   assert.ok(wf.includes('if: always()'));
   assert.ok(wf.includes('rm -f "${{ runner.temp }}/sheesh-release.jks"'));
 
@@ -152,6 +155,7 @@ test('GitHub Actions workflow enforces main-only release publishing, secret chec
   assert.ok(wf.includes('Test verify-release-signing.sh with throwaway self-signed keystore'));
   assert.ok(wf.includes('scripts/verify-release-signing.sh'));
   assert.ok(wf.includes('EXPECTED_RELEASE_CERT_SHA256'));
+  assert.ok(wf.includes('B9:22:FD:B3:7A:CD:3E:75:EA:00:9A:09:54:A7:E0:A1:BB:86:7F:5E:6C:61:E7:C3:F4:3F:43:30:A8:C0:45:1E'), 'Release signatures must be checked against the permanent updater certificate pin');
   assert.ok(wf.includes('fetch-depth: 0'));
   assert.ok(wf.includes('fetch-tags: true'));
 });
