@@ -163,7 +163,9 @@ test('verify-release-signing.sh handles self-signed Android AABs safely while re
   assert.ok(script.includes('Signer[^:]*:*[[:space:]]*certificate SHA-256 digest:'));
   assert.ok(script.includes('jarsigner -verify -verbose -certs'));
   assert.ok(!script.includes('jarsigner -verify -strict'), 'Must not pass -strict to jarsigner on self-signed Android AABs');
-  assert.ok(script.includes('jar verified\\.'));
+  assert.ok(script.includes('jarsigner -verify -verbose -certs'));
+  assert.ok(script.includes('successful exit status above is the integrity check'));
+  assert.ok(!script.includes('grep -qi "jar verified\\\\."'), 'Must not depend on JDK-specific success wording');
   assert.ok(script.includes('jar is unsigned|unsigned entries|cannot be verified'));
   assert.ok(script.includes('has expired|is not yet valid|disabled algorithm'));
   assert.ok(script.includes('keytool -printcert -jarfile'));
