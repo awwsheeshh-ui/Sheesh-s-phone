@@ -1,0 +1,15 @@
+/* Music Atlas player */
+#musicAtlasView.mx-app{
+  --mx-bg:#0a0f14;--mx-surface:#121a22;--mx-surface-2:#1a2430;
+  --mx-text:#e8f0f7;--mx-muted:#8aa0b4;--mx-accent:#3dd6c6;
+  --mx-accent-2:#5b8def;--mx-grad:linear-gradient(135deg,#3dd6c6,#5b8def);
+  position:absolute;inset:0;z-index:20;display:flex!important;flex-direction:column;
+  padding:0!important;overflow:hidden!important;min-height:0;
+  background:var(--mx-bg);color:var(--mx-text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+#musicAtlasView.hidden{display:none!important}
+#musicAtlasView .hidden{display:none!important}
+#musicAtlasView *{box-sizing:border-box}
+#musicAtlasView button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+/* Full styles themed variant of Pulse */
