@@ -1,29 +1,37 @@
-# Shytphone
+# Sheesh's Phone
 
-A Telegram Mini App with a static frontend in `web/` and Telegram Serverless modules in `tgcloud/`.
+**Sheesh's Phone** is a standalone, offline-first personal phone launcher and mini-app OS built from the complete `Shytphone` experience and powered by **Capacitor 6 + Kotlin** for Android (`com.awwsheeshh.sheeshsphone`).
 
-## Development
+## Highlights
 
-Install Node.js 22 and run `npm ci`. Run `npm run check` for JavaScript syntax checks and `npm test` for the automated tests. The static frontend can be served with any static HTTP server; Telegram-specific features require the Mini App to be opened in Telegram and a linked TGCloud project.
+- **100% Offline-First Personal Suite**:
+  - **Launcher & Personalization**: Multi-page home grid, drag-and-drop layout, light/dark themes, custom wallpapers, home widgets (To-Do, Clock, Countdown), Shyt Store app manager, Notification Shade, and Recent Apps switcher.
+  - **Notes & Secret Notes**: Rich-text notes with formatting, colors, pin/archive, inline images, and salted PBKDF2-SHA256 Secret Notes vault.
+  - **To-Do, Goals & Progress Records**: Lists, subtasks, priorities, linked goals, habit streaks, and analytics.
+  - **Shyt Lyf, Sheesh's Lyf & Sheesh's Lyf 2**: Companion life-trackers, plants, plans, subpages, and check-ins.
+  - **Journal**: Rich journaling with mood tags, palettes, and offline media storage.
+  - **Music & Music v2**: Dual music players with chunked local audio streaming, playlists, sleep timer, playback speed, equalizer UI, and MediaSession lock-screen controls. Import audio files or folders directly from Android storage via Storage Access Framework (SAF).
+  - **Gallery**: Private photo grid with SAF multi-image import, full-screen viewer, and multi-select delete.
+  - **Omnitrix Lock Screen**: Optional interactive Ben 10 Omnitrix dial lock screen with local salted PBKDF2 PIN verification and rate limiting.
+  - **Rumi Companion, Calculator, Clock & Browser**: Full floating companion pet, offline utilities, and connectivity-aware web browser.
+- **Native Android Persistence**:
+  - Backed by SQLite (`sheesh_phone.db`), app-private media directories (`filesDir/media/{gallery,music,journal}`), Android Storage Access Framework (SAF) file/folder pickers, JSON workspace export/import backup, native haptics, status bar theming, and hardware back button routing.
+  - Zero mandatory Telegram or external CDN dependencies.
 
-## Deployment
+## Development & Verification
 
-The GitHub Actions workflow deploys `main` using the `TGCLOUD_TOKEN` secret, syncs the webhook, then applies safe database migrations. Locally, link the project using the TGCloud CLI, fetch the current snapshot, and review changes before `npm run deploy` and `npm run migrate`. Keep credentials and `.tgcloud/` out of version control. Schema changes should be additive to preserve existing data.
+```bash
+npm ci
+npm run check
+npm test
+```
 
-`npm run dev` serves the static frontend on port 8080; it does not emulate Telegram or the Serverless SDK.
+To run the standalone web app locally:
 
-## Data and security notes
+```bash
+npm run dev
+```
 
-Goals and To-Do sync use revision checks and retain local edits when a conflict occurs. Notes, Journal and Shyt Lyf use conditional writes with updated clients; older clients still use last-writer-wins for compatibility. An unsynced device copy is kept rather than silently overwritten. If a conflict occurs, use the resolve control in the affected app (or Widgets for preferences) to choose which copy to keep. The replaced copy is saved locally and can be downloaded as JSON; keep a backup before clearing device storage.
-
-Secret Notes uses an account-synced salted PIN verifier. This is an interface lock, **not encryption**: notes are still accessible to the authenticated account and four-digit PINs offer limited protection. Never treat it as a secure vault.
-
-Notes are sanitized both in the client and on the server. The isolate-compatible sanitizer bundle is generated from `scripts/sanitizer-source.mjs` by `npm run build:sanitizer`; its bundled dependency licenses are in `docs/vendor-licenses.md`.
-
-## Database compatibility
-
-Existing per-user snapshot tables remain authoritative, so legacy clients and rows are retained. New per-record tables provide versioned projections for Notes, Journal, To-Do, Goals, Shyt Lyf, widgets and bookmarks. They are backfilled lazily when a user loads a feature and refreshed after successful saves. Projection errors leave the authoritative snapshot intact and are retried on a later load. A projection consumer must compare the manifest version and counts with the current snapshot before using it; old versions can be removed during concurrent backfills. Run safe migrations before relying on the new endpoints or projections.
-
-## Floating companion
-
-A pink, cat-like companion floats above the launcher and every app. Code: `web/js/companion-art.js` (layered SVG, one body for every expression), `web/js/companion-brain.js` (personality / state engine, no DOM), `web/js/companion.js` (controller: drag, menu, sleeping pod, notifications, settings) and `web/css/companion.css`. Preferences, position and her sleeping state are stored per account in `localStorage` under `shytphone-companion-v2`. Notification reactions only use the fact that something arrived; titles and bodies are never read. Settings live in Settings → Companion. Tests: `tests/companion.test.js`.
+For full technical audit and Android build/install instructions, see:
+- [`docs/MIGRATION_AUDIT.md`](docs/MIGRATION_AUDIT.md)
+- [`docs/ANDROID_BUILD.md`](docs/ANDROID_BUILD.md)
