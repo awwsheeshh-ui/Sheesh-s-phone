@@ -1,1 +1,20 @@
-PLACEHOLDER
+/* Music Pulse player */
+/* ===== Shytphone Music v2 — web/css/music.css =====
+   Load AFTER app.css. Everything is scoped to #musicPulseView. */
+#musicPulseView.mx-app{
+  --mx-bg:#0b0b10;--mx-surface:#15151d;--mx-surface-2:#1d1d27;--mx-line:#ffffff12;--mx-line-2:#ffffff1f;
+  --mx-text:#f3f1f8;--mx-muted:#9a97ab;--mx-dim:#6d6a7d;
+  --mx-accent:#b892ff;--mx-accent-2:#ff7fb6;--mx-grad:linear-gradient(135deg,#b892ff,#ff7fb6);
+  --mx-radius:18px;--np-h:268;
+  position:absolute;inset:0;z-index:20;display:flex!important;flex-direction:column;
+  padding:0!important;overflow:hidden!important;min-height:0;
+  background:radial-gradient(120% 60% at 50% -10%,hsl(var(--np-h) 60% 22% / .55),transparent 60%),var(--mx-bg);
+  color:var(--mx-text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  transition:background .6s ease;
+}
+#musicPulseView.mx-app.hidden{display:none!important}
+#musicPulseView .hidden{display:none!important}
+#musicPulseView *{box-sizing:border-box}
+#musicPulseView button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#musicPulseView button:disabled{opacity:.35;cursor:default}
+/* Full styles continued from redesign package */
