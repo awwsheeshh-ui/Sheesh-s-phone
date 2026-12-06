@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#11131b">
-<title>Shytphone</title>
+<title>Sheesh's Phone</title>
+<link rel="stylesheet" href="/css/fonts.css">
 <link rel="stylesheet" href="/css/app.css">
 <link rel="stylesheet" href="/css/shyt-lyf-redesign.css">
 <link rel="stylesheet" href="/css/journal.css">
@@ -14,9 +15,9 @@
 <link rel="stylesheet" href="/css/music.css">
 <link rel="stylesheet" href="/css/music-v2.css">
 <link rel="stylesheet" href="/css/companion.css">
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="/js/platform-bridge.js"></script>
   <style>
-    /* Keep the launcher hidden until the server confirms an unlocked session. */
+    /* Keep the launcher hidden until the access gate confirms an unlocked session. */
     body > .device { visibility: hidden !important; }
     body.access-ready > .device { visibility: visible !important; }
   </style>
@@ -129,7 +130,8 @@
     <div class="mu-main">
       <header class="mu-header">
         <button type="button" class="mu-icon-btn" data-close aria-label="Back"><i data-icon="chevronLeft"></i></button>
-        <div class="mu-header-title"><span class="mu-eyebrow">SHYTPHONE</span><h2 id="muTitle">Home</h2></div>
+        <div class="mu-header-title"><span class="mu-eyebrow">SHEESH'S PHONE</span><h2 id="muTitle">Home</h2></div>
+        <button type="button" id="musicImport" class="mu-icon-btn" data-act="import-music" aria-label="Import audio files" title="Import audio files"><i data-icon="plus"></i></button>
         <button type="button" id="musicSync" class="mu-icon-btn" data-act="sync" aria-label="Sync music"><i data-icon="refresh"></i></button>
         <button type="button" id="muSettingsBtn" class="mu-icon-btn" data-act="open-settings" aria-label="Music settings"><i data-icon="sliders"></i><u class="mu-dot"></u></button>
       </header>
@@ -228,7 +230,11 @@
       </div>
       <div class="mu-set-card">
         <div><strong>Library</strong><small id="muSetStats">0 songs · 0 playlists</small></div>
-        <button type="button" class="mu-btn soft" data-act="sync"><i data-icon="refresh"></i>Refresh</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="mu-btn soft" data-act="import-music"><i data-icon="plus"></i>Import files</button>
+          <button type="button" class="mu-btn soft" data-act="import-music-folder">Folder</button>
+          <button type="button" class="mu-btn soft" data-act="sync"><i data-icon="refresh"></i>Refresh</button>
+        </div>
       </div>
       <div class="mu-set-card">
         <div><strong>Free up memory</strong><small>Remove downloaded songs kept in memory for instant replay</small></div>
@@ -256,13 +262,14 @@
     <header class="mx-header">
       <button class="back-btn" data-close aria-label="Close Music">←</button>
       <button type="button" class="mx-icon-btn hidden" id="v2_mxBack" data-act="back" data-icon="back" aria-label="Back"></button>
-      <div class="mx-header-title"><p class="mx-eyebrow">SHYTPHONE MUSIC</p><h2 id="v2_mxTitle">Home</h2></div>
+      <div class="mx-header-title"><p class="mx-eyebrow">SHEESH'S PHONE MUSIC</p><h2 id="v2_mxTitle">Home</h2></div>
+      <button type="button" class="mx-icon-btn" data-act="import-music" data-icon="plus" data-size="20" aria-label="Import audio files" title="Import audio files"></button>
       <button type="button" class="mx-icon-btn" data-act="search-focus" data-icon="search" data-size="20" aria-label="Search songs"></button>
       <button type="button" class="mx-icon-btn" id="v2_musicSync" data-act="sync" data-icon="sync" data-size="20" aria-label="Sync music"></button>
       <button type="button" class="mx-icon-btn" data-act="settings" data-icon="sliders" data-size="20" aria-label="Music settings"></button>
     </header>
 
-    <div class="mx-status" id="v2_musicStatus" role="status" aria-live="polite">DM your Shytphone bot /music to add songs</div>
+    <div class="mx-status" id="v2_musicStatus" role="status" aria-live="polite">Your offline music library · tap + to import audio files</div>
 
     <main class="mx-scroll" id="v2_mxScroll">
       <details class="mx-diagnostics" id="v2_musicDiagnostics" hidden>
@@ -276,8 +283,11 @@
       <div class="mx-empty hidden" id="v2_musicEmpty">
         <div class="mx-empty-art" data-icon="music" data-size="40"></div>
         <strong>Your library is waiting</strong>
-        <p>Open your Shytphone bot in Telegram, send <b>/music</b>, then send audio tracks or music files. Send <b>/done</b> when finished, then sync here.</p>
-        <button type="button" class="mx-btn primary sm" data-act="sync">Sync now</button>
+        <p>Import MP3, M4A, WAV, OGG, or FLAC tracks from your phone storage so they stay ready to play offline anytime.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+          <button type="button" class="mx-btn primary sm" data-act="import-music">Import audio files</button>
+          <button type="button" class="mx-btn ghost sm" data-act="import-music-folder">Import folder</button>
+        </div>
       </div>
 
       <section class="mx-page" data-page-view="home" id="v2_mxHome"></section>
@@ -357,13 +367,18 @@
       <div class="mx-sheet-body" id="v2_mxSheetBody"></div>
     </div>
   </section>
-  <section class="app-view hidden" id="galleryView"><div class="gallery-header"><button class="back-btn" data-close>←</button><div class="gallery-title"><p class="eyebrow">YOUR STORAGE</p><h2>Gallery</h2></div><button class="gallery-sync" id="gallerySync" aria-label="Sync gallery"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></div><div class="gallery-status" id="galleryStatus">Your private Gallery · DM the bot /gallery to add photos</div><div class="gallery-selection-bar hidden" id="gallerySelectionBar"><span id="gallerySelectionCount">0 selected</span><button type="button" id="gallerySelectionCancel">Cancel</button><button type="button" id="gallerySelectionDelete">Delete</button></div><div class="gallery-grid" id="galleryGrid"></div><button type="button" class="hidden" id="galleryMore">Load more</button><div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Open your Shytphone bot chat, send <b>/gallery</b>, then send photos or image files. Send <b>/done</b> when finished, then sync here.</p></div><div class="gallery-viewer hidden" id="galleryViewer"><button id="galleryViewerClose" aria-label="Close">×</button><img id="galleryViewerImage" alt="Gallery image"><p id="galleryViewerCaption"></p></div></section>
+  <section class="app-view hidden" id="galleryView"><div class="gallery-header"><button class="back-btn" data-close>←</button><div class="gallery-title"><p class="eyebrow">YOUR STORAGE</p><h2>Gallery</h2></div><button class="gallery-sync" id="galleryImport" aria-label="Import photos" title="Import photos"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="gallery-sync" id="gallerySync" aria-label="Sync gallery"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></div><div class="gallery-status" id="galleryStatus">Your private Gallery · tap + to import photos from your device</div><div class="gallery-selection-bar hidden" id="gallerySelectionBar"><span id="gallerySelectionCount">0 selected</span><button type="button" id="gallerySelectionCancel">Cancel</button><button type="button" id="gallerySelectionDelete">Delete</button></div><div class="gallery-grid" id="galleryGrid"></div><button type="button" class="hidden" id="galleryMore">Load more</button><div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Import photos from your device storage using the + button above. Photos stay private on your phone.</p><button type="button" class="gallery-import-btn" id="galleryImportEmpty">Import photos</button></div><div class="gallery-viewer hidden" id="galleryViewer"><button id="galleryViewerClose" aria-label="Close">×</button><img id="galleryViewerImage" alt="Gallery image"><p id="galleryViewerCaption"></p></div></section>
   <section class="app-view hidden" id="settingsView">
     <div class="settings-screen">
       <header class="settings-header"><div><p class="eyebrow">PHONE</p><h2>Settings</h2></div></header>
       <section class="settings-card"><span class="settings-icon">◐</span><div><strong>Appearance</strong><small>Choose your app theme</small></div><button type="button" id="themeToggle" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></section>
       <section class="settings-card"><span class="settings-icon">↕</span><div><strong>Auto-hide navigation</strong><small>Hide the phone buttons while scrolling</small></div><button type="button" id="navAutoHideToggle" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></section>
       <p class="settings-note">Navigation buttons return when scrolling stops.</p>
+      <h3 class="sc-settings-title">Security &amp; Lock</h3>
+      <section class="settings-card"><span class="settings-icon">⌘</span><div><strong>Omnitrix Lock Screen</strong><small id="lockStatusHint">Require your 4-digit dial code on launch</small></div><button type="button" id="lockScreenToggle" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></section>
+      <section class="sc-settings-card"><div><strong>Omnitrix PIN &amp; Lock</strong><small id="lockPinSummary">Manage your 4-digit Omnitrix code or lock now.</small></div><div class="sc-btn-row"><button type="button" id="lockManageBtn">Set / Change PIN</button><button type="button" id="lockNowBtn">Lock phone</button></div></section>
+      <h3 class="sc-settings-title">Local Storage &amp; Backup</h3>
+      <section class="sc-settings-card"><div><strong>Offline Backup</strong><small id="backupStatusText">All data is saved offline on this device. Export a JSON backup anytime.</small></div><div class="sc-btn-row"><button type="button" id="exportBackupBtn">Export backup</button><button type="button" id="importBackupBtn">Restore backup</button></div></section>
       <h3 class="sc-settings-title" id="scSettingsTitle">Companion</h3>
       <section class="settings-card"><span class="settings-icon">♡</span><div><strong>Show companion</strong><small>A tiny floating pet that stays with you in every app</small></div><button type="button" id="scEnabled" class="settings-toggle" role="switch" aria-checked="true" aria-label="Show companion"><span></span></button></section>
       <section class="settings-card"><span class="settings-icon">✦</span><div><strong>Random behaviour</strong><small>Moods, tantrums and idle surprises on her own</small></div><button type="button" id="scRandom" class="settings-toggle" role="switch" aria-checked="true" aria-label="Random behaviour"><span></span></button></section>
@@ -377,7 +392,7 @@
     <div class="about-wrap">
       <button class="back-btn" data-close>←</button>
       <h2>About</h2>
-      <p>Shytphone — your little digital space inside Telegram.</p>
+      <p>Sheesh's Phone — your standalone, offline-first personal digital space.</p>
     </div>
   </section>
 
@@ -541,7 +556,7 @@
   <section class="app-view hidden" id="browserView">
     <div class="browser-top"><button class="back-btn" data-close>←</button><div class="browser-address-wrap"><span class="browser-lock">⌕</span><input id="browserAddress" type="url" inputmode="url" placeholder="Search or enter website address"><button id="browserGo">Go</button></div><button class="browser-more" id="browserReload" aria-label="Reload">↻</button></div>
     <div class="browser-quicklinks" id="browserQuicklinks"><button data-url="https://www.google.com">Google</button><button data-url="https://www.wikipedia.org">Wikipedia</button><button data-url="https://www.youtube.com">YouTube</button></div>
-    <div class="browser-frame-wrap"><iframe id="browserFrame" title="Shytphone Browser" referrerpolicy="no-referrer" allow="clipboard-read; clipboard-write; fullscreen; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+    <div class="browser-frame-wrap"><div class="browser-offline-banner hidden" id="browserOfflineBanner"><strong>You are offline</strong><p>Connect to Wi-Fi or mobile data to browse live web pages. All your personal Sheesh's Phone apps keep working offline.</p></div><iframe id="browserFrame" title="Sheesh's Phone Browser" referrerpolicy="no-referrer" allow="clipboard-read; clipboard-write; fullscreen; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
     <div class="browser-bottom"><button id="browserBack">‹</button><button id="browserForward">›</button><button id="browserHome">⌂</button><span id="browserPageLabel">New tab</span><button id="browserOpenExternal">↗</button></div>
   </section>
 

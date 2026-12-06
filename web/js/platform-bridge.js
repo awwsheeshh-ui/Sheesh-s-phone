@@ -1,0 +1,1025 @@
+/* Sheesh's Phone — Standalone Offline-First Platform Bridge & Telegram Isolation Layer.
+ *
+ * When running inside a genuine Telegram Mini App (non-empty initData + Serverless.call),
+ * the native Telegram WebApp runtime is preserved untouched.
+ *
+ * When running as a standalone Android Capacitor app or offline web app, this module:
+ *  1. Synchronously hydrates localStorage from native Android SQLite (if available) to
+ *     protect against WebView origin changes or cache clears.
+ *  2. Mirrors localStorage mutations back to native SQLite + DataStore/SharedPreferences.
+ *  3. Provides a local offline-first implementation of window.Telegram.WebApp & Serverless.call
+ *     for access/PIN, notes, secret notes, todos, goals, shytlyf, sheeshlyf, sheeshlyf2,
+ *     claude_journal, journal_media, gallery, music, and preferences.
+ *  4. Exposes window.SheeshPlatform for Android SAF file/folder picking, media imports,
+ *     backup export/import, native share, clipboard, haptics, notifications, and back-button routing.
+ */
+(() => {
+  'use strict';
+
+  const existingTg = window.Telegram?.WebApp;
+  const hasGenuineTelegram = !!(
+    existingTg &&
+    !existingTg.__isSheeshShim &&
+    typeof existingTg.initData === 'string' &&
+    existingTg.initData.length > 0 &&
+    typeof existingTg.Serverless?.call === 'function'
+  );
+
+  const cap = window.Capacitor;
+  const capPlugins = cap?.Plugins || {};
+  const isNativeAndroid = !!(cap?.isNativePlatform?.() || cap?.getPlatform?.() === 'android' || window.__SheeshNativeSync);
+
+  const LOCAL_UID = 1;
+  const LOCAL_SCOPE = 'shytphone:user:' + LOCAL_UID + ':';
+  const GUEST_SCOPE = 'shytphone:guest:';
+  const PROFILE_KEY = 'sheeshphone:local-profile:v1';
+  const SECURITY_KEY = 'sheeshphone:local-security:v1';
+  const NOTE_PIN_KEY = LOCAL_SCOPE + 'sheeshphone-note-settings-v1';
+
+  // ---- 1. Synchronous SQLite KV hydration & guest->user migration ----------
+  const nativeStorage = capPlugins.SheeshStorage || null;
+  const nativeMedia = capPlugins.SheeshMedia || null;
+  const nativeDevice = capPlugins.SheeshNative || null;
+
+  const rawSetItem = Storage.prototype.setItem;
+  const rawRemoveItem = Storage.prototype.removeItem;
+  const rawGetItem = Storage.prototype.getItem;
+
+  function hydrateFromNativeSync() {
+    try {
+      const syncBridge = window.__SheeshNativeSync;
+      if (!syncBridge || typeof syncBridge.getAllKvJson !== 'function') return;
+      const raw = syncBridge.getAllKvJson(LOCAL_SCOPE);
+      if (!raw) return;
+      const map = JSON.parse(raw);
+      if (!map || typeof map !== 'object') return;
+      for (const [k, v] of Object.entries(map)) {
+        if (typeof k === 'string' && typeof v === 'string' && rawGetItem.call(localStorage, k) === null) {
+          rawSetItem.call(localStorage, k, v);
+        }
+      }
+    } catch (err) {
+      console.warn('SQLite sync hydration skipped', err);
+    }
+  }
+
+  function migrateGuestKeysToLocalUser() {
+    if (hasGenuineTelegram) return;
+    try {
+      if (rawGetItem.call(localStorage, 'sheeshphone-guest-migrated-v1')) return;
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k) keys.push(k);
+      }
+      for (const k of keys) {
+        if (k.startsWith(GUEST_SCOPE)) {
+          const suffix = k.slice(GUEST_SCOPE.length);
+          const target = LOCAL_SCOPE + suffix;
+          if (rawGetItem.call(localStorage, target) === null) {
+            const val = rawGetItem.call(localStorage, k);
+            if (val !== null) rawSetItem.call(localStorage, target, val);
+          }
+        }
+      }
+      rawSetItem.call(localStorage, 'sheeshphone-guest-migrated-v1', '1');
+    } catch (_) {}
+  }
+
+  if (!hasGenuineTelegram) {
+    hydrateFromNativeSync();
+    migrateGuestKeysToLocalUser();
+  }
+
+  // Mirror localStorage writes to native SQLite asynchronously
+  const kvPending = new Map();
+  let kvFlushTimer = null;
+  function scheduleKvFlush() {
+    if (!nativeStorage || kvFlushTimer) return;
+    kvFlushTimer = setTimeout(() => {
+      kvFlushTimer = null;
+      const batch = [...kvPending.entries()];
+      kvPending.clear();
+      for (const [key, value] of batch) {
+        if (value === null) {
+          nativeStorage.removeKv({ scope: LOCAL_SCOPE, key }).catch(() => {});
+        } else {
+          nativeStorage.setKv({ scope: LOCAL_SCOPE, key, value }).catch(() => {});
+        }
+      }
+    }, 120);
+  }
+
+  if (!hasGenuineTelegram && nativeStorage && !window.__sheeshStoragePatched) {
+    window.__sheeshStoragePatched = true;
+    const origSet = localStorage.setItem.bind(localStorage);
+    const origRemove = localStorage.removeItem.bind(localStorage);
+    localStorage.setItem = function (key, value) {
+      const str = String(value);
+      origSet(key, str);
+      if (String(key).startsWith(LOCAL_SCOPE) || String(key).startsWith('shytphone') || String(key).startsWith('sheeshphone')) {
+        kvPending.set(String(key), str);
+        scheduleKvFlush();
+      }
+    };
+    localStorage.removeItem = function (key) {
+      origRemove(key);
+      if (String(key).startsWith(LOCAL_SCOPE) || String(key).startsWith('shytphone') || String(key).startsWith('sheeshphone')) {
+        kvPending.set(String(key), null);
+        scheduleKvFlush();
+      }
+    };
+  }
+
+  // ---- 2. Portable PBKDF2-SHA256 for local PIN security --------------------
+  const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  function bytesToHex(bytes) {
+    return [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  function hexToBytes(hex) {
+    const out = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    return out;
+  }
+  function randomHex(nBytes = 16) {
+    const buf = new Uint8Array(nBytes);
+    if (globalThis.crypto?.getRandomValues) {
+      globalThis.crypto.getRandomValues(buf);
+    } else {
+      for (let i = 0; i < nBytes; i++) buf[i] = Math.floor(Math.random() * 256);
+    }
+    return bytesToHex(buf);
+  }
+  async function pbkdf2Hex(pin, saltHex, iterations = 120000) {
+    if (globalThis.crypto?.subtle) {
+      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+      const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: hexToBytes(saltHex), iterations }, key, 256);
+      return bytesToHex(new Uint8Array(bits));
+    }
+    // Fallback deterministic SHA-like mix only if WebCrypto subtle is absent (e.g. non-secure HTTP test origin)
+    let acc = pin + ':' + saltHex + ':' + iterations;
+    let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+    for (let r = 0; r < 64; r++) {
+      for (let i = 0; i < acc.length; i++) {
+        const c = acc.charCodeAt(i);
+        h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+        h2 = Math.imul(h2 ^ (c + r), 0x85ebca6b) >>> 0;
+      }
+      acc = h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+    }
+    return (acc + acc + acc + acc).slice(0, 64);
+  }
+
+  // ---- 3. Browser IndexedDB Media Store (fallback when not on native Android) ---
+  const IDB_NAME = 'sheeshphone-media-db';
+  const IDB_VERSION = 1;
+  let idbPromise = null;
+  function openMediaDb() {
+    if (idbPromise) return idbPromise;
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    idbPromise = new Promise(resolve => {
+      try {
+        const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('gallery')) db.createObjectStore('gallery', { keyPath: 'id', autoIncrement: true });
+          if (!db.objectStoreNames.contains('music')) db.createObjectStore('music', { keyPath: 'id', autoIncrement: true });
+          if (!db.objectStoreNames.contains('journal_media')) db.createObjectStore('journal_media', { keyPath: 'id', autoIncrement: true });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (_) { resolve(null); }
+    });
+    return idbPromise;
+  }
+
+  async function idbAdd(storeName, item) {
+    const db = await openMediaDb();
+    if (!db) throw new Error('Local media database unavailable');
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      const req = tx.objectStore(storeName).add(item);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('Could not save media'));
+    });
+  }
+  async function idbGetAll(storeName) {
+    const db = await openMediaDb();
+    if (!db) return [];
+    return new Promise(resolve => {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).getAll();
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => resolve([]);
+    });
+  }
+  async function idbGet(storeName, id) {
+    const db = await openMediaDb();
+    if (!db) return null;
+    return new Promise(resolve => {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).get(Number(id));
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  }
+  async function idbDelete(storeName, id) {
+    const db = await openMediaDb();
+    if (!db) return false;
+    return new Promise(resolve => {
+      const tx = db.transaction(storeName, 'readwrite');
+      const req = tx.objectStore(storeName).delete(Number(id));
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    });
+  }
+
+  function arrayBufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let out = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const a = bytes[i], hb = i + 1 < bytes.length, hc = i + 2 < bytes.length;
+      const b = hb ? bytes[i + 1] : 0, c = hc ? bytes[i + 2] : 0;
+      out += BASE64[a >> 2] + BASE64[((a & 3) << 4) | (b >> 4)] +
+        (hb ? BASE64[((b & 15) << 2) | (c >> 6)] : '=') +
+        (hc ? BASE64[c & 63] : '=');
+    }
+    return out;
+  }
+
+  // ---- 4. Local Snapshot Store (SQLite on Android, localStorage fallback) ---
+  function readJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw === null ? fallback : JSON.parse(raw);
+    } catch (_) { return fallback; }
+  }
+  function writeJson(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
+  }
+
+  async function loadFeatureSnapshot(feature) {
+    if (nativeStorage) {
+      try {
+        const res = await nativeStorage.loadSnapshot({ scope: LOCAL_SCOPE, feature });
+        if (res && typeof res.data === 'string' && res.data.length > 0) {
+          return { data: JSON.parse(res.data), revision: Number(res.revision) || 0, updatedAt: Number(res.updatedAt) || 0 };
+        }
+        if (res && res.data === null) {
+          return { data: null, revision: Number(res.revision) || 0, updatedAt: Number(res.updatedAt) || 0 };
+        }
+      } catch (_) {}
+    }
+    const stored = readJson(LOCAL_SCOPE + 'sheeshphone:snapshot:' + feature, null);
+    if (stored && typeof stored === 'object') return stored;
+    return { data: null, revision: 0, updatedAt: 0 };
+  }
+
+  async function saveFeatureSnapshot(feature, data, expectedRevision = null, expectedUpdatedAt = null) {
+    const current = await loadFeatureSnapshot(feature);
+    const nextRevision = (Number(current.revision) || 0) + 1;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const updatedAt = Math.max(nowSec, (Number(current.updatedAt) || 0) + 1);
+    if (expectedRevision !== null && current.revision !== 0 && expectedRevision !== current.revision) {
+      return { ok: false, conflict: true, revision: current.revision, updatedAt: current.updatedAt };
+    }
+    if (expectedUpdatedAt !== null && current.updatedAt !== 0 && expectedUpdatedAt !== current.updatedAt) {
+      return { ok: false, conflict: true, revision: current.revision, updatedAt: current.updatedAt };
+    }
+    const record = { data, revision: nextRevision, updatedAt };
+    writeJson(LOCAL_SCOPE + 'sheeshphone:snapshot:' + feature, record);
+    if (nativeStorage) {
+      try {
+        const res = await nativeStorage.saveSnapshot({
+          scope: LOCAL_SCOPE,
+          feature,
+          data: JSON.stringify(data),
+          revision: nextRevision,
+          updatedAt
+        });
+        if (res && typeof res.revision === 'number') {
+          return { ok: true, revision: res.revision, updatedAt: res.updatedAt || updatedAt };
+        }
+      } catch (_) {}
+    }
+    return { ok: true, revision: nextRevision, updatedAt };
+  }
+
+  // ---- 5. Local Security / Omnitrix Lock State ------------------------------
+  let sessionUnlocked = false;
+  try { sessionUnlocked = sessionStorage.getItem('sheeshphone:unlocked') === '1'; } catch (_) {}
+  function setSessionUnlocked(val) {
+    sessionUnlocked = !!val;
+    try {
+      if (val) sessionStorage.setItem('sheeshphone:unlocked', '1');
+      else sessionStorage.removeItem('sheeshphone:unlocked');
+    } catch (_) {}
+  }
+
+  function readSecurity() {
+    return readJson(SECURITY_KEY, { lockEnabled: false, salt: '', pinHash: '', iterations: 120000, failedAttempts: 0, lockedUntil: 0 });
+  }
+  function writeSecurity(sec) { writeJson(SECURITY_KEY, sec); }
+
+  async function handleAccess(input) {
+    const action = String(input?.action || 'status');
+    let sec = readSecurity();
+    if (nativeStorage) {
+      try {
+        const nativeSec = await nativeStorage.getSecurityState();
+        if (nativeSec && typeof nativeSec.configured === 'boolean') {
+          sec = {
+            ...sec,
+            lockEnabled: !!nativeSec.lockEnabled,
+            configured: !!nativeSec.configured,
+            failedAttempts: Number(nativeSec.failedAttempts) || 0,
+            lockedUntil: Number(nativeSec.lockedUntil) || 0
+          };
+        }
+      } catch (_) {}
+    }
+    const configured = !!(sec.configured || (sec.salt && sec.pinHash));
+    const lockEnabled = !!sec.lockEnabled && configured;
+
+    if (action === 'status') {
+      return {
+        allowed: !lockEnabled || sessionUnlocked,
+        unlocked: !lockEnabled || sessionUnlocked,
+        isOwner: true,
+        configured,
+        lockEnabled,
+        standalone: true,
+        ownerWorkspace: false
+      };
+    }
+
+    if (action === 'setPin') {
+      const pin = String(input?.pin ?? '');
+      if (!/^\d{4}$/.test(pin)) {
+        const err = new Error('Enter exactly four digits.');
+        err.code = 'PIN_INVALID';
+        throw err;
+      }
+      if (nativeStorage) {
+        const res = await nativeStorage.savePin({ pin, enableLock: input?.enableLock !== false });
+        if (!res?.ok) throw new Error(res?.error || 'Could not save code.');
+        setSessionUnlocked(true);
+        return { ok: true, configured: true, lockEnabled: input?.enableLock !== false };
+      }
+      const salt = randomHex(16);
+      const pinHash = await pbkdf2Hex(pin, salt, 120000);
+      writeSecurity({ lockEnabled: input?.enableLock !== false, salt, pinHash, iterations: 120000, failedAttempts: 0, lockedUntil: 0 });
+      setSessionUnlocked(true);
+      return { ok: true, configured: true, lockEnabled: input?.enableLock !== false };
+    }
+
+    if (action === 'setLockEnabled') {
+      const enabled = !!input?.enabled;
+      if (enabled && !configured) throw new Error('Set a 4-digit Omnitrix code first.');
+      if (nativeStorage) {
+        await nativeStorage.setLockEnabled({ enabled });
+      }
+      sec.lockEnabled = enabled;
+      writeSecurity(sec);
+      if (!enabled) setSessionUnlocked(true);
+      return { ok: true, lockEnabled: enabled, configured };
+    }
+
+    if (action === 'lockNow') {
+      setSessionUnlocked(false);
+      return { ok: true };
+    }
+
+    if (action === 'verify') {
+      if (!lockEnabled || sessionUnlocked) return { ok: true, unlocked: true };
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (sec.lockedUntil && sec.lockedUntil > nowSec) {
+        return { ok: false, retryAfter: sec.lockedUntil - nowSec };
+      }
+      const pin = String(input?.pin ?? '');
+      if (!/^\d{4}$/.test(pin)) throw new Error('Enter the four-digit Omnitrix code.');
+      if (nativeStorage) {
+        const res = await nativeStorage.verifyPin({ pin });
+        if (res?.ok) { setSessionUnlocked(true); return { ok: true, unlocked: true }; }
+        return { ok: false, retryAfter: Number(res?.retryAfter || 0) };
+      }
+      if (!sec.salt || !sec.pinHash) {
+        const err = new Error('The Omnitrix has not been configured yet.');
+        err.code = 'PIN_NOT_CONFIGURED';
+        throw err;
+      }
+      const candidate = await pbkdf2Hex(pin, sec.salt, sec.iterations || 120000);
+      if (candidate === sec.pinHash) {
+        sec.failedAttempts = 0; sec.lockedUntil = 0;
+        writeSecurity(sec);
+        setSessionUnlocked(true);
+        return { ok: true, unlocked: true };
+      }
+      sec.failedAttempts = (sec.failedAttempts || 0) + 1;
+      if (sec.failedAttempts >= 5) {
+        sec.failedAttempts = 0;
+        sec.lockedUntil = nowSec + 60;
+      }
+      writeSecurity(sec);
+      return { ok: false, retryAfter: sec.lockedUntil > nowSec ? 60 : 0 };
+    }
+
+    if (action === 'members') {
+      const prof = getLocalProfile();
+      return {
+        members: [{
+          userId: LOCAL_UID,
+          firstName: prof.name,
+          lastName: '',
+          username: prof.handle,
+          enabled: true,
+          unlocked: true,
+          requested: false
+        }]
+      };
+    }
+
+    if (action === 'ownerSessions') return { sessions: [] };
+    if (action === 'addMember' || action === 'revokeMember' || action === 'revokeOwnerWorkspace') {
+      return { ok: true };
+    }
+    if (action === 'loginAsOwner') {
+      return { ok: true, ownerWorkspace: false };
+    }
+    return { ok: true };
+  }
+
+  // ---- 6. Local Serverless Endpoint Router ---------------------------------
+  async function dispatchLocalServerless(endpoint, input) {
+    if (endpoint === 'access') return handleAccess(input);
+
+    if (endpoint === 'notes') {
+      if (input?.action === 'load') {
+        const snap = await loadFeatureSnapshot('notes');
+        // Migrate legacy local device notes if snapshot is empty
+        let notes = Array.isArray(snap.data) ? snap.data : null;
+        if (notes === null) {
+          const legacy = readJson(LOCAL_SCOPE + 'shytphone-notes-v1', null) || readJson(LOCAL_SCOPE + 'shytphone-notes-unsynced-v1', null);
+          notes = Array.isArray(legacy) ? legacy : [];
+          if (notes.length) await saveFeatureSnapshot('notes', notes);
+        }
+        return { notes, updatedAt: snap.updatedAt || 0 };
+      }
+      if (input?.action === 'save') {
+        const notes = Array.isArray(input.notes) ? input.notes : [];
+        const res = await saveFeatureSnapshot('notes', notes, null, input.expectedUpdatedAt ?? null);
+        return res.ok ? { ok: true, updatedAt: res.updatedAt } : { ok: false, conflict: !!res.conflict, updatedAt: res.updatedAt };
+      }
+    }
+
+    if (endpoint === 'note_settings') {
+      if (input?.action === 'load') {
+        if (nativeStorage) {
+          try {
+            const res = await nativeStorage.getNotePin();
+            if (res?.settings) return { settings: res.settings };
+          } catch (_) {}
+        }
+        return { settings: readJson(NOTE_PIN_KEY, null) };
+      }
+      if (input?.action === 'create') {
+        const settings = { salt: String(input.salt || ''), pinHash: String(input.pinHash || '') };
+        if (!settings.salt || !settings.pinHash) return { ok: false };
+        if (nativeStorage) {
+          try { await nativeStorage.saveNotePin(settings); } catch (_) {}
+        }
+        writeJson(NOTE_PIN_KEY, settings);
+        return { ok: true };
+      }
+    }
+
+    if (endpoint === 'todos') {
+      if (input?.action === 'load') {
+        const snap = await loadFeatureSnapshot('todos');
+        return { data: snap.data, revision: snap.revision };
+      }
+      if (input?.action === 'save') {
+        const res = await saveFeatureSnapshot('todos', input.data, input.revision ?? null, null);
+        return res.ok ? { ok: true, revision: res.revision } : { ok: false, conflict: !!res.conflict, revision: res.revision };
+      }
+    }
+
+    if (endpoint === 'goals') {
+      if (input?.action === 'load') {
+        const snap = await loadFeatureSnapshot('goals');
+        const payload = snap.data && typeof snap.data === 'object' ? snap.data : { goals: [], tasks: [] };
+        return { goals: Array.isArray(payload.goals) ? payload.goals : [], tasks: Array.isArray(payload.tasks) ? payload.tasks : [], revision: snap.revision };
+      }
+      if (input?.action === 'save') {
+        const res = await saveFeatureSnapshot('goals', { goals: input.goals || [], tasks: input.tasks || [] }, input.revision ?? null, null);
+        return res.ok ? { ok: true, revision: res.revision } : { ok: false, conflict: !!res.conflict, revision: res.revision };
+      }
+    }
+
+    if (endpoint === 'shytlyf' || endpoint === 'sheeshlyf' || endpoint === 'sheeshlyf2') {
+      if (input?.action === 'load') {
+        const snap = await loadFeatureSnapshot(endpoint);
+        return { data: snap.data, updatedAt: snap.updatedAt || 0 };
+      }
+      if (input?.action === 'save') {
+        const res = await saveFeatureSnapshot(endpoint, input.data, null, input.expectedUpdatedAt ?? null);
+        return res.ok ? { ok: true, updatedAt: res.updatedAt } : { ok: false, conflict: !!res.conflict, updatedAt: res.updatedAt };
+      }
+    }
+
+    if (endpoint === 'claude_journal') {
+      if (input?.action === 'load') {
+        const snap = await loadFeatureSnapshot('claude_journal');
+        return { entries: Array.isArray(snap.data) ? snap.data : [], updatedAt: snap.updatedAt || 0 };
+      }
+      if (input?.action === 'save') {
+        const entries = Array.isArray(input.entries) ? input.entries : [];
+        const res = await saveFeatureSnapshot('claude_journal', entries, null, input.expectedUpdatedAt ?? null);
+        return res.ok ? { ok: true, updatedAt: res.updatedAt } : { ok: false, conflict: !!res.conflict, updatedAt: res.updatedAt };
+      }
+    }
+
+    if (endpoint === 'journal_media') {
+      const action = input?.action || 'get';
+      if (action === 'upload') {
+        if (nativeMedia) {
+          const res = await nativeMedia.saveJournalMedia({ dataUrl: String(input.dataUrl || '') });
+          return res;
+        }
+        const id = await idbAdd('journal_media', { dataUrl: String(input.dataUrl || ''), createdAt: Date.now() });
+        return { id, mimeType: 'image/jpeg', size: String(input.dataUrl || '').length };
+      }
+      if (action === 'get') {
+        const ids = Array.isArray(input?.ids) ? input.ids : [];
+        if (nativeMedia) {
+          return await nativeMedia.getJournalMedia({ ids });
+        }
+        const items = [];
+        for (const id of ids) {
+          const row = await idbGet('journal_media', id);
+          if (row?.dataUrl) items.push({ id: row.id, dataUrl: row.dataUrl });
+        }
+        return { items };
+      }
+      if (action === 'delete') {
+        if (nativeMedia) return await nativeMedia.deleteMedia({ kind: 'journal_media', ids: [Number(input?.id)] });
+        await idbDelete('journal_media', input?.id);
+        return { ok: true, id: Number(input?.id) };
+      }
+    }
+
+    if (endpoint === 'gallery') {
+      const offset = Number.isSafeInteger(input?.offset) && input.offset >= 0 ? input.offset : 0;
+      const limit = 12;
+      if (nativeMedia) {
+        return await nativeMedia.listGallery({ offset, limit });
+      }
+      const all = (await idbGetAll('gallery')).sort((a, b) => (b.date || 0) - (a.date || 0));
+      const slice = all.slice(offset, offset + limit);
+      return {
+        items: slice,
+        count: slice.length,
+        indexedCount: all.length,
+        nextOffset: offset + slice.length < all.length ? offset + slice.length : null,
+        failedCount: 0,
+        failedItems: [],
+        isAdmin: true,
+        channelStatus: 'local',
+        channelError: null,
+        standalone: true
+      };
+    }
+
+    if (endpoint === 'gallery_delete') {
+      const ids = Array.isArray(input?.ids) ? input.ids.map(Number).filter(n => Number.isSafeInteger(n) && n > 0) : [];
+      if (nativeMedia) return await nativeMedia.deleteMedia({ kind: 'gallery', ids });
+      const deleted = [];
+      for (const id of ids) {
+        if (await idbDelete('gallery', id)) deleted.push(id);
+      }
+      return { deleted, failed: [] };
+    }
+
+    if (endpoint === 'music') {
+      if (input?.action === 'playlists') {
+        const snap = await loadFeatureSnapshot('music_playlists');
+        return { playlists: Array.isArray(snap.data) ? snap.data : [], revision: snap.revision };
+      }
+      if (input?.action === 'savePlaylists') {
+        const playlists = Array.isArray(input.playlists) ? input.playlists : [];
+        const res = await saveFeatureSnapshot('music_playlists', playlists, input.revision ?? null, null);
+        return res.ok ? { ok: true, revision: res.revision, count: playlists.length } : { ok: false, conflict: !!res.conflict, revision: res.revision };
+      }
+      if (input?.action === 'chunk') {
+        const trackId = Number(input.trackId), offset = Number(input.offset) || 0;
+        const CHUNK_BYTES = 1024 * 1024;
+        if (nativeMedia) {
+          return await nativeMedia.readMusicChunk({ trackId, offset, length: CHUNK_BYTES });
+        }
+        const row = await idbGet('music', trackId);
+        if (!row || !row.buffer) return { error: { code: 'TRACK_NOT_FOUND', message: 'Track not found in local library.' } };
+        const buf = row.buffer instanceof ArrayBuffer ? row.buffer : new Uint8Array(row.buffer).buffer;
+        const total = buf.byteLength;
+        if (offset >= total) return { error: { code: 'INVALID_CHUNK_OFFSET', message: 'Chunk outside track bounds.' } };
+        const end = Math.min(total, offset + CHUNK_BYTES);
+        return {
+          ok: true,
+          trackId,
+          totalBytes: total,
+          offset,
+          nextOffset: end < total ? end : null,
+          mimeType: row.mimeType || 'audio/mpeg',
+          chunkBase64: arrayBufferToBase64(buf.slice(offset, end))
+        };
+      }
+      const offset = Number.isSafeInteger(input?.offset) && input.offset >= 0 ? input.offset : 0;
+      const limit = 20;
+      if (nativeMedia) {
+        return await nativeMedia.listMusic({ offset, limit });
+      }
+      const all = (await idbGetAll('music')).sort((a, b) => (b.date || 0) - (a.date || 0));
+      const slice = all.slice(offset, offset + limit).map(t => ({
+        id: t.id,
+        title: t.title || t.fileName || 'Untitled track',
+        artist: t.artist || '',
+        duration: t.duration || 0,
+        mimeType: t.mimeType || 'audio/mpeg',
+        fileName: t.fileName || '',
+        fileSize: t.fileSize || 0,
+        date: t.date || 0
+      }));
+      return {
+        items: slice,
+        count: slice.length,
+        indexedCount: all.length,
+        nextOffset: offset + slice.length < all.length ? offset + slice.length : null,
+        storage: { status: 'local', isAdmin: true, error: null },
+        standalone: true,
+        diagnostic: { code: 'MUSIC_LOCAL_READY', stage: 'local_library', indexedTracks: all.length, storageStatus: 'local', storageAdmin: true, storageError: null }
+      };
+    }
+
+    if (endpoint === 'preferences') {
+      if (input?.action === 'load') {
+        const snap = await loadFeatureSnapshot('preferences');
+        return { data: snap.data, revision: snap.revision };
+      }
+      if (input?.action === 'save') {
+        const res = await saveFeatureSnapshot('preferences', input.data, input.revision ?? null, null);
+        return res.ok ? { ok: true, revision: res.revision } : { ok: false, conflict: !!res.conflict, revision: res.revision };
+      }
+    }
+
+    throw new Error('Unknown endpoint: ' + endpoint);
+  }
+
+  // ---- 7. Telegram.WebApp Compatibility Shim (when not in real Telegram) ---
+  function getLocalProfile() {
+    const p = readJson(PROFILE_KEY, null);
+    return {
+      name: String(p?.name || 'Sheesh').slice(0, 48),
+      handle: String(p?.handle || 'sheesh').slice(0, 32)
+    };
+  }
+  function saveLocalProfile(name, handle) {
+    const clean = {
+      name: String(name || 'Sheesh').trim().slice(0, 48) || 'Sheesh',
+      handle: String(handle || 'sheesh').trim().replace(/^@/, '').slice(0, 32) || 'sheesh'
+    };
+    writeJson(PROFILE_KEY, clean);
+    return clean;
+  }
+
+  let backCallback = null;
+  if (!hasGenuineTelegram) {
+    const prof = getLocalProfile();
+    window.Telegram = window.Telegram || {};
+    window.Telegram.WebApp = {
+      __isSheeshShim: true,
+      initData: '',
+      initDataUnsafe: {
+        user: {
+          id: LOCAL_UID,
+          first_name: prof.name,
+          last_name: '',
+          username: prof.handle
+        }
+      },
+      platform: isNativeAndroid ? 'android' : 'web',
+      version: '7.0',
+      ready() {},
+      expand() {},
+      disableVerticalSwipes() {},
+      setHeaderColor() {},
+      setBackgroundColor() {},
+      openLink(url) {
+        if (!/^https?:\/\//i.test(String(url || ''))) return;
+        window.open(url, '_blank', 'noopener');
+      },
+      showAlert(msg) {
+        try { alert(String(msg || '')); } catch (_) {}
+      },
+      showPopup(opts) {
+        try { alert(String(opts?.message || opts?.title || '')); } catch (_) {}
+      },
+      BackButton: {
+        show() {},
+        hide() {},
+        onClick(cb) { backCallback = typeof cb === 'function' ? cb : null; }
+      },
+      HapticFeedback: {
+        impactOccurred(style) {
+          if (capPlugins.Haptics?.impact) {
+            const map = { light: 'LIGHT', medium: 'MEDIUM', heavy: 'HEAVY', rigid: 'HEAVY', soft: 'LIGHT' };
+            capPlugins.Haptics.impact({ style: map[style] || 'LIGHT' }).catch(() => {});
+          } else {
+            try { navigator.vibrate?.(style === 'heavy' ? 24 : 10); } catch (_) {}
+          }
+        },
+        selectionChanged() {
+          if (capPlugins.Haptics?.selectionChanged) capPlugins.Haptics.selectionChanged().catch(() => {});
+          else { try { navigator.vibrate?.(5); } catch (_) {} }
+        },
+        notificationOccurred(type) {
+          if (capPlugins.Haptics?.notification) {
+            const map = { success: 'SUCCESS', warning: 'WARNING', error: 'ERROR' };
+            capPlugins.Haptics.notification({ type: map[type] || 'SUCCESS' }).catch(() => {});
+          } else {
+            try { navigator.vibrate?.(type === 'error' ? [40, 30, 40] : 18); } catch (_) {}
+          }
+        }
+      },
+      Serverless: {
+        call(endpoint, input, callback) {
+          Promise.resolve()
+            .then(() => dispatchLocalServerless(String(endpoint || ''), input || {}))
+            .then(result => callback?.(null, { result }))
+            .catch(err => callback?.(err instanceof Error ? err : new Error(String(err || 'Request failed'))));
+        }
+      }
+    };
+  }
+
+  // ---- 8. Public SheeshPlatform API (SAF, Media Import, Native Features) ---
+  function pickBrowserFiles(accept, multiple = true) {
+    return new Promise(resolve => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = accept;
+      input.multiple = !!multiple;
+      input.style.display = 'none';
+      document.body.appendChild(input);
+      let settled = false;
+      const done = files => {
+        if (settled) return;
+        settled = true;
+        input.remove();
+        resolve(files);
+      };
+      input.addEventListener('change', () => done([...(input.files || [])]));
+      window.addEventListener('focus', () => setTimeout(() => { if (!input.files?.length) done([]); }, 400), { once: true });
+      input.click();
+    });
+  }
+
+  function fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Could not read file'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function probeAudioDuration(file) {
+    return new Promise(resolve => {
+      try {
+        const url = URL.createObjectURL(file);
+        const audio = document.createElement('audio');
+        audio.preload = 'metadata';
+        const cleanup = dur => { URL.revokeObjectURL(url); resolve(Number.isFinite(dur) ? Math.round(dur) : 0); };
+        audio.onloadedmetadata = () => cleanup(audio.duration);
+        audio.onerror = () => cleanup(0);
+        setTimeout(() => cleanup(0), 2500);
+        audio.src = url;
+      } catch (_) { resolve(0); }
+    });
+  }
+
+  async function importGalleryPhotos() {
+    if (nativeMedia) {
+      return await nativeMedia.importGalleryPhotos();
+    }
+    const files = await pickBrowserFiles('image/*', true);
+    if (!files.length) return { imported: 0, cancelled: true };
+    let imported = 0;
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) continue;
+      const dataUrl = await fileToDataUrl(file);
+      await idbAdd('gallery', {
+        type: 'photo',
+        mimeType: file.type || 'image/jpeg',
+        dataUrl,
+        caption: file.name.replace(/\.[^.]+$/, ''),
+        date: Math.floor(Date.now() / 1000)
+      });
+      imported++;
+    }
+    return { imported };
+  }
+
+  async function importMusicFiles() {
+    if (nativeMedia) {
+      return await nativeMedia.importMusicFiles();
+    }
+    const files = await pickBrowserFiles('audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac', true);
+    if (!files.length) return { imported: 0, cancelled: true };
+    let imported = 0;
+    for (const file of files) {
+      const buffer = await file.arrayBuffer();
+      const duration = await probeAudioDuration(file);
+      const cleanName = file.name.replace(/\.[^.]+$/, '');
+      const parts = cleanName.split(' - ');
+      const artist = parts.length > 1 ? parts[0].trim() : '';
+      const title = parts.length > 1 ? parts.slice(1).join(' - ').trim() : cleanName;
+      await idbAdd('music', {
+        fileName: file.name,
+        title: title || cleanName || 'Untitled track',
+        artist,
+        duration,
+        mimeType: file.type || 'audio/mpeg',
+        fileSize: file.size,
+        date: Math.floor(Date.now() / 1000),
+        buffer
+      });
+      imported++;
+    }
+    return { imported };
+  }
+
+  async function importMusicFolder() {
+    if (nativeMedia) {
+      return await nativeMedia.importMusicFolder();
+    }
+    return importMusicFiles();
+  }
+
+  async function deleteMusicTrack(trackId) {
+    if (nativeMedia) return await nativeMedia.deleteMedia({ kind: 'music', ids: [Number(trackId)] });
+    return await idbDelete('music', trackId);
+  }
+
+  async function exportDocument(filename, content, mimeType = 'application/json') {
+    const text = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
+    if (nativeStorage) {
+      try {
+        const bytes = new TextEncoder().encode(text);
+        const contentBase64 = arrayBufferToBase64(bytes.buffer);
+        const res = await nativeStorage.exportFile({ filename, mimeType, contentBase64 });
+        if (res?.ok) return res;
+        if (res?.cancelled) return res;
+      } catch (err) {
+        console.warn('Native SAF export fallback to blob', err);
+      }
+    }
+    const blob = new Blob([text], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    return { ok: true };
+  }
+
+  async function exportWorkspaceBackup() {
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith(LOCAL_SCOPE) || k.startsWith('shytphone') || k.startsWith('sheeshphone'))) {
+        data[k] = localStorage.getItem(k);
+      }
+    }
+    const payload = {
+      app: "Sheesh's Phone",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      kv: data
+    };
+    const dateTag = new Date().toISOString().slice(0, 10);
+    return exportDocument('sheeshs-phone-backup-' + dateTag + '.json', JSON.stringify(payload, null, 2), 'application/json');
+  }
+
+  async function importWorkspaceBackup() {
+    let raw = '';
+    if (nativeStorage) {
+      const res = await nativeStorage.pickJsonFile();
+      if (res?.cancelled) return { imported: 0, cancelled: true };
+      raw = res?.text || '';
+    } else {
+      const files = await pickBrowserFiles('application/json,.json', false);
+      if (!files.length) return { imported: 0, cancelled: true };
+      raw = await files[0].text();
+    }
+    const parsed = JSON.parse(raw);
+    const kv = parsed?.kv && typeof parsed.kv === 'object' ? parsed.kv : parsed;
+    if (!kv || typeof kv !== 'object' || Array.isArray(kv)) throw new Error('Invalid backup format.');
+    let count = 0;
+    for (const [k, v] of Object.entries(kv)) {
+      if (typeof k !== 'string' || typeof v !== 'string') continue;
+      if (k.startsWith('shytphone') || k.startsWith('sheeshphone')) {
+        localStorage.setItem(k, v);
+        count++;
+      }
+    }
+    return { imported: count };
+  }
+
+  async function shareText({ title, text, url }) {
+    if (capPlugins.Share?.share) {
+      try { await capPlugins.Share.share({ title, text, url }); return true; } catch (_) {}
+    }
+    if (navigator.share) {
+      try { await navigator.share({ title, text, url }); return true; } catch (_) {}
+    }
+    if (capPlugins.Clipboard?.write) {
+      try { await capPlugins.Clipboard.write({ string: [title, text, url].filter(Boolean).join('\n') }); return true; } catch (_) {}
+    }
+    if (navigator.clipboard?.writeText) {
+      try { await navigator.clipboard.writeText([title, text, url].filter(Boolean).join('\n')); return true; } catch (_) {}
+    }
+    return false;
+  }
+
+  async function notifyNative({ title, body, id }) {
+    if (!capPlugins.LocalNotifications) return;
+    try {
+      const perm = await capPlugins.LocalNotifications.checkPermissions();
+      if (perm?.display === 'granted') {
+        await capPlugins.LocalNotifications.schedule({
+          notifications: [{
+            id: Number(id) || Math.floor(Math.random() * 1000000),
+            title: String(title || "Sheesh's Phone"),
+            body: String(body || ''),
+            schedule: { at: new Date(Date.now() + 200) }
+          }]
+        });
+      }
+    } catch (_) {}
+  }
+
+  function syncThemeWithNative(theme) {
+    const isLight = theme === 'light';
+    if (capPlugins.StatusBar) {
+      try {
+        capPlugins.StatusBar.setStyle({ style: isLight ? 'LIGHT' : 'DARK' }).catch(() => {});
+        capPlugins.StatusBar.setBackgroundColor({ color: isLight ? '#f2f3f7' : '#11131b' }).catch(() => {});
+      } catch (_) {}
+    }
+    if (nativeDevice?.setSystemBarsTheme) {
+      nativeDevice.setSystemBarsTheme({ light: isLight }).catch(() => {});
+    }
+  }
+
+  // ---- 9. Native Capacitor Lifecycle (Back button, StatusBar, Splash) ------
+  if (capPlugins.App?.addListener) {
+    capPlugins.App.addListener('backButton', ({ canGoBack }) => {
+      if (typeof window.SheeshNavigateBack === 'function') {
+        const handled = window.SheeshNavigateBack();
+        if (handled) return;
+      } else if (backCallback) {
+        backCallback();
+        return;
+      }
+      if (canGoBack) window.history.back();
+      else capPlugins.App.minimizeApp?.();
+    });
+  }
+  if (capPlugins.SplashScreen?.hide) {
+    window.addEventListener('load', () => {
+      setTimeout(() => capPlugins.SplashScreen.hide().catch(() => {}), 150);
+    }, { once: true });
+  }
+
+  window.SheeshPlatform = {
+    isStandalone: !hasGenuineTelegram,
+    isNativeAndroid,
+    localUserId: LOCAL_UID,
+    getProfile: getLocalProfile,
+    saveProfile: saveLocalProfile,
+    importGalleryPhotos,
+    importMusicFiles,
+    importMusicFolder,
+    deleteMusicTrack,
+    exportDocument,
+    exportWorkspaceBackup,
+    importWorkspaceBackup,
+    shareText,
+    notifyNative,
+    syncThemeWithNative,
+    isOnline: () => navigator.onLine !== false,
+    callLocal: dispatchLocalServerless
+  };
+})();

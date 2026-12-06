@@ -21,6 +21,7 @@
     const item={id:'n_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),app:String(app).slice(0,32),title:String(title).slice(0,100),body:String(body).slice(0,240),route:route||info.route,icon:icon||info.icon,when:Number(when)||Date.now()};
     notifications.unshift(item);notifications=notifications.slice(0,40);persist();renderNotifications();
     window.dispatchEvent(new CustomEvent('shytphone:notification-added',{detail:item}));
+    window.SheeshPlatform?.notifyNative?.({title:item.app+': '+item.title,body:item.body});
     return item.id;
   }
   function relativeTime(value){const seconds=Math.max(0,Math.floor((Date.now()-value)/1000));if(seconds<60)return 'Just now';if(seconds<3600)return Math.floor(seconds/60)+'m ago';if(seconds<86400)return Math.floor(seconds/3600)+'h ago';return Math.floor(seconds/86400)+'d ago'}

@@ -140,7 +140,7 @@
     root.querySelector('#lgFilter').addEventListener('change',filter);
     root.querySelector('[data-goals-close]').addEventListener('click',()=>{if(embedded)close();else document.getElementById('navHome')?.click()});
     root.querySelector('[data-goals-resolve]')?.addEventListener('click',resolveGoalsConflict);
-    root.querySelector('[data-goals-backup]')?.addEventListener('click',()=>{const data=localStorage.getItem(syncBackupKey);if(!data)return;const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='shytphone-goals-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+    root.querySelector('[data-goals-backup]')?.addEventListener('click',()=>{const data=localStorage.getItem(syncBackupKey);if(!data)return;if(window.SheeshPlatform?.exportDocument){window.SheeshPlatform.exportDocument('shytphone-goals-backup.json',data,'application/json');return;}const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='shytphone-goals-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
     filter();
   }
   function renderAreaPicker(){

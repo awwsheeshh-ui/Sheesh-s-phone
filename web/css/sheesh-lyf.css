@@ -1,5 +1,5 @@
 /* Sheesh's Lyf. Its own light look, independent of the phone theme. */
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap');
+@import url('/css/fonts.css');
 
 .sheesh-lyf-art{background:linear-gradient(180deg,#5b63d6 0%,#ff9e7a 62%,#17204d 63%)!important;color:#fff}
 .sheesh-lyf-art svg{width:34px;height:34px}

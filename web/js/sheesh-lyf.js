@@ -313,7 +313,12 @@
     stopfocus: () => { if (confirm('Stop this focus session? It will not be counted.')) { C.disk.del(C.TIMER); render(); } },
     postcard: () => postcard(),
     import: () => { toast('Looking in Shyt Lyf'); C.importShytLyf(n => { closeSheet(); toast(n ? `Brought over ${plural(n, 'item')}` : 'Nothing new to bring over'); render(); }); },
-    export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({app: 'sheesh-lyf', records: C.all()})], {type: 'application/json'})); a.download = 'sheesh-lyf-' + ymd() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); },
+    export: () => {
+      const payload = JSON.stringify({app: 'sheesh-lyf', records: C.all()});
+      const filename = 'sheesh-lyf-' + ymd() + '.json';
+      if (window.SheeshPlatform?.exportDocument) { window.SheeshPlatform.exportDocument(filename, payload, 'application/json'); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([payload], {type: 'application/json'})); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    },
     restore: () => wrap.querySelector('[data-file]').click(),
     wipe: () => { if (confirm("Erase everything in Sheesh's Lyf? Shyt Lyf is not touched.") && confirm('Last check: erase it all?')) { C.wipe(); C.disk.del(C.TIMER); closeSheet(); S.tab = 'today'; S.detail = null; render(); } },
   };

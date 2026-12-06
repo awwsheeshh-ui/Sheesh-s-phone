@@ -397,8 +397,8 @@
         diagnostic('STORAGE_CHANNEL_CHECK_FAILED', 'telegram_storage_access', storage.error || 'Could not verify the Telegram storage channel.');
         status('Music index loaded, but Telegram storage access check failed.', 'warning');
       } else if (!tracks.length) {
-        diagnostic('MUSIC_LIBRARY_EMPTY', 'library_query', 'No tracks are indexed for this Telegram account.', { storageStatus: storage.status, storageAdmin: storage.isAdmin });
-        status('No tracks found. DM /music to the Shytphone bot, send audio, then /done.', 'warning');
+        diagnostic('MUSIC_LIBRARY_EMPTY', 'library_query', 'No tracks are indexed in the local library.', { storageStatus: storage.status, storageAdmin: storage.isAdmin });
+        status(window.SheeshPlatform?.isStandalone ? 'No songs yet. Tap + to import audio files from your device.' : 'No tracks found. DM /music to the Shytphone bot, send audio, then /done.', 'warning');
       } else {
         status(plural(tracks.length, 'track') + ' in your library', 'info');
         if (storage.isAdmin === false) diagnostic('STORAGE_BOT_NOT_ADMIN', 'telegram_storage_access', 'The bot is not an administrator in its configured storage channel.', { storageStatus: storage.status });
@@ -712,8 +712,11 @@
     openSheet(sheetHead('Music settings') +
       '<label class="mx-setting"><span>' + svg('bell', 20) + '<span><strong>Notification controls</strong><small>Show playback controls in the media notification and lock screen when supported</small></span></span><span class="mx-switch"><input type="checkbox" id="musicMediaControls" ' + (on ? 'checked' : '') + '><i></i></span></label>' +
       '<div class="mx-stats"><div><b>' + tracks.length + '</b><small>Songs</small></div><div><b>' + albumList().length + '</b><small>Albums</small></div><div><b>' + playlists.length + '</b><small>Playlists</small></div><div><b>' + likedIds.filter(id => byId(id)).length + '</b><small>Liked</small></div></div>' +
-      '<div class="mx-opts">' + opt('sync', 'sync', 'Re-sync library from Telegram') + opt('clear-history', 'clock', 'Clear listening history & play counts', '', 'danger') + '</div>' +
-      '<p class="mx-hint">Add songs: DM your Shytphone bot <b>/music</b>, send audio files, then <b>/done</b>.</p>');
+      '<div class="mx-opts">' +
+      (window.SheeshPlatform?.isStandalone ? opt('import-music', 'plus', 'Import audio files from device') + opt('import-music-folder', 'plus', 'Import music folder') : '') +
+      opt('sync', 'sync', window.SheeshPlatform?.isStandalone ? 'Refresh local library' : 'Re-sync library from Telegram') +
+      opt('clear-history', 'clock', 'Clear listening history & play counts', '', 'danger') + '</div>' +
+      '<p class="mx-hint">' + (window.SheeshPlatform?.isStandalone ? 'All imported tracks are saved privately inside Sheesh\'s Phone for offline playback.' : 'Add songs: DM your Shytphone bot <b>/music</b>, send audio files, then <b>/done</b>.') + '</p>');
   }
 
   /* ---------- player overlay ---------- */
@@ -756,6 +759,30 @@
       case 'search-focus': setPage('songs'); setTimeout(() => $('mxSearch')?.focus(), 50); break;
       case 'more': if (offset !== null) load(true); break;
       case 'sync': closeSheet(); resync(); break;
+      case 'import-music': {
+        closeSheet();
+        if (!window.SheeshPlatform?.importMusicFiles) break;
+        status('Choose audio files to import…', 'info');
+        try {
+          const res = await window.SheeshPlatform.importMusicFiles();
+          if (res?.cancelled) { status('Import cancelled', 'info'); break; }
+          await load(false);
+          if (res?.imported) status('Imported ' + plural(res.imported, 'song'), 'info');
+        } catch (err) { status(err?.message || 'Could not import audio files', 'warning'); }
+        break;
+      }
+      case 'import-music-folder': {
+        closeSheet();
+        if (!window.SheeshPlatform?.importMusicFolder) break;
+        status('Choose a music folder to import…', 'info');
+        try {
+          const res = await window.SheeshPlatform.importMusicFolder();
+          if (res?.cancelled) { status('Import cancelled', 'info'); break; }
+          await load(false);
+          if (res?.imported) status('Imported ' + plural(res.imported, 'song') + ' from folder', 'info');
+        } catch (err) { status(err?.message || 'Could not import music folder', 'warning'); }
+        break;
+      }
       case 'settings': openSettings(); break;
       case 'mini-open': openPlayer(); break;
       case 'player-close': closePlayer(); break;

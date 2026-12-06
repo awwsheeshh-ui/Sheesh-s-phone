@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { JSDOM } from 'jsdom';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+test('no external CDN scripts, stylesheets, or font imports remain in web UI', () => {
+  const htmlFiles = ['web/index.html', 'web/omnitrix-lockscreen.html'];
+  for (const file of htmlFiles) {
+    const src = read(file);
+    assert.ok(!src.includes('telegram.org/js/telegram-web-app.js'), `${file} must not load telegram-web-app.js CDN`);
+    assert.ok(!src.includes('fonts.googleapis.com'), `${file} must not load Google Fonts CDN`);
+    assert.ok(!src.includes('cdn.jsdelivr.net'), `${file} must not load jsdelivr CDN`);
+    assert.ok(src.includes('/js/platform-bridge.js'), `${file} loads offline platform bridge`);
+  }
+  for (const name of fs.readdirSync(path.join(ROOT, 'web/css'))) {
+    if (!name.endsWith('.css')) continue;
+    const css = read(path.join('web/css', name));
+    assert.ok(!css.includes('fonts.googleapis.com'), `web/css/${name} must not import Google Fonts`);
+  }
+});
+
+test('all bundled woff2 font files referenced by fonts.css exist on disk', () => {
+  const fontsCss = read('web/css/fonts.css');
+  const refs = [...fontsCss.matchAll(/url\(['"]\.\.\/fonts\/([^'"]+)['"]\)/g)].map(m => m[1]);
+  assert.ok(refs.length >= 8, 'expected bundled font-face entries');
+  for (const file of refs) {
+    const full = path.join(ROOT, 'web/fonts', file);
+    assert.ok(fs.existsSync(full), `missing font file: web/fonts/${file}`);
+    assert.ok(fs.statSync(full).size > 1000, `font file unexpectedly empty: ${file}`);
+  }
+});
+
+function createStandaloneWindow() {
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+    url: 'https://localhost/',
+    runScripts: 'outside-only'
+  });
+  const ctx = dom.getInternalVMContext();
+  // Seed legacy guest data before loading platform-bridge to verify migration
+  dom.window.localStorage.setItem('shytphone:guest:shytphone-notes-v1', JSON.stringify([{ id: 'n1', title: 'Legacy', content: 'Kept' }]));
+  vm.runInContext(read('web/js/platform-bridge.js'), ctx, { filename: 'web/js/platform-bridge.js' });
+  return dom.window;
+}
+
+function callLocal(win, endpoint, input) {
+  return new Promise((resolve, reject) => {
+    win.Telegram.WebApp.Serverless.call(endpoint, input, (err, res) => {
+      if (err) reject(err);
+      else resolve(res?.result ?? res);
+    });
+  });
+}
+
+test('platform-bridge boots standalone offline mode and migrates legacy guest storage', async () => {
+  const win = createStandaloneWindow();
+  assert.ok(win.SheeshPlatform.isStandalone, 'reports standalone mode');
+  assert.equal(win.Telegram.WebApp.initDataUnsafe.user.id, 1);
+  assert.ok(win.localStorage.getItem('shytphone:user:1:shytphone-notes-v1')?.includes('Legacy'), 'migrates guest keys to local user scope');
+
+  const st = await callLocal(win, 'access', { action: 'status' });
+  assert.equal(st.standalone, true);
+  assert.equal(st.allowed, true);
+  assert.equal(st.lockEnabled, false);
+});
+
+test('standalone Omnitrix PIN setup, wrong-PIN rejection, unlock, and toggle work offline', async () => {
+  const win = createStandaloneWindow();
+  const saved = await callLocal(win, 'access', { action: 'setPin', pin: '4829' });
+  assert.equal(saved.ok, true);
+  assert.equal(saved.configured, true);
+
+  await callLocal(win, 'access', { action: 'lockNow' });
+  const locked = await callLocal(win, 'access', { action: 'status' });
+  assert.equal(locked.allowed, false);
+  assert.equal(locked.unlocked, false);
+
+  const bad = await callLocal(win, 'access', { action: 'verify', pin: '0000' });
+  assert.equal(bad.ok, false);
+
+  const good = await callLocal(win, 'access', { action: 'verify', pin: '4829' });
+  assert.equal(good.ok, true);
+  assert.equal(good.unlocked, true);
+
+  const unlocked = await callLocal(win, 'access', { action: 'status' });
+  assert.equal(unlocked.unlocked, true);
+});
+
+test('standalone Serverless compatibility layer persists Notes, To-Do, Goals, Sheesh Lyf 1/2, Journal, and Preferences offline', async () => {
+  const win = createStandaloneWindow();
+
+  const noteSave = await callLocal(win, 'notes', { action: 'save', notes: [{ id: 'a1', title: 'Offline Note', content: 'Works' }] });
+  assert.equal(noteSave.ok, true);
+  const noteLoad = await callLocal(win, 'notes', { action: 'load' });
+  assert.equal(noteLoad.notes.length, 1);
+  assert.equal(noteLoad.notes[0].title, 'Offline Note');
+
+  const todoSave = await callLocal(win, 'todos', { action: 'save', data: { lists: ['Inbox'], tasks: [{ id: 't1', title: 'Test APK' }] }, revision: 0 });
+  assert.equal(todoSave.ok, true);
+  const todoLoad = await callLocal(win, 'todos', { action: 'load' });
+  assert.equal(todoLoad.data.tasks[0].title, 'Test APK');
+
+  const goalsSave = await callLocal(win, 'goals', { action: 'save', goals: [{ id: 'g1', title: 'Ship Android APK' }], tasks: [], revision: 0 });
+  assert.equal(goalsSave.ok, true);
+  const goalsLoad = await callLocal(win, 'goals', { action: 'load' });
+  assert.equal(goalsLoad.goals[0].title, 'Ship Android APK');
+
+  const lyfSave = await callLocal(win, 'sheeshlyf2', { action: 'save', data: { records: [{ id: 'r1' }] } });
+  assert.equal(lyfSave.ok, true);
+  const lyfLoad = await callLocal(win, 'sheeshlyf2', { action: 'load' });
+  assert.equal(lyfLoad.data.records[0].id, 'r1');
+
+  const jrSave = await callLocal(win, 'claude_journal', { action: 'save', entries: [{ id: 'j1', text: 'Offline entry' }] });
+  assert.equal(jrSave.ok, true);
+  const jrLoad = await callLocal(win, 'claude_journal', { action: 'load' });
+  assert.equal(jrLoad.entries[0].text, 'Offline entry');
+
+  const prefSave = await callLocal(win, 'preferences', { action: 'save', data: { theme: 'light' }, revision: 0 });
+  assert.equal(prefSave.ok, true);
+  const prefLoad = await callLocal(win, 'preferences', { action: 'load' });
+  assert.equal(prefLoad.data.theme, 'light');
+
+  const gal = await callLocal(win, 'gallery', { offset: 0 });
+  assert.equal(gal.standalone, true);
+  assert.ok(Array.isArray(gal.items));
+
+  const mus = await callLocal(win, 'music', { offset: 0 });
+  assert.equal(mus.standalone, true);
+  assert.ok(Array.isArray(mus.items));
+});

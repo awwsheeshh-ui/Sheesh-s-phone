@@ -111,7 +111,9 @@ test('Omnitrix inline JavaScript parses before runtime', () => {
 
 test('Omnitrix restores the original Rubik Glitch number font without reintroducing heavy effects', () => {
   const html = read('web/omnitrix-lockscreen.html');
-  assert.ok(html.includes('family=Rubik+Glitch'), 'original number font is loaded');
+  const fontsCss = read('web/css/fonts.css');
+  assert.ok(html.includes('/css/fonts.css'), 'offline bundled fonts stylesheet is loaded');
+  assert.ok(fontsCss.includes("font-family: 'Rubik Glitch'") && fontsCss.includes('rubik-glitch-latin-400-normal.woff2'), 'original Rubik Glitch font is bundled offline');
   assert.ok(html.includes("--font-hud:'Rubik Glitch'"), 'digits use the original HUD font');
   assert.ok(html.includes('@keyframes ambientBreath'), 'subtle ambient background motion is present');
   assert.ok(html.includes('@keyframes ambientOrbit'), 'slow ambient orbit is present');

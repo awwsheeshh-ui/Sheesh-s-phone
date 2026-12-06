@@ -49,8 +49,10 @@
 
   function downloadSyncBackup(name,key){
     const data=scopedStorage.getItem(key);if(data===null)return;
+    const filename='shytphone-'+name+'-backup.json';
+    if(window.SheeshPlatform?.exportDocument){window.SheeshPlatform.exportDocument(filename,data,'application/json');return}
     const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
-    const a=document.createElement('a');a.href=url;a.download='shytphone-'+name+'-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   function showSyncBackup(button,key){document.getElementById(button)?.classList.toggle('hidden',scopedStorage.getItem(key)===null)}
 
@@ -239,6 +241,18 @@
     }
   }
   document.getElementById('gallerySync')?.addEventListener('click',()=>loadGallery());
+  const runGalleryImport=async()=>{
+    if(!window.SheeshPlatform?.importGalleryPhotos)return;
+    galleryStatus('Opening photo picker…');
+    try{
+      const res=await window.SheeshPlatform.importGalleryPhotos();
+      if(res?.cancelled){galleryStatus(galleryItems.length?galleryItems.length+' photos loaded':'Import cancelled.');return}
+      await loadGallery();
+      if(res?.imported)galleryStatus('Imported '+res.imported+' photo'+(res.imported===1?'':'s')+' to your private Gallery.');
+    }catch(error){galleryStatus(error?.message||'Could not import photos.','error')}
+  };
+  document.getElementById('galleryImport')?.addEventListener('click',runGalleryImport);
+  document.getElementById('galleryImportEmpty')?.addEventListener('click',runGalleryImport);
   document.getElementById('galleryMore')?.addEventListener('click',()=>{if(galleryNextOffset!==null)loadGallery(true)});
   document.getElementById('galleryViewer')?.addEventListener('contextmenu',e=>e.preventDefault());
   document.getElementById('galleryViewerClose')?.addEventListener('click',()=>document.getElementById('galleryViewer')?.classList.add('hidden'));
@@ -251,12 +265,54 @@
     const theme=phoneUi.theme==='light'?'light':'dark';
     document.documentElement.dataset.theme=theme;document.body.dataset.theme=theme;
     if(!phoneUi.autoHideNavigation)document.body.classList.remove('nav-auto-hidden');
+    window.SheeshPlatform?.syncThemeWithNative?.(theme);
   }
   function savePhoneUi(){scopedStorage.setItem(PHONE_UI_KEY,JSON.stringify(phoneUi));applyPhoneUi();renderPhoneSettings()}
   function renderPhoneSettings(){
     const theme=document.getElementById('themeToggle'),nav=document.getElementById('navAutoHideToggle');
     if(theme){theme.classList.toggle('is-on',phoneUi.theme==='light');theme.setAttribute('aria-checked',String(phoneUi.theme==='light'));theme.setAttribute('aria-label',phoneUi.theme==='light'?'Switch to dark theme':'Switch to white theme');theme.onclick=()=>{phoneUi.theme=phoneUi.theme==='light'?'dark':'light';savePhoneUi()}}
     if(nav){nav.classList.toggle('is-on',!!phoneUi.autoHideNavigation);nav.setAttribute('aria-checked',String(!!phoneUi.autoHideNavigation));nav.onclick=()=>{phoneUi.autoHideNavigation=!phoneUi.autoHideNavigation;savePhoneUi()}}
+    const lockToggle=document.getElementById('lockScreenToggle'),lockHint=document.getElementById('lockStatusHint'),lockSummary=document.getElementById('lockPinSummary');
+    if(lockToggle && tg?.Serverless?.call){
+      tg.Serverless.call('access',{action:'status'},(err,res)=>{
+        const st=res?.result||res||{};
+        const enabled=!!st.lockEnabled,configured=!!st.configured;
+        lockToggle.classList.toggle('is-on',enabled);
+        lockToggle.setAttribute('aria-checked',String(enabled));
+        if(lockHint)lockHint.textContent=configured?(enabled?'Omnitrix dial lock is active on launch':'Lock disabled on launch (PIN saved)'):'Set a 4-digit PIN to enable the Omnitrix dial lock';
+        if(lockSummary)lockSummary.textContent=configured?'4-digit Omnitrix code is configured.':'No Omnitrix code set yet.';
+        lockToggle.onclick=()=>{
+          if(!configured){window.ShytphoneAccessManager?.open?.();return}
+          tg.Serverless.call('access',{action:'setLockEnabled',enabled:!enabled},()=>renderPhoneSettings());
+        };
+      });
+    }
+    const manageBtn=document.getElementById('lockManageBtn'),lockNowBtn=document.getElementById('lockNowBtn');
+    if(manageBtn)manageBtn.onclick=()=>window.ShytphoneAccessManager?.open?.();
+    if(lockNowBtn)lockNowBtn.onclick=async()=>{
+      if(!tg?.Serverless?.call)return;
+      tg.Serverless.call('access',{action:'status'},async(_,res)=>{
+        const st=res?.result||res||{};
+        if(!st.configured){alert('Set a 4-digit Omnitrix code first.');window.ShytphoneAccessManager?.open?.();return}
+        if(!st.lockEnabled)await new Promise(r=>tg.Serverless.call('access',{action:'setLockEnabled',enabled:true},r));
+        window.ShytphoneAccessManager?.lockNow?.();
+      });
+    };
+    const exportBtn=document.getElementById('exportBackupBtn'),importBtn=document.getElementById('importBackupBtn'),backupText=document.getElementById('backupStatusText');
+    if(exportBtn)exportBtn.onclick=async()=>{
+      try{
+        const res=await window.SheeshPlatform?.exportWorkspaceBackup?.();
+        if(backupText&&!res?.cancelled)backupText.textContent='Backup exported successfully.';
+      }catch(e){if(backupText)backupText.textContent=e?.message||'Could not export backup.';}
+    };
+    if(importBtn)importBtn.onclick=async()=>{
+      try{
+        const res=await window.SheeshPlatform?.importWorkspaceBackup?.();
+        if(res?.cancelled)return;
+        if(backupText)backupText.textContent='Restored '+Number(res?.imported||0)+' setting/data entries. Reloading…';
+        setTimeout(()=>location.reload(),600);
+      }catch(e){if(backupText)backupText.textContent=e?.message||'Could not restore backup.';}
+    };
   }
   applyPhoneUi();
   let navScrollTimer=null;
@@ -426,16 +482,27 @@
   document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', closeApp));
   document.getElementById('navHome')?.addEventListener('click', closeApp);
   function navigateBack() {
-    if (sheeshLyfView && !sheeshLyfView.classList.contains('hidden') && window.SheeshLyf?.back()) return;
-    if (sheeshLyf2View && !sheeshLyf2View.classList.contains('hidden') && window.SheeshLyf2?.back()) return;
-    if (listSheet && !listSheet.classList.contains('hidden')) { listSheet.classList.add('hidden'); return; }
-    if (shytLyfView && !shytLyfView.classList.contains('hidden') && document.querySelector('#lyfPanel [data-goal-cancel]')) { document.querySelector('#lyfPanel [data-goal-cancel]').click(); return; }
-    if (shytLyfView && !shytLyfView.classList.contains('hidden') && lyfTab !== 'todo') { lyfTab='todo'; renderShytLyf(); return; }
-    if (!taskEditor?.classList.contains('hidden')) { try{saveCurrentTask()}catch(_){} closeTaskEditor(); return; }
-    if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden');currentNoteId=null;formatToolbar?.classList.remove('open');return; }
-    if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return;
+    const shade=document.getElementById('simShade');
+    if(shade&&shade.classList.contains('open')){shade.querySelector('#simShadeBackdrop')?.click();return true}
+    if(recentApps&&!recentApps.classList.contains('hidden')){recentApps.classList.add('hidden');return true}
+    const viewer=document.getElementById('galleryViewer');
+    if(viewer&&!viewer.classList.contains('hidden')){viewer.classList.add('hidden');return true}
+    const storeDet=document.getElementById('storeDetail');
+    if(storeDet&&!storeDet.classList.contains('hidden')){storeDet.classList.add('hidden');return true}
+    if (sheeshLyfView && !sheeshLyfView.classList.contains('hidden') && window.SheeshLyf?.back()) return true;
+    if (sheeshLyf2View && !sheeshLyf2View.classList.contains('hidden') && window.SheeshLyf2?.back()) return true;
+    if (listSheet && !listSheet.classList.contains('hidden')) { listSheet.classList.add('hidden'); return true; }
+    if (shytLyfView && !shytLyfView.classList.contains('hidden') && document.querySelector('#lyfPanel [data-goal-cancel]')) { document.querySelector('#lyfPanel [data-goal-cancel]').click(); return true; }
+    if (shytLyfView && !shytLyfView.classList.contains('hidden') && lyfTab !== 'todo') { lyfTab='todo'; renderShytLyf(); return true; }
+    if (!taskEditor?.classList.contains('hidden')) { try{saveCurrentTask()}catch(_){} closeTaskEditor(); return true; }
+    if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden');currentNoteId=null;formatToolbar?.classList.remove('open');return true; }
+    if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
+    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].some(v=>v&&!v.classList.contains('hidden'));
+    if(!anyOpen)return false;
     closeApp();
+    return true;
   }
+  window.SheeshNavigateBack = navigateBack;
   document.getElementById('navBack')?.addEventListener('click', navigateBack);
   const recentAppsList = recentApps?.querySelector('.recent-apps-list');
   const recentStorageKey = 'shytphone-recent-apps-v1';
@@ -1228,14 +1295,21 @@
     }
     try{const u=new URL(value);if(!['http:','https:'].includes(u.protocol))return '';return u.href}catch(_){return ''}
   }
+  function syncBrowserConnectivity(){
+    const banner=document.getElementById('browserOfflineBanner');
+    if(banner)banner.classList.toggle('hidden',navigator.onLine!==false);
+  }
+  window.addEventListener('online',syncBrowserConnectivity);
+  window.addEventListener('offline',syncBrowserConnectivity);
   function navigateBrowser(raw,push=true){
+    syncBrowserConnectivity();
     const url=normalizeBrowserUrl(raw);if(!url){const input=document.getElementById('browserAddress');if(input)input.setCustomValidity('Enter a valid website or search');input?.reportValidity();return}
     const input=document.getElementById('browserAddress');if(input){input.setCustomValidity('');input.value=url}
-    const frame=document.getElementById('browserFrame');if(frame)frame.src=url;
-    const label=document.getElementById('browserPageLabel');if(label)label.textContent=new URL(url).hostname;
+    const frame=document.getElementById('browserFrame');if(frame&&navigator.onLine!==false)frame.src=url;
+    const label=document.getElementById('browserPageLabel');if(label)label.textContent=navigator.onLine===false?'Offline':new URL(url).hostname;
     if(push){browserHistory.splice(browserHistoryIndex+1);browserHistory.push(url);if(browserHistory.length>60)browserHistory.shift();browserHistoryIndex=browserHistory.length-1;scopedStorage.setItem('shytphone-browser-history-v1',JSON.stringify(browserHistory))}
   }
-  function openBrowser(){renderBrowserBookmarks();if(browserHistoryIndex>=0&&browserHistory[browserHistoryIndex])navigateBrowser(browserHistory[browserHistoryIndex],false);else{const frame=document.getElementById('browserFrame');if(frame)frame.src='about:blank';const label=document.getElementById('browserPageLabel');if(label)label.textContent='New tab';renderBrowserBookmarks()}}
+  function openBrowser(){syncBrowserConnectivity();renderBrowserBookmarks();if(browserHistoryIndex>=0&&browserHistory[browserHistoryIndex])navigateBrowser(browserHistory[browserHistoryIndex],false);else{const frame=document.getElementById('browserFrame');if(frame)frame.src='about:blank';const label=document.getElementById('browserPageLabel');if(label)label.textContent=navigator.onLine===false?'Offline':'New tab';renderBrowserBookmarks()}}
   function renderBrowserBookmarks(){const rail=document.getElementById('browserQuicklinks');if(!rail)return;const defaults=[['Google','https://www.google.com'],['Wikipedia','https://www.wikipedia.org'],['YouTube','https://www.youtube.com']];rail.innerHTML=defaults.map(([name,url])=>'<button data-url="'+url+'">'+name+'</button>').join('')+browserBookmarks.map(b=>'<button data-url="'+escapeHtml(b.url)+'">'+escapeHtml(b.title||new URL(b.url).hostname)+'</button>').join('')+'<button id="browserBookmarkCurrent">＋ Bookmark current</button>';rail.querySelector('#browserBookmarkCurrent')?.addEventListener('click',()=>{const url=browserHistory[browserHistoryIndex];if(!url)return;const title=prompt('Bookmark name',new URL(url).hostname);if(!title?.trim())return;if(!browserBookmarks.some(b=>b.url===url)){browserBookmarks.push({url,title:title.trim()});scopedStorage.setItem('shytphone-browser-bookmarks-v1',JSON.stringify(browserBookmarks))}renderBrowserBookmarks()})}
   document.getElementById('browserGo')?.addEventListener('click',()=>navigateBrowser(document.getElementById('browserAddress')?.value));
   document.getElementById('browserAddress')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();navigateBrowser(e.currentTarget.value)}});

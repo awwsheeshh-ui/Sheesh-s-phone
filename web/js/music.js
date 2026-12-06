@@ -219,7 +219,9 @@
       '<span class="mu-row-copy"><b>' + esc(t.title) + '</b><small>' + esc(t.artist || 'Unknown artist') + '</small></span>' + tail + '</div>';
   }
   const skeleton = () => '<div class="mu-skel">' + '<div class="mu-skel-row"><i></i><span><b></b><b></b></span></div>'.repeat(6) + '</div>';
-  const emptyHtml = () => '<div class="mu-empty"><span class="mu-cover lg" style="' + art('empty-state') + '">' + ic('note') + '</span><strong>Your library is waiting</strong><p>Add songs in three quick steps</p><ol><li>Open your Shytphone bot in Telegram and send <b>/music</b></li><li>Send audio files (up to 8 MB each)</li><li>Send <b>/done</b>, then refresh here</li></ol><button type="button" class="mu-btn primary" data-act="sync">' + ic('refresh') + 'Refresh library</button></div>';
+  const emptyHtml = () => window.SheeshPlatform?.isStandalone
+    ? '<div class="mu-empty"><span class="mu-cover lg" style="' + art('empty-state') + '">' + ic('note') + '</span><strong>Your library is waiting</strong><p>Import local MP3, M4A, WAV, OGG, or FLAC tracks from your device storage for offline playback.</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" class="mu-btn primary" data-act="import-music">' + ic('plus') + 'Import audio</button><button type="button" class="mu-btn soft" data-act="import-music-folder">Import folder</button></div></div>'
+    : '<div class="mu-empty"><span class="mu-cover lg" style="' + art('empty-state') + '">' + ic('note') + '</span><strong>Your library is waiting</strong><p>Add songs in three quick steps</p><ol><li>Open your Shytphone bot in Telegram and send <b>/music</b></li><li>Send audio files (up to 8 MB each)</li><li>Send <b>/done</b>, then refresh here</li></ol><button type="button" class="mu-btn primary" data-act="sync">' + ic('refresh') + 'Refresh library</button></div>';
 
   /* ───────────────────────── Page renderers ───────────────────────── */
   function renderHome() {
@@ -773,7 +775,27 @@
     'q-remove': (el, e) => { e.stopPropagation(); const i = Number(el.dataset.i); if (i > S.qIndex) S.queue.splice(i, 1); openQueueSheet(); },
     'q-clear': () => { S.queue = S.queue.slice(0, S.qIndex + 1); openQueueSheet(); },
     'clear-cache': () => { let n = 0; for (const t of S.byId.values()) if (t.blobUrl && t.id !== curId()) { URL.revokeObjectURL(t.blobUrl); t.blobUrl = ''; n++; } S.cacheOrder = S.cacheOrder.filter(id => id === curId()); status(n ? 'Cleared ' + plural(n, 'cached song') : 'Nothing to clear', 'info'); },
-    'clear-history': () => { S.recent = []; store.set('recent.v1', []); renderPage(); status('Listening history cleared', 'info'); }
+    'clear-history': () => { S.recent = []; store.set('recent.v1', []); renderPage(); status('Listening history cleared', 'info'); },
+    'import-music': async () => {
+      if (!window.SheeshPlatform?.importMusicFiles) return;
+      status('Choose audio files to import…', 'info');
+      try {
+        const res = await window.SheeshPlatform.importMusicFiles();
+        if (res?.cancelled) { status('Import cancelled', 'info'); return; }
+        await load(false);
+        status(res?.imported ? 'Imported ' + plural(res.imported, 'song') : 'No audio files imported', 'info');
+      } catch (err) { status(err?.message || 'Could not import audio files', 'warning'); }
+    },
+    'import-music-folder': async () => {
+      if (!window.SheeshPlatform?.importMusicFolder) return;
+      status('Choose a music folder to import…', 'info');
+      try {
+        const res = await window.SheeshPlatform.importMusicFolder();
+        if (res?.cancelled) { status('Import cancelled', 'info'); return; }
+        await load(false);
+        status(res?.imported ? 'Imported ' + plural(res.imported, 'song') + ' from folder' : 'No audio files found in folder', 'info');
+      } catch (err) { status(err?.message || 'Could not import music folder', 'warning'); }
+    }
   };
   function movePl(k, dir) {
     const p = playlist(S.detail?.id); if (!p) return;

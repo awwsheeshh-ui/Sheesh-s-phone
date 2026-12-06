@@ -116,7 +116,7 @@
     document.head.appendChild(style);
     manager = document.createElement('section');
     manager.id = 'accessManagerView';
-    manager.innerHTML = '<header class="am-top"><div><p class="am-eyebrow">OWNER CONTROLS</p><h2>Access Manager</h2></div><button class="am-close" type="button" aria-label="Close">×</button></header><section class="am-card"><h3>Omnitrix code</h3><p>Set or change the shared four-digit code. Existing unlocked members stay unlocked when the code changes.</p><input id="amPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="New 4-digit code"><input id="amPinConfirm" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="Confirm code"><button class="am-primary" id="amSavePin" type="button">Save code</button><div class="am-status" id="amPinStatus"></div></section><section class="am-card"><h3>Approve a member</h3><p>Enter their Telegram user ID. Approval grants access immediately; otherwise they can unlock once with the Omnitrix code.</p><div class="am-row"><input id="amUserId" inputmode="numeric" placeholder="Telegram user ID"><button class="am-primary" id="amAddMember" type="button">Add</button></div><div class="am-status" id="amMemberStatus"></div></section><section class="am-card"><h3>Members</h3><div id="amMembers"><div class="am-empty">Loading members…</div></div></section><section class="am-card"><h3>Owner workspace sessions</h3><p>Accounts currently using your private aww sheesh workspace.</p><div id="amOwnerSessions"><div class="am-empty">Loading sessions…</div></div></section>';
+    manager.innerHTML = '<header class="am-top"><div><p class="am-eyebrow">OWNER CONTROLS</p><h2>Access Manager</h2></div><button class="am-close" type="button" aria-label="Close">×</button></header><section class="am-card"><h3>Omnitrix code</h3><p>Set or change your four-digit Omnitrix lock code.</p><input id="amPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="New 4-digit code"><input id="amPinConfirm" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="Confirm code"><div class="am-row" style="margin-top:8px"><button class="am-primary" id="amSavePin" type="button">Save code</button><button class="am-muted" id="amToggleLock" type="button" style="display:none"></button><button class="am-muted" id="amLockNow" type="button" style="display:none">Lock now</button></div><div class="am-status" id="amPinStatus"></div></section><section class="am-card" id="amAddMemberCard"><h3>Approve a member</h3><p>Enter their Telegram user ID. Approval grants access immediately; otherwise they can unlock once with the Omnitrix code.</p><div class="am-row"><input id="amUserId" inputmode="numeric" placeholder="Telegram user ID"><button class="am-primary" id="amAddMember" type="button">Add</button></div><div class="am-status" id="amMemberStatus"></div></section><section class="am-card" id="amMembersCard"><h3>Members</h3><div id="amMembers"><div class="am-empty">Loading members…</div></div></section><section class="am-card" id="amOwnerSessionsCard"><h3>Owner workspace sessions</h3><p>Accounts currently using your private aww sheesh workspace.</p><div id="amOwnerSessions"><div class="am-empty">Loading sessions…</div></div></section>';
     document.body.appendChild(manager);
     manager.querySelector('.am-close').addEventListener('click', closeManager);
     $('amSavePin').addEventListener('click', savePin);
@@ -131,7 +131,37 @@
   function closeManager() { if (manager) manager.style.display = 'none'; }
   async function refreshManager() {
     try {
-      const [status, result, ownerResult] = await Promise.all([call({ action: 'status' }), call({ action: 'members' }), call({ action: 'ownerSessions' })]);
+      const status = await call({ action: 'status' });
+      const standalone = !!status.standalone;
+      $('amAddMemberCard').style.display = standalone ? 'none' : '';
+      $('amMembersCard').style.display = standalone ? 'none' : '';
+      $('amOwnerSessionsCard').style.display = standalone ? 'none' : '';
+      const toggleBtn = $('amToggleLock'), lockNowBtn = $('amLockNow');
+      if (standalone) {
+        $('amPinStatus').textContent = status.configured
+          ? (status.lockEnabled ? 'Omnitrix lock screen is ON.' : 'Omnitrix code is saved (lock screen currently OFF).')
+          : 'No code set yet. Set a 4-digit PIN to enable the Omnitrix lock screen.';
+        if (toggleBtn) {
+          toggleBtn.style.display = status.configured ? '' : 'none';
+          toggleBtn.textContent = status.lockEnabled ? 'Disable lock' : 'Enable lock';
+          toggleBtn.onclick = async () => {
+            await call({ action: 'setLockEnabled', enabled: !status.lockEnabled });
+            refreshManager();
+          };
+        }
+        if (lockNowBtn) {
+          lockNowBtn.style.display = status.configured && status.lockEnabled ? '' : 'none';
+          lockNowBtn.onclick = async () => {
+            closeManager();
+            await call({ action: 'lockNow' });
+            await checkAccess(true);
+          };
+        }
+        return;
+      }
+      if (toggleBtn) toggleBtn.style.display = 'none';
+      if (lockNowBtn) lockNowBtn.style.display = 'none';
+      const [result, ownerResult] = await Promise.all([call({ action: 'members' }), call({ action: 'ownerSessions' })]);
       $('amPinStatus').textContent = status.configured ? 'Omnitrix code is configured.' : 'No code set yet. Set one before approving members.';
       const host = $('amMembers');
       host.replaceChildren();
@@ -222,7 +252,7 @@
     try {
       const status = await call({ action: 'status' });
       if (status.isOwner) addOwnerTile();
-      addOwnerWorkspaceCard();
+      if (!status.standalone) addOwnerWorkspaceCard();
       if (lastOwnerWorkspace === null) lastOwnerWorkspace = !!status.ownerWorkspace;
       else if (lastOwnerWorkspace && !status.ownerWorkspace) { lastOwnerWorkspace = false; alert('The owner revoked this workspace session. Returning to your own Shytphone account.'); location.reload(); return; }
       else lastOwnerWorkspace = !!status.ownerWorkspace;
@@ -245,5 +275,9 @@
     pollTimer = setInterval(() => checkAccess(false), 25000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
-  window.ShytphoneAccessManager = { open: openManager, close: closeManager };
+  window.ShytphoneAccessManager = {
+    open: openManager,
+    close: closeManager,
+    lockNow: async () => { await call({ action: 'lockNow' }); await checkAccess(true); }
+  };
 })();

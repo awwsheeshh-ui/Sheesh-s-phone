@@ -348,6 +348,10 @@ function ask(title, value, done, type = 'text') {
 }
 const sure = (title, done) => { const d = dialog(title, '', [['x', 'Cancel', 'ghost'], ['ok', 'Delete', 'danger']], a => { if (a === 'ok') { d.close(); done(); } }); };
 function download(name, blobOrUrl) {
+  if (window.SheeshPlatform?.exportDocument && blobOrUrl instanceof Blob) {
+    blobOrUrl.text().then(text => window.SheeshPlatform.exportDocument(name, text, blobOrUrl.type || 'application/octet-stream')).catch(() => {});
+    return;
+  }
   const url = typeof blobOrUrl === 'string' ? blobOrUrl : URL.createObjectURL(blobOrUrl);
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   if (typeof blobOrUrl !== 'string') setTimeout(() => URL.revokeObjectURL(url), 5000);
