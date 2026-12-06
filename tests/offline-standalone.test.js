@@ -164,7 +164,7 @@ test('standalone note_settings validates PINs securely without exposing salt or 
   assert.equal((await callLocal(win, 'note_settings', { action: 'status' })).configured, false);
 });
 
-test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlugin exist', () => {
+test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlugin exist', async () => {
   const win = createStandaloneWindow();
   assert.ok(win.SheeshPlatform.rumiOverlay);
   assert.equal(win.SheeshPlatform.rumiOverlay.isSupported(), false);
@@ -248,4 +248,77 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   assert.ok(html.includes('id="rumiToolkitRestoreBtn"'));
   assert.ok(html.includes('id="rumiPermDeviceAdminBadge"'));
   assert.ok(html.includes('id="rumiOpenDeviceAdminBtn"'));
+
+  // Sheesh Backup Engine bridge, Settings UI, native files, and Future Feature Backup Rule enforcement
+  assert.ok(win.SheeshPlatform.backup && typeof win.SheeshPlatform.backup === 'object');
+  for (const fn of [
+    'isNativeSupported',
+    'getStatus',
+    'createBackup',
+    'listBackups',
+    'inspectBackup',
+    'restoreBackup',
+    'deleteBackup',
+    'exportBackupSaf',
+    'importBackupSaf',
+    'setScheduleConfig',
+    'connectGoogleDrive',
+    'disconnectGoogleDrive',
+    'uploadBackupToDrive'
+  ]) {
+    assert.equal(typeof win.SheeshPlatform.backup[fn], 'function', `Missing SheeshPlatform.backup.${fn}`);
+  }
+  const browserBackupStatus = await win.SheeshPlatform.backup.getStatus();
+  assert.equal(browserBackupStatus.ok, true);
+  assert.equal(browserBackupStatus.formatVersion, 1);
+
+  for (const uiId of [
+    'backupOverviewCard',
+    'backupRestorePointsCard',
+    'backupScheduleCard',
+    'backupDriveCard',
+    'backupNowFullBtn',
+    'backupNowIncBtn',
+    'backupRestoreList',
+    'backupFreqSeg',
+    'backupDriveConnectBtn'
+  ]) {
+    assert.ok(html.includes(`id="${uiId}"`), `Missing Settings Backup UI element #${uiId}`);
+  }
+
+  for (const relPath of [
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModels.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModule.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupManifest.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupEncryptionManager.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupRegistry.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupSerializer.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupValidator.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupMigrationManager.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupStorageProvider.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/LocalBackupProvider.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/GoogleDriveBackupProvider.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupRestoreManager.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupEngine.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModulesBuiltin.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/AndroidBackupGateway.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupScheduler.kt',
+    'android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/SheeshBackupPlugin.kt'
+  ]) {
+    assert.ok(fs.existsSync(path.join(ROOT, relPath)), `Missing backup engine file: ${relPath}`);
+  }
+
+  // Enforce Future Feature Backup Rule: every snapshot feature in platform-bridge.js must be covered in BackupModulesBuiltin.kt
+  const bridgeSrc = read('web/js/platform-bridge.js');
+  const builtinModulesSrc = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModulesBuiltin.kt');
+  const mainActSrc = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/MainActivity.kt');
+  assert.ok(mainActSrc.includes('registerPlugin(SheeshBackupPlugin::class.java)'));
+  const snapshotMatches = [...bridgeSrc.matchAll(/(?:load|save)FeatureSnapshot\('([^']+)'/g)].map(m => m[1]);
+  const allSnapshotFeatures = [...new Set([...snapshotMatches, 'shytlyf', 'sheeshlyf', 'sheeshlyf2'])];
+  for (const feat of allSnapshotFeatures) {
+    assert.ok(
+      builtinModulesSrc.includes(`"${feat}"`),
+      `Future Feature Backup Rule violation: snapshot feature "${feat}" is not registered in BackupModulesBuiltin.kt`
+    );
+  }
 });

@@ -375,8 +375,86 @@
       <h3 class="sc-settings-title">Security &amp; Lock</h3>
       <section class="settings-card"><span class="settings-icon">⌘</span><div><strong>Omnitrix Lock Screen</strong><small id="lockStatusHint">Require your 4-digit dial code on launch</small></div><button type="button" id="lockScreenToggle" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></section>
       <section class="sc-settings-card"><div><strong>Omnitrix PIN &amp; Lock</strong><small id="lockPinSummary">Manage your 4-digit Omnitrix code or lock now.</small></div><div class="sc-btn-row"><button type="button" id="lockManageBtn">Set / Change PIN</button><button type="button" id="lockNowBtn">Lock phone</button></div></section>
-      <h3 class="sc-settings-title">Local Storage &amp; Backup</h3>
-      <section class="sc-settings-card"><div><strong>Offline Backup</strong><small id="backupStatusText">All data is saved offline on this device. Export a JSON backup anytime.</small></div><div class="sc-btn-row"><button type="button" id="exportBackupBtn">Export backup</button><button type="button" id="importBackupBtn">Restore backup</button></div></section>
+      <h3 class="sc-settings-title">Backup &amp; Restore</h3>
+      <section class="sc-settings-card" id="backupOverviewCard">
+        <div class="backup-head-row">
+          <div>
+            <strong>Sheesh Backup Engine</strong>
+            <small id="backupStatusText">Checking backup health…</small>
+          </div>
+          <span class="rumi-perm-pill" id="backupHealthPill">Offline Ready</span>
+        </div>
+        <div class="backup-meta-grid" id="backupMetaGrid">
+          <div><span>Last backup</span><b id="backupLastDate">Never</b></div>
+          <div><span>Last restore</span><b id="backupLastRestore">Never</b></div>
+          <div><span>Local snapshots</span><b id="backupLocalCount">0 (0 KB)</b></div>
+          <div><span>Chain status</span><b id="backupChainInfo">Ready</b></div>
+        </div>
+        <div class="rumi-toggle-list">
+          <label class="rumi-toggle-row"><span><b>Include photos, music &amp; journal media</b><small>Bundles binary attachments inside encrypted archives</small></span><button type="button" id="backupIncludeMediaToggle" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Password-protect archive</b><small>AES-256-GCM + PBKDF2 (required for cross-device / reinstall restore)</small></span><button type="button" id="backupUsePasswordToggle" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></label>
+        </div>
+        <div class="backup-password-box hidden" id="backupPasswordBox">
+          <input type="password" id="backupPasswordInput" placeholder="Enter backup encryption password (never stored)" autocomplete="new-password">
+          <small>Warning: If you lose this password, encrypted backups cannot be recovered.</small>
+        </div>
+        <div class="sc-btn-row">
+          <button type="button" id="backupNowFullBtn">Full Backup</button>
+          <button type="button" id="backupNowIncBtn">Incremental</button>
+          <button type="button" id="importBackupBtn">Import File</button>
+          <button type="button" id="exportBackupBtn">Export JSON</button>
+        </div>
+      </section>
+
+      <section class="sc-settings-card" id="backupRestorePointsCard">
+        <div class="backup-head-row">
+          <div>
+            <strong>Available Restore Points</strong>
+            <small>Inspect, selectively restore modules, export, or delete backups</small>
+          </div>
+          <button type="button" id="backupRefreshListBtn" class="backup-mini-btn">Refresh</button>
+        </div>
+        <div class="sc-seg" role="group" aria-label="Backup location" id="backupSourceSeg">
+          <button type="button" data-backup-source="local" class="is-on">Local Device</button>
+          <button type="button" data-backup-source="google_drive">Google Drive</button>
+        </div>
+        <div class="backup-list" id="backupRestoreList"></div>
+        <div class="backup-inspect-panel hidden" id="backupInspectPanel"></div>
+      </section>
+
+      <section class="sc-settings-card" id="backupScheduleCard">
+        <div>
+          <strong>Automatic Backups</strong>
+          <small>Background WorkManager schedule with unchanged-data skipping</small>
+        </div>
+        <div class="sc-seg" role="group" aria-label="Backup schedule frequency" id="backupFreqSeg">
+          <button type="button" data-backup-freq="manual" class="is-on">Manual</button>
+          <button type="button" data-backup-freq="daily">Daily</button>
+          <button type="button" data-backup-freq="weekly">Weekly</button>
+        </div>
+        <div class="rumi-toggle-list">
+          <label class="rumi-toggle-row"><span><b>Wi-Fi only for cloud upload</b><small>Avoids mobile data usage when syncing to Drive</small></span><button type="button" id="backupSchedWifi" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>While charging only</b><small>Run scheduled backups only when plugged in</small></span><button type="button" id="backupSchedCharging" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Require healthy battery</b><small>Pause automatic backups on low battery</small></span><button type="button" id="backupSchedBattery" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Encrypt auto backups (Device Keystore)</b><small>Protects local auto backups on this device</small></span><button type="button" id="backupSchedDeviceEnc" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></label>
+          <label class="rumi-toggle-row"><span><b>Auto-upload to Google Drive</b><small>Uploads new snapshots when Drive is connected</small></span><button type="button" id="backupSchedDrive" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></label>
+        </div>
+      </section>
+
+      <section class="sc-settings-card" id="backupDriveCard">
+        <div class="backup-head-row">
+          <div>
+            <strong>Google Drive Cloud Backup</strong>
+            <small id="backupDriveStatusText">Optional · Private appDataFolder only</small>
+          </div>
+          <span class="rumi-perm-pill" id="backupDrivePill">Optional</span>
+        </div>
+        <div class="sc-btn-row">
+          <button type="button" id="backupDriveConnectBtn">Connect Drive</button>
+          <button type="button" id="backupDriveDisconnectBtn">Disconnect</button>
+          <button type="button" id="backupDriveSyncLatestBtn">Upload Latest</button>
+        </div>
+      </section>
       <h3 class="sc-settings-title" id="scSettingsTitle">Companion</h3>
       <section class="settings-card"><span class="settings-icon">♡</span><div><strong>Show companion</strong><small>A tiny floating pet that stays with you in every app</small></div><button type="button" id="scEnabled" class="settings-toggle" role="switch" aria-checked="true" aria-label="Show companion"><span></span></button></section>
       <section class="settings-card"><span class="settings-icon">✦</span><div><strong>Random behaviour</strong><small>Moods, tantrums and idle surprises on her own</small></div><button type="button" id="scRandom" class="settings-toggle" role="switch" aria-checked="true" aria-label="Random behaviour"><span></span></button></section>

@@ -6,4 +6,6 @@
     <string name="custom_url_scheme">com.awwsheeshh.sheeshsphone</string>
     <string name="rumi_accessibility_description">Optional privacy-first helper for Rumi: detects only text-field focus transitions for typing curiosity and lets Rumi perform Android Back when you tap Back in her Radial Toolkit. Never reads typed text, passwords, messages, or screen content.</string>
     <string name="rumi_device_admin_description">Optional Device Administrator permission used only when you tap Lock Phone in Rumi\'s Radial Toolkit.</string>
+    <!-- Optional Google Cloud OAuth 2.0 Web/Android Client ID for Google Drive appDataFolder backup. Leave empty to use offline local backups only. -->
+    <string name="sheesh_google_drive_client_id"></string>
 </resources>
