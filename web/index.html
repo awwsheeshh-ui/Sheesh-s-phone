@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/css/journal.css">
 <link rel="stylesheet" href="/css/goals.css">
 <link rel="stylesheet" href="/css/sheesh-lyf.css">
+<link rel="stylesheet" href="/css/music.css">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     /* Keep the launcher hidden until the server confirms an unlocked session. */
@@ -125,28 +126,132 @@
 
   <!-- APP VIEWS -->
   <section class="app-view hidden" id="musicView" aria-label="Music player">
-    <header class="music-header"><button class="back-btn" data-close aria-label="Back">←</button><div><p class="eyebrow">YOUR LIBRARY</p><h2>Music</h2></div><button type="button" id="musicSync" class="gallery-sync" aria-label="Sync music"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></header>
-    <div class="music-status" id="musicStatus" role="status" aria-live="polite">DM your Shytphone bot /music to add songs</div>
-    <details class="music-diagnostics" id="musicDiagnostics" hidden><summary>Music diagnostics · tap to inspect</summary><pre id="musicDiagnosticText"></pre><button type="button" id="musicDiagnosticCopy">Copy diagnostic report</button></details>
-    <section class="music-now-playing" id="musicNowPlaying">
-      <div class="music-artwork" id="musicArtwork"><span>♫</span></div>
-      <div class="music-track-meta"><span class="eyebrow">NOW PLAYING</span><h2 id="musicNowTitle">Choose a song</h2><p id="musicNowArtist">Your music library</p></div>
-      <div class="music-progress"><span id="musicCurrentTime">0:00</span><input id="musicSeek" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="musicDuration">0:00</span></div>
-      <div class="music-controls"><button type="button" id="musicRepeat" aria-label="Repeat playlist" title="Repeat playlist off">↻</button><button type="button" id="musicPrevious" aria-label="Previous track">|◀</button><button type="button" id="musicPlay" class="music-play" aria-label="Play">▶</button><button type="button" id="musicNext" aria-label="Next track">▶|</button></div>
-      <audio id="musicAudio" preload="metadata"></audio>
-    </section>
-    <section class="music-playlists" aria-label="Music playlists">
-      <div class="music-playlist-heading"><div><h3>Playlists</h3><small id="musicPlaylistCount">0 playlists</small></div><button type="button" id="musicPlaylistCreate">＋ New playlist</button></div>
-      <div class="music-playlist-create hidden" id="musicPlaylistCreateForm"><input id="musicPlaylistName" type="text" maxlength="80" placeholder="Playlist name" aria-label="Playlist name"><button type="button" id="musicPlaylistSave">Create</button><button type="button" id="musicPlaylistCancel">Cancel</button></div>
-      <div class="music-playlist-list" id="musicPlaylistList"><p class="music-playlist-empty">Create a playlist for your favourite songs.</p></div>
-      <div class="music-playlist-detail hidden" id="musicPlaylistDetail"><div class="music-playlist-detail-head"><div><strong id="musicPlaylistDetailName"></strong><small id="musicPlaylistDetailCount"></small></div><button type="button" id="musicPlaylistPlay">Play all</button><button type="button" id="musicPlaylistShuffle">Shuffle</button><button type="button" id="musicPlaylistDelete">Delete</button></div><div id="musicPlaylistTracks" class="music-playlist-tracks"></div></div>
-      <label class="music-add-target">Add songs to <select id="musicAddPlaylistSelect" aria-label="Choose playlist"><option value="">Select a playlist</option></select></label>
-    </section>
-    <section class="music-notification-setting"><div><strong>Notification controls</strong><small>Show playback controls in Android's media notification and lock screen when supported</small></div><label class="music-switch"><input type="checkbox" id="musicMediaControls" checked><span></span></label></section>
-    <div class="music-library-head"><div><h3>All songs</h3><span id="musicCount">0 tracks</span></div><button type="button" id="musicMore" class="hidden">Load more</button></div>
-    <div class="music-track-list" id="musicTracks"></div>
-    <div class="music-empty hidden" id="musicEmpty"><div class="music-empty-art">♫</div><strong>Your library is waiting</strong><p>Open your Shytphone bot in Telegram, send <b>/music</b>, then send audio tracks or music files. Send <b>/done</b> when finished, then sync here.</p></div>
-  </section>
+  <div class="mu-stage">
+    <div class="mu-main">
+      <header class="mu-header">
+        <button type="button" class="mu-icon-btn" data-close aria-label="Back"><i data-icon="chevronLeft"></i></button>
+        <div class="mu-header-title"><span class="mu-eyebrow">SHYTPHONE</span><h2 id="muTitle">Home</h2></div>
+        <button type="button" id="musicSync" class="mu-icon-btn" data-act="sync" aria-label="Sync music"><i data-icon="refresh"></i></button>
+        <button type="button" id="muSettingsBtn" class="mu-icon-btn" data-act="open-settings" aria-label="Music settings"><i data-icon="sliders"></i><u class="mu-dot"></u></button>
+      </header>
+
+      <main class="mu-pages" id="muPages">
+        <section class="mu-page active" data-page="home" id="muHome"></section>
+
+        <section class="mu-page" data-page="songs" id="muSongs">
+          <div class="mu-search"><i data-icon="search"></i><input id="muSearch" type="search" placeholder="Search songs or artists" autocomplete="off" aria-label="Search songs"><button type="button" class="mu-clear" id="muSearchClear" data-act="clear-search" aria-label="Clear search" hidden><i data-icon="x"></i></button></div>
+          <div class="mu-chips" id="muSort" role="tablist" aria-label="Sort songs">
+            <button type="button" class="mu-chip active" data-act="sort" data-v="recent">Recent</button>
+            <button type="button" class="mu-chip" data-act="sort" data-v="az">A–Z</button>
+            <button type="button" class="mu-chip" data-act="sort" data-v="artist">Artist</button>
+            <button type="button" class="mu-chip" data-act="sort" data-v="long">Longest</button>
+          </div>
+          <div class="mu-bar" id="muSongBar">
+            <span class="mu-sub" id="musicCount">0 songs</span>
+            <div class="mu-bar-actions">
+              <button type="button" class="mu-btn soft" data-act="shuffle-ctx" data-src="songs"><i data-icon="shuffle"></i>Shuffle</button>
+              <button type="button" class="mu-btn primary" data-act="play-all" data-src="songs"><i data-icon="play"></i>Play</button>
+            </div>
+          </div>
+          <div class="mu-list" id="musicTracks"></div>
+          <button type="button" id="musicMore" class="mu-more hidden" data-act="more">Load more songs</button>
+          <div class="mu-empty-wrap hidden" id="musicEmpty"></div>
+        </section>
+
+        <section class="mu-page" data-page="albums" id="muAlbums"></section>
+        <section class="mu-page" data-page="playlists" id="muPlaylists"></section>
+      </main>
+    </div>
+
+    <!-- Album / playlist / liked detail -->
+    <div class="mu-detail" id="muDetail" aria-live="polite"></div>
+  </div>
+
+  <!-- Dock: mini player + tab bar -->
+  <div class="mu-dock">
+    <div class="mu-mini" id="muMini" data-act="open-now" role="button" tabindex="0" aria-label="Open player">
+      <span class="mu-cover xs" id="muMiniArt"></span>
+      <span class="mu-mini-copy"><b id="muMiniTitle">Nothing playing</b><small id="muMiniArtist"></small></span>
+      <button type="button" class="mu-icon-btn" id="muMiniPrev" data-act="prev" aria-label="Previous track"><i data-icon="prev"></i></button>
+      <button type="button" class="mu-mini-play" id="muMiniPlay" data-act="toggle-play" aria-label="Play"><i data-icon="play"></i></button>
+      <button type="button" class="mu-icon-btn" id="muMiniNext" data-act="next" aria-label="Next track"><i data-icon="next"></i></button>
+      <span class="mu-mini-progress"><span id="muMiniBar"></span></span>
+    </div>
+    <nav class="mu-tabs" id="muTabs" aria-label="Music sections">
+      <button type="button" class="mu-tab active" data-act="tab" data-page="home"><i data-icon="home"></i><span>Home</span></button>
+      <button type="button" class="mu-tab" data-act="tab" data-page="songs"><i data-icon="note"></i><span>Songs</span></button>
+      <button type="button" class="mu-tab" data-act="tab" data-page="albums"><i data-icon="disc"></i><span>Albums</span></button>
+      <button type="button" class="mu-tab" data-act="tab" data-page="playlists"><i data-icon="listMusic"></i><span>Playlists</span></button>
+    </nav>
+  </div>
+
+  <!-- Full-screen Now Playing -->
+  <div class="mu-overlay mu-now" id="muNow" aria-hidden="true">
+    <div class="mu-now-top">
+      <button type="button" class="mu-icon-btn" data-act="close-now" aria-label="Close player"><i data-icon="chevronDown"></i></button>
+      <div class="mu-now-from"><small>PLAYING FROM</small><b id="muNowFrom">Library</b></div>
+      <button type="button" class="mu-icon-btn" data-act="now-menu" aria-label="Track options"><i data-icon="dots"></i></button>
+    </div>
+    <div class="mu-now-art-wrap"><div class="mu-now-art" id="musicArtwork"></div></div>
+    <div class="mu-now-meta">
+      <div class="mu-now-copy"><h2 id="musicNowTitle">Choose a song</h2><p id="musicNowArtist">Your music library</p></div>
+      <button type="button" class="mu-icon-btn lg" id="muNowFav" data-act="now-fav" aria-label="Like"><i data-icon="heart"></i></button>
+    </div>
+    <div class="mu-seek">
+      <input id="musicSeek" class="mu-range" type="range" min="0" max="1000" value="0" aria-label="Seek">
+      <div class="mu-seek-times"><span id="musicCurrentTime">0:00</span><span id="musicDuration">0:00</span></div>
+    </div>
+    <div class="mu-controls">
+      <button type="button" class="mu-ctl" id="musicShuffle" data-act="shuffle" aria-label="Shuffle"><i data-icon="shuffle"></i></button>
+      <button type="button" class="mu-ctl big" id="musicPrevious" data-act="prev" aria-label="Previous track"><i data-icon="prev"></i></button>
+      <button type="button" class="mu-play" id="musicPlay" data-act="toggle-play" aria-label="Play"><i data-icon="play"></i></button>
+      <button type="button" class="mu-ctl big" id="musicNext" data-act="next" aria-label="Next track"><i data-icon="next"></i></button>
+      <button type="button" class="mu-ctl" id="musicRepeat" data-act="repeat" aria-label="Repeat off" title="Repeat off"><i data-icon="repeat"></i></button>
+    </div>
+    <div class="mu-extras">
+      <button type="button" class="mu-extra" id="muSpeedBtn" data-act="speed-sheet"><i data-icon="gauge"></i><span id="muSpeedLabel">1×</span></button>
+      <button type="button" class="mu-extra" id="muSleepBtn" data-act="sleep-sheet"><i data-icon="timer"></i><span id="muSleepLabel">Sleep</span></button>
+      <button type="button" class="mu-extra" data-act="now-addto"><i data-icon="plusList"></i><span>Playlist</span></button>
+      <button type="button" class="mu-extra" data-act="queue-sheet"><i data-icon="queue"></i><span>Queue</span></button>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="mu-overlay mu-settings" id="muSettings" aria-hidden="true">
+    <header class="mu-header">
+      <button type="button" class="mu-icon-btn" data-act="close-settings" aria-label="Close settings"><i data-icon="chevronLeft"></i></button>
+      <div class="mu-header-title"><span class="mu-eyebrow">MUSIC</span><h2>Settings</h2></div>
+    </header>
+    <div class="mu-settings-body">
+      <div class="mu-set-card">
+        <div><strong>Notification controls</strong><small>Show playback controls in Android's media notification and lock screen when supported</small></div>
+        <label class="mu-switch"><input type="checkbox" id="musicMediaControls" checked><span></span></label>
+      </div>
+      <div class="mu-set-card">
+        <div><strong>Library</strong><small id="muSetStats">0 songs · 0 playlists</small></div>
+        <button type="button" class="mu-btn soft" data-act="sync"><i data-icon="refresh"></i>Refresh</button>
+      </div>
+      <div class="mu-set-card">
+        <div><strong>Free up memory</strong><small>Remove downloaded songs kept in memory for instant replay</small></div>
+        <button type="button" class="mu-btn soft" data-act="clear-cache">Clear</button>
+      </div>
+      <div class="mu-set-card">
+        <div><strong>Listening history</strong><small>Clear "Recently played" on Home</small></div>
+        <button type="button" class="mu-btn soft" data-act="clear-history">Clear</button>
+      </div>
+      <details class="mu-diag" id="musicDiagnostics" hidden>
+        <summary>Diagnostics · tap to inspect</summary>
+        <pre id="musicDiagnosticText"></pre>
+        <button type="button" class="mu-btn soft" id="musicDiagnosticCopy">Copy diagnostic report</button>
+      </details>
+      <p class="mu-hint">Tip: DM your Shytphone bot <b>/music</b>, send audio files, then <b>/done</b> and tap refresh.</p>
+    </div>
+  </div>
+
+  <div class="mu-sheet-host" id="muSheetHost"></div>
+  <div class="mu-toast" id="musicStatus" role="status" aria-live="polite"></div>
+  <audio id="musicAudio" preload="metadata"></audio>
+</section>
   <section class="app-view hidden" id="galleryView"><div class="gallery-header"><button class="back-btn" data-close>←</button><div class="gallery-title"><p class="eyebrow">YOUR STORAGE</p><h2>Gallery</h2></div><button class="gallery-sync" id="gallerySync" aria-label="Sync gallery"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></div><div class="gallery-status" id="galleryStatus">Your private Gallery · DM the bot /gallery to add photos</div><div class="gallery-selection-bar hidden" id="gallerySelectionBar"><span id="gallerySelectionCount">0 selected</span><button type="button" id="gallerySelectionCancel">Cancel</button><button type="button" id="gallerySelectionDelete">Delete</button></div><div class="gallery-grid" id="galleryGrid"></div><button type="button" class="hidden" id="galleryMore">Load more</button><div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Open your Shytphone bot chat, send <b>/gallery</b>, then send photos or image files. Send <b>/done</b> when finished, then sync here.</p></div><div class="gallery-viewer hidden" id="galleryViewer"><button id="galleryViewerClose" aria-label="Close">×</button><img id="galleryViewerImage" alt="Gallery image"><p id="galleryViewerCaption"></p></div></section>
   <section class="app-view hidden" id="settingsView">
     <div class="settings-screen">
