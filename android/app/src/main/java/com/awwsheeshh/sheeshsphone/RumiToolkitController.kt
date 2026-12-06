@@ -1379,8 +1379,8 @@ class RumiToolkitController(
 
         val pad = dp(10).toFloat()
         return RumiSafeBounds(
-            left = maxOf(0f, insetLeft - rootScreenLeft) + pad,
-            top = maxOf(0f, insetTop - rootScreenTop) + pad,
+            left = maxOf(0f, (insetLeft - rootScreenLeft).toFloat()) + pad,
+            top = maxOf(0f, (insetTop - rootScreenTop).toFloat()) + pad,
             right = (sw - insetRight - rootScreenLeft) - pad,
             bottom = (sh - insetBottom - rootScreenTop) - pad
         )
