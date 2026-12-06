@@ -23,11 +23,13 @@
     {id:'hairpin',label:'Hairpins',items:[['clip','Hair clip','📎'],['ribbon','Ribbon','🎀'],['star','Star pin','⭐']]}
   ];
   const defaults=()=>({version:1,rumiName:'Rumi',userName:'',useUserName:true,personalities:['playful','sweet'],intensity:3,wardrobe:{},outfits:[]});
+  function normalizeWardrobe(value){const source=value&&typeof value==='object'?value:{};const clean={...source};categories.forEach(c=>{const chosen=source[c.id];clean[c.id]=c.items.some(item=>item[0]===chosen)?chosen:undefined;if(clean[c.id]===undefined)delete clean[c.id]});return clean}
+  function normalizeProfile(value){const source=value&&typeof value==='object'?value:{};const base={...defaults(),...source};base.rumiName=String(base.rumiName||'Rumi').trim().slice(0,24)||'Rumi';base.userName=String(base.userName||'').trim().slice(0,32);base.useUserName=base.useUserName!==false;base.personalities=Array.isArray(base.personalities)?[...new Set(base.personalities.filter(id=>traits.some(t=>t[0]===id)))]:['playful','sweet'];base.intensity=Math.max(1,Math.min(5,Number(base.intensity)||3));base.wardrobe=normalizeWardrobe(base.wardrobe);base.outfits=Array.isArray(base.outfits)?base.outfits.filter(o=>o&&typeof o==='object'&&typeof o.name==='string'&&o.wardrobe&&typeof o.wardrobe==='object').slice(0,20).map(o=>({...o,name:o.name.slice(0,32),wardrobe:normalizeWardrobe(o.wardrobe)})):[];return base}
   let profile=load(),activeCategory='headwear';
-  function load(){try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');return {...defaults(),...(saved||{}),wardrobe:{...(saved?.wardrobe||{})},outfits:Array.isArray(saved?.outfits)?saved.outfits:[],personalities:Array.isArray(saved?.personalities)?saved.personalities:['playful','sweet']}}catch(_){return defaults()}}
+  function load(){try{return normalizeProfile(JSON.parse(localStorage.getItem(KEY)||'null')||defaults())}catch(_){return defaults()}}
   const $=s=>root.querySelector(s);
   const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  function save(){try{localStorage.setItem(KEY,JSON.stringify(profile))}catch(_){};window.SheeshPlatform?.rumiOverlay?.saveHomeProfile?.(profile).catch(()=>{});applyToCompanion();renderHome();renderTraits();renderWardrobe();renderOutfits()}
+  function save(){profile=normalizeProfile(profile);try{localStorage.setItem(KEY,JSON.stringify(profile))}catch(_){};window.SheeshPlatform?.rumiOverlay?.saveHomeProfile?.(profile).catch(()=>{});applyToCompanion();renderHome();renderTraits();renderWardrobe();renderOutfits()}
   function selectedNames(){return traits.filter(t=>profile.personalities.includes(t[0])).map(t=>t[2])}
   function renderHome(){
     const name=profile.rumiName||'Rumi',user=profile.userName.trim();
@@ -111,7 +113,7 @@
   $('#rhRandomOutfit').onclick=()=>{profile.wardrobe={};categories.forEach(c=>{if(Math.random()>.35)profile.wardrobe[c.id]=c.items[Math.floor(Math.random()*c.items.length)][0]});save()};
   $('#rhSaveOutfit').onclick=()=>{const name=prompt('Name this outfit','My favourite look');if(!name?.trim())return;profile.outfits.unshift({name:name.trim().slice(0,32),wardrobe:{...profile.wardrobe}});profile.outfits=profile.outfits.slice(0,20);save()};
   root.querySelectorAll('.rh-quick-grid [data-rh-tab]').forEach(btn=>btn.addEventListener('click',()=>showTab(btn.dataset.rhTab)));
-  async function open(){try{const native=await window.SheeshPlatform?.rumiOverlay?.getHomeProfile?.();if(native&&Object.keys(native).length){profile={...profile,...native,wardrobe:{...profile.wardrobe,...(native.wardrobe||{})},outfits:Array.isArray(native.outfits)?native.outfits:profile.outfits};try{localStorage.setItem(KEY,JSON.stringify(profile))}catch(_){}}else{window.SheeshPlatform?.rumiOverlay?.saveHomeProfile?.(profile).catch(()=>{})}}catch(_){}renderAll();showTab('home')}
+  async function open(){try{const native=await window.SheeshPlatform?.rumiOverlay?.getHomeProfile?.();if(native&&Object.keys(native).length){profile=normalizeProfile({...profile,...native,wardrobe:{...profile.wardrobe,...(native.wardrobe||{})},outfits:Array.isArray(native.outfits)?native.outfits:profile.outfits});try{localStorage.setItem(KEY,JSON.stringify(profile))}catch(_){}}else{window.SheeshPlatform?.rumiOverlay?.saveHomeProfile?.(profile).catch(()=>{})}}catch(_){}renderAll();showTab('home')}
   window.RumiHome={open,showTab,getProfile:()=>JSON.parse(JSON.stringify(profile)),save};
   applyToCompanion();
 })();
