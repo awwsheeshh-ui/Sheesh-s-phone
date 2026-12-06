@@ -799,6 +799,7 @@ class RumiFloatingService : Service() {
         val wrap = bubbleContainer ?: return
         val tv = bubbleText ?: return
         val homeProfile = RumiPreferences.getHomeProfile(this)
+        val personalityIntensity = homeProfile.optInt("intensity", 3).coerceIn(1, 5)
         val userName = homeProfile.optString("userName", "").trim()
         var message = text
         if (userName.isNotBlank() && homeProfile.optBoolean("useUserName", true) && kotlin.random.Random.nextFloat() < 0.22f && !message.contains(userName, ignoreCase = true)) {
