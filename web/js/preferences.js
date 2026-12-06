@@ -3,7 +3,7 @@
   const tg=window.Telegram?.WebApp;
   const userId=Number(tg?.initDataUnsafe?.user?.id)||0;
   const prefix=userId>0?'shytphone:user:'+userId+':':'shytphone:guest:';
-  const keys=['shytphone-launcher-layout-v3','shytphone-widget-todo-v2','shytphone-countdown-v1','shytphone-clock-widget-v1','shytphone-removed-home-apps-v1','shytphone-browser-bookmarks-v1','shytphone-recent-apps-v1','shytphone-notes-view-mode-v1'];
+  const keys=['shytphone-launcher-layout-v3','shytphone-widget-todo-v2','shytphone-countdown-v1','shytphone-clock-widget-v1','shytphone-removed-home-apps-v1','shytphone-browser-bookmarks-v1','shytphone-recent-apps-v1','shytphone-notes-view-mode-v1','shytphone-rumi-daily-v1'];
   const metaKey=prefix+'shytphone-preferences-sync-v1';
   const backupKey=prefix+'shytphone-preferences-backup-v1';
   let meta;try{meta=JSON.parse(localStorage.getItem(metaKey)||'null')}catch(_){meta=null}

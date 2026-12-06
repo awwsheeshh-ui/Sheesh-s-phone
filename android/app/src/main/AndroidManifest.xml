@@ -64,6 +64,8 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <receiver android:name=".RumiReminderActionReceiver" android:enabled="true" android:exported="false" />
+
         <receiver
             android:name=".RumiDeviceAdminReceiver"
             android:label="Rumi Lock Screen Helper"
@@ -107,6 +109,10 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
     </application>

@@ -98,7 +98,7 @@ function boot({ storage = {}, userId = 123, nativeProfile = { status: 'empty' },
   const nativeWrites=[];
   if(nativePlugin)window.SheeshPlatform={rumiOverlay:{isSupported:()=>false,getHomeProfile:async accountId=>{if(nativeReadError)throw new Error('native read failed');return typeof nativeProfile==='function'?nativeProfile(accountId):nativeProfile},saveHomeProfile:async(profile,accountId)=>{nativeWrites.push({profile,accountId});return {ok:true}}}};
   window.confirm = () => true; window.alert = () => {}; window.prompt = () => null;
-  for (const f of ['launcher', 'app', 'notification-shade', 'companion-art', 'companion-brain', 'companion', 'rumi-home']) window.eval(readFileSync(`web/js/${f}.js`, 'utf8'));
+  for (const f of ['launcher', 'app', 'notification-shade', 'companion-art', 'companion-brain', 'companion', 'rumi-home', 'rumi-daily-core', 'rumi-daily']) window.eval(readFileSync(`web/js/${f}.js`, 'utf8'));
   return { dom, window, errors, nativeWrites };
 }
 const KEY = 'shytphone:user:123:shytphone-companion-v2';
@@ -109,8 +109,8 @@ test('companion mounts into the real launcher without breaking it', () => {
   assert.ok(d.getElementById('shy-companion'), 'companion element');
   assert.equal(d.querySelectorAll('#shy-companion').length, 1);
   assert.ok(d.querySelector('#shy-companion .sc-art'));
-  assert.equal(d.querySelectorAll('#shy-companion [data-action]').length, 8);
-  assert.deepEqual([...d.querySelectorAll('#shy-companion [data-action]')].map(b => b.dataset.action), ['dance', 'play', 'pet', 'hug', 'feed', 'sleep', 'talk', 'hide']);
+  assert.equal(d.querySelectorAll('#shy-companion [data-action]').length, 9);
+  assert.deepEqual([...d.querySelectorAll('#shy-companion [data-action]')].map(b => b.dataset.action), ['daily', 'dance', 'play', 'pet', 'hug', 'feed', 'sleep', 'talk', 'hide']);
   d.querySelector('[data-open="settings"]').click();
   assert.equal(d.getElementById('settingsView').classList.contains('hidden'), false, 'launcher still opens apps');
   assert.ok(d.getElementById('shy-companion'), 'still present while an app is open');
@@ -251,4 +251,55 @@ test('selected Rumi personality traits contribute their own dialogue', () => {
   const brain = window.ShytCompanionBrain.create({ rng: () => 0.999 });
   brain.setPersonalities(['sassy']);
   assert.match(brain.line('sassy'), /Bold choice|That’s certainly|I would never/);
+});
+
+test('Rumi daily companion opens from the existing floating service and confirms To-do intents', () => {
+  const { window, errors } = boot();
+  const d = window.document;
+  let created = null;
+  window.ShytphoneTodos = {
+    list: () => [],
+    createFromRumi: (task, requestId) => { created = {task, requestId}; return {ok:true,task:{...task,id:'todo-test'}}; },
+    open: () => {},
+  };
+  d.querySelector('#shy-companion [data-action="daily"]').click();
+  assert.equal(d.getElementById('rumiDailyChat').classList.contains('hidden'), false);
+  window.RumiIntegration.send('Study physics tomorrow at 7 PM for 45 minutes');
+  assert.equal(created, null, 'Rumi asks for confirmation before writing a task');
+  const save = [...d.querySelectorAll('#rdActions button')].find(button => button.textContent === 'Add to To-do');
+  assert.ok(save, 'confirmation action is offered');
+  save.click();
+  assert.ok(created, 'confirmed task is written through the existing To-do adapter');
+  assert.equal(created.task.completed, false, 'Rumi never marks a task complete');
+  assert.equal(created.task.title, 'physics');
+  assert.equal(created.task.dueTime, '19:00');
+  assert.equal(created.task.duration, 45);
+  assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
+});
+
+test('native reminder reconciliation includes pending source items and cancels after permission loss', async () => {
+  const { dom, window, errors } = boot();
+  let permission = true, latest = null;
+  window.SheeshPlatform = {
+    isNativeAndroid: true,
+    getRumiReminderStatus: async () => ({supported:true,notificationsEnabled:permission}),
+    syncRumiReminders: async (accountId, reminders, policy) => { latest={accountId,reminders,policy};return {ok:true}; },
+  };
+  const tomorrow = new Date(Date.now()+86400000).toISOString().slice(0,10);
+  window.ShytphoneTodos = {list:()=>[
+    {id:'active',title:'Read a chapter',due:tomorrow,dueTime:'18:00',completed:false},
+    {id:'done',title:'Already complete',due:tomorrow,dueTime:'18:00',completed:true},
+  ]};
+  window.RumiIntegration.startFocus(1);
+  await window.RumiIntegration.reconcileNativeReminders();
+  assert.equal(latest.accountId,'123');
+  assert.equal(Array.from(latest.reminders,x=>x.kind).sort().join(','),'checkin,study,task');
+  assert.ok(latest.reminders.some(x=>x.id==='task:active'&&x.route==='todo'));
+  assert.ok(!latest.reminders.some(x=>x.id==='task:done'));
+  assert.equal(latest.policy.integrations.todoReminders,true);
+  permission=false;
+  await window.RumiIntegration.reconcileNativeReminders();
+  assert.equal(latest.reminders.length,0,'permission loss cancels queued native reminders');
+  assert.equal(errors.length,0,errors.map(e=>e.message).join('; '));
+  dom.window.close();
 });

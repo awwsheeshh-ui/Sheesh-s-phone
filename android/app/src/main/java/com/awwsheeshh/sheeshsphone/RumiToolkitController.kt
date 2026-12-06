@@ -146,6 +146,12 @@ class RumiToolkitController(
         }
     }
 
+    /** Request a user-consented, real screen capture from the compact companion panel. */
+    fun requestScreenshotCapture() {
+        rumiAnimController()?.setToolkitOverride("happy", "camera", "float", "The system will ask before capturing your screen.")
+        onRequestScreenshotConsent()
+    }
+
     fun openMainToolkit() {
         if (isOpen || animController.isOpeningOrClosing) return
         val root = getRootContainer() ?: return

@@ -65,7 +65,7 @@ const ICON = {
   talk: '<path d="M4 5h16v11h-9.500L6 20v-4H4z"/>',
   hide: '<path d="M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.600"/><path d="M4 4l16 16"/>'
 };
-const MENU = [['dance', 'Dance'], ['play', 'Play'], ['pet', 'Pet'], ['hug', 'Hug'], ['feed', 'Feed'], ['sleep', 'Sleep'], ['talk', 'Talk'], ['hide', 'Hide']];
+const MENU = [['daily', 'Daily check-in'], ['dance', 'Dance'], ['play', 'Play'], ['pet', 'Pet'], ['hug', 'Hug'], ['feed', 'Feed'], ['sleep', 'Sleep'], ['talk', 'Talk'], ['hide', 'Hide']];
 
 const root = document.createElement('aside');
 root.id = 'shy-companion'; root.className = 'edge-r'; root.dataset.mood = 'idle';
@@ -219,6 +219,7 @@ function endAct(delay, finalMood = 'idle', finalMs = 0) {
 }
 function runAction(a) {
   if (busy || data.sleeping) return;
+  if (a === 'daily') { window.dispatchEvent(new CustomEvent('rumi:open-daily')); return; }
   const fn = { dance: doDance, play: doPlay, pet: doPet, hug: doHug, feed: doFeed, sleep: startSleep, talk: doTalk, hide: doHide }[a];
   if (fn) fn();
 }
@@ -649,7 +650,7 @@ window.ShytphoneCompanion = {
   hide() { setOption('enabled', false); },       // switch the companion off (same as Settings)
   peek() { if (!busy && !data.sleeping) doHide(); },
   sleep: startSleep, wake: () => startWake('api'),
-  say: (t, ms) => say(String(t || ''), ms, true), setMood: (m, ms) => { if (Brain.MOODS.includes(m) || m === 'yawn' || m === 'eating') { setMood(m, ms || 0); } },
+  say: (t, ms) => say(String(t || ''), ms, true), reactToDailyEvent(m, text) { if (!busy && !data.sleeping && data.opts.enabled) { setMood(m || 'happy', 2600); say(String(text||''),2600,true); } }, setMood: (m, ms) => { if (Brain.MOODS.includes(m) || m === 'yawn' || m === 'eating') { setMood(m, ms || 0); } },
   resetPosition, setOption, destroy,
   getState: () => ({ ...data, opts: { ...data.opts }, mood, busy, position: { ...pos } }),
   expressions: Art.EXPRESSIONS.slice(), element: root

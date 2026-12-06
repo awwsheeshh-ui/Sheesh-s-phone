@@ -12,7 +12,19 @@ import androidx.core.content.ContextCompat
  */
 class RumiBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
-        if (context == null || intent?.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (context == null) return
+        when (intent?.action) {
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                RumiReminderScheduler.restoreSaved(context)
+                RumiDailyReportScheduler.restoreSaved(context)
+            }
+            else -> return
+        }
+        if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
         if (!RumiPreferences.isEnabled(context)) return
         if (!Settings.canDrawOverlays(context)) return
         val start = Intent(context, RumiFloatingService::class.java).apply {

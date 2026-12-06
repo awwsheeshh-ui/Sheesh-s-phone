@@ -75,6 +75,7 @@ class SheeshBackupEngineUnitTest {
             .put("outfits", JSONArray().put(JSONObject().put("name", "Cozy").put("wardrobe", JSONObject().put("glasses", "round")))))
             .put("app_profiles", JSONArray())
         var rumiToolkit = JSONObject().put("open_gesture", "double_tap").put("slots", JSONArray().put(JSONObject().put("actionId", "quick_note").put("enabled", true)))
+        var rumiDailyReports = JSONObject().put("version", 1).put("snapshots", JSONObject()).put("reports", JSONObject())
 
         fun copyStateFrom(other: InMemoryBackupGateway) {
             snapshots.clear(); snapshots.putAll(other.snapshots)
@@ -86,6 +87,7 @@ class SheeshBackupEngineUnitTest {
             rumiConfig = JSONObject(other.rumiConfig.toString())
             rumiCustom = JSONObject(other.rumiCustom.toString())
             rumiToolkit = JSONObject(other.rumiToolkit.toString())
+            rumiDailyReports = JSONObject(other.rumiDailyReports.toString())
         }
 
         fun cloneGateway(): InMemoryBackupGateway = InMemoryBackupGateway().also { it.copyStateFrom(this) }
@@ -125,6 +127,8 @@ class SheeshBackupEngineUnitTest {
         override fun importRumiCustomizationsJson(obj: JSONObject) { rumiCustom = JSONObject(obj.toString()) }
         override fun exportRumiToolkitJson() = JSONObject(rumiToolkit.toString())
         override fun importRumiToolkitJson(obj: JSONObject) { rumiToolkit = JSONObject(obj.toString()) }
+        override fun exportRumiDailyReportsJson(scope: String) = JSONObject(rumiDailyReports.toString())
+        override fun importRumiDailyReportsJson(scope: String, obj: JSONObject): Boolean { rumiDailyReports = JSONObject(obj.toString()); return true }
     }
 
     private class InMemoryMetaStore : BackupMetadataStore {
@@ -297,11 +301,14 @@ class SheeshBackupEngineUnitTest {
     fun fullBackupAndRestoreRoundTripWithAttachmentsAndSafStreams() {
         val h = buildHarness()
         seedRealisticUserData(h)
+        h.gateway.rumiDailyReports = JSONObject().put("version", 1)
+            .put("snapshots", JSONObject().put("2026-12-06", JSONObject().put("capturedAt", 1_796_585_000_000L).put("sources", JSONObject().put("todo", JSONObject().put("available", true)))))
+            .put("reports", JSONObject().put("2026-12-06", JSONObject().put("status", "ready").put("reportId", "rumi-report:test:2026-12-06").put("content", "Pending report")))
 
         val createRes = h.engine.createBackup(BackupCreateOptions(description = "Full test", backupType = BackupType.FULL))
         assertTrue(createRes.success)
         val backupId = createRes.manifest!!.backupId
-        assertEquals(13, createRes.manifest!!.modules.size)
+        assertEquals(14, createRes.manifest!!.modules.size)
         assertEquals(2, createRes.manifest!!.files.size)
 
         // SAF export + import stream round-trip
@@ -316,6 +323,7 @@ class SheeshBackupEngineUnitTest {
         h.gateway.journalMedia.clear()
         h.gateway.omnitrixSec = null
         h.gateway.notePin = null
+        h.gateway.rumiDailyReports = JSONObject().put("version", 1).put("snapshots", JSONObject()).put("reports", JSONObject())
 
         val importedDesc = h.localProvider.importFromStream(ByteArrayInputStream(exportedBytes.toByteArray()), "portable.sheeshbackup")
         assertEquals(backupId, importedDesc.backupId)
@@ -335,6 +343,8 @@ class SheeshBackupEngineUnitTest {
         assertEquals("sweet", restoredHome.optJSONArray("personalities")?.optString(0))
         assertEquals("beanie", restoredHome.optJSONObject("wardrobe")?.optString("headwear"))
         assertEquals("Cozy", restoredHome.optJSONArray("outfits")?.optJSONObject(0)?.optString("name"))
+        assertEquals("Pending report", h.gateway.rumiDailyReports.optJSONObject("reports")?.optJSONObject("2026-12-06")?.optString("content"))
+        assertEquals(1, h.gateway.rumiDailyReports.optJSONObject("snapshots")?.length())
         assertEquals("""{"theme":"light"}""", h.gateway.kv["shytphone:user:1:shytphone-phone-ui-v1"])
         assertEquals(1, h.gateway.listMedia("gallery").size)
         assertTrue(File(h.gateway.listMedia("gallery").first().filePath).exists())

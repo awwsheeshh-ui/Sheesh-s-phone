@@ -12,6 +12,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(SheeshMediaPlugin::class.java)
         registerPlugin(SheeshNativePlugin::class.java)
         registerPlugin(RumiPlugin::class.java)
+        registerPlugin(RumiDailyPlugin::class.java)
         registerPlugin(UpdatePlugin::class.java)
         registerPlugin(SheeshBackupPlugin::class.java)
         super.onCreate(savedInstanceState)
@@ -25,6 +26,7 @@ class MainActivity : BridgeActivity() {
         if (intent?.getBooleanExtra("open_updates", false) == true) {
             webView.postDelayed({ webView.evaluateJavascript("window.dispatchEvent(new Event('sheesh-update-open'))", null); intent.removeExtra("open_updates") }, 1500)
         }
+        dispatchRumiReminderIntent(intent)
     }
 
     override fun onResume() {
@@ -50,11 +52,23 @@ class MainActivity : BridgeActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        dispatchRumiReminderIntent(intent)
         if (intent.getBooleanExtra("open_updates", false)) {
             bridge?.webView?.post {
                 bridge?.webView?.evaluateJavascript("window.dispatchEvent(new Event('sheesh-update-open'))", null)
             }
         }
+    }
+
+    private fun dispatchRumiReminderIntent(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra("open_rumi_daily", false) != true) return
+        val route = intent.getStringExtra("rumi_route") ?: "rumi-daily"
+        val quoted = org.json.JSONObject.quote(route)
+        val script = "window.__pendingRumiRoute=$quoted;window.dispatchEvent(new CustomEvent('rumi:open-daily',{detail:{route:$quoted}}))"
+        bridge?.webView?.postDelayed({
+            bridge?.webView?.evaluateJavascript(script, null)
+            intent.removeExtra("open_rumi_daily")
+        }, 1500L)
     }
 
     private class NativeSyncBridge(private val db: SheeshDatabaseHelper) {

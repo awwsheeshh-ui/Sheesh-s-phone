@@ -21,7 +21,7 @@ test('server sanitizer allows safe images, links and editor styling', () => {
   assert.equal(sanitizeRichHtml('<img src="data:image/svg+xml;base64,AAAA">'),'');
 });
 test('preference validation restricts keys, types and sizes', () => {
-  assert.equal(validatePreferences({'shytphone-browser-bookmarks-v1':'[]','shytphone-notes-view-mode-v1':'grid'}),true);
+  assert.equal(validatePreferences({'shytphone-browser-bookmarks-v1':'[]','shytphone-notes-view-mode-v1':'grid','shytphone-rumi-daily-v1':'{"version":1,"paused":false}'}),true);
   assert.equal(validatePreferences({'other':'[]'}),false);
   assert.equal(validatePreferences({'shytphone-notes-view-mode-v1':'bogus'}),false);
   assert.equal(validatePreferences({'shytphone-browser-bookmarks-v1':'not json'}),false);

@@ -162,12 +162,12 @@ class RumiFloatingService : Service() {
                 return START_STICKY
             }
             ACTION_OPEN_RADIAL_TOOLKIT -> {
+                // Backwards-compatible action route now opens the compact rectangular panel.
                 if (RumiPrefs.isHidden(this)) {
                     RumiPrefs.setHidden(this, false)
                     applyOverlayVisibility()
                 }
-                dismissInteractionPanel()
-                toolkitController?.openMainToolkit()
+                showInteractionPanel()
                 return START_STICKY
             }
             ACTION_SCREENSHOT_RESULT -> {
@@ -411,7 +411,7 @@ class RumiFloatingService : Service() {
         val statusText = when {
             hidden -> "Rumi is tucked away. Tap Show to bring her back."
             appInForeground -> "Inside Sheesh's Phone · Rumi steps out when you leave the app"
-            else -> "Double-tap Rumi for Radial Toolkit · Tap for mood · Drag to move"
+            else -> "Tap Rumi for her companion panel · Drag to move"
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
@@ -544,8 +544,6 @@ class RumiFloatingService : Service() {
 
     private fun bindDragAndTap(view: View) {
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
-        val doubleTapSlop = ViewConfiguration.get(this).scaledDoubleTapSlop
-        val doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout().toLong().coerceIn(240L, 340L)
         val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
 
         var startRawX = 0f
@@ -556,12 +554,7 @@ class RumiFloatingService : Service() {
         var dragStartCenterY = 0f
         var moved = false
         var longPressed = false
-        var isSecondTap = false
         var longPressRunnable: Runnable? = null
-        var pendingSingleTapRunnable: Runnable? = null
-        var lastTapUpAtMs = 0L
-        var lastTapUpRawX = 0f
-        var lastTapUpRawY = 0f
 
         view.setOnTouchListener { _, event ->
             val params = overlayParams ?: return@setOnTouchListener false
@@ -582,36 +575,20 @@ class RumiFloatingService : Service() {
                     moved = false
                     longPressed = false
 
-                    val now = android.os.SystemClock.uptimeMillis()
-                    val withinDoubleTapWindow = !toolkitOpen &&
-                        pendingSingleTapRunnable != null &&
-                        (now - lastTapUpAtMs) <= doubleTapTimeout &&
-                        abs(startRawX - lastTapUpRawX) <= doubleTapSlop &&
-                        abs(startRawY - lastTapUpRawY) <= doubleTapSlop
-
                     longPressRunnable?.let { handler.removeCallbacks(it) }
-                    if (withinDoubleTapWindow) {
-                        isSecondTap = true
-                        pendingSingleTapRunnable?.let { handler.removeCallbacks(it) }
-                        pendingSingleTapRunnable = null
-                    } else {
-                        isSecondTap = false
-                        if (!toolkitOpen) {
-                            val lpRun = Runnable {
-                                if (!moved && toolkitController?.isOpen != true) {
-                                    longPressed = true
-                                    pendingSingleTapRunnable?.let { handler.removeCallbacks(it) }
-                                    pendingSingleTapRunnable = null
-                                    showBubble("Opening Rumi controls…", 1400L)
-                                    val launch = Intent(this, MainActivity::class.java).apply {
-                                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                    }
-                                    startActivity(launch)
+                    if (!toolkitOpen) {
+                        val lpRun = Runnable {
+                            if (!moved && toolkitController?.isOpen != true) {
+                                longPressed = true
+                                showBubble("Opening Rumi controls…", 1400L)
+                                val launch = Intent(this, MainActivity::class.java).apply {
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                                 }
+                                startActivity(launch)
                             }
-                            longPressRunnable = lpRun
-                            handler.postDelayed(lpRun, longPressTimeout)
                         }
+                        longPressRunnable = lpRun
+                        handler.postDelayed(lpRun, longPressTimeout)
                     }
                     true
                 }
@@ -620,10 +597,7 @@ class RumiFloatingService : Service() {
                     val dy = (event.rawY - startRawY).roundToInt()
                     if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                         moved = true
-                        isSecondTap = false
                         longPressRunnable?.let { handler.removeCallbacks(it) }
-                        pendingSingleTapRunnable?.let { handler.removeCallbacks(it) }
-                        pendingSingleTapRunnable = null
                         dismissInteractionPanel()
                     }
                     if (moved) {
@@ -655,41 +629,15 @@ class RumiFloatingService : Service() {
                         }
                     } else if (event.actionMasked == MotionEvent.ACTION_UP && !longPressed) {
                         if (toolkitController?.isOpen == true) {
-                            // Tapping Rumi while Radial Toolkit is open folds it away cleanly
-                            pendingSingleTapRunnable?.let { handler.removeCallbacks(it) }
-                            pendingSingleTapRunnable = null
-                            isSecondTap = false
                             toolkitController?.closeToolkit(animated = true)
-                        } else if (isSecondTap) {
-                            // Double-tap opens Rumi's Radial Toolkit
-                            isSecondTap = false
-                            lastTapUpAtMs = 0L
-                            dismissInteractionPanel()
-                            if (RumiPrefs.isSleeping(this)) {
-                                RumiPrefs.setSleeping(this, false)
-                                animationController?.clearManualLock()
-                                stateListener?.invoke()
-                            }
-                            toolkitController?.openMainToolkit()
+                        } else if (RumiPrefs.isSleeping(this)) {
+                            wakeRumi()
                         } else {
-                            // Wait briefly to distinguish single-tap vs double-tap
-                            lastTapUpAtMs = android.os.SystemClock.uptimeMillis()
-                            lastTapUpRawX = event.rawX
-                            lastTapUpRawY = event.rawY
-                            val singleRun = Runnable {
-                                pendingSingleTapRunnable = null
-                                if (toolkitController?.isOpen == true) return@Runnable
-                                if (RumiPrefs.isSleeping(this)) {
-                                    wakeRumi()
-                                } else {
-                                    if (panelContainer != null) dismissInteractionPanel() else showInteractionPanel()
-                                }
-                            }
-                            pendingSingleTapRunnable = singleRun
-                            handler.postDelayed(singleRun, doubleTapTimeout)
+                            // A single tap opens the rectangular companion panel immediately.
+                            if (panelContainer != null) dismissInteractionPanel() else showInteractionPanel()
                         }
                     } else {
-                        isSecondTap = false
+                        // Cancelled touch does not trigger a tap action.
                     }
                     true
                 }
@@ -844,6 +792,25 @@ class RumiFloatingService : Service() {
         handler.postDelayed(r, durationMs)
     }
 
+    private fun personalityTalkLine(): String {
+        val profile = RumiPreferences.getActiveHomeProfile(this)
+        val traits = profile.optJSONArray("personalities")
+        val lines = mutableListOf<String>()
+        for (i in 0 until (traits?.length() ?: 0)) {
+            when (traits?.optString(i)) {
+                "sweet" -> lines += listOf("You’re doing lovely, one little step at a time. ♡", "Sending you a pocket-sized hug!")
+                "playful" -> lines += listOf("Boop! What shall we do next?", "Tiny chaos is ready for an adventure!")
+                "sassy" -> lines += listOf("Need anything, bestie? I’m listening. 👀", "We can do it your way. Obviously.")
+                "sleepy" -> lines += listOf("Let’s keep it cozy and take one thing at a time. 🌙")
+                "curious" -> lines += listOf("Ooh, what are you thinking about?", "Tell me what you’d like to explore!")
+                "shy" -> lines += listOf("I’m right here if you need me. ♡")
+                "chaotic" -> lines += listOf("Tiny chaos reporting for duty! 🌀")
+                "dramatic" -> lines += listOf("I’m all ears. The plot thickens! 🎭")
+            }
+        }
+        return lines.randomOrNull() ?: IDLE_LINES.random()
+    }
+
     private fun setTemporaryMood(mood: String, durationMs: Long = 3500L) {
         RumiPrefs.setMood(this, mood)
         animationController?.applyManualReaction(
@@ -896,6 +863,11 @@ class RumiFloatingService : Service() {
             canvas.scale(s, s)
             paint.strokeWidth = 1.85f
             when (iconId) {
+                "screenshot" -> {
+                    canvas.drawRoundRect(RectF(3f, 6f, 21f, 20f), 3f, 3f, paint)
+                    canvas.drawCircle(12f, 13f, 4f, paint)
+                    canvas.drawRoundRect(RectF(7f, 3f, 13f, 7f), 1f, 1f, paint)
+                }
                 "dance" -> {
                     val stem = Path().apply {
                         moveTo(9f, 18f)
@@ -1040,7 +1012,7 @@ class RumiFloatingService : Service() {
             marginEnd = dp(6)
         })
         val header = TextView(this).apply {
-            text = "COMPANION"
+            text = "${RumiPreferences.getActiveHomeProfile(this@RumiFloatingService).optString("rumiName", "Rumi").ifBlank { "Rumi" }} · COMPANION"
             setTextColor(Color.parseColor("#8A889C"))
             textSize = 10f
             letterSpacing = 0.14f
@@ -1083,6 +1055,9 @@ class RumiFloatingService : Service() {
         val lavender = Color.parseColor("#C7B8F3")
         val pink = Color.parseColor("#E889B0")
         val actions: List<Triple<String, String, () -> Unit>> = listOf(
+            Triple("screenshot", "Screenshot") {
+                toolkitController?.requestScreenshotCapture()
+            },
             Triple("dance", "Dance") { setTemporaryMood("dance", 4200L); showBubble("La la la~ ♪") },
             Triple("play", "Play") { setTemporaryMood("mischievous"); showBubble("Catch me if you can!") },
             Triple("pet", "Pet") { setTemporaryMood("love"); showBubble("Purr~ ♡") },
@@ -1097,7 +1072,7 @@ class RumiFloatingService : Service() {
                     stateListener?.invoke()
                 }
             },
-            Triple("talk", "Talk") { setTemporaryMood("happy"); showBubble(IDLE_LINES.random()) },
+            Triple("talk", "Talk") { setTemporaryMood("happy"); showBubble(personalityTalkLine()) },
             Triple("hide", "Hide") {
                 RumiPrefs.setHidden(this, true)
                 applyOverlayVisibility()
@@ -1106,12 +1081,14 @@ class RumiFloatingService : Service() {
             }
         )
 
-        for (rowIdx in 0 until 2) {
+        val columns = 3
+        for (rowIdx in actions.indices step columns) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
-            for (colIdx in 0 until 4) {
-                val itemIdx = rowIdx * 4 + colIdx
+            for (colIdx in 0 until columns) {
+                val itemIdx = rowIdx + colIdx
+                if (itemIdx >= actions.size) break
                 val (iconId, label, onClick) = actions[itemIdx]
                 val iconColor = if (itemIdx % 2 == 0) lavender else pink
 
@@ -1152,12 +1129,12 @@ class RumiFloatingService : Service() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                if (rowIdx == 0) bottomMargin = dp(4)
+                if (rowIdx + columns < actions.size) bottomMargin = dp(4)
             })
         }
 
-        val panelW = dp(248)
-        val panelH = dp(148)
+        val panelW = dp(270)
+        val panelH = dp(220)
         val sizePx = dp(RumiPrefs.getSizeDp(this))
         val (sw, sh) = screenMetrics()
         val isLeftEdge = baseParams.x + baseParams.width / 2 < sw / 2
