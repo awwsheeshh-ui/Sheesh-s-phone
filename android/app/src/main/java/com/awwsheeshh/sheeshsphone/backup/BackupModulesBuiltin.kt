@@ -108,7 +108,7 @@ private fun canonicalFingerprint(payloadJson: String): String =
 private fun isJsonObject(raw: String): Boolean =
     runCatching { JSONObject(raw); true }.getOrDefault(false)
 
-private abstract class BaseJsonBackupModule(
+abstract class BaseJsonBackupModule(
     protected val gateway: BackupDataGateway
 ) : BackupModule {
     override fun validatePayload(
@@ -163,12 +163,13 @@ private fun putSnapshotBundle(
     feature: String
 ): Int {
     val snap = gateway.getSnapshot(scope, feature) ?: return 0
+    val data = snap.data ?: return 0
     root.put("snapshot_$feature", JSONObject().apply {
-        put("data", snap.data)
+        put("data", data)
         put("revision", snap.revision)
         put("updated_at", snap.updatedAt)
     })
-    return countJsonItems(snap.data)
+    return countJsonItems(data)
 }
 
 private fun restoreSnapshotBundle(
