@@ -3,7 +3,8 @@
   'use strict';
   const root=document.getElementById('rumiHomeView');
   if(!root||window.RumiHome)return;
-  const KEY='shytphone-rumi-home-profile-v1';
+  const tgUserId=Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)||0;
+  const KEY=(tgUserId>0?'shytphone:user:'+tgUserId+':':'shytphone:guest:')+'shytphone-rumi-home-profile-v1';
   const traits=[
     ['playful','🎈','Playful','Teasing, silly and full of energy.'],
     ['sweet','💗','Sweet','Gentle, affectionate and caring.'],
