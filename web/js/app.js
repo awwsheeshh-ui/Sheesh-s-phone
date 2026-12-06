@@ -31,6 +31,7 @@
   const clockView = document.getElementById('clockView');
   const shytLyfView = document.getElementById('shytLyfView');
   const settingsView = document.getElementById('settingsView');
+  const rumiHomeView = document.getElementById('rumiHomeView');
   const goalsView = document.getElementById('goalsView');
   const recordsView = document.getElementById('recordsView');
   const browserView = document.getElementById('browserView');
@@ -544,12 +545,11 @@
       if(notesView&&!notesView.classList.contains('hidden'))loadNotesFromCloud();
       window.SheeshPlatform?.rumiOverlay?.consumeQuickNoteDirty?.().catch(()=>{});
     }
-    if(settingsView&&!settingsView.classList.contains('hidden'))renderRumiNativeSettings();
+    if(rumiHomeView&&!rumiHomeView.classList.contains('hidden'))renderRumiNativeSettings();
   });
   function renderPhoneSettings(){
     const theme=document.getElementById('themeToggle');
     if(theme){theme.classList.toggle('is-on',phoneUi.theme==='light');theme.setAttribute('aria-checked',String(phoneUi.theme==='light'));theme.setAttribute('aria-label',phoneUi.theme==='light'?'Switch to dark theme':'Switch to white theme');theme.onclick=()=>{phoneUi.theme=phoneUi.theme==='light'?'dark':'light';savePhoneUi()}}
-    renderRumiNativeSettings();
     const lockToggle=document.getElementById('lockScreenToggle'),lockHint=document.getElementById('lockStatusHint'),lockSummary=document.getElementById('lockPinSummary');
     if(lockToggle && tg?.Serverless?.call){
       tg.Serverless.call('access',{action:'status'},(err,res)=>{
@@ -965,7 +965,7 @@
   function openApp(name) {
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, musicView, musicV2View, appStoreView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'appstore') { appStoreView?.classList.remove('hidden'); renderStore(); }
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'music') { musicView?.classList.remove('hidden'); window.ShytphoneMusic?.open(); }
@@ -983,6 +983,7 @@
     if (name === 'todo') { todoView?.classList.remove('hidden'); todoTab = 'today'; try { renderTodos(); loadTodosCloud(); } catch(_){} }
     if (name === 'shytlyf') { shytLyfView?.classList.remove('hidden'); if(!lyfLoaded)loadShytLyfFromCloud(); else renderShytLyf(); }
     if (name === 'settings') { settingsView?.classList.remove('hidden'); renderPhoneSettings(); }
+    if (name === 'rumiHome') { rumiHomeView?.classList.remove('hidden'); window.RumiHome?.open?.(); renderRumiNativeSettings(); }
     if (name === 'goals') { goalsView?.classList.remove('hidden'); window.ShytphoneGoals?.open(); }
     if (name === 'records') { recordsView?.classList.remove('hidden'); window.ShytphoneRecords?.open(); }
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
@@ -999,7 +1000,7 @@
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, recordsView, browserView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   window.SheeshCloseApp = closeApp;
@@ -1027,7 +1028,7 @@
     if (!taskEditor?.classList.contains('hidden')) { try{saveCurrentTask()}catch(_){} closeTaskEditor(); return true; }
     if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden');currentNoteId=null;formatToolbar?.classList.remove('open');return true; }
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, goalsView, recordsView, browserView].some(v=>v&&!v.classList.contains('hidden'));
+    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, recordsView, browserView].some(v=>v&&!v.classList.contains('hidden'));
     if(!anyOpen)return false;
     closeApp();
     return true;
