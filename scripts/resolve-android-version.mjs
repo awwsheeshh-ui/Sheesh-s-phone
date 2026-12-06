@@ -51,7 +51,9 @@ export function computeAndroidVersion({
 }) {
   const safeCommitCount = Number.isInteger(commitCount) && commitCount > 0 ? commitCount : 1;
   const maxTagSeq = extractMaxTagSequence(tags);
-  const releaseSeq = Math.max(maxTagSeq + 1, safeCommitCount);
+  // Keep stable releases one sequence ahead of commit-count-based branch/debug builds.
+  // This prevents a newer locally installed build from outrunning the latest stable tag.
+  const releaseSeq = Math.max(maxTagSeq + 1, safeCommitCount + 1);
   const effectiveBase = Math.max(minVersionCode, baseOffset);
   const versionCode = effectiveBase + releaseSeq;
 
