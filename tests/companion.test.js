@@ -96,7 +96,7 @@ function boot({ storage = {} } = {}) {
   for (const [k, v] of Object.entries(storage)) window.localStorage.setItem(k, v);
   window.Telegram = { WebApp: { initDataUnsafe: { user: { id: 123 } }, ready() {}, expand() {}, BackButton: { show() {}, hide() {}, onClick() {} }, showAlert() {}, Serverless: { call: (n, i, cb) => cb(null, { ok: true }) } } };
   window.confirm = () => true; window.alert = () => {}; window.prompt = () => null;
-  for (const f of ['launcher', 'app', 'notification-shade', 'companion-art', 'companion-brain', 'companion']) window.eval(readFileSync(`web/js/${f}.js`, 'utf8'));
+  for (const f of ['launcher', 'app', 'notification-shade', 'companion-art', 'companion-brain', 'companion', 'rumi-home']) window.eval(readFileSync(`web/js/${f}.js`, 'utf8'));
   return { dom, window, errors };
 }
 const KEY = 'shytphone:user:123:shytphone-companion-v2';
@@ -158,4 +158,25 @@ test('destroy() removes the element and its listeners cleanly', () => {
   window.ShytphoneCompanion.destroy();
   assert.equal(window.document.getElementById('shy-companion'), null);
   assert.equal(window.__shyCompanionLoaded, false);
+});
+
+test('Rumi Home opens with editable identity and a working wardrobe preview', async () => {
+  const { window } = boot();
+  const d = window.document;
+  d.querySelector('[data-open="rumiHome"]').click();
+  await window.RumiHome.open();
+  assert.equal(d.getElementById('rumiHomeView').classList.contains('hidden'), false);
+  d.querySelector('[data-rh-tab="personality"].rh-tab').click();
+  d.getElementById('rhRumiName').value = 'Mochi';
+  d.getElementById('rhUserName').value = 'Sheesh';
+  d.getElementById('rhSavePersonality').click();
+  const profile = JSON.parse(window.localStorage.getItem('shytphone-rumi-home-profile-v1'));
+  assert.equal(profile.rumiName, 'Mochi');
+  assert.equal(profile.userName, 'Sheesh');
+  d.querySelector('.rh-tab[data-rh-tab="wardrobe"]').click();
+  d.querySelector('#rhWardrobeItems [data-item="beanie"]').click();
+  const updated = JSON.parse(window.localStorage.getItem('shytphone-rumi-home-profile-v1'));
+  assert.equal(updated.wardrobe.headwear, 'beanie');
+  assert.ok(d.querySelector('#shy-companion .sc-wardrobe-overlay'), 'floating in-app Rumi receives wardrobe layers');
+  window.ShytphoneCompanion.destroy();
 });
