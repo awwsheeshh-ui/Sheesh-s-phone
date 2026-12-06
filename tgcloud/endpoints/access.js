@@ -80,8 +80,9 @@ export default async function(input, ctx) {
     // account, even one the owner has not approved yet; approval is only an
     // extra grant that survives code changes and revocations, so it must not
     // be a prerequisite for dialing in.
-    // Already unlocked is already open: approval is irrelevant here, and a
-    // wrong code must never count against an account the owner let through.
+    // Either owner approval or a remembered successful PIN is a complete
+    // access grant. The UI should not show the lock for either state, but
+    // keep this server-side guard so stale clients cannot reject a granted account.
     if (member?.unlocked) return { ok: true, unlocked: true };
     if (Number(member?.lockedUntil || 0) > now()) return { ok: false, retryAfter: Number(member?.lockedUntil) - now() };
     const pin = String(input?.pin ?? '');

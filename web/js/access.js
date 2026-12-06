@@ -94,7 +94,7 @@
     document.head.appendChild(style);
     manager = document.createElement('section');
     manager.id = 'accessManagerView';
-    manager.innerHTML = '<header class="am-top"><div><p class="am-eyebrow">OWNER CONTROLS</p><h2>Access Manager</h2></div><button class="am-close" type="button" aria-label="Close">×</button></header><section class="am-card"><h3>Omnitrix code</h3><p>Set or change the shared four-digit code. Existing unlocked members stay unlocked when the code changes.</p><input id="amPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="New 4-digit code"><input id="amPinConfirm" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="Confirm code"><button class="am-primary" id="amSavePin" type="button">Save code</button><div class="am-status" id="amPinStatus"></div></section><section class="am-card"><h3>Approve a member</h3><p>Enter their Telegram user ID. They will need to open the Omnitrix once before their account is unlocked.</p><div class="am-row"><input id="amUserId" inputmode="numeric" placeholder="Telegram user ID"><button class="am-primary" id="amAddMember" type="button">Add</button></div><div class="am-status" id="amMemberStatus"></div></section><section class="am-card"><h3>Members</h3><div id="amMembers"><div class="am-empty">Loading members…</div></div></section>';
+    manager.innerHTML = '<header class="am-top"><div><p class="am-eyebrow">OWNER CONTROLS</p><h2>Access Manager</h2></div><button class="am-close" type="button" aria-label="Close">×</button></header><section class="am-card"><h3>Omnitrix code</h3><p>Set or change the shared four-digit code. Existing unlocked members stay unlocked when the code changes.</p><input id="amPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="New 4-digit code"><input id="amPinConfirm" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="Confirm code"><button class="am-primary" id="amSavePin" type="button">Save code</button><div class="am-status" id="amPinStatus"></div></section><section class="am-card"><h3>Approve a member</h3><p>Enter their Telegram user ID. Approval grants access immediately; otherwise they can unlock once with the Omnitrix code.</p><div class="am-row"><input id="amUserId" inputmode="numeric" placeholder="Telegram user ID"><button class="am-primary" id="amAddMember" type="button">Add</button></div><div class="am-status" id="amMemberStatus"></div></section><section class="am-card"><h3>Members</h3><div id="amMembers"><div class="am-empty">Loading members…</div></div></section>';
     document.body.appendChild(manager);
     manager.querySelector('.am-close').addEventListener('click', closeManager);
     $('amSavePin').addEventListener('click', savePin);
@@ -131,7 +131,7 @@
         const unlocked = !!member.unlocked, approved = !!member.enabled;
         state.textContent = unlocked
           ? (approved ? 'Unlocked · approved' : 'Unlocked · not approved')
-          : (approved ? 'Approved · awaiting first unlock' : (member.requested ? 'Pending · opened the lock screen' : 'Access revoked'));
+          : (approved ? 'Approved · access granted' : (member.requested ? 'Pending · opened the lock screen' : 'Access revoked'));
         info.append(id,details,state);
         const admitted = unlocked || approved;
         revoke.className = admitted ? 'am-danger' : 'am-primary';
@@ -186,7 +186,9 @@
     try {
       const status = await call({ action: 'status' });
       if (status.isOwner) addOwnerTile();
-      if (!status.allowed || !status.unlocked) {
+      // Either an owner approval or a remembered successful PIN grants access.
+      // These are independent grants, so never require both.
+      if (!status.allowed && !status.unlocked) {
         document.body.classList.remove('access-ready');
         if (initial || !frame) showLock();
       } else {
