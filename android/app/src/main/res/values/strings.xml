@@ -4,4 +4,5 @@
     <string name="title_activity_main">Sheesh\'s Phone</string>
     <string name="package_name">com.awwsheeshh.sheeshsphone</string>
     <string name="custom_url_scheme">com.awwsheeshh.sheeshsphone</string>
+    <string name="rumi_accessibility_description">Optional privacy-first focus detector for Rumi. Only detects when a text input field gains or loses focus so Rumi can peek curiously. Never reads typed text, passwords, messages, or screen content.</string>
 </resources>
