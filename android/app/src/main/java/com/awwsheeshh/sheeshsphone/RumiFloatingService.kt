@@ -766,6 +766,9 @@ class RumiFloatingService : Service() {
     }
 
     private fun applyOverlayVisibility() {
+        val homeProfile = RumiPreferences.getHomeProfile(this)
+        rumiView?.setWardrobeProfile(homeProfile.optJSONObject("wardrobe"))
+        rumiView?.contentDescription = (homeProfile.optString("rumiName", "Rumi").ifBlank { "Rumi" }) + " floating companion"
         val hidden = RumiPrefs.isHidden(this) || appInForeground || hiddenForCurrentApp || hiddenForCapture
         rootContainer?.visibility = if (hidden) View.GONE else View.VISIBLE
         if (hidden) {
@@ -793,7 +796,16 @@ class RumiFloatingService : Service() {
         if (!RumiPrefs.isSpeechBubbles(this) || RumiPrefs.isHidden(this)) return
         val wrap = bubbleContainer ?: return
         val tv = bubbleText ?: return
-        tv.text = text
+        val homeProfile = RumiPreferences.getHomeProfile(this)
+        val userName = homeProfile.optString("userName", "").trim()
+        var message = text
+        if (userName.isNotBlank() && homeProfile.optBoolean("useUserName", true) && kotlin.random.Random.nextFloat() < 0.22f && !message.contains(userName, ignoreCase = true)) {
+            message = "Hey $userName, " + message.replaceFirstChar { it.lowercase() }
+        }
+        val traits = homeProfile.optJSONArray("personalities")
+        val sassy = (0 until (traits?.length() ?: 0)).any { traits?.optString(it) == "sassy" }
+        if (sassy && kotlin.random.Random.nextFloat() < 0.12f) message += " Hmph. 😼"
+        tv.text = message
         wrap.visibility = View.VISIBLE
         bubbleHideRunnable?.let { handler.removeCallbacks(it) }
         val r = Runnable { wrap.visibility = View.GONE }
