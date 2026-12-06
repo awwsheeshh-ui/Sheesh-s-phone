@@ -69,7 +69,18 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug assembleRelease bundleRelease
+          set +e
+          ./gradlew testDebugUnitTest assembleDebug assembleRelease bundleRelease > /tmp/gradle-build.log 2>&1
+          rc=$?
+          cat /tmp/gradle-build.log
+          if [ $rc -ne 0 ]; then
+            ERR_MSG=$(grep -E "^e: |FAILURE:|What went wrong:|Execution failed|Caused by:|FAILED|^[A-Za-z0-9_.]+ > .* FAILED" /tmp/gradle-build.log | head -n 25 | tr '\n' ' ' | cut -c1-1200)
+            if [ -z "$ERR_MSG" ]; then
+              ERR_MSG=$(tail -n 30 /tmp/gradle-build.log | tr '\n' ' ' | cut -c1-1200)
+            fi
+            echo "::error::Gradle failed: $ERR_MSG"
+            exit $rc
+          fi
 
       - name: Verify generated APK & AAB artifacts
         run: |
