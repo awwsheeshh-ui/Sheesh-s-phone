@@ -124,6 +124,23 @@ if (existsSync(logPath)) {
     emitted++;
   }
 
+  // 1b. javac writes "path:NN: error: message" followed by the symbol and its
+  //     location, which is the part that actually identifies the problem.
+  const lines = log.split('\n');
+  let javacShown = 0;
+  for (let i = 0; i < lines.length && javacShown < MAX_COMPILER_ERRORS; i++) {
+    if (!/^(.*\.java:\d+: )?error: /.test(lines[i].trim()) && !/\berror: /.test(lines[i])) continue;
+    if (!/error: /.test(lines[i])) continue;
+    const detail = [lines[i], lines[i + 1], lines[i + 2], lines[i + 3]]
+      .filter(part => part && /error: |symbol:|location:|required:|found:|reason:/.test(part))
+      .join(' ~ ');
+    if (!detail.includes('error: ')) continue;
+    annotate('Java compiler', detail);
+    javacShown++;
+    emitted++;
+    i += 3;
+  }
+
   // 2. Gradle's own "What went wrong" section names the failing task.
   const wrong = /\* What went wrong:[\s\S]*?(?=\n\* Try:|\nBUILD FAILED)/.exec(log);
   if (wrong) {

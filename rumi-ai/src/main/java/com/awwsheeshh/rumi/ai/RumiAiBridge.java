@@ -237,7 +237,7 @@ public final class RumiAiBridge {
 
     /** The read-only tool names the model may call. */
     public static List<String> toolNames() {
-        return new ArrayList<>(RumiAiTools.Companion.getEMPTY_NAMES());
+        return new ArrayList<>(RumiAiToolCatalog.INSTANCE.getNAMES());
     }
 
     /**
@@ -247,7 +247,7 @@ public final class RumiAiBridge {
      * invented tool — or a write action — can never cause a side effect.
      */
     public static ToolOutcome executeTool(Context context, String name, String argumentsJson) {
-        RumiAiTools.ToolResult result = internal(context).executeTool(name, argumentsJson);
+        RumiAiToolCatalog.ToolResult result = internal(context).executeTool(name, argumentsJson);
         return new ToolOutcome(result.getOk(), result.getJson(), result.getError());
     }
 
