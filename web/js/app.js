@@ -50,6 +50,7 @@
   const notesView = document.getElementById('notesView');
   const claudeJournalView = document.getElementById('claudeJournalView');
   const rumiDailyView=document.getElementById('rumiDailyView');
+  const rumiAiView=document.getElementById('rumiAiView');
   const sheeshLyfView = document.getElementById('sheeshLyfView');
   const sheeshLyf2View = document.getElementById('sheeshLyf2View');
   const todoView = document.getElementById('todoView');
@@ -300,6 +301,61 @@
     window.SheeshPlatform?.syncThemeWithNative?.(theme);
   }
   function savePhoneUi(){scopedStorage.setItem(PHONE_UI_KEY,JSON.stringify(phoneUi));applyPhoneUi();renderPhoneSettings()}
+  // Rumi Local AI card, in the Companion settings tab.
+  // Deliberately independent of renderRumiNativeSettings(), which returns early
+  // when the floating-overlay API is absent: the AI screen must open either way.
+  async function renderRumiAiCard(){
+    const card=document.getElementById('rumiAiCard');
+    if(!card)return;
+    const openBtn=document.getElementById('rumiAiOpenBtn');
+    const gateBtn=document.getElementById('rumiAiGateBtn');
+    const statusEl=document.getElementById('rumiAiStatus');
+    const noteEl=document.getElementById('rumiAiNote');
+    const ai=window.SheeshPlatform?.rumiAi;
+    if(openBtn)openBtn.onclick=()=>{if(window.ShytphoneOpenApp)window.ShytphoneOpenApp('rumiAi');else window.RumiAi?.open?.()};
+    if(gateBtn)gateBtn.onclick=async()=>{
+      if(!window.confirm('The acceptance test runs for several minutes and needs about 2.6 GB of model storage. Continue?'))return;
+      if(window.ShytphoneOpenApp)window.ShytphoneOpenApp('rumiAi');
+      gateBtn.disabled=true;
+      try{await window.RumiAi?.refresh?.();await ai?.runAcceptanceTest({offline:false})}catch(_){}
+      gateBtn.disabled=false;
+    };
+    if(!ai||!ai.isSupported()){
+      if(openBtn)openBtn.disabled=true;
+      if(gateBtn)gateBtn.disabled=true;
+      if(statusEl)statusEl.textContent='Local AI is only available in the Android APK build that ships the RumiAi module.';
+      return;
+    }
+    let status=null,support=null;
+    try{status=await ai.getStatus()}catch(_){}
+    try{support=await ai.isAvailable()}catch(_){}
+    if(statusEl&&status?.ok){
+      const have=Number(status.modelBytesOnDisk||0),need=Number(status.expectedBytes||0);
+      const complete=need>0&&have>=need;
+      statusEl.textContent=`LiteRT-LM ${status.runtimeVersion||'?'} · ${status.backend||'CPU'} backend · `+
+        (complete?`model present (${Math.round(have/(1024*1024))} MiB, checksum-verified)`
+                 :`model not downloaded (${Math.round(have/(1024*1024))} MiB of ${Math.round(need/(1024*1024))} MiB)`) +
+        ` · ${Number(status.availableBytes||0)/(1024*1024*1024).toFixed?.(1)||0} GB free`;
+    }
+    if(noteEl){
+      if(support&&support.supported===false){
+        noteEl.textContent=`Unsupported on this device: ${support.reason||'unknown reason'}. The native library for the pinned runtime cannot load on this ABI, so the model is not offered for download.`;
+        if(openBtn)openBtn.disabled=false;
+        if(gateBtn)gateBtn.disabled=true;
+      }else{
+        const report=window.RumiAi?.report?.();
+        noteEl.textContent=report?.restoredFromBackup
+          ?'The stored report was restored from a backup: it did not run on this device, so local AI is still unverified here.'
+          :report
+          ?(report.passed
+            ?'Acceptance gate PASSED on this device: download, checksum, CPU engine init, conversation, validated tool call and clean resource release all succeeded.'
+            :'Acceptance gate DID NOT PASS on this device. Open diagnostics for the phase-by-phase report — the CPU path is the only supported one and GPU acceleration is not claimed.')
+          :'Not verified yet: a passing build is not proof that on-device inference works. The acceptance gate must report PASSED on this device first.';
+      }
+    }
+  }
+  window.addEventListener('rumi-home:settings-open',()=>{renderRumiAiCard().catch(()=>{})});
+
   async function renderRumiNativeSettings(){
     const rumiApi=window.SheeshPlatform?.rumiOverlay;
     const toggle=document.getElementById('rumiNativeToggle');
@@ -1085,7 +1141,7 @@
   function openApp(name) {
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, musicView, musicV2View, appStoreView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'appstore') { appStoreView?.classList.remove('hidden'); renderStore(); }
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'music') { musicView?.classList.remove('hidden'); window.ShytphoneMusic?.open(); }
@@ -1109,6 +1165,7 @@
     if (name === 'records') { recordsView?.classList.remove('hidden'); window.ShytphoneRecords?.open(); }
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
     if (name === 'rumiDaily') { rumiDailyView?.classList.remove('hidden'); window.RumiIntegration?.openView?.(); }
+    if (name === 'rumiAi') { rumiAiView?.classList.remove('hidden'); window.RumiAi?.open?.(); }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
   window.ShytphoneOpenApp = openApp;
@@ -1123,7 +1180,7 @@
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   window.SheeshCloseApp = closeApp;

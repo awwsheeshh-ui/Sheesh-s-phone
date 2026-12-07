@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="/css/companion.css">
 <link rel="stylesheet" href="/css/rumi-home.css">
 <link rel="stylesheet" href="/css/rumi-daily.css">
+<link rel="stylesheet" href="/css/rumi-ai.css">
 <script src="/js/platform-bridge.js"></script>
   <style>
     /* Keep the launcher hidden until the access gate confirms an unlocked session. */
@@ -549,6 +550,16 @@
         <p class="settings-note" id="rumiNativeNote">Size and transparency update the real floating Rumi as you slide. Uses Android's system overlay permission and a low-priority notification with Hide/Stop actions. Android battery savers or force-stopping the app can still pause background overlays.</p>
       </section>
 
+      <h3 class="sc-settings-title">Rumi Local AI (on-device)</h3>
+      <section class="sc-settings-card" id="rumiAiCard">
+        <div><strong>Local AI diagnostics</strong><small id="rumiAiStatus">Runs entirely on this phone — no cloud, no network. Check what is installed, download the model and run the acceptance test.</small></div>
+        <div class="sc-btn-row">
+          <button type="button" id="rumiAiOpenBtn">Open diagnostics</button>
+          <button type="button" id="rumiAiGateBtn">Run acceptance test</button>
+        </div>
+        <p class="settings-note" id="rumiAiNote">Not verified yet: a passing build is not proof that on-device inference works. The acceptance gate must report PASSED on this device first.</p>
+      </section>
+
       <h3 class="sc-settings-title">Rumi Context &amp; Behaviour 2.0</h3>
       <section class="sc-settings-card" id="rumiContextGeneralCard">
         <div><strong>General Context Engine</strong><small id="rumiLiveContextText">Live state: IDLE · On-device only</small></div>
@@ -703,6 +714,7 @@
   </section>
 
   <section class="app-view hidden" id="rumiDailyView" aria-label="Rumi Daily"></section>
+  <section class="app-view hidden" id="rumiAiView" aria-label="Rumi Local AI"></section>
   <section class="app-view hidden" id="sheeshLyfView" aria-label="Sheesh's Lyf"></section>
   <section class="app-view hidden" id="sheeshLyf2View" aria-label="Sheesh's Lyf 2"></section>
 
@@ -929,5 +941,6 @@
 <script src="/js/rumi-home.js"></script>
 <script src="/js/rumi-daily-core.js"></script>
 <script src="/js/rumi-daily.js"></script>
+<script src="/js/rumi-ai.js"></script>
 </body>
 </html>

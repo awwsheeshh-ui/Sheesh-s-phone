@@ -6,6 +6,8 @@
 
     <application
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/rumi_ai_backup_rules"
+        android:fullBackupContent="@xml/rumi_ai_full_backup"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"

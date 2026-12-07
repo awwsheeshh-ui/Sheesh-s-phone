@@ -182,6 +182,19 @@ class AndroidBackupGateway(
         return com.awwsheeshh.sheeshsphone.RumiDailyReportScheduler.importBackup(context, accountId, obj)
     }
 
+    /**
+     * Local-AI diagnostics are device facts, not user data: which handset ran
+     * the gate, its SoC, backend, latency and memory. They are stored per
+     * install rather than per account, so the scope is accepted for interface
+     * consistency but does not partition the payload — restoring another
+     * account's report would otherwise silently claim this device passed.
+     */
+    override fun exportRumiAiDiagnosticsJson(scope: String): JSONObject =
+        com.awwsheeshh.sheeshsphone.RumiAiReportStore.exportBackup(context)
+
+    override fun importRumiAiDiagnosticsJson(scope: String, obj: JSONObject): Boolean =
+        com.awwsheeshh.sheeshsphone.RumiAiReportStore.importBackup(context, obj)
+
     private fun accountIdFromScope(scope: String): String? {
         if (scope.contains(":guest:")) return "guest"
         val scopedOwner = Regex("(?:^|:)user:([0-9]{1,24})(?::|$)").find(scope)?.groupValues?.getOrNull(1)
