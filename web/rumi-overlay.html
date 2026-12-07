@@ -16,6 +16,8 @@ body{background:transparent!important}
 #rumiRoot.is-impact .sc-art{animation:rumi-impact .42s cubic-bezier(.2,.8,.2,1)}
 #rumiRoot.is-focused .sc-art{animation-duration:5s}
 @keyframes rumi-impact{0%{transform:scale(1)}28%{transform:scale(1.16,.82)}56%{transform:scale(.88,1.12)}100%{transform:scale(1)}}
+.sc-art[data-expr="dizzy"]{transform-origin:50% 55%;animation:rumi-dizzy-spin .48s ease-in-out 4!important}
+@keyframes rumi-dizzy-spin{0%{transform:rotate(0) scale(1)}25%{transform:rotate(90deg) scale(.94)}50%{transform:rotate(180deg) scale(.9,.96)}75%{transform:rotate(270deg) scale(.94)}100%{transform:rotate(360deg) scale(1)}}
 </style>
 </head>
 <body class="access-ready">
