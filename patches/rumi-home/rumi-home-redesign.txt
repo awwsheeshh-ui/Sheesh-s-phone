@@ -1,0 +1,76 @@
+RUMI'S HOME REDESIGN  -  update notes
+Repo: awwsheeshh-ui/Sheesh-s-phone   (base: main @ dfff110, also verified on 0fa0af9)
+Patch: rumi-home-redesign.patch  (git format-patch, 1 commit, 5 files, +1590 / -261)
+
+HOW TO APPLY
+  cd Sheesh-s-phone
+  git checkout -b rumi-home-redesign
+  git am /path/to/rumi-home-redesign.patch      # keeps the commit message
+  #   or:  git apply /path/to/rumi-home-redesign.patch
+  npm ci && npm run check && npm test           # 241 tests, all green
+  npm run dev                                   # open Rumi's Home from the launcher
+
+FILES
+  M web/index.html            new markup for Home / Personality / Wardrobe + header/tabs
+                              (Companion tab content is untouched and still wired)
+  M web/js/rumi-home.js       rewritten controller (public RumiHome API kept)
+  M web/css/rumi-home.css     full restyle, dark + light themes, reduced-motion
+  A tests/rumi-home.test.js   20 new tests
+  A docs/RUMI_HOME.md         behaviour + profile schema notes
+
+WHAT'S NEW
+Home
+  - Scene follows time of day (dawn / day / dusk / night) and dims when she sleeps
+  - Mood pill (Glowing, Content, Hungry, Sleepy, Lonely, Sleeping), bond level pill
+  - Speech bubble with lines that depend on the selected personality traits,
+    intensity (gentle = calm punctuation, expressive = extra sparkle) and your name
+  - Needs: Fullness, Happiness, Energy - they drift with REAL elapsed time
+    (projected from a timestamp: no timers, no polling, no battery cost)
+  - Bond meter with levels (New friends -> Buddies -> Besties -> ... ) + level-up message
+  - Pet (or tap her), Feed (snack tray: strawberry, rice ball, cake, warm milk),
+    Play (costs energy; she refuses when exhausted), Sleep/Wake (blocks feed/play,
+    wakes by herself when rested). Full tummy refuses food.
+  - Every action also drives the floating Android Rumi (pet|feed|play|sleep|wake)
+  - Daily gift (once per day), care streak (resets after a missed day)
+  - "Little moments": last 10 events, clearable
+  - "Today's look" card jumps to the wardrobe
+Personality
+  - Edits are a DRAFT: nothing changes until "Save personality"; "Discard changes" reverts
+  - Live "How I'll sound" preview, trait counter, intensity label
+  - Save button stays reachable (sticky) on long screens
+Wardrobe
+  - "Currently worn" chips, dot on categories that have a piece, matching saved look is named
+  - Inline "Save look" form (the old prompt() dialog is gone), default names, max 20 looks
+  - Wear / Delete with feedback; Surprise me always dresses her
+Shell
+  - Header shows "<Name>'S LITTLE CORNER"; 4 equal tab buttons with icons, 52px tall,
+    arrow-key navigation (WAI-ARIA tabs), progressbar roles on meters, live regions
+
+BUGS FIXED ON THE WAY
+  - Old Home saved nothing about trait picks until Save but mutated them live; now a draft
+  - Any save used to reset unsaved personality inputs; no longer
+  - Wardrobe card overflowed the screen on phones (grid min-width)
+  - Blocked actions while asleep no longer reach the native Rumi
+
+SAFETY / BACKUP (AGENTS.md rules)
+  - NO new data store -> no new BackupModule needed. Pet state + moments are two optional,
+    additive fields of the existing Home profile (shytphone-rumi-home-profile-v1, version
+    stays 1) that is already synced natively and exported via "home_profile" in
+    AndroidBackupGateway. Old profiles/backups restore with a fresh pet.
+  - Fields are validated and clamped on every load; corrupt data cannot break the page.
+  - Profile stays far below the native 32 KB limit (moments capped at 10, looks at 20).
+  - Opening Rumi's Home never writes to browser/native stores; only user actions do
+    (covered by a test). Account isolation logic is unchanged.
+  - No JS/Kotlin native changes, no new dependencies, no remote assets.
+
+TESTING
+  - npm run check: OK
+  - npm test: 241/241 (221 existing + 20 new). Existing WCAG AA contrast tests for
+    Rumi Home pass in dark and light themes.
+  - Also checked visually in headless Chromium at 390x844 (dark/light, all four time
+    scenes, feed/snack effects, personality, wardrobe): no console errors.
+  - Not testable here: real Android device (floating overlay animation reaction).
+
+NOTE
+  - The "Companion" tab (native overlay settings, permissions, toolkit) was deliberately
+    left functionally unchanged to avoid touching native-bound element IDs.
