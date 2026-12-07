@@ -76,15 +76,18 @@ class RumiOverlayLifecycleUnitTest {
     @Test
     fun `recovery gives up after the configured number of attempts`() {
         val lifecycle = RumiOverlayLifecycle(maxRecoveryAttempts = 3)
-        repeat(3) {
-            assertEquals(RumiOverlayLifecycle.Action.REBUILD, lifecycle.onWindowLost())
-            // the queued rebuild runs and fails again
-            lifecycle.onAttachStarted()
-            assertEquals(RumiOverlayLifecycle.Action.REBUILD, lifecycle.onAttachFailed())
-        }
-        assertEquals(RumiOverlayLifecycle.Action.GIVE_UP, lifecycle.onWindowLost())
+        // attempt 1: the lost window asks for a rebuild
+        assertEquals(RumiOverlayLifecycle.Action.REBUILD, lifecycle.onWindowLost())
+        // attempts 2 and 3: each failed rebuild asks for the next one
+        lifecycle.onAttachStarted()
+        assertEquals(RumiOverlayLifecycle.Action.REBUILD, lifecycle.onAttachFailed())
+        lifecycle.onAttachStarted()
+        assertEquals(RumiOverlayLifecycle.Action.REBUILD, lifecycle.onAttachFailed())
+        // the budget is spent: no further rebuild may be queued, so a revoked
+        // permission can never turn into an endless add/remove loop
         lifecycle.onAttachStarted()
         assertEquals(RumiOverlayLifecycle.Action.GIVE_UP, lifecycle.onAttachFailed())
+        assertEquals(RumiOverlayLifecycle.Action.GIVE_UP, lifecycle.onWindowLost())
         assertEquals(RumiOverlayLifecycle.Action.GIVE_UP, lifecycle.healthCheck())
     }
 

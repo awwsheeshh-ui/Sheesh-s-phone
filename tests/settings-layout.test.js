@@ -119,7 +119,7 @@ test('update buttons are compact, sit several per row and stay comfortable to ta
   const actions = d.querySelector('#updaterCard .updater-actions');
   const cs = window.getComputedStyle(actions);
   assert.equal(cs.display, 'grid');
-  assert.match(cs.gridTemplateColumns, /repeat\(3,/, 'three compact columns instead of one full-width button per row');
+  assert.match(cs.gridTemplateColumns, /repeat\(2,/, 'two compact columns instead of one full-width button per row');
   for (const b of actions.querySelectorAll('button')) {
     const s = window.getComputedStyle(b);
     const minHeight = parseFloat(s.minHeight);
@@ -127,8 +127,29 @@ test('update buttons are compact, sit several per row and stay comfortable to ta
     assert.ok(parseFloat(s.paddingTop) <= 8 && parseFloat(s.paddingBottom) <= 8, `${b.id || b.textContent.trim()} keeps compact vertical padding`);
     assert.ok(parseFloat(s.fontSize) <= 13.5, 'smaller label');
   }
-  assert.match(window.getComputedStyle(d.getElementById('updateCheckButton')).gridColumn, /span 2/, 'the primary action leads the row');
+  assert.match(window.getComputedStyle(d.getElementById('updateCheckButton')).gridColumn, /1\s*\/\s*-1/, 'the primary action takes a full row');
+  assert.equal(window.getComputedStyle(d.getElementById('updateNotificationsButton')).gridColumn, 'auto', 'the notifications button pairs with the current update action');
   assert.equal(d.querySelectorAll('#updaterCard .updater-actions button').length, 6);
+  dom.window.close();
+});
+
+test('update controls that do not apply to the current state are hidden', () => {
+  // The updater paints state with the `hidden` class. Without a rule for it,
+  // Download / Cancel / Retry / Install plus the changelog and progress box all
+  // stayed on screen at once, which is what made the bottom of Settings a wall
+  // of update controls.
+  const dom = boot('dark');
+  const { window } = dom;
+  const d = window.document;
+  const targets = ['updateDownloadButton', 'updateCancelButton', 'updateRetryButton', 'updateInstallButton', 'updateCheckButton', 'updateNotificationsButton', 'updateChangelogWrap', 'updateProgressWrap'];
+  for (const id of targets) {
+    const el = d.getElementById(id);
+    assert.ok(el, `${id} exists`);
+    el.classList.add('hidden');
+    assert.equal(window.getComputedStyle(el).display, 'none', `${id} must disappear when the updater marks it hidden`);
+    el.classList.remove('hidden');
+    assert.notEqual(window.getComputedStyle(el).display, 'none', `${id} must come back when it applies`);
+  }
   dom.window.close();
 });
 
