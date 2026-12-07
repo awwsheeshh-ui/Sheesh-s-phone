@@ -344,6 +344,15 @@ internal object RumiReminderScheduler {
         }
         notification.addAction(android.R.drawable.ic_menu_close_clear_cancel, "Dismiss today", actionPending(context, accountHash, item, RumiReminderActionReceiver.ACTION_DISMISS, id xor 0x20000000))
         runCatching { NotificationManagerCompat.from(context).notify(id, notification.build()) }
+        // If the system-wide companion is already running, let her speak the reminder too.
+        // The Android notification remains the reliable fallback when the overlay is stopped/hidden.
+        if (item.optString("kind") == "checkin" && RumiFloatingService.isRunning) {
+            val companionIntent = Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_DAILY_REMINDER
+                putExtra(RumiFloatingService.EXTRA_DAILY_MESSAGE, body)
+            }
+            runCatching { context.startService(companionIntent) }
+        }
     }
 
     private fun actionPending(context: Context, account: String, item: JSONObject, action: String, requestCode: Int): PendingIntent {
