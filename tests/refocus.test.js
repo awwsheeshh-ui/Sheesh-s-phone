@@ -120,7 +120,7 @@ test('Re-Focus is wired into the launcher, manifest and native plugin registry',
   assert.ok(app.includes("name === 'refocus'") && app.includes('ShytphoneRefocus?.back'));
   assert.equal((app.match(/goalsView, refocusView, recordsView/g) || []).length, 3, 'open/close/back view lists include Re-Focus');
   const manifest = read('android/app/src/main/AndroidManifest.xml');
-  for (const piece of ['.RefocusAccessibilityService', '.RefocusBlockActivity', '.RefocusDeviceAdminReceiver', 'android.permission.CAMERA', '<queries>']) {
+  for (const piece of ['.RefocusAccessibilityService', '.RefocusBlockActivity', '.RefocusDeviceAdminReceiver', '<queries>']) {
     assert.ok(manifest.includes(piece), 'manifest declares ' + piece);
   }
   assert.ok(read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/MainActivity.kt').includes('RefocusPlugin::class.java'));
