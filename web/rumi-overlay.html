@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="css/companion.css">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent!important}
+body{background:transparent!important}
+#shy-companion{position:absolute!important;left:0!important;top:0!important;width:100%!important;height:100%!important;--sc-size:100%!important;pointer-events:none!important;overflow:visible}
+.sc-stage,.sc-float,.sc-travel,.sc-actor{position:absolute;inset:0;width:100%;height:100%}
+.sc-art{width:100%;height:100%;overflow:visible;animation:sc-breathe 3.6s ease-in-out infinite}
+#rumiWardrobe,#rumiProp{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#rumiWardrobe svg,#rumiProp svg{width:100%;height:100%;overflow:visible}
+#rumiRoot.is-impact .sc-art{animation:rumi-impact .42s cubic-bezier(.2,.8,.2,1)}
+#rumiRoot.is-focused .sc-art{animation-duration:5s}
+@keyframes rumi-impact{0%{transform:scale(1)}28%{transform:scale(1.16,.82)}56%{transform:scale(.88,1.12)}100%{transform:scale(1)}}
+</style>
+</head>
+<body>
+<div id="shy-companion"><div id="rumiRoot" class="sc-stage"><div class="sc-float"><div class="sc-travel"><div class="sc-actor"><div id="rumiArt"></div><div id="rumiWardrobe"></div><div id="rumiProp"></div></div></div></div></div></div>
+<script src="js/companion-art.js"></script>
+<script src="js/rumi-wardrobe-art.js"></script>
+<script>
+(function(){
+  const root=document.getElementById('rumiRoot'),art=document.getElementById('rumiArt'),wardrobe=document.getElementById('rumiWardrobe'),prop=document.getElementById('rumiProp');
+  let state={expression:'idle',prop:'none',pose:'float',wardrobe:{},intensity:1,studyMode:false};
+  function propSvg(kind){
+    if(kind==='graduation_cap')return '<svg viewBox="0 0 200 200"><path d="M67 43L100 27 133 43 100 59Z" fill="#8e79d6" stroke="#6b463f" stroke-width="2.8"/><path d="M78 49v11q22 10 44 0V49" fill="none" stroke="#6b463f" stroke-width="2.8"/><path d="M132 43l7 16" stroke="#e9c7f3" stroke-width="2.2"/><circle cx="139" cy="61" r="3.2" fill="#f4c6e2"/></svg>';
+    if(kind==='torch')return '<svg viewBox="0 0 200 200"><path d="M86 40h28l-5 24H91Z" fill="#ffe08a" stroke="#6b463f" stroke-width="3"/><path d="M92 64h16v36H92Z" fill="#8e79d6" stroke="#6b463f" stroke-width="3"/></svg>';
+    if(kind==='headphones')return '<svg viewBox="0 0 200 200"><path d="M43 102V83Q43 42 100 42Q157 42 157 83V102" fill="none" stroke="#6b463f" stroke-width="9" stroke-linecap="round"/><rect x="34" y="91" width="18" height="35" rx="8" fill="#d5b9ed" stroke="#6b463f" stroke-width="2"/><rect x="148" y="91" width="18" height="35" rx="8" fill="#d5b9ed" stroke="#6b463f" stroke-width="2"/></svg>';
+    return '';
+  }
+  function render(){
+    const expr=state.expression==='focused'?'idle':state.expression;
+    art.innerHTML=window.ShytCompanionArt?.svg?.()||'';
+    const svg=art.querySelector('svg');if(svg)svg.setAttribute('data-expr',expr||'idle');
+    const w={...(state.wardrobe||{})};
+    if(state.prop==='headphones')w.headphones=w.headphones||'headphones';
+    wardrobe.innerHTML='<svg viewBox="0 0 200 200">'+(window.RumiWardrobeArt?.svg?.(w)||'')+'</svg>';
+    prop.innerHTML=propSvg(state.studyMode?'graduation_cap':state.prop);
+    root.classList.toggle('is-focused',!!state.studyMode);
+    root.style.setProperty('--rumi-intensity',String(state.intensity||1));
+    const actor=root.querySelector('.sc-actor');if(actor)actor.style.transform=state.pose==='curl'?'scale(.9) translateY(8px)':state.pose==='sit'?'translateY(3px)':'';
+  }
+  window.setRumiOverlayState=function(next){state={...state,...(next||{})};render()};
+  window.rumiOverlayImpact=function(){root.classList.remove('is-impact');void root.offsetWidth;root.classList.add('is-impact');setTimeout(()=>root.classList.remove('is-impact'),500)};
+  render();
+})();
+</script>
+</body>
+</html>
