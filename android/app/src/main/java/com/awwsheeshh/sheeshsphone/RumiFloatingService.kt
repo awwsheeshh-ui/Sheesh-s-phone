@@ -1277,7 +1277,8 @@ class RumiFloatingService : Service() {
                 showBubble("Let's check in together. ♡", 2600L)
                 val launch = Intent(this, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    putExtra("open_rumi_daily_checkin", true)
+                    putExtra("open_rumi_daily", true)
+                    putExtra("rumi_route", "checkin")
                 }
                 startActivity(launch)
             },
