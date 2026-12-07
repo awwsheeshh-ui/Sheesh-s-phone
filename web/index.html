@@ -766,8 +766,29 @@
   </section>
 
   <section class="app-view hidden" id="rumiDailyView" aria-label="Rumi Daily"></section>
-  <section class="app-view hidden" id="rumiAiView" aria-label="Rumi Local AI"></section>
-  <section class="app-view hidden" id="rumiChatView" aria-label="Chat with Rumi"></section>
+  <!-- One app for everything the on-device model backs: the chatbox, memory
+       management, nudges and the model/gate diagnostics. The two inner sections
+       keep their historic ids because both screens mount by id; nesting them
+       here is what makes them pages of one app instead of two loose views. -->
+  <section class="app-view hidden" id="rumiHubView" aria-label="Rumi AI">
+    <div class="rh-hub">
+      <header class="rh-hub-head">
+        <button type="button" class="back-btn" data-hub-back aria-label="Back">←</button>
+        <strong>Rumi AI</strong>
+        <small id="hubHint">on-device only</small>
+      </header>
+      <nav class="rh-hub-nav" aria-label="Rumi AI pages">
+        <button type="button" data-hub-page="chat">Chat</button>
+        <button type="button" data-hub-page="memory">Memory</button>
+        <button type="button" data-hub-page="nudges">Nudges</button>
+        <button type="button" data-hub-page="model">Model &amp; gate</button>
+      </nav>
+      <div class="rh-hub-body">
+        <div class="rh-hub-pane" id="hubChatWrap"><section id="rumiChatView" aria-label="Chat with Rumi"></section></div>
+        <div class="rh-hub-pane hidden" id="hubAiWrap"><section id="rumiAiView" aria-label="Rumi Local AI"></section></div>
+      </div>
+    </div>
+  </section>
   <section class="app-view hidden" id="sheeshLyfView" aria-label="Sheesh's Lyf"></section>
   <section class="app-view hidden" id="sheeshLyf2View" aria-label="Sheesh's Lyf 2"></section>
 
@@ -1002,5 +1023,6 @@
 <script src="/js/rumi-policy.js"></script>
 <script src="/js/rumi-chat.js"></script>
 <script src="/js/rumi-chat-ui.js"></script>
+<script src="/js/rumi-ai-hub.js"></script>
 </body>
 </html>

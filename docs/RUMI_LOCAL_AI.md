@@ -418,6 +418,39 @@ A green gate proves the engine; it does not prove the conversation UI. Both
 need tests, and both now have them (`tests/rumi-bridge-args.test.js` drives the
 real bridge against a recording plugin in both call shapes).
 
+### One app, and who owns a tool call
+
+Everything the model backs is now a single in-app **Rumi AI** app with four
+pages — Chat, Memory, Nudges, Model & gate — instead of a chatbox view and a
+diagnostics view reached from different corners of the phone. Old route names
+(`rumiAi`, `rumiChat`) still work and choose the page, so every existing entry
+point lands where it used to.
+
+The consolidation started as ergonomics and became a correctness fix. The
+v1.1.363 screenshots showed follow-up chat messages degrading into `…(no reply)`
+plus a repeated tail of an earlier answer, while the diagnostics screen showed
+the same tool call still unexecuted. The mechanism: the diagnostics screen
+subscribed to native events on open and **never unsubscribed on close**, so an
+operator moving between the two screens left two live subscribers; both
+executed the same requested tool call and both sent results, and the
+conversation absorbed a second, bogus tool turn. KV-cache desync followed, and
+it presented as a model that had stopped listening.
+
+Two guards, because either screen alone cannot be trusted to be single-owner:
+
+* The runtime accepts tool results only for a turn that actually requested them
+  (`toolTurnPending`, refused as `no_pending_tool_turn`). A duplicate executor
+  is now refused loudly instead of corrupting state silently.
+* `RumiAi.close()` drops the event subscription, navigation drops it, and the
+  hub opens it exactly while the Model page is live.
+
+The chat also gained honest recovery: a 1.2 s grace window before declaring a
+turn empty (tokens have arrived after `aiDone` on device), a visible
+"🔧 asked for: …" line when the model reaches for a tool, and a ⟳ header action
+that reloads the model with a clean conversation context — because repeated
+tails are KV-cache state, not a broken model, and the operator deserves a cure
+on screen rather than an app restart.
+
 One defect this report exposed: its last phase is printed as `release_resources`
 — the *online* plan's name — inside an offline report. `releasePhase()` hardcoded
 it while every other phase honoured the name the plan declared, so the one
@@ -461,6 +494,9 @@ both spellings so reports already saved on devices still verify.
 * `tests/rumi-bridge-args.test.js` — the real platform bridge against a
   recording plugin: both call shapes for send/executeTool/sendToolResults, and
   that a stringified object can never reach the model as text.
+* `tests/rumi-hub.test.js` — the Rumi AI app: pages mount inside one view, the
+  native subscription exists exactly while the Model page is live and not on
+  chat pages, and the runtime refuses a second tool-result send.
 * `rumi-ai/src/test/…/RumiAiGateSequenceTest.kt` — the ordering rules whose
   violation segfaults: tool results are authorized only by an ended turn, a
   phase probe restores the host it captured, the verdict requires a teardown
