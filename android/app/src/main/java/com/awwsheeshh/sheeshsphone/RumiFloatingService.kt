@@ -868,6 +868,19 @@ class RumiFloatingService : Service() {
                     canvas.drawCircle(12f, 13f, 4f, paint)
                     canvas.drawRoundRect(RectF(7f, 3f, 13f, 7f), 1f, 1f, paint)
                 }
+                "home" -> {
+                    val roof = Path().apply {
+                        moveTo(3f, 11f)
+                        lineTo(12f, 3f)
+                        lineTo(21f, 11f)
+                        moveTo(5.5f, 10f)
+                        lineTo(5.5f, 21f)
+                        lineTo(18.5f, 21f)
+                        lineTo(18.5f, 10f)
+                    }
+                    canvas.drawPath(roof, paint)
+                    canvas.drawRoundRect(RectF(10f, 14f, 14f, 21f), 1f, 1f, paint)
+                }
                 "dance" -> {
                     val stem = Path().apply {
                         moveTo(9f, 18f)
