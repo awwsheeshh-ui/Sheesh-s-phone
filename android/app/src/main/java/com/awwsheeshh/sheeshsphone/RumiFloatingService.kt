@@ -987,7 +987,24 @@ class RumiFloatingService : Service() {
             canvas.scale(s, s)
             paint.strokeWidth = 1.85f
             when (iconId) {
-                "torch" -> {\n                    canvas.drawRoundRect(RectF(9f, 2f, 15f, 14f), 2f, 2f, paint)\n                    canvas.drawLine(9f, 14f, 15f, 14f, paint)\n                    canvas.drawLine(10f, 17f, 14f, 17f, paint)\n                    canvas.drawLine(10f, 20f, 14f, 20f, paint)\n                }\n                "gallery", "music" -> {\n                    canvas.drawRoundRect(RectF(3f, 4f, 21f, 20f), 3f, 3f, paint)\n                    canvas.drawCircle(12f, 12f, 4f, paint)\n                }\n                "study" -> {\n                    canvas.drawLine(3f, 8f, 21f, 8f, paint)\n                    canvas.drawLine(12f, 8f, 12f, 20f, paint)\n                    canvas.drawLine(5f, 20f, 19f, 20f, paint)\n                    canvas.drawLine(6f, 8f, 3f, 17f, paint)\n                    canvas.drawLine(18f, 8f, 21f, 17f, paint)\n                }\n                "daily" -> {
+                "torch" -> {
+                    canvas.drawRoundRect(RectF(9f, 2f, 15f, 14f), 2f, 2f, paint)
+                    canvas.drawLine(9f, 14f, 15f, 14f, paint)
+                    canvas.drawLine(10f, 17f, 14f, 17f, paint)
+                    canvas.drawLine(10f, 20f, 14f, 20f, paint)
+                }
+                "gallery", "music" -> {
+                    canvas.drawRoundRect(RectF(3f, 4f, 21f, 20f), 3f, 3f, paint)
+                    canvas.drawCircle(12f, 12f, 4f, paint)
+                }
+                "study" -> {
+                    canvas.drawLine(3f, 8f, 21f, 8f, paint)
+                    canvas.drawLine(12f, 8f, 12f, 20f, paint)
+                    canvas.drawLine(5f, 20f, 19f, 20f, paint)
+                    canvas.drawLine(6f, 8f, 3f, 17f, paint)
+                    canvas.drawLine(18f, 8f, 21f, 17f, paint)
+                }
+                "daily" -> {
                     canvas.drawRoundRect(RectF(3f, 4f, 21f, 21f), 3f, 3f, paint)
                     canvas.drawLine(3f, 9f, 21f, 9f, paint)
                     canvas.drawLine(8f, 2.5f, 8f, 6f, paint)
