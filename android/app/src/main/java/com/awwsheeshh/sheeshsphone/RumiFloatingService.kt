@@ -227,8 +227,9 @@ class RumiFloatingService : Service() {
                 return START_STICKY
             }
             ACTION_HOME_ACTION -> {
+                if (RumiPrefs.isStudyMode(this)) return START_STICKY
                 when (intent.getStringExtra(EXTRA_HOME_ACTION)) {
-                    "pet" -> { setTemporaryMood("love", 2800L); showBubble("Prrrr~ that tickles! ♡") }
+                    "pet" -> { if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("love", 2800L); showBubble("Prrrr~ that tickles! ♡") } }
                     "feed" -> { setTemporaryMood("eating", 4200L); showBubble("Nom nom nom! Thank you! 🍓", 3000L) }
                     "play" -> { if (!RumiPrefs.isStudyMode(this)) { setTemporaryMood("dance", 5200L); showBubble("Wheee! Let's play!", 2400L) } }
                     "sleep" -> { RumiPrefs.setSleeping(this, true); RumiPrefs.setMood(this, "sleeping"); applyOverlayVisibility(); showBubble("Goodnight… zzz") }
