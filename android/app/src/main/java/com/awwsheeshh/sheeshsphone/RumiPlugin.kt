@@ -430,7 +430,7 @@ class RumiPlugin : Plugin() {
             context.startService(intent)
         } else if (canDrawOverlays()) {
             ContextCompat.startForegroundService(context, Intent(context, RumiFloatingService::class.java).apply {
-                action = RumiFloatingService.ACTION_START
+                this.action = RumiFloatingService.ACTION_START
             })
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { context.startService(intent) } }, 500L)
         } else {
