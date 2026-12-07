@@ -323,6 +323,7 @@ class RumiFloatingService : Service() {
                 }
             ).apply { start() }
         }
+        syncRefocusStudyMode()
         scheduleRandomBehavior()
         updateNotification()
         stateListener?.invoke()
@@ -870,7 +871,7 @@ class RumiFloatingService : Service() {
     }
 
     private fun showBubble(text: String, durationMs: Long = 3400L) {
-        if (!RumiPrefs.isSpeechBubbles(this) || RumiPrefs.isHidden(this)) return
+        if (!RumiPrefs.isSpeechBubbles(this) || RumiPrefs.isHidden(this) || RumiPrefs.isStudyMode(this)) return
         val wrap = bubbleContainer ?: return
         val tv = bubbleText ?: return
         val homeProfile = RumiPreferences.getActiveHomeProfile(this)
