@@ -1456,7 +1456,13 @@
       const handles = [];
       names.forEach(name => {
         const promise = p.addListener(name, data => {
-          try { handler(name, data || {}); } catch (_) {}
+          try {
+            handler(name, data || {});
+          } catch (e) {
+            // Never swallow this: a broken handler looks exactly like "the
+            // native side stopped sending events", which is unfixable blind.
+            try { console.warn(`[rumiAi] handler failed for ${name}`, e); } catch (_) {}
+          }
         });
         if (promise?.then) promise.then(h => h && handles.push(h)).catch(() => {});
       });

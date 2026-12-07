@@ -47,8 +47,9 @@
   }
 
   function mb(bytes) {
-    const n = Number(bytes || 0);
-    if (!n) return '—';
+    const n = Number(bytes);
+    if (!Number.isFinite(n)) return '—';
+    if (n >= 1024 * 1024 * 1024) return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GiB`;
     return `${(n / (1024 * 1024)).toFixed(0)} MiB`;
   }
 
@@ -435,16 +436,31 @@
       if (!opts.quiet) logLine(`status unavailable: ${status?.code || 'unknown'}`);
       return;
     }
-    renderManifest(status);
-    renderDevice(status);
-    renderProgress(status.modelBytesOnDisk, status.expectedBytes, pct(status.modelBytesOnDisk, status.expectedBytes));
-    renderAvailability(status);
+    safe('manifest', () => renderManifest(status));
+    safe('device', () => renderDevice(status));
+    safe('progress', () => renderProgress(status.modelBytesOnDisk, status.expectedBytes, pct(status.modelBytesOnDisk, status.expectedBytes)));
+    safe('availability', () => renderAvailability(status));
     // Pull the stored report if the UI has none yet.
     if (!state.report) {
       try {
         const stored = await api.getAcceptanceReport();
         if (stored && stored.ok !== false && stored.phases) { state.report = stored; persist(); renderReport(); }
       } catch (_) {}
+    }
+  }
+
+  /**
+   * Runs one renderer without letting it take the others down.
+   *
+   * A single missing helper here once rejected every refresh, which meant the
+   * download bar never moved and the failure was invisible: the bridge's event
+   * dispatch swallowed it. Faults are written to the on-screen log instead.
+   */
+  function safe(what, render) {
+    try {
+      render();
+    } catch (e) {
+      logLine(`could not draw ${what}: ${e?.message || e}`);
     }
   }
 
@@ -497,6 +513,20 @@
       ['Peak RSS during run', d.peakRssKb ? `${d.peakRssKb} kB` : 'not measured yet']
     ];
     el.innerHTML = rows.map(([k, v]) => `<div><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('');
+  }
+
+  /**
+   * Enables only what can work: Initialize needs a verified model and a JNI
+   * library that loads on this ABI, and the download is refused outright on an
+   * unsupported ABI rather than fetching 2.6 GB that could never run.
+   */
+  function renderAvailability(s) {
+    const initBtn = root?.querySelector('[data-rai-init]');
+    if (initBtn) initBtn.disabled = !(s.downloaded && s.nativeLibraryAvailable);
+    const downloadBtn = root?.querySelector('[data-rai-download]');
+    if (downloadBtn) downloadBtn.disabled = s.nativeLibraryAvailable === false;
+    const gateBtn = root?.querySelector('[data-rai-gate]');
+    if (gateBtn) gateBtn.disabled = s.nativeLibraryAvailable === false;
   }
 
   function renderProgress(done, total, percent) {

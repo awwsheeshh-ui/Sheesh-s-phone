@@ -80,6 +80,26 @@ JVM met it, and both are now handled explicitly:
   stdlib and coroutines the module needs at runtime; both are backward
   compatible with code compiled against the older ones, which is what `:app` is.
 
+## Screen notes learned from a shipped bug
+
+v1.1.358 drew a blank progress bar during a real download. The bytes were
+arriving and the native side was emitting every event; `refresh()` in
+`web/js/rumi-ai.js` was calling `renderAvailability`, whose definition an earlier
+edit had removed, so every refresh rejected before it set the bar width or the
+label. Two things hid it: the renderers all ran in sequence inside one promise,
+so one failure aborted all of them, and the bridge's listener dispatch caught
+handler errors and threw them away.
+
+* Each renderer now runs through `safe()`, which logs the fault to the on-screen
+  log instead of letting it take the rest of the screen down.
+* The bridge's `on()` logs a handler failure to the console rather than
+  swallowing it, because a swallowed handler is indistinguishable from "native
+  stopped sending events".
+* `tests/rumi-ai-progress.test.js` drives the real screen in JSDOM with a fake
+  plugin: it asserts the bar width and label after open and after synthesized
+  progress events, and it fails if any called `renderX` has no definition.
+  Syntax checking cannot see this class of bug — only executing the file can.
+
 ## Runtime rules
 
 * **One owner.** `RumiAiRuntime` holds the `Engine` and the `Conversation` in
@@ -185,6 +205,9 @@ while the floating overlay service is also running.
 * `tests/rumi-local-ai.test.js` — pinning, isolation, storage/backup exclusion,
   CPU-only backend, read-only tools, acceptance-gate coverage, plugin
   registration, web-layer behaviour.
+* `tests/rumi-ai-progress.test.js` — executes the screen in JSDOM: status
+  render, download bar/label movement from real events, verification wording,
+  button gating on an unsupported ABI, and that every called renderer exists.
 * `rumi-ai/src/test/…/RumiAiModelPinningTest.kt` — the pinned constants.
 * `rumi-ai/src/test/…/RumiAiPolicyTest.kt` — download/resume/checksum policy and
   the runtime-version gate.
