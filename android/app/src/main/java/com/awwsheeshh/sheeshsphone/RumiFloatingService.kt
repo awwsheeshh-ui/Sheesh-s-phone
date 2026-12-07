@@ -48,7 +48,7 @@ class RumiFloatingService : Service() {
     private var windowManager: WindowManager? = null
     private var rootContainer: FrameLayout? = null
     private var rumiAnchorWrap: FrameLayout? = null
-    private var rumiView: RumiOverlayView? = null
+    private var rumiView: RumiSharedOverlayView? = null
     private var bubbleText: TextView? = null
     private var bubbleContainer: LinearLayout? = null
     private var panelContainer: LinearLayout? = null
@@ -499,7 +499,7 @@ class RumiFloatingService : Service() {
             clipToPadding = false
         }
 
-        val pet = RumiOverlayView(this).apply {
+        val pet = RumiSharedOverlayView(this).apply {
             expression = if (RumiPrefs.isSleeping(this@RumiFloatingService)) "sleeping" else RumiPrefs.getMood(this@RumiFloatingService)
             setWardrobeProfile(RumiPreferences.getActiveHomeProfile(this@RumiFloatingService).optJSONObject("wardrobe"))
             startAnimation()
