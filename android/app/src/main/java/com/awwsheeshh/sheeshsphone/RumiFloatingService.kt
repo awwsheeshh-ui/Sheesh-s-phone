@@ -1115,8 +1115,14 @@ class RumiFloatingService : Service() {
     }
 
     private fun setTemporaryMood(mood: String, durationMs: Long = 3500L) {
-        if (RumiPrefs.isStudyMode(this) && mood != "focused") return
-        if (RumiPrefs.isStudyMode(this) && mood != "study") return
+        // Study Mode keeps Rumi calm, so a temporary mood may only override it
+        // with the focused expression. This used to be two sequential guards —
+        // one exception for the focused mood, one for the old study mood name —
+        // which no mood could ever satisfy, so the focused expression was
+        // blocked along with everything else. Automatic reactions stay
+        // suppressed while studying, exactly as the toolkit/home actions and
+        // speech bubbles already are.
+        if (RumiPrefs.isStudyMode(this) && mood != "focused" && mood != "study") return
         RumiPrefs.setMood(this, mood)
         animationController?.applyManualReaction(
             expression = mood,

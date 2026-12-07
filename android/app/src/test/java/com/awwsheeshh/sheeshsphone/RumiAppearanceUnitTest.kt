@@ -101,6 +101,19 @@ class RumiAppearanceUnitTest {
     }
 
     @Test
+    fun `study mode suppresses temporary moods through one consistent guard`() {
+        val service = source("RumiFloatingService.kt")
+        // Two sequential guards (`mood != "focused"` then `mood != "study"`) made
+        // the condition unsatisfiable, so Study Mode blocked the focused
+        // expression along with every other mood.
+        assertEquals(1, Regex("mood != \"focused\"").findAll(service).count())
+        assertEquals(1, Regex("mood != \"study\"").findAll(service).count())
+        val guard = service.lines().first { it.contains("mood != \"focused\"") }
+        assertTrue("both exceptions belong to the same guard", guard.contains("mood != \"study\""))
+        assertTrue(guard.trimStart().startsWith("if (RumiPrefs.isStudyMode(this)"))
+    }
+
+    @Test
     fun `appearance code contains no randomness`() {
         for (name in listOf("RumiOverlayView.kt", "RumiSharedOverlayView.kt", "RumiAnimationController.kt")) {
             val code = source(name)
