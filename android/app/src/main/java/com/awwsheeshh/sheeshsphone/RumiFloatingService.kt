@@ -202,6 +202,11 @@ class RumiFloatingService : Service() {
             ensureOverlayHealthy()
         }
         isRunning = !lifecycle.stopping
+        if (intent?.action != ACTION_DAILY_REMINDER) {
+            RumiReminderScheduler.consumePendingBubble(this)?.let { pending ->
+                if (!RumiPrefs.isHidden(this)) showBubble(pending, 6500L)
+            }
+        }
 
         when (intent?.action) {
             ACTION_TOGGLE_HIDE -> {
@@ -269,8 +274,8 @@ class RumiFloatingService : Service() {
             }
             ACTION_DAILY_REMINDER -> {
                 val message = intent.getStringExtra(EXTRA_DAILY_MESSAGE).orEmpty()
-                if (message.isNotBlank() && !RumiPrefs.isHidden(this) && !appInForeground) {
-                    showBubble(message.take(220), 5200L)
+                if (message.isNotBlank() && !RumiPrefs.isHidden(this)) {
+                    showBubble(message.take(300), 6500L)
                     setTemporaryMood("happy", 2400L)
                 }
                 return START_STICKY
