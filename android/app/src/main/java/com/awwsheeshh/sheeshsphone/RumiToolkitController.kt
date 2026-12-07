@@ -149,28 +149,35 @@ class RumiToolkitController(
     /** Capture a still screenshot through the explicitly enabled AccessibilityService. */
     fun requestScreenshotCapture() {
         rumiAnimController()?.setToolkitOverride("happy", "camera", "float", "Say cheese! ♡")
-        val started = RumiTypingAccessibilityService.requestScreenshot(context) { bitmap ->
-            if (bitmap == null) {
-                rumiAnimController()?.clearToolkitOverride()
-                onShowBubble("I couldn't capture the screen. Check Android's Screenshot accessibility permission.", 3600L)
-            } else {
-                val uri = RumiToolkitActions.ScreenshotSaver.saveBitmap(context, bitmap)
-                if (uri != null) {
-                    finishCaptureCleanup(uri, bitmap)
-                } else {
-                    bitmap.recycle()
+        // Hide the companion overlay before taking the still so Rumi is not captured over the user's screen.
+        onSetOverlayHiddenForCapture(true)
+        handler.postDelayed({
+            val started = RumiTypingAccessibilityService.requestScreenshot(context) { bitmap ->
+                if (bitmap == null) {
+                    onSetOverlayHiddenForCapture(false)
                     rumiAnimController()?.clearToolkitOverride()
-                    onShowBubble("I couldn't save that screenshot.", 2600L)
+                    onShowBubble("I couldn't capture the screen. Check Android's Screenshot accessibility permission.", 3600L)
+                } else {
+                    val uri = RumiToolkitActions.ScreenshotSaver.saveBitmap(context, bitmap)
+                    if (uri != null) {
+                        finishCaptureCleanup(uri, bitmap)
+                    } else {
+                        bitmap.recycle()
+                        onSetOverlayHiddenForCapture(false)
+                        rumiAnimController()?.clearToolkitOverride()
+                        onShowBubble("I couldn't save that screenshot.", 2600L)
+                    }
                 }
             }
-        }
-        if (!started) {
-            rumiAnimController()?.clearToolkitOverride()
-            onShowBubble("Enable Rumi's Screenshot access in Android Accessibility settings first.", 4200L)
-            try {
-                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: Exception) {}
-        }
+            if (!started) {
+                onSetOverlayHiddenForCapture(false)
+                rumiAnimController()?.clearToolkitOverride()
+                onShowBubble("Enable Rumi's Screenshot access in Android Accessibility settings first.", 4200L)
+                try {
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: Exception) {}
+            }
+        }, 180L)
     }
 
     fun openMainToolkit() {
