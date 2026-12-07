@@ -480,51 +480,101 @@
 
   <section class="app-view hidden" id="rumiHomeView" aria-label="Rumi's Home">
     <div class="rh-screen">
-      <header class="rh-header"><button class="back-btn" data-close aria-label="Back to launcher">←</button><div><p class="eyebrow">HER LITTLE CORNER</p><h2>Rumi's Home</h2></div><span class="rh-live-dot" aria-label="Rumi's home"></span><button type="button" class="rh-icon-btn" id="rhAddShortcut" aria-label="Add this page to your home screen" title="Add to Home Screen">＋</button></header>
+      <header class="rh-header">
+        <button class="back-btn" data-close aria-label="Back to launcher">←</button>
+        <div class="rh-title"><p class="eyebrow" id="rhHeaderEyebrow">HER LITTLE CORNER</p><h2>Rumi's Home</h2></div>
+        <button type="button" class="rh-icon-btn" id="rhAddShortcut" aria-label="Add this page to your home screen" title="Add to Home Screen">＋</button>
+      </header>
       <p class="rh-feedback rh-shortcut-feedback" id="rhShortcutFeedback" role="status" aria-live="polite"></p>
       <nav class="rh-tabs" role="tablist" aria-label="Rumi sections">
-        <button type="button" role="tab" class="rh-tab is-active" data-rh-tab="home" aria-selected="true">♡ Home</button>
-        <button type="button" role="tab" class="rh-tab" data-rh-tab="personality" aria-selected="false">✦ Personality</button>
-        <button type="button" role="tab" class="rh-tab" data-rh-tab="wardrobe" aria-selected="false">♧ Wardrobe</button>
-        <button type="button" role="tab" class="rh-tab" data-rh-tab="companion" aria-selected="false">⚙ Companion</button>
+        <button type="button" role="tab" class="rh-tab is-active" data-rh-tab="home" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10"/></svg><span>Home</span></button>
+        <button type="button" role="tab" class="rh-tab" data-rh-tab="personality" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z"/></svg><span>Personality</span></button>
+        <button type="button" role="tab" class="rh-tab" data-rh-tab="wardrobe" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5 3.5 8l2 3.5L8 10.5V20h8v-9.5l2.5 1L20.5 8 15 4.5c-.7 1.4-1.8 2.1-3 2.1S9.7 5.9 9 4.5Z"/></svg><span>Wardrobe</span></button>
+        <button type="button" role="tab" class="rh-tab" data-rh-tab="companion" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Companion</span></button>
       </nav>
+
       <section class="rh-panel" role="tabpanel" aria-label="Home" data-rh-panel="home">
-        <div class="rh-welcome"><span class="rh-eyebrow">WELCOME HOME</span><h1 id="rhGreeting">Hewwooo! 💗</h1><p id="rhSubGreeting">I made this little place ours.</p></div>
-        <div class="rh-hero-card">
-          <div class="rh-character-stage" id="rhHomeCharacter" aria-label="Rumi character preview"></div>
-          <div class="rh-character-spark rh-spark-one">✦</div><div class="rh-character-spark rh-spark-two">♡</div>
+        <div class="rh-welcome"><span class="rh-eyebrow" id="rhTodLabel">WELCOME HOME</span><h1 id="rhGreeting">Hewwooo! 💗</h1><p id="rhSubGreeting">I made this little place ours.</p></div>
+
+        <div class="rh-hero-card" id="rhScene" data-tod="day" data-sleeping="false">
+          <div class="rh-sky" aria-hidden="true"><span class="rh-orb"></span><span class="rh-star rh-star-1"></span><span class="rh-star rh-star-2"></span><span class="rh-star rh-star-3"></span><span class="rh-cloud rh-cloud-1"></span><span class="rh-cloud rh-cloud-2"></span></div>
+          <span class="rh-mood-pill" id="rhMoodPill">😊 Content</span>
+          <span class="rh-level-pill" id="rhLevelPill">Lv 1</span>
+          <div class="rh-bubble" id="rhBubble" role="status" aria-live="polite"></div>
+          <div class="rh-character-stage" id="rhHomeCharacter" aria-label="Rumi character preview. Tap to pet her."></div>
+          <div class="rh-zzz" aria-hidden="true"><span>z</span><span>z</span><span>Z</span></div>
+          <div class="rh-fx" id="rhFx" aria-hidden="true"></div>
           <div class="rh-hero-caption"><strong id="rhHeroName">Rumi</strong><span id="rhHeroPersonality">Playful · Sweet</span></div>
         </div>
+
         <div class="rh-pet-actions" aria-label="Play with Rumi">
-          <button type="button" data-rh-action="pet"><span>♡</span><b>Pet</b></button>
-          <button type="button" data-rh-action="feed"><span>🍓</span><b>Feed</b></button>
-          <button type="button" data-rh-action="play"><span>♫</span><b>Play</b></button>
-          <button type="button" data-rh-action="sleep"><span>🌙</span><b>Sleep</b></button>
+          <button type="button" data-rh-action="pet"><span aria-hidden="true">💗</span><b>Pet</b></button>
+          <button type="button" data-rh-action="feed" aria-expanded="false" aria-controls="rhSnackTray"><span aria-hidden="true">🍓</span><b>Feed</b></button>
+          <button type="button" data-rh-action="play"><span aria-hidden="true">🎈</span><b>Play</b></button>
+          <button type="button" data-rh-action="sleep"><span aria-hidden="true">🌙</span><b>Sleep</b></button>
         </div>
-        <button type="button" class="rh-dress-link" data-rh-tab="wardrobe">Open wardrobe <span>→</span></button>
+        <div class="rh-snack-tray" id="rhSnackTray" role="group" aria-label="Choose a snack" hidden></div>
+
+        <div class="rh-card rh-stats" aria-label="How Rumi is doing">
+          <div class="rh-card-head"><h3>How she's doing</h3><span class="rh-chip" id="rhStatusChip">Content</span></div>
+          <div class="rh-meters" id="rhMeters"></div>
+        </div>
+
+        <div class="rh-duo">
+          <div class="rh-card rh-streak"><span class="rh-big" id="rhStreakNum">0</span><div><b>day streak</b><small id="rhStreakNote">Care for her today to start one.</small></div></div>
+          <button type="button" class="rh-card rh-gift" id="rhGiftBtn"><span class="rh-gift-ico" aria-hidden="true">🎁</span><b id="rhGiftTitle">Daily gift</b><small id="rhGiftNote">Tap to open</small></button>
+        </div>
+
+        <button type="button" class="rh-dress-link" data-rh-tab="wardrobe"><span class="rh-look-ico" aria-hidden="true">🧥</span><span class="rh-look-text"><b>Today's look</b><small id="rhLookSummary">Everyday Rumi</small></span><span class="rh-arrow" aria-hidden="true">→</span></button>
+
+        <div class="rh-card rh-moments">
+          <div class="rh-card-head"><h3>Little moments</h3><button type="button" class="rh-link-btn" id="rhClearMoments">Clear</button></div>
+          <ol class="rh-moment-list" id="rhMoments"></ol>
+        </div>
       </section>
+
       <section class="rh-panel hidden" role="tabpanel" aria-label="Personality" aria-hidden="true" hidden data-rh-panel="personality">
-        <div class="rh-section-intro"><span class="rh-eyebrow">WHO AM I TODAY?</span><h2>My personality</h2><p>Mix the traits you like. Rumi will use them to shape her reactions and little messages.</p></div>
-        <div class="rh-identity-card">
+        <div class="rh-section-intro"><span class="rh-eyebrow">WHO AM I TODAY?</span><h2>My personality</h2><p>Mix the traits you like. Rumi uses them to shape her reactions, her little messages and how she talks to you.</p></div>
+        <div class="rh-card rh-identity-card">
           <label>Rumi's name<input id="rhRumiName" maxlength="24" autocomplete="off" placeholder="Rumi"></label>
           <label>What should I call you?<input id="rhUserName" maxlength="32" autocomplete="nickname" placeholder="Your name or nickname"></label>
           <label class="rh-check"><input type="checkbox" id="rhUseUserName" checked><span>Use my name naturally in random moments</span></label>
         </div>
+        <div class="rh-card rh-voice-card">
+          <div class="rh-card-head"><h3>How I'll sound</h3><button type="button" class="rh-link-btn" id="rhVoiceShuffle">Another one</button></div>
+          <p class="rh-voice-line" id="rhVoiceLine">…</p>
+          <small>Live preview of your current picks. Save to make it permanent.</small>
+        </div>
+        <div class="rh-trait-count" id="rhTraitCount" role="status" aria-live="polite"></div>
         <div class="rh-trait-grid" id="rhTraitGrid"></div>
-        <div class="rh-intensity-card"><div><strong>Personality intensity</strong><small>How strongly her selected traits come through</small></div><input id="rhPersonalityIntensity" type="range" min="1" max="5" value="3"><b id="rhIntensityValue">Balanced</b></div>
-        <button type="button" class="rh-primary" id="rhSavePersonality">Save personality</button><p class="rh-feedback" id="rhPersonalityFeedback" role="status"></p>
+        <div class="rh-card rh-intensity-card"><div><strong>Personality intensity</strong><small>How strongly her selected traits come through</small></div><b id="rhIntensityValue">Balanced</b><input id="rhPersonalityIntensity" type="range" min="1" max="5" value="3" aria-label="Personality intensity"></div>
+        <div class="rh-save-row">
+          <button type="button" class="rh-ghost" id="rhDiscardPersonality">Discard changes</button>
+          <button type="button" class="rh-primary" id="rhSavePersonality">Save personality</button>
+        </div>
+        <p class="rh-feedback" id="rhPersonalityFeedback" role="status" aria-live="polite"></p>
       </section>
+
       <section class="rh-panel hidden" role="tabpanel" aria-label="Wardrobe" aria-hidden="true" hidden data-rh-panel="wardrobe">
-        <div class="rh-section-intro"><span class="rh-eyebrow">THE DRESSING CORNER</span><h2>Rumi's wardrobe</h2><p>Mix little accessories and outfits. Every piece can be changed independently.</p></div>
+        <div class="rh-section-intro"><span class="rh-eyebrow">THE DRESSING CORNER</span><h2>Rumi's wardrobe</h2><p>Mix little accessories and outfits. Every piece changes on her floating self too.</p></div>
         <div class="rh-wardrobe-layout">
           <div class="rh-mirror-card"><div class="rh-mirror-glow"></div><div class="rh-character-stage" id="rhWardrobeCharacter"></div><strong id="rhWardrobeLookName">Everyday Rumi</strong><small>Mirror preview · changes instantly</small></div>
-          <div class="rh-wardrobe-picker"><div class="rh-category-tabs" id="rhWardrobeCategories"></div><div class="rh-item-grid" id="rhWardrobeItems"></div></div>
+          <div class="rh-wardrobe-picker">
+            <div class="rh-worn" id="rhWorn" aria-label="Currently worn"></div>
+            <div class="rh-category-tabs" id="rhWardrobeCategories"></div>
+            <div class="rh-item-grid" id="rhWardrobeItems"></div>
+          </div>
         </div>
-        <div class="rh-outfit-actions"><button type="button" id="rhClearWardrobe">Remove accessories</button><button type="button" id="rhRandomOutfit">Surprise me ✨</button><button type="button" id="rhSaveOutfit">Save outfit</button></div>
-        <div class="rh-saved-outfits"><h3>Saved looks</h3><div id="rhSavedOutfits"><p class="rh-muted">No saved outfits yet.</p></div></div>
+        <div class="rh-outfit-actions"><button type="button" id="rhClearWardrobe">Remove accessories</button><button type="button" id="rhRandomOutfit">Surprise me ✨</button></div>
+        <form class="rh-card rh-save-look" id="rhOutfitForm" autocomplete="off">
+          <label for="rhOutfitName">Save this look</label>
+          <div class="rh-save-look-row"><input id="rhOutfitName" maxlength="32" placeholder="Name your look"><button type="submit" id="rhSaveOutfit">Save look</button></div>
+        </form>
+        <p class="rh-feedback" id="rhWardrobeFeedback" role="status" aria-live="polite"></p>
+        <div class="rh-card rh-saved-outfits"><div class="rh-card-head"><h3>Saved looks</h3><span class="rh-chip" id="rhSavedCount">0 / 20</span></div><div id="rhSavedOutfits"><p class="rh-muted">No saved outfits yet.</p></div></div>
       </section>
       <section class="rh-panel hidden" role="tabpanel" aria-label="Companion" aria-hidden="true" hidden data-rh-panel="companion">
-        <div class="rh-section-intro"><span class="rh-eyebrow">HER SETTINGS</span><h2>Companion controls</h2><p>All the controls that used to live in general Settings are now here.</p></div>
+        <div class="rh-section-intro"><span class="rh-eyebrow">HER SETTINGS</span><h2>Companion controls</h2><p>Everything about her floating self: visibility, behaviour, app awareness, permissions and privacy.</p></div>
         <div class="rh-settings-content">
       <h3 class="sc-settings-title" id="scSettingsTitle">Companion</h3>
       <section class="settings-card"><span class="settings-icon">♡</span><div><strong>Show companion</strong><small>A tiny floating pet that stays with you in every app</small></div><button type="button" id="scEnabled" class="settings-toggle" role="switch" aria-checked="true" aria-label="Show companion"><span></span></button></section>
