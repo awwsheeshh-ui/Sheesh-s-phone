@@ -555,6 +555,10 @@ class RumiFloatingService : Service() {
         var dragStartCenterY = 0f
         var moved = false
         var longPressed = false
+        var lastGestureAngle: Float? = null
+        var gestureRotation = 0f
+        var gestureRadius = 0f
+        var dizzyTriggered = false
         var longPressRunnable: Runnable? = null
 
         view.setOnTouchListener { _, event ->
@@ -576,6 +580,10 @@ class RumiFloatingService : Service() {
                     dragStartCenterY = loc[1] + view.height * 0.5f
                     moved = false
                     longPressed = false
+                    lastGestureAngle = null
+                    gestureRotation = 0f
+                    gestureRadius = 0f
+                    dizzyTriggered = false
 
                     longPressRunnable?.let { handler.removeCallbacks(it) }
                     if (!toolkitOpen) {
@@ -597,12 +605,39 @@ class RumiFloatingService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - startRawX).roundToInt()
                     val dy = (event.rawY - startRawY).roundToInt()
+                    if (!dizzyTriggered) {
+                        val vx = event.rawX - startRawX
+                        val vy = event.rawY - startRawY
+                        val radius = kotlin.math.sqrt(vx * vx + vy * vy)
+                        gestureRadius = maxOf(gestureRadius, radius)
+                        if (radius > dp(12)) {
+                            val angle = kotlin.math.atan2(vy, vx)
+                            val previous = lastGestureAngle
+                            if (previous != null) {
+                                var delta = angle - previous
+                                while (delta > 3.14159f) delta -= 6.28318f
+                                while (delta < -3.14159f) delta += 6.28318f
+                                gestureRotation += delta
+                            }
+                            lastGestureAngle = angle
+                            if (gestureRadius > dp(18) && abs(gestureRotation) >= 5.2f) {
+                                dizzyTriggered = true
+                                moved = true
+                                longPressRunnable?.let { handler.removeCallbacks(it) }
+                                dismissInteractionPanel()
+                                rumiView?.expression = "dizzy"
+                                rumiView?.bounceOnImpact()
+                                handler.postDelayed({ rumiView?.expression = "sleepy" }, 900L)
+                                handler.postDelayed({ behaviourController?.evaluateAndApply() }, 2600L)
+                            }
+                        }
+                    }
                     if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                         moved = true
                         longPressRunnable?.let { handler.removeCallbacks(it) }
                         dismissInteractionPanel()
                     }
-                    if (moved) {
+                    if (moved && !dizzyTriggered) {
                         if (toolkitController?.isOpen == true) {
                             toolkitController?.onRumiDraggedToScreenCenter(
                                 dragStartCenterX + dx,
@@ -630,6 +665,8 @@ class RumiFloatingService : Service() {
                             try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
                             RumiPrefs.setPositionFraction(this, params.x.toFloat() / maxX, params.y.toFloat() / maxY)
                         }
+                    } else if (dizzyTriggered) {
+                        // Dizzy recovery is scheduled above; do not treat the circular gesture as a tap.
                     } else if (event.actionMasked == MotionEvent.ACTION_UP && !longPressed) {
                         if (toolkitController?.isOpen == true) {
                             toolkitController?.closeToolkit(animated = true)
