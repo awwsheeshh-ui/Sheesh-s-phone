@@ -491,8 +491,10 @@ class RumiFloatingService : Service() {
         }
 
         val sizePx = dp(RumiPrefs.getSizeDp(this))
-        val winW = sizePx
-        val winH = sizePx
+        // Reserve real window bounds for the full speech card; Android clips drawing outside
+        // the overlay surface even when child clipChildren is disabled.
+        val winW = maxOf(sizePx, dp(220))
+        val winH = sizePx + dp(34)
 
         val anchorWrap = FrameLayout(this).apply {
             clipChildren = false
@@ -512,9 +514,9 @@ class RumiFloatingService : Service() {
             visibility = View.GONE
             // Keep speech in a real card above Rumi, never squeezed into her body width.
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#FFF8FB"))
+                setColor(Color.parseColor("#24212C"))
                 cornerRadius = dp(17).toFloat()
-                setStroke(dp(2), Color.parseColor("#F3B4C8"))
+                setStroke(dp(1), Color.parseColor("#FFFFFF1F"))
             }
             setPadding(dp(12), dp(7), dp(12), dp(7))
             elevation = dp(8).toFloat()
@@ -522,8 +524,8 @@ class RumiFloatingService : Service() {
             clipToPadding = false
         }
         val bubbleTv = TextView(this).apply {
-            setTextColor(Color.parseColor("#5A3A37"))
-            textSize = 12.5f
+            setTextColor(Color.parseColor("#F7F3FF"))
+            textSize = 13f
             paint.isFakeBoldText = true
             maxWidth = dp(196)
             minWidth = dp(92)
@@ -537,7 +539,7 @@ class RumiFloatingService : Service() {
             dp(220),
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        ).apply { topMargin = -dp(34) }
+        ).apply { topMargin = 0 }
         anchorWrap.addView(bubbleWrap, bubbleLp)
 
         container.addView(anchorWrap, FrameLayout.LayoutParams(winW, winH, Gravity.TOP or Gravity.START))
@@ -612,9 +614,10 @@ class RumiFloatingService : Service() {
                 MotionEvent.ACTION_DOWN -> {
                     velocityTracker.clear()
                     velocityTracker.addMovement(event)
-                    val hitRadius = minOf(view.width, view.height) * 0.44f
+                    val rumiSize = dp(RumiPrefs.getSizeDp(this)).toFloat()
+                    val hitRadius = rumiSize * 0.46f
                     val hitDx = event.x - view.width * 0.5f
-                    val hitDy = event.y - view.height * 0.5f
+                    val hitDy = event.y - (view.height - rumiSize * 0.5f)
                     if (hitDx * hitDx + hitDy * hitDy > hitRadius * hitRadius) return@setOnTouchListener false
                     lastUserInteractionAtMs = android.os.SystemClock.uptimeMillis()
                     startRawX = event.rawX
@@ -624,7 +627,7 @@ class RumiFloatingService : Service() {
                     val loc = IntArray(2)
                     view.getLocationOnScreen(loc)
                     dragStartCenterX = loc[0] + view.width * 0.5f
-                    dragStartCenterY = loc[1] + view.height * 0.5f
+                    dragStartCenterY = loc[1] + view.height - rumiSize * 0.5f
                     moved = false
                     longPressed = false
                     lastGestureAngle = null
@@ -710,15 +713,11 @@ class RumiFloatingService : Service() {
                             val (sw, sh) = screenMetrics()
                             val maxX = maxOf(1, sw - params.width)
                             val maxY = maxOf(1, sh - params.height)
-                            // A quick throw chooses the destination edge; a slow release snaps to the nearest.
-                            val snappedX = when {
-                                flingX > dp(220).toFloat() -> maxX
-                                flingX < -dp(220).toFloat() -> 0
-                                params.x + params.width / 2 < sw / 2 -> 0
-                                else -> maxX
-                            }
-                            params.x = snappedX
-                            rumiView?.bounceOnImpact()
+                            // Keep Rumi exactly where released. A fast throw carries her
+                            // a little farther, then the elastic impact animation rebounds at the edge.
+                            val momentum = (flingX * 0.10f).roundToInt()
+                            params.x = (params.x + momentum).coerceIn(0, maxX)
+                            if (abs(flingX) > dp(220).toFloat()) rumiView?.bounceOnImpact()
                             try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
                             RumiPrefs.setPositionFraction(this, params.x.toFloat() / maxX, params.y.toFloat() / maxY)
                         }
@@ -756,8 +755,8 @@ class RumiFloatingService : Service() {
         val anchor = rumiAnchorWrap ?: return
         val params = overlayParams ?: return
         val sizePx = dp(RumiPrefs.getSizeDp(this))
-        val winW = sizePx
-        val winH = sizePx
+        val winW = maxOf(sizePx, dp(220))
+        val winH = sizePx + dp(34)
 
         anchor.animate().cancel()
         anchor.translationX = 0f
@@ -791,8 +790,8 @@ class RumiFloatingService : Service() {
         val container = rootContainer ?: return
         val params = overlayParams ?: return
         val sizePx = dp(RumiPrefs.getSizeDp(this))
-        val winW = sizePx
-        val winH = sizePx
+        val winW = maxOf(sizePx, dp(220))
+        val winH = sizePx + dp(34)
         (pet.layoutParams as? FrameLayout.LayoutParams)?.let {
             it.width = sizePx
             it.height = sizePx
