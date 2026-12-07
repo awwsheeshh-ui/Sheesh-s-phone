@@ -70,3 +70,17 @@
 .settings-screen .settings-action{border:0;border-radius:10px;background:linear-gradient(110deg,#f4bfd1,#d9c5f5);color:#493342;padding:9px 11px;font-size:10px;font-weight:800}
 
 .rh-character-stage>.sc-art,.rh-character-stage>.rh-accessory-layer{grid-area:1/1}
+
+
+/* Rumi Home: pet-first layout, with the secondary controls kept in their own tabs. */
+.rh-pet-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0 10px}
+.rh-pet-actions button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:12px 5px;border:1px solid var(--border,#ffffff18);border-radius:17px;background:var(--card,#ffffff0a);color:var(--text,inherit);box-shadow:0 5px 18px #00000012;transition:transform .16s ease,background .16s ease}
+.rh-pet-actions button span{font-size:23px;line-height:1.1}
+.rh-pet-actions button b{font-size:11px}
+.rh-pet-actions button:active,.rh-pet-actions button.is-pressed{transform:scale(.94);background:#e9b4cb33}
+.rh-dress-link{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 14px;border:1px solid var(--border,#ffffff18);border-radius:14px;background:var(--card,#ffffff0a);color:inherit;font-weight:700;font-size:12px}
+.rh-dress-link span{font-size:18px;color:#e9a7bd}
+.rh-hero-card{min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.rh-hero-card .rh-character-stage{width:min(74vw,260px);height:min(74vw,260px);max-width:260px;max-height:260px;cursor:pointer;touch-action:manipulation}
+.rh-hero-card .rh-character-stage .sc-art{width:100%;height:100%;filter:drop-shadow(0 12px 18px #7a486a22)}
+.rh-hero-caption{margin-top:4px}

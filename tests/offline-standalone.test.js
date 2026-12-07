@@ -183,8 +183,9 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   const companion = read('web/js/companion.js');
 
   assert.ok(svc.includes('RumiPrefs.isHidden(this) || appInForeground'));
-  assert.ok(svc.includes('COMPANION') && svc.includes('CompanionIconView') && svc.includes('"Screenshot"') && svc.includes('"Tools"') && svc.includes('"Daily check-in"')); assert.ok(!svc.includes('Triple("dance", "Dance")'));
-  assert.ok(svc.includes('A single tap opens the rectangular companion panel immediately.'));
+  assert.ok(svc.includes('COMPANION') && svc.includes('CompanionIconView') && svc.includes('"Screenshot"') && svc.includes('"Torch"') && svc.includes('"Gallery"') && svc.includes('"Music"') && svc.includes('"Study mode"') && svc.includes('"Daily check-in"')); assert.ok(!svc.includes('Triple("tools", "Tools")')); assert.ok(!svc.includes('Triple("dance", "Dance")'));
+  assert.ok(svc.includes('now - lastTapAtMs in 1L..320L') && svc.includes('toolkitController?.openMainToolkit()'));
+  assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiSharedOverlayView.kt')));
   assert.ok(svc.includes('Triple("screenshot", "Screenshot")'));
   assert.ok(plugin.includes('handleOnStart') && plugin.includes('handleOnStop'));
   assert.ok(plugin.includes('fun openAppInfo') && plugin.includes('fun syncState'));
@@ -238,7 +239,8 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   assert.ok(manifest.includes('FOREGROUND_SERVICE_MEDIA_PROJECTION'));
   assert.ok(manifest.includes('RumiDeviceAdminReceiver'));
   assert.ok(manifest.includes('RumiScreenshotConsentActivity'));
-  assert.ok(!manifest.includes('android.permission.CAMERA'));
+  assert.ok(manifest.includes('android.permission.CAMERA'));
+  assert.ok(svc.includes('ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)') && svc.includes('fun toggleTorch()'));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/res/xml/rumi_device_admin.xml')));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitController.kt')));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiRadialLayout.kt')));

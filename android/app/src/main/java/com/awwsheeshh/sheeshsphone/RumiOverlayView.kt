@@ -21,37 +21,40 @@ import kotlin.math.sin
  * Native Canvas renderer faithful to Rumi's layered SVG design in web/js/companion-art.js
  * and her red/white sleep capsule in web/js/companion.js (200x200 normalized space).
  */
-class RumiOverlayView(context: Context) : View(context) {
+class RumiOverlayView(context: Context) : View(context), RumiCharacterView {
 
-    var expression: String = "idle"
+    override var expression: String = "idle"
         set(value) {
             if (field != value) {
-                field = value
+                field = if (studyMode) "focused" else value
                 invalidate()
             }
         }
 
-    var prop: String = "none" // none | headphones | popcorn | book | cheer | cozy | camera | pencil | lock | arrow_back | torch
+    override var prop: String = "none" // none | headphones | popcorn | book | cheer | cozy | camera | pencil | lock | arrow_back | torch | graduation_cap
         set(value) {
             if (field != value) {
-                field = value
+                field = if (studyMode) "graduation_cap" else value
                 invalidate()
             }
         }
 
-    var pose: String = "float" // float | sit | peek | cheer | curl
+    override var pose: String = "float" // float | sit | peek | cheer | curl
         set(value) {
             if (field != value) {
-                field = value
+                field = if (studyMode) "sit" else value
                 invalidate()
             }
         }
 
     private var wardrobeProfile: JSONObject = JSONObject()
-    fun setWardrobeProfile(profile: JSONObject?) { wardrobeProfile = profile ?: JSONObject(); invalidate() }
+    override fun setWardrobeProfile(profile: JSONObject?) { wardrobeProfile = profile ?: JSONObject(); invalidate() }
 
-    var batteryFriendly: Boolean = false
-    var intensityScale: Float = 1.0f // 0.65f calm, 1.0f normal, 1.25f lively
+    override var studyMode: Boolean = false
+        set(value) { field = value; if (value) { expression = "focused"; prop = "graduation_cap"; pose = "sit" }; invalidate() }
+
+    override var batteryFriendly: Boolean = false
+    override var intensityScale: Float = 1.0f // 0.65f calm, 1.0f normal, 1.25f lively
 
     private var phase = 0f
     private var lastFrameAtMs = 0L
@@ -114,7 +117,7 @@ class RumiOverlayView(context: Context) : View(context) {
         setLayerType(LAYER_TYPE_HARDWARE, null)
     }
 
-    fun startAnimation() {
+    override fun startAnimation() {
         if (animator != null) return
         animator = ValueAnimator.ofFloat(0f, (2.0 * PI).toFloat()).apply {
             duration = 3200L
@@ -132,7 +135,7 @@ class RumiOverlayView(context: Context) : View(context) {
         }
     }
 
-    fun bounceOnImpact() {
+    override fun bounceOnImpact() {
         impactAnimator?.cancel()
         impactAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 420L
@@ -148,7 +151,7 @@ class RumiOverlayView(context: Context) : View(context) {
         }
     }
 
-    fun stopAnimation() {
+    override fun stopAnimation() {
         animator?.cancel()
         animator = null
         impactAnimator?.cancel()
@@ -310,6 +313,7 @@ class RumiOverlayView(context: Context) : View(context) {
             "lock" -> drawLockProp(canvas)
             "arrow_back" -> drawBackArrowProp(canvas)
             "torch" -> drawTorchProp(canvas)
+            "graduation_cap" -> drawGraduationCapProp(canvas)
         }
 
         if (expression == "love") {
@@ -328,6 +332,27 @@ class RumiOverlayView(context: Context) : View(context) {
 
         canvas.restore()
         canvas.restore()
+    }
+
+    private fun drawGraduationCapProp(canvas: Canvas) {
+        // Small purple mortarboard, positioned above the shared Rumi head silhouette.
+        val cap = Path().apply {
+            moveTo(67f, 43f); lineTo(100f, 27f); lineTo(133f, 43f); lineTo(100f, 59f); close()
+        }
+        fillPaint.color = Color.parseColor("#8E79D6")
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 2.8f
+        canvas.drawPath(cap, fillPaint)
+        canvas.drawPath(cap, strokePaint)
+        val band = Path().apply {
+            moveTo(78f, 49f); lineTo(78f, 60f); quadTo(100f, 70f, 122f, 60f); lineTo(122f, 49f)
+        }
+        canvas.drawPath(band, strokePaint)
+        strokePaint.color = Color.parseColor("#E9C7F3")
+        strokePaint.strokeWidth = 2.2f
+        canvas.drawLine(132f, 43f, 139f, 59f, strokePaint)
+        fillPaint.color = Color.parseColor("#F4C6E2")
+        canvas.drawCircle(139f, 61f, 3.2f, fillPaint)
     }
 
     private fun drawWardrobeOutfit(canvas: Canvas) {

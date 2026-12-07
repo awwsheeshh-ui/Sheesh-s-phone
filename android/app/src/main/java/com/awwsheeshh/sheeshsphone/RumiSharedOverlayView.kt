@@ -1,0 +1,108 @@
+package com.awwsheeshh.sheeshsphone
+
+import android.content.Context
+import android.graphics.Color
+import android.view.View
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import org.json.JSONObject
+
+/**
+ * The floating companion uses the exact same SVG body + wardrobe renderer as Rumi Home.
+ * The native Canvas view remains a safe fallback if the local WebView asset cannot load.
+ */
+class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharacterView {
+    private val fallback = RumiOverlayView(context)
+    private val web = WebView(context)
+    private var loaded = false
+    private var wardrobe = JSONObject()
+    private var currentExpression = "idle"
+    private var currentProp = "none"
+    private var currentPose = "float"
+    private var currentIntensity = 1f
+    override var studyMode: Boolean = false
+        set(value) { field = value; fallback.studyMode = value; if (value) { currentExpression = "focused"; currentProp = "graduation_cap"; currentPose = "sit" }; renderState() }
+    override var batteryFriendly: Boolean = false
+        set(value) { field = value; fallback.batteryFriendly = value }
+    override var intensityScale: Float
+        get() = currentIntensity
+        set(value) { currentIntensity = value; fallback.intensityScale = value; renderState() }
+    override var expression: String
+        get() = currentExpression
+        set(value) { currentExpression = if (studyMode) "focused" else value; fallback.expression = currentExpression; renderState() }
+    override var prop: String
+        get() = currentProp
+        set(value) { currentProp = if (studyMode) "graduation_cap" else value; fallback.prop = currentProp; renderState() }
+    override var pose: String
+        get() = currentPose
+        set(value) { currentPose = if (studyMode) "sit" else value; fallback.pose = currentPose; renderState() }
+
+    init {
+        clipChildren = false
+        clipToPadding = false
+        setBackgroundColor(Color.TRANSPARENT)
+        fallback.setBackgroundColor(Color.TRANSPARENT)
+        addView(fallback, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        web.setBackgroundColor(Color.TRANSPARENT)
+        web.settings.javaScriptEnabled = true
+        web.settings.allowFileAccess = true
+        web.settings.domStorageEnabled = false
+        web.isFocusable = false
+        web.isFocusableInTouchMode = false
+        web.isClickable = false
+        web.isEnabled = false
+        web.isLongClickable = false
+        web.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                loaded = true
+                fallback.visibility = View.GONE
+                web.alpha = 1f
+                renderState()
+            }
+        }
+        web.alpha = 0f
+        addView(web, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        web.loadUrl("file:///android_asset/public/rumi-overlay.html")
+    }
+
+    override fun setWardrobeProfile(profile: JSONObject?) {
+        wardrobe = profile ?: JSONObject()
+        fallback.setWardrobeProfile(wardrobe)
+        renderState()
+    }
+
+    override fun startAnimation() {
+        fallback.startAnimation()
+        renderState()
+    }
+
+    override fun stopAnimation() {
+        fallback.stopAnimation()
+        if (loaded) web.evaluateJavascript("document.documentElement.classList.add('is-paused')", null)
+    }
+
+    override fun bounceOnImpact() {
+        fallback.bounceOnImpact()
+        if (loaded) web.evaluateJavascript("window.rumiOverlayImpact&&window.rumiOverlayImpact()", null)
+    }
+
+    private fun renderState() {
+        if (!loaded) return
+        val state = JSONObject()
+            .put("expression", currentExpression)
+            .put("prop", currentProp)
+            .put("pose", currentPose)
+            .put("intensity", currentIntensity.toDouble())
+            .put("studyMode", studyMode)
+            .put("wardrobe", wardrobe)
+        web.evaluateJavascript("document.documentElement.classList.remove('is-paused');window.setRumiOverlayState&&window.setRumiOverlayState($state)", null)
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        runCatching { web.stopLoading(); web.destroy() }
+    }
+}

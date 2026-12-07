@@ -416,6 +416,31 @@ class RumiPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun performAction(call: PluginCall) {
+        val action = call.getString("action")?.takeIf { it in setOf("pet", "feed", "play", "sleep", "wake") }
+        if (action == null) {
+            call.reject("A supported Rumi action is required")
+            return
+        }
+        val intent = Intent(context, RumiFloatingService::class.java).apply {
+            this.action = RumiFloatingService.ACTION_HOME_ACTION
+            putExtra(RumiFloatingService.EXTRA_HOME_ACTION, action)
+        }
+        if (RumiFloatingService.isRunning) {
+            context.startService(intent)
+        } else if (canDrawOverlays()) {
+            ContextCompat.startForegroundService(context, Intent(context, RumiFloatingService::class.java).apply {
+                this.action = RumiFloatingService.ACTION_START
+            })
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { context.startService(intent) } }, 500L)
+        } else {
+            call.resolve(JSObject().put("ok", false).put("needsOverlayPermission", true))
+            return
+        }
+        call.resolve(JSObject().put("ok", true))
+    }
+
+    @PluginMethod
     fun openInteractionPanel(call: PluginCall) {
         if (!canDrawOverlays()) {
             call.resolve(buildStatusObject().put("ok", false).put("needsOverlayPermission", true))

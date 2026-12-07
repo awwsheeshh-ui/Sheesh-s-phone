@@ -72,6 +72,8 @@ object RumiPreferences {
     private const val KEY_BUBBLES = "speech_bubbles"
     private const val KEY_MOOD = "mood"
     private const val KEY_SLEEPING = "sleeping"
+    private const val KEY_MANUAL_STUDY_MODE = "manual_study_mode"
+    private const val KEY_REFOCUS_STUDY_MODE = "refocus_study_mode"
 
     // Context 2.0 general settings
     private const val KEY_CONTEXT_ENABLED = "ctx_enabled"
@@ -134,6 +136,16 @@ object RumiPreferences {
 
     fun isSleeping(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SLEEPING, false)
     fun setSleeping(ctx: Context, sleeping: Boolean) { prefs(ctx).edit().putBoolean(KEY_SLEEPING, sleeping).apply() }
+
+    fun isManualStudyMode(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_MANUAL_STUDY_MODE, false)
+    fun setManualStudyMode(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_MANUAL_STUDY_MODE, enabled).apply()
+    }
+    fun isRefocusStudyMode(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_REFOCUS_STUDY_MODE, false)
+    fun setRefocusStudyMode(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_REFOCUS_STUDY_MODE, enabled).apply()
+    }
+    fun isStudyMode(ctx: Context): Boolean = isManualStudyMode(ctx) || isRefocusStudyMode(ctx)
 
     fun isContextAwarenessEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_CONTEXT_ENABLED, true)
     fun setContextAwarenessEnabled(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean(KEY_CONTEXT_ENABLED, v).apply() }

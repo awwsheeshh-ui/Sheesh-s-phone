@@ -8,7 +8,7 @@ import android.os.Looper
  * duplicate overlays, or overlapping incompatible states.
  */
 class RumiAnimationController(
-    private val viewProvider: () -> RumiOverlayView?,
+    private val viewProvider: () -> RumiCharacterView?,
     private val bubbleCallback: (String, Long) -> Unit
 ) {
     private val handler = Handler(Looper.getMainLooper())
