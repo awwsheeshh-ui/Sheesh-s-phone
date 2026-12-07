@@ -125,6 +125,13 @@ class RumiAnimationController(
                     }
                     entryRunnable = r
                     handler.postDelayed(r, 420L)
+                    handler.postDelayed({
+                        if (currentState == RumiContextState.MUSIC_PLAYING && !toolkitOverrideActive) {
+                            view.expression = "happy"
+                            view.prop = "headphones"
+                            view.pose = "float"
+                        }
+                    }, 12_420L)
                     maybeBubble("Ooh, music! ♪", decision.quietApplied, now)
                 }
                 RumiContextState.VIDEO_PLAYING -> {
