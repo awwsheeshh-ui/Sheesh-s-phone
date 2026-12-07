@@ -651,8 +651,8 @@ class RumiFloatingService : Service() {
         val anchor = rumiAnchorWrap ?: return
         val params = overlayParams ?: return
         val sizePx = dp(RumiPrefs.getSizeDp(this))
-        val winW = maxOf(sizePx, dp(168))
-        val winH = sizePx + dp(46)
+        val winW = sizePx
+        val winH = sizePx
 
         anchor.animate().cancel()
         anchor.translationX = 0f
