@@ -69,6 +69,7 @@ object RumiPreferences {
     private const val KEY_Y_FRAC = "y_frac"
     private const val KEY_SIZE_DP = "size_dp"
     private const val KEY_OPACITY = "opacity"
+    private const val KEY_STUDY_MODE = "study_mode"
     private const val KEY_BUBBLES = "speech_bubbles"
     private const val KEY_MOOD = "mood"
     private const val KEY_SLEEPING = "sleeping"
@@ -125,6 +126,9 @@ object RumiPreferences {
 
     fun getOpacity(ctx: Context): Float = prefs(ctx).getFloat(KEY_OPACITY, 1.0f).coerceIn(0.35f, 1.0f)
     fun setOpacity(ctx: Context, alpha: Float) { prefs(ctx).edit().putFloat(KEY_OPACITY, alpha.coerceIn(0.35f, 1.0f)).apply() }
+
+    fun isStudyMode(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_STUDY_MODE, false)
+    fun setStudyMode(ctx: Context, enabled: Boolean) { prefs(ctx).edit().putBoolean(KEY_STUDY_MODE, enabled).apply() }
 
     fun isSpeechBubbles(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_BUBBLES, true)
     fun setSpeechBubbles(ctx: Context, value: Boolean) { prefs(ctx).edit().putBoolean(KEY_BUBBLES, value).apply() }
