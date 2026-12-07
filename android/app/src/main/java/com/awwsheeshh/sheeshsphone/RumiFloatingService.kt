@@ -780,12 +780,11 @@ class RumiFloatingService : Service() {
             val (sw, sh) = screenMetrics()
             val maxX = maxOf(1, sw - winW)
             val maxY = maxOf(1, sh - winH)
-            val rawX = (finalCenterX - winW * 0.5f).roundToInt().coerceIn(0, maxX)
-            val snappedX = if (rawX + winW / 2 < sw / 2) 0 else maxX
+            val freeX = (finalCenterX - winW * 0.5f).roundToInt().coerceIn(0, maxX)
             val clampedY = (finalCenterY - winH * 0.5f).roundToInt().coerceIn(dp(24), maxOf(dp(24), sh - winH - dp(24)))
-            params.x = snappedX
+            params.x = freeX
             params.y = clampedY
-            RumiPrefs.setPositionFraction(this, snappedX.toFloat() / maxX, clampedY.toFloat() / maxY)
+            RumiPrefs.setPositionFraction(this, freeX.toFloat() / maxX, clampedY.toFloat() / maxY)
             try { windowManager?.updateViewLayout(container, params) } catch (_: Exception) {}
         } else {
             repositionFromPrefs()
