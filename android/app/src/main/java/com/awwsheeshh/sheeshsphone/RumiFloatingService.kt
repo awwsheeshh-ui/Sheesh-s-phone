@@ -42,7 +42,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.PI
 import kotlin.math.roundToInt
 
 class RumiFloatingService : Service() {
@@ -281,14 +280,7 @@ class RumiFloatingService : Service() {
                 return START_STICKY
             }
             ACTION_HOME_ACTION -> {
-                if (RumiPrefs.isStudyMode(this)) return START_STICKY
-                when (intent.getStringExtra(EXTRA_HOME_ACTION)) {
-                    "pet" -> { if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("love", 2800L); showBubble("Prrrr~ that tickles! ♡") } }
-                    "feed" -> { setTemporaryMood("eating", 4200L); showBubble("Nom nom nom! Thank you! 🍓", 3000L) }
-                    "play" -> { if (!RumiPrefs.isStudyMode(this)) { setTemporaryMood("dance", 5200L); showBubble("Wheee! Let's play!", 2400L) } }
-                    "sleep" -> { RumiPrefs.setSleeping(this, true); RumiPrefs.setMood(this, "sleeping"); applyOverlayVisibility(); showBubble("Goodnight… zzz") }
-                    "wake" -> wakeRumi()
-                }
+                performHomeAction(intent.getStringExtra(EXTRA_HOME_ACTION).orEmpty())
                 return START_STICKY
             }
             ACTION_REACT -> {
@@ -778,11 +770,10 @@ class RumiFloatingService : Service() {
                         val lpRun = Runnable {
                             if (!moved && toolkitController?.isOpen != true) {
                                 longPressed = true
-                                showBubble("Opening Rumi controls…", 1400L)
-                                val launch = Intent(this, MainActivity::class.java).apply {
-                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                }
-                                startActivity(launch)
+                                if (RumiToolkitPreferences.getOpenGesture(this) == RumiToolkitPreferences.GESTURE_LONG_PRESS) {
+                                    showBubble("Opening Rumi controls…", 1400L)
+                                    toolkitController?.openMainToolkit()
+                                } else if (panelContainer != null) dismissInteractionPanel() else showInteractionPanel()
                             }
                         }
                         longPressRunnable = lpRun
@@ -885,13 +876,25 @@ class RumiFloatingService : Service() {
                         } else {
                             val now = android.os.SystemClock.uptimeMillis()
                             if (now - lastTapAtMs in 1L..320L) {
+                                // Double tap opens Rumi's interaction panel
+                                // (pet / feed / hug / play) unless the user
+                                // configured the radial toolkit on double tap;
+                                // the two gestures simply swap roles.
                                 lastTapAtMs = 0L
-                                dismissInteractionPanel()
-                                rumiView?.expression = "surprised"
-                                toolkitController?.openMainToolkit()
+                                if (RumiToolkitPreferences.getOpenGesture(this) == RumiToolkitPreferences.GESTURE_DOUBLE_TAP) {
+                                    dismissInteractionPanel()
+                                    rumiView?.expression = "surprised"
+                                    toolkitController?.openMainToolkit()
+                                } else if (panelContainer != null) dismissInteractionPanel() else showInteractionPanel()
                             } else {
+                                // Single tap is a quick affectionate reaction.
                                 lastTapAtMs = now
-                                if (panelContainer != null) dismissInteractionPanel() else showInteractionPanel()
+                                if (panelContainer != null) {
+                                    dismissInteractionPanel()
+                                } else {
+                                    setTemporaryMood("love", 2200L)
+                                    showBubble("Hehe~ ♡", 1800L)
+                                }
                             }
                         }
                     } else {
@@ -1135,6 +1138,26 @@ class RumiFloatingService : Service() {
         if (RumiPrefs.isRefocusStudyMode(this) != active) {
             RumiPrefs.setRefocusStudyMode(this, active)
             applyOverlayVisibility()
+        }
+    }
+
+    /**
+     * Affection actions shared by the in-app home profile, the overlay
+     * interaction panel and native intents, so petting Rumi behaves the same
+     * everywhere and the three call sites cannot drift apart.
+     */
+    private fun performHomeAction(action: String) {
+        // Study Mode keeps Rumi calm: affection actions are ignored while it is
+        // on, exactly as the native home-action intent behaved before this was
+        // shared with the interaction panel.
+        if (RumiPrefs.isStudyMode(this)) return
+        when (action) {
+            "pet" -> if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("love", 2800L); showBubble("Prrrr~ that tickles! ♡") }
+            "feed" -> { setTemporaryMood("eating", 4200L); showBubble("Nom nom nom! Thank you! 🍓", 3000L) }
+            "hug" -> { setTemporaryMood("love", 3400L); showBubble("Squeeeze~ you're my favourite human ♡", 2800L) }
+            "play" -> if (!RumiPrefs.isStudyMode(this)) { setTemporaryMood("dance", 5200L); showBubble("Wheee! Let's play!", 2400L) }
+            "sleep" -> { RumiPrefs.setSleeping(this, true); RumiPrefs.setMood(this, "sleeping"); applyOverlayVisibility(); showBubble("Goodnight… zzz") }
+            "wake" -> wakeRumi()
         }
     }
 
@@ -1430,6 +1453,10 @@ class RumiFloatingService : Service() {
             }
             startActivity(launch)
         }
+        addHeaderChip("Toolkit") {
+            dismissInteractionPanel()
+            toolkitController?.openMainToolkit()
+        }
         addHeaderChip("Stop") {
             RumiPrefs.setEnabled(this, false)
             stopSelfGracefully()
@@ -1439,29 +1466,10 @@ class RumiFloatingService : Service() {
         val lavender = Color.parseColor("#C7B8F3")
         val pink = Color.parseColor("#E889B0")
         val actions: List<Triple<String, String, () -> Unit>> = listOf(
-            Triple("screenshot", "Screenshot") { toolkitController?.requestScreenshotCapture() },
-            Triple("torch", "Torch") { toggleTorch() },
-            Triple("gallery", "Gallery") {
-                val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
-                    type = "image/*"
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                try { startActivity(Intent.createChooser(pick, "Open Gallery")) } catch (_: Exception) { showBubble("I couldn't open Gallery.") }
-            },
-            Triple("music", "Music") {
-                val launch = packageManager.getLaunchIntentForPackage("com.google.android.apps.youtube.music")
-                    ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC)
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                try { startActivity(launch) } catch (_: Exception) { showBubble("No music app found.") }
-            },
-            Triple("study", if (RumiPrefs.isStudyMode(this)) "Study: ON" else "Study mode") {
-                val next = !RumiPrefs.isManualStudyMode(this)
-                RumiPrefs.setManualStudyMode(this, next)
-                applyOverlayVisibility()
-                showBubble(if (RumiPrefs.isStudyMode(this)) "Study mode on. I'll stay focused with you. 🎓" else "Study mode off. Play time? ♡", 2600L)
-                stateListener?.invoke()
-            },
+            Triple("pet", "Pet") { performHomeAction("pet") },
+            Triple("feed", "Feed") { performHomeAction("feed") },
+            Triple("hug", "Hug") { performHomeAction("hug") },
+            Triple("play", "Play") { performHomeAction("play") },
             Triple("daily", "Daily check-in") {
                 showBubble("Let's check in together. ♡", 2600L)
                 val launch = Intent(this, MainActivity::class.java).apply {
@@ -1478,6 +1486,21 @@ class RumiFloatingService : Service() {
                 }
                 try { startActivity(home) } catch (_: Exception) { showBubble("Couldn't open Android Home.") }
             },
+            Triple("gallery", "Gallery") {
+                val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    type = "image/*"
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                try { startActivity(Intent.createChooser(pick, "Open Gallery")) } catch (_: Exception) { showBubble("I couldn't open Gallery.") }
+            },
+            Triple("study", if (RumiPrefs.isStudyMode(this)) "Study: ON" else "Study mode") {
+                val next = !RumiPrefs.isManualStudyMode(this)
+                RumiPrefs.setManualStudyMode(this, next)
+                applyOverlayVisibility()
+                showBubble(if (RumiPrefs.isStudyMode(this)) "Study mode on. I'll stay focused with you. 🎓" else "Study mode off. Play time? ♡", 2600L)
+                stateListener?.invoke()
+            },
             Triple("hide", "Hide") {
                 RumiPrefs.setHidden(this, true)
                 applyOverlayVisibility()
@@ -1486,7 +1509,7 @@ class RumiFloatingService : Service() {
             }
         )
 
-        val columns = 4
+        val columns = 3
         for (rowIdx in actions.indices step columns) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL

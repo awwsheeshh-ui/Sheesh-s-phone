@@ -2119,13 +2119,10 @@ body[data-theme="light"] .settings-group>summary{color:var(--text)}
 .settings-group[open]>summary{border-bottom:1px solid color-mix(in srgb,var(--text,#24212b) 9%,transparent);margin-bottom:12px}
 .settings-group>.settings-card,.settings-group>.sc-settings-card,.settings-group>.updater-card{margin-left:12px;margin-right:12px}
 .settings-group>.settings-card:last-child,.settings-group>.sc-settings-card:last-child,.settings-group>.updater-card:last-child{margin-bottom:12px}
-.updater-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
-.updater-actions button{min-width:0;min-height:48px;padding:10px 12px;text-align:center;white-space:normal;line-height:1.2}
-.updater-actions #updateCheckButton,.updater-actions #updateNotificationsButton{grid-column:1/-1}
 .sc-btn-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .sc-btn-row button{min-width:0;min-height:44px;padding:10px 12px;white-space:normal;line-height:1.2}
 .backup-meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-@media(max-width:380px){.updater-actions,.sc-btn-row{grid-template-columns:1fr}.updater-actions #updateCheckButton,.updater-actions #updateNotificationsButton{grid-column:auto}}
+@media(max-width:380px){.sc-btn-row{grid-template-columns:1fr}}
 
 
 /* High-contrast updater surfaces: dark-theme text must never inherit pale text on white. */

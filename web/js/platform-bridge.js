@@ -1241,7 +1241,7 @@
     },
     async getToolkitConfig() {
       const p = getRumiPlugin();
-      return p?.getToolkitConfig ? await p.getToolkitConfig() : { openGesture: 'double_tap', slots: [], catalog: [] };
+      return p?.getToolkitConfig ? await p.getToolkitConfig() : { openGesture: 'long_press', slots: [], catalog: [] };
     },
     async saveToolkitSlots(slots) {
       const p = getRumiPlugin();
