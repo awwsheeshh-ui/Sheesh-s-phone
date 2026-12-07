@@ -692,8 +692,8 @@ class RumiFloatingService : Service() {
                             val maxY = maxOf(1, sh - params.height)
                             // A quick throw chooses the destination edge; a slow release snaps to the nearest.
                             val snappedX = when {
-                                flingX > dp(520).toFloat() -> maxX
-                                flingX < -dp(520).toFloat() -> 0
+                                flingX > dp(220).toFloat() -> maxX
+                                flingX < -dp(220).toFloat() -> 0
                                 params.x + params.width / 2 < sw / 2 -> 0
                                 else -> maxX
                             }
