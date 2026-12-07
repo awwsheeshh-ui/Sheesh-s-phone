@@ -459,8 +459,8 @@ class RumiFloatingService : Service() {
         }
 
         val sizePx = dp(RumiPrefs.getSizeDp(this))
-        val winW = maxOf(sizePx, dp(168))
-        val winH = sizePx + dp(46)
+        val winW = sizePx
+        val winH = sizePx
 
         val anchorWrap = FrameLayout(this).apply {
             clipChildren = false
@@ -1058,6 +1058,19 @@ class RumiFloatingService : Service() {
             Triple("screenshot", "Screenshot") {
                 toolkitController?.requestScreenshotCapture()
             },
+            Triple("home", "Home") {
+                val home = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                try { startActivity(home) } catch (_: Exception) { showBubble("Couldn't open Home.") }
+            },
+            Triple("hide", "Hide") {
+                RumiPrefs.setHidden(this, true)
+                applyOverlayVisibility()
+                updateNotification()
+                stateListener?.invoke()
+            },
             Triple("dance", "Dance") { setTemporaryMood("dance", 4200L); showBubble("La la la~ ♪") },
             Triple("play", "Play") { setTemporaryMood("mischievous"); showBubble("Catch me if you can!") },
             Triple("pet", "Pet") { setTemporaryMood("love"); showBubble("Purr~ ♡") },
@@ -1072,16 +1085,10 @@ class RumiFloatingService : Service() {
                     stateListener?.invoke()
                 }
             },
-            Triple("talk", "Talk") { setTemporaryMood("happy"); showBubble(personalityTalkLine()) },
-            Triple("hide", "Hide") {
-                RumiPrefs.setHidden(this, true)
-                applyOverlayVisibility()
-                updateNotification()
-                stateListener?.invoke()
-            }
+            Triple("talk", "Talk") { setTemporaryMood("happy"); showBubble(personalityTalkLine()) }
         )
 
-        val columns = 3
+        val columns = 4
         for (rowIdx in actions.indices step columns) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1095,9 +1102,9 @@ class RumiFloatingService : Service() {
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    minimumHeight = dp(54)
+                    minimumHeight = dp(42)
                     background = tileBackground()
-                    setPadding(dp(2), dp(6), dp(2), dp(5))
+                    setPadding(dp(1), dp(3), dp(1), dp(3))
                     isClickable = true
                     isFocusable = true
                     setOnClickListener {
@@ -1106,12 +1113,12 @@ class RumiFloatingService : Service() {
                     }
                 }
                 val iconView = CompanionIconView(this, iconId, iconColor)
-                tile.addView(iconView, LinearLayout.LayoutParams(dp(23), dp(23)))
+                tile.addView(iconView, LinearLayout.LayoutParams(dp(19), dp(19)))
 
                 val labelTv = TextView(this).apply {
                     text = label
                     setTextColor(Color.parseColor("#E8E6F0"))
-                    textSize = 10.5f
+                    textSize = 9.2f
                     paint.isFakeBoldText = true
                     gravity = Gravity.CENTER
                     maxLines = 1
@@ -1122,19 +1129,19 @@ class RumiFloatingService : Service() {
                 ).apply { topMargin = dp(2) })
 
                 row.addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    if (colIdx > 0) marginStart = dp(4)
+                    if (colIdx > 0) marginStart = dp(2)
                 })
             }
             panel.addView(row, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                if (rowIdx + columns < actions.size) bottomMargin = dp(4)
+                if (rowIdx + columns < actions.size) bottomMargin = dp(2)
             })
         }
 
-        val panelW = dp(270)
-        val panelH = dp(220)
+        val panelW = dp(252)
+        val panelH = dp(176)
         val sizePx = dp(RumiPrefs.getSizeDp(this))
         val (sw, sh) = screenMetrics()
         val isLeftEdge = baseParams.x + baseParams.width / 2 < sw / 2
