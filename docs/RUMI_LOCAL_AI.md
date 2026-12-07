@@ -341,13 +341,51 @@ than letting a reader trust either number alone:
 `minRuntimeVersion` being empty means the pinned-runtime gate could not check
 this bundle; runtime 0.18.0 loaded and ran it regardless, and the report says so.
 
-### Still outstanding
+### Phase 5: the offline run (same device, 00:42 IST)
 
-**Phase 5 (the offline re-run) has not been executed** — this run reported
-`networkAvailable: true`. Everything above proves on-device inference with a
-network present; it does not yet prove the model runs with connectivity off.
-Enable airplane mode, run the offline phase, and the report will record whether
-the network really was down.
+Airplane mode on, then the offline plan: **PASSED**, six phases in 17.4 s, with
+`offline_assertion` recording *"Network confirmed unavailable (airplane mode or
+no connectivity)"* and `device.networkAvailable: false`. **On-device inference
+with no network is now proven on this device**, including the tool call — the
+model asked for `get_current_date_time` and answered *"Tuesday, 8 December 2026
+at 12:42 AM in the Asia/Kolkata time zone"* against a window of 00:42:01 →
+00:42:19. No tool in the catalogue reaches the network, so nothing was silently
+served from connectivity.
+
+| Metric | Offline run | Online run 31 min earlier |
+| --- | --- | --- |
+| Initialize | 368 ms | 771 ms |
+| Prefill | 128.9 tok/s | 79.5 tok/s |
+| Decode | 8.95 tok/s | 7.70 tok/s |
+| Time to first token | 4.04 s (library 3.60 s) | 6.30 s (library 5.79 s) |
+| Thermal | `none` | `light` |
+| Battery | 15 % → 15 %, delta 0 | 19 % → 19 %, delta 0 |
+
+The second run is faster everywhere, most sharply on prefill (+62 %). The likely
+cause is warm state — the 2.59 GB artifact was already in the page cache after
+the first run, and prefill is dominated by reading weights. Treat neither pair
+of numbers as precise: **run-to-run variance on this device is tens of percent**,
+so the honest summary is "roughly 80–130 tok/s prefill, 8–9 tok/s decode, 4–6 s
+to first token". Decode barely moved, which fits: decoding is compute and
+memory-bandwidth bound per token, not file-read bound.
+
+Two things this report also demonstrates, because it was produced by v1.1.361:
+
+* `nativeLibDir` is filled — `/data/app/…/com.awwsheeshh.sheeshsphone-…/lib/arm64`.
+* `peakRssKbAtStart` appears next to `peakRssKb`, and **both read 1692272 kB**.
+  That equality is the tell: `VmHWM` is a process-lifetime high-water mark, so a
+  second gate in the same process cannot report a lower peak than the first. This
+  figure was inherited from the online run thirty minutes earlier and is *not* a
+  measurement of the offline phases. The gate now writes that into the report
+  notes instead of letting the number masquerade as this run's own. Measuring one
+  run in isolation means restarting the app first.
+
+One defect this report exposed: its last phase is printed as `release_resources`
+— the *online* plan's name — inside an offline report. `releasePhase()` hardcoded
+it while every other phase honoured the name the plan declared, so the one
+durable artifact the gate produces disagreed with the plan it ran. `phase()` now
+renames any result to the declared name, and `RumiAiReportStore` keeps accepting
+both spellings so reports already saved on devices still verify.
 
 ## What is not claimed
 
@@ -355,8 +393,11 @@ the network really was down.
   `libOpenCL.so` is declared in the manifest — even though this bundle's own
   metadata lists GPU as a supported backend.
 * No NPU/vendor bundle.
-* No offline proof yet: the online gate has passed on one device, and the
-  offline phase has not been run.
+* Nothing is proven on a cold process. Both passing runs above happened in a
+  process that had already loaded the model once, so the memory figure is
+  inherited and the timings are warm-state timings. A cold-start run — first
+  launch after a reboot, model read from flash — has not been measured, and it
+  will be slower than either table above.
 * No generalisation from one handset. A pass on `SM7550` says nothing about
   other SoCs, and the throughput above is that device's, not a floor.
 * No silently swapped model: the artifact, revision and checksum are pinned and
@@ -377,6 +418,8 @@ the network really was down.
   mid-run, the offline plan, model deletion, a restored report, the run peak
   against the pre-run memory watermark, and that a burst of streamed tokens
   costs no native round trips.
+* `rumi-ai/src/test/.../RumiAiGateSequenceTest.kt` — plan ordering, phase
+  indices, tool-turn sequencing and the pass/skip/release verdict, on the JVM.
 * `rumi-ai/src/test/…/RumiAiGateSequenceTest.kt` — the ordering rules whose
   violation segfaults: tool results are authorized only by an ended turn, a
   phase probe restores the host it captured, the verdict requires a teardown

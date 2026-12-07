@@ -205,6 +205,24 @@ test('the acceptance gate covers every required step and cannot be passed by a b
     'the reported device peak covers the whole run'
   );
   assert.ok(webAi.includes('function peakRssKb('), 'the screen takes the peak across the whole report');
+  // VmHWM is a process-lifetime watermark: the offline run read 1692272 kB at
+  // both start and end because the online run had already peaked there. A run
+  // that did not move the watermark must say the figure is inherited.
+  assert.ok(
+    acceptance.includes('peakAtStart > 0 && peakAtEnd == peakAtStart'),
+    'an inherited memory watermark is detected'
+  );
+  assert.ok(
+    acceptance.includes('inherited from an earlier gate in the same process'),
+    'and reported as inherited, not as this run\'s own measurement'
+  );
+  // The offline run of 2026-12-08 persisted its last phase as "release_resources",
+  // the online plan's name, because releasePhase() hardcoded it while every other
+  // phase honoured the name the plan declared.
+  assert.ok(
+    acceptance.includes('measured.copy(name = name)'),
+    'a phase result carries the name the plan declared for it'
+  );
   assert.ok(
     !/"nativeLibDir"\] = ""/.test(runtime),
     'no report key that can only ever print empty'
@@ -408,6 +426,13 @@ test('the acceptance report is backed up and a backup cannot fake a pass', () =>
   assert.ok(registrar.includes('registry.register(RumiAiDiagnosticsBackupModule(gateway))'), 'module registered');
   assert.ok(registrar.includes('override val moduleId = "rumi_ai_diagnostics"'), 'module id declared');
   assert.ok(registrar.includes('RumiAiReportStore.SCHEMA_VERSION'), 'schema version comes from the store');
+  // Both release spellings, because reports persisted by v1.1.360/361 name the
+  // offline plan's teardown phase after the online plan. A saved report is a
+  // durable artifact and has to keep verifying after the naming fix.
+  assert.ok(
+    store.includes('setOf("release_resources", "offline_release")'),
+    'a report saved under either release name still verifies'
+  );
   assert.ok(registrar.includes('override fun validatePayload'), 'payloads are validated');
   assert.ok(registrar.includes('exportRumiAiDiagnosticsJson'), 'gateway interface declares export');
   assert.ok(gateway.includes('RumiAiReportStore.exportBackup'), 'gateway exports through the store');

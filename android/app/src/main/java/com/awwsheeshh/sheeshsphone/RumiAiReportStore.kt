@@ -47,6 +47,12 @@ object RumiAiReportStore {
      * Duplicated from the module's `RumiAiGateSequence.RELEASE_PHASE_NAMES` on
      * purpose: this file must not import a Kotlin type from `:rumi-ai`.
      */
+    /**
+     * Both release names, because reports persisted by v1.1.360 and v1.1.361 name
+     * the offline plan's release phase "release_resources" — releasePhase() used to
+     * hardcode it. The gate now writes the plan's own name, but a saved report is a
+     * durable artifact and must keep verifying after the fix.
+     */
     private val RELEASE_PHASES = setOf("release_resources", "offline_release")
 
     // ------------------------------------------------------------- Android
