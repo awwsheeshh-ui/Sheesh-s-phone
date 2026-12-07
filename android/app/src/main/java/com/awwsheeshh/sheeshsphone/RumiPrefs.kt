@@ -31,4 +31,9 @@ object RumiPrefs {
 
     fun isSleeping(ctx: Context): Boolean = RumiPreferences.isSleeping(ctx)
     fun setSleeping(ctx: Context, sleeping: Boolean) = RumiPreferences.setSleeping(ctx, sleeping)
+    fun isManualStudyMode(ctx: Context): Boolean = RumiPreferences.isManualStudyMode(ctx)
+    fun setManualStudyMode(ctx: Context, enabled: Boolean) = RumiPreferences.setManualStudyMode(ctx, enabled)
+    fun isRefocusStudyMode(ctx: Context): Boolean = RumiPreferences.isRefocusStudyMode(ctx)
+    fun setRefocusStudyMode(ctx: Context, enabled: Boolean) = RumiPreferences.setRefocusStudyMode(ctx, enabled)
+    fun isStudyMode(ctx: Context): Boolean = RumiPreferences.isStudyMode(ctx)
 }
