@@ -686,8 +686,8 @@ class RumiFloatingService : Service() {
         val container = rootContainer ?: return
         val params = overlayParams ?: return
         val sizePx = dp(RumiPrefs.getSizeDp(this))
-        val winW = maxOf(sizePx, dp(168))
-        val winH = sizePx + dp(46)
+        val winW = sizePx
+        val winH = sizePx
         (pet.layoutParams as? FrameLayout.LayoutParams)?.let {
             it.width = sizePx
             it.height = sizePx
