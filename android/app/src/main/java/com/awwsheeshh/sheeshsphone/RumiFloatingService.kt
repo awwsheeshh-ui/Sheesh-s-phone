@@ -925,6 +925,17 @@ class RumiFloatingService : Service() {
                     canvas.drawPath(roof, paint)
                     canvas.drawRoundRect(RectF(10f, 14f, 14f, 21f), 1f, 1f, paint)
                 }
+                "tools" -> {
+                    canvas.drawCircle(12f, 12f, 3f, paint)
+                    for (angle in 0 until 360 step 60) {
+                        val radians = Math.toRadians(angle.toDouble())
+                        val x1 = 12f + kotlin.math.cos(radians).toFloat() * 6f
+                        val y1 = 12f + kotlin.math.sin(radians).toFloat() * 6f
+                        val x2 = 12f + kotlin.math.cos(radians).toFloat() * 10f
+                        val y2 = 12f + kotlin.math.sin(radians).toFloat() * 10f
+                        canvas.drawLine(x1, y1, x2, y2, paint)
+                    }
+                }
                 "dance" -> {
                     val stem = Path().apply {
                         moveTo(9f, 18f)
@@ -1127,6 +1138,9 @@ class RumiFloatingService : Service() {
                 applyOverlayVisibility()
                 updateNotification()
                 stateListener?.invoke()
+            },
+            Triple("tools", "Tools") {
+                toolkitController?.openMainToolkit()
             },
             Triple("dance", "Dance") { setTemporaryMood("dance", 4200L); showBubble("La la la~ ♪") },
             Triple("play", "Play") { setTemporaryMood("mischievous"); showBubble("Catch me if you can!") },
