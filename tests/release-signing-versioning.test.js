@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import {
   ANDROID_MAX_VERSION_CODE,
   computeAndroidVersion,
+  computeAndroidPreviewVersion,
   extractMaxTagSequence,
   parseVersionProperties,
   resolveFromWorkspace
@@ -35,8 +36,8 @@ test('version.properties and resolve-android-version produce monotonic, collisio
   assert.equal(extractMaxTagSequence(['v1.0.10', 'v1.0.31', 'v1.1.314', 'unrelated']), 314);
 
   // Monotonic progression across commits
-  const v1 = computeAndroidVersion({ major: 1, minor: 1, minVersionCode: 1000, commitCount: 313, tags: ['v1.0.31'] });
-  const v2 = computeAndroidVersion({ major: 1, minor: 1, minVersionCode: 1000, commitCount: 314, tags: ['v1.0.31', v1.releaseTag] });
+  const v1 = computeAndroidVersion({ major: 1, minor: 1, minVersionCode: 1000, commitCount: 313, tags: ['v1.0.31', 'v1.1.313'] });
+  const v2 = computeAndroidVersion({ major: 1, minor: 1, minVersionCode: 1000, commitCount: 314, tags: ['v1.0.31', 'v1.1.313', v1.releaseTag] });
   assert.ok(v2.versionCode > v1.versionCode, 'versionCode must strictly increase');
   assert.equal(v1.versionCode, 1314);
   assert.equal(v1.versionName, '1.1.314');
@@ -63,9 +64,9 @@ test('version.properties and resolve-android-version produce monotonic, collisio
     commitCount: 316,
     tags: ['v1.0.31', 'v1.1.314', 'v1.1.315']
   });
-  assert.equal(minorBump.versionCode, 1317);
+  assert.equal(minorBump.versionCode, 1316);
   assert.ok(minorBump.versionCode > rerunSameCommit.versionCode);
-  assert.equal(minorBump.releaseTag, 'v1.2.317');
+  assert.equal(minorBump.releaseTag, 'v1.2.316');
 
   const majorBump = computeAndroidVersion({
     major: 2,
@@ -74,9 +75,9 @@ test('version.properties and resolve-android-version produce monotonic, collisio
     commitCount: 317,
     tags: ['v1.0.31', 'v1.1.315', 'v1.2.316']
   });
-  assert.equal(majorBump.versionCode, 1318);
+  assert.equal(majorBump.versionCode, 1317);
   assert.ok(majorBump.versionCode > minorBump.versionCode);
-  assert.equal(majorBump.releaseTag, 'v2.0.318');
+  assert.equal(majorBump.releaseTag, 'v2.0.317');
 
   // Raising MIN_VERSION_CODE also remains strictly monotonic on subsequent commits
   const raisedBase1 = computeAndroidVersion({
@@ -93,18 +94,30 @@ test('version.properties and resolve-android-version produce monotonic, collisio
     commitCount: 319,
     tags: ['v2.0.317', raisedBase1.releaseTag]
   });
-  assert.equal(raisedBase1.versionCode, 5319);
-  assert.equal(raisedBase2.versionCode, 5320);
+  assert.equal(raisedBase1.versionCode, 5318);
+  assert.equal(raisedBase2.versionCode, 5319);
   assert.ok(raisedBase2.versionCode > raisedBase1.versionCode);
+
+
+  const preview = computeAndroidPreviewVersion({
+    major: 1, minor: 1, minVersionCode: 1000, commitCount: 9999,
+    tags: ['v1.1.350']
+  });
+  assert.equal(preview.versionCode, 1350, 'feature/debug APK must not outrank installed stable 1.1.350');
+  assert.equal(preview.versionName, '1.1.350-dev');
+  assert.ok(computeAndroidVersion({
+    major: 1, minor: 1, minVersionCode: 1000, commitCount: 1,
+    tags: ['v1.1.350']
+  }).versionCode > preview.versionCode, 'next stable must always outrank preview builds');
 
   // Respects Android max versionCode constraint
   assert.throws(
-    () => computeAndroidVersion({ major: 1, minor: 1, minVersionCode: 1000, commitCount: ANDROID_MAX_VERSION_CODE, tags: [] }),
+    () => computeAndroidVersion({ major: 1, minor: 1, minVersionCode: 1000, commitCount: 1, tags: ['v1.1.2100000000'] }),
     /exceeds Android\/Play Store valid range/
   );
 
   // Live workspace resolves validly
-  const ws = resolveFromWorkspace(ROOT);
+  const ws = resolveFromWorkspace(ROOT, { githubRef: 'refs/heads/main' });
   assert.ok(ws.versionCode > 1 && ws.versionCode <= ANDROID_MAX_VERSION_CODE);
   assert.match(ws.versionName, /^\d+\.\d+\.\d+$/);
 });

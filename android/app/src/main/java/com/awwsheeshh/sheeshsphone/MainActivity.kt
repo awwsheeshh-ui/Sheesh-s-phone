@@ -12,6 +12,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(SheeshMediaPlugin::class.java)
         registerPlugin(SheeshNativePlugin::class.java)
         registerPlugin(RumiPlugin::class.java)
+        registerPlugin(RefocusPlugin::class.java)
         registerPlugin(RumiDailyPlugin::class.java)
         registerPlugin(UpdatePlugin::class.java)
         registerPlugin(SheeshBackupPlugin::class.java)

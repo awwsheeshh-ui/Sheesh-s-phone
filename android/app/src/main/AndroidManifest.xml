@@ -92,7 +92,7 @@
 
         <service
             android:name=".RumiTypingAccessibilityService"
-            android:label="Rumi Typing Curiosity (Optional)"
+            android:label="Rumi Companion Access (Optional)"
             android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
@@ -102,6 +102,42 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/rumi_accessibility_config" />
         </service>
+
+        <!-- Re-Focus: enforcement service (blocks chosen apps during focus, schedules, limits) -->
+        <service
+            android:name=".RefocusAccessibilityService"
+            android:label="Re-Focus app blocker"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/refocus_accessibility_config" />
+        </service>
+
+        <activity
+            android:name=".RefocusBlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <receiver
+            android:name=".RefocusDeviceAdminReceiver"
+            android:label="Re-Focus uninstall protection"
+            android:description="@string/refocus_device_admin_description"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/refocus_device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".RumiBootReceiver"
@@ -129,4 +165,17 @@
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
+    <!-- Re-Focus: see launchable apps and the default launcher (no QUERY_ALL_PACKAGES needed) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+
+    <!-- Re-Focus: camera is only used for the optional desk "stamp" photo -->
 </manifest>

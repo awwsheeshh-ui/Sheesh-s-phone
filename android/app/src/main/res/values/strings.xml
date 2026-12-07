@@ -4,7 +4,9 @@
     <string name="title_activity_main">Sheesh\'s Phone</string>
     <string name="package_name">com.awwsheeshh.sheeshsphone</string>
     <string name="custom_url_scheme">com.awwsheeshh.sheeshsphone</string>
-    <string name="rumi_accessibility_description">Optional privacy-first helper for Rumi: detects only text-field focus transitions for typing curiosity and lets Rumi perform Android Back when you tap Back in her Radial Toolkit. Never reads typed text, passwords, messages, or screen content.</string>
+    <string name="refocus_accessibility_description">Re-Focus uses this to notice which app is open so it can block the apps you chose during focus sessions, schedules and daily limits. If you turn on Shorts/Reels or website blocking it also checks for the Shorts/Reels player and the browser address bar. It never reads typed text, passwords or messages, and nothing leaves your phone.</string>
+    <string name="refocus_device_admin_description">Optional. Re-Focus uninstall protection: while enabled, Android will not let this app be uninstalled until you turn it off in Settings.</string>
+    <string name="rumi_accessibility_description">Optional Rumi helper. It detects text-field focus only (never typed text, passwords or messages), supports Android Back, and captures a still screenshot only when you explicitly tap Screenshot. Screenshot capture requires this service to be enabled in Android Accessibility settings.</string>
     <string name="rumi_device_admin_description">Optional Device Administrator permission used only when you tap Lock Phone in Rumi\'s Radial Toolkit.</string>
     <!-- Optional Google Cloud OAuth 2.0 Web/Android Client ID for Google Drive appDataFolder backup. Leave empty to use offline local backups only. -->
     <string name="sheesh_google_drive_client_id"></string>

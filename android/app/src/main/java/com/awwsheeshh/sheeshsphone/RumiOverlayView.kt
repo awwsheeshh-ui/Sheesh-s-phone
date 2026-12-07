@@ -56,6 +56,9 @@ class RumiOverlayView(context: Context) : View(context) {
     private var phase = 0f
     private var lastFrameAtMs = 0L
     private var animator: ValueAnimator? = null
+    private var impactAnimator: ValueAnimator? = null
+    private var impactScaleX = 1f
+    private var impactScaleY = 1f
 
     private val inkColor = Color.parseColor("#6B463F")
     private val eyeColor = Color.parseColor("#4A2A24")
@@ -129,9 +132,29 @@ class RumiOverlayView(context: Context) : View(context) {
         }
     }
 
+    fun bounceOnImpact() {
+        impactAnimator?.cancel()
+        impactAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 420L
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                val squash = kotlin.math.sin(t * Math.PI).toFloat()
+                impactScaleX = 1f + 0.16f * squash
+                impactScaleY = 1f - 0.13f * squash
+                invalidate()
+            }
+            start()
+        }
+    }
+
     fun stopAnimation() {
         animator?.cancel()
         animator = null
+        impactAnimator?.cancel()
+        impactAnimator = null
+        impactScaleX = 1f
+        impactScaleY = 1f
     }
 
     override fun onDetachedFromWindow() {
@@ -149,6 +172,7 @@ class RumiOverlayView(context: Context) : View(context) {
         canvas.save()
         canvas.translate((w - 200f * scale) / 2f, (h - 200f * scale) / 2f)
         canvas.scale(scale, scale)
+        canvas.scale(impactScaleX, impactScaleY, 100f, 145f)
 
         val bobY = when {
             expression == "sleeping" -> sin(phase) * 1.5f
@@ -732,6 +756,12 @@ class RumiOverlayView(context: Context) : View(context) {
                 canvas.drawLine(58f, 99f, 81f, 93f, strokePaint)
                 canvas.drawLine(142f, 99f, 119f, 93f, strokePaint)
             }
+            expression == "dizzy" -> {
+                strokePaint.strokeWidth = 3f
+                val spin = (phase * 180f) % 360f
+                canvas.drawArc(RectF(60f, 103f, 80f, 123f), spin, 285f, false, strokePaint)
+                canvas.drawArc(RectF(120f, 103f, 140f, 123f), -spin, 285f, false, strokePaint)
+            }
             expression == "surprised" -> {
                 fillPaint.color = Color.WHITE
                 strokePaint.strokeWidth = 2.8f
@@ -788,6 +818,10 @@ class RumiOverlayView(context: Context) : View(context) {
                 strokePaint.strokeWidth = 2.6f
                 canvas.drawPath(yawn, fillPaint)
                 canvas.drawPath(yawn, strokePaint)
+            }
+            "dizzy" -> {
+                fillPaint.color = mouthFill
+                canvas.drawOval(RectF(95f, 122f, 105f, 132f), fillPaint)
             }
             "surprised" -> {
                 fillPaint.color = mouthFill

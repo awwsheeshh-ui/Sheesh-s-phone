@@ -2,8 +2,12 @@ package com.awwsheeshh.sheeshsphone
 
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
+import android.graphics.Bitmap
+import android.view.Display
+import java.util.concurrent.Executor
 import android.content.Context
 import android.provider.Settings
+import android.os.Build
 import android.view.accessibility.AccessibilityEvent
 
 /**
@@ -27,6 +31,13 @@ class RumiTypingAccessibilityService : AccessibilityService() {
 
         @Volatile
         var typingFocusCallback: ((focused: Boolean, packageName: String?) -> Unit)? = null
+
+        fun requestScreenshot(ctx: Context, onResult: (Bitmap?) -> Unit): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !isAccessibilityEnabled(ctx)) return false
+            val service = activeInstance ?: return false
+            service.captureScreenshot(onResult)
+            return true
+        }
 
         fun performGlobalBack(): Boolean {
             return try {
@@ -55,6 +66,35 @@ class RumiTypingAccessibilityService : AccessibilityService() {
             } catch (_: Exception) {
                 false
             }
+        }
+    }
+
+    private fun captureScreenshot(onResult: (Bitmap?) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            onResult(null)
+            return
+        }
+        val mainExecutor = Executor { command -> android.os.Handler(mainLooper).post(command) }
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(screenshot: ScreenshotResult) {
+                    val bitmap = try {
+                        Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                            ?.copy(Bitmap.Config.ARGB_8888, false)
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        try { screenshot.hardwareBuffer.close() } catch (_: Exception) {}
+                    }
+                    onResult(bitmap)
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    onResult(null)
+                }
+            })
+        } catch (_: Exception) {
+            onResult(null)
         }
     }
 

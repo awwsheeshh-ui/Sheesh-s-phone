@@ -58,6 +58,7 @@ class RumiFloatingService : Service() {
     private var toolkitController: RumiToolkitController? = null
     private var hiddenForCurrentApp: Boolean = false
     private var hiddenForCapture: Boolean = false
+    private var lastUserInteractionAtMs: Long = android.os.SystemClock.uptimeMillis()
 
     companion object {
         const val CHANNEL_ID = "rumi_overlay_channel"
@@ -459,8 +460,8 @@ class RumiFloatingService : Service() {
         }
 
         val sizePx = dp(RumiPrefs.getSizeDp(this))
-        val winW = maxOf(sizePx, dp(168))
-        val winH = sizePx + dp(46)
+        val winW = sizePx
+        val winH = sizePx
 
         val anchorWrap = FrameLayout(this).apply {
             clipChildren = false
@@ -554,6 +555,10 @@ class RumiFloatingService : Service() {
         var dragStartCenterY = 0f
         var moved = false
         var longPressed = false
+        var lastGestureAngle: Float? = null
+        var gestureRotation = 0f
+        var gestureRadius = 0f
+        var dizzyTriggered = false
         var longPressRunnable: Runnable? = null
 
         view.setOnTouchListener { _, event ->
@@ -564,6 +569,11 @@ class RumiFloatingService : Service() {
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    val hitRadius = minOf(view.width, view.height) * 0.44f
+                    val hitDx = event.x - view.width * 0.5f
+                    val hitDy = event.y - view.height * 0.5f
+                    if (hitDx * hitDx + hitDy * hitDy > hitRadius * hitRadius) return@setOnTouchListener false
+                    lastUserInteractionAtMs = android.os.SystemClock.uptimeMillis()
                     startRawX = event.rawX
                     startRawY = event.rawY
                     startX = params.x
@@ -574,6 +584,10 @@ class RumiFloatingService : Service() {
                     dragStartCenterY = loc[1] + view.height * 0.5f
                     moved = false
                     longPressed = false
+                    lastGestureAngle = null
+                    gestureRotation = 0f
+                    gestureRadius = 0f
+                    dizzyTriggered = false
 
                     longPressRunnable?.let { handler.removeCallbacks(it) }
                     if (!toolkitOpen) {
@@ -595,12 +609,39 @@ class RumiFloatingService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - startRawX).roundToInt()
                     val dy = (event.rawY - startRawY).roundToInt()
+                    if (!dizzyTriggered) {
+                        val vx = event.rawX - startRawX
+                        val vy = event.rawY - startRawY
+                        val radius = kotlin.math.sqrt(vx * vx + vy * vy)
+                        gestureRadius = maxOf(gestureRadius, radius)
+                        if (radius > dp(12)) {
+                            val angle = kotlin.math.atan2(vy, vx)
+                            val previous = lastGestureAngle
+                            if (previous != null) {
+                                var delta = angle - previous
+                                while (delta > 3.14159f) delta -= 6.28318f
+                                while (delta < -3.14159f) delta += 6.28318f
+                                gestureRotation += delta
+                            }
+                            lastGestureAngle = angle
+                            if (gestureRadius > dp(18) && abs(gestureRotation) >= 5.2f) {
+                                dizzyTriggered = true
+                                moved = true
+                                longPressRunnable?.let { handler.removeCallbacks(it) }
+                                dismissInteractionPanel()
+                                rumiView?.expression = "dizzy"
+                                rumiView?.bounceOnImpact()
+                                handler.postDelayed({ rumiView?.expression = "sleepy" }, 900L)
+                                handler.postDelayed({ behaviourController?.evaluateAndApply() }, 2600L)
+                            }
+                        }
+                    }
                     if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                         moved = true
                         longPressRunnable?.let { handler.removeCallbacks(it) }
                         dismissInteractionPanel()
                     }
-                    if (moved) {
+                    if (moved && !dizzyTriggered) {
                         if (toolkitController?.isOpen == true) {
                             toolkitController?.onRumiDraggedToScreenCenter(
                                 dragStartCenterX + dx,
@@ -624,9 +665,12 @@ class RumiFloatingService : Service() {
                             val maxY = maxOf(1, sh - params.height)
                             val snappedX = if (params.x + params.width / 2 < sw / 2) 0 else maxX
                             params.x = snappedX
+                            rumiView?.bounceOnImpact()
                             try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
                             RumiPrefs.setPositionFraction(this, params.x.toFloat() / maxX, params.y.toFloat() / maxY)
                         }
+                    } else if (dizzyTriggered) {
+                        // Dizzy recovery is scheduled above; do not treat the circular gesture as a tap.
                     } else if (event.actionMasked == MotionEvent.ACTION_UP && !longPressed) {
                         if (toolkitController?.isOpen == true) {
                             toolkitController?.closeToolkit(animated = true)
@@ -651,8 +695,8 @@ class RumiFloatingService : Service() {
         val anchor = rumiAnchorWrap ?: return
         val params = overlayParams ?: return
         val sizePx = dp(RumiPrefs.getSizeDp(this))
-        val winW = maxOf(sizePx, dp(168))
-        val winH = sizePx + dp(46)
+        val winW = sizePx
+        val winH = sizePx
 
         anchor.animate().cancel()
         anchor.translationX = 0f
@@ -686,8 +730,8 @@ class RumiFloatingService : Service() {
         val container = rootContainer ?: return
         val params = overlayParams ?: return
         val sizePx = dp(RumiPrefs.getSizeDp(this))
-        val winW = maxOf(sizePx, dp(168))
-        val winH = sizePx + dp(46)
+        val winW = sizePx
+        val winH = sizePx
         (pet.layoutParams as? FrameLayout.LayoutParams)?.let {
             it.width = sizePx
             it.height = sizePx
@@ -867,6 +911,30 @@ class RumiFloatingService : Service() {
                     canvas.drawRoundRect(RectF(3f, 6f, 21f, 20f), 3f, 3f, paint)
                     canvas.drawCircle(12f, 13f, 4f, paint)
                     canvas.drawRoundRect(RectF(7f, 3f, 13f, 7f), 1f, 1f, paint)
+                }
+                "home" -> {
+                    val roof = Path().apply {
+                        moveTo(3f, 11f)
+                        lineTo(12f, 3f)
+                        lineTo(21f, 11f)
+                        moveTo(5.5f, 10f)
+                        lineTo(5.5f, 21f)
+                        lineTo(18.5f, 21f)
+                        lineTo(18.5f, 10f)
+                    }
+                    canvas.drawPath(roof, paint)
+                    canvas.drawRoundRect(RectF(10f, 14f, 14f, 21f), 1f, 1f, paint)
+                }
+                "tools" -> {
+                    canvas.drawCircle(12f, 12f, 3f, paint)
+                    for (angle in 0 until 360 step 60) {
+                        val radians = Math.toRadians(angle.toDouble())
+                        val x1 = 12f + kotlin.math.cos(radians).toFloat() * 6f
+                        val y1 = 12f + kotlin.math.sin(radians).toFloat() * 6f
+                        val x2 = 12f + kotlin.math.cos(radians).toFloat() * 10f
+                        val y2 = 12f + kotlin.math.sin(radians).toFloat() * 10f
+                        canvas.drawLine(x1, y1, x2, y2, paint)
+                    }
                 }
                 "dance" -> {
                     val stem = Path().apply {
@@ -1058,6 +1126,22 @@ class RumiFloatingService : Service() {
             Triple("screenshot", "Screenshot") {
                 toolkitController?.requestScreenshotCapture()
             },
+            Triple("home", "Home") {
+                val home = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                try { startActivity(home) } catch (_: Exception) { showBubble("Couldn't open Home.") }
+            },
+            Triple("hide", "Hide") {
+                RumiPrefs.setHidden(this, true)
+                applyOverlayVisibility()
+                updateNotification()
+                stateListener?.invoke()
+            },
+            Triple("tools", "Tools") {
+                toolkitController?.openMainToolkit()
+            },
             Triple("dance", "Dance") { setTemporaryMood("dance", 4200L); showBubble("La la la~ ♪") },
             Triple("play", "Play") { setTemporaryMood("mischievous"); showBubble("Catch me if you can!") },
             Triple("pet", "Pet") { setTemporaryMood("love"); showBubble("Purr~ ♡") },
@@ -1072,16 +1156,10 @@ class RumiFloatingService : Service() {
                     stateListener?.invoke()
                 }
             },
-            Triple("talk", "Talk") { setTemporaryMood("happy"); showBubble(personalityTalkLine()) },
-            Triple("hide", "Hide") {
-                RumiPrefs.setHidden(this, true)
-                applyOverlayVisibility()
-                updateNotification()
-                stateListener?.invoke()
-            }
+            Triple("talk", "Talk") { setTemporaryMood("happy"); showBubble(personalityTalkLine()) }
         )
 
-        val columns = 3
+        val columns = 4
         for (rowIdx in actions.indices step columns) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1095,9 +1173,9 @@ class RumiFloatingService : Service() {
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    minimumHeight = dp(54)
+                    minimumHeight = dp(42)
                     background = tileBackground()
-                    setPadding(dp(2), dp(6), dp(2), dp(5))
+                    setPadding(dp(1), dp(3), dp(1), dp(3))
                     isClickable = true
                     isFocusable = true
                     setOnClickListener {
@@ -1106,12 +1184,12 @@ class RumiFloatingService : Service() {
                     }
                 }
                 val iconView = CompanionIconView(this, iconId, iconColor)
-                tile.addView(iconView, LinearLayout.LayoutParams(dp(23), dp(23)))
+                tile.addView(iconView, LinearLayout.LayoutParams(dp(19), dp(19)))
 
                 val labelTv = TextView(this).apply {
                     text = label
                     setTextColor(Color.parseColor("#E8E6F0"))
-                    textSize = 10.5f
+                    textSize = 9.2f
                     paint.isFakeBoldText = true
                     gravity = Gravity.CENTER
                     maxLines = 1
@@ -1122,19 +1200,19 @@ class RumiFloatingService : Service() {
                 ).apply { topMargin = dp(2) })
 
                 row.addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    if (colIdx > 0) marginStart = dp(4)
+                    if (colIdx > 0) marginStart = dp(2)
                 })
             }
             panel.addView(row, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                if (rowIdx + columns < actions.size) bottomMargin = dp(4)
+                if (rowIdx + columns < actions.size) bottomMargin = dp(2)
             })
         }
 
-        val panelW = dp(270)
-        val panelH = dp(220)
+        val panelW = dp(252)
+        val panelH = dp(176)
         val sizePx = dp(RumiPrefs.getSizeDp(this))
         val (sw, sh) = screenMetrics()
         val isLeftEdge = baseParams.x + baseParams.width / 2 < sw / 2
@@ -1202,11 +1280,11 @@ class RumiFloatingService : Service() {
             override fun run() {
                 val curState = behaviourController?.getCurrentDecision()?.state ?: RumiContextState.IDLE
                 val quiet = RumiPreferences.isGlobalQuietMode(this@RumiFloatingService)
-                if (isRunning && !appInForeground && !hiddenForCurrentApp && !hiddenForCapture && toolkitController?.isOpen != true && !RumiPrefs.isHidden(this@RumiFloatingService) && !RumiPrefs.isSleeping(this@RumiFloatingService) && !quiet && curState == RumiContextState.IDLE) {
-                    val moods = listOf("happy", "idle", "mischievous", "sleepy", "love")
-                    setTemporaryMood(moods.random(), 2800L)
-                    if (RumiPrefs.isSpeechBubbles(this@RumiFloatingService) && Math.random() < 0.55) {
-                        showBubble(IDLE_LINES.random(), 3200L)
+                val untouchedFor = android.os.SystemClock.uptimeMillis() - lastUserInteractionAtMs
+                if (isRunning && !appInForeground && !hiddenForCurrentApp && !hiddenForCapture && toolkitController?.isOpen != true && !RumiPrefs.isHidden(this@RumiFloatingService) && !RumiPrefs.isSleeping(this@RumiFloatingService) && !quiet && curState == RumiContextState.IDLE && untouchedFor >= 90_000L) {
+                    setTemporaryMood("yawn", 3600L)
+                    if (RumiPrefs.isSpeechBubbles(this@RumiFloatingService) && Math.random() < 0.22) {
+                        showBubble("Aaaah… getting a little bored over here 🥱", 3200L)
                     }
                 }
                 val intervalMs = if (RumiPreferences.isBatteryFriendlyMode(this@RumiFloatingService)) 42000L else 28000L

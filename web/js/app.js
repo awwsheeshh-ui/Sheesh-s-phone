@@ -1,5 +1,31 @@
 (() => {
   const tg = window.Telegram?.WebApp;
+
+  // Keep Settings readable: each major section becomes a compact, independently
+  // expandable group while preserving the original controls and their IDs.
+  function organizeSettingsSections() {
+    const screen = document.querySelector('#settingsView .settings-screen');
+    if (!screen || screen.dataset.organized === '1') return;
+    const headings = [...screen.querySelectorAll(':scope > .sc-settings-title')];
+    headings.forEach((heading, index) => {
+      const group = document.createElement('details');
+      group.className = 'settings-group';
+      if (index === 0) group.open = true;
+      const summary = document.createElement('summary');
+      summary.textContent = heading.textContent.trim();
+      group.appendChild(summary);
+      screen.insertBefore(group, heading);
+      let node = heading.nextElementSibling;
+      heading.remove();
+      while (node && !node.matches('.sc-settings-title')) {
+        const next = node.nextElementSibling;
+        group.appendChild(node);
+        node = next;
+      }
+    });
+    screen.dataset.organized = '1';
+  }
+  organizeSettingsSections();
   const telegramUserId=Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)||0;
   const accountScope=telegramUserId>0?'shytphone:user:'+telegramUserId+':':'shytphone:guest:';
   if(telegramUserId>0&&!localStorage.getItem('shytphone-account-storage-migrated-v1')){
@@ -33,6 +59,7 @@
   const settingsView = document.getElementById('settingsView');
   const rumiHomeView = document.getElementById('rumiHomeView');
   const goalsView = document.getElementById('goalsView');
+  const refocusView = document.getElementById('refocusView');
   const recordsView = document.getElementById('recordsView');
   const browserView = document.getElementById('browserView');
   const noteEditor = document.getElementById('noteEditor');
@@ -284,6 +311,7 @@
     const panelBtn=document.getElementById('rumiNativePanelBtn');
     const sizeInput=document.getElementById('rumiNativeSize');
     const sizeVal=document.getElementById('rumiNativeSizeVal');
+    const sizePreviewArt=document.getElementById('rumiNativeSizePreviewArt');
     const opInput=document.getElementById('rumiNativeOpacity');
     const opVal=document.getElementById('rumiNativeOpacityVal');
     const controlsWrap=document.getElementById('rumiNativeControls');
@@ -344,7 +372,8 @@
     if(sizeInput&&sizeVal){
       const dp=Number(st.sizeDp)||88;
       sizeInput.value=String(dp);sizeVal.textContent=dp+' dp';
-      sizeInput.oninput=()=>{sizeVal.textContent=sizeInput.value+' dp'};
+      if(sizePreviewArt){sizePreviewArt.innerHTML=window.ShytCompanionArt?.svg?.()||'♡';sizePreviewArt.style.width=dp+'px';sizePreviewArt.style.height=dp+'px'}
+      sizeInput.oninput=()=>{const nextSize=Number(sizeInput.value);sizeVal.textContent=nextSize+' dp';if(sizePreviewArt){sizePreviewArt.style.width=nextSize+'px';sizePreviewArt.style.height=nextSize+'px'}rumiApi.updateConfig({sizeDp:nextSize}).catch(()=>{})};
       sizeInput.onchange=async()=>{await rumiApi.updateConfig({sizeDp:Number(sizeInput.value)});renderRumiNativeSettings()};
     }
     if(opInput&&opVal){
@@ -577,8 +606,9 @@
       else if(state.updateAvailable)status.textContent=`Version ${state.latestVersionName} is available${state.critical?' · important update':''}. Download and verification happen privately on this device.`;
       else status.textContent=state.lastSuccessfulCheck?'You’re up to date. No newer stable release is available.':'Release checks contact GitHub only. Downloads are verified on this device.';
       checkBtn?.classList.remove('hidden');downloadBtn?.classList.toggle('hidden',!state.updateAvailable||state.downloadReady||state.downloadActive||updaterDownloadFailed);cancelBtn?.classList.toggle('hidden',!state.downloadActive);retryBtn?.classList.toggle('hidden',!state.updateAvailable||state.downloadReady||state.downloadActive||!updaterDownloadFailed);installBtn?.classList.toggle('hidden',!state.downloadReady);
-      if(progressWrap)progressWrap.classList.toggle('hidden',!state.downloadActive&&!state.downloadReady);
-      if(state.downloadReady){const t=document.getElementById('updateProgressText');if(t)t.textContent='Verified and ready';const p=document.getElementById('updateProgressPercent');if(p)p.textContent='100%';const bar=document.getElementById('updateProgress');if(bar)bar.value=100;status.textContent='The APK passed checksum, package, version and permanent signing-certificate verification. Android is ready to install it.'}
+      const showProgress=!!state.updateAvailable&&!!(state.downloadActive||state.downloadReady);
+      if(progressWrap)progressWrap.classList.toggle('hidden',!showProgress);
+      if(state.updateAvailable&&state.downloadReady){const t=document.getElementById('updateProgressText');if(t)t.textContent='Verified and ready';const p=document.getElementById('updateProgressPercent');if(p)p.textContent='100%';const bar=document.getElementById('updateProgress');if(bar)bar.value=100;status.textContent='The APK passed checksum, package, version and permanent signing-certificate verification. Android is ready to install it.'}
       const prefs=await api.getPreferences?.().catch(()=>null);if(prefs){for(const [id,key] of [['updateAutoToggle','autoChecksEnabled'],['updateRumiToggle','rumiAnnouncementsEnabled']]){const b=document.getElementById(id);b?.classList.toggle('is-on',!!prefs[key]);b?.setAttribute('aria-checked',String(!!prefs[key]))}}
     };
     try{await paint(await api.getState())}catch(e){status.textContent=e?.message||'Native update service is unavailable in this build.'}
@@ -912,7 +942,21 @@
       listEl.innerHTML='<div class="backup-empty">'+escapeHtml(e?.message||'Could not load backups.')+'</div>';
     }
   }
+  function organizeSettingsScreen(){
+    const screen=document.querySelector('#settingsView .settings-screen');
+    if(!screen||screen.dataset.organizedGroups==='1')return;
+    const children=Array.from(screen.children);let group=null,groups=[];
+    for(const node of children){
+      if(node.matches?.('.sc-settings-title')){
+        group=document.createElement('details');group.className='settings-group';
+        const summary=document.createElement('summary');summary.textContent=node.textContent.trim();group.appendChild(summary);
+        screen.insertBefore(group,node);node.remove();groups.push(group);
+      }else if(group){group.appendChild(node)}
+    }
+    if(groups.length){groups[0].open=true;screen.dataset.organizedGroups='1'}
+  }
   applyPhoneUi();
+  organizeSettingsScreen();
 
   /* ------------------------------------------------------------------
      Shyt Store v2
@@ -935,6 +979,7 @@
     clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     records:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
     goals:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    refocus:'<path d="M7 3h10M7 21h10"/><path d="M8 3c0 5 4 6 4 9s-4 4-4 9M16 3c0 5-4 6-4 9s4 4 4 9"/>',
     shytlyf:'<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>',
     fallback:'<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>'
   };
@@ -954,6 +999,7 @@
     calculator:{category:'Utilities',tone:['#a7caff','#557ac4'],tagline:'Everyday maths, close at hand.',description:'A simple calculator for quick sums and small calculations.',highlights:['Quick sums and small calculations','Clean, simple keypad','Always one tap away']},
     clock:{category:'Utilities',tone:['#f4ca83','#cb785d'],tagline:'Keep an eye on the time.',description:'Check the time with a clean clock screen and choose the home clock style in Widgets.',highlights:['A clean, glanceable clock screen','Pick the home clock style in Widgets','Time at a glance']},
     records:{category:'Productivity',tone:['#a8e0c5','#478f79'],tagline:'See the progress behind your days.',description:'Record personal metrics, build custom fields and view changes over time.',highlights:['Record personal metrics','Build your own custom fields','See changes over time']},
+    refocus:{category:'Productivity',tone:['#a6ea6f','#2f7d3a'],badge:'Deep work',tagline:'Block distractions and build a focus streak.',description:'Run focus timers, schedule automatic blocking, set app limits and see where your screen time goes. Needs a few Android permissions to block apps.',highlights:['Timer, stopwatch and Pomodoro sessions','Schedules, app limits and Shorts blocking','Screen time stats and a stamp book']},
     goals:{category:'Productivity',tone:['#c9b8ff','#7958cb'],badge:'Stay on track',tagline:'Turn what matters into steady progress.',description:'Set meaningful goals, connect tasks and habits, and keep your next steps visible.',highlights:['Set meaningful goals','Connect tasks and habits','Keep your next steps visible']},
     shytlyf:{category:'Personal',tone:['#9ee7d8','#378f83'],badge:"Editor's pick",tagline:'Your personal space for the whole journey.',description:'Bring habits, plans, goals, journaling and activity into one thoughtful daily space.',highlights:['Habits, plans and goals together','Journaling in the same space','Your daily activity at a glance']}
   };
@@ -1030,9 +1076,9 @@
   appStoreView?.addEventListener('keydown',e=>{if(e.key==='Escape'&&storeSelected){e.stopPropagation();storeSelected=null;renderStore()}});
 
   function openApp(name) {
-    unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();
+    unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, musicView, musicV2View, appStoreView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
     if (name === 'appstore') { appStoreView?.classList.remove('hidden'); renderStore(); }
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'music') { musicView?.classList.remove('hidden'); window.ShytphoneMusic?.open(); }
@@ -1052,6 +1098,7 @@
     if (name === 'settings') { settingsView?.classList.remove('hidden'); renderPhoneSettings(); }
     if (name === 'rumiHome') { rumiHomeView?.classList.remove('hidden'); window.RumiHome?.open?.(); renderRumiNativeSettings(); }
     if (name === 'goals') { goalsView?.classList.remove('hidden'); window.ShytphoneGoals?.open(); }
+    if (name === 'refocus') { refocusView?.classList.remove('hidden'); window.ShytphoneRefocus?.open(); }
     if (name === 'records') { recordsView?.classList.remove('hidden'); window.ShytphoneRecords?.open(); }
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
     try { tg?.BackButton?.show(); } catch (_) {}
@@ -1062,12 +1109,13 @@
     try { window.SheeshLyf2?.close(); } catch (_) {}
     try { window.ShytphoneClaudeJournal?.close(); } catch (_) {}
     try { window.ShytphoneRecords?.close?.(); } catch (_) {}
+    try { window.ShytphoneRefocus?.close?.(); } catch (_) {}
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();
     closeSecretPinModal();
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, recordsView, browserView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   window.SheeshCloseApp = closeApp;
@@ -1094,8 +1142,9 @@
     if (shytLyfView && !shytLyfView.classList.contains('hidden') && lyfTab !== 'todo') { lyfTab='todo'; renderShytLyf(); return true; }
     if (!taskEditor?.classList.contains('hidden')) { try{saveCurrentTask()}catch(_){} closeTaskEditor(); return true; }
     if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden');currentNoteId=null;formatToolbar?.classList.remove('open');return true; }
+    if (refocusView && !refocusView.classList.contains('hidden') && window.ShytphoneRefocus?.back?.()) return true;
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, recordsView, browserView].some(v=>v&&!v.classList.contains('hidden'));
+    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView].some(v=>v&&!v.classList.contains('hidden'));
     if(!anyOpen)return false;
     closeApp();
     return true;
