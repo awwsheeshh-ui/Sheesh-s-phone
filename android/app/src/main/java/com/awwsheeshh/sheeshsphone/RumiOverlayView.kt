@@ -26,7 +26,7 @@ class RumiOverlayView(context: Context) : View(context), RumiCharacterView {
     override var expression: String = "idle"
         set(value) {
             if (field != value) {
-                field = value
+                field = if (studyMode) "focused" else value
                 invalidate()
             }
         }
@@ -34,7 +34,7 @@ class RumiOverlayView(context: Context) : View(context), RumiCharacterView {
     override var prop: String = "none" // none | headphones | popcorn | book | cheer | cozy | camera | pencil | lock | arrow_back | torch | graduation_cap
         set(value) {
             if (field != value) {
-                field = value
+                field = if (studyMode) "graduation_cap" else value
                 invalidate()
             }
         }
@@ -42,7 +42,7 @@ class RumiOverlayView(context: Context) : View(context), RumiCharacterView {
     override var pose: String = "float" // float | sit | peek | cheer | curl
         set(value) {
             if (field != value) {
-                field = value
+                field = if (studyMode) "sit" else value
                 invalidate()
             }
         }
@@ -51,7 +51,7 @@ class RumiOverlayView(context: Context) : View(context), RumiCharacterView {
     override fun setWardrobeProfile(profile: JSONObject?) { wardrobeProfile = profile ?: JSONObject(); invalidate() }
 
     override var studyMode: Boolean = false
-        set(value) { field = value; invalidate() }
+        set(value) { field = value; if (value) { expression = "focused"; prop = "graduation_cap"; pose = "sit" }; invalidate() }
 
     var batteryFriendly: Boolean = false
     override var intensityScale: Float = 1.0f // 0.65f calm, 1.0f normal, 1.25f lively
