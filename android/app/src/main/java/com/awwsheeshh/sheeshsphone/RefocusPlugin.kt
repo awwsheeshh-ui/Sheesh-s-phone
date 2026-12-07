@@ -97,6 +97,14 @@ class RefocusPlugin : Plugin() {
             return
         }
         RefocusEngine.saveConfig(context, cfg.toString())
+        // Rumi follows Re-Focus sessions and active focus schedules without needing
+        // the Rumi app/WebView to remain open.
+        RumiPreferences.setRefocusStudyMode(context, RefocusEngine.activeRules(context) != null)
+        if (RumiFloatingService.isRunning) {
+            context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_REFRESH
+            })
+        }
         call.resolve(JSObject().put("saved", true))
     }
 
