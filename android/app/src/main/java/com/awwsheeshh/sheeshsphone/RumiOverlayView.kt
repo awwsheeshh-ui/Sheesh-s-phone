@@ -50,7 +50,7 @@ class RumiOverlayView(context: Context) : View(context) {
     private var wardrobeProfile: JSONObject = JSONObject()
     fun setWardrobeProfile(profile: JSONObject?) { wardrobeProfile = profile ?: JSONObject(); invalidate() }
 
-    var batteryFriendly: Boolean = false
+    var studyMode: Boolean = false\n        set(value) { field = value; invalidate() }\n\n    var batteryFriendly: Boolean = false
     var intensityScale: Float = 1.0f // 0.65f calm, 1.0f normal, 1.25f lively
 
     private var phase = 0f
