@@ -17,7 +17,7 @@ Native enforcement: `Refocus*.kt` in `android/app/src/main/java/com/awwsheeshh/s
 | Usage access | screen time, stats, daily limits |
 | Notification access | silencing blocked apps during focus (optional) |
 | Device admin | uninstall protection (optional) |
-| Camera | stamp photos (asked on first use) |
+| Photos | Uses Android's system photo/camera picker; no camera permission is requested |
 
 Sideloaded APKs: Android 13+ greys out the accessibility toggle until you open
 Settings > Apps > Sheesh's Phone > menu (3 dots) > "Allow restricted settings".
