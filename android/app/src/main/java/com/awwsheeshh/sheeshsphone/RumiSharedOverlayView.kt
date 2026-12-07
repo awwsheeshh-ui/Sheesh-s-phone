@@ -16,6 +16,7 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
     private val fallback = RumiOverlayView(context)
     private val web = WebView(context)
     private var loaded = false
+    private var webDestroyed = false
     private var wardrobe = JSONObject()
     private var currentExpression = "idle"
     private var currentProp = "none"
@@ -69,7 +70,13 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
     }
 
     override fun setWardrobeProfile(profile: JSONObject?) {
-        wardrobe = profile ?: JSONObject()
+        // A null profile means "unknown" (e.g. the account is still resolving):
+        // keep the last known wardrobe so expressions, animations and service
+        // restarts can never accidentally strip Rumi's outfit. An explicit empty
+        // object still clears the wardrobe, which is how "remove accessories"
+        // is represented in the saved Home profile.
+        if (profile == null) return
+        wardrobe = profile
         fallback.setWardrobeProfile(wardrobe)
         renderState()
     }
@@ -81,16 +88,16 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
 
     override fun stopAnimation() {
         fallback.stopAnimation()
-        if (loaded) web.evaluateJavascript("document.documentElement.classList.add('is-paused')", null)
+        if (loaded && !webDestroyed) web.evaluateJavascript("document.documentElement.classList.add('is-paused')", null)
     }
 
     override fun bounceOnImpact() {
         fallback.bounceOnImpact()
-        if (loaded) web.evaluateJavascript("window.rumiOverlayImpact&&window.rumiOverlayImpact()", null)
+        if (loaded && !webDestroyed) web.evaluateJavascript("window.rumiOverlayImpact&&window.rumiOverlayImpact()", null)
     }
 
     private fun renderState() {
-        if (!loaded) return
+        if (!loaded || webDestroyed) return
         val state = JSONObject()
             .put("expression", currentExpression)
             .put("prop", currentProp)
@@ -101,8 +108,28 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
         web.evaluateJavascript("document.documentElement.classList.remove('is-paused');window.setRumiOverlayState&&window.setRumiOverlayState($state)", null)
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // Resume the renderer whenever the window comes back (toolkit
+        // expansion, recovery re-attach) so Rumi never stays frozen.
+        if (!webDestroyed) runCatching { web.onResume() }
+    }
+
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        runCatching { web.stopLoading(); web.destroy() }
+        // Only pause the renderer here. The WebView is destroyed in release()
+        // when the service permanently discards this view, so a transient
+        // detach (window re-attach, toolkit expansion) can never leave a
+        // destroyed WebView behind that renders blank and ignores state.
+        if (!webDestroyed) {
+            runCatching { web.onPause() }
+        }
+    }
+
+    /** Permanently release the WebView. Called by the service on teardown. */
+    fun release() {
+        if (webDestroyed) return
+        webDestroyed = true
+        runCatching { web.stopLoading(); web.onPause(); web.destroy() }
     }
 }

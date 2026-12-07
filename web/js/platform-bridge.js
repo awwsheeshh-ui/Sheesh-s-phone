@@ -1220,6 +1220,25 @@
       const p = getRumiPlugin();
       return p ? await p.openInteractionPanel() : { ok: false };
     },
+    /** Ask the single floating companion to show a mood and/or a speech bubble. */
+    async react(opts) {
+      const p = getRumiPlugin();
+      return p?.react ? await p.react(opts || {}) : { ok: false };
+    },
+    /** Pet / feed / play / sleep / wake on the floating companion. */
+    async performAction(action) {
+      const p = getRumiPlugin();
+      return p?.performAction ? await p.performAction({ action: String(action || '') }) : { ok: false };
+    },
+    /** Pin a Rumi shortcut to the launcher through Android's shortcut API. */
+    async createHomeShortcut(page) {
+      const p = getRumiPlugin();
+      return p?.createHomeShortcut ? await p.createHomeShortcut({ page: String(page || 'home') }) : { ok: false, supported: false, reason: 'unavailable' };
+    },
+    async getShortcutSupport() {
+      const p = getRumiPlugin();
+      return p?.getShortcutSupport ? await p.getShortcutSupport() : { supported: false, pages: [] };
+    },
     async getToolkitConfig() {
       const p = getRumiPlugin();
       return p?.getToolkitConfig ? await p.getToolkitConfig() : { openGesture: 'double_tap', slots: [], catalog: [] };

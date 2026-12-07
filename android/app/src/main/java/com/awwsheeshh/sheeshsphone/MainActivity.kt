@@ -28,6 +28,7 @@ class MainActivity : BridgeActivity() {
             webView.postDelayed({ webView.evaluateJavascript("window.dispatchEvent(new Event('sheesh-update-open'))", null); intent.removeExtra("open_updates") }, 1500)
         }
         dispatchRumiReminderIntent(intent)
+        dispatchRumiHomeShortcut(intent)
     }
 
     override fun onResume() {
@@ -54,11 +55,46 @@ class MainActivity : BridgeActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         dispatchRumiReminderIntent(intent)
+        dispatchRumiHomeShortcut(intent)
         if (intent.getBooleanExtra("open_updates", false)) {
             bridge?.webView?.post {
                 bridge?.webView?.evaluateJavascript("window.dispatchEvent(new Event('sheesh-update-open'))", null)
             }
         }
+    }
+
+    /**
+     * Home-screen shortcut entry point. It only tells the web layer to open
+     * Rumi's Home on a page — it never starts a service, so the single floating
+     * companion stays exactly as it is.
+     *
+     * The page may still be loading on a cold start, so the route is retried
+     * until the web layer reports that it is ready (bounded, at most ~12 s).
+     */
+    private fun dispatchRumiHomeShortcut(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra(RumiShortcut.EXTRA_OPEN_RUMI_HOME, false) != true) return
+        val page = intent.getStringExtra(RumiShortcut.EXTRA_RUMI_HOME_PAGE)
+            ?.takeIf { it in RumiShortcut.PAGES } ?: RumiShortcut.PAGE_HOME
+        val webView = bridge?.webView ?: return
+        val quoted = org.json.JSONObject.quote(page)
+        val route = "(function(){var p=$quoted;window.__pendingRumiHomePage=p;" +
+            "window.dispatchEvent(new CustomEvent('rumi:open-home',{detail:{page:p}}))})()"
+        val ready = "(function(){return !!(window.ShytphoneOpenApp&&window.RumiHome)})()"
+        val attempt = object : Runnable {
+            private var tries = 0
+            override fun run() {
+                if (!intent.getBooleanExtra(RumiShortcut.EXTRA_OPEN_RUMI_HOME, false)) return
+                webView.evaluateJavascript(ready) { result ->
+                    if (result == "true") {
+                        webView.evaluateJavascript(route, null)
+                        intent.removeExtra(RumiShortcut.EXTRA_OPEN_RUMI_HOME)
+                    } else if (tries++ < 24) {
+                        webView.postDelayed(this, 500L)
+                    }
+                }
+            }
+        }
+        webView.postDelayed(attempt, 600L)
     }
 
     private fun dispatchRumiReminderIntent(intent: android.content.Intent?) {

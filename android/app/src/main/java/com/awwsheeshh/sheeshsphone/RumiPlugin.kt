@@ -210,6 +210,7 @@ class RumiPlugin : Plugin() {
         call.getBoolean("contextAwarenessEnabled")?.let { RumiPreferences.setContextAwarenessEnabled(context, it) }
         call.getString("animationIntensity")?.let { RumiPreferences.setAnimationIntensity(context, it) }
         call.getBoolean("globalQuietMode")?.let { RumiPreferences.setGlobalQuietMode(context, it) }
+        call.getBoolean("randomBehaviour")?.let { RumiPreferences.setRandomBehaviourEnabled(context, it) }
         call.getBoolean("batteryFriendlyMode")?.let { RumiPreferences.setBatteryFriendlyMode(context, it) }
         call.getInt("quietStartHour")?.let { RumiPreferences.setQuietStartHour(context, it) }
         call.getInt("quietEndHour")?.let { RumiPreferences.setQuietEndHour(context, it) }
@@ -438,6 +439,78 @@ class RumiPlugin : Plugin() {
             return
         }
         call.resolve(JSObject().put("ok", true))
+    }
+
+    /**
+     * Ask the single floating companion to show a mood and/or a speech bubble.
+     * The web layer used to animate its own in-app Rumi for this; now it drives
+     * the canonical overlay instead, so reactions are never duplicated.
+     */
+    @PluginMethod
+    fun react(call: PluginCall) {
+        val mood = call.getString("mood")?.takeIf { it in RumiFloatingService.REACTABLE_MOODS }
+        val message = call.getString("message")?.trim()?.take(220).orEmpty()
+        val durationMs = (call.getInt("durationMs") ?: 2800).toLong().coerceIn(600L, 8000L)
+        if (mood == null && message.isBlank()) {
+            call.reject("mood or message is required")
+            return
+        }
+        if (!RumiFloatingService.isRunning) {
+            if (!canDrawOverlays()) {
+                call.resolve(JSObject().put("ok", false).put("needsOverlayPermission", true))
+                return
+            }
+            ContextCompat.startForegroundService(context, Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_START
+            })
+        }
+        val intent = Intent(context, RumiFloatingService::class.java).apply {
+            action = RumiFloatingService.ACTION_REACT
+            if (mood != null) putExtra(RumiFloatingService.EXTRA_REACT_MOOD, mood)
+            if (message.isNotBlank()) putExtra(RumiFloatingService.EXTRA_REACT_MESSAGE, message)
+            putExtra(RumiFloatingService.EXTRA_REACT_DURATION, durationMs)
+        }
+        val deliver = {
+            try {
+                context.startService(intent)
+                call.resolve(JSObject().put("ok", true))
+            } catch (e: Exception) {
+                call.reject("Could not reach the floating companion: ${e.message}")
+            }
+        }
+        if (RumiFloatingService.isRunning) {
+            deliver()
+        } else {
+            // The service is still starting up: deliver once it has attached.
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ deliver() }, 600L)
+        }
+    }
+
+    /**
+     * Add a Rumi shortcut to the launcher using Android's own pinned-shortcut
+     * API ([ShortcutManagerCompat]). The shortcut only launches MainActivity
+     * with a route extra, so it can never start a second floating companion.
+     */
+    @PluginMethod
+    fun createHomeShortcut(call: PluginCall) {
+        val page = call.getString("page")?.takeIf { it in RumiShortcut.PAGES } ?: RumiShortcut.PAGE_HOME
+        val result = RumiShortcut.requestPin(context, page)
+        call.resolve(JSObject()
+            .put("ok", result.ok)
+            .put("supported", result.supported)
+            .put("requested", result.requested)
+            .put("page", page)
+            .put("reason", result.reason))
+    }
+
+    /** Whether the launcher supports pinning shortcuts on this device. */
+    @PluginMethod
+    fun getShortcutSupport(call: PluginCall) {
+        val pages = JSArray()
+        RumiShortcut.PAGES.forEach { pages.put(it) }
+        call.resolve(JSObject()
+            .put("supported", RumiShortcut.isSupported(context))
+            .put("pages", pages))
     }
 
     @PluginMethod

@@ -104,8 +104,65 @@
     window.ShytphoneCompanion?.setWardrobeOverlay?.('<svg viewBox="0 0 200 200" class="sc-wardrobe-overlay" aria-hidden="true">'+accessorySvg()+'</svg>');
   }
   function renderAll(){renderHome();renderTraits();renderWardrobe();renderOutfits();applyToCompanion()}
+
+  /* ------------------------------------------------------------------ pages */
+  // Rumi's Home is four genuinely separate pages. Every panel is shown or
+  // removed through BOTH the class and the `hidden` attribute so a page can
+  // never stay stacked under another one (the old switcher only toggled a
+  // class that no stylesheet defined, so nothing visibly changed).
+  const PAGES=['home','personality','wardrobe','companion'];
+  let activePage='home';
+  let requestedPage=null;
+  function showTab(name){
+    const page=PAGES.includes(name)?name:'home';
+    activePage=page;
+    root.querySelectorAll('[data-rh-panel]').forEach(p=>{
+      const on=p.dataset.rhPanel===page;
+      p.classList.toggle('hidden',!on);
+      p.hidden=!on;
+      p.setAttribute('aria-hidden',String(!on));
+    });
+    root.querySelectorAll('.rh-tab').forEach(t=>{
+      const on=t.dataset.rhTab===page;
+      t.classList.toggle('is-active',on);
+      t.setAttribute('aria-selected',String(on));
+      t.tabIndex=on?0:-1;
+    });
+    if(page==='companion')window.dispatchEvent(new Event('rumi-home:settings-open'));
+    return page;
+  }
   root.querySelectorAll('[data-rh-tab]').forEach(btn=>btn.addEventListener('click',()=>showTab(btn.dataset.rhTab)));
-  function showTab(name){root.querySelectorAll('[data-rh-panel]').forEach(p=>p.classList.toggle('hidden',p.dataset.rhPanel!==name));root.querySelectorAll('.rh-tab').forEach(t=>t.classList.toggle('is-active',t.dataset.rhTab===name));if(name==='companion')window.dispatchEvent(new Event('rumi-home:settings-open'))}
+
+  /* ----------------------------------------------------- add to home screen */
+  const shortcutBtn=$('#rhAddShortcut'),shortcutFeedback=$('#rhShortcutFeedback');
+  async function refreshShortcutSupport(){
+    const api=window.SheeshPlatform?.rumiOverlay;
+    if(!api?.getShortcutSupport){if(shortcutBtn)shortcutBtn.hidden=true;return}
+    try{const res=await api.getShortcutSupport();if(shortcutBtn)shortcutBtn.hidden=res?.supported===false}catch(_){}
+  }
+  shortcutBtn?.addEventListener('click',async()=>{
+    const api=window.SheeshPlatform?.rumiOverlay;
+    const say=msg=>{if(shortcutFeedback)shortcutFeedback.textContent=msg};
+    if(!api?.createHomeShortcut){say('Home-screen shortcuts are available in the Android app.');return}
+    shortcutBtn.disabled=true;
+    try{
+      // Pins the page that is open right now. The shortcut only launches the
+      // app with a route extra: it never starts a second floating companion.
+      const res=await api.createHomeShortcut(activePage);
+      say(res?.ok?'Shortcut requested — confirm it in your launcher. ✓':res?.supported===false?'This launcher does not support pinned shortcuts.':'Could not add the shortcut right now.');
+    }catch(_){say('Could not add the shortcut right now.')}
+    shortcutBtn.disabled=false;
+  });
+  function handleShortcutOpen(event){
+    const page=event?.detail?.page||window.__pendingRumiHomePage||'home';
+    delete window.__pendingRumiHomePage;
+    // Remember the requested page first: openApp() calls RumiHome.open()
+    // without arguments, and that call must land on the shortcut's page.
+    requestedPage=PAGES.includes(page)?page:'home';
+    if(window.ShytphoneOpenApp)window.ShytphoneOpenApp('rumiHome');
+    else open(requestedPage);
+  }
+  window.addEventListener('rumi:open-home',handleShortcutOpen);
   $('#rhSavePersonality').onclick=()=>{profile.rumiName=$('#rhRumiName').value.trim()||'Rumi';profile.userName=$('#rhUserName').value.trim();profile.useUserName=$('#rhUseUserName').checked;profile.intensity=Number($('#rhPersonalityIntensity').value)||3;save();$('#rhPersonalityFeedback').textContent='Saved! I’ll remember that. ♡'};
   $('#rhPersonalityIntensity').oninput=e=>$('#rhIntensityValue').textContent=['','Gentle','Soft','Balanced','Expressive','Full chaos'][Number(e.target.value)]||'Balanced';
   $('#rhClearWardrobe').onclick=()=>{profile.wardrobe={};save()};
@@ -113,16 +170,25 @@
   $('#rhSaveOutfit').onclick=()=>{const name=prompt('Name this outfit','My favourite look');if(!name?.trim())return;profile.outfits.unshift({name:name.trim().slice(0,32),wardrobe:{...profile.wardrobe}});profile.outfits=profile.outfits.slice(0,20);save()};
   root.querySelectorAll('[data-rh-action]').forEach(btn=>btn.addEventListener('click',async()=>{
     const action=btn.dataset.rhAction;
-    try{await window.Capacitor?.Plugins?.RumiOverlay?.performAction?.({action})}catch(_){}
+    try{await window.SheeshPlatform?.rumiOverlay?.performAction?.(action)}catch(_){}
     btn.classList.add('is-pressed');setTimeout(()=>btn.classList.remove('is-pressed'),220);
   }));
   $('#rhHomeCharacter')?.addEventListener('click',async()=>{
-    try{await window.Capacitor?.Plugins?.RumiOverlay?.performAction?.({action:'pet'})}catch(_){}
+    try{await window.SheeshPlatform?.rumiOverlay?.performAction?.('pet')}catch(_){}
   });
 
   let startupPromise;
-  async function open(){try{await startupPromise}catch(_){}renderAll();showTab('home')}
-  window.RumiHome={open,showTab,getProfile:()=>JSON.parse(JSON.stringify(profile)),save,ready:()=>startupPromise};
+  async function open(page){
+    try{await startupPromise}catch(_){}
+    renderAll();
+    const target=page||requestedPage||'home';
+    requestedPage=null;
+    return showTab(target);
+  }
+  window.RumiHome={open,showTab,getActivePage:()=>activePage,getProfile:()=>JSON.parse(JSON.stringify(profile)),save,ready:()=>startupPromise};
   applyToCompanion();
+  showTab('home');
+  refreshShortcutSupport();
   startupPromise=reconcileStartup();
+  if(window.__pendingRumiHomePage)handleShortcutOpen();
 })();
