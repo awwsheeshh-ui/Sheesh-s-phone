@@ -285,6 +285,9 @@ class RumiAiAcceptanceTest(
         return measured
     }
 
+    /** What the artifact's own metadata claimed on this run, for cross-checking. */
+    private var lastModelInfo: RumiAiRuntime.ModelReport? = null
+
     private fun modelInfoPhase(): PhaseResult {
         val latch = CountDownLatch(1)
         var report: RumiAiRuntime.ModelReport? = null
@@ -311,6 +314,7 @@ class RumiAiAcceptanceTest(
         val done = latch.await(MODEL_INFO_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         rt.close()
         val r = report
+        lastModelInfo = r
         return if (!done) {
             PhaseResult("model_info", false, detail = "Timed out reading ModelInfo.")
         } else if (r == null) {
@@ -723,6 +727,10 @@ class RumiAiAcceptanceTest(
         map["availRamBytes"] = availRamBytes()
         map["freeStorageBytes"] = RumiAiModelStore(context).availableBytes()
         map["nativeLibraryAvailable"] = controller.nativeLibraryAvailable()
+        // Where the JNI library this run actually loaded lives. deviceFacts()
+        // cannot supply it: it has no Context, and a key that always prints
+        // empty reads like a failure to read.
+        map["nativeLibDir"] = nativeLibDir()
         map["networkAvailable"] = isNetworkAvailable()
         return map
     }
@@ -734,6 +742,13 @@ class RumiAiAcceptanceTest(
      * reports what the platform exposes and otherwise an empty string. The
      * report must never claim a GPU backend works on the strength of a name.
      */
+    /** The directory Android loaded this process's native libraries from. */
+    private fun nativeLibDir(): String = try {
+        context.applicationInfo.nativeLibraryDir ?: ""
+    } catch (_: Throwable) {
+        ""
+    }
+
     private fun gpuRenderer(): String {
         val candidates = listOf(
             "ro.hardware.egl",
@@ -856,6 +871,16 @@ class RumiAiAcceptanceTest(
         notes: List<String>
     ): Report {
         val batteryAfter = battery()
+        // VmHWM is a high-water mark, so reading it again at the end yields the
+        // peak for the whole run. The value captured before the first phase is
+        // only the watermark the process arrived with: the first device run
+        // reported 303692 kB there against a real peak of 1706712 kB, and that
+        // understated number is what the screen shows as "Peak RSS during run".
+        val peakAtStart = (device["peakRssKb"] as? Long) ?: -1L
+        val peakAtEnd = peakRssKb()
+        // finish() is handed an immutable List<String>, so the cross-check
+        // returns its notes instead of mutating a parameter it could not.
+        val allNotes = notes + noteMetadataDisagreements(phases)
         // A gate that died before teardown must never report PASSED, so passing
         // requires the release phase to have run — under either plan's name.
         val releaseRan = phases.any { it.name in RELEASE_PHASE_NAMES && it.ok }
@@ -870,13 +895,15 @@ class RumiAiAcceptanceTest(
             passed = passed,
             phases = phases,
             device = device + mapOf(
+                "peakRssKb" to maxOf(peakAtStart, peakAtEnd),
+                "peakRssKbAtStart" to peakAtStart,
                 "batteryBefore" to batteryBefore,
                 "batteryAfter" to batteryAfter,
                 "batteryDeltaPercent" to ((batteryAfter["percent"] as? Int ?: 0) - (batteryBefore["percent"] as? Int ?: 0)),
                 "totalDurationMillis" to (System.currentTimeMillis() - startedMs)
             ),
             model = controller.manifest(),
-            notes = notes
+            notes = allNotes
         )
         // Leaves the `running` gate state whatever happened, so the screen can
         // re-enable its buttons, then hands the report to the controller to emit.
@@ -884,6 +911,37 @@ class RumiAiAcceptanceTest(
         controller.emitGateReport(reportMap(report))
         Log.i(TAG, "acceptance test ${if (report.passed) "PASSED" else "DID NOT PASS"}: ${report.phases.size} phases")
         return report
+    }
+
+    /**
+     * Records where the artifact's metadata and what actually happened disagree.
+     *
+     * The first device run exposed exactly this: the bundle reported
+     * `supportsFunctionCalling=false`, and the tool phase then called
+     * `get_current_date_time` and the model answered correctly from the result.
+     * Neither number is trustworthy on its own, so the report says both. A
+     * future reader must not conclude that tools are broken here — nor treat the
+     * metadata flag as a green light without the phase that proves it.
+     */
+    private fun noteMetadataDisagreements(phases: List<PhaseResult>): List<String> {
+        val notes = mutableListOf<String>()
+        val info = lastModelInfo ?: return notes
+        val toolPhase = phases.firstOrNull { it.name == "tool_call" || it.name == "offline_tool_call" } ?: return notes
+        when {
+            !info.supportsFunctionCalling && toolPhase.ok -> notes +=
+                "The bundle metadata reports supportsFunctionCalling=false, yet the tool phase passed " +
+                    "and the model answered from a real tool result. The flag is advisory metadata, not a " +
+                    "capability test; on this artifact it understates what works. Do not wire app tools on " +
+                    "the strength of the flag alone — this phase is the evidence."
+            info.supportsFunctionCalling && !toolPhase.ok -> notes +=
+                "The bundle metadata reports supportsFunctionCalling=true, but the tool phase did not pass: " +
+                    "${toolPhase.detail.take(200)} Treat function calling as unverified on this device."
+        }
+        if (info.minRuntimeVersion.isBlank()) {
+            notes += "The bundle carries no minRuntimeVersion, so the pinned-runtime gate could not be " +
+                "checked against it; runtime ${RumiAiModel.RUNTIME_VERSION} loaded and ran it regardless."
+        }
+        return notes
     }
 
     private fun now(): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(Date())
