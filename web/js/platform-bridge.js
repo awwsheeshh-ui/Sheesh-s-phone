@@ -1408,9 +1408,20 @@
       const p = getRumiPluginSafe();
       return p?.close ? await p.close() : { ok: false, code: 'plugin_absent' };
     },
-    async send(text, opts) {
+    /**
+     * Accepts both `send('text')` and `send({ text })`.
+     *
+     * The diagnostics screen routes every native call through one helper that
+     * passes a single options object, so with positional parameters the model
+     * received the literal string "[object Object]" and answered garbage while
+     * the operator watched a conversation that looked broken. Both call shapes
+     * are real callers, so both have to work.
+     */
+    async send(input, opts) {
       const p = getRumiPluginSafe();
-      return p?.send ? await p.send({ text: String(text || ''), maxOutputTokens: opts?.maxOutputTokens || 0 })
+      const o = typeof input === 'string' ? (opts || {}) : (input || {});
+      const text = typeof input === 'string' ? input : String(o.text || '');
+      return p?.send ? await p.send({ text, maxOutputTokens: Number(o.maxOutputTokens) || 0 })
         : { ok: false, code: 'plugin_absent' };
     },
     async cancel() {
@@ -1421,15 +1432,38 @@
       const p = getRumiPluginSafe();
       return p?.listTools ? await p.listTools() : { ok: false, tools: [], readOnly: true };
     },
-    /** Executes one allow-listed read-only tool; writes are impossible here. */
-    async executeTool(name, args) {
+    /**
+     * Executes one allow-listed read-only tool; writes are impossible here.
+     *
+     * Same two-shape rule as send(). With positional parameters the object form
+     * reached the tool catalogue as the name "[object Object]", which the
+     * allow-list refuses — so every tool the model asked for "failed" and the
+     * model was handed an error instead of an answer.
+     */
+    async executeTool(input, args) {
       const p = getRumiPluginSafe();
-      return p?.executeTool ? await p.executeTool({ name: String(name || ''), arguments: JSON.stringify(args || {}) })
+      const o = typeof input === 'string' ? { name: input, arguments: args } : (input || {});
+      const name = String(o.name || '');
+      const raw = o.arguments !== undefined ? o.arguments : args;
+      const argsJson = typeof raw === 'string' ? raw : JSON.stringify(raw || {});
+      return p?.executeTool ? await p.executeTool({ name, arguments: argsJson })
         : { ok: false, code: 'plugin_absent' };
     },
-    async sendToolResults(callId, results) {
+    /**
+     * Returns executed tool results to the model so it can finish its answer.
+     *
+     * The object form is what the screens send. With positional parameters
+     * `results` arrived as undefined and became an empty list, the runtime
+     * refused it with no_tool_results, and the "Execute N read-only tools and
+     * answer" button did nothing at all — no error on screen, no answer, just a
+     * dead button. That silence is the worst possible failure mode here, so the
+     * shape is normalised instead of documented.
+     */
+    async sendToolResults(input, results) {
       const p = getRumiPluginSafe();
-      return p?.sendToolResults ? await p.sendToolResults({ callId: String(callId || 'web'), results: results || [] })
+      const o = typeof input === 'string' ? { callId: input, results } : (input || {});
+      const list = Array.isArray(o.results) ? o.results : (Array.isArray(results) ? results : []);
+      return p?.sendToolResults ? await p.sendToolResults({ callId: String(o.callId || 'web'), results: list })
         : { ok: false, code: 'plugin_absent' };
     },
     /** The on-device acceptance gate. Long-running; results come via events. */
