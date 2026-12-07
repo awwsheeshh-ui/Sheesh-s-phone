@@ -50,6 +50,11 @@ class RumiNotificationListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val pkg = sbn?.packageName ?: return
         if (pkg == packageName) return
+        // Re-Focus "Block notifications": only the package name is used, never the content.
+        if (RefocusEngine.shouldBlockNotification(applicationContext, pkg)) {
+            try { cancelNotification(sbn.key) } catch (_: Exception) {}
+            return
+        }
         val notif = sbn.notification ?: return
         // Ignore ongoing background service / transport notifications to avoid noisy reactions
         if ((notif.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
