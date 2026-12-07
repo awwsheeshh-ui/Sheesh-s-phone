@@ -74,6 +74,8 @@ class RumiFloatingService : Service() {
         const val ACTION_SCREENSHOT_RESULT = "com.awwsheeshh.sheeshsphone.RUMI_SCREENSHOT_RESULT"
         const val ACTION_SET_APP_FOREGROUND = "com.awwsheeshh.sheeshsphone.RUMI_APP_FOREGROUND"
         const val ACTION_IN_APP_TYPING = "com.awwsheeshh.sheeshsphone.RUMI_IN_APP_TYPING"
+        const val ACTION_DAILY_REMINDER = "com.awwsheeshh.sheeshsphone.RUMI_DAILY_REMINDER"
+        const val EXTRA_DAILY_MESSAGE = "rumi_daily_message"
         const val ACTION_UPDATE_DISCOVERED = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_DISCOVERED"
         const val ACTION_UPDATE_PROGRESS = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_PROGRESS"
         const val ACTION_UPDATE_READY = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_READY"
@@ -201,6 +203,14 @@ class RumiFloatingService : Service() {
             ACTION_IN_APP_TYPING -> {
                 val active = intent.getBooleanExtra(EXTRA_TYPING_ACTIVE, false)
                 behaviourController?.reportInAppTyping(active)
+                return START_STICKY
+            }
+            ACTION_DAILY_REMINDER -> {
+                val message = intent.getStringExtra(EXTRA_DAILY_MESSAGE).orEmpty()
+                if (message.isNotBlank() && !RumiPrefs.isHidden(this) && !appInForeground) {
+                    showBubble(message.take(220), 5200L)
+                    setTemporaryMood("happy", 2400L)
+                }
                 return START_STICKY
             }
             ACTION_UPDATE_DISCOVERED, ACTION_UPDATE_PROGRESS, ACTION_UPDATE_READY, ACTION_UPDATE_INSTALLED -> {
