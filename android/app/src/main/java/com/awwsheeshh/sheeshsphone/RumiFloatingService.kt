@@ -82,6 +82,8 @@ class RumiFloatingService : Service() {
         const val ACTION_SET_APP_FOREGROUND = "com.awwsheeshh.sheeshsphone.RUMI_APP_FOREGROUND"
         const val ACTION_IN_APP_TYPING = "com.awwsheeshh.sheeshsphone.RUMI_IN_APP_TYPING"
         const val ACTION_DAILY_REMINDER = "com.awwsheeshh.sheeshsphone.RUMI_DAILY_REMINDER"
+        const val ACTION_HOME_ACTION = "com.awwsheeshh.sheeshsphone.RUMI_HOME_ACTION"
+        const val EXTRA_HOME_ACTION = "rumi_home_action"
         const val EXTRA_DAILY_MESSAGE = "rumi_daily_message"
         const val ACTION_UPDATE_DISCOVERED = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_DISCOVERED"
         const val ACTION_UPDATE_PROGRESS = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_PROGRESS"
@@ -218,6 +220,16 @@ class RumiFloatingService : Service() {
                 if (message.isNotBlank() && !RumiPrefs.isHidden(this) && !appInForeground) {
                     showBubble(message.take(220), 5200L)
                     setTemporaryMood("happy", 2400L)
+                }
+                return START_STICKY
+            }
+            ACTION_HOME_ACTION -> {
+                when (intent.getStringExtra(EXTRA_HOME_ACTION)) {
+                    "pet" -> { setTemporaryMood("love", 2800L); showBubble("Prrrr~ that tickles! ♡") }
+                    "feed" -> { setTemporaryMood("eating", 4200L); showBubble("Nom nom nom! Thank you! 🍓", 3000L) }
+                    "play" -> { if (!RumiPrefs.isStudyMode(this)) { setTemporaryMood("dance", 5200L); showBubble("Wheee! Let's play!", 2400L) } }
+                    "sleep" -> { RumiPrefs.setSleeping(this, true); RumiPrefs.setMood(this, "sleeping"); applyOverlayVisibility(); showBubble("Goodnight… zzz") }
+                    "wake" -> wakeRumi()
                 }
                 return START_STICKY
             }
