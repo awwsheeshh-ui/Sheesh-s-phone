@@ -1,5 +1,6 @@
 package com.awwsheeshh.sheeshsphone
 
+import android.Manifest
 import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
@@ -7,6 +8,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
+import android.content.pm.PackageManager
+import android.hardware.camera2.CameraManager
+import android.net.Uri
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
@@ -35,6 +39,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -60,6 +65,8 @@ class RumiFloatingService : Service() {
     private var hiddenForCurrentApp: Boolean = false
     private var hiddenForCapture: Boolean = false
     private var lastUserInteractionAtMs: Long = android.os.SystemClock.uptimeMillis()
+    private var lastTapAtMs: Long = 0L
+    private var torchEnabled: Boolean = false
 
     companion object {
         const val CHANNEL_ID = "rumi_overlay_channel"
@@ -151,6 +158,14 @@ class RumiFloatingService : Service() {
                 stateListener?.invoke()
                 return START_STICKY
             }
+            ACTION_REFRESH -> {
+                applyConfigFromPrefs()
+                behaviourController?.refreshPreferences()
+                syncRefocusStudyMode()
+                updateNotification()
+                stateListener?.invoke()
+                return START_STICKY
+            }
             ACTION_RESET_POSITION -> {
                 RumiPrefs.resetPosition(this)
                 repositionFromPrefs()
@@ -183,13 +198,6 @@ class RumiFloatingService : Service() {
                     intent.getParcelableExtra(EXTRA_RESULT_DATA)
                 }
                 toolkitController?.handleScreenshotConsentResult(code, data)
-                return START_STICKY
-            }
-            ACTION_REFRESH -> {
-                applyConfigFromPrefs()
-                behaviourController?.refreshPreferences()
-                updateNotification()
-                stateListener?.invoke()
                 return START_STICKY
             }
             ACTION_SET_APP_FOREGROUND -> {
@@ -710,8 +718,16 @@ class RumiFloatingService : Service() {
                         } else if (RumiPrefs.isSleeping(this)) {
                             wakeRumi()
                         } else {
-                            // A single tap opens the rectangular companion panel immediately.
-                            if (panelContainer != null) dismissInteractionPanel() else showInteractionPanel()
+                            val now = android.os.SystemClock.uptimeMillis()
+                            if (now - lastTapAtMs in 1L..320L) {
+                                lastTapAtMs = 0L
+                                dismissInteractionPanel()
+                                rumiView?.expression = "surprised"
+                                toolkitController?.openMainToolkit()
+                            } else {
+                                lastTapAtMs = now
+                                if (panelContainer != null) dismissInteractionPanel() else showInteractionPanel()
+                            }
                         }
                     } else {
                         // Cancelled touch does not trigger a tap action.
@@ -888,7 +904,38 @@ class RumiFloatingService : Service() {
         return lines.randomOrNull() ?: IDLE_LINES.random()
     }
 
+    private fun toggleTorch() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            showBubble("To use my torch, allow Camera permission in Sheesh's Phone app settings. 🔦", 3600L)
+            val settings = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { startActivity(settings) }
+            return
+        }
+        try {
+            val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val cameraId = manager.cameraIdList.firstOrNull { id ->
+                manager.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: run { showBubble("This device doesn't expose a torch."); return }
+            torchEnabled = !torchEnabled
+            manager.setTorchMode(cameraId, torchEnabled)
+            showBubble(if (torchEnabled) "Torch on! 🔦" else "Torch off.")
+        } catch (_: Exception) {
+            torchEnabled = false
+            showBubble("I couldn't switch the torch. Check Camera permission.")
+        }
+    }
+
+    private fun syncRefocusStudyMode() {
+        val active = runCatching { RefocusEngine.activeRules(this) != null }.getOrDefault(false)
+        if (RumiPrefs.isRefocusStudyMode(this) != active) {
+            RumiPrefs.setRefocusStudyMode(this, active)
+            applyOverlayVisibility()
+        }
+    }
+
     private fun setTemporaryMood(mood: String, durationMs: Long = 3500L) {
+        if (RumiPrefs.isStudyMode(this) && mood != "study") return
         RumiPrefs.setMood(this, mood)
         animationController?.applyManualReaction(
             expression = mood,
@@ -940,7 +987,7 @@ class RumiFloatingService : Service() {
             canvas.scale(s, s)
             paint.strokeWidth = 1.85f
             when (iconId) {
-                "daily" -> {
+                "torch" -> {\n                    canvas.drawRoundRect(RectF(9f, 2f, 15f, 14f), 2f, 2f, paint)\n                    canvas.drawLine(9f, 14f, 15f, 14f, paint)\n                    canvas.drawLine(10f, 17f, 14f, 17f, paint)\n                    canvas.drawLine(10f, 20f, 14f, 20f, paint)\n                }\n                "gallery", "music" -> {\n                    canvas.drawRoundRect(RectF(3f, 4f, 21f, 20f), 3f, 3f, paint)\n                    canvas.drawCircle(12f, 12f, 4f, paint)\n                }\n                "study" -> {\n                    canvas.drawLine(3f, 8f, 21f, 8f, paint)\n                    canvas.drawLine(12f, 8f, 12f, 20f, paint)\n                    canvas.drawLine(5f, 20f, 19f, 20f, paint)\n                    canvas.drawLine(6f, 8f, 3f, 17f, paint)\n                    canvas.drawLine(18f, 8f, 21f, 17f, paint)\n                }\n                "daily" -> {
                     canvas.drawRoundRect(RectF(3f, 4f, 21f, 21f), 3f, 3f, paint)
                     canvas.drawLine(3f, 9f, 21f, 9f, paint)
                     canvas.drawLine(8f, 2.5f, 8f, 6f, paint)
@@ -1164,32 +1211,42 @@ class RumiFloatingService : Service() {
         val lavender = Color.parseColor("#C7B8F3")
         val pink = Color.parseColor("#E889B0")
         val actions: List<Triple<String, String, () -> Unit>> = listOf(
-            Triple("screenshot", "Screenshot") {
-                toolkitController?.requestScreenshotCapture()
-            },
-            Triple("home", "Home") {
-                val home = Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_HOME)
+            Triple("screenshot", "Screenshot") { toolkitController?.requestScreenshotCapture() },
+            Triple("torch", "Torch") { toggleTorch() },
+            Triple("gallery", "Gallery") {
+                val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    type = "image/*"
+                    addCategory(Intent.CATEGORY_OPENABLE)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                try { startActivity(home) } catch (_: Exception) { showBubble("Couldn't open Home.") }
+                try { startActivity(Intent.createChooser(pick, "Open Gallery")) } catch (_: Exception) { showBubble("I couldn't open Gallery.") }
+            },
+            Triple("music", "Music") {
+                val launch = packageManager.getLaunchIntentForPackage("com.google.android.apps.youtube.music")
+                    ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC)
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try { startActivity(launch) } catch (_: Exception) { showBubble("No music app found.") }
+            },
+            Triple("study", if (RumiPrefs.isStudyMode(this)) "Study: ON" else "Study mode") {
+                val next = !RumiPrefs.isManualStudyMode(this)
+                RumiPrefs.setManualStudyMode(this, next)
+                applyOverlayVisibility()
+                showBubble(if (RumiPrefs.isStudyMode(this)) "Study mode on. I'll stay focused with you. 🎓" else "Study mode off. Play time? ♡", 2600L)
+                stateListener?.invoke()
+            },
+            Triple("daily", "Daily check-in") {
+                showBubble("Let's check in together. ♡", 2600L)
+                val launch = Intent(this, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra("open_rumi_daily_checkin", true)
+                }
+                startActivity(launch)
             },
             Triple("hide", "Hide") {
                 RumiPrefs.setHidden(this, true)
                 applyOverlayVisibility()
                 updateNotification()
                 stateListener?.invoke()
-            },
-            Triple("tools", "Tools") {
-                toolkitController?.openMainToolkit()
-            },
-            Triple("daily", "Daily check-in") {
-                showBubble("Come on! Let's do our daily check-in. ♡", 2600L)
-                val launch = Intent(this, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    putExtra("open_rumi_daily_checkin", true)
-                }
-                startActivity(launch)
             }
         )
 
@@ -1312,7 +1369,7 @@ class RumiFloatingService : Service() {
         randomBehaviorRunnable?.let { handler.removeCallbacks(it) }
         val r = object : Runnable {
             override fun run() {
-                val curState = behaviourController?.getCurrentDecision()?.state ?: RumiContextState.IDLE
+                syncRefocusStudyMode()\n                val curState = behaviourController?.getCurrentDecision()?.state ?: RumiContextState.IDLE
                 val quiet = RumiPreferences.isGlobalQuietMode(this@RumiFloatingService)
                 val untouchedFor = android.os.SystemClock.uptimeMillis() - lastUserInteractionAtMs
                 if (isRunning && !appInForeground && !hiddenForCurrentApp && !hiddenForCapture && toolkitController?.isOpen != true && !RumiPrefs.isHidden(this@RumiFloatingService) && !RumiPrefs.isSleeping(this@RumiFloatingService) && !quiet && curState == RumiContextState.IDLE && untouchedFor >= 90_000L) {
