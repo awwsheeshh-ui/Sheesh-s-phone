@@ -479,14 +479,15 @@
 
   <section class="app-view hidden" id="rumiHomeView" aria-label="Rumi's Home">
     <div class="rh-screen">
-      <header class="rh-header"><button class="back-btn" data-close aria-label="Back to launcher">←</button><div><p class="eyebrow">HER LITTLE CORNER</p><h2>Rumi's Home</h2></div><span class="rh-live-dot" aria-label="Rumi's home"></span></header>
-      <nav class="rh-tabs" aria-label="Rumi sections">
-        <button type="button" class="rh-tab is-active" data-rh-tab="home">♡ Home</button>
-        <button type="button" class="rh-tab" data-rh-tab="personality">✦ Personality</button>
-        <button type="button" class="rh-tab" data-rh-tab="wardrobe">♧ Wardrobe</button>
-        <button type="button" class="rh-tab" data-rh-tab="companion">⚙ Companion</button>
+      <header class="rh-header"><button class="back-btn" data-close aria-label="Back to launcher">←</button><div><p class="eyebrow">HER LITTLE CORNER</p><h2>Rumi's Home</h2></div><span class="rh-live-dot" aria-label="Rumi's home"></span><button type="button" class="rh-icon-btn" id="rhAddShortcut" aria-label="Add this page to your home screen" title="Add to Home Screen">＋</button></header>
+      <p class="rh-feedback rh-shortcut-feedback" id="rhShortcutFeedback" role="status" aria-live="polite"></p>
+      <nav class="rh-tabs" role="tablist" aria-label="Rumi sections">
+        <button type="button" role="tab" class="rh-tab is-active" data-rh-tab="home" aria-selected="true">♡ Home</button>
+        <button type="button" role="tab" class="rh-tab" data-rh-tab="personality" aria-selected="false">✦ Personality</button>
+        <button type="button" role="tab" class="rh-tab" data-rh-tab="wardrobe" aria-selected="false">♧ Wardrobe</button>
+        <button type="button" role="tab" class="rh-tab" data-rh-tab="companion" aria-selected="false">⚙ Companion</button>
       </nav>
-      <section class="rh-panel" data-rh-panel="home">
+      <section class="rh-panel" role="tabpanel" aria-label="Home" data-rh-panel="home">
         <div class="rh-welcome"><span class="rh-eyebrow">WELCOME HOME</span><h1 id="rhGreeting">Hewwooo! 💗</h1><p id="rhSubGreeting">I made this little place ours.</p></div>
         <div class="rh-hero-card">
           <div class="rh-character-stage" id="rhHomeCharacter" aria-label="Rumi character preview"></div>
@@ -501,7 +502,7 @@
         </div>
         <button type="button" class="rh-dress-link" data-rh-tab="wardrobe">Open wardrobe <span>→</span></button>
       </section>
-      <section class="rh-panel hidden" data-rh-panel="personality">
+      <section class="rh-panel hidden" role="tabpanel" aria-label="Personality" aria-hidden="true" hidden data-rh-panel="personality">
         <div class="rh-section-intro"><span class="rh-eyebrow">WHO AM I TODAY?</span><h2>My personality</h2><p>Mix the traits you like. Rumi will use them to shape her reactions and little messages.</p></div>
         <div class="rh-identity-card">
           <label>Rumi's name<input id="rhRumiName" maxlength="24" autocomplete="off" placeholder="Rumi"></label>
@@ -512,7 +513,7 @@
         <div class="rh-intensity-card"><div><strong>Personality intensity</strong><small>How strongly her selected traits come through</small></div><input id="rhPersonalityIntensity" type="range" min="1" max="5" value="3"><b id="rhIntensityValue">Balanced</b></div>
         <button type="button" class="rh-primary" id="rhSavePersonality">Save personality</button><p class="rh-feedback" id="rhPersonalityFeedback" role="status"></p>
       </section>
-      <section class="rh-panel hidden" data-rh-panel="wardrobe">
+      <section class="rh-panel hidden" role="tabpanel" aria-label="Wardrobe" aria-hidden="true" hidden data-rh-panel="wardrobe">
         <div class="rh-section-intro"><span class="rh-eyebrow">THE DRESSING CORNER</span><h2>Rumi's wardrobe</h2><p>Mix little accessories and outfits. Every piece can be changed independently.</p></div>
         <div class="rh-wardrobe-layout">
           <div class="rh-mirror-card"><div class="rh-mirror-glow"></div><div class="rh-character-stage" id="rhWardrobeCharacter"></div><strong id="rhWardrobeLookName">Everyday Rumi</strong><small>Mirror preview · changes instantly</small></div>
@@ -521,7 +522,7 @@
         <div class="rh-outfit-actions"><button type="button" id="rhClearWardrobe">Remove accessories</button><button type="button" id="rhRandomOutfit">Surprise me ✨</button><button type="button" id="rhSaveOutfit">Save outfit</button></div>
         <div class="rh-saved-outfits"><h3>Saved looks</h3><div id="rhSavedOutfits"><p class="rh-muted">No saved outfits yet.</p></div></div>
       </section>
-      <section class="rh-panel hidden" data-rh-panel="companion">
+      <section class="rh-panel hidden" role="tabpanel" aria-label="Companion" aria-hidden="true" hidden data-rh-panel="companion">
         <div class="rh-section-intro"><span class="rh-eyebrow">HER SETTINGS</span><h2>Companion controls</h2><p>All the controls that used to live in general Settings are now here.</p></div>
         <div class="rh-settings-content">
       <h3 class="sc-settings-title" id="scSettingsTitle">Companion</h3>
@@ -531,7 +532,7 @@
       <section class="sc-settings-card"><div><strong>Interaction frequency</strong><small>How often she acts up on her own</small></div><div class="sc-seg" role="group" aria-label="Interaction frequency"><button type="button" data-sc-freq="calm">Calm</button><button type="button" data-sc-freq="normal">Normal</button><button type="button" data-sc-freq="chatty">Chatty</button></div></section>
       <section class="sc-settings-card"><div><strong>Controls</strong><small class="sc-status" id="scStatus" role="status" aria-live="polite">Awake and floating around.</small></div><div class="sc-btn-row"><button type="button" id="scReset">Reset position</button><button type="button" id="scSleep">Put to sleep</button><button type="button" id="scWake">Wake up</button></div></section>
       <h3 class="sc-settings-title" id="rumiNativeTitle">System-Wide Floating Rumi (Android)</h3>
-      <section class="settings-card"><span class="settings-icon">🐾</span><div><strong>Float Rumi outside Sheesh's Phone</strong><small id="rumiNativeStatus">Your current Rumi steps out to float over other apps when you leave Sheesh's Phone (never shows a duplicate Rumi inside the app).</small></div><button type="button" id="rumiNativeToggle" class="settings-toggle" role="switch" aria-checked="false" aria-label="Enable system-wide floating Rumi"><span></span></button></section>
+      <section class="settings-card"><span class="settings-icon">🐾</span><div><strong>Floating Rumi</strong><small id="rumiNativeStatus">One Rumi everywhere: the same floating companion stays with you inside Sheesh's Phone (Sheesh's Lyf included) and over your other apps.</small></div><button type="button" id="rumiNativeToggle" class="settings-toggle" role="switch" aria-checked="false" aria-label="Enable floating Rumi"><span></span></button></section>
       <section class="sc-settings-card" id="rumiNativeControls">
         <div><strong>Overlay permission &amp; actions</strong><small id="rumiPermStatus">Checking Android overlay permission…</small></div>
         <div class="sc-btn-row">

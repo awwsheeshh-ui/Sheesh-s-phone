@@ -108,6 +108,7 @@ class AndroidBackupGateway(
         if (ctxObj.has("contextAwarenessEnabled")) RumiPreferences.setContextAwarenessEnabled(context, ctxObj.optBoolean("contextAwarenessEnabled", true))
         if (ctxObj.has("animationIntensity")) RumiPreferences.setAnimationIntensity(context, ctxObj.optString("animationIntensity", "normal"))
         if (ctxObj.has("globalQuietMode")) RumiPreferences.setGlobalQuietMode(context, ctxObj.optBoolean("globalQuietMode", false))
+        if (ctxObj.has("randomBehaviour")) RumiPreferences.setRandomBehaviourEnabled(context, ctxObj.optBoolean("randomBehaviour", true))
         if (ctxObj.has("batteryFriendlyMode")) RumiPreferences.setBatteryFriendlyMode(context, ctxObj.optBoolean("batteryFriendlyMode", false))
         if (ctxObj.has("quietStartHour")) RumiPreferences.setQuietStartHour(context, ctxObj.optInt("quietStartHour", 23))
         if (ctxObj.has("quietEndHour")) RumiPreferences.setQuietEndHour(context, ctxObj.optInt("quietEndHour", 6))

@@ -7,8 +7,12 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 
 /**
- * Restores RumiFloatingService after device reboot only when the user previously
- * enabled system-wide floating Rumi and overlay permission is still granted.
+ * Restores RumiFloatingService after a device reboot or an app update, but only
+ * when the user previously enabled system-wide floating Rumi and the overlay
+ * permission is still granted. An update kills the process and with it the
+ * overlay window, so without this Rumi would silently disappear until the app
+ * was opened again; the service then rebuilds exactly one overlay from the
+ * saved position, size and wardrobe.
  */
 class RumiBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
@@ -24,7 +28,7 @@ class RumiBootReceiver : BroadcastReceiver() {
             }
             else -> return
         }
-        if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (intent?.action != Intent.ACTION_BOOT_COMPLETED && intent?.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         if (!RumiPreferences.isEnabled(context)) return
         if (!Settings.canDrawOverlays(context)) return
         val start = Intent(context, RumiFloatingService::class.java).apply {

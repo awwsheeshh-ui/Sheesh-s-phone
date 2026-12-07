@@ -182,7 +182,11 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   const view = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiOverlayView.kt');
   const companion = read('web/js/companion.js');
 
-  assert.ok(svc.includes('RumiPrefs.isHidden(this) || appInForeground'));
+  // One canonical Rumi: the overlay is hidden only by explicit decisions, never
+  // merely because Sheesh's Phone is in the foreground (that used to swap in a
+  // second, separately rendered in-app Rumi).
+  assert.ok(svc.includes('val hidden = RumiPrefs.isHidden(this) || hiddenForCurrentApp || hiddenForCapture'));
+  assert.ok(!/RumiPrefs\.isHidden\(this\) \|\| appInForeground/.test(svc));
   assert.ok(svc.includes('COMPANION') && svc.includes('CompanionIconView') && svc.includes('"Screenshot"') && svc.includes('"Torch"') && svc.includes('"Gallery"') && svc.includes('"Music"') && svc.includes('"Study mode"') && svc.includes('"Daily check-in"')); assert.ok(!svc.includes('Triple("tools", "Tools")')); assert.ok(!svc.includes('Triple("dance", "Dance")'));
   assert.ok(svc.includes('now - lastTapAtMs in 1L..320L') && svc.includes('toolkitController?.openMainToolkit()'));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiSharedOverlayView.kt')));
