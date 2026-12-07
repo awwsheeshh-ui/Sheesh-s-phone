@@ -16,6 +16,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
+import android.hardware.camera2.CameraManager
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Build
@@ -60,6 +61,8 @@ class RumiFloatingService : Service() {
     private var hiddenForCurrentApp: Boolean = false
     private var hiddenForCapture: Boolean = false
     private var lastUserInteractionAtMs: Long = android.os.SystemClock.uptimeMillis()
+    private var lastTapAtMs: Long = 0L
+    private var torchEnabled: Boolean = false
 
     companion object {
         const val CHANNEL_ID = "rumi_overlay_channel"
@@ -690,14 +693,9 @@ class RumiFloatingService : Service() {
                             val (sw, sh) = screenMetrics()
                             val maxX = maxOf(1, sw - params.width)
                             val maxY = maxOf(1, sh - params.height)
-                            // A quick throw chooses the destination edge; a slow release snaps to the nearest.
-                            val snappedX = when {
-                                flingX > dp(220).toFloat() -> maxX
-                                flingX < -dp(220).toFloat() -> 0
-                                params.x + params.width / 2 < sw / 2 -> 0
-                                else -> maxX
-                            }
-                            params.x = snappedX
+                            // Keep the exact drop location; a throw adds a springy impact, not edge snapping.
+                            params.x = params.x.coerceIn(0, maxX)
+                            params.y = params.y.coerceIn(dp(16), maxOf(dp(16), maxY))
                             rumiView?.bounceOnImpact()
                             try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
                             RumiPrefs.setPositionFraction(this, params.x.toFloat() / maxX, params.y.toFloat() / maxY)
@@ -710,8 +708,16 @@ class RumiFloatingService : Service() {
                         } else if (RumiPrefs.isSleeping(this)) {
                             wakeRumi()
                         } else {
-                            // A single tap opens the rectangular companion panel immediately.
-                            if (panelContainer != null) dismissInteractionPanel() else showInteractionPanel()
+                            val now = android.os.SystemClock.uptimeMillis()
+                            if (lastTapAtMs > 0L && now - lastTapAtMs <= 360L) {
+                                lastTapAtMs = 0L
+                                dismissInteractionPanel()
+                                rumiView?.expression = "surprised"
+                                toolkitController?.openMainToolkit()
+                            } else {
+                                lastTapAtMs = now
+                                if (panelContainer != null) dismissInteractionPanel() else showInteractionPanel()
+                            }
                         }
                     } else {
                         // Cancelled touch does not trigger a tap action.
@@ -746,11 +752,11 @@ class RumiFloatingService : Service() {
             val maxX = maxOf(1, sw - winW)
             val maxY = maxOf(1, sh - winH)
             val rawX = (finalCenterX - winW * 0.5f).roundToInt().coerceIn(0, maxX)
-            val snappedX = if (rawX + winW / 2 < sw / 2) 0 else maxX
+            val clampedX = rawX.coerceIn(0, maxX)
             val clampedY = (finalCenterY - winH * 0.5f).roundToInt().coerceIn(dp(24), maxOf(dp(24), sh - winH - dp(24)))
-            params.x = snappedX
+            params.x = clampedX
             params.y = clampedY
-            RumiPrefs.setPositionFraction(this, snappedX.toFloat() / maxX, clampedY.toFloat() / maxY)
+            RumiPrefs.setPositionFraction(this, clampedX.toFloat() / maxX, clampedY.toFloat() / maxY)
             try { windowManager?.updateViewLayout(container, params) } catch (_: Exception) {}
         } else {
             repositionFromPrefs()
@@ -807,6 +813,7 @@ class RumiFloatingService : Service() {
     private fun applyOverlayVisibility() {
         val homeProfile = RumiPreferences.getActiveHomeProfile(this)
         rumiView?.setWardrobeProfile(homeProfile.optJSONObject("wardrobe"))
+        rumiView?.studyMode = RumiPrefs.isStudyMode(this)
         val personalityIntensity = homeProfile.optInt("intensity", 3).coerceIn(1, 5)
         rumiView?.intensityScale = 0.65f + ((personalityIntensity - 1) * 0.15f)
         rumiView?.contentDescription = (homeProfile.optString("rumiName", "Rumi").ifBlank { "Rumi" }) + " floating companion"
@@ -940,6 +947,10 @@ class RumiFloatingService : Service() {
             canvas.scale(s, s)
             paint.strokeWidth = 1.85f
             when (iconId) {
+                "torch" -> { canvas.drawRoundRect(RectF(8f, 2f, 16f, 22f), 4f, 4f, paint); canvas.drawLine(12f, 6f, 10f, 13f, paint); canvas.drawLine(10f, 13f, 14f, 13f, paint); canvas.drawLine(14f, 13f, 12f, 20f, paint) }
+                "todo" -> { canvas.drawRoundRect(RectF(4f, 3f, 20f, 21f), 2f, 2f, paint); canvas.drawLine(8f, 9f, 16f, 9f, paint); canvas.drawLine(8f, 13f, 16f, 13f, paint); canvas.drawLine(8f, 17f, 14f, 17f, paint) }
+                "focus" -> { canvas.drawCircle(12f, 12f, 8f, paint); canvas.drawCircle(12f, 12f, 3f, paint) }
+                "study" -> { canvas.drawLine(3f, 10f, 12f, 5f, paint); canvas.drawLine(12f, 5f, 21f, 10f, paint); canvas.drawLine(5f, 11f, 19f, 11f, paint); canvas.drawLine(7f, 12f, 7f, 18f, paint); canvas.drawLine(17f, 12f, 17f, 18f, paint) }
                 "daily" -> {
                     canvas.drawRoundRect(RectF(3f, 4f, 21f, 21f), 3f, 3f, paint)
                     canvas.drawLine(3f, 9f, 21f, 9f, paint)
@@ -1089,6 +1100,46 @@ class RumiFloatingService : Service() {
         }
     }
 
+    private fun openInternalPage(route: String) {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("open_rumi_daily", true)
+            putExtra("rumi_route", route)
+        }
+        startActivity(intent)
+    }
+
+    private fun toggleTorch() {
+        try {
+            val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val cameraId = manager.cameraIdList.firstOrNull { id ->
+                manager.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: run { showBubble("No torch is available on this device."); return }
+            torchEnabled = !torchEnabled
+            manager.setTorchMode(cameraId, torchEnabled)
+            showBubble(if (torchEnabled) "Let there be light! 🔦" else "Torch off. ♡", 1800L)
+        } catch (_: Exception) {
+            showBubble("I couldn't toggle the torch. Check camera access.", 2400L)
+        }
+    }
+
+    private fun toggleStudyMode() {
+        val enabled = !RumiPrefs.isStudyMode(this)
+        RumiPrefs.setStudyMode(this, enabled)
+        applyOverlayVisibility()
+        if (enabled) {
+            rumiView?.studyMode = true
+            rumiView?.expression = "idle"
+            rumiView?.prop = "none"
+            rumiView?.pose = "sit"
+            showBubble("Study mode on. I'll stay quiet and cheer you on. 🎓", 3200L)
+        } else {
+            rumiView?.studyMode = false
+            showBubble("Study mode off. I'm back! ♡", 2200L)
+            behaviourController?.evaluateAndApply()
+        }
+    }
+
     private fun showInteractionPanel() {
         dismissInteractionPanel()
         val wm = windowManager ?: return
@@ -1164,36 +1215,15 @@ class RumiFloatingService : Service() {
         val lavender = Color.parseColor("#C7B8F3")
         val pink = Color.parseColor("#E889B0")
         val actions: List<Triple<String, String, () -> Unit>> = listOf(
-            Triple("screenshot", "Screenshot") {
-                toolkitController?.requestScreenshotCapture()
-            },
-            Triple("home", "Home") {
-                val home = Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_HOME)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                try { startActivity(home) } catch (_: Exception) { showBubble("Couldn't open Home.") }
-            },
-            Triple("hide", "Hide") {
-                RumiPrefs.setHidden(this, true)
-                applyOverlayVisibility()
-                updateNotification()
-                stateListener?.invoke()
-            },
-            Triple("tools", "Tools") {
-                toolkitController?.openMainToolkit()
-            },
-            Triple("daily", "Daily check-in") {
-                showBubble("Come on! Let's do our daily check-in. ♡", 2600L)
-                val launch = Intent(this, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    putExtra("open_rumi_daily_checkin", true)
-                }
-                startActivity(launch)
-            }
+            Triple("screenshot", "Screenshot") { toolkitController?.requestScreenshotCapture() },
+            Triple("torch", "Torch") { toggleTorch() },
+            Triple("todo", "To-Do") { openInternalPage("todo") },
+            Triple("focus", "Re-Focus") { openInternalPage("refocus") },
+            Triple("study", if (RumiPrefs.isStudyMode(this)) "Study: On" else "Study Mode") { toggleStudyMode() },
+            Triple("daily", "Daily check-in") { openInternalPage("rumi-daily") }
         )
 
-        val columns = 4
+        val columns = 3
         for (rowIdx in actions.indices step columns) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1312,6 +1342,14 @@ class RumiFloatingService : Service() {
         randomBehaviorRunnable?.let { handler.removeCallbacks(it) }
         val r = object : Runnable {
             override fun run() {
+                if (RumiPrefs.isStudyMode(this@RumiFloatingService)) {
+                    rumiView?.studyMode = true
+                    rumiView?.expression = "idle"
+                    rumiView?.prop = "none"
+                    rumiView?.pose = "sit"
+                    if (isRunning) handler.postDelayed(this, 30_000L)
+                    return
+                }
                 val curState = behaviourController?.getCurrentDecision()?.state ?: RumiContextState.IDLE
                 val quiet = RumiPreferences.isGlobalQuietMode(this@RumiFloatingService)
                 val untouchedFor = android.os.SystemClock.uptimeMillis() - lastUserInteractionAtMs
