@@ -21,9 +21,9 @@ import kotlin.math.sin
  * Native Canvas renderer faithful to Rumi's layered SVG design in web/js/companion-art.js
  * and her red/white sleep capsule in web/js/companion.js (200x200 normalized space).
  */
-class RumiOverlayView(context: Context) : View(context) {
+class RumiOverlayView(context: Context) : View(context), RumiCharacterView {
 
-    var expression: String = "idle"
+    override var expression: String = "idle"
         set(value) {
             if (field != value) {
                 field = value
@@ -31,7 +31,7 @@ class RumiOverlayView(context: Context) : View(context) {
             }
         }
 
-    var prop: String = "none" // none | headphones | popcorn | book | cheer | cozy | camera | pencil | lock | arrow_back | torch | graduation_cap
+    override var prop: String = "none" // none | headphones | popcorn | book | cheer | cozy | camera | pencil | lock | arrow_back | torch | graduation_cap
         set(value) {
             if (field != value) {
                 field = value
@@ -39,7 +39,7 @@ class RumiOverlayView(context: Context) : View(context) {
             }
         }
 
-    var pose: String = "float" // float | sit | peek | cheer | curl
+    override var pose: String = "float" // float | sit | peek | cheer | curl
         set(value) {
             if (field != value) {
                 field = value
@@ -48,13 +48,13 @@ class RumiOverlayView(context: Context) : View(context) {
         }
 
     private var wardrobeProfile: JSONObject = JSONObject()
-    fun setWardrobeProfile(profile: JSONObject?) { wardrobeProfile = profile ?: JSONObject(); invalidate() }
+    override fun setWardrobeProfile(profile: JSONObject?) { wardrobeProfile = profile ?: JSONObject(); invalidate() }
 
-    var studyMode: Boolean = false
+    override var studyMode: Boolean = false
         set(value) { field = value; invalidate() }
 
     var batteryFriendly: Boolean = false
-    var intensityScale: Float = 1.0f // 0.65f calm, 1.0f normal, 1.25f lively
+    override var intensityScale: Float = 1.0f // 0.65f calm, 1.0f normal, 1.25f lively
 
     private var phase = 0f
     private var lastFrameAtMs = 0L
@@ -117,7 +117,7 @@ class RumiOverlayView(context: Context) : View(context) {
         setLayerType(LAYER_TYPE_HARDWARE, null)
     }
 
-    fun startAnimation() {
+    override fun startAnimation() {
         if (animator != null) return
         animator = ValueAnimator.ofFloat(0f, (2.0 * PI).toFloat()).apply {
             duration = 3200L
@@ -135,7 +135,7 @@ class RumiOverlayView(context: Context) : View(context) {
         }
     }
 
-    fun bounceOnImpact() {
+    override fun bounceOnImpact() {
         impactAnimator?.cancel()
         impactAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 420L
@@ -151,7 +151,7 @@ class RumiOverlayView(context: Context) : View(context) {
         }
     }
 
-    fun stopAnimation() {
+    override fun stopAnimation() {
         animator?.cancel()
         animator = null
         impactAnimator?.cancel()
