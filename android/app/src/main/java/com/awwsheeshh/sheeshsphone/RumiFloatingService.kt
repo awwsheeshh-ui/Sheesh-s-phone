@@ -624,9 +624,6 @@ class RumiFloatingService : Service() {
                 MotionEvent.ACTION_DOWN -> {
                     velocityTracker.clear()
                     velocityTracker.addMovement(event)
-                    lastAngle = null
-                    accumulatedRotation = 0f
-                    dizzyGesture = false
                     val hitRadius = minOf(view.width, view.height) * 0.46f
                     val hitDx = event.x - view.width * 0.5f
                     val hitDy = event.y - view.height * 0.5f
@@ -721,18 +718,6 @@ class RumiFloatingService : Service() {
                     velocityTracker.computeCurrentVelocity(1000)
                     val flingX = velocityTracker.xVelocity
                     longPressRunnable?.let { handler.removeCallbacks(it) }
-                    if (dizzyGesture && !RumiPrefs.isStudyMode(this)) {
-                        rumiView?.expression = "dizzy"
-                        rumiView?.pose = "curl"
-                        rumiView?.bounceOnImpact()
-                        showBubble("Wooooah… I'm dizzy! 😵‍💫", 2400L)
-                        handler.postDelayed({
-                            if (!RumiPrefs.isStudyMode(this) && !RumiPrefs.isSleeping(this)) {
-                                rumiView?.expression = behaviourController?.getCurrentDecision()?.expression ?: "happy"
-                                rumiView?.pose = behaviourController?.getCurrentDecision()?.pose ?: "float"
-                            }
-                        }, 2600L)
-                    }
                     if (moved) {
                         if (toolkitController?.isOpen != true) {
                             val (sw, sh) = screenMetrics()
