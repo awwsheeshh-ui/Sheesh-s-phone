@@ -202,9 +202,9 @@ class RumiFloatingService : Service() {
             ensureOverlayHealthy()
         }
         isRunning = !lifecycle.stopping
-        if (intent?.action != ACTION_DAILY_REMINDER) {
+        if (intent?.action != ACTION_DAILY_REMINDER && !RumiPrefs.isHidden(this)) {
             RumiReminderScheduler.consumePendingBubble(this)?.let { pending ->
-                if (!RumiPrefs.isHidden(this)) showBubble(pending, 6500L)
+                showBubble(pending, 6500L)
             }
         }
 

@@ -318,13 +318,14 @@ internal object RumiReminderScheduler {
     /** Deliver reminders through Rumi's floating speech bubble, never the notification shade. */
     private fun deliverBubble(context: Context, prefs: android.content.SharedPreferences, message: String) {
         val clean = message.take(300)
-        if (RumiFloatingService.isRunning) {
-            val intent = Intent(context, RumiFloatingService::class.java).apply {
-                action = RumiFloatingService.ACTION_DAILY_REMINDER
-                putExtra(RumiFloatingService.EXTRA_DAILY_MESSAGE, clean)
-            }
-            runCatching { context.startService(intent) }
-        } else {
+        val intent = Intent(context, RumiFloatingService::class.java).apply {
+            action = RumiFloatingService.ACTION_DAILY_REMINDER
+            putExtra(RumiFloatingService.EXTRA_DAILY_MESSAGE, clean)
+        }
+        val delivered = if (RumiFloatingService.isRunning && !RumiPrefs.isHidden(context)) {
+            runCatching { context.startService(intent) }.isSuccess
+        } else false
+        if (!delivered) {
             val queue = runCatching { JSONArray(prefs.getString("pending_bubble_messages", "[]")) }.getOrDefault(JSONArray())
             queue.put(clean)
             while (queue.length() > 5) queue.remove(0)
