@@ -311,7 +311,6 @@
     const panelBtn=document.getElementById('rumiNativePanelBtn');
     const sizeInput=document.getElementById('rumiNativeSize');
     const sizeVal=document.getElementById('rumiNativeSizeVal');
-    const sizePreviewArt=document.getElementById('rumiNativeSizePreviewArt');
     const opInput=document.getElementById('rumiNativeOpacity');
     const opVal=document.getElementById('rumiNativeOpacityVal');
     const controlsWrap=document.getElementById('rumiNativeControls');
@@ -373,13 +372,13 @@
       const dp=Number(st.sizeDp)||88;
       sizeInput.value=String(dp);sizeVal.textContent=dp+' dp';
       if(sizePreviewArt){sizePreviewArt.innerHTML=window.ShytCompanionArt?.svg?.()||'♡';sizePreviewArt.style.width=dp+'px';sizePreviewArt.style.height=dp+'px'}
-      sizeInput.oninput=()=>{const nextSize=Number(sizeInput.value);sizeVal.textContent=nextSize+' dp';if(sizePreviewArt){sizePreviewArt.style.width=nextSize+'px';sizePreviewArt.style.height=nextSize+'px'}rumiApi.updateConfig({sizeDp:nextSize}).catch(()=>{})};
+      sizeInput.oninput=()=>{const nextSize=Number(sizeInput.value);sizeVal.textContent=nextSize+' dp';rumiApi.updateConfig({sizeDp:nextSize}).catch(()=>{})};
       sizeInput.onchange=async()=>{await rumiApi.updateConfig({sizeDp:Number(sizeInput.value)});renderRumiNativeSettings()};
     }
     if(opInput&&opVal){
       const pct=Math.round((Number(st.opacity)||1)*100);
       opInput.value=String(pct);opVal.textContent=pct+'%';
-      opInput.oninput=()=>{opVal.textContent=opInput.value+'%'};
+      opInput.oninput=()=>{opVal.textContent=opInput.value+'%';rumiApi.updateConfig({opacity:Number(opInput.value)/100}).catch(()=>{})};
       opInput.onchange=async()=>{await rumiApi.updateConfig({opacity:Number(opInput.value)/100});renderRumiNativeSettings()};
     }
     toggle.onclick=async()=>{
