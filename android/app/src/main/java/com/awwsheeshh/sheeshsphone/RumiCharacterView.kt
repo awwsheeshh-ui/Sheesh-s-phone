@@ -9,6 +9,7 @@ interface RumiCharacterView {
     var pose: String
     var intensityScale: Float
     var studyMode: Boolean
+    var batteryFriendly: Boolean
     fun setWardrobeProfile(profile: JSONObject?)
     fun startAnimation()
     fun stopAnimation()
