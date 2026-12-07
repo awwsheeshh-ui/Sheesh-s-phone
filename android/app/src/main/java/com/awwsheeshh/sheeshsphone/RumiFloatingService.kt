@@ -41,6 +41,8 @@ import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.PI
 import kotlin.math.roundToInt
 
 class RumiFloatingService : Service() {
@@ -621,6 +623,9 @@ class RumiFloatingService : Service() {
                 MotionEvent.ACTION_DOWN -> {
                     velocityTracker.clear()
                     velocityTracker.addMovement(event)
+                    lastAngle = null
+                    accumulatedRotation = 0f
+                    dizzyGesture = false
                     val hitRadius = minOf(view.width, view.height) * 0.46f
                     val hitDx = event.x - view.width * 0.5f
                     val hitDy = event.y - view.height * 0.5f
@@ -715,6 +720,18 @@ class RumiFloatingService : Service() {
                     velocityTracker.computeCurrentVelocity(1000)
                     val flingX = velocityTracker.xVelocity
                     longPressRunnable?.let { handler.removeCallbacks(it) }
+                    if (dizzyGesture && !RumiPrefs.isStudyMode(this)) {
+                        rumiView?.expression = "dizzy"
+                        rumiView?.pose = "curl"
+                        rumiView?.bounceOnImpact()
+                        showBubble("Wooooah… I'm dizzy! 😵‍💫", 2400L)
+                        handler.postDelayed({
+                            if (!RumiPrefs.isStudyMode(this) && !RumiPrefs.isSleeping(this)) {
+                                rumiView?.expression = behaviourController?.getCurrentDecision()?.expression ?: "happy"
+                                rumiView?.pose = behaviourController?.getCurrentDecision()?.pose ?: "float"
+                            }
+                        }, 2600L)
+                    }
                     if (moved) {
                         if (toolkitController?.isOpen != true) {
                             val (sw, sh) = screenMetrics()
@@ -723,7 +740,12 @@ class RumiFloatingService : Service() {
                             // Keep Rumi exactly where released. A fast throw carries her
                             // a little farther, then the elastic impact animation rebounds at the edge.
                             val momentum = (flingX * 0.10f).roundToInt()
-                            params.x = (params.x + momentum).coerceIn(0, maxX)
+                            val attemptedX = params.x + momentum
+                            params.x = when {
+                                attemptedX < 0 -> minOf(maxX, dp(28))
+                                attemptedX > maxX -> maxOf(0, maxX - dp(28))
+                                else -> attemptedX
+                            }
                             if (abs(flingX) > dp(220).toFloat()) rumiView?.bounceOnImpact()
                             try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
                             RumiPrefs.setPositionFraction(this, params.x.toFloat() / maxX, params.y.toFloat() / maxY)
