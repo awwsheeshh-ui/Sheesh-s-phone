@@ -202,7 +202,7 @@ class RumiAiTools(private val provider: DataProvider) {
     private fun toJsonElement(value: Any?): Any = when (value) {
         null -> JSONObject.NULL
         is Map<*, *> -> JSONObject().apply {
-            for ((k, v) in value) put(String.valueOf(k), wrap(toJsonElement(v)))
+            for ((k, v) in value) put(k?.toString() ?: "null", wrap(toJsonElement(v)))
         }
         is List<*> -> org.json.JSONArray().apply {
             for (v in value) put(wrap(toJsonElement(v)))

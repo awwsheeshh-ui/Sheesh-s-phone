@@ -1,13 +1,14 @@
 package com.awwsheeshh.sheeshsphone.backup
 
 import com.awwsheeshh.sheeshsphone.SheeshDatabaseHelper
+import com.awwsheeshh.sheeshsphone.RumiAiReportStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
 /**
  * Clean abstraction over Sheesh's Phone persistent stores (SQLite snapshots, KV store,
- * media tables, PIN hashes, and Rumi native SharedPreferences) so all 13 built-in
+ * media tables, PIN hashes, and Rumi native SharedPreferences) so all 15 built-in
  * BackupModules work identically in production Android and JVM unit tests.
  */
 interface BackupDataGateway {
