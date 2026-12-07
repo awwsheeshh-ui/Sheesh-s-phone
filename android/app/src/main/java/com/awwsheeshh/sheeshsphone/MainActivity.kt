@@ -14,6 +14,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(RumiPlugin::class.java)
         registerPlugin(RefocusPlugin::class.java)
         registerPlugin(RumiDailyPlugin::class.java)
+        registerPlugin(RumiCompanionPlugin::class.java)
         registerPlugin(UpdatePlugin::class.java)
         registerPlugin(SheeshBackupPlugin::class.java)
         // Rumi's on-device LiteRT-LM runtime. Registered last so a failure to

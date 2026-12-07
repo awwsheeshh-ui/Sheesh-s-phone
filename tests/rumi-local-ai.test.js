@@ -392,6 +392,20 @@ test('the diagnostics screen is reachable and states honestly whether the gate p
   assert.ok(webAi.includes('state.report = data'), 'the report is stored so it can be re-read');
   assert.ok(webAi.includes('REFUSED'), 'a tool outside the allow-list is shown as refused');
   assert.ok(webAi.includes('window.RumiAi'), 'the screen exposes an API for the settings card');
+
+  // The card is rendered on a cold start too, when window.RumiAi holds no report
+  // in memory: without the persisted copy, a device that had passed the gate
+  // twice was still told "Not verified yet". Asserting the call and the
+  // definition together also guards the v1.1.359 bug class - a helper that is
+  // called but was never defined, which node --check cannot see.
+  assert.ok(appJs.includes('async function gateReport('), 'the persisted report is readable from the settings card');
+  assert.ok(appJs.includes('await gateReport(ai)'), 'and the card reads it');
+  assert.ok(appJs.includes('function gatePassedText('), 'the passing wording is derived, not fixed');
+  assert.ok(appJs.includes('gatePassedText(report)'), 'and used');
+  assert.ok(
+    appJs.includes("names.includes('offline_assertion')"),
+    'an offline pass does not claim download and checksum phases it never ran'
+  );
 });
 
 test('unit tests exist for the pure policy logic on both sides', () => {
@@ -450,10 +464,25 @@ test('the acceptance report is backed up and a backup cannot fake a pass', () =>
   // The 2.6 GB model is re-downloadable, so it is never part of a backup.
   assert.equal(store.includes('litertlm'), false, 'the model file itself is not backed up');
   assert.ok(read('docs/BACKUP_ARCHITECTURE.md').includes('`rumi_ai_diagnostics` | 90'), 'documented in the module table');
-  assert.ok(read('docs/RUMI_LOCAL_AI.md').includes('Status: implemented, NOT device-verified'), 'docs state the honest status');
+  // The status banner has to match the evidence. It said "NOT device-verified"
+  // while two PASSED device runs were recorded further down the same document,
+  // which is its own kind of dishonesty - a stale caveat reads as authority.
+  const aiDocs = read('docs/RUMI_LOCAL_AI.md');
+  assert.ok(aiDocs.includes('device-verified on one handset'), 'docs state the honest status');
+  assert.ok(aiDocs.includes('CPH2757'), 'the handset that passed is named');
+  assert.ok(!aiDocs.includes('NOT device-verified'), 'the stale unverified banner is gone');
+  assert.ok(aiDocs.includes('one handset is not a fleet'), 'and the result is not generalised to other devices');
   assert.ok(existsSync('android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiAiReportStoreUnitTest.kt'), 'store rules are unit-tested');
   const engineTest = read('android/app/src/test/java/com/awwsheeshh/sheeshsphone/SheeshBackupEngineUnitTest.kt');
-  assert.ok(engineTest.includes('assertEquals(15, createRes.manifest!!.modules.size)'), 'the engine test counts the new module');
+  // Derived from the registrar rather than hardcoded. The literal 15 broke the
+  // moment rumi_memory was registered as the 16th module, and a magic number
+  // here fails every time any future store adds one.
+  const registered = (registrar.match(/registry\.register\(/g) || []).length;
+  assert.ok(registered >= 16, 'every persistent store registers a module');
+  assert.ok(
+    engineTest.includes(`assertEquals(${registered}, createRes.manifest!!.modules.size)`),
+    'the engine test counts every registered module'
+  );
   assert.ok(engineTest.includes('importRumiAiDiagnosticsJson'), 'the round trip is covered');
 });
 

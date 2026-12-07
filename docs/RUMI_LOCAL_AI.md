@@ -5,11 +5,19 @@ key, no network during generation. This document records what is pinned, how it
 is isolated from the rest of the build, and — most importantly — **what has and
 has not been proven on real hardware**.
 
-> **Status: implemented, NOT device-verified.**
-> A Gradle build passing is not the acceptance gate. The gate is the on-device
-> acceptance test described below, and until it reports `PASSED` on the target
-> handset, local AI must be treated as unverified. The in-app diagnostics screen
-> says exactly this; it never shows a green tick by default.
+> **Status: device-verified on one handset — OPPO CPH2757, 2026-12-08.**
+> The on-device acceptance gate reported `PASSED` twice on real hardware: the
+> online plan (eight phases, 33.1 s) and the offline plan with airplane mode on
+> (six phases, 17.4 s, `networkAvailable: false`). Both reports, their
+> measurements and their limits are recorded below.
+>
+> What that does *not* establish: a Gradle build passing is still not the
+> acceptance gate, and **one handset is not a fleet** — a pass on `SM7550` says
+> nothing about other SoCs. Both runs happened in a process that had already
+> loaded the model, so no cold-start figure exists yet. The in-app diagnostics
+> screen shows the gate state from the last real run *on that device*; it never
+> shows a green tick by default, and a report restored from backup is labelled
+> `restored` rather than passed.
 
 ## Pinned facts
 

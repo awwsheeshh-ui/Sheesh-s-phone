@@ -59,3 +59,9 @@ archive.sheeshbackup (ZIP)
     ├── journal/... (or .enc)
     └── music/... (or .enc)
 ```
+
+## Module `rumi_memory` (schema 1)
+Ordinary Rumi memories and consent switches only. Private/sensitive memories, review inbox, chat, outbox,
+nudge state and "don't suggest" rules are device-only (`noBackupFilesDir/rumi-private/`) and never exported.
+Import merges by id (newer `updatedAt`), drops private/sensitive items, never enables implicit learning.
+See `docs/RUMI_MEMORY.md`.

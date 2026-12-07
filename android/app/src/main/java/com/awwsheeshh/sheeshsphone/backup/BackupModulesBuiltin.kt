@@ -8,7 +8,7 @@ import java.io.File
 
 /**
  * Clean abstraction over Sheesh's Phone persistent stores (SQLite snapshots, KV store,
- * media tables, PIN hashes, and Rumi native SharedPreferences) so all 15 built-in
+ * media tables, PIN hashes, and Rumi native SharedPreferences) so all 16 built-in
  * BackupModules work identically in production Android and JVM unit tests.
  */
 interface BackupDataGateway {
@@ -36,6 +36,10 @@ interface BackupDataGateway {
     fun importRumiDailyReportsJson(scope: String, obj: JSONObject): Boolean
     fun exportRumiAiDiagnosticsJson(scope: String): JSONObject
     fun importRumiAiDiagnosticsJson(scope: String, obj: JSONObject): Boolean
+
+    /** Ordinary (non-private) Rumi memories + consent switches. Defaults keep older gateways/test fakes valid. */
+    fun exportRumiMemoryJson(): JSONObject = JSONObject()
+    fun importRumiMemoryJson(obj: JSONObject): Boolean = true // no-op for gateways without Rumi memory storage (test fakes); AndroidBackupGateway overrides
 }
 
 data class OmnitrixSecurityBackupRecord(
@@ -102,6 +106,7 @@ object BackupBuiltinRegistrar {
         registry.register(RumiToolkitBackupModule(gateway))
         registry.register(RumiDailyReportsBackupModule(gateway))
         registry.register(RumiAiDiagnosticsBackupModule(gateway))
+        registry.register(RumiMemoryBackupModule(gateway))
 
         // Sequential schema migrations (supporting legacy V0 -> V1 upgrades cleanly)
         migrationManager.registerStep(NotesV0ToV1MigrationStep())
@@ -951,4 +956,32 @@ private fun jsonToMediaRecord(m: JSONObject, defaultKind: String, finalPath: Str
         contentHash = m.optString("content_hash", ""),
         createdAt = m.optLong("created_at", System.currentTimeMillis() / 1000L)
     )
+}
+
+
+/**
+ * Rumi long-term memory (ordinary partition only).
+ *
+ * Exports `memories` and the consent switches. It NEVER exports private/sensitive memories, the
+ * review inbox, chat history, nudge state, the outbox or "don't suggest again" text: those live in
+ * noBackupFilesDir (see RumiCollections). Import merges by id (newer updatedAt wins), drops any
+ * item flagged private/sensitive, and never turns implicit learning ON from a backup.
+ */
+class RumiMemoryBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(gateway) {
+    override val moduleId = "rumi_memory"
+    override val displayName = "Rumi Memories (ordinary only; private memories are never backed up)"
+    override val moduleVersion = 1
+    override val schemaVersion = 1
+    override val priority = 95
+
+    override fun exportData(context: BackupExportContext): BackupModulePayload {
+        val root = gateway.exportRumiMemoryJson()
+        return BackupModulePayload(moduleId, moduleVersion, schemaVersion, root.toString(), root.optJSONArray("memories")?.length() ?: 0)
+    }
+
+    override fun importData(context: BackupImportContext, payload: BackupModulePayload): BackupModuleImportResult {
+        val ok = gateway.importRumiMemoryJson(JSONObject(payload.dataJson))
+        return BackupModuleImportResult(moduleId, ok, if (ok) payload.recordCount else 0,
+            warnings = if (ok) emptyList() else listOf("Rumi memory backup could not be applied."))
+    }
 }

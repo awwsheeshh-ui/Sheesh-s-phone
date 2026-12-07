@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="/css/rumi-home.css">
 <link rel="stylesheet" href="/css/rumi-daily.css">
 <link rel="stylesheet" href="/css/rumi-ai.css">
+<link rel="stylesheet" href="/css/rumi-chat.css">
 <script src="/js/platform-bridge.js"></script>
   <style>
     /* Keep the launcher hidden until the access gate confirms an unlocked session. */
@@ -489,7 +490,7 @@
         <button type="button" role="tab" class="rh-tab" data-rh-tab="companion" aria-selected="false">⚙ Companion</button>
       </nav>
       <section class="rh-panel" role="tabpanel" aria-label="Home" data-rh-panel="home">
-        <div class="rh-welcome"><span class="rh-eyebrow">WELCOME HOME</span><h1 id="rhGreeting">Hewwooo! 💗</h1><p id="rhSubGreeting">I made this little place ours.</p></div>
+        <div class="rh-welcome"><span class="rh-eyebrow">WELCOME HOME</span><h1 id="rhGreeting">Hewwooo! 💗</h1><p id="rhSubGreeting">I made this little place ours.</p><button type="button" class="rc-entry" data-open-rumi-chat>💬 Chat with Rumi · Memory · Nudges</button></div>
         <div class="rh-hero-card">
           <div class="rh-character-stage" id="rhHomeCharacter" aria-label="Rumi character preview"></div>
           <div class="rh-character-spark rh-spark-one">✦</div><div class="rh-character-spark rh-spark-two">♡</div>
@@ -555,6 +556,7 @@
         <div><strong>Local AI diagnostics</strong><small id="rumiAiStatus">Runs entirely on this phone — no cloud, no network. Check what is installed, download the model and run the acceptance test.</small></div>
         <div class="sc-btn-row">
           <button type="button" id="rumiAiOpenBtn">Open diagnostics</button>
+          <button type="button" data-open-rumi-chat>Chat, memory &amp; nudges</button>
           <button type="button" id="rumiAiGateBtn">Run acceptance test</button>
         </div>
         <p class="settings-note" id="rumiAiNote">Not verified yet: a passing build is not proof that on-device inference works. The acceptance gate must report PASSED on this device first.</p>
@@ -715,6 +717,7 @@
 
   <section class="app-view hidden" id="rumiDailyView" aria-label="Rumi Daily"></section>
   <section class="app-view hidden" id="rumiAiView" aria-label="Rumi Local AI"></section>
+  <section class="app-view hidden" id="rumiChatView" aria-label="Chat with Rumi"></section>
   <section class="app-view hidden" id="sheeshLyfView" aria-label="Sheesh's Lyf"></section>
   <section class="app-view hidden" id="sheeshLyf2View" aria-label="Sheesh's Lyf 2"></section>
 
@@ -942,5 +945,12 @@
 <script src="/js/rumi-daily-core.js"></script>
 <script src="/js/rumi-daily.js"></script>
 <script src="/js/rumi-ai.js"></script>
+<script src="/js/rumi-memory-core.js"></script>
+<script src="/js/rumi-intents.js"></script>
+<script src="/js/rumi-actions.js"></script>
+<script src="/js/rumi-outbox.js"></script>
+<script src="/js/rumi-policy.js"></script>
+<script src="/js/rumi-chat.js"></script>
+<script src="/js/rumi-chat-ui.js"></script>
 </body>
 </html>

@@ -897,12 +897,8 @@ class RumiAiRuntime(private val context: Context) {
          */
         const val TEARDOWN_TIMEOUT_SECONDS: Long = 3L
 
-        const val SYSTEM_INSTRUCTION: String =
-            "You are Rumi, a small supportive companion living on this phone. " +
-                "Answer briefly and warmly, in the user's language. " +
-                "You may call the provided read-only tools when the user asks about their " +
-                "own day, reminders, focus status or device. Never invent personal data: " +
-                "if a tool did not return it, say you do not know."
+        /** Single canonical persona; see [RumiPersona]. */
+        val SYSTEM_INSTRUCTION: String = RumiPersona.SYSTEM_INSTRUCTION
 
         /**
          * Compares two dotted runtime versions. Returns true when [actual] is
