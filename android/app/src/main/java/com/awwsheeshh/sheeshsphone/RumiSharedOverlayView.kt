@@ -12,7 +12,7 @@ import org.json.JSONObject
  * The floating companion uses the exact same SVG body + wardrobe renderer as Rumi Home.
  * The native Canvas view remains a safe fallback if the local WebView asset cannot load.
  */
-class RumiSharedOverlayView(context: Context) : FrameLayout(context) {
+class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharacterView {
     private val fallback = RumiOverlayView(context)
     private val web = WebView(context)
     private var loaded = false
@@ -21,18 +21,18 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context) {
     private var currentProp = "none"
     private var currentPose = "float"
     private var currentIntensity = 1f
-    var studyMode: Boolean = false
+    override var studyMode: Boolean = false
         set(value) { field = value; fallback.studyMode = value; renderState() }
-    var intensityScale: Float
+    override var intensityScale: Float
         get() = currentIntensity
         set(value) { currentIntensity = value; fallback.intensityScale = value; renderState() }
-    var expression: String
+    override var expression: String
         get() = currentExpression
         set(value) { currentExpression = value; fallback.expression = value; renderState() }
-    var prop: String
+    override var prop: String
         get() = currentProp
         set(value) { currentProp = value; fallback.prop = value; renderState() }
-    var pose: String
+    override var pose: String
         get() = currentPose
         set(value) { currentPose = value; fallback.pose = value; renderState() }
 
@@ -65,23 +65,23 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context) {
         web.loadUrl("file:///android_asset/public/rumi-overlay.html")
     }
 
-    fun setWardrobeProfile(profile: JSONObject?) {
+    override fun setWardrobeProfile(profile: JSONObject?) {
         wardrobe = profile ?: JSONObject()
         fallback.setWardrobeProfile(wardrobe)
         renderState()
     }
 
-    fun startAnimation() {
+    override fun startAnimation() {
         fallback.startAnimation()
         renderState()
     }
 
-    fun stopAnimation() {
+    override fun stopAnimation() {
         fallback.stopAnimation()
         if (loaded) web.evaluateJavascript("document.documentElement.classList.add('is-paused')", null)
     }
 
-    fun bounceOnImpact() {
+    override fun bounceOnImpact() {
         fallback.bounceOnImpact()
         if (loaded) web.evaluateJavascript("window.rumiOverlayImpact&&window.rumiOverlayImpact()", null)
     }
