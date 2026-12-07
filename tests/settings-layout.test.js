@@ -208,3 +208,51 @@ test('section headings and cards keep a consistent vertical rhythm', () => {
   }
   dom.window.close();
 });
+
+test('settings group bars use the theme surface, never a white fallback', () => {
+  // Regression: the group bars were painted with
+  // color-mix(var(--surface,#fff) 94%, …) while --surface was never defined, so
+  // every theme silently fell back to WHITE and the dark theme rendered
+  // light-grey bars with light-grey headers (unreadable). The groups are built
+  // by app.js as <details class="settings-group">, so model one here.
+  for (const theme of ['dark', 'light']) {
+    const dom = boot(theme);
+    const { window } = dom;
+    const d = window.document;
+    const group = d.createElement('details');
+    group.className = 'settings-group';
+    group.open = true;
+    const summary = d.createElement('summary');
+    summary.textContent = 'About & Updates';
+    const card = d.createElement('section');
+    card.className = 'settings-card';
+    card.innerHTML = '<span class="settings-icon">✦</span><div><strong>Thing</strong><small>Explanation text</small></div>';
+    group.append(summary, card);
+    d.getElementById('settingsView').appendChild(group);
+    const bg = resolveVars(window.getComputedStyle(group).backgroundColor, group, window);
+    const colour = parseColor(bg);
+    assert.ok(colour, `group background resolves to a colour in ${theme}, got "${bg}"`);
+    const lum = luminance(colour);
+    if (theme === 'dark') assert.ok(lum < 0.06, `dark-theme group bar must stay dark, luminance ${lum}`);
+    else assert.ok(lum > 0.8, `light-theme group bar must stay light, luminance ${lum}`);
+    for (const el of [summary, card.querySelector('strong'), card.querySelector('small')]) {
+      const ratio = worstContrast(el, window);
+      assert.ok(ratio === null || ratio >= 4.5, `"${el.textContent}" contrast ${ratio} in ${theme}`);
+    }
+    dom.window.close();
+  }
+});
+
+test('both themes define every surface and text token', () => {
+  // Regression: --surface was consumed with a #fff fallback but never declared,
+  // which is how the white bars shipped. The theme blocks must keep declaring
+  // the full token set the settings surfaces rely on.
+  const tokens = ['--bg', '--card', '--surface', '--text', '--muted', '--accent', '--pink'];
+  const root = css.match(/:root\{([^}]*)\}/);
+  const light = css.match(/body\[data-theme="light"\]\{([^}]*)\}/);
+  assert.ok(root && light, 'theme blocks exist');
+  for (const token of tokens) {
+    assert.ok(new RegExp(token + '\\s*:').test(root[1]), `:root defines ${token}`);
+    assert.ok(new RegExp(token + '\\s*:').test(light[1]), `light theme defines ${token}`);
+  }
+});

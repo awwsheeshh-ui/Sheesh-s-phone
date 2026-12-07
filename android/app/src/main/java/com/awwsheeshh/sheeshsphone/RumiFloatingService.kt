@@ -580,9 +580,28 @@ class RumiFloatingService : Service() {
             expression = if (RumiPrefs.isSleeping(this@RumiFloatingService)) "sleeping" else RumiPrefs.getMood(this@RumiFloatingService)
             setWardrobeProfile(RumiPreferences.getActiveHomeProfileState(this@RumiFloatingService).wardrobe)
             startAnimation()
+            // If the WebView render process dies (memory pressure) the window
+            // stays attached showing Rumi's last frame forever — a frozen,
+            // lifeless overlay. Rebuild it through the bounded recovery path.
+            onRendererGone = {
+                if (lifecycle.onWindowLost() == RumiOverlayLifecycle.Action.REBUILD) {
+                    scheduleOverlayRecovery()
+                }
+            }
         }
         val petLp = FrameLayout.LayoutParams(sizePx, sizePx, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
         anchorWrap.addView(pet, petLp)
+
+        // A WebView consumes touch gestures in onTouchEvent even when it is
+        // disabled and not clickable, so a listener on the wrapper around it
+        // never fired on a real device: Rumi looked stuck — she could not be
+        // dragged, tapped or double-tapped. This transparent layer sits above
+        // the renderer and owns every gesture; the character view underneath
+        // is display-only.
+        val touchLayer = View(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+        }
+        anchorWrap.addView(touchLayer, FrameLayout.LayoutParams(winW, winH, Gravity.TOP or Gravity.START))
 
         val bubbleWrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -635,7 +654,7 @@ class RumiFloatingService : Service() {
             gravity = Gravity.TOP or Gravity.START
         }
 
-        bindDragAndTap(anchorWrap)
+        bindDragAndTap(touchLayer)
 
         // Publish the view references only after the window is really attached.
         // If addView throws (overlay permission revoked, window token gone,
@@ -1615,9 +1634,9 @@ class RumiFloatingService : Service() {
 
     /** Single entry point for "the window may be stale": verify and self-heal. */
     private fun ensureOverlayHealthy() {
-        // Covers both "never attached" and "reference exists but the window
-        // was detached by the system".
-        if (lifecycle.attached && rootContainer?.isAttachedToWindow == true) return
+        // Covers "never attached", "reference exists but the window was
+        // detached by the system" and "window attached but the renderer died".
+        if (lifecycle.attached && rootContainer?.isAttachedToWindow == true && rumiView?.rendererGone != true) return
         if (lifecycle.onWindowLost() != RumiOverlayLifecycle.Action.REBUILD) return
         if (!Settings.canDrawOverlays(this)) {
             RumiPrefs.setEnabled(this, false)

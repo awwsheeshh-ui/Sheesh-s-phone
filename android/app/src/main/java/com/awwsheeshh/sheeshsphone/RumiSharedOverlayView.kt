@@ -3,6 +3,7 @@ package com.awwsheeshh.sheeshsphone
 import android.content.Context
 import android.graphics.Color
 import android.view.View
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -17,6 +18,14 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
     private val web = WebView(context)
     private var loaded = false
     private var webDestroyed = false
+
+    /** True once the WebView render process has died: the window would keep
+     *  showing Rumi's last frame forever unless the service rebuilds it. */
+    var rendererGone: Boolean = false
+        private set
+
+    /** Invoked on the main thread when the render process dies. */
+    var onRendererGone: (() -> Unit)? = null
     private var wardrobe = JSONObject()
     private var currentExpression = "idle"
     private var currentProp = "none"
@@ -62,6 +71,23 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
                 fallback.visibility = View.GONE
                 web.alpha = 1f
                 renderState()
+            }
+
+            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                // Returning false here would kill the whole app. Mark the
+                // renderer dead, hand the screen back to the Canvas fallback
+                // so Rumi keeps breathing, and ask the service to rebuild the
+                // overlay through its bounded recovery path.
+                rendererGone = true
+                webDestroyed = true
+                loaded = false
+                fallback.visibility = View.VISIBLE
+                fallback.startAnimation()
+                post {
+                    runCatching { view?.destroy() }
+                    onRendererGone?.invoke()
+                }
+                return true
             }
         }
         web.alpha = 0f
