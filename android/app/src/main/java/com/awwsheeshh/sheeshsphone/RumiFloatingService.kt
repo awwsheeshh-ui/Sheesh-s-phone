@@ -29,6 +29,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.VelocityTracker
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -569,6 +570,7 @@ class RumiFloatingService : Service() {
         var gestureRadius = 0f
         var dizzyTriggered = false
         var longPressRunnable: Runnable? = null
+        val velocityTracker = VelocityTracker.obtain()
 
         view.setOnTouchListener { _, event ->
             val params = overlayParams ?: return@setOnTouchListener false
@@ -578,6 +580,8 @@ class RumiFloatingService : Service() {
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    velocityTracker.clear()
+                    velocityTracker.addMovement(event)
                     val hitRadius = minOf(view.width, view.height) * 0.44f
                     val hitDx = event.x - view.width * 0.5f
                     val hitDy = event.y - view.height * 0.5f
@@ -616,6 +620,7 @@ class RumiFloatingService : Service() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    velocityTracker.addMovement(event)
                     val dx = (event.rawX - startRawX).roundToInt()
                     val dy = (event.rawY - startRawY).roundToInt()
                     if (!dizzyTriggered) {
@@ -666,13 +671,22 @@ class RumiFloatingService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    velocityTracker.addMovement(event)
+                    velocityTracker.computeCurrentVelocity(1000)
+                    val flingX = velocityTracker.xVelocity
                     longPressRunnable?.let { handler.removeCallbacks(it) }
                     if (moved) {
                         if (toolkitController?.isOpen != true) {
                             val (sw, sh) = screenMetrics()
                             val maxX = maxOf(1, sw - params.width)
                             val maxY = maxOf(1, sh - params.height)
-                            val snappedX = if (params.x + params.width / 2 < sw / 2) 0 else maxX
+                            // A quick throw chooses the destination edge; a slow release snaps to the nearest.
+                            val snappedX = when {
+                                flingX > dp(520).toFloat() -> maxX
+                                flingX < -dp(520).toFloat() -> 0
+                                params.x + params.width / 2 < sw / 2 -> 0
+                                else -> maxX
+                            }
                             params.x = snappedX
                             rumiView?.bounceOnImpact()
                             try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
