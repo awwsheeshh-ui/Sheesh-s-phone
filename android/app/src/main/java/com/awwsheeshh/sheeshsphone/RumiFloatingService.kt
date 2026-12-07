@@ -569,6 +569,10 @@ class RumiFloatingService : Service() {
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    val hitRadius = minOf(view.width, view.height) * 0.44f
+                    val hitDx = event.x - view.width * 0.5f
+                    val hitDy = event.y - view.height * 0.5f
+                    if (hitDx * hitDx + hitDy * hitDy > hitRadius * hitRadius) return@setOnTouchListener false
                     lastUserInteractionAtMs = android.os.SystemClock.uptimeMillis()
                     startRawX = event.rawX
                     startRawY = event.rawY
