@@ -1478,9 +1478,6 @@ class RumiFloatingService : Service() {
                 }
                 try { startActivity(home) } catch (_: Exception) { showBubble("Couldn't open Android Home.") }
             },
-            Triple("tools", "Tools") {
-                toolkitController?.openMainToolkit()
-            },
             Triple("hide", "Hide") {
                 RumiPrefs.setHidden(this, true)
                 applyOverlayVisibility()
