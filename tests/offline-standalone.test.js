@@ -184,7 +184,8 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
 
   assert.ok(svc.includes('RumiPrefs.isHidden(this) || appInForeground'));
   assert.ok(svc.includes('COMPANION') && svc.includes('CompanionIconView') && svc.includes('"Screenshot"') && svc.includes('"Torch"') && svc.includes('"Gallery"') && svc.includes('"Music"') && svc.includes('"Study mode"') && svc.includes('"Daily check-in"')); assert.ok(!svc.includes('Triple("tools", "Tools")')); assert.ok(!svc.includes('Triple("dance", "Dance")'));
-  assert.ok(svc.includes('A single tap opens the rectangular companion panel immediately.'));
+  assert.ok(svc.includes('now - lastTapAtMs in 1L..320L') && svc.includes('toolkitController?.openMainToolkit()'));
+  assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiSharedOverlayView.kt')));
   assert.ok(svc.includes('Triple("screenshot", "Screenshot")'));
   assert.ok(plugin.includes('handleOnStart') && plugin.includes('handleOnStop'));
   assert.ok(plugin.includes('fun openAppInfo') && plugin.includes('fun syncState'));
