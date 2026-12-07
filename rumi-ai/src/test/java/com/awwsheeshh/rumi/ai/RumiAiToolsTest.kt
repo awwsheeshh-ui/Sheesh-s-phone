@@ -83,7 +83,7 @@ class RumiAiToolsTest {
     @Test
     fun schemasDeclareTheSameNamesAsTheAllowList() {
         val declared = tools().descriptions().map { JSONObject(it).getString("name") }
-        assertEquals(declared.sorted(), RumiAiTools.Policy.ALLOWED_TOOLS.sorted())
+        assertEquals(declared.sorted(), RumiAiTools.Companion.Policy.ALLOWED_TOOLS.sorted())
         assertEquals(declared.sorted(), tools().names().sorted())
         assertEquals(declared.sorted(), RumiAiTools.EMPTY_NAMES.sorted())
     }
@@ -137,7 +137,7 @@ class RumiAiToolsTest {
     @Test
     fun allowListContainsNoWriteShapedTool() {
         val verbs = listOf("set", "create", "delete", "update", "send", "toggle", "hide", "start", "stop", "open")
-        RumiAiTools.Policy.ALLOWED_TOOLS.forEach { name ->
+        RumiAiTools.Companion.Policy.ALLOWED_TOOLS.forEach { name ->
             verbs.forEach { verb ->
                 assertFalse(
                     "Read-only tool set must not expose '$name' (starts with the write verb '$verb').",
@@ -145,7 +145,7 @@ class RumiAiToolsTest {
                 )
             }
         }
-        assertEquals("Exactly the six read-only tools.", 6, RumiAiTools.Policy.ALLOWED_TOOLS.size)
+        assertEquals("Exactly the six read-only tools.", 6, RumiAiTools.Companion.Policy.ALLOWED_TOOLS.size)
     }
 
     // ----------------------------------------------------------- execution
@@ -229,14 +229,14 @@ class RumiAiToolsTest {
 
     @Test
     fun parseBooleanFallsBackToTheDefaultForMissingOrBlankInput() {
-        assertTrue(RumiAiTools.Policy.parseBoolean(null, "includeDisabled", true))
-        assertTrue(RumiAiTools.Policy.parseBoolean("", "includeDisabled", true))
-        assertFalse(RumiAiTools.Policy.parseBoolean("   ", "includeDisabled", false))
+        assertTrue(RumiAiTools.Companion.Policy.parseBoolean(null, "includeDisabled", true))
+        assertTrue(RumiAiTools.Companion.Policy.parseBoolean("", "includeDisabled", true))
+        assertFalse(RumiAiTools.Companion.Policy.parseBoolean("   ", "includeDisabled", false))
         assertTrue(
             "A present key must win over the default (real org.json is on the " +
                 "unit-test classpath, so this parses rather than stubbing out).",
-            RumiAiTools.Policy.parseBoolean("""{"includeDisabled":true}""", "includeDisabled", false)
+            RumiAiTools.Companion.Policy.parseBoolean("""{"includeDisabled":true}""", "includeDisabled", false)
         )
-        assertFalse(RumiAiTools.Policy.parseBoolean("""{"other":true}""", "includeDisabled", false))
+        assertFalse(RumiAiTools.Companion.Policy.parseBoolean("""{"other":true}""", "includeDisabled", false))
     }
 }

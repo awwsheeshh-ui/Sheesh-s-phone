@@ -22,33 +22,33 @@ class RumiAiPolicyTest {
 
     @Test
     fun resumeHeaderIsOnlySentWhenBytesAlreadyExist() {
-        assertNull(RumiAiModelStore.Policy.resumeHeader(0L))
-        assertEquals("bytes=1048576-", RumiAiModelStore.Policy.resumeHeader(1024L * 1024L))
+        assertNull(RumiAiModelStore.Companion.Policy.resumeHeader(0L))
+        assertEquals("bytes=1048576-", RumiAiModelStore.Companion.Policy.resumeHeader(1024L * 1024L))
     }
 
     @Test
     fun aFreshDownloadAcceptsAnySuccessStatus() {
-        assertTrue(RumiAiModelStore.Policy.isResumeHonoured(200, 0L))
-        assertTrue(RumiAiModelStore.Policy.isResumeHonoured(206, 0L))
-        assertFalse(RumiAiModelStore.Policy.isResumeHonoured(404, 0L))
+        assertTrue(RumiAiModelStore.Companion.Policy.isResumeHonoured(200, 0L))
+        assertTrue(RumiAiModelStore.Companion.Policy.isResumeHonoured(206, 0L))
+        assertFalse(RumiAiModelStore.Companion.Policy.isResumeHonoured(404, 0L))
     }
 
     @Test
     fun aResumedDownloadIsOnlyHonouredBy206() {
-        assertTrue(RumiAiModelStore.Policy.isResumeHonoured(206, 4096L))
+        assertTrue(RumiAiModelStore.Companion.Policy.isResumeHonoured(206, 4096L))
         assertFalse(
             "A 200 while resuming means the server ignored Range: appending that " +
                 "body would corrupt the artifact.",
-            RumiAiModelStore.Policy.isResumeHonoured(200, 4096L)
+            RumiAiModelStore.Companion.Policy.isResumeHonoured(200, 4096L)
         )
     }
 
     @Test
     fun partialIsDiscardedWhenTheServerIgnoredTheRangeHeader() {
-        assertTrue(RumiAiModelStore.Policy.mustDiscardPartial(200, 4096L))
-        assertFalse(RumiAiModelStore.Policy.mustDiscardPartial(206, 4096L))
-        assertFalse(RumiAiModelStore.Policy.mustDiscardPartial(200, 0L))
-        assertFalse(RumiAiModelStore.Policy.mustDiscardPartial(500, 4096L))
+        assertTrue(RumiAiModelStore.Companion.Policy.mustDiscardPartial(200, 4096L))
+        assertFalse(RumiAiModelStore.Companion.Policy.mustDiscardPartial(206, 4096L))
+        assertFalse(RumiAiModelStore.Companion.Policy.mustDiscardPartial(200, 0L))
+        assertFalse(RumiAiModelStore.Companion.Policy.mustDiscardPartial(500, 4096L))
     }
 
     // ----------------------------------------------------------- headroom
@@ -56,9 +56,9 @@ class RumiAiPolicyTest {
     @Test
     fun headroomMustCoverTheRemainingBytesPlusTheReserve() {
         val remaining = 100L * MIB
-        assertFalse(RumiAiModelStore.Policy.hasHeadroom(remaining, remaining))
-        assertFalse(RumiAiModelStore.Policy.hasHeadroom(remaining + HEADROOM - 1, remaining))
-        assertTrue(RumiAiModelStore.Policy.hasHeadroom(remaining + HEADROOM, remaining))
+        assertFalse(RumiAiModelStore.Companion.Policy.hasHeadroom(remaining, remaining))
+        assertFalse(RumiAiModelStore.Companion.Policy.hasHeadroom(remaining + HEADROOM - 1, remaining))
+        assertTrue(RumiAiModelStore.Companion.Policy.hasHeadroom(remaining + HEADROOM, remaining))
     }
 
     // ----------------------------------------------------------- checksum
@@ -66,32 +66,32 @@ class RumiAiPolicyTest {
     @Test
     fun checksumComparisonIgnoresFormattingButNotLength() {
         val sha = RumiAiModel.SHA256
-        assertTrue(RumiAiModelStore.Policy.checksumMatches(sha, sha))
-        assertTrue(RumiAiModelStore.Policy.checksumMatches(sha.uppercase(), sha))
-        assertTrue(RumiAiModelStore.Policy.checksumMatches(sha, " " + sha + " "))
+        assertTrue(RumiAiModelStore.Companion.Policy.checksumMatches(sha, sha))
+        assertTrue(RumiAiModelStore.Companion.Policy.checksumMatches(sha.uppercase(), sha))
+        assertTrue(RumiAiModelStore.Companion.Policy.checksumMatches(sha, " " + sha + " "))
         assertFalse(
             "A truncated digest must not pass: a partial file that happens to " +
                 "start with the right bytes is exactly the failure to catch.",
-            RumiAiModelStore.Policy.checksumMatches(sha, sha.substring(0, 63))
+            RumiAiModelStore.Companion.Policy.checksumMatches(sha, sha.substring(0, 63))
         )
-        assertFalse(RumiAiModelStore.Policy.checksumMatches(sha, "0".repeat(64)))
-        assertFalse(RumiAiModelStore.Policy.checksumMatches("", sha))
+        assertFalse(RumiAiModelStore.Companion.Policy.checksumMatches(sha, "0".repeat(64)))
+        assertFalse(RumiAiModelStore.Companion.Policy.checksumMatches("", sha))
     }
 
     @Test
     fun normalizeStripsSeparatorsAndCase() {
         assertEquals(
             "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
-            RumiAiModelStore.Policy.normalize("1819:3810 5E0EEFD1") +
-                RumiAiModelStore.Policy.normalize("05961417e8da75903eacda102c4fce9ce90f50b97139a63c")
+            RumiAiModelStore.Companion.Policy.normalize("1819:3810 5E0EEFD1") +
+                RumiAiModelStore.Companion.Policy.normalize("05961417e8da75903eacda102c4fce9ce90f50b97139a63c")
         )
     }
 
     @Test
     fun sizeIsCheckedAgainstThePin() {
-        assertTrue(RumiAiModelStore.Policy.sizeMatches(RumiAiModel.SIZE_BYTES))
-        assertFalse(RumiAiModelStore.Policy.sizeMatches(RumiAiModel.SIZE_BYTES - 1))
-        assertFalse(RumiAiModelStore.Policy.sizeMatches(0L))
+        assertTrue(RumiAiModelStore.Companion.Policy.sizeMatches(RumiAiModel.SIZE_BYTES))
+        assertFalse(RumiAiModelStore.Companion.Policy.sizeMatches(RumiAiModel.SIZE_BYTES - 1))
+        assertFalse(RumiAiModelStore.Companion.Policy.sizeMatches(0L))
     }
 
     @Test
@@ -99,11 +99,11 @@ class RumiAiPolicyTest {
         assertTrue(
             "Following an LFS pointer file or an HTML error page yields a tiny body; " +
                 "that must be refused before hashing.",
-            RumiAiModelStore.Policy.isSuspiciouslySmall(135L)
+            RumiAiModelStore.Companion.Policy.isSuspiciouslySmall(135L)
         )
-        assertTrue(RumiAiModelStore.Policy.isSuspiciouslySmall(1024L * 1024L))
-        assertFalse(RumiAiModelStore.Policy.isSuspiciouslySmall(RumiAiModel.SIZE_BYTES))
-        assertFalse(RumiAiModelStore.Policy.isSuspiciouslySmall(0L))
+        assertTrue(RumiAiModelStore.Companion.Policy.isSuspiciouslySmall(1024L * 1024L))
+        assertFalse(RumiAiModelStore.Companion.Policy.isSuspiciouslySmall(RumiAiModel.SIZE_BYTES))
+        assertFalse(RumiAiModelStore.Companion.Policy.isSuspiciouslySmall(0L))
     }
 
     // -------------------------------------------------- runtime version gate

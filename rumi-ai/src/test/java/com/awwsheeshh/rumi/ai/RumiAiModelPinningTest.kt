@@ -79,7 +79,6 @@ class RumiAiModelPinningTest {
     @Test
     fun declaredSizeMatchesTheRepositoryListing() {
         assertEquals(2_588_147_712L, RumiAiModel.SIZE_BYTES)
-        assertEquals(RumiAiModel.SIZE_BYTES, RumiAiModel.SIZE_BYTES)
     }
 
     @Test
@@ -93,6 +92,11 @@ class RumiAiModelPinningTest {
             "Free-space floor must cover the artifact plus room for the .part file, " +
                 "the engine's cache dir and the OS's own needs.",
             RumiAiModel.MIN_FREE_BYTES > RumiAiModel.SIZE_BYTES
+        )
+        assertEquals(
+            "The reserve is 768 MiB on top of the artifact.",
+            768L * 1024L * 1024L,
+            RumiAiModel.MIN_FREE_BYTES - RumiAiModel.SIZE_BYTES
         )
     }
 

@@ -50,7 +50,7 @@ class RumiAiTools(private val provider: DataProvider) {
     private val clock = object : OpenApiTool {
         override fun getToolDescriptionJsonString(): String = """
             {"name":"get_current_date_time",
-             "description":"Get the current local date, time and time zone of this device. Use this whenever the user refers to today, tonight, a weekday or a relative time.",
+             "description":"Read the current local date, time and time zone of this device. Use this whenever the user refers to today, tonight, a weekday or a relative time. Read-only.",
              "parameters":{"type":"object","properties":{},"required":[]}}
         """.trimIndent()
 
