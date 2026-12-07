@@ -580,12 +580,18 @@
   let updaterDownloadFailed=false;
   const updater=()=>window.Capacitor?.Plugins?.SheeshUpdater;
   const updateFormatBytes=n=>{if(!n)return '0 B';const u=['B','KB','MB','GB'];let x=n,i=0;while(x>=1024&&i<u.length-1){x/=1024;i++}return `${x.toFixed(i?1:0)} ${u[i]}`};
+  const formatReleaseNotes=raw=>String(raw||'Release notes were not provided.')
+    .replace(/^#{1,6}\\s*/gm,'')
+    .replace(/^\\s*[-*]\\s+/gm,'• ')
+    .replace(/\\*\\*(.*?)\\*\\*/g,'$1')
+    .replace(/`([^`]+)`/g,'$1')
+    .trim();
   function showUpdateDialog(state){
     const dialog=document.getElementById('updateDetailsDialog');if(!dialog||!state?.updateAvailable)return;
     const title=document.getElementById('updateDialogTitle'),summary=document.getElementById('updateDialogSummary'),changelog=document.getElementById('updateDialogChangelog');
     if(title)title.textContent=`Sheesh's Phone ${state.latestVersionName||''}`;
     if(summary)summary.textContent=state.critical?'A recommended important update is available. Installation is always your choice.':'A fresh upgrade is ready whenever you are.';
-    if(changelog)changelog.textContent=state.changelog||'Release notes were not provided.';
+    if(changelog)changelog.textContent=formatReleaseNotes(state.changelog);
     if(!dialog.open)dialog.showModal();
   }
   async function renderUpdater(){
