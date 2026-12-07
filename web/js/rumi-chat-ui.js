@@ -62,7 +62,21 @@
     return true;
   })());
 
-  async function refreshHealth() { try { health = C.modelHealth(await chat.status()); } catch (_) { health = C.modelHealth(null); } renderHead(); }
+  async function refreshHealth() {
+    // The pill and the model-unavailable card both read this. The gate state in
+    // status is in-memory, so a restart made a passed device look unverified;
+    // the persisted report is what refreshes the truth.
+    try {
+      const ai = platform()?.rumiAi;
+      let report = null;
+      try {
+        const r = ai?.getAcceptanceReport ? await ai.getAcceptanceReport() : null;
+        report = r && r.ok !== false && r.phases ? r : null;
+      } catch (_) {}
+      health = C.modelHealth(await chat.status(), report);
+    } catch (_) { health = C.modelHealth(null); }
+    renderHead();
+  }
 
   function render() {
     host.innerHTML = `<div class="rc-wrap"><header class="rc-head"><button type="button" class="back-btn" data-rc-back aria-label="Back">←</button><strong>Rumi</strong><span class="rc-pill" id="rcPill">…</span></header>

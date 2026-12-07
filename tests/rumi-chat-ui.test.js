@@ -44,3 +44,70 @@ test('nudges tab: OFF by default, unlabelled apps are neutral, rules are visible
   assert.equal(host.querySelector('#pnOn').checked, false);
   assert.match(host.textContent, /Unlabelled apps are neutral/); assert.match(host.textContent, /best-effort/);
 });
+
+/* Two failures seen on a real OPPO CPH2757 that had passed the gate twice:
+ * the chat pill said "Not verified on this device (acceptance test not run)"
+ * because status.gate is controller memory and empties on restart, and typing a
+ * message produced only a refusal card because an idle engine was treated as a
+ * dead end. A third: when the model asked for a tool mid-chat, nothing executed
+ * it and the turn closed on the request, so the chat looked like it ignored the
+ * message. All three are asserted here against the real screen. */
+function bootWithAi(ai) {
+  const dom = new JSDOM('<body><section id="rumiChatView"></section></body>', { runScripts: 'outside-only', url: 'https://localhost/' });
+  const w = dom.window; w.confirm = () => true; w.prompt = () => null;
+  const todos = []; w.ShytphoneTodos = { list: () => todos, createFromRumi: (p, id) => { const t = { id: 't' + (todos.length + 1), ...p }; todos.push(t); return { ok: true, created: true, task: t }; }, update: () => ({}), removeFromRumi: () => ({ ok: true }), open() {} };
+  w.SheeshPlatform = { rumiAi: ai, rumiOverlay: { react: async () => ({ ok: true }) } };
+  for (const f of ['rumi-memory-core.js', 'rumi-intents.js', 'rumi-actions.js', 'rumi-outbox.js', 'rumi-policy.js', 'rumi-chat.js', 'rumi-chat-ui.js']) w.eval(readFileSync(new URL('../web/js/' + f, import.meta.url), 'utf8'));
+  windows.push(w);
+  return w;
+}
+
+test('a passed report survives a restart: the chat never claims the gate was not run', async () => {
+  const w = bootWithAi({
+    getStatus: async () => ({ state: 'idle', gate: 'not_run', modelBytesOnDisk: 10, expectedBytes: 10 }),
+    getAcceptanceReport: async () => ({ ok: true, passed: true, phases: [{ name: 'release_resources', ok: true, skipped: false }] }),
+    on: () => () => {}
+  });
+  await w.RumiChatUI.open(); await wait();
+  const pill = w.document.getElementById('rumiChatView').querySelector('#rcPill');
+  assert.match(pill.title, /Device acceptance test passed/, 'the persisted report is the evidence');
+  assert.doesNotMatch(pill.title + pill.textContent, /acceptance test not run/, 'and the stale claim is gone');
+});
+
+test('the chat loads a present model and answers a tool request instead of going silent', async () => {
+  const calls = [];
+  let state = 'idle';
+  let handler = () => {};
+  const ai = {
+    getStatus: async () => ({ state, gate: 'not_run', modelBytesOnDisk: 100, expectedBytes: 100 }),
+    getAcceptanceReport: async () => ({ ok: true, passed: true, phases: [] }),
+    initialize: async () => { calls.push('initialize'); state = 'ready'; return { ok: true }; },
+    on: h => { handler = h; return () => {}; },
+    send: async text => {
+      calls.push('send:' + String(text).slice(-24));
+      setTimeout(() => handler('aiToolCall', { calls: [{ name: 'get_current_date_time', arguments: {} }], allowed: [true], automaticToolCalling: false }), 0);
+      setTimeout(() => handler('aiDone', {}), 5);
+      return { ok: true };
+    },
+    executeTool: async o => { calls.push('execute:' + o.name); return { toolOk: true, json: '{"now":"2026-12-08T02:20:00+05:30"}' }; },
+    sendToolResults: async o => {
+      calls.push('results:' + (Array.isArray(o.results) ? o.results.length : 'NOT_A_LIST'));
+      setTimeout(() => handler('aiToken', { text: 'It is 2:20 AM on this device.' }), 0);
+      setTimeout(() => handler('aiDone', {}), 5);
+      return { ok: true };
+    },
+    cancel: async () => ({ ok: true })
+  };
+  const w = bootWithAi(ai);
+  await w.RumiChatUI.open(); await wait();
+  const host = w.document.getElementById('rumiChatView');
+  host.querySelector('#rcInput').value = 'please chat with me about moons';
+  host.querySelector('#rcSend').click();
+  await wait(250);
+  assert.ok(calls.includes('initialize'), 'an idle engine with a verified model is loaded, not refused');
+  assert.ok(calls.some(c => c.startsWith('send:')), 'and the question reaches the model');
+  assert.ok(calls.includes('execute:get_current_date_time'), 'the requested tool was executed');
+  assert.ok(calls.includes('results:1'), 'one result list reached the model, never an empty one');
+  assert.match(host.textContent, /2:20 AM on this device/, 'the answer after the tool call is shown');
+  assert.doesNotMatch(host.textContent, /can’t hold an open-ended conversation/, 'no refusal card on a device that can answer');
+});

@@ -388,6 +388,36 @@ Two things this report also demonstrates, because it was produced by v1.1.361:
   notes instead of letting the number masquerade as this run's own. Measuring one
   run in isolation means restarting the app first.
 
+Two later runs on v1.1.362 (02:28 and 02:29 IST) repeated both plans and added a
+caution the first pair could not show: sustained decode heats the handset.
+Thermal went `light` then `moderate` within ninety seconds, and throughput fell
+with it — decode 6.6 tok/s and TTFT 7.9 s on the warm-online run, against 8.95
+and 4.04 s half an hour earlier. **Treat every figure in this document as a
+thermal-state-dependent range**, and expect the third consecutive run to be the
+slowest. Battery stayed flat to the percent across each run (11 % → 11 %),
+which says nothing precise at that resolution.
+
+Those runs also exposed that the *gate* was never the whole product. The
+diagnostics conversation box and Chat with Rumi both looked dead on a device
+whose gate was green, for three separate reasons, all now fixed and tested:
+
+* The web bridge's `send`, `executeTool` and `sendToolResults` only understood
+  positional arguments, while the diagnostics screen passes one options object.
+  The model received the literal string `[object Object]`, the tool catalogue
+  refused the name `[object Object]`, and `sendToolResults` got an empty list
+  that the runtime rejected in silence — hence an Execute button that did
+  nothing and no error anywhere. The gate never touches those paths, which is
+  why it stayed green throughout.
+* The chat treated an idle engine as a dead end and refused conversation, even
+  though the verified model sat on disk. It now loads it on demand.
+* Nothing executed a tool the model requested mid-chat, so the turn closed on
+  the request. The chat now runs the same allow-listed execute-and-return loop
+  as the gate.
+
+A green gate proves the engine; it does not prove the conversation UI. Both
+need tests, and both now have them (`tests/rumi-bridge-args.test.js` drives the
+real bridge against a recording plugin in both call shapes).
+
 One defect this report exposed: its last phase is printed as `release_resources`
 — the *online* plan's name — inside an offline report. `releasePhase()` hardcoded
 it while every other phase honoured the name the plan declared, so the one
@@ -428,6 +458,9 @@ both spellings so reports already saved on devices still verify.
   costs no native round trips.
 * `rumi-ai/src/test/.../RumiAiGateSequenceTest.kt` — plan ordering, phase
   indices, tool-turn sequencing and the pass/skip/release verdict, on the JVM.
+* `tests/rumi-bridge-args.test.js` — the real platform bridge against a
+  recording plugin: both call shapes for send/executeTool/sendToolResults, and
+  that a stringified object can never reach the model as text.
 * `rumi-ai/src/test/…/RumiAiGateSequenceTest.kt` — the ordering rules whose
   violation segfaults: tool results are authorized only by an ended turn, a
   phase probe restores the host it captured, the verdict requires a teardown

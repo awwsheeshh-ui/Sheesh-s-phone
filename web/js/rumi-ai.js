@@ -334,11 +334,26 @@
       const usable = calls.filter((_, i) => allowed[i]);
       actions.innerHTML = '';
       if (!usable.length) return;
-      const run = document.createElement('button');
-      run.type = 'button';
-      run.textContent = `Execute ${usable.length} read-only tool${usable.length > 1 ? 's' : ''} and answer`;
-      run.addEventListener('click', () => executeTools(usable));
-      actions.append(run);
+      if (gateRunning) {
+        // During a gate run the native plan executes its own tools; a second
+        // executor here would race the phase that owns the conversation.
+        const run = document.createElement('button');
+        run.type = 'button';
+        run.textContent = `Execute ${usable.length} read-only tool${usable.length > 1 ? 's' : ''} and answer`;
+        run.addEventListener('click', () => executeTools(usable));
+        actions.append(run);
+        return;
+      }
+      // Interactive conversation: the model has ended its turn waiting for these
+      // results, and an operator pressing a button to continue is a conversation
+      // that feels broken. Execute now, exactly as the gate does, and say so.
+      actions.innerHTML = `<em>Executing ${usable.length} allow-listed tool${usable.length > 1 ? 's' : ''}…</em>`;
+      executeTools(usable).then(() => {
+        if (actions) actions.innerHTML = `<em>Results returned to the model; answer streaming above.</em>`;
+      }).catch(err => {
+        logLine(`tool execution failed: ${err && err.message || err}`);
+        if (actions) actions.innerHTML = '<em>Tool execution failed; see the log below.</em>';
+      });
     }
   }
 
@@ -357,6 +372,26 @@
 
   // ------------------------------------------------------------- streaming
 
+  /**
+   * Loads the engine when a conversation is about to need it.
+   *
+   * The gate releases everything it initializes, so after any gate run — or any
+   * app restart — the state is idle and a send fails with not_initialized, which
+   * reads as a dead conversation box. Presence of the verified model file is the
+   * only precondition; initialization is under a second warm.
+   */
+  async function ensureEngine() {
+    const status = await call('getStatus');
+    if (!status || status.ok === false) return;
+    const state = String(status.state || 'idle');
+    if (state === 'ready' || state === 'generating' || state === 'initializing') return;
+    const have = Number(status.modelBytesOnDisk || 0);
+    const need = Number(status.expectedBytes || 0);
+    if (!(need > 0 && have >= need)) return;
+    logLine(`engine is ${state}: initializing before send`);
+    await call('initialize', {});
+  }
+
   async function send() {
     const input = root?.querySelector('#raiInput');
     const text = String(input?.value || '').trim();
@@ -366,6 +401,7 @@
     pendingToolCalls = [];
     renderStream();
     logLine(`send: ${text.slice(0, 120)}`);
+    await ensureEngine();
     await call('send', { text });
   }
 

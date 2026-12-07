@@ -40,10 +40,15 @@
   }
 
   /** Honest, never-green-by-default model health. */
-  function modelHealth(status) {
+  function modelHealth(status, report) {
     if (!status || status.ok === false || status.code === 'plugin_absent') return { code: 'unavailable', usable: false, label: 'On-device AI unavailable', detail: 'This build has no local AI module. Memory, tasks and reminders still work.' };
     const state = String(status.state || 'idle');
-    const verified = status.gate === 'passed' || status.gate?.state === 'passed';
+    // status.gate is controller memory: after an app restart it reads not_run
+    // even on a device whose persisted report says PASSED, and the chat then
+    // told an operator with two passing runs that the test had not been run.
+    // The persisted report is the durable evidence; a restored one is not.
+    const verified = status.gate === 'passed' || status.gate?.state === 'passed'
+      || !!(report && report.passed && !report.restoredFromBackup);
     const note = verified ? 'Device acceptance test passed.' : 'Not verified on this device (acceptance test not run).';
     const map = {
       idle: { usable: false, label: 'Model not loaded', detail: 'Open Rumi Local AI to download or load the model. ' },
@@ -102,9 +107,37 @@
 
     async function aiStatus() { try { return ai?.getStatus ? await ai.getStatus() : null; } catch (_) { return null; } }
 
+    /** The report this device produced, or null. Persisted, so it survives restarts. */
+    async function aiReport() {
+      try {
+        const r = ai?.getAcceptanceReport ? await ai.getAcceptanceReport() : null;
+        return r && r.ok !== false && r.phases ? r : null;
+      } catch (_) { return null; }
+    }
+
     /** Plain conversation with the model. Streams into one Rumi message. */
     async function converse(userText, rumiMsg) {
-      const status = await aiStatus(); const health = modelHealth(status);
+      let status = await aiStatus();
+      let health = modelHealth(status, await aiReport());
+      // An engine that is merely idle or released is not a dead end. The model
+      // file is verified on disk, initialization is under a second warm, and
+      // refusing the conversation here is what made the chat look dead on a
+      // device that had passed the gate twice. Load it and carry on; if the
+      // load fails, the honest card below still explains everything.
+      if (!health.usable && (health.code === 'idle' || health.code === 'closed') && ai?.initialize) {
+        const have = Number(status?.modelBytesOnDisk || 0);
+        const need = Number(status?.expectedBytes || 0);
+        if (status && need > 0 && have >= need) {
+          rumiMsg.text = 'Loading the on-device model…';
+          rumiMsg.meta = { type: 'ai', streaming: true, model: { code: 'initializing' } };
+          try { onChange(rumiMsg); } catch (_) {}
+          const r = await Promise.resolve(ai.initialize({})).catch(() => ({ ok: false, code: 'init_failed' }));
+          if (!r || r.ok !== false) {
+            status = await aiStatus();
+            health = modelHealth(status, await aiReport());
+          }
+        }
+      }
       if (!health.usable) {
         rumiMsg.text = `${health.label}. I can’t hold an open-ended conversation right now, but I can still remember things, manage tasks, reminders, goals and habits, and write journal notes. ${health.detail}`;
         rumiMsg.meta = { type: 'model_unavailable', model: { code: health.code } };
@@ -117,9 +150,33 @@
         let settled = false, unsub = () => {};
         const finish = (patch = {}) => { if (settled) return; settled = true; clearTimeout(timer); try { unsub(); } catch (_) {} rumiMsg.meta.streaming = false; Object.assign(rumiMsg.meta, patch); resolve(); };
         const timer = setTimeout(() => finish({ type: 'ai_error', error: 'timeout' }), MODEL_WAIT_MS);
+        // The model ends a turn to ask for a tool and waits. Nothing answered it
+        // here, so the turn closed on the request and the chat looked like it
+        // had ignored the message. Execute the allow-listed calls and return the
+        // results, exactly as the acceptance gate does, then let the model's
+        // real answer stream in. The first aiDone belongs to the requesting
+        // turn and must not close the message.
+        let awaitingToolAnswer = false;
+        let toolTurns = 0;
+        const answerToolCalls = async data => {
+          if (toolTurns >= 3) return;
+          const calls = Array.isArray(data.calls) ? data.calls : [];
+          const allowed = Array.isArray(data.allowed) ? data.allowed : calls.map(() => false);
+          const usable = calls.filter((_, i) => allowed[i]);
+          if (!usable.length) return;
+          toolTurns += 1;
+          awaitingToolAnswer = true;
+          const results = [];
+          for (const c of usable) {
+            const res = await Promise.resolve(ai.executeTool({ name: c.name, arguments: JSON.stringify(c.arguments || {}) })).catch(() => null);
+            results.push({ name: c.name, json: res?.toolOk ? String(res.json || '{}') : JSON.stringify({ error: res?.error || 'tool failed' }) });
+          }
+          await Promise.resolve(ai.sendToolResults({ callId: 'chat', results })).catch(() => {});
+        };
         unsub = ai.on((name, data) => {
           if (name === 'aiToken') { rumiMsg.text += String(data.text || ''); try { onChange(rumiMsg); } catch (_) {} }
-          else if (name === 'aiDone') finish();
+          else if (name === 'aiToolCall') { answerToolCalls(data); }
+          else if (name === 'aiDone') { if (awaitingToolAnswer) { awaitingToolAnswer = false; return; } finish(); }
           else if (name === 'aiCancelled') finish({ cancelled: true });
           else if (name === 'aiError') finish({ type: 'ai_error', error: String(data.code || 'error'), detail: String(data.message || '').slice(0, 200) });
         });
