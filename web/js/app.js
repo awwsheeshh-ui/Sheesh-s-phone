@@ -581,9 +581,9 @@
   const updater=()=>window.Capacitor?.Plugins?.SheeshUpdater;
   const updateFormatBytes=n=>{if(!n)return '0 B';const u=['B','KB','MB','GB'];let x=n,i=0;while(x>=1024&&i<u.length-1){x/=1024;i++}return `${x.toFixed(i?1:0)} ${u[i]}`};
   const formatReleaseNotes=raw=>String(raw||'Release notes were not provided.')
-    .replace(/^#{1,6}\\s*/gm,'')
-    .replace(/^\\s*[-*]\\s+/gm,'• ')
-    .replace(/\\*\\*(.*?)\\*\\*/g,'$1')
+    .replace(/^#{1,6}\s*/gm,'')
+    .replace(/^\s*[-*]\s+/gm,'• ')
+    .replace(/\*\*(.*?)\*\*/g,'$1')
     .replace(/`([^`]+)`/g,'$1')
     .trim();
   function showUpdateDialog(state){
