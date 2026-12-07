@@ -274,3 +274,73 @@
   word-break: break-all;
   color: var(--muted, #a09eb2);
 }
+
+/* Acceptance gate progress: what the run is doing right now.
+   Without this the gate was ten minutes of silence behind an enabled button. */
+.rai-gate {
+  margin: 12px 0 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface, #1b1f2a);
+  border: 1px solid color-mix(in srgb, var(--muted, #a09eb2) 22%, transparent);
+}
+
+.rai-gate[hidden] {
+  display: none;
+}
+
+.rai-gate #raiGateStep {
+  flex-shrink: 0;
+  margin-left: 10px;
+  font-size: .78rem;
+  font-weight: 600;
+  color: var(--text, #eceaf6);
+}
+
+.rai-steps {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rai-steps li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  grid-template-areas: "mark name time" ". detail detail";
+  gap: 2px 8px;
+  align-items: baseline;
+  font-size: .78rem;
+  line-height: 1.4;
+}
+
+.rai-steps li > span {
+  grid-area: mark;
+  font-weight: 700;
+}
+
+.rai-steps li > strong {
+  grid-area: name;
+  font-weight: 600;
+  color: var(--text, #eceaf6);
+}
+
+.rai-steps li > em {
+  grid-area: time;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted, #a09eb2);
+}
+
+.rai-steps li > small {
+  grid-area: detail;
+  color: var(--muted, #a09eb2);
+  overflow-wrap: anywhere;
+}
+
+.rai-steps li.pass > span { color: #3fae6a; }
+.rai-steps li.skip > span { color: var(--muted, #a09eb2); }
+.rai-steps li.fail > span { color: #e0524d; }
+.rai-steps li.fail > strong { color: #e0524d; }

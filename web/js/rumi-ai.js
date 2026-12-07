@@ -21,6 +21,16 @@
   let streamText = '';
   let pendingToolCalls = [];
 
+  /* Live acceptance-gate state.
+   *
+   * The gate runs for minutes on a native thread that outlives this screen, so
+   * "is it running" comes from the plugin (`status.gate`) as well as from the
+   * progress events: reopening the screen mid-run has to look like a run in
+   * progress, not like an idle screen offering a tap that will be refused. */
+  let gateRunning = false;
+  let gateSteps = [];
+  let gateMeta = null;
+
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
@@ -139,6 +149,13 @@
           <button type="button" data-rai-gate-offline class="ghost">Run offline phase</button>
           <button type="button" data-rai-copy class="ghost">Copy report</button>
         </div>
+        <div class="rai-gate" id="raiGateProgress" hidden>
+          <div class="rai-row">
+            <div class="rai-bar"><span id="raiGateBar"></span></div>
+            <strong id="raiGateStep">—</strong>
+          </div>
+          <ul class="rai-steps" id="raiGateSteps"></ul>
+        </div>
         <p class="rai-hint" id="raiOfflineHint"></p>
         <pre class="rai-report" id="raiReport"></pre>
       </section>
@@ -159,8 +176,18 @@
     wire('inspect', () => call('inspectModel'));
     wire('delete', async () => {
       if (!window.confirm('Delete the downloaded model? You will need to download 2.6 GB again.')) return;
-      await call('deleteModel');
+      const res = await call('deleteModel');
+      // Deleting removes the artifact the engine and the model-info pane
+      // describe, so both are cleared rather than left showing a model that is
+      // no longer on disk.
+      streamText = '';
+      pendingToolCalls = [];
+      renderStream();
+      const info = root?.querySelector('#raiModelInfo');
+      if (info) info.innerHTML = '';
+      renderEngine({ backend: '', initMillis: null, closed: true });
       await refresh();
+      logLine(res?.deleted === false ? 'delete refused by the module' : 'model deleted; storage reclaimed');
     });
     wire('init', () => call('initialize', { maxNumTokens: 0, threadCount: 0 }));
     wire('close', async () => { await call('close'); await refresh(); });
@@ -250,14 +277,40 @@
           logLine('engine closed; resources released');
           renderEngine({ backend: '', initMillis: null, closed: true });
           break;
+        case 'aiGateProgress':
+          onGateProgress(data);
+          break;
         case 'aiAcceptance':
           onReport(data);
           break;
         default:
           break;
       }
-      refresh({ quiet: true });
+      if (!NO_REFRESH.has(name)) scheduleQuietRefresh();
     });
+  }
+
+  /* A quiet refresh is a native round trip: getStatus() stats the model file,
+   * runs a StatFs for free space and asks the JNI whether it loaded. Tokens
+   * arrive many times a second during a conversation, and asking for all of
+   * that per token floods the bridge — on a busy device that is indistinguishable
+   * from a hang, and it competes with the inference that is actually running.
+   * High-frequency events that already carry their own numbers are excluded, and
+   * everything else is coalesced into one refresh. */
+  const NO_REFRESH = new Set(['aiToken', 'aiThought', 'aiFirstToken', 'aiDownloadProgress']);
+  const QUIET_REFRESH_MILLIS = 400;
+  let quietRefreshPending = false;
+  let quietRefreshTimer = null;
+
+  function scheduleQuietRefresh() {
+    if (quietRefreshPending) return;
+    quietRefreshPending = true;
+    if (quietRefreshTimer) clearTimeout(quietRefreshTimer);
+    quietRefreshTimer = setTimeout(() => {
+      quietRefreshPending = false;
+      quietRefreshTimer = null;
+      Promise.resolve().then(() => refresh({ quiet: true })).catch(() => {});
+    }, QUIET_REFRESH_MILLIS);
   }
 
   // ------------------------------------------------------------- tool calls
@@ -354,13 +407,105 @@
     host.innerHTML = rows.map(([k, v]) => `<div><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('');
   }
 
+  // ------------------------------------------------------------ gate progress
+
+  /**
+   * Tracks a running gate.
+   *
+   * The native side announces every phase before and after it runs, so the
+   * screen can say what is happening instead of sitting on `GATE: NOT RUN` for
+   * ten minutes while the buttons look tappable.
+   */
+  function onGateProgress(data) {
+    const kind = String(data.kind || '');
+    gateMeta = {
+      index: Number(data.gatePhaseIndex ?? -1),
+      count: Number(data.gatePhaseCount || 0),
+      label: String(data.gatePhaseLabel || ''),
+      phase: String(data.gatePhase || ''),
+      offline: !!data.gateOffline,
+      elapsed: Number(data.gateElapsedMillis || 0)
+    };
+    if (kind === 'started') {
+      gateRunning = true;
+      gateSteps = [];
+      logLine(`acceptance gate started · ${gateMeta.count} phases${gateMeta.offline ? ' · offline' : ''}`);
+    } else if (kind === 'phase') {
+      gateRunning = true;
+      logLine(`gate ${stepNo()}/${gateMeta.count}: ${gateMeta.label || gateMeta.phase}`);
+    } else if (kind === 'phase_result') {
+      gateSteps.push({
+        name: gateMeta.phase,
+        label: gateMeta.label,
+        ok: !!data.ok,
+        skipped: !!data.skipped,
+        detail: String(data.detail || ''),
+        durationMillis: Number(data.durationMillis ?? -1)
+      });
+      const verdict = data.ok ? 'pass' : data.skipped ? 'skip' : 'FAIL';
+      logLine(`gate ${gateMeta.phase}: ${verdict}${Number(data.durationMillis) >= 0 ? ` (${(Number(data.durationMillis) / 1000).toFixed(1)} s)` : ''}`);
+    } else if (kind === 'finished') {
+      gateRunning = false;
+      logLine(`acceptance gate finished · passed=${data.passed === true}`);
+    } else if (kind === 'abandoned') {
+      gateRunning = false;
+      logLine(`acceptance gate abandoned: ${data.reason || 'unknown reason'}`);
+    }
+    safe('gate progress', renderGateProgress);
+    safe('report', renderReport);
+  }
+
+  function stepNo() {
+    const i = Number(gateMeta?.index ?? -1);
+    return i >= 0 ? i + 1 : gateSteps.length;
+  }
+
+  /** Draws the bar, the current step label and the phases recorded so far. */
+  function renderGateProgress() {
+    const box = root?.querySelector('#raiGateProgress');
+    if (!box) return;
+    box.hidden = !gateRunning && gateSteps.length === 0;
+    const count = Math.max(1, Number(gateMeta?.count || 0) || gateSteps.length || 1);
+    const done = gateRunning ? Math.max(0, Number(gateMeta?.index ?? 0)) : gateSteps.length;
+    const bar = root?.querySelector('#raiGateBar');
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, Math.round((done / count) * 100)))}%`;
+    const step = root?.querySelector('#raiGateStep');
+    if (step) {
+      step.textContent = gateRunning
+        ? `Step ${Math.min(count, stepNo())} of ${count} · ${gateMeta?.label || gateMeta?.phase || 'working'}${gateMeta?.offline ? ' · offline' : ''}`
+        : (gateSteps.length ? `Last run recorded ${gateSteps.length} of ${count} phases` : '—');
+    }
+    const list = root?.querySelector('#raiGateSteps');
+    if (list) {
+      // Skipped first: a phase that never ran is not a pass, and the report
+      // text says [SKIP] for the same phase, so the two must agree.
+      list.innerHTML = gateSteps.map(st => `
+        <li class="${st.skipped ? 'skip' : st.ok ? 'pass' : 'fail'}">
+          <span aria-hidden="true">${st.skipped ? '–' : st.ok ? '✓' : '✗'}</span>
+          <strong>${esc(st.label || st.name)}</strong>
+          ${st.durationMillis >= 0 ? `<em>${(st.durationMillis / 1000).toFixed(1)} s</em>` : ''}
+          ${st.detail ? `<small>${esc(st.detail)}</small>` : ''}
+        </li>`).join('');
+    }
+    syncControls();
+  }
+
   // ---------------------------------------------------------------- report
 
   function onReport(data) {
     state.report = data;
     persist();
-    renderReport();
-    logLine(`acceptance test ${data.passed ? 'PASSED' : 'DID NOT PASS'}`);
+    safe('report', renderReport);
+    // The report is where the real device facts come from — SoC, GPU renderer,
+    // thermal state, RAM and peak RSS are sampled during the run, so the
+    // "This device" card only fills in once it lands.
+    safe('device', () => renderDevice(state.status || {}));
+    safe('gate progress', renderGateProgress);
+    if (data && data.ok !== false) {
+      logLine(`acceptance test ${data.passed ? 'PASSED' : 'DID NOT PASS'}`);
+    } else {
+      logLine(`acceptance test reported a failure: ${data?.code || ''} ${data?.error || ''}`.trim());
+    }
   }
 
   function renderReport() {
@@ -368,7 +513,10 @@
     const pre = root?.querySelector('#raiReport');
     const report = state.report;
     if (gate) {
-      if (!report || report.ok === false) {
+      if (gateRunning) {
+        gate.textContent = 'gate: RUNNING';
+        gate.className = 'rai-pill warn';
+      } else if (!report || report.ok === false) {
         gate.textContent = 'gate: not run';
         gate.className = 'rai-pill';
       } else if (report.restoredFromBackup) {
@@ -383,9 +531,11 @@
     }
     if (pre) {
       pre.textContent = report?.formatted
-        || (report ? JSON.stringify(report, null, 2) : 'No acceptance report yet. Run the gate on this device.');
+        || (report && report.phases ? JSON.stringify(report, null, 2)
+          : 'No acceptance report yet. Run the gate on this device.');
     }
     renderNotice();
+    syncControls();
   }
 
   function renderNotice() {
@@ -395,6 +545,10 @@
     // Only a run on THIS device counts as verification.
     const passed = !!(report && report.passed && !report.restoredFromBackup);
     el.className = `rai-notice ${passed ? 'ok' : 'warn'}`;
+    if (gateRunning) {
+      el.innerHTML = `<strong>The acceptance gate is running on this device.</strong> ${esc(gateMeta?.label || 'Working')} — this takes several minutes and the engine is busy, so the other controls stay disabled until it finishes. Keep the app in the foreground and the screen on.`;
+      return;
+    }
     if (report?.restoredFromBackup) {
       el.innerHTML = `<strong>This report was restored from a backup — it did not run here.</strong> It proves nothing about this device. Run the acceptance gate below before treating local AI as verified.`;
       return;
@@ -436,10 +590,30 @@
       if (!opts.quiet) logLine(`status unavailable: ${status?.code || 'unknown'}`);
       return;
     }
+    // The native side is the authority on whether a gate is running: this screen
+    // can be closed and reopened, or the whole app restarted, mid-run.
+    const wasRunning = gateRunning;
+    gateRunning = status.gate === 'running';
+    if (gateRunning) {
+      gateMeta = {
+        index: Number(status.gatePhaseIndex ?? -1),
+        count: Number(status.gatePhaseCount || 0),
+        label: String(status.gatePhaseLabel || ''),
+        phase: String(status.gatePhase || ''),
+        offline: !!status.gateOffline,
+        elapsed: Number(status.gateElapsedMillis || 0)
+      };
+      if (!wasRunning) logLine(`rejoined an acceptance gate already running: ${gateMeta.label || gateMeta.phase || 'unknown phase'}`);
+    }
     safe('manifest', () => renderManifest(status));
     safe('device', () => renderDevice(status));
     safe('progress', () => renderProgress(status.modelBytesOnDisk, status.expectedBytes, pct(status.modelBytesOnDisk, status.expectedBytes)));
     safe('availability', () => renderAvailability(status));
+    safe('gate progress', renderGateProgress);
+    // The badge and the notice are drawn from gateRunning, which only this call
+    // can change, so a screen reopened mid-run has to redraw them. Without this
+    // the header kept reading `gate: not run` over a live run.
+    if (gateRunning !== wasRunning) safe('report', renderReport);
     // Pull the stored report if the UI has none yet.
     if (!state.report) {
       try {
@@ -515,18 +689,47 @@
     el.innerHTML = rows.map(([k, v]) => `<div><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('');
   }
 
-  /**
-   * Enables only what can work: Initialize needs a verified model and a JNI
-   * library that loads on this ABI, and the download is refused outright on an
-   * unsupported ABI rather than fetching 2.6 GB that could never run.
-   */
+  /** Remembers the last status and re-syncs the controls against it. */
   function renderAvailability(s) {
-    const initBtn = root?.querySelector('[data-rai-init]');
-    if (initBtn) initBtn.disabled = !(s.downloaded && s.nativeLibraryAvailable);
-    const downloadBtn = root?.querySelector('[data-rai-download]');
-    if (downloadBtn) downloadBtn.disabled = s.nativeLibraryAvailable === false;
-    const gateBtn = root?.querySelector('[data-rai-gate]');
-    if (gateBtn) gateBtn.disabled = s.nativeLibraryAvailable === false;
+    state.status = s || {};
+    syncControls();
+  }
+
+  /**
+   * The single owner of every button's disabled state.
+   *
+   * Two independent things gate these controls: what this device can do, and
+   * whether a run is in flight. Letting two renderers each set `disabled` means
+   * whichever ran last silently wins, so both are decided here.
+   *
+   * While the acceptance gate runs it owns the engine, and everything that would
+   * touch the engine is refused up front instead of failing deep in native code
+   * — deleting the model mid-run, or initializing a second engine, is how a
+   * diagnostics screen turns into a crash.
+   */
+  function syncControls() {
+    const s = state.status || {};
+    const unsupported = s.nativeLibraryAvailable === false;
+    const set = (sel, disabled) => {
+      const el = root?.querySelector(sel);
+      if (el) el.disabled = disabled;
+    };
+    set('[data-rai-download]', gateRunning || unsupported);
+    set('[data-rai-cancel-download]', gateRunning);
+    set('[data-rai-verify]', gateRunning || unsupported);
+    set('[data-rai-inspect]', gateRunning || unsupported);
+    set('[data-rai-delete]', gateRunning);
+    // Strict on purpose: Initialize needs positive proof of both a verified
+    // model and a JNI library that loads here. Unknown is not yes, and enabling
+    // it on an unknown status invites a native failure with no model to show.
+    set('[data-rai-init]', gateRunning || !(s.downloaded === true && s.nativeLibraryAvailable === true));
+    set('[data-rai-close]', gateRunning);
+    set('[data-rai-send]', gateRunning);
+    set('[data-rai-cancel]', gateRunning);
+    set('[data-rai-gate]', gateRunning || unsupported);
+    set('[data-rai-gate-offline]', gateRunning || unsupported);
+    // Copying is only meaningful once a report exists.
+    set('[data-rai-copy]', !(state.report && state.report.phases));
   }
 
   function renderProgress(done, total, percent) {

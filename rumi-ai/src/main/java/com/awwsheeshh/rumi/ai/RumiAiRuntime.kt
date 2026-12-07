@@ -18,9 +18,11 @@ import com.google.ai.edge.litertlm.Modality
 import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.ToolCall
 import com.google.ai.edge.litertlm.tool
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -41,6 +43,15 @@ import java.util.concurrent.atomic.AtomicReference
  *    model), and inference is blocking too. Everything runs on [executor], a
  *    single-thread executor: one model, one in-flight operation, no locks
  *    needed around the native handle.
+ *  - one native operation at a time, *actually*. [Conversation.sendMessageAsync]
+ *    returns as soon as the JNI call is queued and the decode continues on
+ *    LiteRT-LM's own thread, so a single-thread executor does not serialize
+ *    anything by itself: [send] holds the AI thread until `onDone`/`onError`
+ *    arrives. Two native calls on one conversation handle do not throw — they
+ *    segfault, and the process dies with no Java stack trace.
+ *  - teardown on the owning thread. [close] queues the release of the
+ *    conversation and engine handles on [executor] instead of freeing them from
+ *    whatever thread called it (the main thread, via `handleOnDestroy`).
  *
  * Backend policy: CPU only. GPU is *not* attempted by default — a generic GPU
  * delegate does not support every Gemma bundle, and the `-gpu` artifact is a
@@ -229,22 +240,7 @@ class RumiAiRuntime(private val context: Context) {
 
         val toolProviders = tools?.providers() ?: emptyList()
         val conversation = try {
-            engine.createConversation(
-                ConversationConfig(
-                    systemInstruction = Contents.of(SYSTEM_INSTRUCTION),
-                    samplerConfig = SamplerConfig(
-                        topK = DEFAULT_TOP_K,
-                        topP = DEFAULT_TOP_P,
-                        temperature = DEFAULT_TEMPERATURE
-                    ),
-                    tools = toolProviders,
-                    // Manual tool calling: the model proposes, the app decides.
-                    // Automatic execution would let an unverified local model
-                    // invoke app actions with no confirmation step.
-                    automaticToolCalling = false,
-                    maxOutputToken = DEFAULT_MAX_OUTPUT_TOKENS
-                )
-            )
+            newConversation(engine)
         } catch (t: Throwable) {
             safeCloseEngine(engine)
             engineRef.set(null)
@@ -300,6 +296,7 @@ class RumiAiRuntime(private val context: Context) {
         var firstTokenAt = 0L
         val pieces = StringBuilder()
         var sawToolCall = false
+        val finished = CountDownLatch(1)
 
         try {
             conversation.sendMessageAsync(
@@ -340,10 +337,14 @@ class RumiAiRuntime(private val context: Context) {
                                 benchmark = benchmark
                             )
                         )
+                        // Released last: whoever is waiting on the AI thread must
+                        // not see it free before every listener has been served.
+                        finished.countDown()
                     }
 
                     override fun onError(throwable: Throwable) {
                         generating.set(false)
+                        finished.countDown()
                         report(throwable, phase = "stream")
                     }
                 },
@@ -352,6 +353,30 @@ class RumiAiRuntime(private val context: Context) {
         } catch (t: Throwable) {
             generating.set(false)
             report(t, phase = "sendMessageAsync")
+            return@submit
+        }
+
+        // Hold the AI thread until the native decode is genuinely over.
+        //
+        // sendMessageAsync() returned the moment the JNI call was queued, so
+        // without this the executor is free while generation is still running
+        // inside the same conversation handle. The next queued task — a tool
+        // result, a cancel, a close — would then touch that handle concurrently,
+        // which kills the process rather than throwing. This is what the
+        // acceptance gate hit: it returned tool results from inside the callback
+        // that reported the tool call, i.e. mid-decode.
+        if (!finished.await(GENERATION_BACKSTOP_SECONDS, TimeUnit.SECONDS)) {
+            generating.set(false)
+            Log.w(TAG, "generation did not report completion within $GENERATION_BACKSTOP_SECONDS s")
+            try {
+                conversation.cancelProcess()
+            } catch (t: Throwable) {
+                Log.w(TAG, "cancel after generation timeout failed: ${t.message}")
+            }
+            listener?.onError(
+                "generation_timeout",
+                "Generation did not complete within $GENERATION_BACKSTOP_SECONDS s and was cancelled."
+            )
         }
     }
 
@@ -361,6 +386,12 @@ class RumiAiRuntime(private val context: Context) {
      * Used with `automaticToolCalling = false`: the app executes a validated
      * tool itself, then returns the JSON result. [results] maps tool name to
      * the JSON string produced by [RumiAiTools].
+     *
+     * Callers must wait for the turn that requested the tools to finish. This
+     * method also refuses to run while a decode is in flight, because a second
+     * native call on a busy conversation is a process-killing segfault rather
+     * than an exception — see [RumiAiGateSequence.ToolTurn] for the rule the
+     * acceptance gate follows.
      */
     fun sendToolResults(callId: String, results: List<Pair<String, String>>) = submit {
         val conversation = conversationRef.get()
@@ -372,10 +403,18 @@ class RumiAiRuntime(private val context: Context) {
             listener?.onError("no_tool_results", "No tool results to return.")
             return@submit
         }
+        if (!awaitIdle(TOOL_RESULT_WAIT_SECONDS)) {
+            listener?.onError(
+                "busy",
+                "The previous turn is still generating; tool results were not sent. " +
+                    "Wait for it to finish, then return them."
+            )
+            return@submit
+        }
         try {
             val contents = Contents.of(
                 results.map { (name, json) ->
-                    com.google.ai.edge.litertlm.Content.ToolResponse(name, json)
+                    com.google.ai.edge.litertlm.Content.ToolResponse(name, toolPayload(json))
                 }
             )
             val response = conversation.sendMessage(Message.tool(contents))
@@ -398,73 +437,214 @@ class RumiAiRuntime(private val context: Context) {
         Log.d(TAG, "tool results returned for $callId")
     }
 
+    /**
+     * Blocks until no generation is in flight, or [seconds] have passed.
+     *
+     * Runs on the AI thread, so it is a backstop rather than the main defence:
+     * [send] already holds that thread for the duration of a decode. It matters
+     * when a decode outlived its backstop timeout and the next task would
+     * otherwise meet it inside the native handle.
+     */
+    private fun awaitIdle(seconds: Long): Boolean {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds)
+        while (generating.get()) {
+            if (System.nanoTime() > deadline) return false
+            try {
+                Thread.sleep(IDLE_POLL_MILLIS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
+            }
+        }
+        return true
+    }
+
+    /**
+     * Converts a tool's JSON result into the shape the runtime serializes.
+     *
+     * `Content.ToolResponse.response` goes through the library's
+     * `Any?.toJsonElement()`, which maps a `String` to a JSON *primitive* and a
+     * `Map` to a JSON *object*. Passing the raw text would hand the model an
+     * escaped string where its own automatic-tool path sends an object, so the
+     * result is parsed into plain Kotlin collections first.
+     */
+    private fun toolPayload(json: String): Any? = try {
+        plainJson(org.json.JSONObject(json))
+    } catch (_: Throwable) {
+        // Not a JSON object — a bare array, or text a tool produced. Send it as
+        // a string rather than dropping the result the model asked for.
+        json
+    }
+
+    private fun plainJson(value: Any?): Any? = when {
+        value == null -> null
+        // JSONObject.NULL is a sentinel instance, not a type, so it is compared
+        // rather than matched with `is`.
+        value == org.json.JSONObject.NULL -> null
+        value is org.json.JSONObject -> {
+            val map = LinkedHashMap<String, Any?>()
+            val keys = value.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                map[key] = plainJson(value.opt(key))
+            }
+            map
+        }
+        value is org.json.JSONArray -> (0 until value.length()).map { plainJson(value.opt(it)) }
+        else -> value
+    }
+
     // -------------------------------------------------------------- cancel
 
     /**
      * Cancels an in-flight generation.
      *
-     * LiteRT-LM documents that a cancelled session/conversation must not be
-     * reused (b/450903294: the internal state is not rolled back), so the
-     * conversation is discarded and recreated from the still-valid engine.
+     * Deliberately *not* dispatched through [submit]: [send] holds the AI thread
+     * until the decode reports completion, so a queued cancel would only run
+     * after the generation had already finished and Stop would do nothing.
+     * `cancelProcess()` is the one native call the library documents as safe
+     * from another thread during generation — that is its entire purpose.
+     *
+     * LiteRT-LM documents that a cancelled conversation must not be reused
+     * (b/450903294: the internal state is not rolled back), so the rebuild is
+     * queued on the AI thread and runs once the interrupted decode has let go of
+     * the handle.
      */
-    fun cancel() = submit {
+    fun cancel() {
         cancelRequested.set(true)
         val conversation = conversationRef.get()
         if (conversation == null || !conversation.isAlive) {
             generating.set(false)
             listener?.onCancelled()
-            return@submit
+            return
         }
         try {
             conversation.cancelProcess()
         } catch (t: Throwable) {
             Log.w(TAG, "cancelProcess failed: ${t.message}")
         }
-        generating.set(false)
-        // Do not reuse a cancelled conversation.
-        safeCloseConversation(conversation)
-        conversationRef.set(null)
-        val engine = engineRef.get()
-        if (engine != null && engine.isInitialized()) {
-            try {
-                conversationRef.set(
-                    engine.createConversation(
-                        ConversationConfig(
-                            systemInstruction = Contents.of(SYSTEM_INSTRUCTION),
-                            samplerConfig = SamplerConfig(DEFAULT_TOP_K, DEFAULT_TOP_P, DEFAULT_TEMPERATURE),
-                            tools = tools?.providers() ?: emptyList(),
-                            automaticToolCalling = false,
-                            maxOutputToken = DEFAULT_MAX_OUTPUT_TOKENS
-                        )
-                    )
-                )
+        submit {
+            generating.set(false)
+            if (closed.get()) {
                 listener?.onCancelled()
                 return@submit
-            } catch (t: Throwable) {
-                Log.w(TAG, "conversation recreate after cancel failed: ${t.message}")
             }
+            // Do not reuse a cancelled conversation.
+            safeCloseConversation(conversation)
+            conversationRef.set(null)
+            val engine = engineRef.get()
+            if (engine != null && engine.isInitialized()) {
+                try {
+                    conversationRef.set(newConversation(engine))
+                    listener?.onCancelled()
+                    return@submit
+                } catch (t: Throwable) {
+                    Log.w(TAG, "conversation recreate after cancel failed: ${t.message}")
+                }
+            }
+            listener?.onCancelled()
         }
-        listener?.onCancelled()
     }
+
+    /**
+     * Opens a conversation with the app's fixed policy.
+     *
+     * One definition on purpose: the initial conversation and the one rebuilt
+     * after a cancel must carry identical configuration, including
+     * `automaticToolCalling = false`.
+     */
+    private fun newConversation(engine: Engine): Conversation = engine.createConversation(
+        ConversationConfig(
+            systemInstruction = Contents.of(SYSTEM_INSTRUCTION),
+            samplerConfig = SamplerConfig(
+                topK = DEFAULT_TOP_K,
+                topP = DEFAULT_TOP_P,
+                temperature = DEFAULT_TEMPERATURE
+            ),
+            tools = tools?.providers() ?: emptyList(),
+            // Manual tool calling: the model proposes, the app decides.
+            // Automatic execution would let an unverified local model
+            // invoke app actions with no confirmation step.
+            automaticToolCalling = false,
+            maxOutputToken = DEFAULT_MAX_OUTPUT_TOKENS
+        )
+    )
 
     // --------------------------------------------------------------- close
 
     /**
-     * Releases everything exactly once: conversation first, then engine, then
-     * the executor. Idempotent and safe to call from any thread.
+     * Releases everything exactly once: conversation first, then engine.
+     * Idempotent and safe to call from any thread.
+     *
+     * The teardown runs on [executor], never on the caller's thread.
+     * `handleOnDestroy()` reaches this from the main thread, the acceptance gate
+     * from its own, and the plugin's `close` from Capacitor's bridge thread —
+     * while a decode may still be inside the native handle. Freeing a
+     * conversation or engine from a foreign thread at that moment is a segfault,
+     * not an exception, and it is what killed the app when the operator
+     * navigated away mid-run. Queuing it puts the release behind whatever the AI
+     * thread is finishing.
      */
     fun close() {
         if (!closed.compareAndSet(false, true)) return
-        conversationRef.getAndSet(null)?.let { safeCloseConversation(it) }
-        engineRef.getAndSet(null)?.let { safeCloseEngine(it) }
-        initialized.set(false)
-        generating.set(false)
-        activeBackend = ""
+
+        // 1. Ask an in-flight decode to stop first, so the queued teardown is not
+        //    waiting on a generation nobody is going to read.
+        val live = conversationRef.get()
+        if (generating.get() && live != null && live.isAlive) {
+            cancelRequested.set(true)
+            try {
+                live.cancelProcess()
+            } catch (t: Throwable) {
+                Log.w(TAG, "cancelProcess during close failed: ${t.message}")
+            }
+        }
+
+        // 2. Release on the owning thread: conversation before engine, because
+        //    closing the engine first leaves the conversation pointing at freed
+        //    native memory.
+        val teardown = Runnable {
+            conversationRef.getAndSet(null)?.let { safeCloseConversation(it) }
+            engineRef.getAndSet(null)?.let { safeCloseEngine(it) }
+            initialized.set(false)
+            generating.set(false)
+            activeBackend = ""
+        }
+        val queued = try {
+            val future = executor.submit(teardown)
+            try {
+                future.get(TEARDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                true
+            } catch (_: TimeoutException) {
+                // Leave it to the AI thread rather than freeing the handle here.
+                // An unfinished release costs memory this process is about to
+                // give back anyway; a concurrent free costs the process.
+                Log.w(TAG, "teardown did not finish within $TEARDOWN_TIMEOUT_SECONDS s; the AI thread will complete it")
+                false
+            }
+        } catch (_: InterruptedException) {
+            // This thread was interrupted while waiting. That says nothing about
+            // the AI thread, so leave the release to it.
+            Thread.currentThread().interrupt()
+            Log.w(TAG, "interrupted while waiting for teardown; the AI thread will complete it")
+            false
+        } catch (t: Throwable) {
+            // The executor already stopped (awaitQuiesce ran, or a previous close
+            // finished), so nothing is executing and this thread may do it.
+            Log.w(TAG, "teardown could not be queued (${t.javaClass.simpleName}); running it here")
+            runCatching { teardown.run() }
+            false
+        }
+
         executor.shutdown()
         try {
-            if (!executor.awaitTermination(2, TimeUnit.SECONDS)) executor.shutdownNow()
+            val grace = if (queued) 1L else TEARDOWN_TIMEOUT_SECONDS
+            if (!executor.awaitTermination(grace, TimeUnit.SECONDS)) {
+                // Never shutdownNow(): interrupting a thread that is inside JNI
+                // can abort the native runtime mid-call.
+                Log.w(TAG, "AI thread still busy after close; leaving it to finish")
+            }
         } catch (_: InterruptedException) {
-            executor.shutdownNow()
             Thread.currentThread().interrupt()
         }
         listener?.onClosed()
@@ -687,6 +867,31 @@ class RumiAiRuntime(private val context: Context) {
         const val DEFAULT_TOP_K: Int = 10
         const val DEFAULT_TOP_P: Double = 0.95
         const val DEFAULT_TEMPERATURE: Double = 0.8
+
+        /**
+         * Backstop on holding the AI thread for a decode.
+         *
+         * Deliberately longer than any caller's own timeout (the acceptance gate
+         * gives up at 300 s and cancels), so a wedged generation is reported by
+         * the caller's logic first and this only catches the case where no
+         * caller is watching.
+         */
+        const val GENERATION_BACKSTOP_SECONDS: Long = 900L
+
+        /** How long [sendToolResults] waits for a decode to finish before refusing. */
+        const val TOOL_RESULT_WAIT_SECONDS: Long = 30L
+
+        /** Poll interval while waiting for the native side to go idle. */
+        const val IDLE_POLL_MILLIS: Long = 20L
+
+        /**
+         * How long [close] waits for the queued teardown.
+         *
+         * Bounded because `handleOnDestroy()` calls this on the main thread and
+         * an unbounded wait there is an ANR. On timeout the release is left to
+         * the AI thread instead of being done from the caller's.
+         */
+        const val TEARDOWN_TIMEOUT_SECONDS: Long = 3L
 
         const val SYSTEM_INSTRUCTION: String =
             "You are Rumi, a small supportive companion living on this phone. " +

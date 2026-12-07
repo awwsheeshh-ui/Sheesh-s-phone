@@ -40,6 +40,17 @@ class RumiAiPlugin : Plugin() {
     private var lastReport: JSObject? = null
 
     /**
+     * Set once the bridge is going away.
+     *
+     * The gate runs for minutes on its own thread and outlives the screen that
+     * started it, so it can finish after `handleOnDestroy`. Posting to a dead
+     * WebView is at best wasted work and at worst a crash on a callback into a
+     * torn-down bridge, so every delivery is checked against this first.
+     */
+    @Volatile
+    private var destroyed = false
+
+    /**
      * Whether the module answers at all.
      *
      * Normally true; exists so a stripped or ABI-mismatched build degrades to
@@ -60,10 +71,33 @@ class RumiAiPlugin : Plugin() {
         RumiAiBridge.setDataProvider(context, Provider())
     }
 
+    /**
+     * Deliberately does nothing.
+     *
+     * Backgrounding the app must not tear the engine down: a 2.59 GB model takes
+     * minutes to initialize, an acceptance gate takes longer, and the operator
+     * is told to enable airplane mode mid-run — which on most devices means
+     * leaving the app. Closing here would abort a legitimate run every time the
+     * screen went dark. Inference is CPU work on the module's own thread with no
+     * UI callback, so it is safe to keep running; teardown belongs in
+     * [handleOnDestroy].
+     */
+    override fun handleOnPause() {
+        super.handleOnPause()
+    }
+
     override fun handleOnDestroy() {
-        // LiteRT-LM resources must not outlive their owner: closing releases the
-        // Conversation and then the Engine, exactly once.
-        runCatching { RumiAiBridge.close(context) }
+        destroyed = true
+        // LiteRT-LM resources must not outlive their owner: retiring releases the
+        // Conversation and then the Engine exactly once, and refuses to build
+        // another one while no host is listening. The module queues that release
+        // on its own AI thread — freeing a native handle from the main thread
+        // while a decode is inside it kills the process, and this is reached from
+        // the main thread.
+        runCatching { RumiAiBridge.retire(context) }
+        // A gate in flight will not be able to report through this bridge. Leave
+        // the running state so a relaunch does not inherit a stuck `running`.
+        runCatching { RumiAiBridge.abandonGate(context, "bridge destroyed") }
         super.handleOnDestroy()
     }
 
@@ -239,22 +273,46 @@ class RumiAiPlugin : Plugin() {
         acceptanceRunning = true
         call.resolve(ok(JSObject().put("started", true).put("offline", offline)))
         Thread {
+            var reported = false
             try {
                 val report = RumiAiBridge.runAcceptanceTest(context, offline, skipDownload)
+                reported = true
                 val js = JSObject(jsonOf(report))
                 js.put("formatted", RumiAiBridge.formatAcceptanceReport(report))
                 lastReport = js
                 // Persist: the report is the evidence for the acceptance gate and
                 // is part of the backup set (see RumiAiDiagnosticsBackupModule).
-                // The store recomputes `passed` from the phases.
-                runCatching { RumiAiReportStore.save(context, org.json.JSONObject(jsonOf(report))) }
-                mainHandler.post { runCatching { notifyListeners("aiAcceptance", js) } }
+                // The store recomputes `passed` from the phases, and refuses a
+                // payload with no phases, so a failure can never overwrite an
+                // earlier PASSED report.
+                // A report that is not persisted is a report the operator has to
+                // re-run after every restart, so a refusal is logged, not
+                // swallowed: save() returns false when the payload has no phases.
+                val persisted = runCatching { RumiAiReportStore.save(context, org.json.JSONObject(jsonOf(report))) }
+                    .onFailure { android.util.Log.w(TAG, "could not persist the acceptance report: ${it.message}") }
+                    .getOrDefault(false)
+                if (!persisted) {
+                    android.util.Log.w(TAG, "the acceptance report was not persisted; the store refused the payload")
+                    js.put("persisted", false)
+                } else {
+                    js.put("persisted", true)
+                }
+                mainHandler.post { if (!destroyed) runCatching { notifyListeners("aiAcceptance", js) } }
             } catch (t: Throwable) {
+                // The gate produced no report at all. `lastReport` is left alone
+                // on purpose: an error object stored there would mask a report
+                // that did persist on an earlier run.
+                android.util.Log.e(TAG, "acceptance gate failed: ${t.javaClass.simpleName}: ${t.message}")
                 val js = errObj(t)
-                lastReport = js
-                mainHandler.post { runCatching { notifyListeners("aiAcceptance", js) } }
+                mainHandler.post { if (!destroyed) runCatching { notifyListeners("aiAcceptance", js) } }
             } finally {
+                // Always release the lock, including on error and on the way out
+                // of a cancellation — a stuck lock is what made a second tap
+                // answer `already_running` with no visible reason.
                 acceptanceRunning = false
+                if (!reported) {
+                    runCatching { RumiAiBridge.abandonGate(context, "gate ended without a report") }
+                }
             }
         }.apply {
             name = "rumi-ai-acceptance"
@@ -272,17 +330,58 @@ class RumiAiPlugin : Plugin() {
      */
     @PluginMethod
     fun getAcceptanceReport(call: PluginCall) {
-        lastReport?.let { call.resolve(it); return }
+        // Only a real report is served from memory. Anything else — including an
+        // error object left by a failed run — falls through to the persisted
+        // copy, so one bad run cannot hide the PASSED report underneath it.
+        lastReport?.takeIf { it.has("phases") }?.let { call.resolve(it); return }
         val stored = runCatching { RumiAiReportStore.load(context) }.getOrNull()
         if (stored == null) {
             call.resolve(err("no_report", "No acceptance test has run yet on this install."))
             return
         }
         val js = JSObject(stored.toString())
+        if (!js.has("formatted")) {
+            // A report restored from a backup has no rendered text; the screen
+            // offers "Copy report" against whatever this returns.
+            runCatching { js.put("formatted", RumiAiBridge.formatAcceptanceReport(jsonToMap(stored))) }
+        }
         lastReport = js
         call.resolve(js)
     }
 
+    /** Plain map view of a stored report, for the module's formatter. */
+    private fun jsonToMap(json: org.json.JSONObject): Map<String, Any> {
+        val map = LinkedHashMap<String, Any>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            json.opt(key)?.let { value ->
+                if (value != org.json.JSONObject.NULL) plainOf(value)?.let { map[key] = it }
+            }
+        }
+        return map
+    }
+
+    /**
+     * Converts one JSON value into the plain Kotlin types the module's formatter
+     * reads. Positions are preserved in arrays: dropping a null entry would
+     * misalign a phase list against its metrics.
+     */
+    private fun plainOf(value: Any?): Any? = when (value) {
+        null, org.json.JSONObject.NULL -> null
+        is org.json.JSONObject -> jsonToMap(value)
+        is org.json.JSONArray -> (0 until value.length()).map { plainOf(value.opt(it)) }
+        else -> value
+    }
+
+    /**
+     * One gate at a time.
+     *
+     * Released in the gate thread's `finally`, so an error, a cancellation or a
+     * thrown exception cannot leave the button permanently refused. It is
+     * process memory, not persisted: a crash clears it, which is the right
+     * behaviour, because nothing is running any more.
+     */
     @Volatile
     private var acceptanceRunning = false
 
@@ -305,11 +404,12 @@ class RumiAiPlugin : Plugin() {
             RumiAiBridge.EVENT_ERROR -> "aiError"
             RumiAiBridge.EVENT_CLOSED -> "aiClosed"
             RumiAiBridge.EVENT_ACCEPTANCE -> "aiAcceptance"
+            RumiAiBridge.EVENT_GATE_PROGRESS -> "aiGateProgress"
             else -> "ai$event"
         }
         // Capacitor's notifyListeners belongs on the main thread; the module
         // calls back from its AI thread.
-        mainHandler.post { runCatching { notifyListeners(name, js) } }
+        mainHandler.post { if (!destroyed) runCatching { notifyListeners(name, js) } }
     }
 
     // ------------------------------------------------------------ helpers
@@ -423,6 +523,8 @@ class RumiAiPlugin : Plugin() {
     }
 
     companion object {
+        private const val TAG = "RumiAiPlugin"
+
         /** Owned by RumiReminderScheduler; read-only here. */
         private const val DAILY_WORK_PREFS = "rumi_daily_work_v1"
     }

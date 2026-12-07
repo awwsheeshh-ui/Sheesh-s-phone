@@ -170,14 +170,142 @@ test('the acceptance gate covers every required step and cannot be passed by a b
   }
   assert.ok(acceptance.includes('fun runOfflinePhase'), 'the offline re-run is a separate phase');
   assert.ok(acceptance.includes('airplane mode'), 'offline proof requires the network to really be down');
+  // The verdict moved into RumiAiGateSequence.verdict so it could be unit
+  // tested; the requirement is unchanged and now covers the offline plan's
+  // differently-named teardown phase too.
   assert.ok(
-    acceptance.includes('phases.any { it.name == "release_resources" && it.ok }'),
-    'the gate fails unless resources were actually released'
+    acceptance.includes('val releaseRan = phases.any { it.name in RELEASE_PHASE_NAMES && it.ok }'),
+    'the gate fails unless a teardown phase actually ran'
+  );
+  assert.ok(acceptance.includes('RumiAiGateSequence.verdict('), 'the verdict comes from the tested rule');
+  assert.ok(
+    acceptance.includes('"release_resources", "offline_release"'),
+    'both plans name their teardown phase'
   );
   assert.ok(acceptance.includes('batteryBefore'), 'battery impact recorded');
   assert.ok(acceptance.includes('SOC_MODEL') || controller.includes('SOC_MODEL') || runtime.includes('SOC_MODEL'), 'the SoC is read, never guessed');
   assert.ok(acceptance.includes('thermal'), 'thermal state recorded');
   assert.ok(acceptance.includes('VmHWM') || controller.includes('VmHWM'), 'peak memory read from /proc/self/status');
+});
+
+/* A green Gradle build never caught any of these: each one is an ordering rule
+ * whose violation segfaults inside liblitertlm_jni.so instead of throwing, so
+ * the app just ended with no report and no stack trace. They are asserted as
+ * structure here and as behaviour in RumiAiGateSequenceTest.kt and
+ * tests/rumi-ai-gate.test.js. */
+test('the runtime never puts two native calls on one conversation handle', () => {
+  // sendMessageAsync returns as soon as the JNI call is queued, so a
+  // single-thread executor serializes nothing on its own.
+  assert.ok(runtime.includes('val finished = CountDownLatch(1)'), 'a generation is tracked to completion');
+  assert.ok(
+    runtime.indexOf('finished.await(GENERATION_BACKSTOP_SECONDS') > runtime.indexOf('fun send('),
+    'send() holds the AI thread until the decode reports completion'
+  );
+  assert.ok(runtime.includes('fun awaitIdle('), 'tool results wait for an idle conversation');
+  assert.ok(
+    /if \(!awaitIdle\(TOOL_RESULT_WAIT_SECONDS\)\)/.test(runtime),
+    'sendToolResults refuses to run against a busy conversation'
+  );
+  // cancelProcess() is the one call documented as safe from another thread
+  // during generation; queuing it would put it behind the send it must interrupt.
+  assert.ok(!/fun cancel\(\) = submit/.test(runtime), 'cancel is not queued behind the generation it cancels');
+  assert.ok(
+    runtime.indexOf('conversation.cancelProcess()') < runtime.indexOf('submit {\n            generating.set(false)'),
+    'cancelProcess runs before the rebuild is queued'
+  );
+});
+
+test('native teardown happens on the thread that owns the handles', () => {
+  assert.ok(runtime.includes('val teardown = Runnable {'), 'teardown is a queued task');
+  assert.ok(runtime.includes('executor.submit(teardown)'), 'teardown runs on the AI thread');
+  // The handles must be freed *inside* the queued task, not before it.
+  const closeBody = runtime.slice(runtime.indexOf('fun close() {'));
+  const queuedAt = closeBody.indexOf('val teardown = Runnable {');
+  const freeConvAt = closeBody.indexOf('conversationRef.getAndSet(null)');
+  const freeEngineAt = closeBody.indexOf('engineRef.getAndSet(null)');
+  assert.ok(queuedAt > 0, 'close() builds a teardown task');
+  assert.ok(freeConvAt > queuedAt, 'the conversation is freed inside the queued task, not on the caller thread');
+  assert.ok(freeEngineAt > freeConvAt, 'the engine is freed after the conversation that points into it');
+  assert.ok(
+    closeBody.indexOf('executor.submit(teardown)') > freeEngineAt,
+    'the task is submitted rather than run inline'
+  );
+  // code() strips comments: the only mention of shutdownNow left in this file is
+  // the comment saying never to call it.
+  assert.ok(!code(runtime).includes('shutdownNow'), 'a thread inside JNI is never interrupted');
+  assert.ok(runtime.includes('TEARDOWN_TIMEOUT_SECONDS'), 'the wait is bounded so the main thread cannot ANR');
+});
+
+test('the gate returns tool results only after the requesting turn finishes', () => {
+  assert.ok(acceptance.includes('val turn = RumiAiGateSequence.ToolTurn()'), 'the tool step uses the tested turn rule');
+  assert.ok(acceptance.includes('turn.noteToolCall(names)'), 'a mid-stream tool call is recorded');
+  assert.ok(acceptance.includes('when (turn.endTurn())'), 'and answered only when the turn ends');
+  assert.ok(
+    acceptance.indexOf('ANSWER_NOW ->') < acceptance.indexOf('controller.sendToolResults("acceptance", results)'),
+    'results are sent from the ANSWER_NOW branch, not from the tool-call event'
+  );
+  assert.ok(
+    acceptance.indexOf('finalTurn.await(') > acceptance.indexOf('controller.sendToolResults('),
+    'the step then waits for the model final answer'
+  );
+  assert.ok(acceptance.includes('executeAllowListed('), 'only allow-listed tools are executed');
+  assert.ok(acceptance.includes('refusing non-allow-listed tool call'), 'a refusal is logged, not silent');
+});
+
+test('tool results are sent as a JSON object, matching the library own tool path', () => {
+  assert.ok(runtime.includes('private fun toolPayload('), 'the JSON text is parsed before it is sent');
+  assert.ok(runtime.includes('Content.ToolResponse(name, toolPayload(json))'), 'ToolResponse carries the parsed value');
+  assert.ok(
+    !/Content\.ToolResponse\(name, json\)/.test(runtime),
+    'a raw string would serialize as an escaped primitive, not an object'
+  );
+});
+
+test('the gate reports progress and always leaves the running state', () => {
+  assert.ok(controller.includes('fun beginGate('), 'a run announces itself');
+  assert.ok(controller.includes('fun gatePhase('), 'each phase is announced before it runs');
+  assert.ok(controller.includes('fun gatePhaseResult('), 'and after it finishes');
+  assert.ok(controller.includes('fun endGate('), 'the verdict leaves the running state');
+  assert.ok(controller.includes('fun abandonGate('), 'a run with no report still unlocks the screen');
+  assert.ok(controller.includes('EVENT_GATE_PROGRESS'), 'progress is an event the bridge names');
+  assert.ok(controller.includes(') + gateStatus() + manifest()'), 'status() carries the gate so a reopened screen can rejoin');
+  assert.ok(bridge.includes('EVENT_GATE_PROGRESS = "gateProgress"'), 'the bridge exposes the event');
+  assert.ok(plugin.includes('RumiAiBridge.EVENT_GATE_PROGRESS -> "aiGateProgress"'), 'the plugin forwards it to the web layer');
+  assert.ok(acceptance.includes('controller.endGate(passed)'), 'the gate commits its verdict');
+  assert.ok(
+    /catch \(t: Throwable\) \{[\s\S]{0,600}gate_aborted/.test(acceptance),
+    'an aborting run still produces a report'
+  );
+});
+
+test('the phase probe restores the host callback it captured', () => {
+  assert.ok(acceptance.includes('RumiAiGateSequence.ProbeScope<RumiAiBridge.Callback>'), 'probing goes through the tested scope');
+  assert.ok(acceptance.includes('current = { controller.currentCallback() }'), 'the host is read at attach time');
+  assert.ok(
+    !/private fun detach\(\)[\s\S]{0,120}currentCallback\(\)/.test(acceptance),
+    'detach must not read the callback back from the holder, which returns the probe'
+  );
+  assert.ok(!acceptance.includes('private val hostCallbackRef'), 'the self-referencing restore is gone');
+});
+
+test('a failed gate run cannot hide a report that did persist', () => {
+  assert.ok(plugin.includes('lastReport?.takeIf { it.has("phases") }'), 'only a real report is served from memory');
+  assert.ok(plugin.includes('acceptanceRunning = false'), 'the run lock is released');
+  assert.ok(
+    /finally \{[\s\S]{0,400}acceptanceRunning = false/.test(plugin),
+    'the lock is released in a finally block'
+  );
+  assert.ok(plugin.includes('abandonGate(context, "gate ended without a report")'), 'and the gate state is cleared');
+  assert.ok(plugin.includes('@Volatile\n    private var destroyed'), 'delivery stops once the bridge is gone');
+  assert.ok(!/fun handleOnPause\(\) \{\s*runCatching \{ RumiAiBridge\.close/.test(plugin), 'backgrounding does not tear the engine down mid-run');
+});
+
+test('the offline plan scores a connected run as a failed assertion', () => {
+  assert.ok(
+    acceptance.includes('"offline_assertion", !online'),
+    'the network being UP must fail the offline assertion'
+  );
+  assert.ok(!/"offline_assertion", online,/.test(acceptance), 'a connected run is not a passing offline phase');
 });
 
 test('device facts are detected rather than assumed for the OPPO CPH2757', () => {
