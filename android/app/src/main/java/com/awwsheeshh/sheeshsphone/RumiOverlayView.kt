@@ -53,7 +53,7 @@ class RumiOverlayView(context: Context) : View(context), RumiCharacterView {
     override var studyMode: Boolean = false
         set(value) { field = value; if (value) { expression = "focused"; prop = "graduation_cap"; pose = "sit" }; invalidate() }
 
-    var batteryFriendly: Boolean = false
+    override var batteryFriendly: Boolean = false
     override var intensityScale: Float = 1.0f // 0.65f calm, 1.0f normal, 1.25f lively
 
     private var phase = 0f
