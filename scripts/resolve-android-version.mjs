@@ -53,7 +53,7 @@ export function computeAndroidVersion({
   const maxTagSeq = extractMaxTagSequence(tags);
   // Keep stable releases one sequence ahead of commit-count-based branch/debug builds.
   // This prevents a newer locally installed build from outrunning the latest stable tag.
-  const releaseSeq = Math.max(maxTagSeq + 1, safeCommitCount + 1);
+  const releaseSeq = maxTagSeq + 1;
   const effectiveBase = Math.max(minVersionCode, baseOffset);
   const versionCode = effectiveBase + releaseSeq;
 
@@ -75,6 +75,22 @@ export function computeAndroidVersion({
     versionName,
     releaseTag
   };
+}
+
+export function computeAndroidPreviewVersion({
+  major, minor, minVersionCode, commitCount, tags = [], baseOffset = 1000
+}) {
+  const safeCommitCount = Number.isInteger(commitCount) && commitCount > 0 ? commitCount : 1;
+  const maxTagSeq = extractMaxTagSequence(tags);
+  const effectiveBase = Math.max(minVersionCode, baseOffset);
+  // PR/feature debug APKs must never outrank the latest stable install.
+  const versionCode = effectiveBase + maxTagSeq;
+  if (!Number.isInteger(versionCode) || versionCode < 1 || versionCode > ANDROID_MAX_VERSION_CODE) {
+    throw new Error(`Computed preview versionCode (${versionCode}) exceeds Android/Play Store valid range [1, ${ANDROID_MAX_VERSION_CODE}]`);
+  }
+  const versionName = `${major}.${minor}.${maxTagSeq}-dev`;
+  return { major, minor, releaseSeq: maxTagSeq, maxTagSeq, commitCount: safeCommitCount,
+    versionCode, versionName, releaseTag: `v${versionName}` };
 }
 
 function readGitCommitCount(rootDir) {
@@ -102,16 +118,14 @@ function readGitTags(rootDir) {
   }
 }
 
-export function resolveFromWorkspace(rootDir) {
+export function resolveFromWorkspace(rootDir, { githubRef = process.env.GITHUB_REF || '' } = {}) {
   const propsPath = path.join(rootDir, 'android', 'version.properties');
   const props = parseVersionProperties(fs.readFileSync(propsPath, 'utf8'));
   const commitCount = readGitCommitCount(rootDir);
   const tags = readGitTags(rootDir);
-  return computeAndroidVersion({
-    ...props,
-    commitCount,
-    tags
-  });
+  const input = { ...props, commitCount, tags };
+  if (githubRef && githubRef !== 'refs/heads/main') return computeAndroidPreviewVersion(input);
+  return computeAndroidVersion(input);
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
