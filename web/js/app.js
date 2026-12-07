@@ -1,5 +1,31 @@
 (() => {
   const tg = window.Telegram?.WebApp;
+
+  // Keep Settings readable: each major section becomes a compact, independently
+  // expandable group while preserving the original controls and their IDs.
+  function organizeSettingsSections() {
+    const screen = document.querySelector('#settingsView .settings-screen');
+    if (!screen || screen.dataset.organized === '1') return;
+    const headings = [...screen.querySelectorAll(':scope > .sc-settings-title')];
+    headings.forEach((heading, index) => {
+      const group = document.createElement('details');
+      group.className = 'settings-group';
+      if (index === 0) group.open = true;
+      const summary = document.createElement('summary');
+      summary.textContent = heading.textContent.trim();
+      group.appendChild(summary);
+      screen.insertBefore(group, heading);
+      let node = heading.nextElementSibling;
+      heading.remove();
+      while (node && !node.matches('.sc-settings-title')) {
+        const next = node.nextElementSibling;
+        group.appendChild(node);
+        node = next;
+      }
+    });
+    screen.dataset.organized = '1';
+  }
+  organizeSettingsSections();
   const telegramUserId=Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)||0;
   const accountScope=telegramUserId>0?'shytphone:user:'+telegramUserId+':':'shytphone:guest:';
   if(telegramUserId>0&&!localStorage.getItem('shytphone-account-storage-migrated-v1')){
