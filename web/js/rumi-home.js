@@ -138,7 +138,15 @@
   $('#rhClearWardrobe').onclick=()=>{profile.wardrobe={};save()};
   $('#rhRandomOutfit').onclick=()=>{profile.wardrobe={};categories.forEach(c=>{if(Math.random()>.35)profile.wardrobe[c.id]=c.items[Math.floor(Math.random()*c.items.length)][0]});save()};
   $('#rhSaveOutfit').onclick=()=>{const name=prompt('Name this outfit','My favourite look');if(!name?.trim())return;profile.outfits.unshift({name:name.trim().slice(0,32),wardrobe:{...profile.wardrobe}});profile.outfits=profile.outfits.slice(0,20);save()};
-  root.querySelectorAll('.rh-quick-grid [data-rh-tab]').forEach(btn=>btn.addEventListener('click',()=>showTab(btn.dataset.rhTab)));
+  root.querySelectorAll('[data-rh-action]').forEach(btn=>btn.addEventListener('click',async()=>{
+    const action=btn.dataset.rhAction;
+    try{await window.Capacitor?.Plugins?.RumiOverlay?.performAction?.({action})}catch(_){}
+    btn.classList.add('is-pressed');setTimeout(()=>btn.classList.remove('is-pressed'),220);
+  }));
+  $('#rhHomeCharacter')?.addEventListener('click',async()=>{
+    try{await window.Capacitor?.Plugins?.RumiOverlay?.performAction?.({action:'pet'})}catch(_){}
+  });
+
   let startupPromise;
   async function open(){try{await startupPromise}catch(_){}renderAll();showTab('home')}
   window.RumiHome={open,showTab,getProfile:()=>JSON.parse(JSON.stringify(profile)),save,ready:()=>startupPromise};
