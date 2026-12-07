@@ -33,6 +33,8 @@ interface BackupDataGateway {
     fun importRumiToolkitJson(obj: JSONObject)
     fun exportRumiDailyReportsJson(scope: String): JSONObject
     fun importRumiDailyReportsJson(scope: String, obj: JSONObject): Boolean
+    fun exportRumiAiDiagnosticsJson(scope: String): JSONObject
+    fun importRumiAiDiagnosticsJson(scope: String, obj: JSONObject): Boolean
 }
 
 data class OmnitrixSecurityBackupRecord(
@@ -98,6 +100,7 @@ object BackupBuiltinRegistrar {
         registry.register(RumiCustomizationsBackupModule(gateway))
         registry.register(RumiToolkitBackupModule(gateway))
         registry.register(RumiDailyReportsBackupModule(gateway))
+        registry.register(RumiAiDiagnosticsBackupModule(gateway))
 
         // Sequential schema migrations (supporting legacy V0 -> V1 upgrades cleanly)
         migrationManager.registerStep(NotesV0ToV1MigrationStep())
@@ -834,6 +837,65 @@ class RumiDailyReportsBackupModule(gateway: BackupDataGateway) : BaseJsonBackupM
         val ok = gateway.importRumiDailyReportsJson(context.scope, JSONObject(payload.dataJson))
         return BackupModuleImportResult(moduleId, ok, if (ok) payload.recordCount else 0,
             warnings = if (ok) emptyList() else listOf("Rumi report backup belongs to a different account or has an unsupported schema."))
+    }
+}
+
+/**
+ * Rumi's local-AI acceptance report and diagnostics state.
+ *
+ * The 2.59 GB model itself is deliberately NOT part of any backup: it is
+ * re-downloadable, checksum-verified and excluded from Android's own backup via
+ * `res/xml/rumi_ai_backup_rules.xml`. What is worth keeping is the evidence —
+ * the phase-by-phase report that says whether on-device inference was verified
+ * on a device, with its SoC, backend, latency and memory numbers.
+ *
+ * `passed` is recomputed from the phases on both save and import, and an
+ * imported report is flagged as restored, so no backup can manufacture a green
+ * acceptance gate for a device that never ran one.
+ */
+class RumiAiDiagnosticsBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(gateway) {
+    override val moduleId = "rumi_ai_diagnostics"
+    override val displayName = "Rumi Local AI Diagnostics & Acceptance Report"
+    override val moduleVersion = 1
+    override val schemaVersion = RumiAiReportStore.SCHEMA_VERSION
+    override val priority = 90
+
+    override fun exportData(context: BackupExportContext): BackupModulePayload {
+        val root = gateway.exportRumiAiDiagnosticsJson(context.scope)
+        val phases = root.optJSONObject("report")?.optJSONArray("phases")?.length() ?: 0
+        return BackupModulePayload(moduleId, moduleVersion, schemaVersion, root.toString(), phases)
+    }
+
+    override fun validatePayload(
+        payload: BackupModulePayload,
+        manifestEntry: BackupModuleManifestEntry
+    ): BackupValidationResult {
+        val base = super.validatePayload(payload, manifestEntry)
+        if (!base.valid) return base
+        if (manifestEntry.schemaVersion > RumiAiReportStore.SCHEMA_VERSION) {
+            return BackupValidationResult(
+                false,
+                errors = listOf(
+                    "Rumi AI diagnostics schema v${manifestEntry.schemaVersion} is newer than this build understands (v${RumiAiReportStore.SCHEMA_VERSION})."
+                )
+            )
+        }
+        return try {
+            val root = JSONObject(payload.dataJson)
+            if (RumiAiReportStore.isValidPayload(root)) BackupValidationResult(true)
+            else BackupValidationResult(false, errors = listOf("Rumi AI diagnostics payload is missing its phase list."))
+        } catch (t: Throwable) {
+            BackupValidationResult(false, errors = listOf("Rumi AI diagnostics payload is not readable JSON: ${t.message}"))
+        }
+    }
+
+    override fun importData(context: BackupImportContext, payload: BackupModulePayload): BackupModuleImportResult {
+        val ok = gateway.importRumiAiDiagnosticsJson(context.scope, JSONObject(payload.dataJson))
+        return BackupModuleImportResult(
+            moduleId, ok, if (ok) payload.recordCount else 0,
+            warnings = if (ok) listOf("Acceptance reports restored from a backup are marked as restored: they do not verify this device.")
+            else listOf("Rumi AI diagnostics backup has an unsupported schema or is not a valid report.")
+        )
     }
 }
 

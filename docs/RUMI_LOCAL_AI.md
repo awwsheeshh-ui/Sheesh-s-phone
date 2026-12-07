@@ -1,0 +1,175 @@
+# Rumi Local AI (LiteRT-LM, on-device)
+
+Rumi can run a language model **entirely on the phone** — no cloud call, no API
+key, no network during generation. This document records what is pinned, how it
+is isolated from the rest of the build, and — most importantly — **what has and
+has not been proven on real hardware**.
+
+> **Status: implemented, NOT device-verified.**
+> A Gradle build passing is not the acceptance gate. The gate is the on-device
+> acceptance test described below, and until it reports `PASSED` on the target
+> handset, local AI must be treated as unverified. The in-app diagnostics screen
+> says exactly this; it never shows a green tick by default.
+
+## Pinned facts
+
+Everything here is a constant in
+`rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiModel.kt`, and
+`tests/rumi-local-ai.test.js` fails if any of it drifts.
+
+| Item | Value |
+| --- | --- |
+| Runtime library | `com.google.ai.edge.litertlm:litertlm-android:0.18.0` |
+| Version policy | pinned exactly — never `latest.release`, never a `+` range |
+| Transitive pins (from the 0.18.0 POM) | `gson 2.14.0`, `kotlin-reflect 2.4.0`, `kotlinx-coroutines-android 1.11.0` |
+| Model repository | `litert-community/gemma-4-E2B-it-litert-lm` |
+| Pinned revision | `2e12bfd869b2962984f97a1f2a26807316d534cc` |
+| Artifact | `gemma-4-E2B-it.litertlm` (CPU-compatible bundle) |
+| Size | 2,588,147,712 bytes (~2468 MiB) |
+| SHA-256 | `181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c` |
+| Licence | Apache 2.0 |
+| Backend | `Backend.CPU(threadCount = 4)` — the model card's XNNPACK benchmark config |
+| Storage | `filesDir/rumi-ai/` (app-private, outside the APK, outside backups) |
+
+Artifacts deliberately **not** used: `gemma-4-E2B-it-gpu.litertlm`, `-web`, and
+every vendor-specific bundle (`_Google_Tensor_G5/G6`, `_NPU_Uncompiled`,
+`_Qualcomm_QCS8275`, `_intel_LNL/PTL`). A GPU delegate cannot be assumed to
+support an arbitrary Gemma bundle, so GPU is out of scope until it is measured
+on the device — and if it fails, the CPU path stays and no GPU claim is made.
+
+## Module isolation
+
+`:app` builds with Kotlin 1.9.22 / AGP 8.2.1. LiteRT-LM's Kotlin API is
+published against Kotlin 2.x metadata. Rather than upgrading the whole app, the
+AI code lives in its own module:
+
+```
+rumi-ai/                         com.android.library, own buildscript:
+                                 Kotlin 2.2.21, AGP 8.2.1, Java 17
+  RumiAiModel.kt                 the pinned facts above
+  RumiAiModelStore.kt            resumable download, checksum gate, storage
+  RumiAiRuntime.kt               single owner of Engine + Conversation
+  RumiAiTools.kt                 six read-only OpenApiTool schemas
+  RumiAiController.kt            singleton lifecycle + event translation
+  RumiAiAcceptanceTest.kt        the on-device gate
+  RumiAiBridge.java              plain-Java facade — the ONLY type :app sees
+```
+
+`android/app/.../RumiAiPlugin.kt` imports `RumiAiBridge` and nothing else from
+the module. No LiteRT-LM type and no Kotlin-2.x-compiled type crosses into
+`:app`, which is what keeps the older compiler out of the newer metadata. A test
+asserts this, so it cannot regress quietly.
+
+## Runtime rules
+
+* **One owner.** `RumiAiRuntime` holds the `Engine` and the `Conversation` in
+  `AtomicReference`s; `close()` is guarded by an `AtomicBoolean` and closes the
+  conversation before the engine, exactly once.
+* **Dedicated thread.** Model init and inference run on a single-thread executor
+  named `rumi-ai`. Never on the main thread: init alone can take ~10 s.
+* **Streaming.** `sendMessageAsync` with a `MessageCallback`; tokens are relayed
+  as `aiToken` events. Text is extracted from `message.contents` — `Message`
+  has no `.text` property in 0.18.0.
+* **Cancellation.** `cancelProcess()` delivers a `CancellationException` to the
+  in-flight callback; that is recognised and reported as `aiCancelled`, never as
+  an error. A cancelled conversation is discarded and recreated from the
+  still-valid engine (LiteRT-LM documents that cancelled sessions must not be
+  reused).
+* **Tool calls.** `automaticToolCalling = false`. The app inspects
+  `message.toolCalls`, validates the name against `RumiAiTools.Policy.ALLOWED_TOOLS`,
+  executes it, and returns the JSON via `Content.ToolResponse`. A model that
+  invents a tool gets an explicit error it can read.
+* **Metrics.** `ExperimentalFlags.enableBenchmark` is set before `initialize()`,
+  then `getBenchmarkInfo()` supplies TTFT and prefill/decode tokens-per-second.
+  Peak memory is read from `/proc/self/status` (`VmHWM`), not estimated.
+* **Pre-flight.** `ModelInfo.from(path)` reports whether the artifact actually
+  supports function calling, its context limit and its minimum runtime version.
+  `runtimeSatisfies()` refuses a bundle compiled for a newer runtime instead of
+  failing opaquely inside JNI.
+
+## Tool set (read-only)
+
+`get_current_date_time`, `get_daily_checkin_state`, `list_reminders`,
+`get_focus_status`, `get_companion_status`, `get_device_info`.
+
+Nothing in this set can change anything: no messaging, no reminder writes, no
+petting Rumi, no file access. Side-effecting tools are out of scope until the
+gate has passed on hardware. Note that the daily check-in conversation lives in
+the web layer's `localStorage`, which native code cannot read; the tool reports
+the native scheduler's state and says so explicitly rather than inventing keys.
+
+## Backup
+
+Per the repository's mandatory backup rule, the acceptance report is a
+`BackupModule`: `rumi_ai_diagnostics` (priority 90) in
+`backup/BackupModulesBuiltin.kt`, persisted natively by `RumiAiReportStore.kt`.
+
+Two integrity rules are enforced and unit-tested
+(`RumiAiReportStoreUnitTest.kt`):
+
+1. **`passed` is recomputed from the phases** on both save and import. A
+   hand-edited `"passed": true` cannot turn a failed run green, and a report
+   missing the `release_resources` phase never passes.
+2. **An imported report is flagged `restoredFromBackup`**, and the UI refuses to
+   present it as this device's verification — it proves something about whatever
+   handset produced it, not about the one it was restored onto.
+
+The 2.59 GB model file itself is **not** backed up: it is re-downloadable and
+checksum-verified, and it is excluded from Android's own backup/transfer via
+`res/xml/rumi_ai_backup_rules.xml` and `res/xml/rumi_ai_full_backup.xml`.
+
+## Running the acceptance gate
+
+Target device: **OPPO CPH2757** (12 GB RAM, 256 GB storage). The SoC and GPU
+are read from the platform (`Build.SOC_MANUFACTURER` / `SOC_MODEL` on API 31+) —
+never guessed from `Build.HARDWARE`.
+
+1. Install a build that includes the `:rumi-ai` module.
+2. Open **Rumi's Home → Companion tab → Rumi Local AI → Open diagnostics**.
+3. Check the device card: Android version, ABIs, whether the JNI library loads
+   on this ABI, free storage. If `JNI library loads: NO`, stop — this ABI is
+   unsupported and the model is not offered for download.
+4. **Download model** (2.6 GB; resumable, checksum-verified before rename).
+5. **Run acceptance test**. Phases, in order:
+   `preflight_native_library`, `download_model`, `verify_checksum`, `model_info`,
+   `initialize_engine`, `conversation`, `tool_call`, `release_resources`.
+6. Enable airplane mode, then **Run offline phase**. The report records whether
+   the network really was down, so a connected run cannot be mistaken for
+   offline proof.
+7. **Copy report** and attach it to the issue/PR.
+
+The report contains: every phase with its duration and detail, init time,
+first-token latency, prefill/decode tokens-per-second, token count, peak RSS,
+SoC/GPU/ABI/Android version, thermal status, RAM, storage, battery before and
+after with the delta, and whether the network was available during the offline
+phase.
+
+Reference numbers to compare against (Samsung S26 Ultra, Gemma-4-E2B, from the
+LiteRT-LM overview): CPU prefill 557 tok/s, decode 47 tok/s, TTFT 1.8 s, peak
+1733 MB. A 12 GB device should host that CPU peak comfortably; the app caps
+context at 4096 tokens (well below the bundle's 32k) to bound KV-cache memory
+while the floating overlay service is also running.
+
+## What is not claimed
+
+* No GPU acceleration. `Backend.GPU` is not referenced in code and no `libOpenCL.so`
+  is declared in the manifest.
+* No NPU/vendor bundle.
+* No device results until a real run reports `PASSED` — nothing in this
+  repository fabricates them.
+* No silently swapped model: the artifact, revision and checksum are pinned and
+  test-guarded.
+
+## Tests
+
+* `tests/rumi-local-ai.test.js` — pinning, isolation, storage/backup exclusion,
+  CPU-only backend, read-only tools, acceptance-gate coverage, plugin
+  registration, web-layer behaviour.
+* `rumi-ai/src/test/…/RumiAiModelPinningTest.kt` — the pinned constants.
+* `rumi-ai/src/test/…/RumiAiPolicyTest.kt` — download/resume/checksum policy and
+  the runtime-version gate.
+* `rumi-ai/src/test/…/RumiAiToolsTest.kt` — schemas, allow-listing, execution,
+  error handling (real `org.json` on the test classpath so the assertions mean
+  something).
+* `android/app/src/test/…/RumiAiReportStoreUnitTest.kt` — verdict derivation and
+  import validation.

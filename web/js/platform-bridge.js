@@ -1361,6 +1361,111 @@
     }
   };
 
+  // ---- 12. Rumi local AI (LiteRT-LM, on-device) --------------------------
+  // Thin wrapper over the native RumiAi Capacitor plugin. Everything heavy
+  // (a 2.59 GB model download, engine init, generation) happens natively on a
+  // dedicated thread; this layer only forwards calls and normalizes events so
+  // the web UI never blocks and never crashes when the module is absent.
+  const getRumiAiPlugin = () => window.Capacitor?.Plugins?.RumiAi || capPlugins.RumiAi || null;
+  const rumiAi = {
+    isSupported: () => !!getRumiAiPlugin(),
+    /** True only when the pinned LiteRT-LM JNI library can load on this ABI. */
+    async isAvailable() {
+      const p = getRumiPluginSafe();
+      return p?.isSupported ? await p.isSupported() : { supported: false, reason: 'plugin_absent' };
+    },
+    /** State, pinned manifest (runtime version, revision, size, sha256), storage, ABI. */
+    async getStatus() {
+      const p = getRumiPluginSafe();
+      return p?.getStatus ? await p.getStatus() : { ok: false, code: 'plugin_absent' };
+    },
+    async downloadModel() {
+      const p = getRumiPluginSafe();
+      return p?.downloadModel ? await p.downloadModel() : { ok: false, code: 'plugin_absent' };
+    },
+    async cancelDownload() {
+      const p = getRumiPluginSafe();
+      return p?.cancelDownload ? await p.cancelDownload() : { ok: false, code: 'plugin_absent' };
+    },
+    async verifyModel() {
+      const p = getRumiPluginSafe();
+      return p?.verifyModel ? await p.verifyModel() : { ok: false, code: 'plugin_absent' };
+    },
+    /** ModelInfo: function-calling support, context size, minimum runtime. */
+    async inspectModel() {
+      const p = getRumiPluginSafe();
+      return p?.inspectModel ? await p.inspectModel() : { ok: false, code: 'plugin_absent' };
+    },
+    async deleteModel() {
+      const p = getRumiPluginSafe();
+      return p?.deleteModel ? await p.deleteModel() : { ok: false, code: 'plugin_absent' };
+    },
+    async initialize(opts) {
+      const p = getRumiPluginSafe();
+      return p?.initialize ? await p.initialize(opts || {}) : { ok: false, code: 'plugin_absent' };
+    },
+    async close() {
+      const p = getRumiPluginSafe();
+      return p?.close ? await p.close() : { ok: false, code: 'plugin_absent' };
+    },
+    async send(text, opts) {
+      const p = getRumiPluginSafe();
+      return p?.send ? await p.send({ text: String(text || ''), maxOutputTokens: opts?.maxOutputTokens || 0 })
+        : { ok: false, code: 'plugin_absent' };
+    },
+    async cancel() {
+      const p = getRumiPluginSafe();
+      return p?.cancel ? await p.cancel() : { ok: false, code: 'plugin_absent' };
+    },
+    async listTools() {
+      const p = getRumiPluginSafe();
+      return p?.listTools ? await p.listTools() : { ok: false, tools: [], readOnly: true };
+    },
+    /** Executes one allow-listed read-only tool; writes are impossible here. */
+    async executeTool(name, args) {
+      const p = getRumiPluginSafe();
+      return p?.executeTool ? await p.executeTool({ name: String(name || ''), arguments: JSON.stringify(args || {}) })
+        : { ok: false, code: 'plugin_absent' };
+    },
+    async sendToolResults(callId, results) {
+      const p = getRumiPluginSafe();
+      return p?.sendToolResults ? await p.sendToolResults({ callId: String(callId || 'web'), results: results || [] })
+        : { ok: false, code: 'plugin_absent' };
+    },
+    /** The on-device acceptance gate. Long-running; results come via events. */
+    async runAcceptanceTest(opts) {
+      const p = getRumiPluginSafe();
+      return p?.runAcceptanceTest
+        ? await p.runAcceptanceTest({ offline: !!(opts?.offline), skipDownloadIfPresent: opts?.skipDownloadIfPresent !== false })
+        : { ok: false, code: 'plugin_absent' };
+    },
+    async getAcceptanceReport() {
+      const p = getRumiPluginSafe();
+      return p?.getAcceptanceReport ? await p.getAcceptanceReport() : { ok: false, code: 'no_report' };
+    },
+    /**
+     * Subscribes to native AI events.
+     * Returns an unsubscribe function. Safe when the plugin is absent.
+     */
+    on(handler) {
+      const p = getRumiPluginSafe();
+      if (!p?.addListener) return () => {};
+      const names = ['aiState', 'aiDownloadProgress', 'aiVerify', 'aiModelInfo', 'aiInitialized',
+        'aiFirstToken', 'aiToken', 'aiThought', 'aiToolCall', 'aiDone', 'aiCancelled',
+        'aiError', 'aiClosed', 'aiAcceptance'];
+      const handles = [];
+      names.forEach(name => {
+        const promise = p.addListener(name, data => {
+          try { handler(name, data || {}); } catch (_) {}
+        });
+        if (promise?.then) promise.then(h => h && handles.push(h)).catch(() => {});
+      });
+      return () => { handles.forEach(h => { try { h.remove(); } catch (_) {} }); };
+    }
+  };
+  // The plugin is optional: never let a missing RumiAi break the bridge.
+  const getRumiPluginSafe = () => { try { return getRumiAiPlugin(); } catch (_) { return null; } };
+
   window.SheeshPlatform = {
     isStandalone: !hasGenuineTelegram,
     isNativeAndroid,
@@ -1387,6 +1492,7 @@
     requestRumiReminderPermission,
     syncThemeWithNative,
     rumiOverlay,
+    rumiAi,
     isOnline: () => navigator.onLine !== false,
     callLocal: dispatchLocalServerless
   };

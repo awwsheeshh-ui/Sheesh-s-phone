@@ -1,0 +1,270 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+
+const read = path => readFileSync(path, 'utf8');
+
+/**
+ * Code without comments.
+ *
+ * Several files explain *why* a GPU bundle or a dynamic version must not be
+ * used; those explanations mention the forbidden token deliberately. Only the
+ * code is checked, so a comment can never satisfy or break an assertion.
+ */
+const code = source => source
+  .replace(/\/\*[\s\S]*?\*\//g, ' ')
+  .replace(/(^|[^:])\/\/.*$/gm, '$1')
+  .replace(/<!--[\s\S]*?-->/g, ' ');
+
+const MODULE_DIR = 'rumi-ai/src/main/java/com/awwsheeshh/rumi/ai';
+const model = read(`${MODULE_DIR}/RumiAiModel.kt`);
+const store = read(`${MODULE_DIR}/RumiAiModelStore.kt`);
+const runtime = read(`${MODULE_DIR}/RumiAiRuntime.kt`);
+const tools = read(`${MODULE_DIR}/RumiAiTools.kt`);
+const controller = read(`${MODULE_DIR}/RumiAiController.kt`);
+const acceptance = read(`${MODULE_DIR}/RumiAiAcceptanceTest.kt`);
+const bridge = read(`${MODULE_DIR}/RumiAiBridge.java`);
+const plugin = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiAiPlugin.kt');
+const webAi = read('web/js/rumi-ai.js');
+const bridgeJs = read('web/js/platform-bridge.js');
+const indexHtml = read('web/index.html');
+const appJs = read('web/js/app.js');
+
+test('LiteRT-LM runtime is pinned to 0.18.0 and never resolved dynamically', () => {
+  const variables = read('android/variables.gradle');
+  assert.ok(variables.includes("litertLmVersion = '0.18.0'"), 'runtime version pinned');
+  assert.ok(variables.includes("litertLmGsonVersion = '2.14.0'"), 'gson pin from the 0.18.0 POM');
+  assert.ok(variables.includes("litertLmKotlinReflectVersion = '2.4.0'"), 'kotlin-reflect pin from the 0.18.0 POM');
+  assert.ok(variables.includes("litertLmCoroutinesVersion = '1.11.0'"), 'coroutines pin from the 0.18.0 POM');
+
+  const moduleGradle = read('rumi-ai/build.gradle');
+  assert.ok(moduleGradle.includes('com.google.ai.edge.litertlm:litertlm-android:$litertLmVersion'), 'dependency declared in the isolated module');
+  // `api` would put LiteRT-LM's Kotlin 2.x metadata on :app's compile classpath
+  // and :app's Kotlin 1.9.22 compiler would have to read it.
+  assert.ok(
+    moduleGradle.includes('implementation "com.google.ai.edge.litertlm:litertlm-android:$litertLmVersion"'),
+    'the runtime dependency does not leak into :app'
+  );
+  assert.equal(/^\s*api\s/m.test(moduleGradle), false, 'no api dependency in the AI module');
+
+  // A dynamic version would silently move the API out from under the code.
+  for (const file of ['android/variables.gradle', 'android/app/build.gradle', 'android/build.gradle', 'rumi-ai/build.gradle']) {
+    const src = code(read(file));
+    assert.equal(src.includes('latest.release'), false, `${file} must not resolve latest.release`);
+    assert.equal(/['"][^'"]*\+['"]/.test(src), false, `${file} must not use a dynamic version suffix`);
+    assert.equal(/litertlm[^'"]*['"]?\s*:\s*\+/.test(src), false, `${file} must not use a + range`);
+  }
+});
+
+test('the CPU-compatible artifact is the only one offered', () => {
+  assert.ok(model.includes('const val FILE_NAME: String = "gemma-4-E2B-it.litertlm"'), 'CPU bundle pinned');
+  assert.ok(model.includes('const val SIZE_BYTES: Long = 2_588_147_712L'), 'byte size pinned from the repository listing');
+  assert.ok(
+    model.includes('const val SHA256: String = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"'),
+    'SHA-256 pinned for verification'
+  );
+  assert.ok(model.includes('const val REVISION: String = "2e12bfd869b2962984f97a1f2a26807316d534cc"'), 'download revision pinned');
+  assert.ok(model.includes('const val LICENSE: String = "apache-2.0"'), 'licence recorded');
+  assert.equal(/gpu|npu|tensor_g|qcs8|lnl|ptl/i.test(code(model)), false, 'no GPU, NPU or vendor-specific bundle is referenced in code');
+});
+
+test('the AI module is isolated from :app and only a Java facade crosses the boundary', () => {
+  const settings = read('android/settings.gradle');
+  assert.ok(settings.includes("include ':rumi-ai'"), 'module included in the build');
+  assert.ok(read('android/app/build.gradle').includes("implementation project(':rumi-ai')"), ':app depends on the module');
+
+  const moduleGradle = read('rumi-ai/build.gradle');
+  assert.ok(moduleGradle.includes("rumiAiKotlinVersion = '2.2.21'"), 'module carries its own Kotlin 2.x toolchain');
+  assert.ok(moduleGradle.includes("rumiAiAgpVersion = '8.2.1'"), 'module pins AGP to match the app');
+  assert.ok(moduleGradle.includes('-Xskip-metadata-version-check'), 'metadata check skipped only inside the module');
+  assert.ok(moduleGradle.includes('liblitertlm_jni.so'), 'JNI duplicate handled');
+
+  // The app module still builds with Kotlin 1.9.22, so it must never see a
+  // Kotlin type from the module: only RumiAiBridge (plain Java, JDK types).
+  const imports = plugin.split('\n').filter(l => l.startsWith('import com.awwsheeshh.rumi.ai'));
+  assert.deepEqual(imports, ['import com.awwsheeshh.rumi.ai.RumiAiBridge'], 'plugin imports the Java facade only');
+  assert.equal(plugin.includes('com.google.ai.edge.litertlm'), false, 'no LiteRT-LM type reaches :app');
+  assert.equal(/RumiAiController|RumiAiRuntime|RumiAiTools|RumiAiModelStore|RumiAiAcceptanceTest/.test(plugin), false, 'no Kotlin module type reaches :app');
+
+  // And the facade itself must not leak one.
+  const publicSignatures = bridge.split('\n')
+    .filter(l => l.includes('public static') || l.includes('public interface') || l.includes('public final class'))
+    .join('\n');
+  assert.equal(/RumiAiController|RumiAiRuntime|RumiAiTools|RumiAiModelStore|RumiAiAcceptanceTest/.test(publicSignatures), false, 'facade exposes JDK types only');
+  assert.ok(bridge.includes('private static RumiAiController internal(Context context)'), 'the Kotlin controller is reachable only inside the facade');
+  assert.ok(bridge.includes('public static Map<String, Object> status(Context context)'), 'every entry point takes a Context');
+});
+
+test('the model lives in app-private storage outside the APK and outside backups', () => {
+  assert.ok(store.includes('File(context.filesDir, "rumi-ai")'), 'stored under filesDir');
+  assert.equal(/File\(context\.cacheDir/.test(store), false, 'cacheDir must not hold the model: the OS may evict it');
+  assert.ok(store.includes('".part"') || store.includes('.part'), 'resumable partial download');
+  assert.ok(store.includes('fd.sync()'), 'bytes are forced to disk before renaming');
+  assert.ok(store.includes('MessageDigest.getInstance("SHA-256")'), 'checksum computed');
+  assert.ok(store.includes('StatFs'), 'free space checked before downloading');
+
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  assert.ok(manifest.includes('android:dataExtractionRules="@xml/rumi_ai_backup_rules"'), 'API 31+ backup rule wired');
+  assert.ok(manifest.includes('android:fullBackupContent="@xml/rumi_ai_full_backup"'), 'pre-31 backup rule wired');
+  assert.ok(existsSync('android/app/src/main/res/xml/rumi_ai_backup_rules.xml'), 'backup rules exist');
+  assert.ok(existsSync('android/app/src/main/res/xml/rumi_ai_full_backup.xml'), 'full backup rules exist');
+  for (const file of ['android/app/src/main/res/xml/rumi_ai_backup_rules.xml', 'android/app/src/main/res/xml/rumi_ai_full_backup.xml']) {
+    assert.ok(read(file).includes('rumi-ai'), `${file} excludes the model directory`);
+  }
+});
+
+test('inference runs on a dedicated background thread with a single resource owner', () => {
+  assert.ok(runtime.includes('Executors.newSingleThreadExecutor'), 'one dedicated executor');
+  assert.ok(runtime.includes('Thread(r, "rumi-ai")'), 'the thread is named for crash reports');
+  assert.ok(runtime.includes('private val closed = AtomicBoolean(false)'), 'close is idempotent');
+  assert.ok(runtime.includes('private val generating = AtomicBoolean(false)'), 'only one generation in flight');
+  assert.ok(controller.includes('INSTANCE'), 'one controller owns the runtime');
+});
+
+test('the CPU backend is used and no GPU path is claimed', () => {
+  assert.ok(runtime.includes('Backend.CPU('), 'CPU backend selected');
+  assert.equal(runtime.includes('Backend.GPU'), false, 'GPU backend not used');
+  assert.equal(runtime.includes('Backend.NPU'), false, 'NPU backend not used');
+  const appManifest = read('android/app/src/main/AndroidManifest.xml');
+  assert.equal(appManifest.includes('libOpenCL.so'), false, 'no OpenCL native library declared: GPU is not wired up');
+  assert.ok(webAi.includes('GPU not attempted'), 'the diagnostics screen says GPU is not attempted');
+  assert.ok(webAi.includes('CPU path is the only supported one'), 'no GPU acceleration is claimed in the UI');
+});
+
+test('tool calls are gated by the app and the shipped tool set is read-only', () => {
+  assert.ok(runtime.includes('automaticToolCalling = false'), 'the model cannot execute tools by itself');
+  assert.ok(tools.includes('val ALLOWED_TOOLS: Set<String>'), 'an allow-list decides what runs');
+  for (const name of ['get_current_date_time', 'get_daily_checkin_state', 'list_reminders', 'get_focus_status', 'get_companion_status', 'get_device_info']) {
+    assert.ok(tools.includes(`"${name}"`), `${name} is declared`);
+  }
+  for (const forbidden of ['set_', 'create_', 'delete_', 'update_', 'send_', 'toggle_', 'hide_', 'start_', 'stop_']) {
+    assert.equal(tools.includes(`"${forbidden}`), false, `no write-shaped tool '${forbidden}…' is exposed`);
+  }
+  assert.ok(tools.includes('interface OpenApiTool') || tools.includes('OpenApiTool'), 'explicit JSON schemas, not reflection');
+  assert.ok(tools.includes('fun descriptions()'), 'schemas are inspectable and unit-tested');
+});
+
+test('streaming, cancellation and errors use the runtime APIs that 0.18.0 actually provides', () => {
+  assert.ok(runtime.includes('sendMessageAsync'), 'streaming via the async API');
+  assert.ok(runtime.includes('cancelProcess'), 'cancellation via the runtime');
+  assert.ok(runtime.includes('isCancellation'), 'a cancelled generation is recognised');
+  assert.ok(runtime.includes('cancelRequested'), 'a deliberate Stop is not reported as an error');
+  assert.equal(/Message\.text\b|message\.text\b/.test(code(runtime)), false, 'Message has no .text in 0.18.0 — text is extracted from contents');
+  assert.ok(runtime.includes('Content.Text'), 'text is read out of the contents list');
+  assert.ok(runtime.includes('ToolResponse'), 'tool results are returned as content');
+  assert.ok(runtime.includes('ModelInfo.from'), 'capabilities are read before initializing');
+  assert.ok(runtime.includes('supportsFunctionCalling'), 'function calling is verified, not assumed');
+  assert.ok(runtime.includes('runtimeSatisfies'), 'a model needing a newer runtime is refused early');
+  assert.ok(runtime.includes('ExperimentalFlags.enableBenchmark'), 'metrics come from the runtime, not estimates');
+});
+
+test('the acceptance gate covers every required step and cannot be passed by a build', () => {
+  for (const phase of ['preflight_native_library', 'download_model', 'verify_checksum', 'model_info', 'initialize_engine', 'conversation', 'tool_call', 'release_resources']) {
+    assert.ok(acceptance.includes(`"${phase}"`), `phase ${phase} exists`);
+  }
+  assert.ok(acceptance.includes('fun runOfflinePhase'), 'the offline re-run is a separate phase');
+  assert.ok(acceptance.includes('airplane mode'), 'offline proof requires the network to really be down');
+  assert.ok(
+    acceptance.includes('phases.any { it.name == "release_resources" && it.ok }'),
+    'the gate fails unless resources were actually released'
+  );
+  assert.ok(acceptance.includes('batteryBefore'), 'battery impact recorded');
+  assert.ok(acceptance.includes('SOC_MODEL') || controller.includes('SOC_MODEL') || runtime.includes('SOC_MODEL'), 'the SoC is read, never guessed');
+  assert.ok(acceptance.includes('thermal'), 'thermal state recorded');
+  assert.ok(acceptance.includes('VmHWM') || controller.includes('VmHWM'), 'peak memory read from /proc/self/status');
+});
+
+test('device facts are detected rather than assumed for the OPPO CPH2757', () => {
+  assert.ok(runtime.includes('Build.SUPPORTED_ABIS'), 'ABIs reported');
+  assert.ok(runtime.includes('Build.SOC_MODEL'), 'SoC read from the platform on API 31+');
+  assert.ok(runtime.includes('SDK_INT >= 31'), 'the SoC lookup is version-guarded');
+  assert.equal(/HARDWARE.*(snapdragon|dimensity|tensor|exynos)/i.test(runtime), false, 'the chipset is never inferred from Build.HARDWARE');
+});
+
+test('the Capacitor plugin is registered and every method resolves instead of throwing', () => {
+  const activity = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/MainActivity.kt');
+  assert.ok(activity.includes('registerPlugin(RumiAiPlugin::class.java)'), 'plugin registered');
+  assert.ok(plugin.includes('@CapacitorPlugin(name = "RumiAi")'), 'plugin name matches the web accessor');
+  for (const method of ['getStatus', 'isSupported', 'downloadModel', 'cancelDownload', 'verifyModel', 'inspectModel', 'deleteModel', 'initialize', 'close', 'send', 'cancel', 'sendToolResults', 'listTools', 'executeTool', 'runAcceptanceTest', 'getAcceptanceReport']) {
+    assert.ok(plugin.includes(`fun ${method}(`), `plugin exposes ${method}`);
+  }
+  assert.ok(plugin.includes('Handler(Looper.getMainLooper())'), 'events are marshalled to the main thread');
+  assert.ok(plugin.includes('RumiFloatingService.isRunning'), 'the overlay flag is read as a property, not called as a function');
+});
+
+test('the web layer exposes the AI API and never blocks when the module is absent', () => {
+  assert.ok(bridgeJs.includes('const rumiAi = {'), 'rumiAi section exists');
+  assert.ok(bridgeJs.includes('    rumiAi,'), 'rumiAi is exported on SheeshPlatform');
+  for (const method of ['getStatus', 'isAvailable', 'downloadModel', 'cancelDownload', 'verifyModel', 'inspectModel', 'deleteModel', 'initialize', 'close', 'send', 'cancel', 'listTools', 'executeTool', 'sendToolResults', 'runAcceptanceTest', 'getAcceptanceReport', 'on']) {
+    assert.ok(bridgeJs.includes(method), `bridge exposes ${method}`);
+  }
+  assert.ok(bridgeJs.includes("code: 'plugin_absent'"), 'a web-only install degrades instead of throwing');
+  assert.ok(bridgeJs.includes('getRumiPluginSafe'), 'plugin access is guarded');
+});
+
+test('the diagnostics screen is reachable and states honestly whether the gate passed', () => {
+  assert.ok(indexHtml.includes('id="rumiAiView"'), 'view exists');
+  assert.ok(indexHtml.includes('/js/rumi-ai.js'), 'script loaded');
+  assert.ok(indexHtml.includes('/css/rumi-ai.css'), 'stylesheet loaded');
+  assert.ok(existsSync('web/css/rumi-ai.css'), 'stylesheet exists');
+  assert.ok(appJs.includes("if (name === 'rumiAi')"), 'openApp routes to the view');
+  assert.ok(appJs.includes('renderRumiAiCard'), 'the companion settings tab has an entry point');
+  assert.ok(indexHtml.includes('id="rumiAiOpenBtn"'), 'settings card opens the diagnostics');
+
+  assert.ok(webAi.includes("report.passed ? 'gate: PASSED' : 'gate: NOT PASSED'"), 'the banner follows the real report');
+  assert.ok(webAi.includes('Local AI is not verified yet.'), 'the unverified state is stated plainly');
+  assert.ok(webAi.includes('A Gradle build passing does not prove on-device inference.'), 'a green build is not presented as proof');
+  assert.ok(webAi.includes('state.report = data'), 'the report is stored so it can be re-read');
+  assert.ok(webAi.includes('REFUSED'), 'a tool outside the allow-list is shown as refused');
+  assert.ok(webAi.includes('window.RumiAi'), 'the screen exposes an API for the settings card');
+});
+
+test('unit tests exist for the pure policy logic on both sides', () => {
+  const kotlinTests = readdirSync('rumi-ai/src/test/java/com/awwsheeshh/rumi/ai');
+  for (const name of ['RumiAiModelPinningTest.kt', 'RumiAiPolicyTest.kt', 'RumiAiToolsTest.kt']) {
+    assert.ok(kotlinTests.includes(name), `${name} exists`);
+  }
+  assert.ok(read('rumi-ai/build.gradle').includes('testImplementation "org.json:json:20240303"'), 'real org.json so tool-JSON assertions are not vacuous');
+});
+
+test('the acceptance report is backed up and a backup cannot fake a pass', () => {
+  const registrar = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModulesBuiltin.kt');
+  const gateway = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/AndroidBackupGateway.kt');
+  const store = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiAiReportStore.kt');
+
+  // The repository's mandatory backup rule: a new persistent store registers a
+  // BackupModule, versions its schema and validates payloads.
+  assert.ok(registrar.includes('registry.register(RumiAiDiagnosticsBackupModule(gateway))'), 'module registered');
+  assert.ok(registrar.includes('override val moduleId = "rumi_ai_diagnostics"'), 'module id declared');
+  assert.ok(registrar.includes('RumiAiReportStore.SCHEMA_VERSION'), 'schema version comes from the store');
+  assert.ok(registrar.includes('override fun validatePayload'), 'payloads are validated');
+  assert.ok(registrar.includes('exportRumiAiDiagnosticsJson'), 'gateway interface declares export');
+  assert.ok(gateway.includes('RumiAiReportStore.exportBackup'), 'gateway exports through the store');
+  assert.ok(gateway.includes('RumiAiReportStore.importBackup'), 'gateway imports through the store');
+
+  // The verdict is derived, never trusted, and an import is marked as restored.
+  assert.ok(store.includes('fun verdict(phases: JSONArray)'), 'verdict is recomputed from phases');
+  assert.ok(store.includes('copy.put("passed", verdict(phases))'), 'a stored boolean cannot override the phases');
+  assert.ok(store.includes('release_resources'), 'releasing resources is required for a pass');
+  assert.ok(store.includes('normalized.put("restoredFromBackup", true)'), 'an imported report is flagged as restored');
+  assert.ok(store.includes('if (version < 1 || version > SCHEMA_VERSION) return false'), 'a newer schema is refused');
+  assert.ok(plugin.includes('RumiAiReportStore.save'), 'the plugin persists each run');
+  assert.ok(plugin.includes('RumiAiReportStore.load'), 'a stored report is readable after a restart');
+
+  // The 2.6 GB model is re-downloadable, so it is never part of a backup.
+  assert.equal(store.includes('litertlm'), false, 'the model file itself is not backed up');
+  assert.ok(read('docs/BACKUP_ARCHITECTURE.md').includes('`rumi_ai_diagnostics` | 90'), 'documented in the module table');
+  assert.ok(read('docs/RUMI_LOCAL_AI.md').includes('Status: implemented, NOT device-verified'), 'docs state the honest status');
+  assert.ok(existsSync('android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiAiReportStoreUnitTest.kt'), 'store rules are unit-tested');
+  const engineTest = read('android/app/src/test/java/com/awwsheeshh/sheeshsphone/SheeshBackupEngineUnitTest.kt');
+  assert.ok(engineTest.includes('assertEquals(15, createRes.manifest!!.modules.size)'), 'the engine test counts the new module');
+  assert.ok(engineTest.includes('importRumiAiDiagnosticsJson'), 'the round trip is covered');
+});
+
+test('a report restored from a backup never presents as this device passing', () => {
+  assert.ok(webAi.includes("report.restoredFromBackup"), 'the web layer checks the flag');
+  assert.ok(webAi.includes("'gate: restored'"), 'a restored report gets its own banner state');
+  assert.ok(webAi.includes('report.passed && !report.restoredFromBackup'), 'only a local run counts as verified');
+  assert.ok(webAi.includes('it did not run here'), 'the UI says the report is not from this device');
+  assert.ok(appJs.includes('report?.restoredFromBackup'), 'the settings card says the same');
+});

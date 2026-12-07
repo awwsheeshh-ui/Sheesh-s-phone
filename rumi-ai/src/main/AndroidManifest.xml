@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The model is fetched from Hugging Face over HTTPS on demand and kept in
+         app-private storage; it is never bundled into the APK. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>
