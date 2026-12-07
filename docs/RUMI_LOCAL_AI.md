@@ -149,7 +149,8 @@ Two integrity rules are enforced and unit-tested
 
 1. **`passed` is recomputed from the phases** on both save and import. A
    hand-edited `"passed": true` cannot turn a failed run green, and a report
-   missing the `release_resources` phase never passes.
+   missing a teardown phase (`release_resources`, or `offline_release` for the
+   offline plan) never passes.
 2. **An imported report is flagged `restoredFromBackup`**, and the UI refuses to
    present it as this device's verification — it proves something about whatever
    handset produced it, not about the one it was restored onto.
@@ -172,7 +173,11 @@ never guessed from `Build.HARDWARE`.
 4. **Download model** (2.6 GB; resumable, checksum-verified before rename).
 5. **Run acceptance test**. Phases, in order:
    `preflight_native_library`, `download_model`, `verify_checksum`, `model_info`,
-   `initialize_engine`, `conversation`, `tool_call`, `release_resources`.
+   `initialize_engine`, `conversation`, `tool_call`, `release_resources`. Each
+   phase is announced on screen before and after it runs — the badge reads
+   `gate: RUNNING`, a bar and a step label show where the run is, finished phases
+   are listed with `✓` / `–` (skipped) / `✗`, and every other control that could
+   touch the engine is disabled until the run ends.
 6. Enable airplane mode, then **Run offline phase**. The report records whether
    the network really was down, so a connected run cannot be mistaken for
    offline proof.
@@ -189,6 +194,78 @@ LiteRT-LM overview): CPU prefill 557 tok/s, decode 47 tok/s, TTFT 1.8 s, peak
 1733 MB. A 12 GB device should host that CPU peak comfortably; the app caps
 context at 4096 tokens (well below the bundle's 32k) to bound KV-cache memory
 while the floating overlay service is also running.
+
+## Concurrency rules that keep the process alive
+
+A first device run of the gate killed the app outright: the log showed the
+engine initializing, a reply streaming, `tool call requested:
+get_current_date_time`, and then nothing — no report, no exception, no stack
+trace. That silence is the signature of a native crash, and there were two.
+
+**`sendMessageAsync` returns before the decode does.** It calls
+`LiteRtLmJni.nativeSendMessageAsync(...)` and returns immediately; generation
+continues on LiteRT-LM's own thread. A single-thread executor therefore
+serializes nothing on its own. The gate answered the tool call from *inside* the
+callback that reported it — mid-decode — which put
+`nativeSendMessage` and `nativeSendMessageAsync` on the same conversation handle
+at the same time. Rules now enforced in `RumiAiRuntime`:
+
+* `send()` holds the AI thread on a latch until `onDone`/`onError` arrives, so
+  the executor's queue genuinely means "one native operation at a time".
+* `sendToolResults()` additionally waits for an idle conversation and refuses
+  with `busy` rather than racing a decode.
+* `cancel()` is *not* dispatched through the executor — it would queue behind the
+  very generation it has to interrupt. `cancelProcess()` is the one native call
+  the library documents as safe from another thread during generation; the
+  conversation rebuild that follows is queued, because a cancelled conversation
+  must not be reused (b/450903294).
+* `close()` queues the release of both handles on the AI thread instead of
+  freeing them on the caller's. `handleOnDestroy()` reaches it from the main
+  thread while a decode may still be running, and freeing a handle from a
+  foreign thread at that moment is the second crash. The wait is bounded (3 s) so
+  the main thread cannot ANR; on timeout the release is left to the AI thread
+  rather than done inline. `shutdownNow()` is never called, because interrupting
+  a thread inside JNI can abort the native runtime.
+
+**The tool turn is two turns, strictly ordered.** With
+`automaticToolCalling = false` the library forwards the tool-call message to the
+app and then ends the turn — the response is the *next* message. The gate now
+waits for turn 1's `done`, executes the allow-listed tools on its own thread,
+returns them as a JSON **object** (a raw string would serialize as an escaped
+primitive, unlike the library's own tool path), and waits for turn 2's `done`.
+`RumiAiGateSequence.ToolTurn` encodes the ordering and is unit tested without
+the native library, because a crash of this kind leaves nothing to assert on.
+
+**A phase probe must restore what it captured.** The gate wrapped the host
+callback per phase and restored it by reading `controller.currentCallback()` —
+which returned the wrapper it had just installed. Detach was a no-op, so every
+phase stacked another layer and each event was replayed into all the earlier
+phases' probes and reached the host several times. `ProbeScope` captures the host
+at attach time and refuses to nest.
+
+**Progress is emitted, and the running state always ends.** `EVENT_GATE_PROGRESS`
+fires before and after every phase; `status()` carries `gate`, `gatePhase`,
+`gatePhaseLabel`, `gatePhaseIndex` and `gatePhaseCount` so a screen reopened
+mid-run rejoins it instead of offering a tap that native refuses with
+`already_running`. A run that aborts still commits a report with the phases it
+reached, `endGate()` always leaves the `running` state, and the plugin's run lock
+is released in a `finally` block.
+
+**A dead host gets no new engine.** This app keeps its process alive with a
+floating overlay service, so destroying the Activity does not end the process.
+`handleOnDestroy` therefore calls `retire()` rather than `close()`: it releases
+the engine and refuses to build another until a callback is registered again, so
+a gate still running in the background cannot initialize a 2.59 GB model for a
+WebView that no longer exists. `handleOnPause` deliberately does nothing —
+closing there would abort a legitimate run every time the operator switched on
+airplane mode, which the offline phase requires.
+
+Two further correctness bugs found in the same pass: the offline plan scored
+`offline_assertion` as passing when the network was **up** (`ok = online`), so a
+connected run could report PASSED without ever proving offline operation; and
+`RumiAiReportStore` only recognised `release_resources` as a teardown phase, so
+every offline report was forced to `passed = false` on save however cleanly it
+ran.
 
 ## What is not claimed
 
@@ -208,6 +285,15 @@ while the floating overlay service is also running.
 * `tests/rumi-ai-progress.test.js` — executes the screen in JSDOM: status
   render, download bar/label movement from real events, verification wording,
   button gating on an unsupported ABI, and that every called renderer exists.
+* `tests/rumi-ai-gate.test.js` — drives a full simulated gate against the real
+  screen: live step progress and button locking mid-run, per-phase verdicts,
+  badge/report/telemetry/Copy after completion, a failed phase, reopening
+  mid-run, the offline plan, model deletion, a restored report, and that a burst
+  of streamed tokens costs no native round trips.
+* `rumi-ai/src/test/…/RumiAiGateSequenceTest.kt` — the ordering rules whose
+  violation segfaults: tool results are authorized only by an ended turn, a
+  phase probe restores the host it captured, the verdict requires a teardown
+  phase, and both plans are shaped as documented.
 * `rumi-ai/src/test/…/RumiAiModelPinningTest.kt` — the pinned constants.
 * `rumi-ai/src/test/…/RumiAiPolicyTest.kt` — download/resume/checksum policy and
   the runtime-version gate.

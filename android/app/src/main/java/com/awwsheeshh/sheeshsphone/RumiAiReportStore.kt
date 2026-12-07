@@ -36,8 +36,18 @@ object RumiAiReportStore {
     private const val KEY_PASSED = "passed"
     private const val KEY_RESTORED = "restored_from_backup"
 
-    /** The phase that proves resources were released without crashing. */
-    private const val RELEASE_PHASE = "release_resources"
+    /**
+     * The teardown phase, under either plan's name.
+     *
+     * Passing requires the run to have released the engine, so a gate that died
+     * before teardown can never be recorded as PASSED. The offline plan names
+     * its release phase differently; matching only the online name forced every
+     * offline report to `passed = false` on save, however cleanly it ran.
+     *
+     * Duplicated from the module's `RumiAiGateSequence.RELEASE_PHASE_NAMES` on
+     * purpose: this file must not import a Kotlin type from `:rumi-ai`.
+     */
+    private val RELEASE_PHASES = setOf("release_resources", "offline_release")
 
     // ------------------------------------------------------------- Android
 
@@ -146,7 +156,7 @@ object RumiAiReportStore {
             val ok = phase.optBoolean("ok", false)
             val skipped = phase.optBoolean("skipped", false)
             if (!ok && !skipped) return false
-            if (phase.optString("name") == RELEASE_PHASE) released = ok && !skipped
+            if (phase.optString("name") in RELEASE_PHASES) released = ok && !skipped
         }
         return released
     }

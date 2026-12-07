@@ -55,6 +55,16 @@ public final class RumiAiBridge {
     public static final String EVENT_CLOSED = "closed";
     public static final String EVENT_ACCEPTANCE = "acceptance";
 
+    /**
+     * Progress of a running acceptance gate: which phase is executing, its
+     * index and total, and how each finished phase turned out.
+     *
+     * <p>Emitted before and after every phase, so a gate that runs for minutes
+     * is never silent. Without it the screen had nothing to bind to and kept
+     * showing {@code GATE: NOT RUN} while the run was in flight.
+     */
+    public static final String EVENT_GATE_PROGRESS = "gateProgress";
+
     // ------------------------------------------------------------- states
 
     public static final String STATE_IDLE = "idle";
@@ -66,6 +76,20 @@ public final class RumiAiBridge {
     public static final String STATE_CLOSING = "closing";
     public static final String STATE_CLOSED = "closed";
     public static final String STATE_FAILED = "failed";
+
+    // -------------------------------------------------------- gate states
+
+    /** The acceptance gate has not run on this install. */
+    public static final String GATE_NOT_RUN = "not_run";
+
+    /** A gate run is in flight. */
+    public static final String GATE_RUNNING = "running";
+
+    /** The last gate run passed every phase. */
+    public static final String GATE_PASSED = "passed";
+
+    /** The last gate run did not pass. */
+    public static final String GATE_FAILED = "failed";
 
     // ---------------------------------------------------------- interfaces
 
@@ -134,10 +158,26 @@ public final class RumiAiBridge {
      * {@code backend}, {@code downloaded}, {@code modelBytesOnDisk},
      * {@code expectedBytes}, {@code availableBytes}, {@code requiredFreeBytes},
      * {@code nativeLibraryAvailable}, {@code primaryAbi}, {@code abis},
-     * {@code tools}, plus every key from {@link #modelManifest}.
+     * {@code tools}, every key from {@link #gateStatus}, plus every key from
+     * {@link #modelManifest}.
      */
     public static Map<String, Object> status(Context context) {
         return internal(context).status();
+    }
+
+    /**
+     * Where the acceptance gate is right now.
+     *
+     * <p>Keys: {@code gate} (one of {@link #GATE_NOT_RUN}, {@link #GATE_RUNNING},
+     * {@link #GATE_PASSED}, {@link #GATE_FAILED}), {@code gatePhase},
+     * {@code gatePhaseLabel}, {@code gatePhaseIndex}, {@code gatePhaseCount},
+     * {@code gateOffline}, {@code gateElapsedMillis}.
+     *
+     * <p>A screen that reopens mid-run reads this to put itself back into the
+     * running state instead of offering a second, refused run.
+     */
+    public static Map<String, Object> gateStatus(Context context) {
+        return internal(context).gateStatus();
     }
 
     /** The pinned artifact facts: runtime version, repo, revision, size, SHA-256. */
@@ -275,6 +315,29 @@ public final class RumiAiBridge {
         test.setSkipDownloadIfPresent(skipDownloadIfPresent);
         RumiAiAcceptanceTest.Report report = offline ? test.runOfflinePhase() : test.run();
         return RumiAiAcceptanceTest.Companion.reportMap(report);
+    }
+
+    /**
+     * Releases the engine and refuses to build another until a host returns.
+     *
+     * <p>For the plugin's destroy path. Distinct from {@link #close}, which is a
+     * normal user-facing release and stays reversible: an app that keeps its
+     * process alive with an overlay service would otherwise let a still-running
+     * gate initialize a 2.59 GB model for a WebView that no longer exists.
+     */
+    public static void retire(Context context) {
+        internal(context).retire();
+    }
+
+    /**
+     * Leaves the running gate state without a verdict.
+     *
+     * <p>Call when a gate produced no report — the run threw before it started,
+     * or the host was destroyed mid-run. Otherwise the screen keeps reporting
+     * {@link #GATE_RUNNING} and its buttons stay disabled with no way to retry.
+     */
+    public static void abandonGate(Context context, String reason) {
+        internal(context).abandonGate(reason == null ? "" : reason);
     }
 
     /** Human-readable form of a report from {@link #runAcceptanceTest}. */

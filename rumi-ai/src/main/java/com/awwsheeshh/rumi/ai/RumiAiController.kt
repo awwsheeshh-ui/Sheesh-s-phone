@@ -37,8 +37,56 @@ class RumiAiController private constructor(private val context: Context) {
     @Volatile
     private var nativeOk: Boolean? = null
 
+    // ------------------------------------------------------------- gate state
+
+    /**
+     * Where the acceptance gate is: not_run, running, passed or failed.
+     *
+     * The screen binds to this. Before it existed the gate ran for minutes in
+     * silence, the badge stayed `GATE: NOT RUN`, and a second tap was refused
+     * with `already_running` and no explanation on screen.
+     */
+    @Volatile
+    var gateState: String = RumiAiBridge.GATE_NOT_RUN
+        private set
+
+    @Volatile private var gatePhaseName: String = ""
+    @Volatile private var gatePhaseLabel: String = ""
+    @Volatile private var gatePhaseIndex: Int = -1
+    @Volatile private var gatePhaseCount: Int = 0
+    @Volatile private var gateOffline: Boolean = false
+    @Volatile private var gateStartedAt: Long = 0L
+
+    /**
+     * Set when the host bridge goes away, and cleared when a callback is
+     * registered again.
+     *
+     * This app keeps its process alive with a floating overlay service, so an
+     * Activity destroy does not end the process. Without this flag a gate that
+     * was still running would call [initialize] after the WebView was gone, and
+     * `ensureRuntime` would happily build a fresh engine for a 2.59 GB model
+     * that nothing could ever report on — memory spent for nobody, with native
+     * callbacks pointing at a dead bridge.
+     */
+    @Volatile
+    private var retired = false
+
     fun setCallback(cb: RumiAiBridge.Callback?) {
         callback = cb
+        // A live host registering a callback means the bridge is back.
+        if (cb != null) retired = false
+    }
+
+    /**
+     * Releases the engine and refuses to build another one until a host returns.
+     *
+     * Called from the plugin's `handleOnDestroy`. Distinct from [close], which
+     * is a normal user-facing "Release resources" and must stay reversible.
+     */
+    fun retire() {
+        retired = true
+        abandonGate("host bridge destroyed")
+        close()
     }
 
     fun setDataProvider(provider: RumiAiBridge.DataProvider?) {
@@ -66,6 +114,103 @@ class RumiAiController private constructor(private val context: Context) {
             return RumiAiToolCatalog.ToolResult(false, "", "No data provider is registered.")
         }
         return RumiAiTools(Adapter()).execute(name, argumentsJson)
+    }
+
+    // ------------------------------------------------------------ gate events
+
+    /** A gate run has started. */
+    fun beginGate(offline: Boolean, phaseCount: Int) {
+        gateOffline = offline
+        gatePhaseCount = phaseCount
+        gatePhaseIndex = -1
+        gatePhaseName = ""
+        gatePhaseLabel = ""
+        gateStartedAt = System.currentTimeMillis()
+        gateState = RumiAiBridge.GATE_RUNNING
+        emitGate("started")
+    }
+
+    /** The phase that is about to run, so the screen can name it. */
+    fun gatePhase(index: Int, name: String, label: String) {
+        gatePhaseIndex = index
+        gatePhaseName = name
+        gatePhaseLabel = label
+        emitGate("phase")
+    }
+
+    /** How a phase ended. */
+    fun gatePhaseResult(
+        index: Int,
+        name: String,
+        label: String,
+        ok: Boolean,
+        skipped: Boolean,
+        detail: String,
+        durationMillis: Long
+    ) {
+        gatePhaseIndex = index
+        gatePhaseName = name
+        gatePhaseLabel = label
+        emitGate(
+            "phase_result",
+            linkedMapOf(
+                "ok" to ok,
+                "skipped" to skipped,
+                "detail" to detail,
+                "durationMillis" to durationMillis
+            )
+        )
+    }
+
+    /**
+     * Records the verdict and leaves the running state.
+     *
+     * Always called, including when the run aborted: leaving `gateState` at
+     * `running` would keep the screen's buttons disabled forever.
+     */
+    fun endGate(passed: Boolean) {
+        gateState = if (passed) RumiAiBridge.GATE_PASSED else RumiAiBridge.GATE_FAILED
+        gatePhaseName = ""
+        gatePhaseLabel = ""
+        gatePhaseIndex = -1
+        emitGate("finished", linkedMapOf("passed" to passed))
+    }
+
+    /**
+     * Leaves the running state without a verdict.
+     *
+     * For a gate that produced no report at all: the bridge threw before the run
+     * started, or the plugin was destroyed mid-run. Without this the screen
+     * would keep its buttons disabled and read `GATE: RUNNING` forever, which is
+     * how an operator ends up unable to retry after a failure.
+     */
+    fun abandonGate(reason: String) {
+        if (gateState != RumiAiBridge.GATE_RUNNING) return
+        gateState = RumiAiBridge.GATE_FAILED
+        gatePhaseName = ""
+        gatePhaseLabel = ""
+        gatePhaseIndex = -1
+        emitGate("abandoned", linkedMapOf("reason" to reason))
+    }
+
+    /** Emits the finished report. The controller owns emission, not the gate. */
+    fun emitGateReport(payload: Map<String, Any>) {
+        emit(RumiAiBridge.EVENT_ACCEPTANCE, payload)
+    }
+
+    /** Gate facts for `status()`, so a reopened screen sees a run in progress. */
+    fun gateStatus(): Map<String, Any> = linkedMapOf(
+        "gate" to gateState,
+        "gatePhase" to gatePhaseName,
+        "gatePhaseLabel" to gatePhaseLabel,
+        "gatePhaseIndex" to gatePhaseIndex,
+        "gatePhaseCount" to gatePhaseCount,
+        "gateOffline" to gateOffline,
+        "gateElapsedMillis" to (if (gateStartedAt > 0L) System.currentTimeMillis() - gateStartedAt else 0L)
+    )
+
+    private fun emitGate(kind: String, extra: Map<String, Any> = emptyMap()) {
+        emit(RumiAiBridge.EVENT_GATE_PROGRESS, gateStatus() + mapOf("kind" to kind) + extra)
     }
 
     // ------------------------------------------------------------ reporting
@@ -147,13 +292,13 @@ class RumiAiController private constructor(private val context: Context) {
         "primaryAbi" to (Build.SUPPORTED_ABIS.firstOrNull() ?: ""),
         "abis" to Build.SUPPORTED_ABIS.toList(),
         "tools" to (runtime?.tools?.names() ?: RumiAiToolCatalog.NAMES)
-    ) + manifest()
+    ) + gateStatus() + manifest()
 
     // ------------------------------------------------------------- download
 
     /** Downloads (resumable) and checksum-verifies the pinned model. */
     fun downloadModel() {
-        val rt = ensureRuntime()
+        val rt = ensureRuntime() ?: return failRetired()
         setState(
             RumiAiBridge.STATE_DOWNLOADING,
             mapOf("bytes" to (store.modelFile().takeIf { it.isFile }?.length() ?: 0L), "total" to RumiAiModel.SIZE_BYTES)
@@ -219,7 +364,8 @@ class RumiAiController private constructor(private val context: Context) {
 
     /** Re-verifies the stored artifact without downloading. */
     fun verifyModel() {
-        ensureRuntime().submit {
+        val rt = ensureRuntime() ?: return failRetired()
+        rt.submit {
             setState(RumiAiBridge.STATE_VERIFYING)
             val v = store.verify()
             emit(
@@ -232,14 +378,15 @@ class RumiAiController private constructor(private val context: Context) {
 
     /** Reads ModelInfo (capabilities, context, min runtime) from the artifact. */
     fun inspectModel() {
-        ensureRuntime().inspectModel()
+        val rt = ensureRuntime() ?: return failRetired()
+        rt.inspectModel()
     }
 
     // ----------------------------------------------------------- initialize
 
     /** Initializes Engine + Conversation on CPU. */
     fun initialize(maxNumTokens: Int = 0, threadCount: Int = 0) {
-        val rt = ensureRuntime()
+        val rt = ensureRuntime() ?: return failRetired()
         setState(RumiAiBridge.STATE_INITIALIZING)
         rt.initialize(
             maxNumTokens = if (maxNumTokens > 0) maxNumTokens else RumiAiRuntime.DEFAULT_MAX_NUM_TOKENS,
@@ -289,12 +436,26 @@ class RumiAiController private constructor(private val context: Context) {
 
     // ------------------------------------------------------------ internals
 
+    private fun failRetired() {
+        fail(
+            "host_gone",
+            "The screen that owns local AI was closed. Reopen Rumi Local AI before starting the engine again."
+        )
+    }
+
     /**
      * Creates the runtime at most once and wires the listener that turns
      * Kotlin-side reports into Java-map events.
+     *
+     * Returns null once [retire] has run, so no engine is built for a host that
+     * can no longer receive its callbacks.
      */
     @Synchronized
-    private fun ensureRuntime(): RumiAiRuntime {
+    private fun ensureRuntime(): RumiAiRuntime? {
+        if (retired) {
+            Log.w(TAG, "refusing to create an engine: the host bridge is gone")
+            return null
+        }
         runtime?.let { return it }
         val rt = RumiAiRuntime(context)
         rt.tools = RumiAiTools(Adapter())
