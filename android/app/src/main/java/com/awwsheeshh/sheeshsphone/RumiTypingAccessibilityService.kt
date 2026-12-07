@@ -76,7 +76,7 @@ class RumiTypingAccessibilityService : AccessibilityService() {
         }
         val mainExecutor = Executor { command -> android.os.Handler(mainLooper).post(command) }
         try {
-            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback() {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
                 override fun onSuccess(screenshot: ScreenshotResult) {
                     val bitmap = try {
                         Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
