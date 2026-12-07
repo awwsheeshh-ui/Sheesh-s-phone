@@ -50,6 +50,9 @@ class RumiOverlayView(context: Context) : View(context) {
     private var wardrobeProfile: JSONObject = JSONObject()
     fun setWardrobeProfile(profile: JSONObject?) { wardrobeProfile = profile ?: JSONObject(); invalidate() }
 
+    var studyMode: Boolean = false
+        set(value) { if (field != value) { field = value; invalidate() } }
+
     var batteryFriendly: Boolean = false
     var intensityScale: Float = 1.0f // 0.65f calm, 1.0f normal, 1.25f lively
 
@@ -271,6 +274,7 @@ class RumiOverlayView(context: Context) : View(context) {
         drawCenteredPinkBow(canvas)
         drawWardrobeHeadwear(canvas)
         drawWardrobeHeadphones(canvas)
+        if (studyMode) drawGraduationCap(canvas)
 
         // Whiskers
         strokePaint.color = inkColor
@@ -431,6 +435,26 @@ class RumiOverlayView(context: Context) : View(context) {
             }
             "bow" -> drawCenteredPinkBow(canvas)
         }
+    }
+
+    private fun drawGraduationCap(canvas: Canvas) {
+        val cap = Path().apply {
+            moveTo(48f, 49f); lineTo(100f, 29f); lineTo(152f, 49f); lineTo(100f, 69f); close()
+        }
+        fillPaint.color = Color.parseColor("#8F7AE0")
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 2.8f
+        canvas.drawPath(cap, fillPaint); canvas.drawPath(cap, strokePaint)
+        val base = Path().apply {
+            moveTo(65f, 54f); quadTo(100f, 72f, 135f, 54f); lineTo(132f, 70f); quadTo(100f, 86f, 68f, 70f); close()
+        }
+        fillPaint.color = Color.parseColor("#B9A4E8")
+        canvas.drawPath(base, fillPaint); canvas.drawPath(base, strokePaint)
+        strokePaint.color = Color.parseColor("#F7C96B")
+        strokePaint.strokeWidth = 3f
+        canvas.drawLine(148f, 50f, 156f, 76f, strokePaint)
+        fillPaint.color = Color.parseColor("#F7C96B")
+        canvas.drawCircle(156f, 79f, 4f, fillPaint)
     }
 
     private fun drawHeadphonesProp(canvas: Canvas) {
