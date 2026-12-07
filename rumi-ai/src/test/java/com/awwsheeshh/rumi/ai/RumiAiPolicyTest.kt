@@ -166,7 +166,7 @@ class RumiAiPolicyTest {
         assertTrue(
             "The context cap is deliberately below the bundle's 32k to bound KV-cache " +
                 "memory alongside the floating overlay service.",
-            (RumiAiRuntime.DEFAULT_MAX_NUM_TOKENS ?: 0) <= 4096
+            RumiAiRuntime.DEFAULT_MAX_NUM_TOKENS <= 4096
         )
     }
 }

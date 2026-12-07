@@ -345,7 +345,7 @@ class RumiAiAcceptanceTest(
             "conversation", chars > 0,
             detail = if (chars > 0) "Model replied with $chars characters." else "Model returned an empty reply.",
             durationMillis = wall,
-            metrics = linkedMapOf(
+            metrics = metricsOf(
                 "replyChars" to chars,
                 "replyPreview" to text.toString().take(REPLY_PREVIEW_CHARS),
                 "timeToFirstTokenMillis" to firstTokenMillis,
@@ -643,13 +643,39 @@ class RumiAiAcceptanceTest(
         -1L
     }
 
-    private fun isNetworkAvailable(): Boolean = try {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
-        val network = cm?.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(network) ?: return false
-        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
-    } catch (_: Throwable) {
-        true // unknown: do not claim offline
+    /**
+     * Whether the device has connectivity right now.
+     *
+     * Used by the offline phase: the report records this so a run with the
+     * network up can never be mistaken for proof that the model works offline.
+     * On an unreadable connectivity state it answers "available" — assuming
+     * offline would be the dishonest direction.
+     */
+    private fun isNetworkAvailable(): Boolean {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            val network = cm?.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Throwable) {
+            true // unknown: do not claim offline
+        }
+    }
+
+    /**
+     * Builds a phase's metric map, dropping anything that could not be measured.
+     *
+     * A missing metric must not turn into a fake 0 in the report: if the runtime
+     * refused benchmarking, the report should simply not claim a tokens/sec
+     * number rather than print one that never happened.
+     */
+    private fun metricsOf(vararg pairs: Pair<String, Any?>): Map<String, Any> {
+        val map = LinkedHashMap<String, Any>()
+        for (pair in pairs) {
+            val value = pair.second
+            if (value != null) map[pair.first] = value
+        }
+        return map
     }
 
     private fun peakRssKb(): Long = try {

@@ -672,15 +672,16 @@ class RumiAiRuntime(private val context: Context) {
         /**
          * The model card benchmarks CPU with XNNPACK on 4 threads; that is the
          * documented configuration, so it is the default rather than a guess.
-         * `null` lets the native engine decide.
+         * Callers may still pass null explicitly to let the native engine
+         * decide the thread count.
          */
-        const val DEFAULT_CPU_THREADS: Int? = 4
+        const val DEFAULT_CPU_THREADS: Int = 4
 
         /**
          * Modest context cap. The bundle supports up to 32k, but KV cache grows
          * with it and this app also runs a foreground overlay service.
          */
-        const val DEFAULT_MAX_NUM_TOKENS: Int? = 4096
+        const val DEFAULT_MAX_NUM_TOKENS: Int = 4096
 
         const val DEFAULT_MAX_OUTPUT_TOKENS: Int = 512
         const val DEFAULT_TOP_K: Int = 10
