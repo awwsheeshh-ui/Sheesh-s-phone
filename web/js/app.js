@@ -344,7 +344,7 @@
     if(sizeInput&&sizeVal){
       const dp=Number(st.sizeDp)||88;
       sizeInput.value=String(dp);sizeVal.textContent=dp+' dp';
-      sizeInput.oninput=()=>{sizeVal.textContent=sizeInput.value+' dp'};
+      sizeInput.oninput=()=>{sizeVal.textContent=sizeInput.value+' dp';rumiApi.updateConfig({sizeDp:Number(sizeInput.value)}).catch(()=>{})};
       sizeInput.onchange=async()=>{await rumiApi.updateConfig({sizeDp:Number(sizeInput.value)});renderRumiNativeSettings()};
     }
     if(opInput&&opVal){
