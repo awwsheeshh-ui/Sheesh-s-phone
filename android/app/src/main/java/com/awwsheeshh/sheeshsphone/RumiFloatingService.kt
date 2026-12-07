@@ -930,6 +930,14 @@ class RumiFloatingService : Service() {
             canvas.scale(s, s)
             paint.strokeWidth = 1.85f
             when (iconId) {
+                "daily" -> {
+                    canvas.drawRoundRect(RectF(3f, 4f, 21f, 21f), 3f, 3f, paint)
+                    canvas.drawLine(3f, 9f, 21f, 9f, paint)
+                    canvas.drawLine(8f, 2.5f, 8f, 6f, paint)
+                    canvas.drawLine(16f, 2.5f, 16f, 6f, paint)
+                    val check = Path().apply { moveTo(7f, 14f); lineTo(10f, 17f); lineTo(17f, 12f) }
+                    canvas.drawPath(check, paint)
+                }
                 "screenshot" -> {
                     canvas.drawRoundRect(RectF(3f, 6f, 21f, 20f), 3f, 3f, paint)
                     canvas.drawCircle(12f, 13f, 4f, paint)
