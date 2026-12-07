@@ -900,7 +900,7 @@ class RumiFloatingService : Service() {
     }
 
     private fun showBubble(text: String, durationMs: Long = 3400L) {
-        if (!RumiPrefs.isSpeechBubbles(this) || RumiPrefs.isHidden(this) || RumiPrefs.isStudyMode(this)) return
+        if (!RumiPrefs.isSpeechBubbles(this) || RumiPrefs.isHidden(this) || RumiPrefs.isStudyMode(this) || appInForeground || hiddenForCurrentApp || hiddenForCapture) return
         val wrap = bubbleContainer ?: return
         val tv = bubbleText ?: return
         val homeProfile = RumiPreferences.getActiveHomeProfile(this)
@@ -1442,7 +1442,7 @@ class RumiFloatingService : Service() {
         randomBehaviorRunnable?.let { handler.removeCallbacks(it) }
         val r = object : Runnable {
             override fun run() {
-                syncRefocusStudyMode()\n                syncRefocusStudyMode()
+                syncRefocusStudyMode()
                 val curState = behaviourController?.getCurrentDecision()?.state ?: RumiContextState.IDLE
                 val quiet = RumiPreferences.isGlobalQuietMode(this@RumiFloatingService)
                 val untouchedFor = android.os.SystemClock.uptimeMillis() - lastUserInteractionAtMs
