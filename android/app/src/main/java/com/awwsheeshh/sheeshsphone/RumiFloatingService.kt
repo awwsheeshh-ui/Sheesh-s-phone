@@ -955,7 +955,8 @@ class RumiFloatingService : Service() {
         }
     }
 
-    private fun setTemporaryMood(mood: String, durationMs: Long = 3500L) {\n        if (RumiPrefs.isStudyMode(this) && mood != "focused") return
+    private fun setTemporaryMood(mood: String, durationMs: Long = 3500L) {
+        if (RumiPrefs.isStudyMode(this) && mood != "focused") return
         if (RumiPrefs.isStudyMode(this) && mood != "study") return
         RumiPrefs.setMood(this, mood)
         animationController?.applyManualReaction(
@@ -1407,7 +1408,8 @@ class RumiFloatingService : Service() {
         randomBehaviorRunnable?.let { handler.removeCallbacks(it) }
         val r = object : Runnable {
             override fun run() {
-                syncRefocusStudyMode()\n                syncRefocusStudyMode()\n                val curState = behaviourController?.getCurrentDecision()?.state ?: RumiContextState.IDLE
+                syncRefocusStudyMode()\n                syncRefocusStudyMode()
+                val curState = behaviourController?.getCurrentDecision()?.state ?: RumiContextState.IDLE
                 val quiet = RumiPreferences.isGlobalQuietMode(this@RumiFloatingService)
                 val untouchedFor = android.os.SystemClock.uptimeMillis() - lastUserInteractionAtMs
                 if (isRunning && !appInForeground && !hiddenForCurrentApp && !hiddenForCapture && toolkitController?.isOpen != true && !RumiPrefs.isHidden(this@RumiFloatingService) && !RumiPrefs.isSleeping(this@RumiFloatingService) && !RumiPrefs.isStudyMode(this@RumiFloatingService) && !quiet && curState == RumiContextState.IDLE && untouchedFor >= 90_000L) {
