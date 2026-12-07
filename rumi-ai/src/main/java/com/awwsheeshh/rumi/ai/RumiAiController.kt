@@ -59,11 +59,11 @@ class RumiAiController private constructor(private val context: Context) {
      * Exposed for the web layer and the acceptance test; the model itself never
      * reaches this path directly because `automaticToolCalling` is false.
      */
-    fun executeTool(name: String, argumentsJson: String): RumiAiTools.ToolResult {
+    fun executeTool(name: String, argumentsJson: String): RumiAiToolCatalog.ToolResult {
         val provider = dataProvider
-            ?: return RumiAiTools.ToolResult(false, "", "No data provider is registered.")
+            ?: return RumiAiToolCatalog.ToolResult(false, "", "No data provider is registered.")
         if (dataProvider == null) {
-            return RumiAiTools.ToolResult(false, "", "No data provider is registered.")
+            return RumiAiToolCatalog.ToolResult(false, "", "No data provider is registered.")
         }
         return RumiAiTools(Adapter()).execute(name, argumentsJson)
     }
@@ -146,7 +146,7 @@ class RumiAiController private constructor(private val context: Context) {
         "nativeLibraryAvailable" to nativeLibraryAvailable(),
         "primaryAbi" to (Build.SUPPORTED_ABIS.firstOrNull() ?: ""),
         "abis" to Build.SUPPORTED_ABIS.toList(),
-        "tools" to (runtime?.tools?.names() ?: RumiAiTools.EMPTY_NAMES)
+        "tools" to (runtime?.tools?.names() ?: RumiAiToolCatalog.NAMES)
     ) + manifest()
 
     // ------------------------------------------------------------- download
@@ -323,7 +323,7 @@ class RumiAiController private constructor(private val context: Context) {
                     mapOf(
                         "calls" to calls.map { linkedMapOf("name" to it.name, "arguments" to it.arguments) },
                         "automaticToolCalling" to false,
-                        "allowed" to calls.map { RumiAiTools.Companion.Policy.isAllowed(it.name) }
+                        "allowed" to calls.map { RumiAiToolCatalog.isAllowed(it.name) }
                     )
                 )
             }
@@ -420,7 +420,7 @@ class RumiAiController private constructor(private val context: Context) {
     }
 
     /** Adapts the Java [RumiAiBridge.DataProvider] to the Kotlin tool set. */
-    private inner class Adapter : RumiAiTools.DataProvider {
+    private inner class Adapter : RumiAiToolCatalog.DataProvider {
         private val p: RumiAiBridge.DataProvider?
             get() = dataProvider
 

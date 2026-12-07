@@ -28,4 +28,8 @@ ext {
     litertLmGsonVersion = '2.14.0'
     litertLmKotlinReflectVersion = '2.4.0'
     litertLmCoroutinesVersion = '1.11.0'
+    // The coroutines version :app compiles against (pulled in transitively by
+    // androidx.work). Metadata from this era is readable by Kotlin 1.9.22; the
+    // 1.11.0 that :rumi-ai needs is not, and is only required at runtime.
+    rumiAiAppCoroutinesVersion = '1.7.3'
 }

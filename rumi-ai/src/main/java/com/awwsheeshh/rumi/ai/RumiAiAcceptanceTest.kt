@@ -381,7 +381,7 @@ class RumiAiAcceptanceTest(
                     // Execute only allow-listed read-only tools.
                     val results = calls.mapNotNull { call ->
                         val name = call["name"] as? String ?: return@mapNotNull null
-                        if (!RumiAiTools.Companion.Policy.isAllowed(name)) {
+                        if (!RumiAiToolCatalog.isAllowed(name)) {
                             Log.w(TAG, "refusing non-allow-listed tool call: $name")
                             return@mapNotNull null
                         }
@@ -431,7 +431,7 @@ class RumiAiAcceptanceTest(
             metrics = linkedMapOf(
                 "requestedTools" to calls.map { it["name"] },
                 "requestedArguments" to calls.map { it["arguments"] },
-                "allowListedOnly" to calls.all { RumiAiTools.Companion.Policy.isAllowed(it["name"] as? String ?: "") },
+                "allowListedOnly" to calls.all { RumiAiToolCatalog.isAllowed(it["name"] as? String ?: "") },
                 "finalAnswerPreview" to finalText.take(REPLY_PREVIEW_CHARS),
                 "automaticToolCalling" to false
             )
@@ -495,7 +495,7 @@ class RumiAiAcceptanceTest(
      * Executes an allow-listed read-only tool through the controller, so the
      * host's single registered data provider is the only source of truth.
      */
-    private fun executeTool(name: String, argumentsJson: String): RumiAiTools.ToolResult =
+    private fun executeTool(name: String, argumentsJson: String): RumiAiToolCatalog.ToolResult =
         controller.executeTool(name, argumentsJson)
 
     // -------------------------------------------------------------- events

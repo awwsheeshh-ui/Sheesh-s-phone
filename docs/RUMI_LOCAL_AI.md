@@ -49,7 +49,8 @@ rumi-ai/                         com.android.library, own buildscript:
   RumiAiModel.kt                 the pinned facts above
   RumiAiModelStore.kt            resumable download, checksum gate, storage
   RumiAiRuntime.kt               single owner of Engine + Conversation
-  RumiAiTools.kt                 six read-only OpenApiTool schemas
+  RumiAiToolCatalog.kt           six read-only tools: schemas, allow-list, JSON
+  RumiAiTools.kt                 thin adapter binding the catalog to OpenApiTool
   RumiAiController.kt            singleton lifecycle + event translation
   RumiAiAcceptanceTest.kt        the on-device gate
   RumiAiBridge.java              plain-Java facade — the ONLY type :app sees
@@ -59,6 +60,25 @@ rumi-ai/                         com.android.library, own buildscript:
 the module. No LiteRT-LM type and no Kotlin-2.x-compiled type crosses into
 `:app`, which is what keeps the older compiler out of the newer metadata. A test
 asserts this, so it cannot regress quietly.
+
+## Build notes learned from CI
+
+Two facts about the dependency only showed up once a real compiler and a real
+JVM met it, and both are now handled explicitly:
+
+* **LiteRT-LM's classes are Java 21 bytecode.** A unit test that loads them dies
+  with `UnsupportedClassVersionError` on a Java 17 test JVM — it does not fail
+  meaningfully, it simply cannot run. So the tool contract lives in
+  `RumiAiToolCatalog` (no LiteRT-LM types) and `RumiAiTools` is only the adapter
+  that binds it to `OpenApiTool`. The catalog is what the tests exercise.
+* **Kotlin 1.9.22 cannot read the metadata the module drags in.** Gradle's
+  conflict resolution lifts kotlin-stdlib 2.4.0 and coroutines 1.11.0 onto
+  `:app`'s compile classpath, where the older compiler refuses them
+  ("Incompatible classes were found in dependencies"). `:app` therefore pins
+  those artifacts back **on its compile classpath only**, and excludes the
+  LiteRT-LM artifact from it entirely. The packaged APK still ships the newer
+  stdlib and coroutines the module needs at runtime; both are backward
+  compatible with code compiled against the older ones, which is what `:app` is.
 
 ## Runtime rules
 
@@ -168,8 +188,8 @@ while the floating overlay service is also running.
 * `rumi-ai/src/test/…/RumiAiModelPinningTest.kt` — the pinned constants.
 * `rumi-ai/src/test/…/RumiAiPolicyTest.kt` — download/resume/checksum policy and
   the runtime-version gate.
-* `rumi-ai/src/test/…/RumiAiToolsTest.kt` — schemas, allow-listing, execution,
-  error handling (real `org.json` on the test classpath so the assertions mean
-  something).
+* `rumi-ai/src/test/…/RumiAiToolCatalogTest.kt` — schemas, allow-listing,
+  execution, error handling (real `org.json` on the test classpath so the
+  assertions mean something, and no LiteRT-LM class is loaded).
 * `android/app/src/test/…/RumiAiReportStoreUnitTest.kt` — verdict derivation and
   import validation.

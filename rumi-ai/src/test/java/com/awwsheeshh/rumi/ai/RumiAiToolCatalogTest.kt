@@ -13,11 +13,16 @@ import org.junit.Test
  *
  * Requirement: the model's function-calling behaviour must be validated before
  * Rumi's application tools are wired in, and the shipped tool set must be
- * read-only. These tests pin both halves without touching the native runtime:
- * the schemas are exactly the JSON the model receives, execution is gated by an
- * allow-list, and every result is valid JSON built from host data.
+ * read-only. These tests pin both halves: the schemas are exactly the JSON the
+ * model receives, execution is gated by an allow-list, and every result is valid
+ * JSON built from host data.
+ *
+ * They run against [RumiAiToolCatalog], which has no LiteRT-LM types. That is a
+ * hard requirement, not tidiness: the LiteRT-LM classes are Java 21 bytecode, so
+ * a test that loaded `RumiAiTools` failed with UnsupportedClassVersionError on
+ * the Java 17 unit-test JVM while proving nothing about the tools.
  */
-class RumiAiToolsTest {
+class RumiAiToolCatalogTest {
 
     // open: two tests subclass it to inject a throwing provider and a null value.
     private open class FakeProvider(
@@ -25,7 +30,7 @@ class RumiAiToolsTest {
             mapOf("title" to "Drink water", "when" to "09:00", "enabled" to true),
             mapOf("title" to "Old habit", "when" to "07:00", "enabled" to false)
         )
-    ) : RumiAiTools.DataProvider {
+    ) : RumiAiToolCatalog.DataProvider {
         var calls = mutableListOf<String>()
 
         override fun currentDateTime(): Map<String, String> {
@@ -59,7 +64,17 @@ class RumiAiToolsTest {
         }
     }
 
-    private fun tools(provider: RumiAiTools.DataProvider = FakeProvider()) = RumiAiTools(provider)
+    /**
+     * Executes through the catalog, exactly as RumiAiTools' OpenApiTool binding
+     * does, so the tests cover the same code path the model triggers.
+     */
+    private class Bound(val provider: RumiAiToolCatalog.DataProvider = FakeProvider()) {
+        fun descriptions(): List<String> = RumiAiToolCatalog.descriptions()
+        fun names(): List<String> = RumiAiToolCatalog.NAMES
+        fun execute(name: String, argumentsJson: String) = RumiAiToolCatalog.execute(name, argumentsJson, provider)
+    }
+
+    private fun tools(provider: RumiAiToolCatalog.DataProvider = FakeProvider()) = Bound(provider)
 
     // ------------------------------------------------------------- schemas
 
@@ -83,9 +98,9 @@ class RumiAiToolsTest {
     @Test
     fun schemasDeclareTheSameNamesAsTheAllowList() {
         val declared = tools().descriptions().map { JSONObject(it).getString("name") }
-        assertEquals(declared.sorted(), RumiAiTools.Companion.Policy.ALLOWED_TOOLS.sorted())
+        assertEquals(declared.sorted(), RumiAiToolCatalog.ALLOWED_TOOLS.sorted())
         assertEquals(declared.sorted(), tools().names().sorted())
-        assertEquals(declared.sorted(), RumiAiTools.EMPTY_NAMES.sorted())
+        assertEquals(declared.sorted(), RumiAiToolCatalog.NAMES.sorted())
     }
 
     @Test
@@ -137,7 +152,7 @@ class RumiAiToolsTest {
     @Test
     fun allowListContainsNoWriteShapedTool() {
         val verbs = listOf("set", "create", "delete", "update", "send", "toggle", "hide", "start", "stop", "open")
-        RumiAiTools.Companion.Policy.ALLOWED_TOOLS.forEach { name ->
+        RumiAiToolCatalog.ALLOWED_TOOLS.forEach { name ->
             verbs.forEach { verb ->
                 assertFalse(
                     "Read-only tool set must not expose '$name' (starts with the write verb '$verb').",
@@ -145,7 +160,7 @@ class RumiAiToolsTest {
                 )
             }
         }
-        assertEquals("Exactly the six read-only tools.", 6, RumiAiTools.Companion.Policy.ALLOWED_TOOLS.size)
+        assertEquals("Exactly the six read-only tools.", 6, RumiAiToolCatalog.ALLOWED_TOOLS.size)
     }
 
     // ----------------------------------------------------------- execution
@@ -229,14 +244,14 @@ class RumiAiToolsTest {
 
     @Test
     fun parseBooleanFallsBackToTheDefaultForMissingOrBlankInput() {
-        assertTrue(RumiAiTools.Companion.Policy.parseBoolean(null, "includeDisabled", true))
-        assertTrue(RumiAiTools.Companion.Policy.parseBoolean("", "includeDisabled", true))
-        assertFalse(RumiAiTools.Companion.Policy.parseBoolean("   ", "includeDisabled", false))
+        assertTrue(RumiAiToolCatalog.parseBoolean(null, "includeDisabled", true))
+        assertTrue(RumiAiToolCatalog.parseBoolean("", "includeDisabled", true))
+        assertFalse(RumiAiToolCatalog.parseBoolean("   ", "includeDisabled", false))
         assertTrue(
             "A present key must win over the default (real org.json is on the " +
                 "unit-test classpath, so this parses rather than stubbing out).",
-            RumiAiTools.Companion.Policy.parseBoolean("""{"includeDisabled":true}""", "includeDisabled", false)
+            RumiAiToolCatalog.parseBoolean("""{"includeDisabled":true}""", "includeDisabled", false)
         )
-        assertFalse(RumiAiTools.Companion.Policy.parseBoolean("""{"other":true}""", "includeDisabled", false))
+        assertFalse(RumiAiToolCatalog.parseBoolean("""{"other":true}""", "includeDisabled", false))
     }
 }

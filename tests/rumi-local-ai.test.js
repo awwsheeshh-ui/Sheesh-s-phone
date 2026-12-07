@@ -21,6 +21,7 @@ const model = read(`${MODULE_DIR}/RumiAiModel.kt`);
 const store = read(`${MODULE_DIR}/RumiAiModelStore.kt`);
 const runtime = read(`${MODULE_DIR}/RumiAiRuntime.kt`);
 const tools = read(`${MODULE_DIR}/RumiAiTools.kt`);
+const catalog = read(`${MODULE_DIR}/RumiAiToolCatalog.kt`);
 const controller = read(`${MODULE_DIR}/RumiAiController.kt`);
 const acceptance = read(`${MODULE_DIR}/RumiAiAcceptanceTest.kt`);
 const bridge = read(`${MODULE_DIR}/RumiAiBridge.java`);
@@ -133,15 +134,20 @@ test('the CPU backend is used and no GPU path is claimed', () => {
 
 test('tool calls are gated by the app and the shipped tool set is read-only', () => {
   assert.ok(runtime.includes('automaticToolCalling = false'), 'the model cannot execute tools by itself');
-  assert.ok(tools.includes('val ALLOWED_TOOLS: Set<String>'), 'an allow-list decides what runs');
+  assert.ok(catalog.includes('val ALLOWED_TOOLS: Set<String>'), 'an allow-list decides what runs');
   for (const name of ['get_current_date_time', 'get_daily_checkin_state', 'list_reminders', 'get_focus_status', 'get_companion_status', 'get_device_info']) {
-    assert.ok(tools.includes(`"${name}"`), `${name} is declared`);
+    assert.ok(catalog.includes(`"${name}"`), `${name} is declared`);
   }
   for (const forbidden of ['set_', 'create_', 'delete_', 'update_', 'send_', 'toggle_', 'hide_', 'start_', 'stop_']) {
-    assert.equal(tools.includes(`"${forbidden}`), false, `no write-shaped tool '${forbidden}…' is exposed`);
+    assert.equal(catalog.includes(`"${forbidden}`), false, `no write-shaped tool '${forbidden}…' is exposed`);
   }
-  assert.ok(tools.includes('interface OpenApiTool') || tools.includes('OpenApiTool'), 'explicit JSON schemas, not reflection');
-  assert.ok(tools.includes('fun descriptions()'), 'schemas are inspectable and unit-tested');
+  assert.ok(tools.includes('OpenApiTool'), 'the adapter binds the catalog to the runtime interface');
+  assert.ok(catalog.includes('fun descriptions()'), 'schemas are inspectable and unit-tested');
+  assert.ok(catalog.includes('fun descriptionFor('), 'each binding serves the schema the tests assert');
+  // The contract lives apart from the runtime binding on purpose: LiteRT-LM's
+  // classes are Java 21 bytecode, so a test that loaded them died with
+  // UnsupportedClassVersionError on CI's Java 17 test JVM.
+  assert.equal(catalog.includes('com.google.ai.edge.litertlm'), false, 'the catalog is free of LiteRT-LM types');
 });
 
 test('streaming, cancellation and errors use the runtime APIs that 0.18.0 actually provides', () => {
@@ -221,10 +227,24 @@ test('the diagnostics screen is reachable and states honestly whether the gate p
 
 test('unit tests exist for the pure policy logic on both sides', () => {
   const kotlinTests = readdirSync('rumi-ai/src/test/java/com/awwsheeshh/rumi/ai');
-  for (const name of ['RumiAiModelPinningTest.kt', 'RumiAiPolicyTest.kt', 'RumiAiToolsTest.kt']) {
+  for (const name of ['RumiAiModelPinningTest.kt', 'RumiAiPolicyTest.kt', 'RumiAiToolCatalogTest.kt']) {
     assert.ok(kotlinTests.includes(name), `${name} exists`);
   }
   assert.ok(read('rumi-ai/build.gradle').includes('testImplementation "org.json:json:20240303"'), 'real org.json so tool-JSON assertions are not vacuous');
+});
+
+test(':app compiles against its own Kotlin while the module keeps the newer one', () => {
+  const appGradle = read('android/app/build.gradle');
+  const variables = read('android/variables.gradle');
+  // Kotlin 1.9.22 cannot read the metadata of stdlib 2.4.0 / coroutines 1.11.0,
+  // which conflict resolution lifts onto :app's compile classpath from :rumi-ai.
+  assert.ok(appGradle.includes("configurations.matching { it.name.endsWith('CompileClasspath') }"), 'compile classpaths are pinned');
+  assert.ok(appGradle.includes('"org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"'), 'stdlib pinned back to :app Kotlin');
+  assert.ok(appGradle.includes('kotlinx-coroutines-core-jvm:$rumiAiAppCoroutinesVersion'), 'coroutines pinned back too');
+  assert.ok(variables.includes("rumiAiAppCoroutinesVersion = '1.7.3'"), 'the coroutines pin is a named constant');
+  assert.ok(appGradle.includes("exclude group: 'com.google.ai.edge.litertlm'"), 'the runtime is not on :app compile classpath');
+  // The pins are compile-only: the APK still ships what the module needs.
+  assert.equal(appGradle.includes("configurations.all {"), false, 'runtime classpath is left alone');
 });
 
 test('the acceptance report is backed up and a backup cannot fake a pass', () => {
