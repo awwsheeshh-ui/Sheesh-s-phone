@@ -2124,3 +2124,24 @@ body[data-theme="light"] .sim-notification-main strong,body[data-theme="light"] 
 .sc-btn-row button{min-width:0;min-height:44px;padding:10px 12px;white-space:normal;line-height:1.2}
 .backup-meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 @media(max-width:380px){.updater-actions,.sc-btn-row{grid-template-columns:1fr}.updater-actions #updateCheckButton,.updater-actions #updateNotificationsButton{grid-column:auto}}
+
+
+/* High-contrast updater surfaces: dark-theme text must never inherit pale text on white. */
+.updater-card{background:linear-gradient(150deg,#282338,#1d1b29)!important;color:#f7f3ff!important;border-color:#65528f!important}
+.updater-card :is(strong,b,p,span,b){color:inherit}
+.updater-card :is(small,.updater-last-check,.updater-footnote,.updater-toggle small){color:#c9c2d8!important}
+.updater-card .updater-status{color:#f0eafa!important}
+.updater-card .updater-changelog,.updater-card .updater-progress-wrap{background:#ffffff12!important;color:#f7f3ff!important}
+.updater-card .updater-actions button:not(.updater-primary){color:#f7f3ff!important;border-color:#a99acb!important;background:#ffffff0b!important}
+.updater-dialog{background:#211e2d!important;color:#f7f3ff!important;border:1px solid #786994!important;color-scheme:dark}
+.updater-dialog .updater-dialog-inner>p:not(.eyebrow){color:#d4cde0!important}
+.updater-dialog .updater-changelog{background:#ffffff12!important;color:#f7f3ff!important;border:1px solid #ffffff1c}
+.updater-dialog .updater-changelog strong,.updater-dialog .updater-changelog p{color:#f7f3ff!important}
+.updater-dialog .updater-actions button:not(.updater-primary){color:#f7f3ff!important;border:1px solid #a99acb!important}
+body[data-theme="light"] .updater-card{background:linear-gradient(150deg,#fff,#f0edf8)!important;color:#24212b!important;border-color:#d7cbed!important}
+body[data-theme="light"] .updater-card :is(small,.updater-last-check,.updater-footnote,.updater-toggle small){color:#625d70!important}
+body[data-theme="light"] .updater-card .updater-status{color:#292536!important}
+body[data-theme="light"] .updater-dialog{background:#fff!important;color:#24212b!important;color-scheme:light}
+body[data-theme="light"] .updater-dialog .updater-dialog-inner>p:not(.eyebrow){color:#5f5a6c!important}
+body[data-theme="light"] .updater-dialog .updater-changelog{background:#f1edf8!important;color:#24212b!important}
+body[data-theme="light"] .updater-dialog .updater-changelog strong,body[data-theme="light"] .updater-dialog .updater-changelog p{color:#24212b!important}

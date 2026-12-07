@@ -29,6 +29,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.VelocityTracker
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -73,6 +74,8 @@ class RumiFloatingService : Service() {
         const val ACTION_SCREENSHOT_RESULT = "com.awwsheeshh.sheeshsphone.RUMI_SCREENSHOT_RESULT"
         const val ACTION_SET_APP_FOREGROUND = "com.awwsheeshh.sheeshsphone.RUMI_APP_FOREGROUND"
         const val ACTION_IN_APP_TYPING = "com.awwsheeshh.sheeshsphone.RUMI_IN_APP_TYPING"
+        const val ACTION_DAILY_REMINDER = "com.awwsheeshh.sheeshsphone.RUMI_DAILY_REMINDER"
+        const val EXTRA_DAILY_MESSAGE = "rumi_daily_message"
         const val ACTION_UPDATE_DISCOVERED = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_DISCOVERED"
         const val ACTION_UPDATE_PROGRESS = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_PROGRESS"
         const val ACTION_UPDATE_READY = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_READY"
@@ -200,6 +203,14 @@ class RumiFloatingService : Service() {
             ACTION_IN_APP_TYPING -> {
                 val active = intent.getBooleanExtra(EXTRA_TYPING_ACTIVE, false)
                 behaviourController?.reportInAppTyping(active)
+                return START_STICKY
+            }
+            ACTION_DAILY_REMINDER -> {
+                val message = intent.getStringExtra(EXTRA_DAILY_MESSAGE).orEmpty()
+                if (message.isNotBlank() && !RumiPrefs.isHidden(this) && !appInForeground) {
+                    showBubble(message.take(220), 5200L)
+                    setTemporaryMood("happy", 2400L)
+                }
                 return START_STICKY
             }
             ACTION_UPDATE_DISCOVERED, ACTION_UPDATE_PROGRESS, ACTION_UPDATE_READY, ACTION_UPDATE_INSTALLED -> {
@@ -479,25 +490,34 @@ class RumiFloatingService : Service() {
         val bubbleWrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
+            // Keep speech in a real card above Rumi, never squeezed into her body width.
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#FFF8FB"))
                 cornerRadius = dp(17).toFloat()
                 setStroke(dp(2), Color.parseColor("#F3B4C8"))
             }
             setPadding(dp(12), dp(7), dp(12), dp(7))
+            elevation = dp(8).toFloat()
+            clipChildren = false
+            clipToPadding = false
         }
         val bubbleTv = TextView(this).apply {
             setTextColor(Color.parseColor("#5A3A37"))
             textSize = 12.5f
             paint.isFakeBoldText = true
-            maxWidth = dp(180)
+            maxWidth = dp(196)
+            minWidth = dp(92)
+            setLineSpacing(dp(2).toFloat(), 1f)
+            gravity = Gravity.CENTER
         }
-        bubbleWrap.addView(bubbleTv)
+        bubbleWrap.addView(bubbleTv, LinearLayout.LayoutParams(
+            dp(196), LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
         val bubbleLp = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
+            dp(220),
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        )
+        ).apply { topMargin = -dp(34) }
         anchorWrap.addView(bubbleWrap, bubbleLp)
 
         container.addView(anchorWrap, FrameLayout.LayoutParams(winW, winH, Gravity.TOP or Gravity.START))
@@ -560,6 +580,7 @@ class RumiFloatingService : Service() {
         var gestureRadius = 0f
         var dizzyTriggered = false
         var longPressRunnable: Runnable? = null
+        val velocityTracker = VelocityTracker.obtain()
 
         view.setOnTouchListener { _, event ->
             val params = overlayParams ?: return@setOnTouchListener false
@@ -569,6 +590,8 @@ class RumiFloatingService : Service() {
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    velocityTracker.clear()
+                    velocityTracker.addMovement(event)
                     val hitRadius = minOf(view.width, view.height) * 0.44f
                     val hitDx = event.x - view.width * 0.5f
                     val hitDy = event.y - view.height * 0.5f
@@ -607,6 +630,7 @@ class RumiFloatingService : Service() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    velocityTracker.addMovement(event)
                     val dx = (event.rawX - startRawX).roundToInt()
                     val dy = (event.rawY - startRawY).roundToInt()
                     if (!dizzyTriggered) {
@@ -657,13 +681,22 @@ class RumiFloatingService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    velocityTracker.addMovement(event)
+                    velocityTracker.computeCurrentVelocity(1000)
+                    val flingX = velocityTracker.xVelocity
                     longPressRunnable?.let { handler.removeCallbacks(it) }
                     if (moved) {
                         if (toolkitController?.isOpen != true) {
                             val (sw, sh) = screenMetrics()
                             val maxX = maxOf(1, sw - params.width)
                             val maxY = maxOf(1, sh - params.height)
-                            val snappedX = if (params.x + params.width / 2 < sw / 2) 0 else maxX
+                            // A quick throw chooses the destination edge; a slow release snaps to the nearest.
+                            val snappedX = when {
+                                flingX > dp(220).toFloat() -> maxX
+                                flingX < -dp(220).toFloat() -> 0
+                                params.x + params.width / 2 < sw / 2 -> 0
+                                else -> maxX
+                            }
                             params.x = snappedX
                             rumiView?.bounceOnImpact()
                             try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
@@ -907,6 +940,14 @@ class RumiFloatingService : Service() {
             canvas.scale(s, s)
             paint.strokeWidth = 1.85f
             when (iconId) {
+                "daily" -> {
+                    canvas.drawRoundRect(RectF(3f, 4f, 21f, 21f), 3f, 3f, paint)
+                    canvas.drawLine(3f, 9f, 21f, 9f, paint)
+                    canvas.drawLine(8f, 2.5f, 8f, 6f, paint)
+                    canvas.drawLine(16f, 2.5f, 16f, 6f, paint)
+                    val check = Path().apply { moveTo(7f, 14f); lineTo(10f, 17f); lineTo(17f, 12f) }
+                    canvas.drawPath(check, paint)
+                }
                 "screenshot" -> {
                     canvas.drawRoundRect(RectF(3f, 6f, 21f, 20f), 3f, 3f, paint)
                     canvas.drawCircle(12f, 13f, 4f, paint)
@@ -1142,21 +1183,14 @@ class RumiFloatingService : Service() {
             Triple("tools", "Tools") {
                 toolkitController?.openMainToolkit()
             },
-            Triple("dance", "Dance") { setTemporaryMood("dance", 4200L); showBubble("La la la~ ♪") },
-            Triple("play", "Play") { setTemporaryMood("mischievous"); showBubble("Catch me if you can!") },
-            Triple("pet", "Pet") { setTemporaryMood("love"); showBubble("Purr~ ♡") },
-            Triple("hug", "Hug") { setTemporaryMood("love"); showBubble("Warmest hug!") },
-            Triple("feed", "Feed") { setTemporaryMood("eating"); showBubble("Nom nom~ strawberry!") },
-            Triple("sleep", if (RumiPrefs.isSleeping(this)) "Wake" else "Sleep") {
-                if (RumiPrefs.isSleeping(this)) wakeRumi()
-                else {
-                    RumiPrefs.setSleeping(this, true)
-                    rumiView?.expression = "sleeping"
-                    showBubble("Zzz… goodnight")
-                    stateListener?.invoke()
+            Triple("daily", "Daily check-in") {
+                showBubble("Come on! Let's do our daily check-in. ♡", 2600L)
+                val launch = Intent(this, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra("open_rumi_daily_checkin", true)
                 }
-            },
-            Triple("talk", "Talk") { setTemporaryMood("happy"); showBubble(personalityTalkLine()) }
+                startActivity(launch)
+            }
         )
 
         val columns = 4
@@ -1211,8 +1245,8 @@ class RumiFloatingService : Service() {
             })
         }
 
-        val panelW = dp(252)
-        val panelH = dp(176)
+        val panelW = dp(232)
+        val panelH = dp(126)
         val sizePx = dp(RumiPrefs.getSizeDp(this))
         val (sw, sh) = screenMetrics()
         val isLeftEdge = baseParams.x + baseParams.width / 2 < sw / 2

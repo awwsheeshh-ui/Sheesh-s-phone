@@ -177,7 +177,7 @@ class RumiToolkitController(
                     context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (_: Exception) {}
             }
-        }, 180L)
+        }, 450L)
     }
 
     fun openMainToolkit() {
