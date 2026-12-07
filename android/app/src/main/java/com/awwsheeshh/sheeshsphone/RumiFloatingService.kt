@@ -626,6 +626,7 @@ class RumiFloatingService : Service() {
                             val maxY = maxOf(1, sh - params.height)
                             val snappedX = if (params.x + params.width / 2 < sw / 2) 0 else maxX
                             params.x = snappedX
+                            rumiView?.bounceOnImpact()
                             try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
                             RumiPrefs.setPositionFraction(this, params.x.toFloat() / maxX, params.y.toFloat() / maxY)
                         }
