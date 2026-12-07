@@ -915,7 +915,21 @@
       listEl.innerHTML='<div class="backup-empty">'+escapeHtml(e?.message||'Could not load backups.')+'</div>';
     }
   }
+  function organizeSettingsScreen(){
+    const screen=document.querySelector('#settingsView .settings-screen');
+    if(!screen||screen.dataset.organizedGroups==='1')return;
+    const children=Array.from(screen.children);let group=null,groups=[];
+    for(const node of children){
+      if(node.matches?.('.sc-settings-title')){
+        group=document.createElement('details');group.className='settings-group';
+        const summary=document.createElement('summary');summary.textContent=node.textContent.trim();group.appendChild(summary);
+        screen.insertBefore(group,node);node.remove();groups.push(group);
+      }else if(group){group.appendChild(node)}
+    }
+    if(groups.length){groups[0].open=true;screen.dataset.organizedGroups='1'}
+  }
   applyPhoneUi();
+  organizeSettingsScreen();
 
   /* ------------------------------------------------------------------
      Shyt Store v2
