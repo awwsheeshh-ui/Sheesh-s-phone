@@ -756,6 +756,12 @@ class RumiOverlayView(context: Context) : View(context) {
                 canvas.drawLine(58f, 99f, 81f, 93f, strokePaint)
                 canvas.drawLine(142f, 99f, 119f, 93f, strokePaint)
             }
+            expression == "dizzy" -> {
+                strokePaint.strokeWidth = 3f
+                val spin = (phase * 180f) % 360f
+                canvas.drawArc(RectF(60f, 103f, 80f, 123f), spin, 285f, false, strokePaint)
+                canvas.drawArc(RectF(120f, 103f, 140f, 123f), -spin, 285f, false, strokePaint)
+            }
             expression == "surprised" -> {
                 fillPaint.color = Color.WHITE
                 strokePaint.strokeWidth = 2.8f
@@ -812,6 +818,10 @@ class RumiOverlayView(context: Context) : View(context) {
                 strokePaint.strokeWidth = 2.6f
                 canvas.drawPath(yawn, fillPaint)
                 canvas.drawPath(yawn, strokePaint)
+            }
+            "dizzy" -> {
+                fillPaint.color = mouthFill
+                canvas.drawOval(RectF(95f, 122f, 105f, 132f), fillPaint)
             }
             "surprised" -> {
                 fillPaint.color = mouthFill
