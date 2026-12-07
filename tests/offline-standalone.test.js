@@ -239,7 +239,8 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   assert.ok(manifest.includes('FOREGROUND_SERVICE_MEDIA_PROJECTION'));
   assert.ok(manifest.includes('RumiDeviceAdminReceiver'));
   assert.ok(manifest.includes('RumiScreenshotConsentActivity'));
-  assert.ok(!manifest.includes('android.permission.CAMERA'));
+  assert.ok(manifest.includes('android.permission.CAMERA'));
+  assert.ok(svc.includes('ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)') && svc.includes('fun toggleTorch()'));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/res/xml/rumi_device_admin.xml')));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitController.kt')));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiRadialLayout.kt')));
