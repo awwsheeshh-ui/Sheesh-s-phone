@@ -23,6 +23,9 @@ object RumiPrefs {
     fun getOpacity(ctx: Context): Float = RumiPreferences.getOpacity(ctx)
     fun setOpacity(ctx: Context, alpha: Float) = RumiPreferences.setOpacity(ctx, alpha)
 
+    fun isStudyMode(ctx: Context): Boolean = RumiPreferences.isStudyMode(ctx)
+    fun setStudyMode(ctx: Context, enabled: Boolean) = RumiPreferences.setStudyMode(ctx, enabled)
+
     fun isSpeechBubbles(ctx: Context): Boolean = RumiPreferences.isSpeechBubbles(ctx)
     fun setSpeechBubbles(ctx: Context, value: Boolean) = RumiPreferences.setSpeechBubbles(ctx, value)
 
