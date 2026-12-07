@@ -202,6 +202,11 @@ class RumiFloatingService : Service() {
             ensureOverlayHealthy()
         }
         isRunning = !lifecycle.stopping
+        if (intent?.action != ACTION_DAILY_REMINDER && !RumiPrefs.isHidden(this)) {
+            RumiReminderScheduler.consumePendingBubble(this)?.let { pending ->
+                showBubble(pending, 6500L)
+            }
+        }
 
         when (intent?.action) {
             ACTION_TOGGLE_HIDE -> {
@@ -269,8 +274,8 @@ class RumiFloatingService : Service() {
             }
             ACTION_DAILY_REMINDER -> {
                 val message = intent.getStringExtra(EXTRA_DAILY_MESSAGE).orEmpty()
-                if (message.isNotBlank() && !RumiPrefs.isHidden(this) && !appInForeground) {
-                    showBubble(message.take(220), 5200L)
+                if (message.isNotBlank() && !RumiPrefs.isHidden(this)) {
+                    showBubble(message.take(300), 6500L)
                     setTemporaryMood("happy", 2400L)
                 }
                 return START_STICKY
@@ -1465,6 +1470,13 @@ class RumiFloatingService : Service() {
                     putExtra("rumi_route", "checkin")
                 }
                 startActivity(launch)
+            },
+            Triple("home", "Home") {
+                val home = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                try { startActivity(home) } catch (_: Exception) { showBubble("Couldn't open Android Home.") }
             },
             Triple("hide", "Hide") {
                 RumiPrefs.setHidden(this, true)
