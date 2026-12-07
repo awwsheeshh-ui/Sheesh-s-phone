@@ -1,0 +1,150 @@
+RUMI AI - IMPLEMENTATION REPORT
+================================
+Repository : https://github.com/awwsheeshh/sheeshsphone (awwsheeshh-ui/Sheesh-s-phone)
+Target branch : main
+Base commit   : 7d42fee9556a11e2da2172c95a620fa05e036f10  ("Stop the acceptance gate from killing the process, and make it visible (#24)")
+Blueprint base: dfff110. HEAD had moved by one commit (#24: acceptance-gate sequencing/visibility). That change is
+                in rumi-ai gate code and web/js/rumi-ai.js; this patch does not modify those files except one constant
+                in RumiAiRuntime.kt (persona). No conflict.
+Patch         : RUMI_IMPLEMENTATION.patch  (41 files, +2906/-21). `git apply --check` PASSED on a clean worktree of 7d42fee.
+Note          : Rumi-AI-Blueprint.txt was not available in my working environment. The design follows your written
+                requirements and mandatory corrections; the blueprint's exact file map could not be compared.
+
+1. WHAT WAS IMPLEMENTED
+-----------------------
+Memory (rumi-memory-core.js, RumiCompanionStore.kt, rumi_docs table)
+  - Add / edit / pin / delete / search / inspect; relevance + pinned retrieval within a character budget.
+  - Explicit "Remember that ..." saves immediately. Credentials (password/PIN/OTP/keys) are refused.
+  - Other sensitive text is only stored on explicit request, flagged and kept private; never auto-extracted.
+  - Implicit learning OFF by default; per-category mode defaults to Ask (off/ask/auto); review inbox (approve/reject).
+  - Deletion removes text from every store; no hash tombstones. "Don't suggest again" is a separate, visible rule.
+  - Retrieval is labelled "Provided to Rumi for this reply" (never "used").
+Natural-language commands (rumi-intents.js + rumi-actions.js)
+  - Deterministic parser runs before any LLM: memory, to-do (create/list/complete/update/delete), goals (create/list/
+    progress), habits (create/check-in/list), journal notes, reminders (create/list/cancel/snooze), study
+    (start/stop/status/schedule), nudge pause/resume/why, undo, help. 40 phrase fixtures.
+  - Ambiguity yields a clarification question, not a guess. Allow-listed handlers only; no eval/SQL/shell.
+  - Confirmation for complete/update/delete/cancel/forget/goal-progress (5 min expiry). Stable action ids
+    (a:<messageId>:<type>), idempotency (also across restart via persisted ledger), Undo for every mutation
+    (allow-listed undo kinds). Existing adapters extended additively; kv_store/app_snapshots never written.
+Chat (rumi-chat.js, rumi-chat-ui.js, new "Chat with Rumi" view)
+  - Persistent history (device-only), one-time idempotent migration of the Rumi Daily conversation.
+  - Honest model health; open chat is refused with a plain explanation when the model is not loaded, while
+    commands/memory/reminders keep working. Model errors are shown, not hidden. Never claims device verification.
+  - Entry points: Rumi Home and Settings > Companion. No new launcher icon or app.
+Persona
+  - Single canonical persona: RumiPersona.SYSTEM_INSTRUCTION (rumi-ai). Web code composes per-turn context only.
+    A test fails if the persona text is duplicated.
+Reminders (RumiExactAlarms.kt, RumiReminderScheduler hooks)
+  - Reminders created in chat are To-do tasks with remindAt/isReminder, reusing the existing reconcile pipeline.
+  - SCHEDULE_EXACT_ALARM + inexact-while-idle fallback + existing WorkManager job; claim-once delivery ledger
+    prevents duplicate alarm/worker delivery; re-armed on boot, time/zone change, update and permission change.
+  - UI shows capability and says reminders are best-effort.
+Companion / outbox (rumi-outbox.js)
+  - Durable outbox: stable ids, duplicate protection, lease + backoff retry, expiry, delivered vs acked, bubble
+    action allow-list (open_chat, open_tasks, open_memory, start_study, snooze_reminder, dismiss, pause_nudges).
+  - Delivery goes through the EXISTING overlay (SheeshPlatform.rumiOverlay.react -> RumiFloatingService). No second
+    overlay/companion/service was added.
+Proactive study companion (rumi-policy.js)
+  - OFF by default. Only user-labelled apps count; unlabelled = neutral. Repeated samples over a threshold inside
+    a study window/session; quiet hours, cooldown, daily limit, pause; explanation for every decision.
+    Non-accusatory wording (tested). Usage from the existing RefocusUsage via RumiCompanionPlugin.getUsageSample.
+Backup (see section 2) and docs/RUMI_MEMORY.md.
+
+2. DATABASE MIGRATION AND BACKUP DESIGN
+---------------------------------------
+Migration: DB_VERSION 3 -> 4. onCreate (also invoked by onUpgrade) now runs CREATE TABLE IF NOT EXISTS rumi_docs
+(collection, id, json, updated_at; PK collection+id) and an index. Existing tables/rows are untouched. The
+database sets PRAGMA secure_delete=ON on open so deleted memory text is overwritten in the file.
+(Deviation from a per-entity table design: one generic document table; only ordinary memories + consent settings
+live in it. Everything else is in device-only files.)
+
+Backup boundary (Android Auto Backup is file/database-file level, not table level):
+  BACKED UP   : sheesh_phone.db as a whole (Auto Backup) which contains, for Rumi, ONLY ordinary memories and
+                consent switches (table rumi_docs); plus the in-app BackupModule `rumi_memory` (registered; 16 modules).
+  NOT BACKED UP: noBackupFilesDir/rumi-private/*.json = private/sensitive memories, review inbox, chat history, outbox,
+                action ledger, nudge settings/state, "don't suggest" rules; SharedPreferences rumi_delivery_ledger_v1;
+                filesDir/rumi-ai/ (model). Rules in rumi_ai_backup_rules.xml and rumi_ai_full_backup.xml list
+                rumi-ai/ and rumi-private/ for cloud-backup and device-transfer.
+  Restore      : module import merges by id (newer updatedAt wins), drops private/sensitive items, is idempotent, and
+                can never switch implicit learning on. Backup export strips "don't suggest" text.
+  Caveat       : ordinary memories ARE in Auto Backup by design. Users keep a memory out of every backup by marking it
+                private (sensitive text is routed there automatically).
+  What was tested: JVM tests parse the XML rules, run the real migration SQL and secure-delete behaviour on an actual
+                SQLite file (sqlite-jdbc), run merge/idempotency/private-filtering, atomic file store, and the existing
+                SheeshBackupEngineUnitTest round-trip (now 16 modules; the old assertion of 15 was updated because the
+                repo's own rule requires registering a module for each new persistent store).
+  NOT tested  : a real `bmgr` Auto Backup / restore cycle or device-to-device transfer on a device/emulator.
+
+3. TEST COMMANDS AND ACTUAL RESULTS
+-----------------------------------
+  npm run check ........................ PASSED (node --check on all web/tgcloud JS)
+  npm test ............................. PASSED  334 tests, 0 failed (includes all pre-existing suites plus new files:
+                                         rumi-memory, rumi-intents, rumi-actions, rumi-companion, rumi-chat-ui;
+                                         the baseline count before my changes was not recorded)
+  ./gradlew :app:testDebugUnitTest :rumi-ai:testDebugUnitTest ... PASSED  171 JVM unit tests, 0 failures, 0 errors
+                                         (includes existing RumiOverlayLifecycle/Interaction, Reminder scheduler,
+                                         Backup engine, AI gate/policy/pinning tests, and the new RumiCompanionUnitTest
+                                         and RumiPersonaTest)
+  ./gradlew :app:assembleDebug ......... PASSED (app-debug.apk, ~57.8 MB)
+  Baseline before changes (same toolchain: JDK 17, Gradle 8.2.1, SDK 34): BUILD SUCCESSFUL.
+  Environment: sandbox JDK 17 + Android SDK 34; `npx cap sync android` was run before Gradle (its generated output is not in the patch).
+  Fixture coverage: action parser (40 phrases + clarification + non-intent + hostile strings), confirmation/expiry/cancel/Undo,
+  idempotency incl. restart, memory retrieval/deletion/consent/sensitivity, outbox duplicate/retry/expiry/ack/allow-list,
+  policy suppression and explanation, persona single-source, no-second-overlay source check, chat with model
+  unavailable/ready/erroring, Rumi Daily migration.
+
+4. NOT RUN / PENDING DEVICE VERIFICATION
+----------------------------------------
+  The physical-device gate remains: NOT RUN / PENDING DEVICE VERIFICATION. Not verified: Gemma inference, performance,
+  battery, thermal behaviour, offline operation, real-device memory release, AlarmManager/Doze/OEM/reboot/force-stop reminder behaviour,
+  exact-alarm permission grant/revoke flow, usage-access sampling on a real phone, overlay rendering of nudges, a real Auto Backup
+  restore, and the new screens in a real WebView/Capacitor shell (UI was only smoke-tested in JSDOM).
+  No emulator/instrumented tests were run (none available in the sandbox). assembleRelease/bundleRelease were not run.
+  The LiteRT-LM version (0.18.0), model pin and context window (4096) are unchanged.
+
+5. KNOWN LIMITATIONS / UNFINISHED WORK (honest list)
+-----------------------------------------------------
+  - Correction D NOT done: existing gate code still reads VmHWM (RumiAiController.kt ~l.572, RumiAiAcceptanceTest.kt ~l.842).
+    I did not replace it with current RSS/PSS measurement or add an automated engine/session-closed test beyond the existing ones.
+  - Bubble quick-action BUTTONS are not drawn in the overlay (RumiFloatingService untouched). The allow-list, outbox and in-app
+    action cards exist; native bubble buttons need device verification of overlay UI.
+  - Nudge evaluation runs in the WebView while the app process is alive; there is no native background evaluator yet,
+    so nudges may not fire when Android suspends the WebView.
+  - Exact alarms are armed only for reminders created through Rumi chat (isReminder). Existing task/habit/check-in reminders keep
+    their WorkManager-only behaviour.
+  - Study "schedules" are scheduled study-block reminder tasks, not a separate schedule store. Study sessions reuse RumiDaily focus.
+  - Implicit extraction is a small rule-based extractor (preference/habit/goal/instruction); the LLM is not used for extraction.
+  - Natural-language coverage is rule-based English; unusual phrasing falls through to the model (if loaded) or the "model unavailable" message.
+  - Adapter extensions in app.js, goals.js and claude-journal.js are syntax-checked and exercised through fakes only, not against the real
+    in-app To-do/Goals/Journal UI.
+  - Rumi Daily's canned dialogue catalogue (rumi-daily-core.js) remains a separate deterministic voice, unchanged; only LLM identity is unified.
+  - Rumi Daily's own chat screen still exists; its messages are copied once into the unified history.
+  - Model-lifecycle automated tests: new coverage is at the chat/failure-handling level (unavailable, failed, error, timeout path);
+    Kotlin lifecycle tests are the pre-existing ones.
+  - Memory deletion cannot guarantee forensic erasure on flash storage.
+  - App version was not changed.
+
+6. FILES (added A / modified M)
+-------------------------------
+  A rumi-ai/.../RumiPersona.kt, rumi-ai/src/test/.../RumiPersonaTest.kt            M rumi-ai/.../RumiAiRuntime.kt
+  A android/app/.../RumiCompanionStore.kt, RumiCompanionPlugin.kt, RumiExactAlarms.kt
+  M SheeshDatabaseHelper.kt, MainActivity.kt, AndroidManifest.xml, RumiBootReceiver.kt, RumiReminderScheduler.kt
+  M backup/BackupModulesBuiltin.kt, backup/AndroidBackupGateway.kt, res/xml/rumi_ai_backup_rules.xml, rumi_ai_full_backup.xml
+  M android/app/build.gradle (test-only dependency org.xerial:sqlite-jdbc:3.45.1.0)
+  A android/app/src/test/.../RumiCompanionUnitTest.kt   M .../SheeshBackupEngineUnitTest.kt (15 -> 16 modules)
+  A web/js/rumi-memory-core.js, rumi-intents.js, rumi-actions.js, rumi-outbox.js, rumi-policy.js, rumi-chat.js, rumi-chat-ui.js
+  A web/css/rumi-chat.css   M web/index.html, web/js/app.js, goals.js, claude-journal.js, platform-bridge.js, rumi-daily.js
+  A tests/rumi-load.mjs, rumi-memory.test.js, rumi-intents.test.js, rumi-actions.test.js, rumi-companion.test.js, rumi-chat-ui.test.js
+  A docs/RUMI_MEMORY.md   M docs/BACKUP_ARCHITECTURE.md, docs/BACKUP_MIGRATIONS.md
+
+7. LICENCES
+-----------
+  No code was copied from Jandal AI (Apache-2.0), Blorple (MIT), Droy (AGPL-3.0), Jenny (AGPL-3.0) or AmitAI (unlicensed). They were used,
+  at most, as architectural inspiration; no NOTICE/attribution changes are required. The only new third-party artifact is the TEST-ONLY
+  dependency sqlite-jdbc 3.45.1.0 (Apache-2.0), which is not packaged in the APK.
+
+8. HOW TO APPLY
+---------------
+  git checkout 7d42fee  (or main if unchanged)  &&  git apply --check RUMI_IMPLEMENTATION.patch && git apply RUMI_IMPLEMENTATION.patch
+  then: npm ci && npm run check && npm test && npx cap sync android && (cd android && ./gradlew testDebugUnitTest assembleDebug)
