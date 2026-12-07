@@ -63,13 +63,6 @@
     $('#rhHeroPersonality').textContent=selectedNames().slice(0,3).join(' · ')||'Finding her vibe';
     $('#rhGreeting').textContent='Hewwooo'+(user&&profile.useUserName?', '+user:'')+'! 💗';
     $('#rhSubGreeting').textContent='Welcome to '+name+"'s little corner.";
-    $('#rhRandomNote').textContent=([
-      'I made this little place ours. Don’t mess it up. (You can add fairy lights.)',
-      'I have a very important question. Can I have snacks?',
-      'You came to visit me! I was definitely not napping.',
-      'I picked an outfit. Actually… you should pick one.',
-      'This is our tiny corner of the universe. I like it here.'
-    ])[Math.floor(Math.random()*5)];
   }
   function accessorySvg(){return window.RumiWardrobeArt?.svg?.(profile.wardrobe)||'';}
   function renderCharacter(el){
