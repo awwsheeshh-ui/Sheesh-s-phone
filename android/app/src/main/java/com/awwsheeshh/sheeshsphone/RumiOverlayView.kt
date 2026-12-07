@@ -31,7 +31,7 @@ class RumiOverlayView(context: Context) : View(context) {
             }
         }
 
-    var prop: String = "none" // none | headphones | popcorn | book | cheer | cozy | camera | pencil | lock | arrow_back | torch
+    var prop: String = "none" // none | headphones | popcorn | book | cheer | cozy | camera | pencil | lock | arrow_back | torch | graduation_cap
         set(value) {
             if (field != value) {
                 field = value
@@ -310,6 +310,7 @@ class RumiOverlayView(context: Context) : View(context) {
             "lock" -> drawLockProp(canvas)
             "arrow_back" -> drawBackArrowProp(canvas)
             "torch" -> drawTorchProp(canvas)
+            "graduation_cap" -> drawGraduationCapProp(canvas)
         }
 
         if (expression == "love") {
@@ -328,6 +329,27 @@ class RumiOverlayView(context: Context) : View(context) {
 
         canvas.restore()
         canvas.restore()
+    }
+
+    private fun drawGraduationCapProp(canvas: Canvas) {
+        // Small purple mortarboard, positioned above the shared Rumi head silhouette.
+        val cap = Path().apply {
+            moveTo(67f, 43f); lineTo(100f, 27f); lineTo(133f, 43f); lineTo(100f, 59f); close()
+        }
+        fillPaint.color = Color.parseColor("#8E79D6")
+        strokePaint.color = inkColor
+        strokePaint.strokeWidth = 2.8f
+        canvas.drawPath(cap, fillPaint)
+        canvas.drawPath(cap, strokePaint)
+        val band = Path().apply {
+            moveTo(78f, 49f); lineTo(78f, 60f); quadTo(100f, 70f, 122f, 60f); lineTo(122f, 49f)
+        }
+        canvas.drawPath(band, strokePaint)
+        strokePaint.color = Color.parseColor("#E9C7F3")
+        strokePaint.strokeWidth = 2.2f
+        canvas.drawLine(132f, 43f, 139f, 59f, strokePaint)
+        fillPaint.color = Color.parseColor("#F4C6E2")
+        canvas.drawCircle(139f, 61f, 3.2f, fillPaint)
     }
 
     private fun drawWardrobeOutfit(canvas: Canvas) {
