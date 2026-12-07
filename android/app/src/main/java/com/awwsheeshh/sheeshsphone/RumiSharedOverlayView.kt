@@ -23,6 +23,8 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
     private var currentIntensity = 1f
     override var studyMode: Boolean = false
         set(value) { field = value; fallback.studyMode = value; if (value) { currentExpression = "focused"; currentProp = "graduation_cap"; currentPose = "sit" }; renderState() }
+    override var batteryFriendly: Boolean = false
+        set(value) { field = value; fallback.batteryFriendly = value }
     override var intensityScale: Float
         get() = currentIntensity
         set(value) { currentIntensity = value; fallback.intensityScale = value; renderState() }
