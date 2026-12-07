@@ -51,6 +51,7 @@ class RumiFloatingService : Service() {
     private var rumiView: RumiSharedOverlayView? = null
     private var bubbleText: TextView? = null
     private var bubbleContainer: LinearLayout? = null
+    private var bubbleParams: WindowManager.LayoutParams? = null
     private var panelContainer: LinearLayout? = null
     private var overlayParams: WindowManager.LayoutParams? = null
     private var panelParams: WindowManager.LayoutParams? = null
@@ -492,10 +493,8 @@ class RumiFloatingService : Service() {
         }
 
         val sizePx = dp(RumiPrefs.getSizeDp(this))
-        // Reserve real window bounds for the full speech card; Android clips drawing outside
-        // the overlay surface even when child clipChildren is disabled.
-        val winW = maxOf(sizePx, dp(220))
-        val winH = sizePx + dp(34)
+        val winW = sizePx
+        val winH = sizePx
 
         val anchorWrap = FrameLayout(this).apply {
             clipChildren = false
@@ -536,13 +535,6 @@ class RumiFloatingService : Service() {
         bubbleWrap.addView(bubbleTv, LinearLayout.LayoutParams(
             dp(196), LinearLayout.LayoutParams.WRAP_CONTENT
         ))
-        val bubbleLp = FrameLayout.LayoutParams(
-            dp(220),
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        ).apply { topMargin = 0 }
-        anchorWrap.addView(bubbleWrap, bubbleLp)
-
         container.addView(anchorWrap, FrameLayout.LayoutParams(winW, winH, Gravity.TOP or Gravity.START))
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -581,8 +573,22 @@ class RumiFloatingService : Service() {
 
         try {
             wm.addView(container, params)
+            val bubbleType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
+            val bParams = WindowManager.LayoutParams(
+                dp(220), WindowManager.LayoutParams.WRAP_CONTENT, 0, 0, bubbleType,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT
+            ).apply { gravity = Gravity.TOP or Gravity.START }
+            bubbleParams = bParams
+            wm.addView(bubbleWrap, bParams)
+            updateBubblePosition()
         } catch (_: Exception) {
-            stopSelfGracefully()
+            bubbleParams = null
         }
     }
 
@@ -615,10 +621,9 @@ class RumiFloatingService : Service() {
                 MotionEvent.ACTION_DOWN -> {
                     velocityTracker.clear()
                     velocityTracker.addMovement(event)
-                    val rumiSize = dp(RumiPrefs.getSizeDp(this)).toFloat()
-                    val hitRadius = rumiSize * 0.46f
+                    val hitRadius = minOf(view.width, view.height) * 0.46f
                     val hitDx = event.x - view.width * 0.5f
-                    val hitDy = event.y - (view.height - rumiSize * 0.5f)
+                    val hitDy = event.y - view.height * 0.5f
                     if (hitDx * hitDx + hitDy * hitDy > hitRadius * hitRadius) return@setOnTouchListener false
                     lastUserInteractionAtMs = android.os.SystemClock.uptimeMillis()
                     startRawX = event.rawX
@@ -628,7 +633,7 @@ class RumiFloatingService : Service() {
                     val loc = IntArray(2)
                     view.getLocationOnScreen(loc)
                     dragStartCenterX = loc[0] + view.width * 0.5f
-                    dragStartCenterY = loc[1] + view.height - rumiSize * 0.5f
+                    dragStartCenterY = loc[1] + view.height * 0.5f
                     moved = false
                     longPressed = false
                     lastGestureAngle = null
@@ -700,6 +705,7 @@ class RumiFloatingService : Service() {
                             params.x = (startX + dx).coerceIn(0, maxOf(0, sw - params.width))
                             params.y = (startY + dy).coerceIn(dp(16), maxOf(dp(16), sh - params.height - dp(16)))
                             try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
+                            updateBubblePosition()
                         }
                     }
                     true
@@ -721,6 +727,7 @@ class RumiFloatingService : Service() {
                             if (abs(flingX) > dp(220).toFloat()) rumiView?.bounceOnImpact()
                             try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
                             RumiPrefs.setPositionFraction(this, params.x.toFloat() / maxX, params.y.toFloat() / maxY)
+                            updateBubblePosition()
                         }
                     } else if (dizzyTriggered) {
                         // Dizzy recovery is scheduled above; do not treat the circular gesture as a tap.
@@ -756,8 +763,8 @@ class RumiFloatingService : Service() {
         val anchor = rumiAnchorWrap ?: return
         val params = overlayParams ?: return
         val sizePx = dp(RumiPrefs.getSizeDp(this))
-        val winW = maxOf(sizePx, dp(220))
-        val winH = sizePx + dp(34)
+        val winW = sizePx
+        val winH = sizePx
 
         anchor.animate().cancel()
         anchor.translationX = 0f
@@ -791,8 +798,8 @@ class RumiFloatingService : Service() {
         val container = rootContainer ?: return
         val params = overlayParams ?: return
         val sizePx = dp(RumiPrefs.getSizeDp(this))
-        val winW = maxOf(sizePx, dp(220))
-        val winH = sizePx + dp(34)
+        val winW = sizePx
+        val winH = sizePx
         (pet.layoutParams as? FrameLayout.LayoutParams)?.let {
             it.width = sizePx
             it.height = sizePx
@@ -826,6 +833,7 @@ class RumiFloatingService : Service() {
         params.x = (maxX * RumiPrefs.getXFraction(this)).roundToInt().coerceIn(0, maxX)
         params.y = (sh * RumiPrefs.getYFraction(this)).roundToInt().coerceIn(dp(24), maxY)
         try { windowManager?.updateViewLayout(container, params) } catch (_: Exception) {}
+        updateBubblePosition()
     }
 
     private fun applyOpacity() {
@@ -842,6 +850,7 @@ class RumiFloatingService : Service() {
         rumiView?.contentDescription = (homeProfile.optString("rumiName", "Rumi").ifBlank { "Rumi" }) + " floating companion"
         val hidden = RumiPrefs.isHidden(this) || appInForeground || hiddenForCurrentApp || hiddenForCapture
         rootContainer?.visibility = if (hidden) View.GONE else View.VISIBLE
+        bubbleContainer?.visibility = if (hidden || study) View.GONE else bubbleContainer?.visibility ?: View.GONE
         if (hidden) {
             rumiView?.stopAnimation()
             dismissInteractionPanel()
@@ -868,6 +877,26 @@ class RumiFloatingService : Service() {
             }
             rumiView?.startAnimation()
         }
+    }
+
+    private fun updateBubblePosition() {
+        val wrap = bubbleContainer ?: return
+        val wm = windowManager ?: return
+        val overlay = overlayParams ?: return
+        val bubble = bubbleParams ?: return
+        if (wrap.visibility != View.VISIBLE) return
+        val (sw, sh) = screenMetrics()
+        wrap.measure(
+            View.MeasureSpec.makeMeasureSpec(dp(220), View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(sh, View.MeasureSpec.AT_MOST)
+        )
+        val height = wrap.measuredHeight.coerceAtLeast(dp(38))
+        bubble.width = dp(220)
+        bubble.height = height
+        bubble.x = (overlay.x + overlay.width / 2 - dp(110)).coerceIn(dp(8), maxOf(dp(8), sw - dp(228)))
+        val above = overlay.y - height - dp(8)
+        bubble.y = if (above >= dp(24)) above else (overlay.y + overlay.height + dp(8)).coerceIn(dp(24), maxOf(dp(24), sh - height - dp(24)))
+        runCatching { wm.updateViewLayout(wrap, bubble) }
     }
 
     private fun showBubble(text: String, durationMs: Long = 3400L) {
@@ -900,6 +929,7 @@ class RumiFloatingService : Service() {
         }
         tv.text = message
         wrap.visibility = View.VISIBLE
+        updateBubblePosition()
         bubbleHideRunnable?.let { handler.removeCallbacks(it) }
         val r = Runnable { wrap.visibility = View.GONE }
         bubbleHideRunnable = r
@@ -1399,9 +1429,12 @@ class RumiFloatingService : Service() {
         rootContainer = null
         rumiAnchorWrap = null
         rumiView = null
+        val bubble = bubbleContainer
         bubbleContainer = null
         bubbleText = null
+        bubbleParams = null
         overlayParams = null
+        if (bubble != null) try { windowManager?.removeViewImmediate(bubble) } catch (_: Exception) {}
         try { windowManager?.removeViewImmediate(container) } catch (_: Exception) {}
     }
 
