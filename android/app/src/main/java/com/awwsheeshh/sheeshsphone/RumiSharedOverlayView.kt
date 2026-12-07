@@ -22,19 +22,19 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
     private var currentPose = "float"
     private var currentIntensity = 1f
     override var studyMode: Boolean = false
-        set(value) { field = value; fallback.studyMode = value; renderState() }
+        set(value) { field = value; fallback.studyMode = value; if (value) { currentExpression = "focused"; currentProp = "graduation_cap"; currentPose = "sit" }; renderState() }
     override var intensityScale: Float
         get() = currentIntensity
         set(value) { currentIntensity = value; fallback.intensityScale = value; renderState() }
     override var expression: String
         get() = currentExpression
-        set(value) { currentExpression = value; fallback.expression = value; renderState() }
+        set(value) { currentExpression = if (studyMode) "focused" else value; fallback.expression = currentExpression; renderState() }
     override var prop: String
         get() = currentProp
-        set(value) { currentProp = value; fallback.prop = value; renderState() }
+        set(value) { currentProp = if (studyMode) "graduation_cap" else value; fallback.prop = currentProp; renderState() }
     override var pose: String
         get() = currentPose
-        set(value) { currentPose = value; fallback.pose = value; renderState() }
+        set(value) { currentPose = if (studyMode) "sit" else value; fallback.pose = currentPose; renderState() }
 
     init {
         clipChildren = false
