@@ -18,6 +18,7 @@ class RumiAnimationController(
     private var lastContextDecision: RumiBehaviourDecision? = null
     private var lastStateChangeAtMs = 0L
     private var lastBubbleAtMs = 0L
+    private var musicDanceUntilMs = 0L
     private var entryRunnable: Runnable? = null
 
     fun setToolkitOverride(expression: String, prop: String = "none", pose: String = "float", bubble: String? = null, durationMs: Long = 2400L) {
@@ -89,6 +90,19 @@ class RumiAnimationController(
         lastContextDecision = decision
         if (toolkitOverrideActive) return
         val now = System.currentTimeMillis()
+        if (decision.state != RumiContextState.MUSIC_PLAYING) musicDanceUntilMs = 0L
+        if (decision.state == RumiContextState.MUSIC_PLAYING && currentState == RumiContextState.MUSIC_PLAYING) {
+            val view = viewProvider() ?: return
+            view.prop = "headphones"
+            if (now < musicDanceUntilMs) {
+                view.expression = "dance"
+                view.pose = "float"
+            } else {
+                view.expression = "happy"
+                view.pose = "float"
+            }
+            return
+        }
         if (now < manualLockUntilMs && decision.state != RumiContextState.NIGHT_IDLE && decision.interruptible) {
             return
         }
@@ -103,10 +117,11 @@ class RumiAnimationController(
                     view.expression = "surprised"
                     view.prop = "headphones"
                     view.pose = "float"
+                    musicDanceUntilMs = now + 12_000L
                     val r = Runnable {
-                        view.expression = decision.expression
-                        view.prop = decision.prop
-                        view.pose = decision.pose
+                        view.expression = "dance"
+                        view.prop = "headphones"
+                        view.pose = "float"
                     }
                     entryRunnable = r
                     handler.postDelayed(r, 420L)
