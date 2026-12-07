@@ -479,25 +479,34 @@ class RumiFloatingService : Service() {
         val bubbleWrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
+            // Keep speech in a real card above Rumi, never squeezed into her body width.
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#FFF8FB"))
                 cornerRadius = dp(17).toFloat()
                 setStroke(dp(2), Color.parseColor("#F3B4C8"))
             }
             setPadding(dp(12), dp(7), dp(12), dp(7))
+            elevation = dp(8).toFloat()
+            clipChildren = false
+            clipToPadding = false
         }
         val bubbleTv = TextView(this).apply {
             setTextColor(Color.parseColor("#5A3A37"))
             textSize = 12.5f
             paint.isFakeBoldText = true
-            maxWidth = dp(180)
+            maxWidth = dp(196)
+            minWidth = dp(92)
+            setLineSpacing(dp(2).toFloat(), 1f)
+            gravity = Gravity.CENTER
         }
-        bubbleWrap.addView(bubbleTv)
+        bubbleWrap.addView(bubbleTv, LinearLayout.LayoutParams(
+            dp(196), LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
         val bubbleLp = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
+            dp(220),
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        )
+        ).apply { topMargin = -dp(34) }
         anchorWrap.addView(bubbleWrap, bubbleLp)
 
         container.addView(anchorWrap, FrameLayout.LayoutParams(winW, winH, Gravity.TOP or Gravity.START))
@@ -1142,21 +1151,14 @@ class RumiFloatingService : Service() {
             Triple("tools", "Tools") {
                 toolkitController?.openMainToolkit()
             },
-            Triple("dance", "Dance") { setTemporaryMood("dance", 4200L); showBubble("La la la~ ♪") },
-            Triple("play", "Play") { setTemporaryMood("mischievous"); showBubble("Catch me if you can!") },
-            Triple("pet", "Pet") { setTemporaryMood("love"); showBubble("Purr~ ♡") },
-            Triple("hug", "Hug") { setTemporaryMood("love"); showBubble("Warmest hug!") },
-            Triple("feed", "Feed") { setTemporaryMood("eating"); showBubble("Nom nom~ strawberry!") },
-            Triple("sleep", if (RumiPrefs.isSleeping(this)) "Wake" else "Sleep") {
-                if (RumiPrefs.isSleeping(this)) wakeRumi()
-                else {
-                    RumiPrefs.setSleeping(this, true)
-                    rumiView?.expression = "sleeping"
-                    showBubble("Zzz… goodnight")
-                    stateListener?.invoke()
+            Triple("daily", "Daily check-in") {
+                showBubble("Come on! Let's do our daily check-in. ♡", 2600L)
+                val launch = Intent(this, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra("open_rumi_daily_checkin", true)
                 }
-            },
-            Triple("talk", "Talk") { setTemporaryMood("happy"); showBubble(personalityTalkLine()) }
+                startActivity(launch)
+            }
         )
 
         val columns = 4
@@ -1211,8 +1213,8 @@ class RumiFloatingService : Service() {
             })
         }
 
-        val panelW = dp(252)
-        val panelH = dp(176)
+        val panelW = dp(232)
+        val panelH = dp(126)
         val sizePx = dp(RumiPrefs.getSizeDp(this))
         val (sw, sh) = screenMetrics()
         val isLeftEdge = baseParams.x + baseParams.width / 2 < sw / 2
