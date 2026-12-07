@@ -80,6 +80,19 @@ class RumiAiRuntime(private val context: Context) {
      */
     private val cancelRequested = AtomicBoolean(false)
 
+    /**
+     * One tool turn is waiting for its results, or none is.
+     *
+     * Two web screens can be subscribed to native events at once - the chat and
+     * the diagnostics screen were, when an operator switched between them - and
+     * both executed the same requested tool call and both sent results. The
+     * conversation then received a second, bogus tool turn, and the KV cache
+     * desynced into repeated tails and empty replies. The web cannot be trusted
+     * to be single-owner, so the runtime accepts results only for a turn that
+     * actually asked for them, and refuses the duplicate outright.
+     */
+    private val toolTurnPending = AtomicBoolean(false)
+
     private val store = RumiAiModelStore(context)
 
     @Volatile
@@ -320,6 +333,7 @@ class RumiAiRuntime(private val context: Context) {
                         }
                         if (message.toolCalls.isNotEmpty()) {
                             sawToolCall = true
+                            if (message.toolCalls.isNotEmpty()) toolTurnPending.set(true)
                             listener?.onToolCalls(message.toolCalls.map { it.describe() })
                         }
                         val thought = message.channels["thought"]
@@ -403,6 +417,17 @@ class RumiAiRuntime(private val context: Context) {
             listener?.onError("not_initialized", "Engine is not initialized.")
             return@submit
         }
+        if (!toolTurnPending.compareAndSet(true, false)) {
+            // A duplicate executor (a second subscribed screen) or a stale retry.
+            // Delivering these results would open a tool turn the model never
+            // asked for and corrupt the conversation state, so they are refused
+            // loudly instead of absorbed silently.
+            listener?.onError(
+                "no_pending_tool_turn",
+                "No tool turn is waiting for results; this send was ignored."
+            )
+            return@submit
+        }
         if (results.isEmpty()) {
             listener?.onError("no_tool_results", "No tool results to return.")
             return@submit
@@ -433,6 +458,7 @@ class RumiAiRuntime(private val context: Context) {
                 )
             )
             if (response.toolCalls.isNotEmpty()) {
+                if (response.toolCalls.isNotEmpty()) toolTurnPending.set(true)
                 listener?.onToolCalls(response.toolCalls.map { it.describe() })
             }
         } catch (t: Throwable) {

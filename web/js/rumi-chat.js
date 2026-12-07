@@ -158,9 +158,14 @@
         // turn and must not close the message.
         let awaitingToolAnswer = false;
         let toolTurns = 0;
+        let graceUsed = false;
         const answerToolCalls = async data => {
           if (toolTurns >= 3) return;
           const calls = Array.isArray(data.calls) ? data.calls : [];
+          // Show what the model reached for: a turn that goes quiet while a tool
+          // runs looked identical to a turn that was ignored.
+          rumiMsg.meta = Object.assign({}, rumiMsg.meta, { tools: calls.map(c => c.name) });
+          try { onChange(rumiMsg); } catch (_) {}
           const allowed = Array.isArray(data.allowed) ? data.allowed : calls.map(() => false);
           const usable = calls.filter((_, i) => allowed[i]);
           if (!usable.length) return;
@@ -176,14 +181,26 @@
         unsub = ai.on((name, data) => {
           if (name === 'aiToken') { rumiMsg.text += String(data.text || ''); try { onChange(rumiMsg); } catch (_) {} }
           else if (name === 'aiToolCall') { answerToolCalls(data); }
-          else if (name === 'aiDone') { if (awaitingToolAnswer) { awaitingToolAnswer = false; return; } finish(); }
+          else if (name === 'aiDone') {
+            if (awaitingToolAnswer) { awaitingToolAnswer = false; return; }
+            // Tokens have arrived after aiDone on device, producing
+            // "…(no reply)" in front of a perfectly good answer. Give the stream
+            // one short grace window before declaring the turn empty.
+            if (!rumiMsg.text.trim() && !graceUsed) {
+              graceUsed = true;
+              setTimeout(() => { if (!settled) finish(); }, 1200);
+              return;
+            }
+            finish();
+          }
           else if (name === 'aiCancelled') finish({ cancelled: true });
           else if (name === 'aiError') finish({ type: 'ai_error', error: String(data.code || 'error'), detail: String(data.message || '').slice(0, 200) });
         });
         Promise.resolve(ai.send(turn.text, { maxOutputTokens: 400 })).then(r => { if (r && r.ok === false) finish({ type: 'ai_error', error: String(r.code || 'send_failed') }); }).catch(() => finish({ type: 'ai_error', error: 'send_failed' }));
       });
       if (rumiMsg.meta.type === 'ai_error') rumiMsg.text = (rumiMsg.text ? rumiMsg.text + '\n\n' : '') + `⚠️ The model reported an error (${rumiMsg.meta.error}). Nothing was changed. You can try again, or use commands like “add task …”.`;
-      else if (!rumiMsg.text.trim()) rumiMsg.text = '…(no reply)';
+      else if (!rumiMsg.text.trim()) rumiMsg.text = '…(no reply) The model ended this turn without text. ' +
+        'If replies look stuck or repeated, tap ⟳ in the header: it reloads the model with a clean conversation context.';
       if (rumiMsg.meta.provided?.length && memory) await memory.markProvided(rumiMsg.meta.provided.map(p => p.id));
     }
 

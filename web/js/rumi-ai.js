@@ -881,6 +881,15 @@
   function close() {
     const view = document.getElementById('rumiAiView');
     view?.classList.add('hidden');
+    // Drop the native event subscription with the view. While subscribed this
+    // screen executes every tool call it sees, so a second live subscriber -
+    // the chat answering its own turn - meant two executors for one request and
+    // a bogus extra tool turn in the conversation. This, not the UI, is what
+    // "closed" has to mean here.
+    if (unsubscribe) {
+      try { unsubscribe(); } catch (_) {}
+      unsubscribe = null;
+    }
     // The engine is deliberately NOT closed here: releasing a 2.6 GB model on
     // every screen change would make it unusable. Use "Release resources".
   }

@@ -20,3 +20,16 @@
 .rc-card h4{margin:0 0 6px}.rc-item{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}
 .rc-item span{flex:1}.rc-card input,.rc-card select{background:rgba(255,255,255,.12);color:inherit;border:0;border-radius:8px;padding:6px;font:inherit;max-width:100%}
 .rc-card label{display:flex;gap:8px;align-items:center;margin:6px 0}
+
+/* ---- Rumi AI hub: one app, four pages ------------------------------- */
+.rh-hub { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.rh-hub-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.rh-hub-head strong { font-size: 17px; }
+.rh-hub-head small { opacity: .65; margin-inline-start: auto; }
+.rh-hub-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0 12px 10px; }
+.rh-hub-nav button { padding: 9px 4px; border-radius: 12px; border: 1px solid var(--line, #333); background: var(--panel, #1c1c22); color: inherit; font-size: 13px; }
+.rh-hub-nav button.on { background: var(--accent, #6d4fc2); color: #fff; border-color: transparent; }
+.rh-hub-body { flex: 1; min-height: 0; overflow: hidden; }
+.rh-hub-pane { height: 100%; min-height: 0; overflow: auto; }
+.rh-hub-pane.hidden { display: none; }
+.rh-hub-pane > section { height: 100%; min-height: 0; }

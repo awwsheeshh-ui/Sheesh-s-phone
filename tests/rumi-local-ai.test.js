@@ -382,7 +382,25 @@ test('the diagnostics screen is reachable and states honestly whether the gate p
   assert.ok(indexHtml.includes('/js/rumi-ai.js'), 'script loaded');
   assert.ok(indexHtml.includes('/css/rumi-ai.css'), 'stylesheet loaded');
   assert.ok(existsSync('web/css/rumi-ai.css'), 'stylesheet exists');
-  assert.ok(appJs.includes("if (name === 'rumiAi')"), 'openApp routes to the view');
+  // The chatbox and the diagnostics became pages of one app; the old route
+  // names must still land where they used to, or every existing entry point
+  // (home button, settings card, chat back) would silently strand the operator.
+  assert.ok(
+    appJs.includes("if (name === 'rumiAi' || name === 'rumiChat' || name === 'rumiAiHub')"),
+    'openApp routes every old name into the hub'
+  );
+  assert.ok(appJs.includes("page: name === 'rumiAi' ? 'model' : 'chat'"), 'and picks the page the caller meant');
+  assert.ok(indexHtml.includes('id="rumiHubView"'), 'the hub view exists');
+  assert.ok(
+    indexHtml.indexOf('id="rumiChatView"') > indexHtml.indexOf('id="rumiHubView"')
+      && indexHtml.indexOf('id="rumiAiView"') > indexHtml.indexOf('id="rumiHubView"'),
+    'both screens are pages inside the hub, not loose views'
+  );
+  assert.ok(
+    (indexHtml.match(/id="rumiChatView"/g) || []).length === 1
+      && (indexHtml.match(/id="rumiAiView"/g) || []).length === 1,
+    'exactly one mount point each, so no duplicate ids'
+  );
   assert.ok(appJs.includes('renderRumiAiCard'), 'the companion settings tab has an entry point');
   assert.ok(indexHtml.includes('id="rumiAiOpenBtn"'), 'settings card opens the diagnostics');
 

@@ -79,10 +79,19 @@
   }
 
   function render() {
-    host.innerHTML = `<div class="rc-wrap"><header class="rc-head"><button type="button" class="back-btn" data-rc-back aria-label="Back">←</button><strong>Rumi</strong><span class="rc-pill" id="rcPill">…</span></header>
+    host.innerHTML = `<div class="rc-wrap"><header class="rc-head"><button type="button" class="back-btn" data-rc-back aria-label="Back">←</button><strong>Rumi</strong><button type="button" class="rc-btn" id="rcReload" title="Reload the on-device model with a clean conversation context" aria-label="Reload model">⟳</button><span class="rc-pill" id="rcPill">…</span></header>
       <nav class="rc-tabs">${['chat', 'memory', 'nudges'].map(t => `<button type="button" data-rc-tab="${t}" class="${t === tab ? 'on' : ''}">${{ chat: 'Chat', memory: 'Memory', nudges: 'Nudges' }[t]}</button>`).join('')}</nav>
       <div class="rc-body" id="rcBody"></div><div id="rcFoot"></div></div>`;
     host.querySelector('[data-rc-back]').onclick = () => window.ShytphoneOpenApp?.('rumiHome');
+    // Recovery for a desynced conversation: repeated tails and empty turns are
+    // KV-cache state, not a broken model, and a reload is the honest cure.
+    const reload = host.querySelector('#rcReload');
+    if (reload) reload.onclick = async () => {
+      reload.disabled = true; reload.textContent = '…';
+      try { await platform()?.rumiAi?.close?.(); await platform()?.rumiAi?.initialize?.({}); } catch (_) {}
+      await refreshHealth(); renderMessages();
+      reload.disabled = false; reload.textContent = '⟳';
+    };
     host.querySelectorAll('[data-rc-tab]').forEach(b => b.onclick = () => { tab = b.dataset.rcTab; render(); });
     renderHead(); if (tab === 'chat') renderChat(); else if (tab === 'memory') renderMemory(); else renderNudges();
   }
@@ -96,10 +105,11 @@
     const t = m.meta?.type, pend = t === 'confirm' && actions.pendingList().some(p => p.actionId === m.meta.actionId);
     const prov = m.meta?.provided?.length ? `<small>${esc(m.meta.providedLabel)}: ${m.meta.provided.map(p => esc(p.text)).join(' · ')}</small>` : '';
     const note = t === 'model_unavailable' ? '<small>Non-AI features keep working.</small>' : m.meta?.inboxed ? `<small>${m.meta.inboxed} possible memory waiting in Memory › Review.</small>` : '';
+    const tools = m.meta?.tools?.length ? `<small>🔧 asked for: ${m.meta.tools.map(esc).join(', ')}</small>` : '';
     const btns = pend ? `<div class="rc-row"><button class="rc-btn primary" data-rc-confirm="${esc(m.meta.actionId)}">Confirm</button><button class="rc-btn" data-rc-cancel="${esc(m.meta.actionId)}">Cancel</button></div>`
       : m.meta?.undoable && actions.lastUndoable()?.actionId === m.meta.actionId ? `<div class="rc-row"><button class="rc-btn" data-rc-undo="${esc(m.meta.actionId)}">Undo</button></div>`
       : m.meta?.action ? `<div class="rc-row"><button class="rc-btn" data-rc-ui="${esc(m.meta.action.id)}">${esc(m.meta.action.label)}</button></div>` : '';
-    return `<div class="rc-msg ${m.role === 'user' ? 'user' : ''}">${esc(m.text)}${prov}${note}${btns}</div>`;
+    return `<div class="rc-msg ${m.role === 'user' ? 'user' : ''}">${esc(m.text)}${tools}${prov}${note}${btns}</div>`;
   }
   function renderMessages() {
     const el = host.querySelector('#rcMsgs'); if (!el) return;
@@ -206,8 +216,18 @@
   }
 
   let timer = null;
-  async function open() { await ensure(); render(); refreshHealth(); if (!timer) timer = setInterval(tick, 60000); }
+  async function open(opts) {
+    if (opts?.tab && ['chat', 'memory', 'nudges'].includes(String(opts.tab))) tab = String(opts.tab);
+    await ensure(); render(); refreshHealth(); if (!timer) timer = setInterval(tick, 60000);
+  }
+
+  /** The hub switches pages without remounting the screen. */
+  function setTab(next) {
+    if (!['chat', 'memory', 'nudges'].includes(String(next))) return;
+    tab = String(next);
+    if (ready) render();
+  }
   document.addEventListener('click', e => { if (e.target.closest?.('[data-open-rumi-chat]')) { e.preventDefault(); window.ShytphoneOpenApp ? window.ShytphoneOpenApp('rumiChat') : open(); } });
   ensure().then(() => { if (!timer) timer = setInterval(tick, 60000); });
-  window.RumiChatUI = { open, tick, memory, chat, outbox, actions, pumpOutbox };
+  window.RumiChatUI = { open, tick, memory, chat, outbox, actions, pumpOutbox , setTab };
 })();
