@@ -1472,6 +1472,18 @@
   // The plugin is optional: never let a missing RumiAi break the bridge.
   const getRumiPluginSafe = () => { try { return getRumiAiPlugin(); } catch (_) { return null; } };
 
+  /** Rumi memory/chat storage + capability bridge. Absent outside the Android build; callers must fall back. */
+  const rumiCompanion = {
+    isSupported: () => !!capPlugins.RumiCompanion?.loadCollection,
+    async load(name) { const p = capPlugins.RumiCompanion; if (!p?.loadCollection) return { ok: false, unsupported: true }; try { const r = await p.loadCollection({ name }); return { ok: true, value: JSON.parse(r.json || 'null'), durability: r.durability }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } },
+    async save(name, value) { const p = capPlugins.RumiCompanion; if (!p?.saveCollection) return { ok: false, unsupported: true }; try { return await p.saveCollection({ name, json: JSON.stringify(value) }); } catch (e) { return { ok: false, error: String(e && e.message || e) }; } },
+    async wipeAll() { const p = capPlugins.RumiCompanion; return p?.wipeAll ? await p.wipeAll() : { ok: false, unsupported: true }; },
+    async getUsageSample(windowMinutes) { const p = capPlugins.RumiCompanion; return p?.getUsageSample ? await p.getUsageSample({ windowMinutes }) : { ok: false, unsupported: true }; },
+    async getReminderCapability() { const p = capPlugins.RumiCompanion; return p?.getReminderCapability ? await p.getReminderCapability() : { ok: false, unsupported: true }; },
+    async openExactAlarmSettings() { const p = capPlugins.RumiCompanion; return p?.openExactAlarmSettings ? await p.openExactAlarmSettings() : { ok: false, unsupported: true }; },
+    async getBackupBoundary() { const p = capPlugins.RumiCompanion; return p?.getBackupBoundary ? await p.getBackupBoundary() : { ok: false, unsupported: true }; }
+  };
+
   window.SheeshPlatform = {
     isStandalone: !hasGenuineTelegram,
     isNativeAndroid,
@@ -1499,6 +1511,7 @@
     syncThemeWithNative,
     rumiOverlay,
     rumiAi,
+    rumiCompanion,
     isOnline: () => navigator.onLine !== false,
     callLocal: dispatchLocalServerless
   };

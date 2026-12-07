@@ -281,8 +281,16 @@ class RumiAiAcceptanceTest(
         } else {
             result
         }
-        controller.gatePhaseResult(index, name, label, measured.ok, measured.skipped, measured.detail, measured.durationMillis)
-        return measured
+        // A phase result carries the name the plan declared for it, never a name
+        // a phase helper hardcoded. releasePhase() built its result as
+        // "release_resources", so the offline run of 2026-12-08 persisted a
+        // report whose last phase was named after the ONLINE plan: the one
+        // durable artifact the gate produces disagreed with the plan it ran, and
+        // a later lookup by "offline_release" would have found nothing. Renaming
+        // here rather than in the helper keeps every future phase honest.
+        val named = if (measured.name == name) measured else measured.copy(name = name)
+        controller.gatePhaseResult(index, name, label, named.ok, named.skipped, named.detail, named.durationMillis)
+        return named
     }
 
     /** What the artifact's own metadata claimed on this run, for cross-checking. */
@@ -880,7 +888,19 @@ class RumiAiAcceptanceTest(
         val peakAtEnd = peakRssKb()
         // finish() is handed an immutable List<String>, so the cross-check
         // returns its notes instead of mutating a parameter it could not.
-        val allNotes = notes + noteMetadataDisagreements(phases)
+        val allNotes = (notes + noteMetadataDisagreements(phases)).toMutableList()
+        if (peakAtStart > 0 && peakAtEnd == peakAtStart) {
+            // VmHWM only ever rises for the life of the process, so a second gate
+            // run in the same process cannot report a lower peak than the first.
+            // When the run did not move the watermark the figure was inherited and
+            // cannot be attributed to these phases: the offline run on the CPH2757
+            // read 1692272 kB at both start and end because the online run thirty
+            // minutes earlier had already peaked there. Saying so beats printing a
+            // number that looks like this run's own measurement.
+            allNotes += "Peak RSS ${peakAtEnd} kB is this process's high-water mark, already reached before " +
+                "this run started; it is inherited from an earlier gate in the same process and is not a " +
+                "figure these phases alone produced. Restart the app to measure a single run in isolation."
+        }
         // A gate that died before teardown must never report PASSED, so passing
         // requires the release phase to have run — under either plan's name.
         val releaseRan = phases.any { it.name in RELEASE_PHASE_NAMES && it.ok }

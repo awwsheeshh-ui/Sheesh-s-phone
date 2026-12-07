@@ -195,6 +195,26 @@ class AndroidBackupGateway(
     override fun importRumiAiDiagnosticsJson(scope: String, obj: JSONObject): Boolean =
         com.awwsheeshh.sheeshsphone.RumiAiReportStore.importBackup(context, obj)
 
+    override fun exportRumiMemoryJson(): JSONObject {
+        val memories = JSONArray(db.loadDocs("memories"))
+        val safe = JSONArray()
+        for (i in 0 until memories.length()) memories.optJSONObject(i)?.takeIf { !it.optBoolean("private", false) && !it.optBoolean("sensitive", false) }?.let { safe.put(it) }
+        return JSONObject().put("schema", 1).put("memories", safe)
+            .put("settings", com.awwsheeshh.sheeshsphone.RumiCollections.backupSafeSettings(JSONObject(db.loadDocs("settings"))))
+    }
+
+    override fun importRumiMemoryJson(obj: JSONObject): Boolean {
+        if (obj.optInt("schema", 0) != 1) return false
+        val merged = com.awwsheeshh.sheeshsphone.RumiSchema.mergeMemories(JSONArray(db.loadDocs("memories")), obj.optJSONArray("memories") ?: JSONArray())
+        db.replaceDocs("memories", merged.toString())
+        // Consent is only ever restored in its safer direction: a backup cannot switch implicit learning on.
+        val current = JSONObject(db.loadDocs("settings"))
+        obj.optJSONObject("settings")?.optJSONObject("categories")?.let { current.put("categories", it) }
+        current.put("implicitLearning", current.optBoolean("implicitLearning", false))
+        db.replaceDocs("settings", current.toString())
+        return true
+    }
+
     private fun accountIdFromScope(scope: String): String? {
         if (scope.contains(":guest:")) return "guest"
         val scopedOwner = Regex("(?:^|:)user:([0-9]{1,24})(?::|$)").find(scope)?.groupValues?.getOrNull(1)

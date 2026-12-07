@@ -234,6 +234,8 @@ internal object RumiReminderScheduler {
             return false
         }
         val level = nextLevel ?: return false
+        // Alarm and WorkManager can both fire for the same generation: only the first claim delivers.
+        if (item.optBoolean("exact", false) && !RumiExactAlarms.claimDelivery(app, accountHash, reminderId, generation)) return false
         val body = item.optString("body", "I’m here when you’re ready.").take(300)
         val message = if (level > 1) "$body · gentle check-in $level" else body
         deliverBubble(app, prefs, message)
@@ -275,6 +277,8 @@ internal object RumiReminderScheduler {
             .addTag(TAG)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, request)
+        // User-set, explicit-time reminders also get an alarm. WorkManager stays as the fallback; delivery is claimed once.
+        if (item.optBoolean("exact", false)) RumiExactAlarms.arm(context, account, item)
     }
 
     private fun enqueueAt(context: Context, account: String, item: JSONObject, at: Long) {
@@ -309,6 +313,7 @@ internal object RumiReminderScheduler {
     private fun cancelWork(context: Context, account: String, item: JSONObject) {
         val manager = WorkManager.getInstance(context)
         manager.cancelUniqueWork(uniqueName(account, item.optString("id"), item.optInt("generation", 1)))
+        RumiExactAlarms.cancel(context, account, item)
     }
 
     /** Deliver reminders through Rumi's floating speech bubble, never the notification shade. */
