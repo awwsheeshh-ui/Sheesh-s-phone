@@ -98,7 +98,7 @@ function boot({ storage = {}, userId = 123, nativeProfile = { status: 'empty' },
   const nativeWrites=[];
   if(nativePlugin)window.SheeshPlatform={rumiOverlay:{isSupported:()=>false,getHomeProfile:async accountId=>{if(nativeReadError)throw new Error('native read failed');return typeof nativeProfile==='function'?nativeProfile(accountId):nativeProfile},saveHomeProfile:async(profile,accountId)=>{nativeWrites.push({profile,accountId});return {ok:true}}}};
   window.confirm = () => true; window.alert = () => {}; window.prompt = () => null;
-  for (const f of ['launcher', 'app', 'notification-shade', 'companion-art', 'companion-brain', 'companion', 'rumi-home', 'rumi-daily-core', 'rumi-daily']) window.eval(readFileSync(`web/js/${f}.js`, 'utf8'));
+  for (const f of ['launcher', 'app', 'notification-shade', 'companion-art', 'rumi-wardrobe-art', 'companion-brain', 'companion', 'rumi-home', 'rumi-daily-core', 'rumi-daily']) window.eval(readFileSync(`web/js/${f}.js`, 'utf8'));
   return { dom, window, errors, nativeWrites };
 }
 const KEY = 'shytphone:user:123:shytphone-companion-v2';
