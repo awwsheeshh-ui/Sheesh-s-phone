@@ -51,6 +51,7 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
         web.isFocusable = false
         web.isFocusableInTouchMode = false
         web.isClickable = false
+        web.isEnabled = false
         web.isLongClickable = false
         web.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         web.setLayerType(View.LAYER_TYPE_HARDWARE, null)
