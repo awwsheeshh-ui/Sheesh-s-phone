@@ -159,7 +159,18 @@ test('streaming, cancellation and errors use the runtime APIs that 0.18.0 actual
   assert.ok(runtime.includes('Content.Text'), 'text is read out of the contents list');
   assert.ok(runtime.includes('ToolResponse'), 'tool results are returned as content');
   assert.ok(runtime.includes('ModelInfo.from'), 'capabilities are read before initializing');
-  assert.ok(runtime.includes('supportsFunctionCalling'), 'function calling is verified, not assumed');
+  // Advisory metadata only: the first device run reported
+  // supportsFunctionCalling=false and the tool phase passed anyway, so the gate
+  // has to record the disagreement instead of trusting the flag.
+  assert.ok(runtime.includes('supportsFunctionCalling'), 'the bundle function-calling flag is reported');
+  assert.ok(
+    acceptance.includes('noteMetadataDisagreements('),
+    'metadata that contradicts an observed result is written into the report notes'
+  );
+  assert.ok(
+    acceptance.includes('!info.supportsFunctionCalling && toolPhase.ok'),
+    'a false flag alongside a passing tool phase is called out'
+  );
   assert.ok(runtime.includes('runtimeSatisfies'), 'a model needing a newer runtime is refused early');
   assert.ok(runtime.includes('ExperimentalFlags.enableBenchmark'), 'metrics come from the runtime, not estimates');
 });
@@ -186,6 +197,18 @@ test('the acceptance gate covers every required step and cannot be passed by a b
   assert.ok(acceptance.includes('SOC_MODEL') || controller.includes('SOC_MODEL') || runtime.includes('SOC_MODEL'), 'the SoC is read, never guessed');
   assert.ok(acceptance.includes('thermal'), 'thermal state recorded');
   assert.ok(acceptance.includes('VmHWM') || controller.includes('VmHWM'), 'peak memory read from /proc/self/status');
+  // VmHWM is monotonic, so the run peak has to be read at the end; the value
+  // captured before the first phase is only the watermark the process arrived
+  // with, and it understated the first device run by 5.6x.
+  assert.ok(
+    acceptance.includes('"peakRssKb" to maxOf(peakAtStart, peakAtEnd)'),
+    'the reported device peak covers the whole run'
+  );
+  assert.ok(webAi.includes('function peakRssKb('), 'the screen takes the peak across the whole report');
+  assert.ok(
+    !/"nativeLibDir"\] = ""/.test(runtime),
+    'no report key that can only ever print empty'
+  );
 });
 
 /* A green Gradle build never caught any of these: each one is an ordering rule

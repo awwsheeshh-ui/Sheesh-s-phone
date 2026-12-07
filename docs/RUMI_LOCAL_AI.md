@@ -161,9 +161,11 @@ checksum-verified, and it is excluded from Android's own backup/transfer via
 
 ## Running the acceptance gate
 
-Target device: **OPPO CPH2757** (12 GB RAM, 256 GB storage). The SoC and GPU
-are read from the platform (`Build.SOC_MANUFACTURER` / `SOC_MODEL` on API 31+) —
-never guessed from `Build.HARDWARE`.
+Target device: **OPPO CPH2757** — confirmed by a passing run as `OP5F15L1`,
+board `crow`, Android 16 (API 36), SoC `QTI SM7550`, Adreno GPU, `arm64-v8a`
+only, 11.76 GB RAM. The SoC and GPU are read from the platform
+(`Build.SOC_MANUFACTURER` / `SOC_MODEL` on API 31+) — never guessed from
+`Build.HARDWARE`, which here reports only `qcom`.
 
 1. Install a build that includes the `:rumi-ai` module.
 2. Open **Rumi's Home → Companion tab → Rumi Local AI → Open diagnostics**.
@@ -267,15 +269,99 @@ connected run could report PASSED without ever proving offline operation; and
 every offline report was forced to `passed = false` on save however cleanly it
 ran.
 
+## First device result (OPPO CPH2757, 2026-12-08)
+
+The online gate **PASSED** on real hardware — all eight phases, in 33.1 s with
+the model already on disk. This is the first result this repository has ever
+been able to record; until now every number below was a claim from a model card.
+
+Device as detected: `OPPO CPH2757` / `OP5F15L1`, board `crow`, Android 16
+(API 36), SoC `QTI SM7550`, `ro.hardware.egl=adreno`, ABI `arm64-v8a` (only),
+11.76 GB RAM with 4.26 GB available, 85.8 GB free storage, thermal `light`,
+battery 19 % before and after (delta 0).
+
+| Phase | Result | Time |
+| --- | --- | --- |
+| `preflight_native_library` | PASS | 0 ms |
+| `download_model` | SKIP — already present, verification still ran | — |
+| `verify_checksum` | PASS — SHA-256 matched the pinned revision | 4.96 s |
+| `model_info` | PASS | 2.01 s |
+| `initialize_engine` | PASS — CPU, 4 threads | 771 ms |
+| `conversation` | PASS — 149 characters | 10.08 s |
+| `tool_call` | PASS — `get_current_date_time`, allow-listed | 10.09 s |
+| `release_resources` | PASS — second close was a safe no-op | 200 ms |
+
+Throughput against the model card's S26 Ultra CPU reference:
+
+| Metric | This device | Reference | Note |
+| --- | --- | --- | --- |
+| Prefill | 79.5 tok/s | 557 tok/s | ~7x slower |
+| Decode | 7.70 tok/s | 47 tok/s | ~6x slower |
+| Time to first token | 6.30 s (library: 5.79 s) | 1.8 s | prompt prefill dominates |
+| Peak RSS | 1.67 GiB | 1733 MB | matches: memory is model-size bound |
+
+Memory tracks the reference almost exactly, which is what a 2.59 GB artifact
+should do; throughput does not, because `SM7550` is a mid-range part. The
+practical consequences are real and are why the UI streams: **6 s before the
+first token** means a reply must not look hung, and **7.7 tok/s** is readable
+but not conversational-snappy. Context stays capped at 4096 of the bundle's
+32003 to bound KV-cache growth while the overlay service is also resident.
+
+The tool phase is worth reading in full, because it is the evidence that
+function calling works here: the model requested `get_current_date_time` with
+`{}`, the gate waited for the turn to finish, executed it through the allow-list,
+returned the result, and the model answered *"The exact current date and time on
+this device is Tuesday, 8 December 2026 at 12:11 AM in the Asia/Kolkata time
+zone."* — which matches the report's own window of 00:10:54 → 00:11:27 +05:30.
+The model did not guess the time; it read it from the tool.
+
+### What the artifact's own metadata says
+
+`ModelInfo` for this exact bundle reports: type `LLM`, `maxContextTokens` 32003,
+`isDynamicContext` true, `supportedTextBackends` **[CPU, GPU]**,
+`supportsFunctionCalling` **false**, `supportsThinking` false,
+`supportsSpeculativeDecoding` true, `inputModalities` [text, vision, audio],
+`minRuntimeVersion` **absent**.
+
+Two of those contradict what was observed, and the gate now records both rather
+than letting a reader trust either number alone:
+
+* **`supportsFunctionCalling: false` while the tool phase passed.** The flag is
+  advisory metadata, not a capability test — on this artifact it understates
+  what works. Tools are wired on the strength of the phase, not the flag.
+* **`supportedTextBackends` includes GPU for this same file.** The CPU-only
+  choice is therefore a *verification* decision, not an artifact limitation, and
+  the earlier assumption that GPU needs the separate `-gpu` bundle is wrong for
+  this model. Enabling it would still require declaring `libOpenCL.so` via
+  `<uses-native-library>`, its own on-device gate, and keeping the CPU path —
+  but it is the obvious next step, since the reference GPU numbers (3808 tok/s
+  prefill, 52 tok/s decode, 0.3 s TTFT) are an order of magnitude beyond what
+  this device reaches on CPU.
+
+`minRuntimeVersion` being empty means the pinned-runtime gate could not check
+this bundle; runtime 0.18.0 loaded and ran it regardless, and the report says so.
+
+### Still outstanding
+
+**Phase 5 (the offline re-run) has not been executed** — this run reported
+`networkAvailable: true`. Everything above proves on-device inference with a
+network present; it does not yet prove the model runs with connectivity off.
+Enable airplane mode, run the offline phase, and the report will record whether
+the network really was down.
+
 ## What is not claimed
 
-* No GPU acceleration. `Backend.GPU` is not referenced in code and no `libOpenCL.so`
-  is declared in the manifest.
+* No GPU acceleration. `Backend.GPU` is not referenced in code and no
+  `libOpenCL.so` is declared in the manifest — even though this bundle's own
+  metadata lists GPU as a supported backend.
 * No NPU/vendor bundle.
-* No device results until a real run reports `PASSED` — nothing in this
-  repository fabricates them.
+* No offline proof yet: the online gate has passed on one device, and the
+  offline phase has not been run.
+* No generalisation from one handset. A pass on `SM7550` says nothing about
+  other SoCs, and the throughput above is that device's, not a floor.
 * No silently swapped model: the artifact, revision and checksum are pinned and
-  test-guarded.
+  test-guarded — and the run above verified all 2588147712 bytes against the
+  pinned SHA-256 before initializing.
 
 ## Tests
 
@@ -288,8 +374,9 @@ ran.
 * `tests/rumi-ai-gate.test.js` — drives a full simulated gate against the real
   screen: live step progress and button locking mid-run, per-phase verdicts,
   badge/report/telemetry/Copy after completion, a failed phase, reopening
-  mid-run, the offline plan, model deletion, a restored report, and that a burst
-  of streamed tokens costs no native round trips.
+  mid-run, the offline plan, model deletion, a restored report, the run peak
+  against the pre-run memory watermark, and that a burst of streamed tokens
+  costs no native round trips.
 * `rumi-ai/src/test/…/RumiAiGateSequenceTest.kt` — the ordering rules whose
   violation segfaults: tool results are authorized only by an ended turn, a
   phase probe restores the host it captured, the verdict requires a teardown

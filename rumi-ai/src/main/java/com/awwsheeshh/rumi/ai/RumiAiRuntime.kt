@@ -131,9 +131,13 @@ class RumiAiRuntime(private val context: Context) {
      * Reads the model's own metadata *before* building an engine, so capability
      * claims come from the artifact rather than from assumptions.
      *
-     * Uses `ModelInfo`, added in LiteRT-LM 0.18.0. Reports whether the bundle
-     * supports function calling at all — the gate the spec requires before any
-     * of Rumi's tools are wired up.
+     * Uses `ModelInfo`, added in LiteRT-LM 0.18.0. What it reports is advisory
+     * metadata, not a capability test: on the first device run this bundle said
+     * `supportsFunctionCalling = false` and `minRuntimeVersion = ""`, and the
+     * acceptance gate's tool phase then called `get_current_date_time` and the
+     * model answered correctly from the result. The gate records that
+     * disagreement rather than trusting either side; the phase that exercises a
+     * tool is the only evidence that function calling works here.
      */
     fun inspectModel() = submit {
         val file = store.modelFile()
@@ -947,7 +951,9 @@ class RumiAiRuntime(private val context: Context) {
                 map["socManufacturer"] = ""
                 map["socModel"] = ""
             }
-            map["nativeLibDir"] = ""
+            // nativeLibDir is deliberately absent: it needs a Context, and a key
+            // that always prints empty looks like a read that failed. The
+            // acceptance test supplies it where one is available.
             return map
         }
     }

@@ -658,6 +658,35 @@
   }
 
   /**
+   * The highest memory figure anywhere in the report.
+   *
+   * `device.peakRssKb` is sampled before the first phase runs, so on a report
+   * written by an older build it holds the watermark the process arrived with —
+   * 296 MB against a real peak of 1.67 GB on the first device run. VmHWM is a
+   * high-water mark, so every phase samples the same monotonically rising
+   * counter and the largest value in the report is the honest peak. Taking the
+   * maximum also fixes reports that were persisted before the native side
+   * started recording the peak at the end of the run.
+   */
+  function peakRssKb() {
+    const report = state.report;
+    if (!report || !report.phases) return null;
+    let peak = Number(report.device?.peakRssKb) || 0;
+    for (const phase of report.phases) {
+      const value = Number(phase?.metrics?.peakRssKb) || 0;
+      if (value > peak) peak = value;
+    }
+    return peak > 0 ? peak : null;
+  }
+
+  function peakRssText() {
+    const kb = peakRssKb();
+    if (!kb) return 'not measured yet';
+    const mbValue = kb / 1024;
+    return mbValue >= 1024 ? `${(mbValue / 1024).toFixed(2)} GiB (${kb} kB)` : `${Math.round(mbValue)} MiB (${kb} kB)`;
+  }
+
+  /**
    * Device facts.
    *
    * `getStatus()` only knows what the module can read cheaply (ABI, storage,
@@ -684,7 +713,7 @@
       ['Free storage', `${mb(s.availableBytes)} available / ${mb(s.requiredFreeBytes)} required`],
       ['Thermal', d.thermalStatus || 'not read yet'],
       ['RAM', d.totalRamBytes ? `${mb(d.totalRamBytes)} total · ${mb(d.availRamBytes)} available` : 'not read yet'],
-      ['Peak RSS during run', d.peakRssKb ? `${d.peakRssKb} kB` : 'not measured yet']
+      ['Peak RSS during run', peakRssText()]
     ];
     el.innerHTML = rows.map(([k, v]) => `<div><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('');
   }

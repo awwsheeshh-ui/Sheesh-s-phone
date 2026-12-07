@@ -390,6 +390,30 @@ test('a native refusal is logged and leaves the screen usable', async () => {
   assert.equal(s.el('raiGate').textContent, 'gate: not run');
 });
 
+test('the device card shows the run peak, not the watermark the process arrived with', async () => {
+  // The real OPPO CPH2757 report: device.peakRssKb was sampled before the first
+  // phase, so it held 303692 kB while the run actually peaked at 1706712 kB.
+  // VmHWM only rises, so the largest figure in the report is the honest one.
+  const report = {
+    ok: true,
+    passed: true,
+    phases: [
+      { name: 'initialize_engine', ok: true, skipped: false, metrics: { peakRssKb: 1361688 } },
+      { name: 'conversation', ok: true, skipped: false, metrics: { peakRssKb: 1672424 } },
+      { name: 'release_resources', ok: true, skipped: false, metrics: { peakRssKb: 1706712 } }
+    ],
+    device: { ...DEVICE, peakRssKb: 303692 },
+    formatted: 'Rumi local AI acceptance test\nresult: PASSED\n'
+  };
+  const s = await openScreen({ report });
+  await s.window.RumiAi.refresh();
+  await settle();
+  const device = s.el('raiDevice').textContent;
+  assert.match(device, /1706712 kB/, 'the peak from the phases is shown');
+  assert.match(device, /1\.63 GiB/, 'and rendered in units a person can compare to RAM');
+  assert.doesNotMatch(device, /303692/, 'the pre-run watermark is not presented as the run peak');
+});
+
 test('a burst of streamed tokens does not ask native for status per token', async () => {
   const s = await openScreen();
   const afterOpen = s.counters.getStatus;
