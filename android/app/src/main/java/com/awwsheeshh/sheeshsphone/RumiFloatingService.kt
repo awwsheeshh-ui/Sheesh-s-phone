@@ -58,6 +58,7 @@ class RumiFloatingService : Service() {
     private var toolkitController: RumiToolkitController? = null
     private var hiddenForCurrentApp: Boolean = false
     private var hiddenForCapture: Boolean = false
+    private var lastUserInteractionAtMs: Long = android.os.SystemClock.uptimeMillis()
 
     companion object {
         const val CHANNEL_ID = "rumi_overlay_channel"
@@ -564,6 +565,7 @@ class RumiFloatingService : Service() {
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    lastUserInteractionAtMs = android.os.SystemClock.uptimeMillis()
                     startRawX = event.rawX
                     startRawY = event.rawY
                     startX = params.x
@@ -1222,11 +1224,11 @@ class RumiFloatingService : Service() {
             override fun run() {
                 val curState = behaviourController?.getCurrentDecision()?.state ?: RumiContextState.IDLE
                 val quiet = RumiPreferences.isGlobalQuietMode(this@RumiFloatingService)
-                if (isRunning && !appInForeground && !hiddenForCurrentApp && !hiddenForCapture && toolkitController?.isOpen != true && !RumiPrefs.isHidden(this@RumiFloatingService) && !RumiPrefs.isSleeping(this@RumiFloatingService) && !quiet && curState == RumiContextState.IDLE) {
-                    val moods = listOf("happy", "idle", "mischievous", "sleepy", "love")
-                    setTemporaryMood(moods.random(), 2800L)
-                    if (RumiPrefs.isSpeechBubbles(this@RumiFloatingService) && Math.random() < 0.55) {
-                        showBubble(IDLE_LINES.random(), 3200L)
+                val untouchedFor = android.os.SystemClock.uptimeMillis() - lastUserInteractionAtMs
+                if (isRunning && !appInForeground && !hiddenForCurrentApp && !hiddenForCapture && toolkitController?.isOpen != true && !RumiPrefs.isHidden(this@RumiFloatingService) && !RumiPrefs.isSleeping(this@RumiFloatingService) && !quiet && curState == RumiContextState.IDLE && untouchedFor >= 90_000L) {
+                    setTemporaryMood("yawn", 3600L)
+                    if (RumiPrefs.isSpeechBubbles(this@RumiFloatingService) && Math.random() < 0.22) {
+                        showBubble("Aaaah… getting a little bored over here 🥱", 3200L)
                     }
                 }
                 val intervalMs = if (RumiPreferences.isBatteryFriendlyMode(this@RumiFloatingService)) 42000L else 28000L
