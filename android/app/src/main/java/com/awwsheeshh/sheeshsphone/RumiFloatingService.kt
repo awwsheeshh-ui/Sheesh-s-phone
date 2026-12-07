@@ -834,6 +834,8 @@ class RumiFloatingService : Service() {
 
     private fun applyOverlayVisibility() {
         val homeProfile = RumiPreferences.getActiveHomeProfile(this)
+        val study = RumiPrefs.isStudyMode(this)
+        rumiView?.studyMode = study
         rumiView?.setWardrobeProfile(homeProfile.optJSONObject("wardrobe"))
         val personalityIntensity = homeProfile.optInt("intensity", 3).coerceIn(1, 5)
         rumiView?.intensityScale = 0.65f + ((personalityIntensity - 1) * 0.15f)
@@ -843,19 +845,26 @@ class RumiFloatingService : Service() {
         if (hidden) {
             rumiView?.stopAnimation()
             dismissInteractionPanel()
-            if (!hiddenForCapture && toolkitController?.isOpen == true) {
-                toolkitController?.forceCloseImmediate()
-            }
+            if (!hiddenForCapture && toolkitController?.isOpen == true) toolkitController?.forceCloseImmediate()
         } else {
             if (toolkitController?.isOpen != true) {
                 val dec = behaviourController?.getCurrentDecision()
                 rumiView?.expression = when {
+                    study -> "focused"
                     RumiPrefs.isSleeping(this) -> "sleeping"
                     dec != null -> dec.expression
                     else -> RumiPrefs.getMood(this)
                 }
-                rumiView?.prop = if (RumiPrefs.isSleeping(this)) "none" else (dec?.prop ?: "none")
-                rumiView?.pose = if (RumiPrefs.isSleeping(this)) "curl" else (dec?.pose ?: "float")
+                rumiView?.prop = when {
+                    study -> "graduation_cap"
+                    RumiPrefs.isSleeping(this) -> "none"
+                    else -> dec?.prop ?: "none"
+                }
+                rumiView?.pose = when {
+                    study -> "sit"
+                    RumiPrefs.isSleeping(this) -> "curl"
+                    else -> dec?.pose ?: "float"
+                }
             }
             rumiView?.startAnimation()
         }
@@ -946,7 +955,7 @@ class RumiFloatingService : Service() {
         }
     }
 
-    private fun setTemporaryMood(mood: String, durationMs: Long = 3500L) {
+    private fun setTemporaryMood(mood: String, durationMs: Long = 3500L) {\n        if (RumiPrefs.isStudyMode(this) && mood != "focused") return
         if (RumiPrefs.isStudyMode(this) && mood != "study") return
         RumiPrefs.setMood(this, mood)
         animationController?.applyManualReaction(
@@ -1398,10 +1407,10 @@ class RumiFloatingService : Service() {
         randomBehaviorRunnable?.let { handler.removeCallbacks(it) }
         val r = object : Runnable {
             override fun run() {
-                syncRefocusStudyMode()\n                val curState = behaviourController?.getCurrentDecision()?.state ?: RumiContextState.IDLE
+                syncRefocusStudyMode()\n                syncRefocusStudyMode()\n                val curState = behaviourController?.getCurrentDecision()?.state ?: RumiContextState.IDLE
                 val quiet = RumiPreferences.isGlobalQuietMode(this@RumiFloatingService)
                 val untouchedFor = android.os.SystemClock.uptimeMillis() - lastUserInteractionAtMs
-                if (isRunning && !appInForeground && !hiddenForCurrentApp && !hiddenForCapture && toolkitController?.isOpen != true && !RumiPrefs.isHidden(this@RumiFloatingService) && !RumiPrefs.isSleeping(this@RumiFloatingService) && !quiet && curState == RumiContextState.IDLE && untouchedFor >= 90_000L) {
+                if (isRunning && !appInForeground && !hiddenForCurrentApp && !hiddenForCapture && toolkitController?.isOpen != true && !RumiPrefs.isHidden(this@RumiFloatingService) && !RumiPrefs.isSleeping(this@RumiFloatingService) && !RumiPrefs.isStudyMode(this@RumiFloatingService) && !quiet && curState == RumiContextState.IDLE && untouchedFor >= 90_000L) {
                     setTemporaryMood("yawn", 3600L)
                     if (RumiPrefs.isSpeechBubbles(this@RumiFloatingService) && Math.random() < 0.22) {
                         showBubble("Aaaah… getting a little bored over here 🥱", 3200L)
