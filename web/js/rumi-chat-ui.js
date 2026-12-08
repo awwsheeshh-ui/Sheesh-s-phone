@@ -62,6 +62,28 @@
     return true;
   })());
 
+  /**
+   * One permanent subscription for state events, created once per app load.
+   *
+   * The pill used to change only on open, on send and on a 60 s poll, so a
+   * device whose engine was ready kept showing whatever the last poll had
+   * seen. State events are the truth; with the bridge's unsubscribe race fixed
+   * a single permanent listener is safe and cannot multiply. It only refreshes
+   * health - it never executes tools or streams text, so even a stray second
+   * instance could not corrupt a conversation.
+   */
+  let healthUnsub = null;
+  function subscribeHealth() {
+    if (healthUnsub) return;
+    const ai = platform()?.rumiAi;
+    if (!ai?.on) return;
+    healthUnsub = ai.on(name => {
+      if (name === 'aiState' || name === 'aiInitialized' || name === 'aiClosed' || name === 'aiError' || name === 'aiVerify') {
+        Promise.resolve(refreshHealth()).catch(() => {});
+      }
+    });
+  }
+
   async function refreshHealth() {
     // The pill and the model-unavailable card both read this. The gate state in
     // status is in-memory, so a restart made a passed device look unverified;
@@ -218,7 +240,7 @@
   let timer = null;
   async function open(opts) {
     if (opts?.tab && ['chat', 'memory', 'nudges'].includes(String(opts.tab))) tab = String(opts.tab);
-    await ensure(); render(); refreshHealth(); if (!timer) timer = setInterval(tick, 60000);
+    await ensure(); subscribeHealth(); render(); await refreshHealth(); if (!timer) timer = setInterval(tick, 60000);
   }
 
   /** The hub switches pages without remounting the screen. */

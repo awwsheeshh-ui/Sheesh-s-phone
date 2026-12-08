@@ -229,7 +229,24 @@ class RumiAiController private constructor(private val context: Context) {
         emit(RumiAiBridge.EVENT_STATE, mapOf("state" to next) + extra)
     }
 
+    /**
+     * Refusals from the runtime's own guards. The engine is fine when these
+     * happen: a duplicate tool-result send was ignored, a send arrived with
+     * nothing to send, the conversation was busy, or initialize was asked for
+     * twice. Flipping the state to `failed` for them made the chat show
+     * "Model failed to start" on the NEXT send of a session whose engine was
+     * running, which is the opposite of what the operator needed to know.
+     * They are still emitted as error events so logs and reports stay honest.
+     */
+    private val NON_FATAL_ERRORS = setOf(
+        "no_pending_tool_turn", "no_tool_results", "busy", "already_initialized", "not_initialized"
+    )
+
     private fun fail(code: String, message: String) {
+        if (code in NON_FATAL_ERRORS) {
+            emit(RumiAiBridge.EVENT_ERROR, mapOf("code" to code, "message" to message))
+            return
+        }
         setState(RumiAiBridge.STATE_FAILED, mapOf("code" to code, "message" to message))
         emit(RumiAiBridge.EVENT_ERROR, mapOf("code" to code, "message" to message))
     }

@@ -1494,8 +1494,19 @@
         'aiFirstToken', 'aiToken', 'aiThought', 'aiToolCall', 'aiDone', 'aiCancelled',
         'aiError', 'aiClosed', 'aiAcceptance'];
       const handles = [];
+      // addListener resolves asynchronously. An unsubscribe that arrived before
+      // the promises resolved used to see an empty handle list, remove nothing,
+      // and then the handles landed and stayed registered forever: every quick
+      // open/close or short turn leaked a whole generation of listeners. Each
+      // leaked generation re-ran its handler on every later event - executing
+      // tool calls a second time (the duplicate sendToolResults the runtime
+      // then refused as no_pending_tool_turn) and multiplying every log line.
+      // A closed subscription therefore removes handles as they arrive, and
+      // stops feeding the handler immediately.
+      let closed = false;
       names.forEach(name => {
         const promise = p.addListener(name, data => {
+          if (closed) return;
           try {
             handler(name, data || {});
           } catch (e) {
@@ -1504,9 +1515,16 @@
             try { console.warn(`[rumiAi] handler failed for ${name}`, e); } catch (_) {}
           }
         });
-        if (promise?.then) promise.then(h => h && handles.push(h)).catch(() => {});
+        if (promise?.then) promise.then(h => {
+          if (!h) return;
+          if (closed) { try { h.remove(); } catch (_) {} } else handles.push(h);
+        }).catch(() => {});
       });
-      return () => { handles.forEach(h => { try { h.remove(); } catch (_) {} }); };
+      return () => {
+        closed = true;
+        handles.forEach(h => { try { h.remove(); } catch (_) {} });
+        handles.length = 0;
+      };
     }
   };
   // The plugin is optional: never let a missing RumiAi break the bridge.

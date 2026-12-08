@@ -26,6 +26,9 @@ const controller = read(`${MODULE_DIR}/RumiAiController.kt`);
 const acceptance = read(`${MODULE_DIR}/RumiAiAcceptanceTest.kt`);
 const bridge = read(`${MODULE_DIR}/RumiAiBridge.java`);
 const gateSeq = read(`${MODULE_DIR}/RumiAiGateSequence.kt`);
+const chatJs = read('web/js/rumi-chat.js');
+const chatUi = read('web/js/rumi-chat-ui.js');
+const persona = read(`${MODULE_DIR}/RumiPersona.kt`);
 const plugin = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiAiPlugin.kt');
 const webAi = read('web/js/rumi-ai.js');
 const bridgeJs = read('web/js/platform-bridge.js');
@@ -174,6 +177,48 @@ test('GPU is opt-in, CPU stays the default, and a failed GPU engine falls back',
   assert.ok(acceptance.includes('labelFor(name, controller.backendPreference())'), 'the gate names the selected backend');
   assert.ok(gateSeq.includes('falls back to CPU if it cannot start'), 'without promising acceleration');
   assert.ok(gateSeq.includes('if (name != "initialize_engine" || backendPref != "gpu") return base'), 'no other phase label depends on the choice');
+});
+
+// Round 13 came from a device report, not a hypothesis: one tool call executed
+// two or three times, every log line multiplied, a guard refusal surfaced as an
+// error bubble and then as "Model failed to start" on a running engine, and a
+// gate run on a device that had been conversing minutes earlier failed with
+// already_initialized while its note blamed the CPU path. Each fix is pinned.
+test('the round-13 device-report fixes: listener leak, guard refusals, gate vs live engine', () => {
+  // The leak: addListener resolves asynchronously, so an early unsubscribe saw
+  // an empty handle list and leaked a whole listener generation.
+  assert.ok(bridgeJs.includes('let closed = false'), 'the subscription knows it is closed');
+  assert.ok(
+    bridgeJs.includes('if (closed) { try { h.remove(); } catch (_) {} } else handles.push(h);'),
+    'handles that arrive after the unsubscribe are removed on arrival'
+  );
+  assert.ok(bridgeJs.includes('if (closed) return;'), 'and a closed subscription stops feeding its handler');
+  // A turn that ended must never act again, even from a lingering listener.
+  assert.ok(chatJs.includes('if (settled) return;'), 'a finished chat turn ignores every later event');
+  assert.ok(
+    chatJs.includes("if (String(data.code || '') === 'no_pending_tool_turn') return;"),
+    'a refused duplicate send is not presented as this turn failing'
+  );
+  // Guard refusals are not engine failures: state stays, the event still flows.
+  assert.ok(controller.includes('private val NON_FATAL_ERRORS = setOf('), 'the controller names the guard refusals');
+  assert.ok(controller.includes('"no_pending_tool_turn", "no_tool_results", "busy", "already_initialized", "not_initialized"'));
+  assert.ok(controller.includes('if (code in NON_FATAL_ERRORS)'), 'and refuses to fail the engine state for them');
+  // Real native failures keep their phase:type codes, so the set cannot swallow them.
+  assert.ok(runtime.includes('if (phase.isEmpty()) type else "${phase}:${type}"'), 'genuine failures stay fatal');
+  // The gate needs the engine to itself, and its stop note quotes the refusal.
+  assert.equal(
+    (acceptance.match(/the gate released it before initializing its own/g) || []).length, 2,
+    'both gate plans release a live engine first'
+  );
+  // Comment-stripped: the fix's own comment quotes the old lie to explain it.
+  assert.equal(code(acceptance).includes('the CPU path is not usable'), false, 'no blanket hardware verdict from a scheduling conflict');
+  assert.ok(acceptance.includes('initResult.detail.takeIf { it.isNotBlank() }'), 'the online note quotes the actual error');
+  assert.ok(acceptance.includes('init.detail.takeIf { it.isNotBlank() }'), 'and so does the offline one');
+  // The pill tracks state events instead of waiting for a poll.
+  assert.ok(chatUi.includes('function subscribeHealth()'), 'the chat subscribes to state events for its status pill');
+  // Replies lead with the answer: the device showed poetic walls where answers belonged.
+  assert.ok(persona.includes('Keep replies to a few sentences'), 'the persona is steered to answer-first brevity');
+  assert.ok(persona.includes('state that fact in one'), 'and to state a tool result plainly');
 });
 
 test('the diagnostics screen offers GPU without claiming it works', () => {

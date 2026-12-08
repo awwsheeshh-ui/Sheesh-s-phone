@@ -5,11 +5,28 @@ import { JSDOM } from 'jsdom';
 
 const windows = [];
 test.after(() => windows.forEach(w => w.close()));
-function boot() {
+function boot({ liveModel = false } = {}) {
   const dom = new JSDOM('<body><section id="rumiChatView"></section></body>', { runScripts: 'outside-only', url: 'https://localhost/' });
   const w = dom.window; w.confirm = () => true; w.prompt = () => null;
   const todos = []; w.ShytphoneTodos = { list: () => todos, createFromRumi: (p, id) => { const t = { id: 't' + (todos.length + 1), ...p }; todos.push(t); return { ok: true, created: true, task: t }; }, update: () => ({}), removeFromRumi: () => ({ ok: true }), open() {} };
-  w.SheeshPlatform = { rumiAi: { getStatus: async () => ({ state: 'idle' }), on: () => () => {} }, rumiOverlay: { react: async () => ({ ok: true }) } };
+  // Event capture so a test can play native events at the screens exactly as
+  // the bridge would, including at moments no honest native side would choose.
+  const handlers = [];
+  const toolCalls = [];
+  const ai = {
+    getStatus: async () => liveModel
+      ? { ok: true, state: 'ready', modelBytesOnDisk: 100, expectedBytes: 100, gate: 'passed' }
+      : { state: 'idle' },
+    getAcceptanceReport: async () => ({ ok: true, phases: [], passed: true }),
+    on: h => { handlers.push(h); let dead = false; return () => { if (dead) return; dead = true; const i = handlers.indexOf(h); if (i >= 0) handlers.splice(i, 1); }; },
+    send: async () => ({ ok: true }),
+    initialize: async () => ({ ok: true }),
+    executeTool: async a => { toolCalls.push(a?.name || a); return { toolOk: true, json: '{}' }; },
+    sendToolResults: async () => ({ ok: true })
+  };
+  w.SheeshPlatform = { rumiAi: ai, rumiOverlay: { react: async () => ({ ok: true }) } };
+  w.__emit = (n, d) => handlers.slice().forEach(h => h(n, d || {}));
+  w.__toolCalls = toolCalls;
   for (const f of ['rumi-memory-core.js', 'rumi-intents.js', 'rumi-actions.js', 'rumi-outbox.js', 'rumi-policy.js', 'rumi-chat.js', 'rumi-chat-ui.js']) w.eval(readFileSync(new URL('../web/js/' + f, import.meta.url), 'utf8'));
   windows.push(w);
   return w;
@@ -110,4 +127,42 @@ test('the chat loads a present model and answers a tool request instead of going
   assert.ok(calls.includes('results:1'), 'one result list reached the model, never an empty one');
   assert.match(host.textContent, /2:20 AM on this device/, 'the answer after the tool call is shown');
   assert.doesNotMatch(host.textContent, /can’t hold an open-ended conversation/, 'no refusal card on a device that can answer');
+});
+
+/* Round 13, from the device report: a listener generation that outlived its
+ * turn kept executing tool calls for later requests; the runtime refused the
+ * duplicate send; the refusal then (a) surfaced as an error bubble on top of a
+ * good answer and (b) flipped native state to failed so the next send claimed
+ * "Model failed to start" on a running engine. Both halves are pinned here. */
+test('a refused duplicate tool-result send does not kill the turn it lands in', async () => {
+  const w = boot({ liveModel: true });
+  await w.RumiChatUI.open(); await wait();
+  const host = w.document.getElementById('rumiChatView');
+  host.querySelector('#rcInput').value = 'what time is it?';
+  host.querySelector('#rcSend').click(); await wait(40);
+  w.__emit('aiError', { code: 'no_pending_tool_turn', message: 'No tool turn is waiting for results; this send was ignored.' });
+  await wait(20);
+  w.__emit('aiToken', { text: 'It is 7:12 am.' });
+  w.__emit('aiDone', {});
+  await wait(60);
+  const text = host.textContent;
+  assert.match(text, /It is 7:12 am/, 'the real answer survives');
+  assert.doesNotMatch(text, /no_pending_tool_turn/, 'the guard refusal is not shown as a turn error');
+  assert.doesNotMatch(text, /reported an error/, 'no error bubble on a good turn');
+});
+
+test('a finished turn never executes a tool call again', async () => {
+  const w = boot({ liveModel: true });
+  await w.RumiChatUI.open(); await wait();
+  const host = w.document.getElementById('rumiChatView');
+  host.querySelector('#rcInput').value = 'hello';
+  host.querySelector('#rcSend').click(); await wait(40);
+  w.__emit('aiToken', { text: 'hi!' });
+  w.__emit('aiDone', {});
+  await wait(60);
+  assert.equal(w.__toolCalls.length, 0, 'no tool ran during a plain turn');
+  // A listener that outlived its turn used to act on every later event.
+  w.__emit('aiToolCall', { calls: [{ name: 'list_reminders', arguments: {} }], allowed: [true] });
+  await wait(40);
+  assert.equal(w.__toolCalls.length, 0, 'a settled turn executes nothing, however loud the event');
 });

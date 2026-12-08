@@ -503,6 +503,75 @@ choice, never as a default, and never as a claim.
 `PASSED` with `backend: GPU`, the diagnostics card keeps saying so, and CPU
 remains what a fresh install uses.
 
+## The leak that executed one tool call twice (round 13)
+
+A device report arrived showing the chat half-broken while the engine was
+healthy: log lines duplicated ×2, ×3, ×5; a `no_pending_tool_turn` error bubble
+on top of a perfectly good answer; the NEXT send answering "Model failed to
+start." on a running engine; and a gate run that failed in 1 ms with
+`already_initialized` while its note claimed "the CPU path is not usable on
+this device" — on a device that had been conversing minutes earlier.
+
+**Root cause: `SheeshPlatform.rumiAi.on()` raced its own unsubscribe.**
+`addListener` resolves asynchronously. The unsubscribe closure removed whatever
+handles had landed by then — so an unsubscribe that arrived *first* removed
+nothing, and the handles landed afterwards and stayed registered forever. Every
+quick open/close or short turn leaked a whole generation of listeners, and each
+leaked generation re-ran its handler on every later event. A leaked *chat*
+generation executed `answerToolCalls` on every subsequent `aiToolCall`, so one
+model tool request produced two or three `sendToolResults`; the runtime's
+`toolTurnPending` guard refused the duplicates (correctly); the refusal arrived
+as `aiError`, which (a) finished the live turn as an error bubble and (b) moved
+the controller state to `failed` through `fail()`, so the next send's health
+check read `failed` and served the "Model failed to start." fallback.
+
+**Fixes, each with a regression test:**
+
+* the bridge marks the subscription `closed`, removes late handles on arrival
+  and stops feeding the handler immediately;
+* the chat turn handler returns early once its turn has settled, so a listener
+  that outlives its turn can never act again;
+* the chat ignores `aiError` with code `no_pending_tool_turn` — a guard doing
+  its job is not this turn failing;
+* the controller keeps the engine state for guard refusals
+  (`NON_FATAL_ERRORS`: `no_pending_tool_turn`, `no_tool_results`, `busy`,
+  `already_initialized`, `not_initialized`) while still emitting the error
+  event, so logs stay honest but "failed" means the engine failed;
+* the gate releases a live engine before its initialize phase (both plans,
+  queued on the runtime's single executor so the order is safe) and notes that
+  it did; its stop notes now quote the actual refusal instead of issuing a
+  hardware verdict;
+* the chat pill subscribes to state events (one permanent listener, health
+  only — it can never execute a tool) instead of waiting for open/send/60 s
+  poll;
+* inside the hub the chat's own back button and tab row are hidden: the hub
+  already owns navigation, and two stacked nav bars read as a broken screen.
+
+**Why round 11's hub test did not catch it:** its fake `on()` unsubscribe
+cleared *all* subscriptions, so a leaked generation looked exactly like a clean
+teardown. The fake now removes per handler, like Capacitor's real listeners,
+and the hub tests assert the new ownership: one health listener on chat pages,
+plus the diagnostics listener only while the Model page is live, and nothing on
+a chat page executing a tool call from a native event.
+
+Replies also led with poetry where answers belonged; the persona instruction
+now says to answer or confirm first and keep it to a few sentences. That is a
+prompting change on a 2 B model: expect improvement, not transformation, and
+judge it on device.
+
+### The 08:05 IST gate attempt (2026-12-08): DID NOT PASS
+
+Recorded as run, not as rumour: `preflight` PASS, `download_model` SKIP (model
+present), `verify_checksum` PASS (3089 ms), `model_info` PASS
+(`supportedTextBackends: [CPU, GPU]`), `initialize_engine` FAIL in 1 ms with
+`already_initialized` — the chat was holding the engine. Total 6072 ms, peak RSS
+1 520 316 kB against 769 388 kB at start. The report's note then said the CPU
+path was unusable, which this section exists to contradict: the same log shows
+prefill 41–83 tok/s and decode 3.6–9.5 tok/s across that morning's
+conversations. With the gate releasing the live engine first, a re-run on the
+next build is the first gate attempt that can pass on a device that has been
+chatting.
+
 ## What is not claimed
 
 * No verified GPU run. The GPU backend is reachable and opt-in (above), but no
@@ -553,6 +622,12 @@ remains what a fresh install uses.
   the row is capped at three and kept up long enough to tap, snooze goes through
   the shared `handleAction` and reports when it did nothing, and outbox actions
   reach the overlay with human labels.
+* `tests/rumi-bridge-args.test.js` also pins the round-13 listener-leak fix: an
+  unsubscribe that races `addListener` still removes every handle, late handles
+  are removed on arrival, and a closed subscription is never fed again.
+* `tests/rumi-chat-ui.test.js` — a refused duplicate send no longer kills the
+  turn it lands in, and a settled turn executes no tool call however loud the
+  event.
 * `tests/rumi-daily-routing.test.js` — the routes those buttons deep-link with
   land on the page they are labelled with, AI routes land inside the single Rumi
   AI app, and an invented route still lands somewhere real.

@@ -73,3 +73,56 @@ test('an absent plugin is reported, never thrown', async () => {
   assert.equal(r.ok, false);
   assert.equal(r.code, 'plugin_absent');
 });
+
+/* The round-13 device report showed one tool call executed two or three times
+ * and every log line multiplied. Cause: addListener resolves asynchronously, and
+ * an unsubscribe that arrived first removed nothing - the handles landed
+ * afterwards and stayed registered forever, each leaked generation re-running
+ * its handler on every later event. These two tests pin both halves of the fix:
+ * late handles are removed on arrival, and a closed subscription stops feeding
+ * its handler even if native still delivers. */
+test('an unsubscribe that races addListener still removes every listener', async () => {
+  const handles = [];
+  const resolvers = [];
+  const plugin = {
+    addListener: (name, cb) => new Promise(resolve => {
+      const h = { name, cb, removed: false, remove: async () => { h.removed = true; } };
+      handles.push(h);
+      resolvers.push(() => resolve(h));
+    })
+  };
+  const ai = boot(plugin).SheeshPlatform.rumiAi;
+  const got = [];
+  const unsub = ai.on((n) => got.push(n));
+  unsub();                          // before a single addListener resolved
+  resolvers.splice(0).forEach(f => f());
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(handles.length, 14, 'one native listener per event name');
+  assert.ok(handles.every(h => h.removed), 'every handle that arrived after the unsubscribe was removed');
+  handles.forEach(h => h.cb({}));   // native delivering into a closed subscription
+  assert.equal(got.length, 0, 'no event reaches a handler after unsubscribe');
+});
+
+test('an unsubscribe after the handles landed removes them as before', async () => {
+  const handles = [];
+  const resolvers = [];
+  const plugin = {
+    addListener: (name, cb) => new Promise(resolve => {
+      const h = { name, cb, removed: false, remove: async () => { h.removed = true; } };
+      handles.push(h);
+      resolvers.push(() => resolve(h));
+    })
+  };
+  const ai = boot(plugin).SheeshPlatform.rumiAi;
+  const got = [];
+  const unsub = ai.on((n) => got.push(n));
+  resolvers.splice(0).forEach(f => f());
+  await new Promise(r => setTimeout(r, 0));
+  assert.ok(handles.length === 14 && handles.every(h => !h.removed), 'handles registered while open');
+  handles[0].cb({});
+  assert.equal(got.length, 1, 'events flow while subscribed');
+  unsub();
+  assert.ok(handles.every(h => h.removed), 'the ordinary path still removes everything');
+  handles[0].cb({});
+  assert.equal(got.length, 1, 'and stops flowing afterwards');
+});

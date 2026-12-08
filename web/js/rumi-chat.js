@@ -49,7 +49,12 @@
     // The persisted report is the durable evidence; a restored one is not.
     const verified = status.gate === 'passed' || status.gate?.state === 'passed'
       || !!(report && report.passed && !report.restoredFromBackup);
-    const note = verified ? 'Device acceptance test passed.' : 'Not verified on this device (acceptance test not run).';
+    // Name the run, so a pass from an older build or a failed run can never read
+    // as "this build, right now, verified": the date is the honest qualifier.
+    const when = report && String(report.finishedAt || report.startedAt || '') ? ' on ' + String(report.finishedAt || report.startedAt).slice(0, 10) : '';
+    const note = verified ? `Device acceptance test passed${when}.`
+      : report && report.passed === false ? `Device acceptance test did not pass on this device${when}; treat replies as unverified.`
+      : 'Not verified on this device (acceptance test not run).';
     const map = {
       idle: { usable: false, label: 'Model not loaded', detail: 'Open Rumi Local AI to download or load the model. ' },
       downloading: { usable: false, label: 'Model downloading', detail: '' },
@@ -179,6 +184,11 @@
           await Promise.resolve(ai.sendToolResults({ callId: 'chat', results })).catch(() => {});
         };
         unsub = ai.on((name, data) => {
+          // A finished turn must never act again. Without this, a listener that
+          // outlived its turn (see the bridge's async addListener race) kept
+          // executing tool calls for every later request, and the runtime's
+          // duplicate refusal then surfaced as an error on an unrelated turn.
+          if (settled) return;
           if (name === 'aiToken') { rumiMsg.text += String(data.text || ''); try { onChange(rumiMsg); } catch (_) {} }
           else if (name === 'aiToolCall') { answerToolCalls(data); }
           else if (name === 'aiDone') {
@@ -194,7 +204,15 @@
             finish();
           }
           else if (name === 'aiCancelled') finish({ cancelled: true });
-          else if (name === 'aiError') finish({ type: 'ai_error', error: String(data.code || 'error'), detail: String(data.message || '').slice(0, 200) });
+          else if (name === 'aiError') {
+            // A refused duplicate tool-result send is the runtime guard doing
+            // its job, not this turn failing. Finishing here put a scary error
+            // bubble on top of a perfectly good answer, and the native state
+            // move to failed made the NEXT send claim "Model failed to start"
+            // on a device whose engine was running fine.
+            if (String(data.code || '') === 'no_pending_tool_turn') return;
+            finish({ type: 'ai_error', error: String(data.code || 'error'), detail: String(data.message || '').slice(0, 200) });
+          }
         });
         Promise.resolve(ai.send(turn.text, { maxOutputTokens: 400 })).then(r => { if (r && r.ok === false) finish({ type: 'ai_error', error: String(r.code || 'send_failed') }); }).catch(() => finish({ type: 'ai_error', error: 'send_failed' }));
       });
