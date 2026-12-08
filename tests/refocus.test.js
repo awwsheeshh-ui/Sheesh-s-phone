@@ -73,7 +73,9 @@ test('native config carries everything the Kotlin engine reads', () => {
   const t = api._test, S = t.normalize({});
   S.blocked = ['com.instagram.android'];
   S.limits = [{ pkg: 'com.google.android.youtube', limitMin: 90, strict: true, emergency: 2 }];
-  S.shorts = { youtube: true, instagram: false, allowFirst: true };
+  S.shorts = { youtube: true, instagram: false, ytFirst: true, igFirst: false };
+  S.web = { browsers: false, adult: true, study: false, allowed: [] };
+  S.protect = { uninstall: false, split: true, floating: false };
   S.sites = ['reddit.com'];
   S.schedules = [{ id: 's1', name: 'Evening', enabled: true, from: 1080, to: 1200, days: [1, 2], blocked: ['a.b'], strict: true }];
   S.active = t.buildSession({ tag: 'Study', ultra: { strict: true, blockHome: true }, timer: S.timer }, 5000);
@@ -82,7 +84,9 @@ test('native config carries everything the Kotlin engine reads', () => {
   assert.equal(cfg.session.strict, true);
   assert.deepEqual(cfg.session.blocked, ['com.instagram.android']);
   assert.equal(cfg.shorts.youtube, true);
-  assert.equal(cfg.shorts.allowFirst, true);
+  assert.equal(cfg.shorts.ytFirst, true);
+  assert.equal(cfg.web.adult, true);
+  assert.equal(cfg.protect.split, true);
   assert.equal(cfg.limits[0].limitMs, 90 * MIN);
   assert.deepEqual(cfg.sites, ['reddit.com']);
   assert.equal(cfg.schedules[0].from, 1080);
@@ -105,7 +109,7 @@ test('focus totals roll up per day and include a running session', () => {
 test('the home screen renders and the start sheet is reachable', () => {
   const { api, root } = load();
   api.open();
-  assert.match(root.innerHTML, /Re-Focus/);
+  assert.match(root.innerHTML, /Screen Time/);
   assert.match(root.innerHTML, /Start focus timer/);
   assert.match(root.innerHTML, /Stamp Book/);
   assert.equal(api.back(), false, 'back from the top level lets the launcher close the app');
@@ -120,11 +124,38 @@ test('Re-Focus is wired into the launcher, manifest and native plugin registry',
   assert.ok(app.includes("name === 'refocus'") && app.includes('ShytphoneRefocus?.back'));
   assert.equal((app.match(/goalsView, refocusView, recordsView/g) || []).length, 3, 'open/close/back view lists include Re-Focus');
   const manifest = read('android/app/src/main/AndroidManifest.xml');
-  for (const piece of ['.RefocusAccessibilityService', '.RefocusBlockActivity', '.RefocusDeviceAdminReceiver', '<queries>']) {
+  for (const piece of ['.RefocusAccessibilityService', '.RefocusBlockActivity', '.RefocusReminderActivity', '.RefocusDeviceAdminReceiver', '<queries>']) {
     assert.ok(manifest.includes(piece), 'manifest declares ' + piece);
   }
   assert.ok(read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/MainActivity.kt').includes('RefocusPlugin::class.java'));
   for (const f of ['xml/refocus_accessibility_config.xml', 'xml/refocus_device_admin.xml']) assert.ok(existsSync('android/app/src/main/res/' + f));
   const strings = read('android/app/src/main/res/values/strings.xml');
   assert.ok(strings.includes('refocus_accessibility_description') && strings.includes('refocus_device_admin_description'));
+});
+
+test('axis scale picks 3 even intervals (45m / 15h style labels)', () => {
+  const { _test: t } = load().api;
+  assert.equal(t.niceScale(37 * MIN).step, 15 * MIN);
+  assert.equal(t.niceScale(13 * 3600_000).step, 5 * 3600_000);
+  assert.equal(t.niceScale(1).step, 5 * MIN);
+});
+
+test('old saved data migrates (allowFirst -> per-app flags) and gains new fields', () => {
+  const { _test: t } = load().api;
+  const n = t.normalize({ shorts: { youtube: true, instagram: false, allowFirst: true }, limits: [{ pkg: 'a', limitMin: 30 }] });
+  assert.equal(n.shorts.ytFirst, true);
+  assert.equal(n.shorts.igFirst, true);
+  assert.equal(JSON.stringify(n.web.allowed), '[]');
+  assert.equal(n.protect.split, false);
+  assert.equal(n.limits.length, 1);
+});
+
+test('schedule config carries alarm + break fields and has six alarm posters', () => {
+  const { _test: t } = load().api;
+  const S = t.normalize({});
+  S.schedules = [{ id: 's', name: 'Eve', enabled: true, from: 1080, to: 1200, days: [1], blocked: [], alarmOn: true, alarmPoster: 3, breakUntil: 99 }];
+  const c = t.buildNativeConfig(S, 1).schedules[0];
+  assert.equal(JSON.stringify(c.alarm), JSON.stringify({ on: true, poster: 3 }));
+  assert.equal(c.breakUntil, 99);
+  assert.equal(t.POSTERS().length, 6);
 });
