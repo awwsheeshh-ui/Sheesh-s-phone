@@ -148,6 +148,7 @@ dependencies {
     implementation "androidx.work:work-runtime-ktx:2.9.0"
     implementation "com.google.android.gms:play-services-auth:21.2.0"
     implementation project(':rumi-ai')
+    implementation project(':rumi2-ai')
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.json:json:20240303"

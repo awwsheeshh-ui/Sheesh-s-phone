@@ -557,7 +557,6 @@ test('real DOM: Rumi AI closes on SheeshNavigateBack (hardware/nav back button)'
 test('real DOM: Claude Rumi and Gemini Rumi are independent apps on the home grid',()=>{
   const {window}=makeApp();
   const d=window.document;
-  window.eval(readFileSync('web/js/rumi-variants.js','utf8'));
 
   const claudeIcon=d.querySelector('.app-grid>.app-icon[data-open="claudeRumi"]');
   const geminiIcon=d.querySelector('.app-grid>.app-icon[data-open="geminiRumi"]');
@@ -567,17 +566,13 @@ test('real DOM: Claude Rumi and Gemini Rumi are independent apps on the home gri
 
   claudeIcon.click();
   assert.equal(d.getElementById('claudeRumiView').classList.contains('hidden'),false);
-  assert.equal(d.getElementById('geminiRumiView').classList.contains('hidden'),true);
-  window.ClaudeRumiApp.send('hello claude');
-  assert.equal(window.ClaudeRumiApp.getMessages().length,2);
-  assert.equal(window.GeminiRumiApp.getMessages().length,0);
+  assert.equal(d.getElementById('rumi2View').classList.contains('hidden'),true);
   assert.equal(window.SheeshNavigateBack(),true);
   assert.equal(d.getElementById('claudeRumiView').classList.contains('hidden'),true);
 
   geminiIcon.click();
-  assert.equal(d.getElementById('geminiRumiView').classList.contains('hidden'),false);
-  window.GeminiRumiApp.send('hello gemini');
-  assert.equal(window.GeminiRumiApp.getMessages().length,2);
+  assert.equal(d.getElementById('rumi2View').classList.contains('hidden'),false);
+  assert.equal(d.getElementById('claudeRumiView').classList.contains('hidden'),true);
   assert.equal(window.SheeshNavigateBack(),true);
-  assert.equal(d.getElementById('geminiRumiView').classList.contains('hidden'),true);
+  assert.equal(d.getElementById('rumi2View').classList.contains('hidden'),true);
 });

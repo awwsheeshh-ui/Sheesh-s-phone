@@ -3,6 +3,7 @@ package com.awwsheeshh.sheeshsphone
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import com.awwsheeshh.sheeshsphone.backup.SheeshBackupPlugin
+import com.awwsheeshh.sheeshsphone.rumi2.Rumi2Plugin
 import com.getcapacitor.BridgeActivity
 
 class MainActivity : BridgeActivity() {
@@ -20,6 +21,7 @@ class MainActivity : BridgeActivity() {
         // Rumi's on-device LiteRT-LM runtime. Registered last so a failure to
         // load the AI module can never stop the rest of the app's plugins.
         runCatching { registerPlugin(RumiAiPlugin::class.java) }
+        runCatching { registerPlugin(Rumi2Plugin::class.java) }
         super.onCreate(savedInstanceState)
         RumiPreferences.clearActiveHomeAccount(this)
 
@@ -33,6 +35,7 @@ class MainActivity : BridgeActivity() {
         }
         dispatchRumiReminderIntent(intent)
         dispatchRumiHomeShortcut(intent)
+        dispatchRumi2Intent(intent)
     }
 
     override fun onResume() {
@@ -60,6 +63,7 @@ class MainActivity : BridgeActivity() {
         setIntent(intent)
         dispatchRumiReminderIntent(intent)
         dispatchRumiHomeShortcut(intent)
+        dispatchRumi2Intent(intent)
         if (intent.getBooleanExtra("open_updates", false)) {
             bridge?.webView?.post {
                 bridge?.webView?.evaluateJavascript("window.dispatchEvent(new Event('sheesh-update-open'))", null)
@@ -110,6 +114,14 @@ class MainActivity : BridgeActivity() {
             bridge?.webView?.evaluateJavascript(script, null)
             intent.removeExtra("open_rumi_daily")
         }, 1500L)
+    }
+
+    private fun dispatchRumi2Intent(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra("open_rumi2", false) != true) return
+        bridge?.webView?.postDelayed({
+            bridge?.webView?.evaluateJavascript("window.dispatchEvent(new Event('rumi2:open'))", null)
+            intent.removeExtra("open_rumi2")
+        }, 600L)
     }
 
     private class NativeSyncBridge(private val db: SheeshDatabaseHelper) {
