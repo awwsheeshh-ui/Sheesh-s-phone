@@ -1098,7 +1098,8 @@
     records:{category:'Productivity',tone:['#a8e0c5','#478f79'],tagline:'See the progress behind your days.',description:'Record personal metrics, build custom fields and view changes over time.',highlights:['Record personal metrics','Build your own custom fields','See changes over time']},
     refocus:{category:'Productivity',tone:['#a6ea6f','#2f7d3a'],badge:'Deep work',tagline:'Block distractions and build a focus streak.',description:'Run focus timers, schedule automatic blocking, set app limits and see where your screen time goes. Needs a few Android permissions to block apps.',highlights:['Timer, stopwatch and Pomodoro sessions','Schedules, app limits and Shorts blocking','Screen time stats and a stamp book']},
     goals:{category:'Productivity',tone:['#c9b8ff','#7958cb'],badge:'Stay on track',tagline:'Turn what matters into steady progress.',description:'Set meaningful goals, connect tasks and habits, and keep your next steps visible.',highlights:['Set meaningful goals','Connect tasks and habits','Keep your next steps visible']},
-    shytlyf:{category:'Personal',tone:['#9ee7d8','#378f83'],badge:"Editor's pick",tagline:'Your personal space for the whole journey.',description:'Bring habits, plans, goals, journaling and activity into one thoughtful daily space.',highlights:['Habits, plans and goals together','Journaling in the same space','Your daily activity at a glance']}
+    shytlyf:{category:'Personal',tone:['#9ee7d8','#378f83'],badge:"Editor's pick",tagline:'Your personal space for the whole journey.',description:'Bring habits, plans, goals, journaling and activity into one thoughtful daily space.',highlights:['Habits, plans and goals together','Journaling in the same space','Your daily activity at a glance']},
+    rumiAi:{category:'Personal',tone:['#a855f7','#ec4899'],badge:'NEW',tagline:'On-device chat, tools and memory.',description:'Talk to Rumi entirely offline. Chat, run read-only tools, keep memory and inspect the pinned model card.',highlights:['Offline chat with suggestion chips','Read-only tools with receipts','Human-readable model and gate card']}
   };
   const storeFallback={category:'Utilities',tone:['#9ee7d8','#378f83'],tagline:'A Shytphone app.',description:'A built-in experience, made for Shytphone.',highlights:['Built for Shytphone']};
   const storeFilters=['All','Productivity','Personal','Utilities','Installed'];
@@ -1209,7 +1210,13 @@
     // where it used to.
     if (name === 'rumiAi' || name === 'rumiChat' || name === 'rumiAiHub') {
       rumiHubView?.classList.remove('hidden');
+      // Redesign: Rumi AI lands on Chat; Model tab holds the gate card.
       window.RumiAiHub?.open?.({ page: name === 'rumiAi' ? 'model' : 'chat' });
+      try {
+        window.RumiNext?.open?.({ page: 'chat' });
+        document.querySelector('[data-rumi-new-dot]')?.remove();
+        localStorage.setItem('shytphone-rumi-ai-seen-v2', '1');
+      } catch (_) {}
     }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
