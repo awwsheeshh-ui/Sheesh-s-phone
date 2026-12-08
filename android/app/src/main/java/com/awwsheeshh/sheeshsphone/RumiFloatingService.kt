@@ -1696,7 +1696,7 @@ class RumiFloatingService : Service() {
         phys.launch(params.x.toFloat(), params.y.toFloat(), vx * 0.9f, vy * 0.9f)
         stopThrow()
         throwPhysics = phys
-        blueView?.onThrown(vx, vy)
+        blueView?.setMotion(vx, vy)
         Choreographer.getInstance().postFrameCallback(throwCallback)
     }
 
