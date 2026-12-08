@@ -2309,8 +2309,11 @@
   }
   function renderLyfTodo(panel){
     const node=todoView;if(!node)return;
-    if(taskEditor)node.appendChild(taskEditor);if(listSheet)node.appendChild(listSheet);
-    panel.replaceChildren(node);node.classList.remove('hidden');node.classList.add('lyf-embedded-todo','lyf-todo-tabs-inline');
+    if(listSheet)node.appendChild(listSheet);
+    panel.replaceChildren(node);
+    // Keep the task editor at the document level: embedded To-do sits inside
+    // a clipped Shyt Lyf panel, which must not constrain the editor viewport.
+    if(taskEditor && taskEditor.parentElement !== document.body) document.body.appendChild(taskEditor);node.classList.remove('hidden');node.classList.add('lyf-embedded-todo','lyf-todo-tabs-inline');
     node.querySelector('.todo-tools')?.classList.add('lyf-tools-hidden');
     node.querySelector('#todoTabs')?.classList.add('lyf-embedded-switcher');
     const progress=node.querySelector('#todoProgress'),tabs=node.querySelector('#todoTabs'),scroll=node.querySelector('#todoScroll');
