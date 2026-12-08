@@ -4,6 +4,3 @@ node_modules/
 .env.*
 *.log
 .DS_Store
-
-# Local scratch/cache (never committed)
-.cache/
