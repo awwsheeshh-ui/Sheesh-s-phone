@@ -136,6 +136,21 @@
           if (!res?.scheduled) {
             return { ok: false, verified: false, reply: `Could not schedule ${alarmObj.kind}: ${res?.reason || 'unknown error'}.` };
           }
+          if (!isAlarm && adapters.todos.available()) {
+            const pad2 = n => String(n).padStart(2, '0');
+            const dueStr = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+            const time24 = `${pad2(alarmObj.hour)}:${pad2(alarmObj.minute)}`;
+            adapters.todos.create({
+              title: alarmObj.label,
+              due: dueStr,
+              dueTime: time24,
+              remindAt: new Date(alarmObj.triggerAt).toISOString(),
+              isReminder: true,
+              rumiReminderEnabled: true,
+              subtasks: [],
+              completed: false
+            }, actionId);
+          }
           const undoToken = pushUndo({ kind: 'alarm.cancel', id, summary: `Cancelled ${alarmObj.kind} "${alarmObj.label}"` });
           const timeStr = `${String(alarmObj.hour).padStart(2, '0')}:${String(alarmObj.minute).padStart(2, '0')}`;
           const summary = `${isAlarm ? 'Alarm' : 'Reminder'} set for ${slots.date || 'today'} at ${timeStr}: "${alarmObj.label}" (${res.mode}).`;

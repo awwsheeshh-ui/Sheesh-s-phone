@@ -281,13 +281,13 @@ test('Rumi 2.0 Proactive Engine respects quiet hours, cooldowns, and generates d
   assert.match(report.summaryText, /Daily Report/);
 });
 
-test('Rumi 2.0 Dedicated App UI mounts, switches all 5 tabs, and remains isolated from Rumi 1.0', () => {
+test('Rumi 2.0 Dedicated App UI mounts, switches all 4 tabs, and remains isolated from Rumi 1.0', () => {
   const { win } = makeFakeHostEnv();
   const app = win.Rumi2App.createRumi2App({ doc: win.document, win });
   app.open();
 
   const tabs = win.document.querySelectorAll('[data-rumi2-tab]');
-  assert.equal(tabs.length, 5);
+  assert.equal(tabs.length, 4);
   app.switchTab('memory');
   assert.equal(win.document.getElementById('rumi2PageMemory').classList.contains('hidden'), false);
   app.switchTab('brain');

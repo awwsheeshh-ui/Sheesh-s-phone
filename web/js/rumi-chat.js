@@ -23,7 +23,7 @@
   const INTENSITY = ['', 'very gentle', 'soft', 'balanced', 'expressive', 'very expressive'];
 
   /** Per-turn context only. Returns { text, provided:[{id,text}], label }. */
-  function composeTurn({ userText, memories = [], profile = {}, now = new Date(), sessionSummary = '' }) {
+  function composeTurn({ userText, memories = [], profile = {}, now = new Date(), sessionSummary = '', contextSummary = '' }) {
     const lines = ['[Context for this reply. Private to this phone.]'];
     lines.push('Now: ' + now.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
     if (profile.userName && profile.useUserName !== false) lines.push('The user likes to be called: ' + String(profile.userName).slice(0, 32));
@@ -51,6 +51,7 @@
       const omitted = memories.length - provided.length;
       if (omitted > 0) lines.push(`(${omitted} older note${omitted === 1 ? '' : 's'} omitted to stay within the context budget; ask again for details.)`);
     }
+    if (contextSummary) lines.push('Current app context: ' + String(contextSummary).slice(0, 240));
     if (sessionSummary) lines.push('Earlier in this conversation, in brief: ' + String(sessionSummary).slice(0, 400));
     lines.push('[End of context]');
     return { text: lines.join('\n') + '\n' + String(userText).trim(), provided, label: 'Provided to Rumi for this reply' };
@@ -194,8 +195,16 @@
         rumiMsg.meta = { type: 'model_unavailable', model: { code: health.code } };
         return;
       }
+      let contextSummary = '';
+      try {
+        const eco = typeof window !== 'undefined' ? window.RumiEcosystem : null;
+        if (eco?.apps?.todos?.available?.()) {
+          const open = eco.apps.todos.list().filter(t => !t.completed);
+          if (open.length) contextSummary = `${open.length} open task(s): ${open.slice(0, 3).map(t => t.title).join(', ')}`;
+        }
+      } catch (_) {}
       const recalled = memory ? memory.retrieve(userText) : { items: [], label: '' };
-      const turn = composeTurn({ userText, memories: recalled.items, profile: getProfile() || {}, now: new Date(now()), sessionSummary: summary });
+      const turn = composeTurn({ userText, memories: recalled.items, profile: getProfile() || {}, now: new Date(now()), sessionSummary: summary, contextSummary });
       rumiMsg.text = ''; rumiMsg.meta = { type: 'ai', streaming: true, model: { code: health.code, verified: !!health.verified }, provided: turn.provided, providedLabel: turn.provided.length ? turn.label : '' };
       // converse body scope: the executor below pushes into it, and the
       // empty-turn digest after the executor settles reads it.

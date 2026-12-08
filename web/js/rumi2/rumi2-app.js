@@ -1,5 +1,6 @@
 /* Gemini Rumi Dedicated App Controller (#rumi2View)
- * Independent UI with 5 tabs: Chat, Memory, Life Hub, Companion, Brain & Diagnostics.
+ * Independent UI with 4 tabs: Chat, Memory, Companion, Brain & Models.
+ * Shares Sheesh's Phone's original Rumi mascot and original system apps.
  */
 (function (root) {
   'use strict';
@@ -11,17 +12,24 @@
     const proactive = win.Rumi2Proactive.createProactiveEngine({ adapters });
     const tools = win.Rumi2Tools.createToolEngine({ adapters, memory, proactive });
     const brain = win.Rumi2Brain.createBrain({ nlu, tools, memory, adapters, proactive });
+    const eco = () => win.RumiEcosystem || null;
+    const compInstance = () => eco()?.companion?.forRumi?.('gemini') || null;
+
+    if (eco()?.register) {
+      eco().register('gemini', {
+        label: 'Gemini Rumi',
+        getStatus: () => ({ ok: true, tier: 'Tier-1 + LiteRT-LM' }),
+        onMessage: async (msg) => {
+          if (msg?.topic) return { accepted: true, peer: 'gemini', note: `Gemini Rumi noted: ${msg.topic}` };
+          return { accepted: true, peer: 'gemini' };
+        }
+      });
+    }
 
     let activeTab = 'chat';
     let mounted = false;
     let isGenerating = false;
-    const chatMessages = [
-      {
-        role: 'assistant',
-        text: 'Hi! I\'m Gemini Rumi — your independent local AI companion. Ask me to manage tasks, set real alarms, track goals/habits, save memories, or chat.',
-        intent: 'greeting'
-      }
-    ];
+    const chatMessages = [{ role: 'assistant', text: 'Hi! I\'m Gemini Rumi — your local-first AI companion connected to To-do, Goals, Journal, and Reminders.', intent: 'greeting' }];
 
     function esc(s) {
       return String(s || '')
@@ -29,6 +37,11 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function getMascotSvg() {
+      const svg = eco()?.companion?.getArtSvg?.() || win?.ShytCompanionArt?.svg?.() || '';
+      return svg || '<span aria-hidden="true">✦</span>';
     }
 
     function host() {
@@ -42,22 +55,24 @@
       el.innerHTML = `
         <header class="rumi2-header">
           <div class="rumi2-header-left">
-            <button type="button" class="rumi2-back-btn" id="rumi2CloseBtn">← Home</button>
-            <h2 class="rumi2-title">Gemini Rumi</h2>
+            <button type="button" class="rumi2-back-btn" id="rumi2CloseBtn" aria-label="Back">←</button>
+            <div class="rumi2-avatar" id="rumi2Avatar" aria-hidden="true">${getMascotSvg()}</div>
+            <div class="rumi2-title-wrap">
+              <h2 class="rumi2-title">Gemini Rumi</h2>
+              <small class="rumi2-subtitle" id="rumi2Subtitle">Hybrid AI · local-first</small>
+            </div>
           </div>
           <span class="rumi2-pill" id="rumi2ModelPill">Tier-1 Ready</span>
         </header>
         <nav class="rumi2-tabs" role="tablist" aria-label="Gemini Rumi sections">
           <button type="button" class="rumi2-tab is-active" data-rumi2-tab="chat">Chat</button>
           <button type="button" class="rumi2-tab" data-rumi2-tab="memory">Memory</button>
-          <button type="button" class="rumi2-tab" data-rumi2-tab="life">Life Hub</button>
           <button type="button" class="rumi2-tab" data-rumi2-tab="companion">Companion</button>
-          <button type="button" class="rumi2-tab" data-rumi2-tab="brain">Brain &amp; Diagnostics</button>
+          <button type="button" class="rumi2-tab" data-rumi2-tab="brain">Brain &amp; Models</button>
         </nav>
         <div class="rumi2-body">
           <section class="rumi2-page" id="rumi2PageChat"></section>
           <section class="rumi2-page hidden" id="rumi2PageMemory"></section>
-          <section class="rumi2-page hidden" id="rumi2PageLife"></section>
           <section class="rumi2-page hidden" id="rumi2PageCompanion"></section>
           <section class="rumi2-page hidden" id="rumi2PageBrain"></section>
         </div>
@@ -74,21 +89,21 @@
     }
 
     function switchTab(tab) {
-      activeTab = tab;
+      const valid = ['chat', 'memory', 'companion', 'brain'].includes(tab) ? tab : 'chat';
+      activeTab = valid;
       const el = host();
       if (!el) return;
       el.querySelectorAll('[data-rumi2-tab]').forEach(b => {
-        b.classList.toggle('is-active', b.dataset.rumi2Tab === tab);
+        b.classList.toggle('is-active', b.dataset.rumi2Tab === valid);
       });
       const map = {
         chat: 'rumi2PageChat',
         memory: 'rumi2PageMemory',
-        life: 'rumi2PageLife',
         companion: 'rumi2PageCompanion',
         brain: 'rumi2PageBrain'
       };
       Object.entries(map).forEach(([k, id]) => {
-        doc.getElementById(id)?.classList.toggle('hidden', k !== tab);
+        doc.getElementById(id)?.classList.toggle('hidden', k !== valid);
       });
       renderActiveTab();
     }
@@ -99,12 +114,13 @@
       chatMessages.push({ role: 'user', text: clean });
       const streamingMsg = {
         role: 'assistant',
-        text: '…',
+        text: '',
         intent: 'thinking',
         streaming: true
       };
       chatMessages.push(streamingMsg);
       isGenerating = true;
+      compInstance()?.setMood?.('thinking', 2000)?.catch?.(() => {});
       renderChat();
 
       const res = await brain.processMessage(clean, {
@@ -132,43 +148,61 @@
       streamingMsg.undoToken = res.undoToken || null;
       streamingMsg.confirmId = res.confirmId || null;
       streamingMsg.implicitMemoryProposal = res.implicitMemoryProposal || null;
+      compInstance()?.react?.(res.verified === false ? 'concerned' : 'happy', res.reply.slice(0, 140), 2400)?.catch?.(() => {});
       renderChat();
     }
 
     function renderChat() {
       const page = doc.getElementById('rumi2PageChat');
       if (!page) return;
-      const msgsHtml = chatMessages.map((m, idx) => {
-        const meta = [];
-        if (m.intent && m.role === 'assistant') meta.push(`<span>${esc(m.intent)}</span>`);
-        if (m.undoToken) meta.push(`<button type="button" class="rumi2-mini-btn" data-rumi2-undo="${idx}">Undo</button>`);
-        if (m.confirmId) {
-          meta.push(`<button type="button" class="rumi2-mini-btn" data-rumi2-confirm="${esc(m.confirmId)}">Confirm</button>`);
-          meta.push(`<button type="button" class="rumi2-mini-btn" data-rumi2-cancel="${esc(m.confirmId)}">Cancel</button>`);
-        }
-        if (m.implicitMemoryProposal) {
-          meta.push(`<button type="button" class="rumi2-mini-btn" data-rumi2-save-mem="${idx}">Save memory</button>`);
-        }
-        return `
-          <div class="rumi2-msg ${m.role}">
-            <div ${m.streaming ? 'id="rumi2StreamingText"' : ''}>${esc(m.text)}</div>
-            ${meta.length ? `<div class="rumi2-msg-meta">${meta.join('')}</div>` : ''}
+      const msgsHtml = chatMessages.length
+        ? chatMessages.map((m, idx) => {
+            const meta = [];
+            if (m.intent && m.role === 'assistant' && !m.streaming) meta.push(`<span>${esc(m.intent)}</span>`);
+            if (m.undoToken) meta.push(`<button type="button" class="rumi2-mini-btn" data-rumi2-undo="${idx}">↶ Undo</button>`);
+            if (m.confirmId) {
+              meta.push(`<button type="button" class="rumi2-mini-btn" data-rumi2-confirm="${esc(m.confirmId)}">Confirm</button>`);
+              meta.push(`<button type="button" class="rumi2-mini-btn" data-rumi2-cancel="${esc(m.confirmId)}">Cancel</button>`);
+            }
+            if (m.implicitMemoryProposal) {
+              meta.push(`<button type="button" class="rumi2-mini-btn" data-rumi2-save-mem="${idx}">Save memory</button>`);
+            }
+            const bodyHtml = m.streaming && !m.text
+              ? `<div id="rumi2StreamingText"><span class="rumi2-dots"><i></i><i></i><i></i></span></div>`
+              : `<div ${m.streaming ? 'id="rumi2StreamingText"' : ''}>${esc(m.text).replace(/\n/g, '<br>')}</div>`;
+            return `
+              <div class="rumi2-msg ${m.role}">
+                ${bodyHtml}
+                ${meta.length ? `<div class="rumi2-msg-meta">${meta.join('')}</div>` : ''}
+              </div>
+            `;
+          }).join('')
+        : `
+          <div class="rumi2-empty">
+            <div class="rumi2-empty-art">${getMascotSvg()}</div>
+            <strong>Hey, I'm Gemini Rumi</strong>
+            <p>Your local-first AI companion connected directly to To-do, Goals, Journal, and Reminders.</p>
           </div>
         `;
-      }).join('');
 
       page.innerHTML = `
         <div class="rumi2-chat-wrap">
+          <div class="rumi2-app-strip" aria-label="Original Sheesh's Phone apps">
+            <button type="button" class="rumi2-app-pill" data-rumi2-openapp="todo">✓ To-do</button>
+            <button type="button" class="rumi2-app-pill" data-rumi2-openapp="goals">◎ Goals</button>
+            <button type="button" class="rumi2-app-pill" data-rumi2-openapp="claudeJournal">📔 Journal</button>
+            <button type="button" class="rumi2-app-pill" data-rumi2-openapp="sheeshLyf2">🌱 Habits</button>
+          </div>
           <div class="rumi2-messages" id="rumi2MsgList">${msgsHtml}</div>
           <div class="rumi2-chips">
+            <button type="button" class="rumi2-chip" data-rumi2-quick="Add a physics study task for tomorrow">Add physics task</button>
             <button type="button" class="rumi2-chip" data-rumi2-quick="Show my tasks">Show my tasks</button>
             <button type="button" class="rumi2-chip" data-rumi2-quick="Set an alarm for 7:00 am">Set 7am alarm</button>
-            <button type="button" class="rumi2-chip" data-rumi2-quick="Daily report">Daily report</button>
             <button type="button" class="rumi2-chip" data-rumi2-quick="What do you remember about me?">My memories</button>
           </div>
           <form class="rumi2-compose" id="rumi2ChatForm">
             <input type="text" class="rumi2-input" id="rumi2ChatInput" placeholder="Ask Gemini Rumi anything..." autocomplete="off">
-            ${isGenerating ? '<button type="button" class="rumi2-send-btn" id="rumi2StopBtn" style="background:#dc2626">Stop</button>' : '<button type="submit" class="rumi2-send-btn">Send</button>'}
+            ${isGenerating ? '<button type="button" class="rumi2-send-btn is-stop" id="rumi2StopBtn">Stop</button>' : '<button type="submit" class="rumi2-send-btn">Send</button>'}
           </form>
         </div>
       `;
@@ -176,6 +210,11 @@
       const list = doc.getElementById('rumi2MsgList');
       if (list) list.scrollTop = list.scrollHeight;
 
+      page.querySelectorAll('[data-rumi2-openapp]').forEach(b => {
+        b.addEventListener('click', () => {
+          eco()?.apps?.open?.(b.dataset.rumi2Openapp) || win?.ShytphoneOpenApp?.(b.dataset.rumi2Openapp);
+        });
+      });
       page.querySelectorAll('[data-rumi2-quick]').forEach(b => {
         b.addEventListener('click', () => sendChat(b.dataset.rumi2Quick));
       });
@@ -258,11 +297,11 @@
                 <button type="button" class="rumi2-mini-btn" data-rumi2-del-mem="${esc(m.id)}">Delete</button>
               </div>
             </div>
-          `).join('') : '<small>No memories saved yet.</small>'}
+          `).join('') : '<small class="rumi2-muted">No memories saved yet.</small>'}
         </div>
         <div class="rumi2-card">
           <h3>Recent Session Summaries</h3>
-          ${sessions.length ? sessions.map(s => `<div class="rumi2-mem-item"><strong>${esc(s.title)}</strong><br><small>${esc(s.summary)}</small></div>`).join('') : '<small>No sessions recorded yet.</small>'}
+          ${sessions.length ? sessions.map(s => `<div class="rumi2-mem-item"><strong>${esc(s.title)}</strong><br><small class="rumi2-muted">${esc(s.summary)}</small></div>`).join('') : '<small class="rumi2-muted">No sessions recorded yet.</small>'}
         </div>
       `;
 
@@ -288,61 +327,37 @@
       });
     }
 
-    async function renderLife() {
-      const page = doc.getElementById('rumi2PageLife');
-      if (!page) return;
-      const report = await proactive.generateDailyReport();
-      const alarms = await adapters.alarms.list();
-      const todos = adapters.todos.available() ? adapters.todos.list().filter(t => !t.completed) : [];
-      const goals = adapters.goals.available() ? adapters.goals.list().filter(g => !g.done) : [];
-
-      page.innerHTML = `
-        <div class="rumi2-card">
-          <h3>Daily Progress Report</h3>
-          <pre style="white-space:pre-wrap;margin:0;font-family:inherit;font-size:13px;">${esc(report.summaryText)}</pre>
-        </div>
-        <div class="rumi2-card">
-          <h3>Alarms &amp; Reminders (${alarms.length})</h3>
-          ${alarms.length ? alarms.map(a => `
-            <div class="rumi2-row">
-              <span>${esc(a.label)} (${String(a.hour).padStart(2, '0')}:${String(a.minute).padStart(2, '0')})</span>
-              <button type="button" class="rumi2-btn danger" data-rumi2-cancel-alarm="${esc(a.id)}">Cancel</button>
-            </div>
-          `).join('') : '<small>No alarms scheduled.</small>'}
-        </div>
-        <div class="rumi2-card">
-          <h3>Open Tasks (${todos.length}) &amp; Active Goals (${goals.length})</h3>
-          <small>${todos.slice(0, 5).map(t => '• ' + esc(t.title)).join('<br>') || 'No open tasks'}</small>
-        </div>
-      `;
-
-      page.querySelectorAll('[data-rumi2-cancel-alarm]').forEach(b => {
-        b.addEventListener('click', async () => {
-          await adapters.alarms.cancel(b.dataset.rumi2CancelAlarm);
-          renderLife();
-        });
-      });
-    }
-
     async function renderCompanion() {
       const page = doc.getElementById('rumi2PageCompanion');
       if (!page) return;
       const bubble = await adapters.bubble.status();
       const cfg = proactive.getConfig();
+      const alarms = await adapters.alarms.list();
+      const ci = compInstance();
+      const ciState = ci?.getState?.() || { enabled: true, bubbles: true };
+      const sharing = eco()?.getSharingPolicy?.('gemini') || { allowPeerExchange: true };
+      const peers = eco()?.listPeers?.() || [];
 
       page.innerHTML = `
         <div class="rumi2-card">
-          <h3>Floating Interactive Bubble</h3>
-          <div class="rumi2-row">
-            <span>Status: <strong>${bubble.running ? 'Active' : 'Stopped'}</strong> · Overlay: ${bubble.overlayGranted ? 'Granted' : 'Needs permission'}</span>
-            <button type="button" class="rumi2-btn" id="rumi2ToggleBubble">${bubble.running ? 'Stop Bubble' : 'Start Bubble'}</button>
+          <div class="rumi2-comp-hero">
+            <div class="rumi2-comp-art">${getMascotSvg()}</div>
+            <div>
+              <h3>Unified Rumi Companion</h3>
+              <small class="rumi2-muted">Gemini Rumi drives Sheesh's Phone's original Rumi mascot with its own independent companion state.</small>
+            </div>
           </div>
           <div class="rumi2-row">
-            <span>Test mood expression</span>
-            <div>
+            <span>Floating Rumi (${bubble.running ? 'Active' : 'Hidden'})</span>
+            <button type="button" class="rumi2-btn" id="rumi2ToggleBubble">${bubble.running ? 'Hide Rumi' : 'Show Rumi'}</button>
+          </div>
+          <div class="rumi2-row">
+            <span>Mood reactions</span>
+            <div class="rumi2-btn-grp">
               <button type="button" class="rumi2-mini-btn" data-rumi2-mood="happy">Happy</button>
-              <button type="button" class="rumi2-mini-btn" data-rumi2-mood="studying">Studying</button>
-              <button type="button" class="rumi2-mini-btn" data-rumi2-mood="reminding">Reminding</button>
+              <button type="button" class="rumi2-mini-btn" data-rumi2-mood="curious">Curious</button>
+              <button type="button" class="rumi2-mini-btn" data-rumi2-mood="celebrate">Celebrate</button>
+              <button type="button" class="rumi2-mini-btn" id="rumi2OpenHomeBtn">Rumi's Home ↗</button>
             </div>
           </div>
         </div>
@@ -358,22 +373,39 @@
           </div>
           <div class="rumi2-row">
             <span>Cooldown: ${cfg.cooldownMinutes} min · Daily cap: ${cfg.dailyCap}</span>
-            <button type="button" class="rumi2-btn" id="rumi2EvalNudgeBtn">Check Nudge Now</button>
+            <button type="button" class="rumi2-btn" id="rumi2EvalNudgeBtn">Check Nudge</button>
           </div>
           <div id="rumi2NudgePreview"></div>
+        </div>
+        <div class="rumi2-card">
+          <h3>Inter-Rumi Connectivity</h3>
+          <div class="rumi2-row">
+            <span>Allow controlled peer coordination</span>
+            <input type="checkbox" id="rumi2PeerShare" ${sharing.allowPeerExchange ? 'checked' : ''}>
+          </div>
+          <small class="rumi2-muted">Connected Rumis (${peers.length}): ${peers.length ? peers.map(p => esc(p.label)).join(', ') : 'Standalone mode'}. Private memories are never shared.</small>
+        </div>
+        <div class="rumi2-card">
+          <h3>Scheduled Alarms &amp; Reminders (${alarms.length})</h3>
+          ${alarms.length ? alarms.map(a => `
+            <div class="rumi2-row">
+              <span>${esc(a.label)} (${String(a.hour).padStart(2, '0')}:${String(a.minute).padStart(2, '0')})</span>
+              <button type="button" class="rumi2-btn danger" data-rumi2-cancel-alarm="${esc(a.id)}">Cancel</button>
+            </div>
+          `).join('') : '<small class="rumi2-muted">No alarms scheduled.</small>'}
         </div>
       `;
 
       page.querySelector('#rumi2ToggleBubble')?.addEventListener('click', async () => {
         if (bubble.running) await adapters.bubble.stop();
-        else {
-          if (!bubble.overlayGranted) await adapters.native()?.requestOverlayPermission?.();
-          await adapters.bubble.start('idle', 'Gemini Rumi bubble is active!');
-        }
+        else await adapters.bubble.start('happy', 'Gemini Rumi is active!');
         renderCompanion();
       });
+      page.querySelector('#rumi2OpenHomeBtn')?.addEventListener('click', () => {
+        eco()?.apps?.open?.('rumiHome') || win?.ShytphoneOpenApp?.('rumiHome');
+      });
       page.querySelectorAll('[data-rumi2-mood]').forEach(b => {
-        b.addEventListener('click', () => adapters.bubble.update(b.dataset.rumi2Mood, `Mood: ${b.dataset.rumi2Mood}`));
+        b.addEventListener('click', () => adapters.bubble.update(b.dataset.rumi2Mood, `Gemini Rumi feels ${b.dataset.rumi2Mood}!`));
       });
       page.querySelector('#rumi2ToggleProactive')?.addEventListener('click', () => {
         proactive.updateConfig({ enabled: !cfg.enabled });
@@ -382,7 +414,16 @@
       page.querySelector('#rumi2EvalNudgeBtn')?.addEventListener('click', () => {
         const res = proactive.evaluateNudge(new Date());
         const out = doc.getElementById('rumi2NudgePreview');
-        if (out) out.innerHTML = `<small>${res.shouldNudge ? esc(res.nudge.message) : 'Suppressed: ' + esc(res.reason)}</small>`;
+        if (out) out.innerHTML = `<small class="rumi2-muted">${res.shouldNudge ? esc(res.nudge.message) : 'Suppressed: ' + esc(res.reason)}</small>`;
+      });
+      page.querySelector('#rumi2PeerShare')?.addEventListener('change', e => {
+        eco()?.setSharingPolicy?.('gemini', { allowPeerExchange: e.target.checked });
+      });
+      page.querySelectorAll('[data-rumi2-cancel-alarm]').forEach(b => {
+        b.addEventListener('click', async () => {
+          await adapters.alarms.cancel(b.dataset.rumi2CancelAlarm);
+          renderCompanion();
+        });
       });
     }
 
@@ -399,43 +440,43 @@
 
       const profiles = status?.catalog || [
         { id: 'qwen2_5_1_5b_q8', displayName: 'Qwen 2.5 1.5B Instruct (Q8)', expectedSm7550DecodeTokPerSec: '11–16 tok/s', expectedSm7550TtftSec: '1.8–3.2 s', recommended: true },
-        { id: 'gemma3_1b_q4', displayName: 'Gemma 3 1B IT (INT4)', expectedSm7550DecodeTokPerSec: '22–32 tok/s', expectedSm7550TtftSec: '1.0–2.0 s', recommended: false },
-        { id: 'qwen3_0_6b', displayName: 'Qwen 3 0.6B (Ultra-Fast)', expectedSm7550DecodeTokPerSec: '28–40 tok/s', expectedSm7550TtftSec: '0.7–1.4 s', recommended: false }
+        { id: 'qwen3_0_6b', displayName: 'Qwen 3 0.6B (INT8, Ultra-Fast)', expectedSm7550DecodeTokPerSec: '24–36 tok/s', expectedSm7550TtftSec: '0.8–1.5 s', recommended: false },
+        { id: 'gemma4_e2b', displayName: 'Gemma 4 E2B IT (High Capacity)', expectedSm7550DecodeTokPerSec: '7–10 tok/s', expectedSm7550TtftSec: '4.5–6.5 s', recommended: false }
       ];
 
       page.innerHTML = `
         <div class="rumi2-card">
           <h3>AI Model &amp; Runtime Status</h3>
-          <div class="rumi2-row"><span>Runtime</span><strong>${esc(status?.runtimeLibrary || 'LiteRT-LM 0.18.0 (Web fallback in browser)')}</strong></div>
+          <div class="rumi2-row"><span>Runtime</span><strong>${esc(status?.runtimeLibrary || 'LiteRT-LM 0.18.0 (Rules-only in browser)')}</strong></div>
           <div class="rumi2-row"><span>Selected</span><strong>${esc(status?.selectedProfile?.displayName || 'Qwen 2.5 1.5B Instruct (Q8)')}</strong></div>
           <div class="rumi2-row"><span>Backend</span>
-            <div>
+            <div class="rumi2-btn-grp">
               <button type="button" class="rumi2-mini-btn" id="rumi2BackendCpu">CPU (4T)</button>
               <button type="button" class="rumi2-mini-btn" id="rumi2BackendGpu">GPU (Adreno)</button>
             </div>
           </div>
-          <div class="rumi2-row">
+          <div class="rumi2-btn-grp">
             <button type="button" class="rumi2-btn" id="rumi2DownloadBtn">${status?.installed ? 'Installed ✓' : 'Download Model'}</button>
             <button type="button" class="rumi2-btn" id="rumi2LoadBtn">${status?.loaded ? 'Unload' : 'Load Model'}</button>
-            <button type="button" class="rumi2-btn" id="rumi2BenchmarkBtn">Run Benchmark</button>
+            <button type="button" class="rumi2-mini-btn" id="rumi2BenchmarkBtn">Run Benchmark</button>
           </div>
-          <div id="rumi2BenchOut" style="margin-top:8px;font-size:12px;"></div>
+          <div id="rumi2BenchOut" class="rumi2-muted" style="font-size:12px;"></div>
         </div>
         <div class="rumi2-card">
           <h3>Available On-Device Profiles</h3>
           ${profiles.map(p => `
-            <div class="rumi2-mem-item">
+            <div class="rumi2-mem-item ${status?.selectedProfile?.id === p.id ? 'is-selected' : ''}">
               <div class="rumi2-row">
                 <strong>${esc(p.displayName)} ${p.recommended ? '★' : ''}</strong>
-                <button type="button" class="rumi2-mini-btn" data-rumi2-profile="${esc(p.id)}">Select</button>
+                <button type="button" class="rumi2-mini-btn" data-rumi2-profile="${esc(p.id)}">${status?.selectedProfile?.id === p.id ? 'Selected' : 'Select'}</button>
               </div>
-              <small>SM7550 est: ${esc(p.expectedSm7550DecodeTokPerSec)} · TTFT ${esc(p.expectedSm7550TtftSec)}</small>
+              <small class="rumi2-muted">SM7550 est: ${esc(p.expectedSm7550DecodeTokPerSec)} · TTFT ${esc(p.expectedSm7550TtftSec)}</small>
             </div>
           `).join('')}
         </div>
         <div class="rumi2-card">
           <h3>Activity &amp; Tool Audit (${activity.length})</h3>
-          ${activity.length ? activity.slice(0, 12).map(a => `<div class="rumi2-mem-item"><strong>${esc(a.kind)}</strong>: ${esc(a.summary)}</div>`).join('') : '<small>No tool actions executed yet.</small>'}
+          ${activity.length ? activity.slice(0, 12).map(a => `<div class="rumi2-mem-item"><strong>${esc(a.kind)}</strong>: ${esc(a.summary)}</div>`).join('') : '<small class="rumi2-muted">No tool actions executed yet.</small>'}
         </div>
       `;
 
@@ -466,7 +507,6 @@
     function renderActiveTab() {
       if (activeTab === 'chat') renderChat();
       else if (activeTab === 'memory') renderMemory();
-      else if (activeTab === 'life') renderLife();
       else if (activeTab === 'companion') renderCompanion();
       else if (activeTab === 'brain') renderBrain();
     }

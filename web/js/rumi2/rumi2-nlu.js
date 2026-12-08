@@ -209,8 +209,10 @@
       return { intent: 'task.list', confidence: 0.98, slots: {} };
     }
     if ((m = bare.match(/^(?:add|create|new)\s+(?:a\s+)?(?:task|to-?do)\s*:?\s*(.+)$/i)) ||
+        (m = bare.match(/^(?:add|create|new)\s+(?:a|an)\s+(.+?)\s+(?:task|to-?do)(?:\s+(.*))?$/i)) ||
         (m = bare.match(/^i need to\s+(.+)$/i))) {
-      const when = extractDateTime(m[1], now);
+      const rawTaskText = [m[1], m[2]].filter(Boolean).join(' ').trim();
+      const when = extractDateTime(rawTaskText, now);
       const priority = /\b(urgent|high|important)\b/i.test(when.rest) ? 'high' : 'none';
       const title = cleanTitle(when.rest.replace(/\b(urgent|high|important)\b/gi, ''));
       if (!title) return { intent: 'clarify', confidence: 0.85, slots: { question: 'What should I title that task?' } };

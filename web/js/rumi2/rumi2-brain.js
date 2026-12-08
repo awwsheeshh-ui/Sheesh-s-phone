@@ -20,20 +20,31 @@
     let activeTurnId = null;
 
     function buildCompactSystemPrompt(userQuery) {
-      const mems = memory.search(userQuery, { limit: 5, includePrivate: false, forPrompt: true });
+      const now = new Date();
+      const dateLine = `Current time: ${now.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`;
+      const mems = memory.search(userQuery, { limit: 6, includePrivate: false, forPrompt: true });
       const memBlock = mems.length
         ? 'Known user context:\n' + mems.map(m => `- ${m.content}`).join('\n')
         : 'No saved user facts yet.';
-      const openTasks = adapters.todos.available() ? adapters.todos.list().filter(t => !t.completed).slice(0, 4) : [];
+      const openTasks = adapters.todos.available() ? adapters.todos.list().filter(t => !t.completed).slice(0, 5) : [];
       const taskBlock = openTasks.length
-        ? 'Open tasks: ' + openTasks.map(t => t.title).join(', ')
+        ? 'Open tasks: ' + openTasks.map(t => t.title + (t.due ? ` (${t.due}${t.dueTime ? ' ' + t.dueTime : ''})` : '')).join('; ')
         : 'Open tasks: none.';
+      const activeGoals = adapters.goals.available() ? adapters.goals.list().filter(g => !g.done).slice(0, 3) : [];
+      const goalBlock = activeGoals.length
+        ? 'Active goals: ' + activeGoals.map(g => `${g.title} (${g.progress ?? 0}%)`).join('; ')
+        : '';
+      const sessions = memory.listSessions ? memory.listSessions(1) : [];
+      const recapBlock = sessions.length && sessions[0].summary ? `Recent session recap: ${sessions[0].summary}` : '';
       return [
-        'You are Rumi 2.0, a warm, concise, practical local-first AI companion on Sheesh\'s Phone.',
-        'Answer directly in 1-3 clear sentences. Never invent completed actions or fake data.',
+        'You are Gemini Rumi, a warm, perceptive, practical local-first AI companion on Sheesh\'s Phone.',
+        'Answer directly in 1-3 clear sentences. Ground every claim in the provided context; never invent completed actions or fake data.',
+        dateLine,
         memBlock,
-        taskBlock
-      ].join('\n\n');
+        taskBlock,
+        goalBlock,
+        recapBlock
+      ].filter(Boolean).join('\n\n');
     }
 
     function buildContextualFallback(userText, reason = '') {
@@ -51,11 +62,17 @@
         return 'I can manage tasks ("add task ...", "show my tasks"), set real Android alarms ("set an alarm for 7 am"), track goals & habits, save memories ("remember that ..."), write journal entries, and generate your daily report.';
       }
       const personal = memory.search(t, { limit: 2, includePrivate: false });
+      const openTasks = adapters.todos.available() ? adapters.todos.list().filter(x => !x.completed) : [];
       if (personal.length) {
-        return `From what I remember (${personal[0].content}), I'm here to help with "${t}". Download or load an on-device model in Brain & Diagnostics for full open-ended chat, or give me a direct task/alarm/memory command!`;
+        return `From what I remember (${personal[0].content}), I'm ready to help with "${t}". You can also load an on-device model in Brain & Models for open-ended conversation, or give me a task, reminder, goal, or journal command.`;
       }
-      const suffix = reason ? ` (Local LLM note: ${reason})` : '';
-      return `I heard "${t}". My fast command brain handles tasks, alarms, reminders, goals, habits, journal, and memory offline right now — for open-ended chat, make sure a local model is downloaded in the Brain tab.${suffix}`;
+      if (/\b(today|plan|schedule|busy|focus|what should i do)\b/i.test(q)) {
+        return openTasks.length
+          ? `You have ${openTasks.length} open task(s) — starting with "${openTasks[0].title}". Say "show my tasks" for the full list or "start a 25 minute study session" to focus.`
+          : 'Your task list is clear right now! Add a task, set a reminder, or check your goals whenever you are ready.';
+      }
+      const suffix = reason ? ` (${reason})` : '';
+      return `I can handle tasks, reminders, alarms, goals, habits, journal notes, and memories right away. For open-ended chat on "${t}", load an on-device model in the Brain & Models tab${suffix}.`;
     }
 
     async function callOnDeviceLlm(userText, { onStart, onToken } = {}) {

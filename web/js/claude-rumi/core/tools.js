@@ -107,6 +107,22 @@ function resolveByTime(items, when) {
   return items.filter((r) => { const x = new Date(r.at); return x.getHours() === d.getHours() && x.getMinutes() === d.getMinutes(); });
 }
 
+
+const directTasks = (env) => Boolean(env.host?.hasDirectAccess?.());
+const directGoals = (env) => Boolean(env.host?.hasDirectAccess?.() && env.host?.describe?.().goals);
+const directHabits = (env) => Boolean(env.host?.hasDirectAccess?.() && env.host?.describe?.().habits);
+const directJournal = (env) => Boolean(env.host?.hasDirectAccess?.() && env.host?.describe?.().journal);
+function findByTitle(items, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return { best: null, ambiguous: [] };
+  const exact = items.filter((x) => String(x.title || '').toLowerCase() === q);
+  if (exact.length === 1) return { best: exact[0], ambiguous: [] };
+  const partial = items.filter((x) => String(x.title || '').toLowerCase().includes(q));
+  if (partial.length === 1) return { best: partial[0], ambiguous: [] };
+  if (partial.length > 1) return { best: null, ambiguous: partial };
+  return { best: null, ambiguous: [] };
+}
+
 export function buildDefaultTools() {
   const tools = [];
   const T = (def) => tools.push(def);
@@ -117,6 +133,17 @@ export function buildDefaultTools() {
     params: { title: { type: 'string', required: true }, when: { type: 'time' }, hasTime: { type: 'boolean' }, priority: { type: 'string' }, remind: { type: 'boolean' } },
     ask: (k) => (k === 'title' ? "What should the task be?" : 'I need a title for the task.'),
     async execute(a, env) {
+      if (directTasks(env)) {
+        const r = env.host.createTask({ title: a.title, due: a.when || null, hasTime: !!a.hasTime, priority: a.priority, isReminder: Boolean(a.when && a.hasTime && a.remind !== false) });
+        if (!r?.ok || !r.task) return { ok: false, reason: r?.reason || 'create_failed', message: 'I could not create that task.' };
+        let remindNote = '';
+        if (a.when && a.hasTime && a.remind !== false && new Date(a.when) > env.now()) {
+          const rem = await env.domain.createReminder({ kind: 'reminder', title: r.task.title, at: new Date(a.when), linkedTaskId: r.task.id });
+          remindNote = rem.ok ? ` I'll remind you${rem.background === false ? ' (only while the app is open on this device)' : ''}.` : '';
+        }
+        const msg = `Added "${r.task.title}"${a.when ? ` for ${formatWhen(a.when, env.now(), { withTime: !!a.hasTime })}` : ''}.${remindNote}`;
+        return { ok: true, message: msg, data: { task: r.task, direct: true }, undoPayload: { taskId: r.task.id, direct: true }, focus: { taskId: r.task.id }, taskId: r.task.id };
+      }
       const r = await env.domain.createTask({ title: a.title, due: a.when || null, hasTime: !!a.hasTime, priority: a.priority });
       if (!r.ok) return { ok: false, reason: r.reason, message: 'I could not create that task.' };
       if (r.status === 'duplicate') return { ok: true, message: `"${r.task.title}" is already on your list, so I didn't add it twice.`, data: { task: r.task }, focus: { taskId: r.task.id } };
@@ -125,21 +152,24 @@ export function buildDefaultTools() {
         const rem = await env.domain.createReminder({ kind: 'reminder', title: r.task.title, at: new Date(a.when), linkedTaskId: r.task.id });
         remindNote = rem.ok ? ` I'll remind you${rem.background === false ? ' (only while the app is open on this device)' : ''}.` : ` I couldn't schedule the reminder (${rem.detail || rem.reason}).`;
       }
-      const settings = await env.getSettings();
-      let hostNote = '';
-      if (settings.hostSync) { const h = env.host.mirrorTask(r.task); hostNote = h.ok ? '' : ''; if (h.ok) await env.domain.tasksCol.put({ ...r.task, hostId: h.hostId, reminderId: (await env.domain.tasksCol.get(r.task.id))?.reminderId || null }); }
       const msg = `Added "${r.task.title}"${a.when ? ` for ${formatWhen(a.when, env.now(), { withTime: !!a.hasTime })}` : ''}.${remindNote}`;
       return { ok: true, message: msg, data: { task: r.task }, undoPayload: { taskId: r.task.id }, focus: { taskId: r.task.id }, taskId: r.task.id };
     },
-    async verify(res, env) { return !!(await env.domain.tasksCol.get(res.data.task.id)) },
-    async undo(p, env) { await env.domain.deleteTask(p.taskId); return { ok: true, message: 'Removed that task.' }; }
+    async verify(res, env) {
+      if (res.data?.direct) return env.host.listTasks({ filter: 'all' }).some((t) => t.id === res.data.task.id);
+      return !!(await env.domain.tasksCol.get(res.data.task.id));
+    },
+    async undo(p, env) {
+      if (p.direct) { env.host.deleteTask(p.taskId); return { ok: true, message: 'Removed that task.' }; }
+      await env.domain.deleteTask(p.taskId); return { ok: true, message: 'Removed that task.' };
+    }
   });
   T({
     name: 'task.list', description: 'List tasks (open/done/overdue; today/tomorrow/week/all).', risk: 'read',
     params: { filter: { type: 'string' }, scope: { type: 'string' } },
     async execute(a, env) {
       const now = env.now();
-      const items = await env.domain.listTasks({ filter: a.filter || 'open', scope: a.scope || 'all' });
+      const items = directTasks(env) ? env.host.listTasks({ filter: a.filter || 'open' }) : await env.domain.listTasks({ filter: a.filter || 'open', scope: a.scope || 'all' });
       const label = { overdue: 'overdue', done: 'completed', open: 'open' }[a.filter || 'open'] || 'open';
       const scopeLabel = a.scope && a.scope !== 'all' ? ` for ${a.scope === 'week' ? 'this week' : a.scope}` : '';
       if (!items.length) return { ok: true, data: { items }, message: a.filter === 'done' ? "You haven't completed any tasks yet." : `No ${label} tasks${scopeLabel} — your list is clear. Want to add something?` };
@@ -190,14 +220,14 @@ export function buildDefaultTools() {
     name: 'done.mark', description: 'Mark a task done or log a habit completion.', risk: 'write', params: {},
     async execute(a, env) {
       const q = String(a.query || '').trim();
-      const open = (await env.domain.listTasks({ filter: 'open' }));
+      const open = directTasks(env) ? env.host.listTasks({ filter: 'open' }) : (await env.domain.listTasks({ filter: 'open' }));
       if (a.taskId) { return completeTask(env, a.taskId); }
       if (a.habitId) { const h = await env.domain.habitsCol.get(a.habitId); if (h) return logHabitResult(env, h); }
       if (!q) {
         if (open.length === 1) return completeTask(env, open[0].id);
         return { ok: false, status: 'needs_input', missing: ['query'], question: open.length ? `Which one did you finish? ${open.slice(0, 4).map((t) => `"${t.title}"`).join(', ')}…` : 'Which task or habit did you complete?', message: 'Which one?' };
       }
-      const tf = a.hint === 'habit' ? { best: null, score: 0, ambiguous: [] } : await env.domain.findTask(q);
+      const tf = a.hint === 'habit' ? { best: null, score: 0, ambiguous: [] } : directTasks(env) ? (() => { const f = findByTitle(open, q); return { ...f, score: f.best ? 1 : 0 }; })() : await env.domain.findTask(q);
       const hf = a.hint === 'task' ? { best: null, score: 0, ambiguous: [] } : await env.domain.findHabit(q);
       if (tf.best && hf.best && Math.abs(tf.score - hf.score) < 0.05) return { ok: false, status: 'ambiguous', candidates: [{ id: tf.best.id, label: `Task: ${tf.best.title}` }, { id: 'habit:' + hf.best.id, label: `Habit: ${hf.best.title}` }], question: `Do you mean the task "${tf.best.title}" or the habit "${hf.best.title}"?`, message: 'Which one?' };
       if (tf.best && tf.score >= hf.score) {
@@ -208,11 +238,11 @@ export function buildDefaultTools() {
       return { ok: false, status: 'not_found', reason: 'not_found', message: `I couldn't find an open task or habit matching "${q}". Say "what are my tasks?" to see them.` };
     },
     async verify(res, env) {
-      if (res.data?.task) { return (await env.domain.tasksCol.get(res.data.task.id))?.status === 'done'; }
+      if (res.data?.task) { if (res.data.direct) return env.host.listTasks({ filter: 'done' }).some((t) => t.id === res.data.task.id); return (await env.domain.tasksCol.get(res.data.task.id))?.status === 'done'; }
       if (res.data?.habitId) { return (await env.domain.habitsCol.get(res.data.habitId))?.log.includes(ymd(env.now())); }
       return true;
     },
-    async undo(p, env) { if (p.taskId) { await env.domain.reopenTask(p.taskId); return { ok: true, message: 'Marked it as not done.' }; } await env.domain.unlogHabit(p.habitId, p.date); return { ok: true, message: 'Un-logged the habit.' }; }
+    async undo(p, env) { if (p.taskId) { if (p.direct) { env.host.updateTask(p.taskId, { completed: false }); return { ok: true, message: 'Marked it as not done.' }; } await env.domain.reopenTask(p.taskId); return { ok: true, message: 'Marked it as not done.' }; } await env.domain.unlogHabit(p.habitId, p.date); return { ok: true, message: 'Un-logged the habit.' }; }
   });
 
   // ------------------------------------------------------------------ reminders & alarms
@@ -221,6 +251,9 @@ export function buildDefaultTools() {
     name: 'reminder.create', description: 'Schedule a reminder notification at a specific time.', risk: 'write', params: remindParams,
     ask: (k) => (k === 'when' ? 'When should I remind you?' : 'What should I remind you about?'),
     async execute(a, env) {
+      if (directTasks(env)) {
+        env.host.createTask({ title: a.title, due: new Date(a.when), hasTime: true, isReminder: true, remindAt: new Date(a.when).toISOString() });
+      }
       const r = await env.domain.createReminder({ kind: 'reminder', title: a.title, at: new Date(a.when), recurrence: a.recurrence || null });
       if (!r.ok && r.reason === 'in_past') return { ok: false, status: 'needs_input', missing: ['when'], question: `That time has already passed. When should I remind you about "${a.title}"?`, message: 'That time has passed.' };
       if (!r.ok) return { ok: false, reason: r.reason, message: `I couldn't set that reminder: ${r.detail || r.reason}.` };
@@ -290,18 +323,28 @@ export function buildDefaultTools() {
   T({
     name: 'goal.create', description: 'Create a goal.', risk: 'write', params: { title: { type: 'string', required: true } }, ask: () => 'What is the goal?',
     async execute(a, env) {
+      if (directGoals(env)) {
+        const r = env.host.createGoal({ title: a.title, deadline: a.when ? new Date(a.when).toISOString().slice(0, 10) : '' });
+        if (!r?.ok || !r.goal) return { ok: false, message: 'I could not create that goal.' };
+        return { ok: true, message: `Goal set: "${r.goal.title}". Tell me your progress any time.`, data: { goal: r.goal, direct: true }, undoPayload: { id: r.goal.id, direct: true }, focus: { goalId: r.goal.id } };
+      }
       const r = await env.domain.createGoal({ title: a.title, deadline: a.when || null });
       if (r.status === 'duplicate') return { ok: true, message: `You already have the goal "${r.goal.title}".`, data: { goal: r.goal } };
-      if ((await env.getSettings()).hostSync) env.host.mirrorGoal(r.goal);
       return { ok: r.ok, message: `Goal set: "${r.goal.title}". Tell me your progress any time — e.g. "update ${r.goal.title.toLowerCase().slice(0, 18)} to 25%".`, data: { goal: r.goal }, undoPayload: { id: r.goal.id }, focus: { goalId: r.goal.id } };
     },
-    async verify(res, env) { return !!(await env.domain.goalsCol.get(res.data.goal.id)); },
-    async undo(p, env) { await env.domain.deleteGoal(p.id); return { ok: true, message: 'Goal removed.' }; }
+    async verify(res, env) {
+      if (res.data?.direct) return env.host.listGoals().some((g) => g.id === res.data.goal.id);
+      return !!(await env.domain.goalsCol.get(res.data.goal.id));
+    },
+    async undo(p, env) {
+      if (p.direct) { env.host.removeGoal(p.id); return { ok: true, message: 'Goal removed.' }; }
+      await env.domain.deleteGoal(p.id); return { ok: true, message: 'Goal removed.' };
+    }
   });
   T({
     name: 'goal.list', description: 'List goals with progress.', risk: 'read', params: {},
     async execute(a, env) {
-      const goals = await env.domain.listGoals();
+      const goals = directGoals(env) ? env.host.listGoals() : await env.domain.listGoals();
       if (!goals.length) return { ok: true, data: { items: [] }, message: 'You have no goals yet. Try "set a goal to read 20 books".' };
       return { ok: true, data: { items: goals }, focus: { goalId: goals[0].id }, message: `Your goals:\n${ordinal(goals, (g) => `${g.title} — ${g.progress}%${g.status === 'done' ? ' ✅' : ''}`)}` };
     }
@@ -371,11 +414,23 @@ export function buildDefaultTools() {
   T({
     name: 'journal.add', description: 'Add a journal entry.', risk: 'write', params: { text: { type: 'string', required: true } }, ask: () => 'What would you like to write in your journal?',
     async execute(a, env) {
+      if (directJournal(env)) {
+        const reqId = `cr_${Date.now().toString(36)}`;
+        const r = env.host.addJournal(a.text, reqId);
+        if (!r?.ok) return { ok: false, message: 'I could not save that journal entry.' };
+        return { ok: true, message: 'Saved to your journal 📓.', data: { entry: { id: r.id || reqId, text: a.text }, direct: true }, undoPayload: { requestId: reqId, direct: true } };
+      }
       const r = await env.domain.addJournal({ text: a.text });
       return { ok: r.ok, message: `Saved to your journal 📓 (mood: ${r.entry.mood}).`, data: { entry: r.entry }, undoPayload: { id: r.entry.id } };
     },
-    async verify(res, env) { return !!(await env.domain.journalCol.get(res.data.entry.id)); },
-    async undo(p, env) { await env.domain.deleteJournal(p.id); return { ok: true, message: 'Journal entry removed.' }; }
+    async verify(res, env) {
+      if (res.data?.direct) return true;
+      return !!(await env.domain.journalCol.get(res.data.entry.id));
+    },
+    async undo(p, env) {
+      if (p.direct) { env.host.removeJournal(p.requestId); return { ok: true, message: 'Journal entry removed.' }; }
+      await env.domain.deleteJournal(p.id); return { ok: true, message: 'Journal entry removed.' };
+    }
   });
   T({
     name: 'journal.list', description: 'Read recent journal entries.', risk: 'read', params: {},
@@ -489,6 +544,14 @@ async function logHabitResult(env, habit) {
 }
 
 async function completeTask(env, id) {
+  if (directTasks(env)) {
+    const all = env.host.listTasks({ filter: 'all' });
+    const t = all.find((x) => x.id === id);
+    if (!t) return { ok: false, status: 'not_found', reason: 'not_found', message: "I couldn't find that task." };
+    env.host.updateTask(id, { completed: true });
+    const left = env.host.listTasks({ filter: 'open' }).length;
+    return { ok: true, message: `Done ✓ "${t.title}".${left ? ` ${left} task${left === 1 ? '' : 's'} left.` : ' That clears your list! 🎉'}`, data: { task: { ...t, status: 'done' }, direct: true, kind: 'completed' }, undoPayload: { taskId: id, direct: true }, focus: { taskId: id } };
+  }
   const r = await env.domain.completeTask(id);
   if (!r.ok) return { ok: false, status: 'not_found', reason: 'not_found', message: "I couldn't find that task." };
   if (r.status === 'already_done') return { ok: true, message: `"${r.task.title}" was already done. ✅`, data: { task: r.task } };
