@@ -1215,14 +1215,6 @@
       rumiHubView?.classList.remove('hidden');
       window.RumiAiHub?.open?.({ page: name === 'rumiAi' ? 'model' : 'chat' });
     }
-    if (name === 'claudeRumi') {
-      claudeRumiView?.classList.remove('hidden');
-      window.ClaudeRumiApp?.open?.();
-    }
-    if (name === 'geminiRumi' || name === 'rumi2') {
-      rumi2View?.classList.remove('hidden');
-      window.Rumi2App?.open?.();
-    }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
   window.ShytphoneOpenApp = openApp;
