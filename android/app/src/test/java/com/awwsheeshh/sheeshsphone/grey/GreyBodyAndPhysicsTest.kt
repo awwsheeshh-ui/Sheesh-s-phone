@@ -1,5 +1,6 @@
 package com.awwsheeshh.sheeshsphone.grey
 
+import com.awwsheeshh.sheeshsphone.ScreenSpaceBounce
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
