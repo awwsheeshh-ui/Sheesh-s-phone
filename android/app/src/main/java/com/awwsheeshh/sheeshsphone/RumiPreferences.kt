@@ -79,6 +79,7 @@ object RumiPreferences {
     private const val KEY_CONTEXT_ENABLED = "ctx_enabled"
     private const val KEY_INTENSITY = "ctx_intensity"
     private const val KEY_GLOBAL_QUIET = "ctx_global_quiet"
+    private const val KEY_RANDOM_BEHAVIOUR = "ctx_random_behaviour"
     private const val KEY_BATTERY_FRIENDLY = "ctx_battery_friendly"
     private const val KEY_QUIET_START_HOUR = "ctx_quiet_start"
     private const val KEY_QUIET_END_HOUR = "ctx_quiet_end"
@@ -161,6 +162,14 @@ object RumiPreferences {
 
     fun isGlobalQuietMode(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_GLOBAL_QUIET, false)
     fun setGlobalQuietMode(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean(KEY_GLOBAL_QUIET, v).apply() }
+
+    /**
+     * Idle spontaneity: moods, yawns and little surprises Rumi starts on her
+     * own while nothing else is happening. Mirrors the "Random behaviour"
+     * switch that used to belong to the separate in-app companion.
+     */
+    fun isRandomBehaviourEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_RANDOM_BEHAVIOUR, true)
+    fun setRandomBehaviourEnabled(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean(KEY_RANDOM_BEHAVIOUR, v).apply() }
 
     fun isBatteryFriendlyMode(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_BATTERY_FRIENDLY, false)
     fun setBatteryFriendlyMode(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean(KEY_BATTERY_FRIENDLY, v).apply() }
@@ -351,12 +360,54 @@ object RumiPreferences {
         prefs(ctx).edit().remove(KEY_ACTIVE_HOME_ACCOUNT).apply()
     }
 
+    /**
+     * What the floating surface should render for the current account.
+     *
+     * @param profile identity/personality fields that are always safe to read.
+     * @param wardrobe non-null means "apply exactly this wardrobe" (an empty
+     *   object clears it); null means "unknown" and the renderer must keep the
+     *   wardrobe it already has, so appearance never flickers.
+     */
+    class ActiveHomeProfile(val profile: JSONObject, val wardrobe: JSONObject?)
+
+    /**
+     * Pure resolution policy for the profile the floating service may render.
+     *
+     * The device keeps a single stored Home profile.
+     *  - Nothing stored yet (fresh install, or the web layer has not synced):
+     *    unknown -> keep whatever the renderer currently shows.
+     *  - No account bound (service restart before the Telegram account is
+     *    resolved): the stored profile is used as-is so Rumi's wardrobe and
+     *    identity survive launches and service restarts.
+     *  - Account bound and owns the profile: apply it.
+     *  - Account bound but the profile belongs to somebody else: render the
+     *    neutral default rather than leaking another account's customisation.
+     */
+    fun resolveActiveHomeProfile(storedProfile: JSONObject, activeAccountId: String?): ActiveHomeProfile {
+        if (storedProfile.length() == 0) return ActiveHomeProfile(JSONObject(), null)
+        if (activeAccountId.isNullOrBlank()) {
+            return ActiveHomeProfile(storedProfile, storedProfile.optJSONObject("wardrobe") ?: JSONObject())
+        }
+        val owner = storedProfile.optString("ownerAccountId", "")
+        return if (owner.isBlank() || owner == activeAccountId) {
+            ActiveHomeProfile(storedProfile, storedProfile.optJSONObject("wardrobe") ?: JSONObject())
+        } else {
+            ActiveHomeProfile(JSONObject(), JSONObject())
+        }
+    }
+
     /** Profile used by the floating service is always bound to the currently active account. */
     fun getActiveHomeProfile(ctx: Context): JSONObject {
         val store = prefs(ctx)
-        val accountId = store.getString(KEY_ACTIVE_HOME_ACCOUNT, null) ?: return JSONObject()
-        val profile = getHomeProfile(ctx)
-        return if (profile.optString("ownerAccountId", "") == accountId) profile else JSONObject()
+        val accountId = store.getString(KEY_ACTIVE_HOME_ACCOUNT, null)
+        return resolveActiveHomeProfile(getHomeProfile(ctx), accountId).profile
+    }
+
+    /** Same resolution as [getActiveHomeProfile] plus the explicit wardrobe decision. */
+    fun getActiveHomeProfileState(ctx: Context): ActiveHomeProfile {
+        val store = prefs(ctx)
+        val accountId = store.getString(KEY_ACTIVE_HOME_ACCOUNT, null)
+        return resolveActiveHomeProfile(getHomeProfile(ctx), accountId)
     }
 
     fun setHomeProfile(ctx: Context, accountId: String, profile: JSONObject): Boolean {
@@ -386,6 +437,7 @@ object RumiPreferences {
         .put("contextAwarenessEnabled", isContextAwarenessEnabled(ctx))
         .put("animationIntensity", getAnimationIntensity(ctx))
         .put("globalQuietMode", isGlobalQuietMode(ctx))
+        .put("randomBehaviour", isRandomBehaviourEnabled(ctx))
         .put("batteryFriendlyMode", isBatteryFriendlyMode(ctx))
         .put("quietStartHour", getQuietStartHour(ctx))
         .put("quietEndHour", getQuietEndHour(ctx))

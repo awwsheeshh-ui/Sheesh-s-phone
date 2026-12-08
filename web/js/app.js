@@ -49,6 +49,12 @@
   const aboutView = document.getElementById('aboutView');
   const notesView = document.getElementById('notesView');
   const claudeJournalView = document.getElementById('claudeJournalView');
+  const rumiDailyView=document.getElementById('rumiDailyView');
+  const rumiAiView=document.getElementById('rumiAiView');
+  const rumiChatView=document.getElementById('rumiChatView');
+  const rumiHubView=document.getElementById('rumiHubView');
+  const rumi2View=document.getElementById('rumi2View');
+  const claudeRumiView=document.getElementById('claudeRumiView');
   const sheeshLyfView = document.getElementById('sheeshLyfView');
   const sheeshLyf2View = document.getElementById('sheeshLyf2View');
   const todoView = document.getElementById('todoView');
@@ -299,6 +305,93 @@
     window.SheeshPlatform?.syncThemeWithNative?.(theme);
   }
   function savePhoneUi(){scopedStorage.setItem(PHONE_UI_KEY,JSON.stringify(phoneUi));applyPhoneUi();renderPhoneSettings()}
+  /**
+   * The report this device actually produced, or null.
+   *
+   * window.RumiAi only holds a report once the diagnostics screen has been
+   * opened in this session, and this card is rendered on a cold start too — so
+   * reading it alone told a device that had passed the gate twice that it was
+   * "Not verified yet". The persisted copy is the one that survives a restart.
+   */
+  async function gateReport(ai){
+    const live=window.RumiAi?.report?.();
+    if(live&&live.phases)return live;
+    try{
+      const stored=await ai.getAcceptanceReport();
+      if(stored&&stored.ok!==false&&stored.phases)return stored;
+    }catch(_){}
+    return live||null;
+  }
+
+  /**
+   * What passing meant for the plan that ran.
+   *
+   * The offline plan has no download or checksum phase at all, so the single
+   * wording used for both described phases that never executed. A report says
+   * what it ran; the card should not claim more than that.
+   */
+  function gatePassedText(report){
+    const names=(report.phases||[]).map(p=>p&&p.name).filter(Boolean);
+    return names.includes('offline_assertion')
+      ?'Acceptance gate PASSED offline on this device: the network was confirmed down, the CPU engine initialized, the model replied, a validated tool call was executed and answered, and resources were released cleanly.'
+      :'Acceptance gate PASSED on this device: download, checksum, CPU engine init, conversation, validated tool call and clean resource release all succeeded.';
+  }
+
+  // Rumi Local AI card, in the Companion settings tab.
+  // Deliberately independent of renderRumiNativeSettings(), which returns early
+  // when the floating-overlay API is absent: the AI screen must open either way.
+  async function renderRumiAiCard(){
+    const card=document.getElementById('rumiAiCard');
+    if(!card)return;
+    const openBtn=document.getElementById('rumiAiOpenBtn');
+    const gateBtn=document.getElementById('rumiAiGateBtn');
+    const statusEl=document.getElementById('rumiAiStatus');
+    const noteEl=document.getElementById('rumiAiNote');
+    const ai=window.SheeshPlatform?.rumiAi;
+    if(openBtn)openBtn.onclick=()=>{if(window.ShytphoneOpenApp)window.ShytphoneOpenApp('rumiAi');else window.RumiAi?.open?.()};
+    if(gateBtn)gateBtn.onclick=async()=>{
+      if(!window.confirm('The acceptance test runs for several minutes and needs about 2.6 GB of model storage. Continue?'))return;
+      if(window.ShytphoneOpenApp)window.ShytphoneOpenApp('rumiAi');
+      gateBtn.disabled=true;
+      try{await window.RumiAi?.refresh?.();await ai?.runAcceptanceTest({offline:false})}catch(_){}
+      gateBtn.disabled=false;
+    };
+    if(!ai||!ai.isSupported()){
+      if(openBtn)openBtn.disabled=true;
+      if(gateBtn)gateBtn.disabled=true;
+      if(statusEl)statusEl.textContent='Local AI is only available in the Android APK build that ships the RumiAi module.';
+      return;
+    }
+    let status=null,support=null;
+    try{status=await ai.getStatus()}catch(_){}
+    try{support=await ai.isAvailable()}catch(_){}
+    if(statusEl&&status?.ok){
+      const have=Number(status.modelBytesOnDisk||0),need=Number(status.expectedBytes||0);
+      const complete=need>0&&have>=need;
+      statusEl.textContent=`LiteRT-LM ${status.runtimeVersion||'?'} · ${status.backend||'CPU'} backend · `+
+        (complete?`model present (${Math.round(have/(1024*1024))} MiB, checksum-verified)`
+                 :`model not downloaded (${Math.round(have/(1024*1024))} MiB of ${Math.round(need/(1024*1024))} MiB)`) +
+        ` · ${Number(status.availableBytes||0)/(1024*1024*1024).toFixed?.(1)||0} GB free`;
+    }
+    if(noteEl){
+      if(support&&support.supported===false){
+        noteEl.textContent=`Unsupported on this device: ${support.reason||'unknown reason'}. The native library for the pinned runtime cannot load on this ABI, so the model is not offered for download.`;
+        if(openBtn)openBtn.disabled=false;
+        if(gateBtn)gateBtn.disabled=true;
+      }else{
+        const report=await gateReport(ai);
+        noteEl.textContent=report?.restoredFromBackup
+          ?'The stored report was restored from a backup: it did not run on this device, so local AI is still unverified here.'
+          :report
+          ?(report.passed
+            ?gatePassedText(report)
+            :'Acceptance gate DID NOT PASS on this device. Open diagnostics for the phase-by-phase report — the CPU path is the only supported one and GPU acceleration is not claimed.')
+          :'Not verified yet: a passing build is not proof that on-device inference works. The acceptance gate must report PASSED on this device first.';
+      }
+    }
+  }
+  window.addEventListener('rumi-home:settings-open',()=>{renderRumiAiCard().catch(()=>{})});
+
   async function renderRumiNativeSettings(){
     const rumiApi=window.SheeshPlatform?.rumiOverlay;
     const toggle=document.getElementById('rumiNativeToggle');
@@ -311,6 +404,7 @@
     const panelBtn=document.getElementById('rumiNativePanelBtn');
     const sizeInput=document.getElementById('rumiNativeSize');
     const sizeVal=document.getElementById('rumiNativeSizeVal');
+    const sizePreviewArt=document.getElementById('rumiNativeSizePreview');
     const opInput=document.getElementById('rumiNativeOpacity');
     const opVal=document.getElementById('rumiNativeOpacityVal');
     const controlsWrap=document.getElementById('rumiNativeControls');
@@ -343,10 +437,10 @@
     toggle.classList.toggle('is-on',running);
     toggle.setAttribute('aria-checked',String(running));
     if(statusEl){
-      statusEl.textContent=running?(hidden?'Paused (hidden) — tap Show overlay when ready':'Active — Rumi will step out to float over other apps when you leave Sheesh\'s Phone'):(canDraw?'Ready — your current Rumi will step out when you leave the app':'Needs "Display over other apps" permission first');
+      statusEl.textContent=running?(hidden?'Paused (hidden) — tap Show overlay when ready':'Active — the same Rumi floats here and over your other apps'):(canDraw?'Ready — turn this on to float Rumi everywhere':'Needs "Display over other apps" permission first');
     }
     if(permEl){
-      permEl.textContent=canDraw?'Overlay permission granted (single Rumi mode: in-app here, native overlay outside).':'Overlay permission not granted yet. If greyed out on Android 13+, tap App Info → ⋮ → Allow restricted settings.';
+      permEl.textContent=canDraw?'Overlay permission granted (one Rumi everywhere: inside Sheesh\'s Phone and over other apps).':'Overlay permission not granted yet. If greyed out on Android 13+, tap App Info → ⋮ → Allow restricted settings.';
     }
     if(permBtn){
       permBtn.textContent=canDraw?'Overlay permission (Granted)':'Grant overlay permission';
@@ -1083,7 +1177,12 @@
   function openApp(name) {
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, musicView, musicV2View, appStoreView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView].forEach(v => v && v.classList.add('hidden'));
+    // The diagnostics screen keeps a native event subscription while open. Left
+    // subscribed behind another view it became a second executor for tool calls
+    // the chat was already answering, and two tool-result turns desynced the
+    // conversation. Leaving any view drops it; the hub re-opens it per page.
+    try { window.RumiAi?.close?.(); } catch (_) {}
     if (name === 'appstore') { appStoreView?.classList.remove('hidden'); renderStore(); }
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'music') { musicView?.classList.remove('hidden'); window.ShytphoneMusic?.open(); }
@@ -1106,6 +1205,39 @@
     if (name === 'refocus') { refocusView?.classList.remove('hidden'); window.ShytphoneRefocus?.open(); }
     if (name === 'records') { recordsView?.classList.remove('hidden'); window.ShytphoneRecords?.open(); }
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
+    if (name === 'rumiDaily') { rumiDailyView?.classList.remove('hidden'); window.RumiIntegration?.openView?.(); }
+    // The chatbox and the diagnostics are pages of one app now. Old route names
+    // keep working and choose the page, so every existing entry point lands
+    // where it used to.
+    if (name === 'geminiRumi' || name === 'rumi2') {
+      rumi2View?.classList.remove('hidden');
+      try {
+        (window.__rumi2App || (window.__rumi2App = window.Rumi2App?.createRumi2App?.()))?.open?.();
+      } catch (e) {
+        if (rumi2View) rumi2View.innerHTML = `<div style="padding:24px"><strong>Gemini Rumi error</strong><p>${String(e?.message || e)}</p><button onclick="window.SheeshCloseApp?.()">Back</button></div>`;
+      }
+    }
+    if (name === 'claudeRumi') {
+      claudeRumiView?.classList.remove('hidden');
+      const openClaude = () => {
+        try {
+          window.ClaudeRumiApp?.open?.(claudeRumiView);
+        } catch (e) {
+          if (claudeRumiView) claudeRumiView.innerHTML = `<div style="padding:24px"><strong>Claude Rumi error</strong><p>${String(e?.message || e)}</p><button onclick="window.SheeshCloseApp?.()">Back</button></div>`;
+        }
+      };
+      if (window.ClaudeRumiApp?.open) openClaude();
+      else {
+        if (claudeRumiView && !claudeRumiView.children.length) claudeRumiView.innerHTML = '<div style="padding:24px">Loading Claude Rumi…</div>';
+        window.addEventListener('claude-rumi:ready', openClaude, { once: true });
+      }
+    }
+    if (name === 'rumiAi' || name === 'rumiChat' || name === 'rumiAiHub') {
+      rumiHubView?.classList.remove('hidden');
+      try {
+        window.RumiAiHub?.open?.({ page: name === 'rumiAi' ? 'model' : 'chat' });
+      } catch (_) {}
+    }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
   window.ShytphoneOpenApp = openApp;
@@ -1120,7 +1252,9 @@
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
+    try { window.RumiAi?.close?.(); } catch (_) {}
+    try { window.ClaudeRumiApp?.close?.(); } catch (_) {}
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   window.SheeshCloseApp = closeApp;
@@ -1149,7 +1283,7 @@
     if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden');currentNoteId=null;formatToolbar?.classList.remove('open');return true; }
     if (refocusView && !refocusView.classList.contains('hidden') && window.ShytphoneRefocus?.back?.()) return true;
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView].some(v=>v&&!v.classList.contains('hidden'));
+    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, rumi2View].some(v=>v&&!v.classList.contains('hidden'));
     if(!anyOpen)return false;
     closeApp();
     return true;
@@ -1798,7 +1932,7 @@
     const task=createTask({...partial,rumiRequestId:key,createdBy:'rumi'});
     return todos.some(t=>t.id===task.id&&t.rumiRequestId===key)?{ok:true,created:true,task:{...task}}:{ok:false,error:'local_save_failed'};
   }
-  window.ShytphoneTodos={list:()=>todos.map(t=>({...t,subtasks:(t.subtasks||[]).map(x=>({...x}))})),create:partial=>createTask(partial),createFromRumi:createTodoFromRumi,update:(id,changes)=>updateTask(id,changes),open:()=>openApp('todo')};
+  window.ShytphoneTodos={list:()=>todos.map(t=>({...t,subtasks:(t.subtasks||[]).map(x=>({...x}))})),create:partial=>createTask(partial),createFromRumi:createTodoFromRumi,update:(id,changes)=>updateTask(id,changes),open:()=>openApp('todo'),removeFromRumi:(id)=>{const t=todos.find(x=>x.id===id);if(!t)return {ok:false,error:'not_found'};const snapshot=JSON.parse(JSON.stringify(t));deleteTask(id);return {ok:true,task:snapshot}},restoreFromRumi:(task)=>{if(!task||typeof task.id!=='string')return {ok:false,error:'invalid'};if(todos.some(x=>x.id===task.id))return {ok:true,restored:false};todos.unshift({...task,updated:Date.now()});saveTodos();return {ok:true,restored:true}}};
   function createNextRecurringTask(task){
     const repeat=task.repeat||'none';if(repeat==='none')return;
     const next=new Date((task.due||todayStr())+'T12:00:00');

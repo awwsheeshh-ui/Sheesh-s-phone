@@ -8,6 +8,8 @@ import com.awwsheeshh.sheeshsphone.RumiPreferences
 import com.awwsheeshh.sheeshsphone.RumiToolkitPreferences
 import com.awwsheeshh.sheeshsphone.RumiToolkitSlotConfig
 import com.awwsheeshh.sheeshsphone.SheeshDatabaseHelper
+import com.awwsheeshh.sheeshsphone.rumi2.Rumi2AlarmManager
+import com.awwsheeshh.sheeshsphone.rumi2.Rumi2Database
 import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
@@ -108,6 +110,7 @@ class AndroidBackupGateway(
         if (ctxObj.has("contextAwarenessEnabled")) RumiPreferences.setContextAwarenessEnabled(context, ctxObj.optBoolean("contextAwarenessEnabled", true))
         if (ctxObj.has("animationIntensity")) RumiPreferences.setAnimationIntensity(context, ctxObj.optString("animationIntensity", "normal"))
         if (ctxObj.has("globalQuietMode")) RumiPreferences.setGlobalQuietMode(context, ctxObj.optBoolean("globalQuietMode", false))
+        if (ctxObj.has("randomBehaviour")) RumiPreferences.setRandomBehaviourEnabled(context, ctxObj.optBoolean("randomBehaviour", true))
         if (ctxObj.has("batteryFriendlyMode")) RumiPreferences.setBatteryFriendlyMode(context, ctxObj.optBoolean("batteryFriendlyMode", false))
         if (ctxObj.has("quietStartHour")) RumiPreferences.setQuietStartHour(context, ctxObj.optInt("quietStartHour", 23))
         if (ctxObj.has("quietEndHour")) RumiPreferences.setQuietEndHour(context, ctxObj.optInt("quietEndHour", 6))
@@ -179,6 +182,48 @@ class AndroidBackupGateway(
     override fun importRumiDailyReportsJson(scope: String, obj: JSONObject): Boolean {
         val accountId = accountIdFromScope(scope) ?: return false
         return com.awwsheeshh.sheeshsphone.RumiDailyReportScheduler.importBackup(context, accountId, obj)
+    }
+
+    /**
+     * Local-AI diagnostics are device facts, not user data: which handset ran
+     * the gate, its SoC, backend, latency and memory. They are stored per
+     * install rather than per account, so the scope is accepted for interface
+     * consistency but does not partition the payload — restoring another
+     * account's report would otherwise silently claim this device passed.
+     */
+    override fun exportRumiAiDiagnosticsJson(scope: String): JSONObject =
+        com.awwsheeshh.sheeshsphone.RumiAiReportStore.exportBackup(context)
+
+    override fun importRumiAiDiagnosticsJson(scope: String, obj: JSONObject): Boolean =
+        com.awwsheeshh.sheeshsphone.RumiAiReportStore.importBackup(context, obj)
+
+    override fun exportRumi2StateJson(): JSONObject =
+        Rumi2Database.getInstance(context).exportForBackup()
+
+    override fun importRumi2StateJson(obj: JSONObject, replaceMode: Boolean): Int {
+        val n = Rumi2Database.getInstance(context).importFromBackup(obj, replaceMode)
+        Rumi2AlarmManager.rearmAll(context)
+        return n
+    }
+
+    override fun exportRumiMemoryJson(): JSONObject {
+        val memories = JSONArray(db.loadDocs("memories"))
+        val safe = JSONArray()
+        for (i in 0 until memories.length()) memories.optJSONObject(i)?.takeIf { !it.optBoolean("private", false) && !it.optBoolean("sensitive", false) }?.let { safe.put(it) }
+        return JSONObject().put("schema", 1).put("memories", safe)
+            .put("settings", com.awwsheeshh.sheeshsphone.RumiCollections.backupSafeSettings(JSONObject(db.loadDocs("settings"))))
+    }
+
+    override fun importRumiMemoryJson(obj: JSONObject): Boolean {
+        if (obj.optInt("schema", 0) != 1) return false
+        val merged = com.awwsheeshh.sheeshsphone.RumiSchema.mergeMemories(JSONArray(db.loadDocs("memories")), obj.optJSONArray("memories") ?: JSONArray())
+        db.replaceDocs("memories", merged.toString())
+        // Consent is only ever restored in its safer direction: a backup cannot switch implicit learning on.
+        val current = JSONObject(db.loadDocs("settings"))
+        obj.optJSONObject("settings")?.optJSONObject("categories")?.let { current.put("categories", it) }
+        current.put("implicitLearning", current.optBoolean("implicitLearning", false))
+        db.replaceDocs("settings", current.toString())
+        return true
     }
 
     private fun accountIdFromScope(scope: String): String? {

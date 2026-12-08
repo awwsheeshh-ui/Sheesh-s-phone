@@ -1220,9 +1220,28 @@
       const p = getRumiPlugin();
       return p ? await p.openInteractionPanel() : { ok: false };
     },
+    /** Ask the single floating companion to show a mood and/or a speech bubble. */
+    async react(opts) {
+      const p = getRumiPlugin();
+      return p?.react ? await p.react(opts || {}) : { ok: false };
+    },
+    /** Pet / feed / play / sleep / wake on the floating companion. */
+    async performAction(action) {
+      const p = getRumiPlugin();
+      return p?.performAction ? await p.performAction({ action: String(action || '') }) : { ok: false };
+    },
+    /** Pin a Rumi shortcut to the launcher through Android's shortcut API. */
+    async createHomeShortcut(page) {
+      const p = getRumiPlugin();
+      return p?.createHomeShortcut ? await p.createHomeShortcut({ page: String(page || 'home') }) : { ok: false, supported: false, reason: 'unavailable' };
+    },
+    async getShortcutSupport() {
+      const p = getRumiPlugin();
+      return p?.getShortcutSupport ? await p.getShortcutSupport() : { supported: false, pages: [] };
+    },
     async getToolkitConfig() {
       const p = getRumiPlugin();
-      return p?.getToolkitConfig ? await p.getToolkitConfig() : { openGesture: 'double_tap', slots: [], catalog: [] };
+      return p?.getToolkitConfig ? await p.getToolkitConfig() : { openGesture: 'long_press', slots: [], catalog: [] };
     },
     async saveToolkitSlots(slots) {
       const p = getRumiPlugin();
@@ -1342,6 +1361,197 @@
     }
   };
 
+  // ---- 12. Rumi local AI (LiteRT-LM, on-device) --------------------------
+  // Thin wrapper over the native RumiAi Capacitor plugin. Everything heavy
+  // (a 2.59 GB model download, engine init, generation) happens natively on a
+  // dedicated thread; this layer only forwards calls and normalizes events so
+  // the web UI never blocks and never crashes when the module is absent.
+  const getRumiAiPlugin = () => window.Capacitor?.Plugins?.RumiAi || capPlugins.RumiAi || null;
+  const rumiAi = {
+    isSupported: () => !!getRumiAiPlugin(),
+    /** True only when the pinned LiteRT-LM JNI library can load on this ABI. */
+    async isAvailable() {
+      const p = getRumiPluginSafe();
+      return p?.isSupported ? await p.isSupported() : { supported: false, reason: 'plugin_absent' };
+    },
+    /** State, pinned manifest (runtime version, revision, size, sha256), storage, ABI. */
+    async getStatus() {
+      const p = getRumiPluginSafe();
+      return p?.getStatus ? await p.getStatus() : { ok: false, code: 'plugin_absent' };
+    },
+    async downloadModel() {
+      const p = getRumiPluginSafe();
+      return p?.downloadModel ? await p.downloadModel() : { ok: false, code: 'plugin_absent' };
+    },
+    async cancelDownload() {
+      const p = getRumiPluginSafe();
+      return p?.cancelDownload ? await p.cancelDownload() : { ok: false, code: 'plugin_absent' };
+    },
+    async verifyModel() {
+      const p = getRumiPluginSafe();
+      return p?.verifyModel ? await p.verifyModel() : { ok: false, code: 'plugin_absent' };
+    },
+    /** ModelInfo: function-calling support, context size, minimum runtime. */
+    async inspectModel() {
+      const p = getRumiPluginSafe();
+      return p?.inspectModel ? await p.inspectModel() : { ok: false, code: 'plugin_absent' };
+    },
+    async deleteModel() {
+      const p = getRumiPluginSafe();
+      return p?.deleteModel ? await p.deleteModel() : { ok: false, code: 'plugin_absent' };
+    },
+    async initialize(opts) {
+      const p = getRumiPluginSafe();
+      return p?.initialize ? await p.initialize(opts || {}) : { ok: false, code: 'plugin_absent' };
+    },
+    async close() {
+      const p = getRumiPluginSafe();
+      return p?.close ? await p.close() : { ok: false, code: 'plugin_absent' };
+    },
+    /**
+     * Accepts both `send('text')` and `send({ text })`.
+     *
+     * The diagnostics screen routes every native call through one helper that
+     * passes a single options object, so with positional parameters the model
+     * received the literal string "[object Object]" and answered garbage while
+     * the operator watched a conversation that looked broken. Both call shapes
+     * are real callers, so both have to work.
+     */
+    async send(input, opts) {
+      const p = getRumiPluginSafe();
+      const o = typeof input === 'string' ? (opts || {}) : (input || {});
+      const text = typeof input === 'string' ? input : String(o.text || '');
+      return p?.send ? await p.send({ text, maxOutputTokens: Number(o.maxOutputTokens) || 0 })
+        : { ok: false, code: 'plugin_absent' };
+    },
+    async cancel() {
+      const p = getRumiPluginSafe();
+      return p?.cancel ? await p.cancel() : { ok: false, code: 'plugin_absent' };
+    },
+    /** Drops the native conversation thread but keeps the loaded engine. */
+    async resetConversation() {
+      const p = getRumiPluginSafe();
+      return p?.resetConversation ? await p.resetConversation() : { ok: false, code: 'plugin_absent' };
+    },
+    /** Read-only state snapshot for the model's read-only tools. */
+    async syncContext(snapshot) {
+      const p = getRumiPluginSafe();
+      return p?.syncContext ? await p.syncContext({ json: JSON.stringify(snapshot || {}) }) : { ok: false, code: 'plugin_absent' };
+    },
+    /** "cpu" (default, proven) or "gpu" (opt-in; native falls back to CPU). */
+    async setBackend(pref) {
+      const p = getRumiPluginSafe();
+      return p?.setBackend ? await p.setBackend({ backend: String(pref || 'cpu') })
+        : { ok: false, code: 'plugin_absent' };
+    },
+    async listTools() {
+      const p = getRumiPluginSafe();
+      return p?.listTools ? await p.listTools() : { ok: false, tools: [], readOnly: true };
+    },
+    /**
+     * Executes one allow-listed read-only tool; writes are impossible here.
+     *
+     * Same two-shape rule as send(). With positional parameters the object form
+     * reached the tool catalogue as the name "[object Object]", which the
+     * allow-list refuses — so every tool the model asked for "failed" and the
+     * model was handed an error instead of an answer.
+     */
+    async executeTool(input, args) {
+      const p = getRumiPluginSafe();
+      const o = typeof input === 'string' ? { name: input, arguments: args } : (input || {});
+      const name = String(o.name || '');
+      const raw = o.arguments !== undefined ? o.arguments : args;
+      const argsJson = typeof raw === 'string' ? raw : JSON.stringify(raw || {});
+      return p?.executeTool ? await p.executeTool({ name, arguments: argsJson })
+        : { ok: false, code: 'plugin_absent' };
+    },
+    /**
+     * Returns executed tool results to the model so it can finish its answer.
+     *
+     * The object form is what the screens send. With positional parameters
+     * `results` arrived as undefined and became an empty list, the runtime
+     * refused it with no_tool_results, and the "Execute N read-only tools and
+     * answer" button did nothing at all — no error on screen, no answer, just a
+     * dead button. That silence is the worst possible failure mode here, so the
+     * shape is normalised instead of documented.
+     */
+    async sendToolResults(input, results) {
+      const p = getRumiPluginSafe();
+      const o = typeof input === 'string' ? { callId: input, results } : (input || {});
+      const list = Array.isArray(o.results) ? o.results : (Array.isArray(results) ? results : []);
+      return p?.sendToolResults ? await p.sendToolResults({ callId: String(o.callId || 'web'), results: list })
+        : { ok: false, code: 'plugin_absent' };
+    },
+    /** The on-device acceptance gate. Long-running; results come via events. */
+    async runAcceptanceTest(opts) {
+      const p = getRumiPluginSafe();
+      return p?.runAcceptanceTest
+        ? await p.runAcceptanceTest({ offline: !!(opts?.offline), skipDownloadIfPresent: opts?.skipDownloadIfPresent !== false })
+        : { ok: false, code: 'plugin_absent' };
+    },
+    async getAcceptanceReport() {
+      const p = getRumiPluginSafe();
+      return p?.getAcceptanceReport ? await p.getAcceptanceReport() : { ok: false, code: 'no_report' };
+    },
+    /**
+     * Subscribes to native AI events.
+     * Returns an unsubscribe function. Safe when the plugin is absent.
+     */
+    on(handler) {
+      const p = getRumiPluginSafe();
+      if (!p?.addListener) return () => {};
+      const names = ['aiState', 'aiDownloadProgress', 'aiVerify', 'aiModelInfo', 'aiInitialized',
+        'aiFirstToken', 'aiToken', 'aiThought', 'aiToolCall', 'aiDone', 'aiCancelled',
+        'aiError', 'aiClosed', 'aiAcceptance'];
+      const handles = [];
+      // addListener resolves asynchronously. An unsubscribe that arrived before
+      // the promises resolved used to see an empty handle list, remove nothing,
+      // and then the handles landed and stayed registered forever: every quick
+      // open/close or short turn leaked a whole generation of listeners. Each
+      // leaked generation re-ran its handler on every later event - executing
+      // tool calls a second time (the duplicate sendToolResults the runtime
+      // then refused as no_pending_tool_turn) and multiplying every log line.
+      // A closed subscription therefore removes handles as they arrive, and
+      // stops feeding the handler immediately.
+      let closed = false;
+      names.forEach(name => {
+        const promise = p.addListener(name, data => {
+          if (closed) return;
+          try {
+            handler(name, data || {});
+          } catch (e) {
+            // Never swallow this: a broken handler looks exactly like "the
+            // native side stopped sending events", which is unfixable blind.
+            try { console.warn(`[rumiAi] handler failed for ${name}`, e); } catch (_) {}
+          }
+        });
+        if (promise?.then) promise.then(h => {
+          if (!h) return;
+          if (closed) { try { h.remove(); } catch (_) {} } else handles.push(h);
+        }).catch(() => {});
+      });
+      return () => {
+        closed = true;
+        handles.forEach(h => { try { h.remove(); } catch (_) {} });
+        handles.length = 0;
+      };
+    }
+  };
+  // The plugin is optional: never let a missing RumiAi break the bridge.
+  const getRumiPluginSafe = () => { try { return getRumiAiPlugin(); } catch (_) { return null; } };
+
+  /** Rumi memory/chat storage + capability bridge. Absent outside the Android build; callers must fall back. */
+  const rumiCompanion = {
+    isSupported: () => !!capPlugins.RumiCompanion?.loadCollection,
+    async load(name) { const p = capPlugins.RumiCompanion; if (!p?.loadCollection) return { ok: false, unsupported: true }; try { const r = await p.loadCollection({ name }); return { ok: true, value: JSON.parse(r.json || 'null'), durability: r.durability }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } },
+    async save(name, value) { const p = capPlugins.RumiCompanion; if (!p?.saveCollection) return { ok: false, unsupported: true }; try { return await p.saveCollection({ name, json: JSON.stringify(value) }); } catch (e) { return { ok: false, error: String(e && e.message || e) }; } },
+    async wipeAll() { const p = capPlugins.RumiCompanion; return p?.wipeAll ? await p.wipeAll() : { ok: false, unsupported: true }; },
+    async getUsageSample(windowMinutes) { const p = capPlugins.RumiCompanion; return p?.getUsageSample ? await p.getUsageSample({ windowMinutes }) : { ok: false, unsupported: true }; },
+    async getReminderCapability() { const p = capPlugins.RumiCompanion; return p?.getReminderCapability ? await p.getReminderCapability() : { ok: false, unsupported: true }; },
+    async openExactAlarmSettings() { const p = capPlugins.RumiCompanion; return p?.openExactAlarmSettings ? await p.openExactAlarmSettings() : { ok: false, unsupported: true }; },
+    async getBackupBoundary() { const p = capPlugins.RumiCompanion; return p?.getBackupBoundary ? await p.getBackupBoundary() : { ok: false, unsupported: true }; }
+  };
+
   window.SheeshPlatform = {
     isStandalone: !hasGenuineTelegram,
     isNativeAndroid,
@@ -1368,6 +1578,8 @@
     requestRumiReminderPermission,
     syncThemeWithNative,
     rumiOverlay,
+    rumiAi,
+    rumiCompanion,
     isOnline: () => navigator.onLine !== false,
     callLocal: dispatchLocalServerless
   };
