@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="file" path="rumi-private/" />
         <exclude domain="file" path="rumi-ai/" />
         <exclude domain="file" path="rumi2-models/" />
+        <exclude domain="sharedpref" path="rumi_delivery_ledger_v1.xml" />
         <exclude domain="sharedpref" path="rumi_ai_prefs.xml" />
         <exclude domain="sharedpref" path="rumi2_prefs.xml" />
     </cloud-backup>
     <device-transfer>
+        <exclude domain="file" path="rumi-private/" />
         <exclude domain="file" path="rumi-ai/" />
         <exclude domain="file" path="rumi2-models/" />
+        <exclude domain="sharedpref" path="rumi_delivery_ledger_v1.xml" />
         <exclude domain="sharedpref" path="rumi_ai_prefs.xml" />
         <exclude domain="sharedpref" path="rumi2_prefs.xml" />
     </device-transfer>
