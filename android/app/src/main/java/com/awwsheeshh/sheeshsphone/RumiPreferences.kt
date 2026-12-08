@@ -133,7 +133,7 @@ object RumiPreferences {
     fun isSpeechBubbles(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_BUBBLES, true)
     fun setSpeechBubbles(ctx: Context, value: Boolean) { prefs(ctx).edit().putBoolean(KEY_BUBBLES, value).apply() }
 
-    /** Raw id of the selected floating mascot ("rumi" | "blue"); validated by [MascotPrefs]. Absent = Rumi. */
+    /** Raw id of the selected floating mascot ("rumi" | "blue" | "grey"); validated by [MascotPrefs]. Absent = Rumi. */
     fun getActiveMascotId(ctx: Context): String = prefs(ctx).getString(KEY_ACTIVE_MASCOT, null) ?: Mascot.DEFAULT.id
     fun setActiveMascotId(ctx: Context, id: String) {
         // commit(): the service is notified right after, and must read the new value, not the old one.

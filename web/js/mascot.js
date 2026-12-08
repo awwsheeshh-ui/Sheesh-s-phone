@@ -3,8 +3,8 @@
  * One source of truth (`SheeshMascot.active()`), persisted in the browser and mirrored to the native
  * Android overlay through RumiOverlay.setMascot(). Native storage is authoritative on startup, so the
  * floating window and every in-app Rumi surface always agree. Only ONE mascot is ever rendered on a
- * page element: painting BLUE destroys the previous controller on that element and switching away
- * releases every live BLUE animation loop.
+ * page element: painting a jelly companion destroys the previous controller on that element and
+ * switching away releases every live jelly animation loop.
  *
  * Also owns the "Choose your companion" switcher and BLUE's design studio (expression library,
  * animation presets, props/poses, bubble + icon style, behaviour notes). */
@@ -13,8 +13,10 @@
   if (window.SheeshMascot) return;
 
   const KEY = 'sheesh-active-mascot-v1';
-  const IDS = ['rumi', 'blue'];
+  const IDS = ['rumi', 'blue', 'grey'];
   const norm = v => { const s = String(v == null ? '' : v).trim().toLowerCase(); return IDS.includes(s) ? s : 'rumi'; };
+  const isJelly = id => id === 'blue' || id === 'grey';
+  const displayName = id => id === 'blue' ? 'BLUE' : id === 'grey' ? 'GREY' : 'Rumi';
   const readStored = () => { try { return norm(localStorage.getItem(KEY)); } catch (_) { return 'rumi'; } };
   const writeStored = id => { try { localStorage.setItem(KEY, id); } catch (_) {} };
   const nativeApi = () => window.SheeshPlatform?.rumiOverlay;
@@ -27,16 +29,16 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rumiArt = () => window.ShytCompanionArt?.svg?.() || '<span class="mc-fallback">♡</span>';
   const blueArt = (o) => window.BlueArt ? window.BlueArt.svg(Object.assign({ expression: 'idle' }, o || {})) : '<span class="mc-fallback">💙</span>';
-  const avatarSvg = () => (active === 'blue' ? blueArt({ expression: 'happy' }) : rumiArt());
+  const avatarSvg = () => (isJelly(active) ? blueArt({ expression: 'happy' }) : rumiArt());
 
   function release(el) { const c = live.get(el); if (c) { try { c.destroy(); } catch (_) {} live.delete(el); } }
   function releaseAll() { [...live.keys()].forEach(release); }
 
   /** Mount a live BLUE into `el` (replacing whatever was there). Returns the controller or null. */
   function paint(el, opts) {
-    if (!el || !window.BlueArt) return null;
+    if (!el || !window.BlueArt || !isJelly(active)) return null;
     release(el);
-    const c = window.BlueArt.mount(el, Object.assign({ expression: 'idle', title: 'BLUE' }, opts || {}));
+    const c = window.BlueArt.mount(el, Object.assign({ expression: 'idle', title: displayName(active) }, opts || {}));
     live.set(el, c);
     return c;
   }
@@ -47,7 +49,7 @@
 
   function emit() {
     document.documentElement.dataset.mascot = active;
-    if (active !== 'blue') releaseAll();
+    releaseAll();
     listeners.forEach(fn => { try { fn(active); } catch (_) {} });
     refreshAvatars();
     try { window.RumiHome?.renderCharacters?.(); } catch (_) {}
@@ -68,11 +70,11 @@
         if (res && res.ok === false && !res.unsupported) throw new Error('native-refused');
       } catch (_) {
         active = prev; writeStored(prev); emit();
-        note('Could not switch companion right now. Still ' + (prev === 'blue' ? 'BLUE' : 'Rumi') + '.');
+        note('Could not switch companion right now. Still ' + displayName(prev) + '.');
         return { ok: false, changed: false, error: 'native-failed' };
       }
     }
-    note('Now floating: ' + (next === 'blue' ? 'BLUE' : 'Rumi') + '. Only one companion is out at a time.');
+    note('Now floating: ' + displayName(next) + '. Only one companion is out at a time.');
     return { ok: true, changed: true };
   }
 
@@ -107,6 +109,7 @@
       '<div class="mc-options" role="radiogroup" aria-label="Floating companion">' +
       '<button type="button" role="radio" class="mc-option" data-mascot-choice="rumi"><span class="mc-art" data-mc-art="rumi"></span><b>Rumi</b><small>Soft, sweet and cuddly</small></button>' +
       '<button type="button" role="radio" class="mc-option" data-mascot-choice="blue"><span class="mc-art" data-mc-art="blue"></span><b>BLUE</b><small>Bouncy, curious jelly</small></button>' +
+      '<button type="button" role="radio" class="mc-option" data-mascot-choice="grey"><span class="mc-art" data-mc-art="grey"></span><b>GREY</b><small>Wobbly, curious jelly</small></button>' +
       '</div>' +
       '<p class="mc-note" id="mascotFeedback" role="status" aria-live="polite"></p>' +
       '<button type="button" class="mc-studio-btn" data-open-blue-studio hidden>✨ Open BLUE\'s design studio</button>';
@@ -114,6 +117,7 @@
     feedback = card.querySelector('#mascotFeedback');
     card.querySelector('[data-mc-art="rumi"]').innerHTML = rumiArt();
     card.querySelector('[data-mc-art="blue"]').innerHTML = blueArt({ expression: 'happy' });
+    card.querySelector('[data-mc-art="grey"]').innerHTML = blueArt({ expression: 'happy' });
     card.querySelectorAll('[data-mascot-choice]').forEach(b => b.addEventListener('click', () => set(b.dataset.mascotChoice)));
     card.querySelector('[data-open-blue-studio]').addEventListener('click', openStudio);
     card.querySelector('.mc-options').addEventListener('keydown', e => {

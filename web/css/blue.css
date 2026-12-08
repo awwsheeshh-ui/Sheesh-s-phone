@@ -6,6 +6,7 @@
 .mc-option{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px 12px;border-radius:18px;border:2px solid transparent;background:rgba(255,255,255,.06);color:inherit;font:inherit;cursor:pointer;transition:transform .25s cubic-bezier(.3,1.6,.5,1),border-color .2s,background .2s}
 .mc-option:active{transform:scale(.94,1.05)}
 .mc-option[data-mascot-choice="blue"].is-active{border-color:#6fa8f0;background:linear-gradient(160deg,rgba(111,168,240,.28),rgba(138,124,224,.18))}
+.mc-option[data-mascot-choice="grey"].is-active{border-color:#6fa8f0;background:linear-gradient(160deg,rgba(111,168,240,.28),rgba(138,124,224,.18))}
 .mc-option[data-mascot-choice="rumi"].is-active{border-color:#e889b0;background:rgba(232,137,176,.16)}
 .mc-option:focus-visible{outline:3px solid #9cc2ff;outline-offset:2px}
 .mc-art{display:block;width:76px;height:76px}.mc-art svg{width:100%;height:100%;overflow:visible}

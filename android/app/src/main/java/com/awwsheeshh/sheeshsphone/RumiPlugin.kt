@@ -18,6 +18,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import com.awwsheeshh.sheeshsphone.grey.GreyExpression
 
 @CapacitorPlugin(
     name = "RumiOverlay",
@@ -480,7 +481,11 @@ class RumiPlugin : Plugin() {
      */
     @PluginMethod
     fun react(call: PluginCall) {
-        val mood = call.getString("mood")?.takeIf { it in RumiFloatingService.REACTABLE_MOODS || (MascotPrefs.get(context) == Mascot.BLUE && com.awwsheeshh.sheeshsphone.blue.BlueExpressions.has(it)) }
+        val mood = call.getString("mood")?.takeIf {
+            it in RumiFloatingService.REACTABLE_MOODS ||
+                (MascotPrefs.get(context) == Mascot.BLUE && com.awwsheeshh.sheeshsphone.blue.BlueExpressions.has(it)) ||
+                (MascotPrefs.get(context) == Mascot.GREY && GreyExpression.fromId(it) != null)
+        }
         val message = call.getString("message")?.trim()?.take(220).orEmpty()
         val durationMs = (call.getInt("durationMs") ?: 2800).toLong().coerceIn(600L, 8000L)
         if (mood == null && message.isBlank()) {

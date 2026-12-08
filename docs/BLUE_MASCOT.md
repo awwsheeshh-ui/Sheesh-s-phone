@@ -1,6 +1,6 @@
-# BLUE — the second floating mascot
+# BLUE and GREY — floating mascots
 
-BLUE is a soft, squishy, slightly lost jelly alien. Rumi stays the default; BLUE is chosen in **Rumi's Home → Home → "Your companion"**.
+BLUE is a soft, squishy, slightly lost jelly alien. GREY is a second selectable mascot using the same blue-toned design without visual changes. Rumi stays the default; choose either jelly in **Rumi's Home → Home → "Your companion"**.
 
 ## Architecture
 | Layer | Files | Notes |
@@ -14,6 +14,7 @@ BLUE is a soft, squishy, slightly lost jelly alien. Rumi stays the default; BLUE
 | Presets | `BluePreset` (+ `PRESETS` in `blue-art.js`) | bounce, wobble, boing, melt, spin-pop, shiver, peek-a-boo. |
 | Identity | `blue/BlueTheme.kt` | Bubble drawable (glossy pill + tail + pop-in), jelly icon style, light "jelly glass" interaction panel, BLUE voice. |
 | Web | `web/js/blue-art.js`, `web/js/mascot.js`, `web/css/blue.css` | Same expression library for Rumi Home previews, avatars and the design studio. |
+| GREY renderer | `grey/GreyOverlayView.kt` and related `grey/Grey*.kt` files | A separately named native renderer; its palette and shape remain as supplied in the archive. The web picker reuses BLUE's art renderer. |
 
 ## Companion vocabulary mapping
 `RumiAnimationController` keeps speaking expression / prop / pose. `BlueExpressions.resolve()` maps them: headphones → *music*, popcorn → *video*, book/cap/study → *focused*, `dance` → *excited*, `mischievous|sassy` → *playful*, `yawn` → *sleepy*. Rumi-voiced strings are re-voiced for BLUE in `showBubble` (`BlueVoice.revoice`).
@@ -23,3 +24,4 @@ The choice lives in the existing `rumi_overlay_prefs` file and is exported/impor
 
 ## Tests
 `android/app/src/test/.../BlueMascotUnitTest.kt` (library, eye rig, physics, selection, integration guards) and `tests/blue-mascot.test.js` (Kotlin↔JS library parity, renderer output, switcher behaviour).
+GREY's copied renderer tests live under `android/app/src/test/.../grey/`; the web suite also checks GREY selection and unchanged artwork.

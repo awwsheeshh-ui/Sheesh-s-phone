@@ -90,11 +90,11 @@ test('companion vocabulary maps onto BLUE expressions like the native resolver',
 });
 
 /* ------------------------------------------------------------- switching UI */
-test('Rumi Home offers exactly Rumi and BLUE, defaulting to Rumi (existing installs unchanged)', async () => {
+test('Rumi Home offers Rumi, BLUE and GREY, defaulting to Rumi (existing installs unchanged)', async () => {
   const { window, d, errors } = boot();
   const radios = [...d.querySelectorAll('.mascot-card [role="radio"]')];
-  assert.deepEqual(radios.map(r => r.dataset.mascotChoice), ['rumi', 'blue']);
-  assert.deepEqual(radios.map(r => r.getAttribute('aria-checked')), ['true', 'false']);
+  assert.deepEqual(radios.map(r => r.dataset.mascotChoice), ['rumi', 'blue', 'grey']);
+  assert.deepEqual(radios.map(r => r.getAttribute('aria-checked')), ['true', 'false', 'false']);
   assert.equal(window.SheeshMascot.active(), 'rumi');
   assert.equal(stage(d).querySelectorAll('.blue-art').length, 0);
   assert.ok(stage(d).querySelector('.sc-art'), "Rumi's art is shown");
@@ -117,6 +117,21 @@ test('selecting BLUE swaps the character everywhere, persists, and tells the nat
   assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
 });
 
+test('selecting GREY adds the renamed second-agent mascot without changing its artwork', async () => {
+  const { window, d, calls, errors } = boot();
+  choose(d, 'grey'); await tick(5);
+  assert.deepEqual(calls.setMascot, ['grey']);
+  assert.equal(window.localStorage.getItem('sheesh-active-mascot-v1'), 'grey');
+  assert.equal(d.documentElement.dataset.mascot, 'grey');
+  assert.equal(window.SheeshMascot.active(), 'grey');
+  assert.equal(stage(d).querySelectorAll('.blue-art').length, 1, 'GREY reuses the existing design unchanged');
+  assert.equal(stage(d).querySelectorAll('.sc-art').length, 0);
+  assert.equal(d.querySelector('#rhHeroName').textContent, 'GREY');
+  assert.equal(d.querySelector('[data-mascot-choice="grey"]').getAttribute('aria-checked'), 'true');
+  assert.equal(d.querySelector('[data-open-blue-studio]').hidden, true);
+  assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
+});
+
 test('switching back restores Rumi and stops every BLUE animation loop', async () => {
   const { window, d, calls } = boot();
   choose(d, 'blue'); await tick(5);
@@ -131,9 +146,10 @@ test('switching back restores Rumi and stops every BLUE animation loop', async (
 
 test('mashing the switcher never leaves two mascots on one stage', async () => {
   const { window, d } = boot();
-  for (let i = 0; i < 9; i++) choose(d, i % 2 ? 'rumi' : 'blue');
+  const ids = ['rumi', 'blue', 'grey'];
+  for (let i = 0; i < 9; i++) choose(d, ids[i % ids.length]);
   await tick(10);
-  assert.equal(window.SheeshMascot.active(), 'blue');
+  assert.equal(window.SheeshMascot.active(), 'grey');
   for (const s of d.querySelectorAll('.rh-character-stage')) {
     assert.ok(s.querySelectorAll('.blue-art').length + s.querySelectorAll('.sc-art').length <= 1, 'one mascot per stage');
     assert.ok(!(s.querySelector('.blue-art') && s.querySelector('.sc-art')));

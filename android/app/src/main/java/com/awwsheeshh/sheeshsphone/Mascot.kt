@@ -10,7 +10,8 @@ import android.content.Context
  */
 enum class Mascot(val id: String, val displayName: String) {
     RUMI("rumi", "Rumi"),
-    BLUE("blue", "BLUE");
+    BLUE("blue", "BLUE"),
+    GREY("grey", "GREY");
 
     companion object {
         val DEFAULT = RUMI
