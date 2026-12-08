@@ -19,6 +19,18 @@ has not been proven on real hardware**.
 > shows a green tick by default, and a report restored from backup is labelled
 > `restored` rather than passed.
 
+## Redesigned app (v2 — home screen)
+
+Rumi AI now lives on launcher page 1 (after Rumi's Home) as a conversational
+app: **Chat / Tools / Memory / Model** tabs, suggestion chips, tool-call
+cards and a readable Model card (pinned artifact, checksum, storage, gate
+PASSED card). The legacy diagnostics DOM (`.rai-*`) is unchanged and still
+mounts for engineers; the redesign only adds the `rumi-next` layer and the
+`RumiNext` bridge in `web/js/rumi-ai.js`.
+
+Prototype: open **Rumi AI** from the home screen in this preview build.
+Screenshots: `docs/screenshots/rumi-ai-redesign-*.png` (to be attached on PR).
+
 ## Pinned facts
 
 Everything here is a constant in

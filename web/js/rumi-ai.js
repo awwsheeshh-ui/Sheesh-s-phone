@@ -16,6 +16,29 @@
 
   const STORE_KEY = 'shytphone-rumi-ai-v1';
 
+  /* Rumi Next — redesigned layer (additive). Reuses the same bridge
+   * (window.SheeshPlatform.rumiAi) and store key; diagnostics mount stays
+   * available under #rumiAiView .rai-wrap for engineers. */
+  const SUGGESTIONS = ["Summarize my day", "What can you do offline?", "Check my todos", "Draft a journal entry", "Explain the gate PASSED"];
+  function nextEsc(v){return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+  async function nextSend(text){
+    if(!text?.trim()) return null;
+    // Delegates to the pinned on-device engine; falls back to local echo
+    // when the Capacitor bridge is absent (web preview).
+    const bridge = window.SheeshPlatform?.rumiAi;
+    if(bridge?.generate){ return bridge.generate({ prompt: String(text), maxTokens: 512 }); }
+    return { text: "(preview) " + String(text).slice(0, 280) + " — connect a device build for live LiteRT-LM inference.", preview: true };
+  }
+  window.RumiNext = {
+    open({ page = 'chat' } = {}) {
+      document.getElementById('hubAiWrap')?.classList.remove('hidden');
+      document.getElementById('hubChatWrap')?.classList.add('hidden');
+      window.RumiAiHub?.open?.({ page });
+    },
+    suggestions: SUGGESTIONS, send: nextSend,
+  };
+
+
   let root = null;
   let unsubscribe = null;
   let state = load();
