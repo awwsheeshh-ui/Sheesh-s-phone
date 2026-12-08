@@ -30,6 +30,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import android.util.TypedValue
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -44,6 +45,19 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.hypot
+import kotlin.math.min
+import com.awwsheeshh.sheeshsphone.blue.BlueBubbleStyle
+import com.awwsheeshh.sheeshsphone.blue.BlueExpressions
+import com.awwsheeshh.sheeshsphone.blue.BlueIconView
+import com.awwsheeshh.sheeshsphone.blue.BlueJellyView
+import com.awwsheeshh.sheeshsphone.blue.BluePalette
+import com.awwsheeshh.sheeshsphone.blue.BlueThrowPhysics
+import com.awwsheeshh.sheeshsphone.blue.BlueVoice
+import com.awwsheeshh.sheeshsphone.grey.GreyBubbleStyle
+import com.awwsheeshh.sheeshsphone.grey.GreyExpression
+import com.awwsheeshh.sheeshsphone.grey.GreyOverlayView
+import com.awwsheeshh.sheeshsphone.grey.GreyVoice
 import kotlin.math.roundToInt
 
 class RumiFloatingService : Service() {
@@ -51,7 +65,48 @@ class RumiFloatingService : Service() {
     private var windowManager: WindowManager? = null
     private var rootContainer: FrameLayout? = null
     private var rumiAnchorWrap: FrameLayout? = null
-    private var rumiView: RumiSharedOverlayView? = null
+    /** The one character currently on screen: Rumi's shared renderer or BLUE's jelly view. */
+    private var rumiView: RumiCharacterView? = null
+
+    /** Which mascot [rumiView] was built for; null whenever no window is attached. */
+    private var attachedMascot: Mascot? = null
+    private val isBlue: Boolean get() = attachedMascot == Mascot.BLUE
+    private val isGrey: Boolean get() = attachedMascot == Mascot.GREY
+    private val isJelly: Boolean get() = isBlue || isGrey
+    private val blueView: BlueJellyView? get() = rumiView as? BlueJellyView
+    private val greyView: GreyOverlayView? get() = rumiView as? GreyOverlayView
+    private var tapCount = 0
+
+    // BLUE's thrown-jelly physics (one instance, cancelled on every teardown / mascot switch).
+    private var throwPhysics: BlueThrowPhysics? = null
+    private var lastThrowNanos = 0L
+    private val throwCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            val phys = throwPhysics ?: return
+            val wm = windowManager
+            val params = overlayParams
+            val container = rootContainer
+            val blue = blueView
+            if (wm == null || params == null || container == null || blue == null || !lifecycle.attached) { stopThrow(); return }
+            val dt = if (lastThrowNanos == 0L) 0.016f else min(0.04f, (frameTimeNanos - lastThrowNanos) / 1e9f)
+            lastThrowNanos = frameTimeNanos
+            val impact = phys.step(dt)
+            params.x = phys.x.roundToInt()
+            params.y = phys.y.roundToInt()
+            try { wm.updateViewLayout(container, params) } catch (_: Exception) { stopThrow(); return }
+            updateBubblePosition()
+            blue.setMotion(phys.vx, phys.vy)
+            if (impact != null) blue.onThrowImpact(impact.nx, impact.ny, impact.intensity)
+            if (phys.active) {
+                Choreographer.getInstance().postFrameCallback(this)
+            } else {
+                throwPhysics = null
+                blue.setMotion(0f, 0f)
+                val (sw, sh) = screenMetrics()
+                RumiPrefs.setPositionFraction(this@RumiFloatingService, params.x.toFloat() / maxOf(1, sw - params.width), params.y.toFloat() / maxOf(1, sh - params.height))
+            }
+        }
+    }
     private var bubbleText: TextView? = null
     private var bubbleContainer: LinearLayout? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
@@ -88,6 +143,8 @@ class RumiFloatingService : Service() {
         const val ACTION_STOP = "com.awwsheeshh.sheeshsphone.RUMI_STOP"
         const val ACTION_TOGGLE_HIDE = "com.awwsheeshh.sheeshsphone.RUMI_TOGGLE_HIDE"
         const val ACTION_REFRESH = "com.awwsheeshh.sheeshsphone.RUMI_REFRESH"
+        /** Sent by Rumi Home (via the plugin) after the active mascot changed; the overlay rebuilds itself. */
+        const val ACTION_MASCOT_CHANGED = "com.awwsheeshh.sheeshsphone.MASCOT_CHANGED"
         const val ACTION_RESET_POSITION = "com.awwsheeshh.sheeshsphone.RUMI_RESET_POS"
         const val ACTION_OPEN_PANEL = "com.awwsheeshh.sheeshsphone.RUMI_OPEN_PANEL"
         const val ACTION_OPEN_RADIAL_TOOLKIT = "com.awwsheeshh.sheeshsphone.RUMI_OPEN_RADIAL_TOOLKIT"
@@ -220,6 +277,8 @@ class RumiFloatingService : Service() {
             // The service believes Rumi is attached but the window is gone.
             ensureOverlayHealthy()
         }
+        // Every intent verifies that the window shows the *selected* mascot (cheap no-op normally).
+        syncMascot()
         isRunning = !lifecycle.stopping
         if (intent?.action != ACTION_DAILY_REMINDER && !RumiPrefs.isHidden(this)) {
             RumiReminderScheduler.consumePendingBubble(this)?.let { pending ->
@@ -234,6 +293,10 @@ class RumiFloatingService : Service() {
                 applyOverlayVisibility()
                 updateNotification()
                 stateListener?.invoke()
+                return START_STICKY
+            }
+            ACTION_MASCOT_CHANGED -> {
+                // syncMascot() above already swapped the window if the selection changed.
                 return START_STICKY
             }
             ACTION_REFRESH -> {
@@ -312,7 +375,9 @@ class RumiFloatingService : Service() {
             ACTION_REACT -> {
                 // The in-app layer no longer draws its own Rumi: it asks the
                 // single floating companion to show a mood and/or a bubble.
-                val mood = intent.getStringExtra(EXTRA_REACT_MOOD)?.takeIf { it in REACTABLE_MOODS }
+                val mood = intent.getStringExtra(EXTRA_REACT_MOOD)?.takeIf {
+                    it in REACTABLE_MOODS || (isBlue && BlueExpressions.has(it)) || (isGrey && GreyExpression.fromId(it) != null)
+                }
                 val message = intent.getStringExtra(EXTRA_REACT_MESSAGE)?.trim()?.take(220).orEmpty()
                 val durationMs = intent.getLongExtra(EXTRA_REACT_DURATION, 2800L).coerceIn(600L, 8000L)
                 pendingBubbleActions = if (message.isNotBlank()) parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS)) else emptyList()
@@ -537,15 +602,27 @@ class RumiFloatingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val statusText = when {
-            hidden -> "Rumi is tucked away. Tap Show to bring her back."
-            appInForeground -> "Inside Sheesh's Phone · Rumi steps out when you leave the app"
-            else -> "Tap Rumi for her companion panel · Drag to move"
+        val statusText = when (MascotPrefs.get(this)) {
+            Mascot.BLUE -> when {
+                hidden -> "BLUE is hiding. Tap Show to bring him back."
+                appInForeground -> "Inside Sheesh's Phone · BLUE bounces out when you leave the app"
+                else -> "Tap BLUE for his panel · Drag or throw him around"
+            }
+            Mascot.GREY -> when {
+                hidden -> "GREY is hiding. Tap Show to bring them back."
+                appInForeground -> "Inside Sheesh's Phone · GREY bounces out when you leave the app"
+                else -> "Tap GREY for the companion panel · Drag to move"
+            }
+            Mascot.RUMI -> when {
+                hidden -> "Rumi is tucked away. Tap Show to bring her back."
+                appInForeground -> "Inside Sheesh's Phone · Rumi steps out when you leave the app"
+                else -> "Tap Rumi for her companion panel · Drag to move"
+            }
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Rumi companion active")
+            .setContentTitle("${MascotPrefs.get(this).displayName} companion active")
             .setContentText(statusText)
             .setOngoing(true)
             .setSilent(true)
@@ -600,21 +677,32 @@ class RumiFloatingService : Service() {
             clipToPadding = false
         }
 
-        val pet = RumiSharedOverlayView(this).apply {
-            expression = if (RumiPrefs.isSleeping(this@RumiFloatingService)) "sleeping" else RumiPrefs.getMood(this@RumiFloatingService)
-            setWardrobeProfile(RumiPreferences.getActiveHomeProfileState(this@RumiFloatingService).wardrobe)
-            startAnimation()
-            // If the WebView render process dies (memory pressure) the window
-            // stays attached showing Rumi's last frame forever — a frozen,
-            // lifeless overlay. Rebuild it through the bounded recovery path.
-            onRendererGone = {
-                if (lifecycle.onWindowLost() == RumiOverlayLifecycle.Action.REBUILD) {
-                    scheduleOverlayRecovery()
+        val mascot = MascotPrefs.get(this)
+        val pet: RumiCharacterView = when (mascot) {
+            Mascot.BLUE -> BlueJellyView(this).apply {
+                expression = if (RumiPrefs.isSleeping(this@RumiFloatingService)) "sleeping" else RumiPrefs.getMood(this@RumiFloatingService)
+                startAnimation()
+            }
+            Mascot.GREY -> GreyOverlayView(this).apply {
+                expression = if (RumiPrefs.isSleeping(this@RumiFloatingService)) "sleeping" else RumiPrefs.getMood(this@RumiFloatingService)
+                startAnimation()
+            }
+            Mascot.RUMI -> RumiSharedOverlayView(this).apply {
+                expression = if (RumiPrefs.isSleeping(this@RumiFloatingService)) "sleeping" else RumiPrefs.getMood(this@RumiFloatingService)
+                setWardrobeProfile(RumiPreferences.getActiveHomeProfileState(this@RumiFloatingService).wardrobe)
+                startAnimation()
+                // If the WebView render process dies (memory pressure) the window
+                // stays attached showing Rumi's last frame forever — a frozen,
+                // lifeless overlay. Rebuild it through the bounded recovery path.
+                onRendererGone = {
+                    if (lifecycle.onWindowLost() == RumiOverlayLifecycle.Action.REBUILD) {
+                        scheduleOverlayRecovery()
+                    }
                 }
             }
         }
         val petLp = FrameLayout.LayoutParams(sizePx, sizePx, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-        anchorWrap.addView(pet, petLp)
+        anchorWrap.addView(pet as View, petLp)
 
         // A WebView consumes touch gestures in onTouchEvent even when it is
         // disabled and not clickable, so a listener on the wrapper around it
@@ -653,6 +741,11 @@ class RumiFloatingService : Service() {
         bubbleWrap.addView(bubbleTv, LinearLayout.LayoutParams(
             dp(196), LinearLayout.LayoutParams.WRAP_CONTENT
         ))
+        when (mascot) {
+            Mascot.BLUE -> BlueBubbleStyle.apply(bubbleWrap, bubbleTv, ::dp, resources.displayMetrics.density)
+            Mascot.GREY -> GreyBubbleStyle.apply(bubbleWrap, bubbleTv, resources.displayMetrics.density)
+            Mascot.RUMI -> Unit
+        }
         container.addView(anchorWrap, FrameLayout.LayoutParams(winW, winH, Gravity.TOP or Gravity.START))
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -687,7 +780,7 @@ class RumiFloatingService : Service() {
         try {
             wm.addView(container, params)
         } catch (_: Exception) {
-            runCatching { pet.release() }
+            releaseCharacter(pet)
             if (lifecycle.onAttachFailed() == RumiOverlayLifecycle.Action.REBUILD) {
                 scheduleOverlayRecovery()
             }
@@ -698,6 +791,7 @@ class RumiFloatingService : Service() {
         rootContainer = container
         rumiAnchorWrap = anchorWrap
         rumiView = pet
+        attachedMascot = mascot
         bubbleContainer = bubbleWrap
         bubbleText = bubbleTv
         overlayParams = params
@@ -777,6 +871,10 @@ class RumiFloatingService : Service() {
                     val hitDy = event.y - view.height * 0.5f
                     if (hitDx * hitDx + hitDy * hitDy > hitRadius * hitRadius) return@setOnTouchListener false
                     lastUserInteractionAtMs = android.os.SystemClock.uptimeMillis()
+                    // Grabbing BLUE mid-throw catches him; he squishes where the finger lands.
+                    stopThrow()
+                    if (isBlue) blueView?.poke(event.x / view.width.coerceAtLeast(1), event.y / view.height.coerceAtLeast(1))
+                    else if (isGrey) { greyView?.onGrab(); greyView?.onPoke() }
                     startRawX = event.rawX
                     startRawY = event.rawY
                     startX = params.x
@@ -832,6 +930,7 @@ class RumiFloatingService : Service() {
                                 moved = true
                                 longPressRunnable?.let { handler.removeCallbacks(it) }
                                 dismissInteractionPanel()
+                                greyView?.onDizzy()
                                 rumiView?.expression = "dizzy"
                                 rumiView?.bounceOnImpact()
                                 handler.postDelayed({ rumiView?.expression = "sleepy" }, 900L)
@@ -865,6 +964,10 @@ class RumiFloatingService : Service() {
                                 return@setOnTouchListener true
                             }
                             updateBubblePosition()
+                            // BLUE stretches toward the direction of movement and eases back on release.
+                            tracker.computeCurrentVelocity(1000)
+                            blueView?.setMotion(tracker.xVelocity * 0.6f, tracker.yVelocity * 0.6f)
+                            greyView?.onDrag(tracker.xVelocity * 0.6f, tracker.yVelocity * 0.6f)
                         }
                     }
                     true
@@ -881,7 +984,7 @@ class RumiFloatingService : Service() {
                             val maxY = maxOf(1, sh - params.height)
                             // Keep Rumi exactly where released. A fast throw carries her
                             // a little farther, then the elastic impact animation rebounds at the edge.
-                            val momentum = (flingX * 0.10f).roundToInt()
+                            val momentum = if (blueView != null) 0 else (flingX * 0.10f).roundToInt()
                             val attemptedX = params.x + momentum
                             params.x = when {
                                 attemptedX < 0 -> minOf(maxX, dp(28))
@@ -892,6 +995,8 @@ class RumiFloatingService : Service() {
                             try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
                             RumiPrefs.setPositionFraction(this, params.x.toFloat() / maxX, params.y.toFloat() / maxY)
                             updateBubblePosition()
+                            blueView?.let { releaseBlue(it, tracker.xVelocity, tracker.yVelocity) }
+                            greyView?.onRelease()
                         }
                     } else if (dizzyTriggered) {
                         // Dizzy recovery is scheduled above; do not treat the circular gesture as a tap.
@@ -919,8 +1024,16 @@ class RumiFloatingService : Service() {
                                 if (panelContainer != null) {
                                     dismissInteractionPanel()
                                 } else {
-                                    setTemporaryMood("love", 2200L)
-                                    showBubble("Hehe~ ♡", 1800L)
+                                    if (isJelly) {
+                                        tapCount++
+                                        setTemporaryMood(if (tapCount % 3 == 0) "embarrassed" else "surprised", 1800L)
+                                        if (isBlue) blueView?.playPreset("boing")
+                                        else greyView?.showTransient(if (tapCount % 3 == 0) GreyExpression.EMBARRASSED else GreyExpression.SURPRISED, 1800L)
+                                        showBubble(if (isBlue) BlueVoice.tap(tapCount) else GreyVoice.line("tap"), 1800L)
+                                    } else {
+                                        setTemporaryMood("love", 2200L)
+                                        showBubble("Hehe~ ♡", 1800L)
+                                    }
                                 }
                             }
                         }
@@ -975,10 +1088,11 @@ class RumiFloatingService : Service() {
         val sizePx = dp(RumiPrefs.getSizeDp(this))
         val winW = sizePx
         val winH = sizePx
-        (pet.layoutParams as? FrameLayout.LayoutParams)?.let {
+        val petView = pet as? View ?: return
+        (petView.layoutParams as? FrameLayout.LayoutParams)?.let {
             it.width = sizePx
             it.height = sizePx
-            pet.layoutParams = it
+            petView.layoutParams = it
         }
         if (toolkitController?.isOpen != true) {
             (anchor.layoutParams as? FrameLayout.LayoutParams)?.let {
@@ -1025,7 +1139,11 @@ class RumiFloatingService : Service() {
         rumiView?.setWardrobeProfile(homeState.wardrobe)
         val personalityIntensity = homeProfile.optInt("intensity", 3).coerceIn(1, 5)
         rumiView?.intensityScale = 0.65f + ((personalityIntensity - 1) * 0.15f)
-        rumiView?.contentDescription = (homeProfile.optString("rumiName", "Rumi").ifBlank { "Rumi" }) + " floating companion"
+        (rumiView as? View)?.contentDescription = when {
+            isBlue -> "BLUE floating companion"
+            isGrey -> "GREY floating companion"
+            else -> (homeProfile.optString("rumiName", "Rumi").ifBlank { "Rumi" }) + " floating companion"
+        }
         // Rumi is the canonical companion: the same overlay floats over other
         // apps AND over Sheesh's Phone itself (launcher, Sheesh's Lyf, Rumi's
         // Home). It is only hidden by explicit user/permission decisions, never
@@ -1068,6 +1186,8 @@ class RumiFloatingService : Service() {
         val overlay = overlayParams ?: return
         val bubble = bubbleParams ?: return
         if (wrap.visibility != View.VISIBLE) return
+        if (isBlue) BlueBubbleStyle.setTail(wrap, overlay.y - dp(70) >= dp(24), ::dp)
+        else if (isGrey) GreyBubbleStyle.setTail(wrap, overlay.y - dp(70) >= dp(24))
         val (sw, sh) = screenMetrics()
         wrap.measure(
             View.MeasureSpec.makeMeasureSpec(dp(220), View.MeasureSpec.AT_MOST),
@@ -1110,14 +1230,18 @@ class RumiFloatingService : Service() {
         val homeProfile = RumiPreferences.getActiveHomeProfile(this)
         val personalityIntensity = homeProfile.optInt("intensity", 3).coerceIn(1, 5)
         val userName = homeProfile.optString("userName", "").trim()
-        var message = text
-        if (userName.isNotBlank() && homeProfile.optBoolean("useUserName", true) && kotlin.random.Random.nextFloat() < 0.22f && !message.contains(userName, ignoreCase = true)) {
+        var message = when {
+            isBlue -> BlueVoice.revoice(text)
+            isGrey -> GreyVoice.translateContextLine(text)
+            else -> text
+        }
+        if (!isJelly && userName.isNotBlank() && homeProfile.optBoolean("useUserName", true) && kotlin.random.Random.nextFloat() < 0.22f && !message.contains(userName, ignoreCase = true)) {
             message = "Hey $userName, " + message.replaceFirstChar { it.lowercase() }
         }
         val traits = homeProfile.optJSONArray("personalities")
         val activeTraits = (0 until (traits?.length() ?: 0)).mapNotNull { traits?.optString(it) }.toSet()
         val traitChance = (0.04f + personalityIntensity.coerceIn(1, 5) * 0.025f)
-        if (kotlin.random.Random.nextFloat() < traitChance) {
+        if (!isJelly && kotlin.random.Random.nextFloat() < traitChance) {
             val flavour = when (activeTraits.randomOrNull()) {
                 "sweet" -> " ♡"
                 "playful" -> " Hehe!"
@@ -1133,6 +1257,7 @@ class RumiFloatingService : Service() {
         }
         tv.text = message
         drawBubbleActions()
+        if (isBlue) BlueBubbleStyle.popIn(wrap)
         wrap.visibility = View.VISIBLE
         updateBubblePosition()
         bubbleHideRunnable?.let { handler.removeCallbacks(it) }
@@ -1174,6 +1299,8 @@ class RumiFloatingService : Service() {
                 layoutParams = lp
                 setOnClickListener { onBubbleAction(a) }
             }
+            if (isBlue) BlueBubbleStyle.styleActionButton(button, ::dp)
+            else if (isGrey) GreyBubbleStyle.styleActionButton(button, resources.displayMetrics.density)
             row.addView(button)
         }
         wrap.addView(row, LinearLayout.LayoutParams(dp(196), LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -1291,6 +1418,29 @@ class RumiFloatingService : Service() {
         // on, exactly as the native home-action intent behaved before this was
         // shared with the interaction panel.
         if (RumiPrefs.isStudyMode(this)) return
+        if (isGrey) {
+            when (action) {
+                "pet" -> if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("embarrassed", 3000L); showBubble(GreyVoice.line("pet")) }
+                "feed" -> { setTemporaryMood("eating", 4200L); showBubble(GreyVoice.line("feed"), 3000L) }
+                "hug" -> { setTemporaryMood("love", 3400L); showBubble(GreyVoice.line("hug"), 2800L) }
+                "play" -> { setTemporaryMood("excited", 5200L); showBubble(GreyVoice.line("play"), 2400L) }
+                "sleep" -> { RumiPrefs.setSleeping(this, true); RumiPrefs.setMood(this, "sleeping"); applyOverlayVisibility(); showBubble(GreyVoice.line("sleep")) }
+                "wake" -> wakeRumi()
+            }
+            return
+        }
+        if (isBlue) {
+            // BLUE's own reactions: he is startled, blushes, bounces — he does not purr.
+            when (action) {
+                "pet" -> if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("embarrassed", 3000L); blueView?.playPreset("wobble"); showBubble(BlueVoice.pet()) }
+                "feed" -> { setTemporaryMood("eating", 4200L); showBubble(BlueVoice.feed(), 3000L) }
+                "hug" -> { setTemporaryMood("love", 3400L); blueView?.playPreset("boing"); showBubble(BlueVoice.hug(), 2800L) }
+                "play" -> { setTemporaryMood("excited", 5200L); blueView?.playPreset("bounce"); showBubble(BlueVoice.play(), 2400L) }
+                "sleep" -> { RumiPrefs.setSleeping(this, true); RumiPrefs.setMood(this, "sleeping"); applyOverlayVisibility(); showBubble(BlueVoice.sleep()) }
+                "wake" -> wakeRumi()
+            }
+            return
+        }
         when (action) {
             "pet" -> if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("love", 2800L); showBubble("Prrrr~ that tickles! ♡") }
             "feed" -> { setTemporaryMood("eating", 4200L); showBubble("Nom nom nom! Thank you! 🍓", 3000L) }
@@ -1514,7 +1664,7 @@ class RumiFloatingService : Service() {
 
     private fun tileBackground(): StateListDrawable {
         val pressed = GradientDrawable().apply {
-            setColor(Color.parseColor("#33E889B0"))
+            setColor(if (isJelly) BluePalette.PRESSED else Color.parseColor("#33E889B0"))
             cornerRadius = dp(14).toFloat()
         }
         val normal = GradientDrawable().apply {
@@ -1536,10 +1686,10 @@ class RumiFloatingService : Service() {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.parseColor("#F728243A"), Color.parseColor("#F71A1E28"))
+                if (isJelly) intArrayOf(BluePalette.PANEL_TOP, BluePalette.PANEL_BOTTOM) else intArrayOf(Color.parseColor("#F728243A"), Color.parseColor("#F71A1E28"))
             ).apply {
                 cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.parseColor("#24FFFFFF"))
+                setStroke(dp(1), if (isJelly) BluePalette.PANEL_STROKE else Color.parseColor("#24FFFFFF"))
             }
             setPadding(dp(10), dp(10), dp(10), dp(10))
         }
@@ -1552,15 +1702,19 @@ class RumiFloatingService : Service() {
         val pinkDot = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#E889B0"))
+                setColor(if (isJelly) BluePalette.ACCENT else Color.parseColor("#E889B0"))
             }
         }
         titleRow.addView(pinkDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply {
             marginEnd = dp(6)
         })
         val header = TextView(this).apply {
-            text = "${RumiPreferences.getActiveHomeProfile(this@RumiFloatingService).optString("rumiName", "Rumi").ifBlank { "Rumi" }} · COMPANION"
-            setTextColor(Color.parseColor("#8A889C"))
+            text = when {
+                isBlue -> "BLUE · SQUISH PANEL"
+                isGrey -> "GREY · SQUISH PANEL"
+                else -> "${RumiPreferences.getActiveHomeProfile(this@RumiFloatingService).optString("rumiName", "Rumi").ifBlank { "Rumi" }} · COMPANION"
+            }
+            setTextColor(if (isJelly) BluePalette.TEXT_SOFT else Color.parseColor("#8A889C"))
             textSize = 10f
             letterSpacing = 0.14f
         }
@@ -1569,11 +1723,11 @@ class RumiFloatingService : Service() {
         fun addHeaderChip(label: String, onClick: () -> Unit) {
             val chip = TextView(this).apply {
                 text = label
-                setTextColor(Color.parseColor("#B5B1C8"))
+                setTextColor(if (isJelly) BluePalette.ACCENT else Color.parseColor("#B5B1C8"))
                 textSize = 9.5f
                 paint.isFakeBoldText = true
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#18FFFFFF"))
+                    setColor(if (isJelly) Color.parseColor("#1F4F7CE8") else Color.parseColor("#18FFFFFF"))
                     cornerRadius = dp(8).toFloat()
                 }
                 setPadding(dp(7), dp(2), dp(7), dp(2))
@@ -1658,7 +1812,7 @@ class RumiFloatingService : Service() {
                 val itemIdx = rowIdx + colIdx
                 if (itemIdx >= actions.size) break
                 val (iconId, label, onClick) = actions[itemIdx]
-                val iconColor = if (itemIdx % 2 == 0) lavender else pink
+                val iconColor = if (isJelly) (if (itemIdx % 2 == 0) BluePalette.ACCENT else BluePalette.ACCENT_ALT) else if (itemIdx % 2 == 0) lavender else pink
 
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
@@ -1673,12 +1827,13 @@ class RumiFloatingService : Service() {
                         onClick()
                     }
                 }
-                val iconView = CompanionIconView(this, iconId, iconColor)
-                tile.addView(iconView, LinearLayout.LayoutParams(dp(19), dp(19)))
+                val iconView: View = if (isJelly) BlueIconView(this, iconId, iconColor) else CompanionIconView(this, iconId, iconColor)
+                val iconSize = if (isJelly) dp(24) else dp(19)
+                tile.addView(iconView, LinearLayout.LayoutParams(iconSize, iconSize))
 
                 val labelTv = TextView(this).apply {
                     text = label
-                    setTextColor(Color.parseColor("#E8E6F0"))
+                    setTextColor(if (isJelly) BluePalette.TEXT else Color.parseColor("#E8E6F0"))
                     textSize = 9.2f
                     paint.isFakeBoldText = true
                     gravity = Gravity.CENTER
@@ -1758,6 +1913,48 @@ class RumiFloatingService : Service() {
         try { windowManager?.removeViewImmediate(panel) } catch (_: Exception) {}
     }
 
+    private fun releaseCharacter(view: RumiCharacterView?) {
+        when (view) {
+            is RumiSharedOverlayView -> runCatching { view.release() }
+            is BlueJellyView -> runCatching { view.release() }
+            is GreyOverlayView -> runCatching { view.release() }
+            else -> Unit
+        }
+    }
+
+    private fun stopThrow() {
+        throwPhysics?.stop()
+        throwPhysics = null
+        lastThrowNanos = 0L
+        Choreographer.getInstance().removeFrameCallback(throwCallback)
+    }
+
+    /**
+     * BLUE leaves the finger: a gentle release just lets the jelly ease back into shape; a real
+     * throw hands over to [BlueThrowPhysics] (air drag, elastic edges, impact reactions).
+     */
+    private fun releaseBlue(blue: BlueJellyView, vx: Float, vy: Float) {
+        val params = overlayParams ?: return
+        if (hypot(vx, vy) < dp(260)) { blue.setMotion(0f, 0f); return }
+        val (sw, sh) = screenMetrics()
+        val phys = BlueThrowPhysics(0f, maxOf(0, sw - params.width).toFloat(), dp(16).toFloat(), maxOf(dp(16), sh - params.height - dp(16)).toFloat())
+        phys.launch(params.x.toFloat(), params.y.toFloat(), vx * 0.9f, vy * 0.9f)
+        stopThrow()
+        throwPhysics = phys
+        Choreographer.getInstance().postFrameCallback(throwCallback)
+    }
+
+    /** If the persisted selection differs from the mascot on screen, swap windows (old one removed first). */
+    private fun syncMascot() {
+        if (lifecycle.stopping || !lifecycle.attached) return
+        if (MascotPrefs.get(this) == attachedMascot) return
+        if (toolkitController?.isOpen == true) toolkitController?.forceCloseImmediate()
+        attachOverlay()
+        behaviourController?.evaluateAndApply()
+        updateNotification()
+        stateListener?.invoke()
+    }
+
     private fun removeOverlayViews() {
         dismissInteractionPanel()
         // Clear the published state first so a re-entrant call (or a recovery
@@ -1765,6 +1962,8 @@ class RumiFloatingService : Service() {
         val container = rootContainer
         val bubble = bubbleContainer
         val pet = rumiView
+        stopThrow()
+        attachedMascot = null
         rootContainer = null
         rumiAnchorWrap = null
         rumiView = null
@@ -1785,7 +1984,7 @@ class RumiFloatingService : Service() {
         // Destroy the WebView only now that nothing references it. Destroying it
         // in onDetachedFromWindow used to leave a dead renderer behind whenever
         // the window was re-attached, which is what froze Rumi on screen.
-        pet?.release()
+        pet?.let { releaseCharacter(it) }
     }
 
     /**

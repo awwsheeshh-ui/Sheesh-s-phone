@@ -1132,6 +1132,14 @@
         settings: {}
       };
     },
+    async getMascot() {
+      const p = getRumiPlugin();
+      return p && p.getMascot ? await p.getMascot() : { mascot: null, unsupported: true };
+    },
+    async setMascot(mascot) {
+      const p = getRumiPlugin();
+      return p && p.setMascot ? await p.setMascot({ mascot }) : { ok: false, unsupported: true };
+    },
     async openOverlaySettings() {
       const p = getRumiPlugin();
       return p ? await p.openOverlaySettings() : { opened: false };

@@ -465,7 +465,7 @@
     if(sizeInput&&sizeVal){
       const dp=Number(st.sizeDp)||88;
       sizeInput.value=String(dp);sizeVal.textContent=dp+' dp';
-      if(sizePreviewArt){sizePreviewArt.innerHTML=window.ShytCompanionArt?.svg?.()||'♡';sizePreviewArt.style.width=dp+'px';sizePreviewArt.style.height=dp+'px'}
+      if(sizePreviewArt){sizePreviewArt.innerHTML=window.SheeshMascot?.avatarSvg?.()||window.ShytCompanionArt?.svg?.()||'♡';sizePreviewArt.style.width=dp+'px';sizePreviewArt.style.height=dp+'px'}
       sizeInput.oninput=()=>{const nextSize=Number(sizeInput.value);sizeVal.textContent=nextSize+' dp';rumiApi.updateConfig({sizeDp:nextSize}).catch(()=>{})};
       sizeInput.onchange=async()=>{await rumiApi.updateConfig({sizeDp:Number(sizeInput.value)});renderRumiNativeSettings()};
     }

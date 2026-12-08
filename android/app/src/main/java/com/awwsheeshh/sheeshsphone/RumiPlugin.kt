@@ -18,6 +18,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import com.awwsheeshh.sheeshsphone.grey.GreyExpression
 
 @CapacitorPlugin(
     name = "RumiOverlay",
@@ -94,6 +95,7 @@ class RumiPlugin : Plugin() {
             .put("opacity", RumiPrefs.getOpacity(context).toDouble())
             .put("speechBubbles", RumiPrefs.isSpeechBubbles(context))
             .put("mood", RumiPrefs.getMood(context))
+            .put("mascot", MascotPrefs.get(context).id)
             .put("sleeping", RumiPrefs.isSleeping(context))
             .put("contextState", ctxJson.optString("state", "IDLE"))
             .put("contextProp", ctxJson.optString("prop", "none"))
@@ -108,6 +110,37 @@ class RumiPlugin : Plugin() {
     @PluginMethod
     fun getStatus(call: PluginCall) {
         call.resolve(buildStatusObject())
+    }
+
+    /** The persisted floating mascot and the choices Rumi Home may offer. */
+    @PluginMethod
+    fun getMascot(call: PluginCall) {
+        call.resolve(
+            JSObject()
+                .put("mascot", MascotPrefs.get(context).id)
+                .put("available", org.json.JSONArray(Mascot.values().map { it.id }))
+        )
+    }
+
+    /**
+     * Switch the single active mascot. The selection is persisted first; a running overlay is then
+     * asked to rebuild itself (the service tears the old window down before attaching the new
+     * one), so only one mascot can ever be on screen.
+     */
+    @PluginMethod
+    fun setMascot(call: PluginCall) {
+        val raw = call.getString("mascot")
+        if (!Mascot.isValid(raw)) {
+            call.reject("Unknown mascot")
+            return
+        }
+        val changed = MascotPrefs.set(context, Mascot.fromId(raw))
+        if (changed && RumiFloatingService.isRunning) {
+            context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_MASCOT_CHANGED
+            })
+        }
+        call.resolve(buildStatusObject().put("ok", true).put("changed", changed))
     }
 
     @PluginMethod
@@ -448,7 +481,11 @@ class RumiPlugin : Plugin() {
      */
     @PluginMethod
     fun react(call: PluginCall) {
-        val mood = call.getString("mood")?.takeIf { it in RumiFloatingService.REACTABLE_MOODS }
+        val mood = call.getString("mood")?.takeIf {
+            it in RumiFloatingService.REACTABLE_MOODS ||
+                (MascotPrefs.get(context) == Mascot.BLUE && com.awwsheeshh.sheeshsphone.blue.BlueExpressions.has(it)) ||
+                (MascotPrefs.get(context) == Mascot.GREY && GreyExpression.fromId(it) != null)
+        }
         val message = call.getString("message")?.trim()?.take(220).orEmpty()
         val durationMs = (call.getInt("durationMs") ?: 2800).toLong().coerceIn(600L, 8000L)
         if (mood == null && message.isBlank()) {
