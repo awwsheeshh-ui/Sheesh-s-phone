@@ -40,3 +40,4 @@ For full technical audit, backup system guides, and Android build/install instru
 - [`docs/BACKUP_RESTORE_GUIDE.md`](docs/BACKUP_RESTORE_GUIDE.md)
 - [`docs/GOOGLE_DRIVE_SETUP.md`](docs/GOOGLE_DRIVE_SETUP.md)
 - [`docs/BACKUP_MIGRATIONS.md`](docs/BACKUP_MIGRATIONS.md)
+- [`docs/RUMI_LOCAL_AI.md`](docs/RUMI_LOCAL_AI.md) — on-device LiteRT-LM inference: pinned artifact, module isolation, and the acceptance gate
