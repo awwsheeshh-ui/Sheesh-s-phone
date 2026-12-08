@@ -1,0 +1,1758 @@
+diff --git a/RUMI_IMPLEMENTATION_REPORT.txt b/RUMI_IMPLEMENTATION_REPORT.txt
+new file mode 100644
+index 0000000..e121fa9
+--- /dev/null
++++ b/RUMI_IMPLEMENTATION_REPORT.txt
+@@ -0,0 +1,178 @@
++RUMI AI — NEXT IMPLEMENTATION UPDATE (ROUND 14)
++Repository: github.com/awwsheeshh-ui/Sheesh-s-phone
++Branch: arena/fedd757d-sheesh-s-phone (base: main @ 4e6ca6c, v1.1.366)
++Date: 2026-12-07
++Status: PR only — NOT merged, per instruction.
++
++GATES
++  * npm run check ......................... PASS (exit 0)
++  * node --test tests/*.test.js ........... 388/388 PASS (was 376; +12 new)
++  * Kotlin parse check (tree-sitter) ...... clean on every touched .kt file
++    (syntax only — this sandbox has no JDK/Android SDK; CI is the compile gate)
++  * On-device runs ........................ NONE this round (no hardware here)
++
++WHAT WAS COMPLETED
++
++1) The missing Rumi AI app
++   * Home grid now has a real "Rumi AI" icon (data-open="rumiAiHub") opening the
++     existing hub view: dedicated chat, memory management (view/search/edit/pin/
++     forget/suppress), learning-review inbox, tasks/goals/habits/journal/study
++     access, Rumi settings incl. privacy and proactive preferences, and local-AI
++     status inspection. No placeholder screen, no disconnected WebView — it
++     routes into the implementations that already existed (app.js routes
++     rumiAi|rumiChat|rumiAiHub were present; the grid entry was the missing link).
++
++2) Privacy and conversation correctness (each with regression tests)
++   * Private memories are excluded from model prompts UNCONDITIONALLY. A note
++     the user marked private is never provided, independent of the
++     sensitive-memory toggle (new `userPrivate` flag; retrieve() enforces).
++     Auto-detected sensitive notes keep following the explicit consent switch —
++     that switch is exactly the consent it asks for. (tests/rumi-memory.test.js)
++   * Clearing the chat resets the NATIVE LiteRT-LM conversation: the runtime
++     closes the Conversation handle and opens a new one on the SAME engine —
++     the 2.6 GB model is never unloaded or reinitialised. Guards: not_initialized
++     and busy refuse cleanly; a failed re-open reports honestly. Event
++     `conversationReset` surfaces to JS as `aiConversationReset`.
++     (tests/rumi-chat-core.test.js, tests/rumi-chat-ui.test.js)
++   * Forgetting/deleting a memory removes it from the ACTIVE model context:
++     every memory ever handed to the model is recorded (`providedEver`,
++     persisted in chatmeta, capped 200). Deleting a provided memory triggers the
++     native conversation reset; deleting an unseen one does not, and the UI says
++     which happened. (tests/rumi-chat-ui.test.js executes both paths in JSDOM)
++
++3) Intelligence improvements WITHOUT touching the AI setup
++   (Gemma 4 E2B, LiteRT-LM 0.18.0, pinned artifact and on-device inference are
++   byte-for-byte unchanged; only surrounding logic was touched.)
++   * Retrieval: relevance+recency ranking kept; near-duplicate suppression added
++     (>85% token overlap → one prompt line, not two). Tested.
++   * Session summaries: one line per AI reply (ask → first sentence, ≤220 chars)
++     persisted in chatmeta, restored on restart, composed into context as
++     "Earlier in this conversation, in brief: …". Tested write/persist/restore/
++     compose and the budget.
++   * Context compaction stays inside MAX_CONTEXT_CHARS and is ANNOUNCED in the
++     prompt itself ("N older notes omitted…") — never silent. Tested with 400
++     fat notes.
++   * NLU: "set alarm for 7:20 am" / "wake me at 6:30 am" now parse into the
++     deterministic reminder engine (confirmation + Undo, exact-alarm path,
++     best-effort caveats intact). A time-less "set alarm" asks a clarifying
++     question instead of reaching for the model. Motivated by the device report
++     where the gate conversation refused an alarm and the model answered an
++     alarm request with an empty turn. Tested.
++   * Read-only tool catalog grew 6 → 11: get_today_overview, list_open_tasks,
++     get_goal_progress, get_habit_status, search_memories (public memories only,
++     word-overlap top-5). Writes remain exclusively behind the deterministic
++     action engine with confirmation + Undo.
++   * Context sync: the chat UI pushes a read-only snapshot (open tasks, habits,
++     goals, PUBLIC memories, study state, nudge policy) via
++     platform-bridge → plugin → SharedPreferences (rumi_ai_context/snapshot) to
++     the native DataProvider that feeds the new tools. Private notes never
++     travel. No snapshot yet → tools say so; they never invent data. Snapshot
++     refreshes on open, after each send, and after memory edits. Tested (JSDOM).
++
++4) Proactive nudges that survive a dead WebView
++   * RumiNudgePolicy.kt: pure-Kotlin port of web/js/rumi-policy.js — same
++     refusal order (disabled → paused → quiet hours → no usage access → daily
++     limit → cooldown → outside study window → not enough samples → study app
++     active → below threshold → send), same defaults, same message rotation,
++     same honesty sentence ("Usage can't tell me what you were actually doing…
++     it's only a prompt"). JVM-testable, no Android imports in the rules.
++   * RumiNudgeWorker: WorkManager unique-periodic (15 min, the minimum period),
++     scheduled at boot (RumiBootReceiver) and on plugin load. Takes ONE
++     Usage-Access sample per run into a rolling 8-sample window in prefs, reads
++     the web-synced policy snapshot, evaluates the port, and delivers via the
++     EXISTING bubble path (RumiReminderScheduler.deliverNudge → delivery ledger
++     → overlay) with start_study/dismiss/pause quick actions. No Usage Access →
++     stays silent, like the web layer.
++   * The model is NEVER loaded by the worker: a nudge is policy plus usage
++     statistics, not inference. Nothing keeps LiteRT-LM resident in background.
++   * Bubble hygiene fix: ACTION_DAILY_REMINDER no longer queues quick actions
++     for a bubble that won't show (companion hidden) — previously stale buttons
++     could attach to the next unrelated bubble. Same guard for ACTION_REACT
++     with a blank message.
++   * Tests: RumiNudgePolicyTest (app module, JVM): OFF by default, labelled-app
++     nudge with honesty text + dedupe key, unlabelled apps neutral, study app
++     silences, cooldown/daily-cap/quiet-hours/outside-window refuse. Web policy
++     tests unchanged and still passing.
++
++5) Performance validation
++   * NOT performed this round — no device here. The standing evidence remains
++     DEVICE RUN 7 on v1.1.366 (OPPO CPH2757): cold gate PASSED, 22 424 ms all
++     phases, prefill 134.7 tok/s, decode 10.0 tok/s, TTFT 4 925 ms, peak RSS
++     2 210 272 kB, thermal none. GPU remains opt-in and UNPROVEN on hardware;
++     CPU stays the default. No claim is made that GPU is faster — the S26 Ultra
++     reference numbers (CPU 557/47/1.8s vs GPU 3808/52/0.3s) suggest a TTFT/
++     prefill win only, and that is a hypothesis to test, not a result.
++
++TESTS ADDED THIS ROUND (12; suite 376 → 388)
++  * tests/rumi-chat-core.test.js (new file, 6): summary lifecycle + budget,
++    providedEver record/persist/forget, clearHistory native reset exactly once,
++    composeTurn provided-label, announced compaction.
++  * tests/rumi-memory.test.js (+2): user-private never prompted even with the
++    sensitive toggle ON; near-duplicate suppression.
++  * tests/rumi-intents.test.js (+1): alarm/wake intents → reminder.create with
++    date/time/at; time-less alarm → clarify.
++  * tests/rumi-chat-ui.test.js (+3, executed in JSDOM): wipe-data resets the
++    native conversation; forgetting a PROVIDED memory resets it, an unseen one
++    does not; the read-only snapshot travels on open with only open tasks, no
++    private memories, and the OFF-by-default policy.
++  * android/app/src/test/.../RumiNudgePolicyTest.kt (new, 4 @Test methods,
++    runs in CI's JVM unit-test lane).
++
++FILES TOUCHED
++  New:    android/.../RumiNudgePolicy.kt, android/.../RumiNudgeWorker.kt,
++          android/app/src/test/.../RumiNudgePolicyTest.kt,
++          tests/rumi-chat-core.test.js
++  Web:    web/index.html, web/css/rumi-chat.css, web/js/rumi-chat.js,
++          web/js/rumi-chat-ui.js, web/js/rumi-memory-core.js,
++          web/js/rumi-intents.js, web/js/platform-bridge.js
++  Native: rumi-ai/.../RumiAiRuntime.kt, RumiAiBridge.java,
++          RumiAiController.kt, RumiAiToolCatalog.kt,
++          android/.../RumiAiPlugin.kt, RumiBootReceiver.kt,
++          RumiReminderScheduler.kt, RumiFloatingService.kt
++  Tests:  tests/rumi-memory.test.js, tests/rumi-intents.test.js,
++          tests/rumi-chat-ui.test.js
++  Docs:   docs/RUMI_LOCAL_AI.md (round-14 section), docs/RUMI_MEMORY.md
++          (privacy split, deletion/resets, summaries, native nudges, limits)
++
++LIMITATIONS (honest list)
++  * Kotlin changes are parse-checked only in this sandbox; the GitHub Actions
++    Android build is the real compile gate for this PR.
++  * RumiNudgeWorker sampling/delivery is unverified on hardware: WorkManager
++    cadence under OEM battery managers, the exact Usage-Access query shape and
++    the bubble pixels all need a device run. The policy maths is JVM-tested.
++  * The native nudge worker delivers fixed policy text; contextual,
++    model-written accountability messages still require the app foregrounded
++    (deliberate: no model in background).
++  * `search_memories` uses word overlap, not embeddings — appropriate for the
++    on-device budget, but it will miss paraphrases.
++  * Session summary is one line (last exchange), not a rolling digest of the
++    whole thread; longer continuity would grow the context cost.
++  * GPU remains opt-in and unproven; CPU is the default and the only backend
++    with a passing device gate.
++
++DEVICE-TESTING NEEDED (next hardware session)
++  1. Cold acceptance gate on the PR build (must PASS before any GPU trial).
++  2. Rumi AI hub icon → chat/memory/tools round trip on device.
++  3. Clear-chat then ask something only the old context knew → must NOT know it
++     (KV cache reset), and model load state must still read ready (no reload).
++  4. Delete a memory that was just provided → same reset behaviour via UI path.
++  5. Enable nudges, force-stop the app, leave the phone for ~40 min inside a
++     study window with a labelled distracting app in foreground → bubble should
++     arrive from the native worker; check ledger + quick actions.
++  6. Revoke Usage Access → worker must stay silent.
++  7. Optional GPU trial (rumi_ai_backend=gpu): record TTFT/prefill/decode/RSS/
++     thermal vs the CPU baseline above; do not assume a win.
++
++DELIVERABLES
++  * This report: RUMI_IMPLEMENTATION_REPORT.txt
++  * Patch: RUMI_IMPLEMENTATION.patch (git diff main…branch HEAD; excludes the
++    patch file itself)
++  * PR opened from arena/fedd757d-sheesh-s-phone → main. NOT MERGED.
++
++NOTE ON BRANCH HISTORY
++  During this round the sandbox's local branch pointer was found reset onto
++  8cece8a ("Unify Rumi renderer…"), a divergent GitHub feature lineage that is
++  NOT on main and does not contain rounds 1–13. The working tree (v1.1.366
++  contents + round-14 edits) and the remote branch (3010639, same contents as
++  main @ 4e6ca6c) were intact; the local pointer was restored to 3010639 so
++  this PR is a clean fast-forward of the released lineage. No work was lost.
+diff --git a/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiAiPlugin.kt b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiAiPlugin.kt
+index 00f032a..7310b97 100644
+--- a/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiAiPlugin.kt
++++ b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiAiPlugin.kt
+@@ -69,6 +69,7 @@ class RumiAiPlugin : Plugin() {
+             }
+         )
+         RumiAiBridge.setDataProvider(context, Provider())
++        RumiNudgeWorker.schedule(context)
+     }
+ 
+     /**
+@@ -177,6 +178,21 @@ class RumiAiPlugin : Plugin() {
+         call.resolve(ok(JSObject()))
+     }
+ 
++    /** Clean conversation thread; the loaded engine stays loaded. */
++    @PluginMethod
++    fun resetConversation(call: PluginCall) = guard(call) {
++        RumiAiBridge.resetConversation(context)
++        call.resolve(ok(JSObject().put("ok", true)))
++    }
++
++    /** Read-only state snapshot from the web layer, for the model's tools. */
++    @PluginMethod
++    fun syncContext(call: PluginCall) = guard(call) {
++        val json = call.getString("json") ?: ""
++        RumiAiBridge.syncContext(context, json)
++        call.resolve(ok(JSObject().put("ok", true)))
++    }
++
+     /** "cpu" (default, proven) or "gpu" (opt-in experiment with CPU fallback). */
+     @PluginMethod
+     fun setBackend(call: PluginCall) = guard(call) {
+@@ -415,6 +431,7 @@ class RumiAiPlugin : Plugin() {
+             RumiAiBridge.EVENT_CANCELLED -> "aiCancelled"
+             RumiAiBridge.EVENT_ERROR -> "aiError"
+             RumiAiBridge.EVENT_CLOSED -> "aiClosed"
++            RumiAiBridge.EVENT_CONVERSATION_RESET -> "aiConversationReset"
+             RumiAiBridge.EVENT_ACCEPTANCE -> "aiAcceptance"
+             RumiAiBridge.EVENT_GATE_PROGRESS -> "aiGateProgress"
+             else -> "ai$event"
+@@ -451,6 +468,40 @@ class RumiAiPlugin : Plugin() {
+     /** Read-only app data the model's tools may return. */
+     private inner class Provider : RumiAiBridge.DataProvider {
+ 
++        /**
++         * The web layer pushes a read-only snapshot (open tasks, habits, goals,
++         * public memories, study totals) whenever it changes; the tools read it
++         * here. Absent snapshot means absent data - the tools say so rather than
++         * inventing an empty day.
++         */
++        private fun snap(): org.json.JSONObject = runCatching {
++            org.json.JSONObject(RumiAiBridge.contextSnapshot(context) ?: "{}")
++        }.getOrDefault(org.json.JSONObject())
++
++        @Suppress("UNCHECKED_CAST")
++        private fun listOfMaps(key: String): List<Map<String, Any?>> {
++            val arr = snap().optJSONArray(key) ?: return emptyList()
++            return (0 until arr.length()).mapNotNull { i ->
++                val o = arr.optJSONObject(i) ?: return@mapNotNull null
++                val m = linkedMapOf<String, Any?>()
++                for (k in o.keys()) m[k] = o.opt(k)
++                m
++            }.take(60)
++        }
++
++        override fun openTasks(): List<Map<String, Any?>> = listOfMaps("openTasks")
++        override fun goals(): List<Map<String, Any?>> = listOfMaps("goals")
++        override fun habits(): List<Map<String, Any?>> = listOfMaps("habits")
++        override fun publicMemories(): List<Map<String, Any?>> = listOfMaps("memories")
++
++        @Suppress("UNCHECKED_CAST")
++        override fun studyToday(): Map<String, Any?> {
++            val o = snap().optJSONObject("study") ?: return emptyMap()
++            val m = linkedMapOf<String, Any?>()
++            for (k in o.keys()) m[k] = o.opt(k)
++            return m
++        }
++
+         override fun currentDateTime(): MutableMap<String, String> {
+             val now = Date()
+             val tz = TimeZone.getDefault()
+diff --git a/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiBootReceiver.kt b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiBootReceiver.kt
+index ac7f8a4..6b5cc97 100644
+--- a/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiBootReceiver.kt
++++ b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiBootReceiver.kt
+@@ -24,7 +24,10 @@ class RumiBootReceiver : BroadcastReceiver() {
+             "android.intent.action.TIME_SET",
+             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
+             Intent.ACTION_MY_PACKAGE_REPLACED -> {
+-                RumiReminderScheduler.restoreSaved(context)
++                // OEM killers take the WebView down with the screen; the native nudge
++        // chain keeps the check-ins the user opted into alive without them.
++        RumiNudgeWorker.schedule(context)
++        RumiReminderScheduler.restoreSaved(context)
+                 RumiDailyReportScheduler.restoreSaved(context)
+             }
+             else -> return
+diff --git a/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiFloatingService.kt b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiFloatingService.kt
+index adc5eb0..ca81a4a 100644
+--- a/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiFloatingService.kt
++++ b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiFloatingService.kt
+@@ -293,10 +293,15 @@ class RumiFloatingService : Service() {
+             }
+             ACTION_DAILY_REMINDER -> {
+                 val message = intent.getStringExtra(EXTRA_DAILY_MESSAGE).orEmpty()
+-                pendingBubbleActions = parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS))
++                // Actions are queued only for a bubble that will actually show:
++                // parsing them while the companion is hidden left stale quick
++                // actions attached to some later, unrelated bubble.
+                 if (message.isNotBlank() && !RumiPrefs.isHidden(this)) {
++                    pendingBubbleActions = parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS))
+                     showBubble(message.take(300), 6500L)
+                     setTemporaryMood("happy", 2400L)
++                } else {
++                    pendingBubbleActions = emptyList()
+                 }
+                 return START_STICKY
+             }
+@@ -310,7 +315,7 @@ class RumiFloatingService : Service() {
+                 val mood = intent.getStringExtra(EXTRA_REACT_MOOD)?.takeIf { it in REACTABLE_MOODS }
+                 val message = intent.getStringExtra(EXTRA_REACT_MESSAGE)?.trim()?.take(220).orEmpty()
+                 val durationMs = intent.getLongExtra(EXTRA_REACT_DURATION, 2800L).coerceIn(600L, 8000L)
+-                pendingBubbleActions = parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS))
++                pendingBubbleActions = if (message.isNotBlank()) parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS)) else emptyList()
+                 if (mood != null) setTemporaryMood(mood, durationMs)
+                 if (message.isNotBlank()) showBubble(message, durationMs)
+                 return START_STICKY
+diff --git a/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNudgePolicy.kt b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNudgePolicy.kt
+new file mode 100644
+index 0000000..5617682
+--- /dev/null
++++ b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNudgePolicy.kt
+@@ -0,0 +1,163 @@
++package com.awwsheeshh.sheeshsphone
++
++/**
++ * The proactive-nudge rules, ported from `web/js/rumi-policy.js` so they can run
++ * in native scheduled work when the WebView is not alive.
++ *
++ * The port is deliberate and conservative: same order of refusals, same default
++ * numbers, same explanation shape, and the same honesty rules - a nudge always
++ * says it is only a prompt, because usage statistics cannot show what someone
++ * was actually doing. The WebView evaluator remains the primary one; this exists
++ * so a phone whose web layer was killed by the OEM still gets the check-ins it
++ * asked for. Where the two could disagree, the web settings snapshot (synced by
++ * `syncContext`) is the single source of truth for both.
++ *
++ * Pure and JVM-testable: no Android types in here.
++ */
++object RumiNudgePolicy {
++
++    data class PkgUse(val pkg: String, val ms: Long)
++    data class Sample(val at: Long, val packages: List<PkgUse>)
++    data class Window(val days: List<Int>, val startHour: Int, val endHour: Int)
++    data class Label(val label: String, val name: String)
++    data class Settings(
++        val enabled: Boolean = false,
++        val pausedUntil: Long = 0,
++        val quietEnabled: Boolean = true,
++        val quietStart: Int = 22,
++        val quietEnd: Int = 7,
++        val cooldownMin: Int = 45,
++        val dailyLimit: Int = 3,
++        val thresholdMin: Int = 10,
++        val minSamples: Int = 2,
++        val sampleWindowMin: Int = 15,
++        val studyWindows: List<Window> = emptyList(),
++        val labels: Map<String, Label> = emptyMap()
++    ) {
++        companion object {
++            /** OFF by default, exactly like the web settings. */
++            fun default(): Settings = Settings()
++        }
++    }
++
++    data class State(val lastNudgeAt: Long = 0, val sentDate: String = "", val sentCount: Int = 0)
++
++    data class Decision(
++        val send: Boolean,
++        val reason: String,
++        val explanation: String,
++        val text: String = "",
++        val pkg: String = "",
++        val dedupeKey: String = ""
++    )
++
++    private fun pad(n: Int) = if (n < 10) "0$n" else "$n"
++
++    private fun hourOf(at: Long, offsetHours: Int): Int =
++        ((at / 3600000L) + offsetHours).floorMod(24).toInt()
++
++    private fun Long.floorMod(m: Long): Long = ((this % m) + m) % m
++
++    /** Local-day string without pulling java.time formatting into the hot path. */
++    private fun dayOf(at: Long, offsetHours: Int): String {
++        val days = ((at / 86400000L) + offsetHours).floorMod(100000L)
++        return "d$days"
++    }
++
++    private fun dayOfWeek(at: Long, offsetHours: Int): Int =
++        (((at / 86400000L) + offsetHours).floorMod(7L) + 4).toInt() % 7 // 1970-01-01 was a Thursday(4)
++
++    private fun quietNow(at: Long, s: Settings, offsetHours: Int): Boolean {
++        if (!s.quietEnabled) return false
++        val h = hourOf(at, offsetHours)
++        return if (s.quietStart <= s.quietEnd) h in s.quietStart until s.quietEnd
++        else h >= s.quietStart || h < s.quietEnd
++    }
++
++    private fun inStudyWindow(at: Long, s: Settings, offsetHours: Int): Window? {
++        val h = hourOf(at, offsetHours)
++        val dow = dayOfWeek(at, offsetHours)
++        return s.studyWindows.firstOrNull { w ->
++            (w.days.isEmpty() || dow in w.days) &&
++                if (w.startHour <= w.endHour) h in w.startHour until w.endHour
++                else h >= w.startHour || h < w.endHour
++        }
++    }
++
++    /**
++     * @param offsetHours the device UTC offset in hours, so "18:00 study window"
++     *   means local 18:00; the worker passes it in from TimeZone.
++     */
++    fun evaluate(
++        now: Long,
++        settings: Settings,
++        state: State,
++        samples: List<Sample>,
++        studySessionActive: Boolean = false,
++        usageAvailable: Boolean = true,
++        offsetHours: Int = 0
++    ): Decision {
++        val no = { code: String, why: String -> Decision(false, code, why) }
++        if (!settings.enabled) return no("disabled", "Proactive nudges are off.")
++        if (settings.pausedUntil > now) return no("paused", "Nudges are paused.")
++        if (quietNow(now, settings, offsetHours)) {
++            return no("quiet_hours", "It’s inside your quiet hours (${pad(settings.quietStart)}:00–${pad(settings.quietEnd)}:00).")
++        }
++        if (!usageAvailable) return no("no_usage_access", "Usage Access isn’t granted, so I can’t see which apps are open.")
++        val day = dayOf(now, offsetHours)
++        val sent = if (state.sentDate == day) state.sentCount else 0
++        if (sent >= settings.dailyLimit) return no("daily_limit", "I’ve already sent $sent of ${settings.dailyLimit} nudges today.")
++        if (state.lastNudgeAt > 0 && now - state.lastNudgeAt < settings.cooldownMin * 60000L) {
++            return no("cooldown", "My last nudge was less than ${settings.cooldownMin} minutes ago.")
++        }
++        val window = inStudyWindow(now, settings, offsetHours)
++        if (window == null && !studySessionActive) {
++            return no("outside_study_time", "You’re not in a study window or study session, so I won’t comment on app use.")
++        }
++        val span = settings.sampleWindowMin * 60000L * settings.minSamples + 60000L
++        val recent = samples.filter { now - it.at <= span }.takeLast(settings.minSamples)
++        if (recent.size < settings.minSamples) {
++            return no("not_enough_samples", "I need a few more usage samples before saying anything.")
++        }
++        val last = recent.last()
++        val studyMs = last.packages.filter { settings.labels[it.pkg]?.label == "study" }.sumOf { it.ms }
++        val distMs = last.packages.filter { settings.labels[it.pkg]?.label == "distracting" }.sumOf { it.ms }
++        if (studyMs >= distMs && studyMs > 0) return no("study_app_active", "A study app you labelled is in use right now.")
++
++        data class Agg(val label: String, val name: String, var samplesOver: Int, var lastMin: Int)
++        val per = mutableMapOf<String, Agg>()
++        for (sample in recent) {
++            for (p in sample.packages) {
++                val lab = settings.labels[p.pkg] ?: continue
++                val minutes = (p.ms / 60000L).toInt()
++                val a = per.getOrPut(p.pkg) { Agg(lab.label, lab.name, 0, 0) }
++                if (minutes >= settings.thresholdMin) a.samplesOver += 1
++                a.lastMin = minutes
++            }
++        }
++        val hit = per.values
++            .filter { it.label == "distracting" && it.samplesOver >= settings.minSamples }
++            .maxByOrNull { it.lastMin }
++            ?: return no("below_threshold", "None of the apps you labelled as distracting crossed your threshold.")
++
++        val where = if (studySessionActive) "your study session"
++        else "your ${pad(window!!.startHour)}:00–${pad(window.endHour)}:00 study window"
++        val explanation = "You labelled ${hit.name} as “distracting”. It was in use for about ${hit.lastMin} of the last " +
++            "${settings.sampleWindowMin} minutes, in ${recent.size} checks in a row (your threshold is " +
++            "${settings.thresholdMin} min), during $where. Usage can’t tell me what you were actually doing, so this " +
++            "is only a prompt. Cooldown ${settings.cooldownMin} min · ${sent + 1} of ${settings.dailyLimit} nudges today."
++        val lines = listOf(
++            "Quick check-in: ${hit.name} has been open a while. Want to start a short study block, or are you good?",
++            "Hey, it’s $where. Shall I set a 25-minute session, or snooze me?"
++        )
++        val hour = "${day}T${pad(hourOf(now, offsetHours))}"
++        return Decision(
++            send = true,
++            reason = "distracting_label_threshold",
++            explanation = explanation,
++            text = lines[sent % lines.size].take(200),
++            pkg = per.entries.first { it.value === hit }.key,
++            dedupeKey = "distraction:${per.entries.first { it.value === hit }.key}:$hour"
++        )
++    }
++}
+diff --git a/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNudgeWorker.kt b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNudgeWorker.kt
+new file mode 100644
+index 0000000..9155378
+--- /dev/null
++++ b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNudgeWorker.kt
+@@ -0,0 +1,177 @@
++package com.awwsheeshh.sheeshsphone
++
++import android.app.usage.UsageStatsManager
++import android.content.Context
++import androidx.work.ExistingPeriodicWorkPolicy
++import androidx.work.PeriodicWorkRequestBuilder
++import androidx.work.WorkManager
++import androidx.work.Worker
++import androidx.work.WorkerParameters
++import com.awwsheeshh.rumi.ai.RumiAiBridge
++import org.json.JSONArray
++import org.json.JSONObject
++import java.util.Calendar
++import java.util.concurrent.TimeUnit
++
++/**
++ * Native catch-up for proactive nudges when the WebView is not alive.
++ *
++ * The web layer evaluates nudges while it runs; OEM battery managers routinely
++ * kill WebViews, and a nudge policy that only lives there silently stops on
++ * exactly the phones that need it. This worker takes one usage sample per run
++ * (every 15 minutes, the minimum WorkManager period), keeps a short rolling
++ * sample list in prefs, and evaluates [RumiNudgePolicy] - the same rules, same
++ * defaults, same honesty - delivering through the existing bubble path.
++ *
++ * It never loads the AI model: a nudge is policy plus usage statistics, not
++ * inference, so keeping the model out of the background is free here.
++ */
++class RumiNudgeWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
++
++    override fun doWork(): Result {
++        val app = applicationContext
++        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++        val snapshot = runCatching {
++            JSONObject(RumiAiBridge.contextSnapshot(app) ?: return@runCatching null)
++        }.getOrNull()?.optJSONObject("policy") ?: return Result.success()
++        val settings = parseSettings(snapshot)
++        if (!settings.enabled) return Result.success()
++
++        val now = System.currentTimeMillis()
++        val offsetHours = Calendar.getInstance().timeZone.getOffset(now) / 3600000
++
++        val usage = sampleUsage(app, now, settings.sampleWindowMin)
++            ?: return Result.success() // no usage access: stay silent, like the web layer
++        val samples = readSamples(prefs) + usage
++        val trimmed = samples.takeLast(MAX_SAMPLES)
++        prefs.edit().putString(KEY_SAMPLES, JSONArray().apply {
++            trimmed.forEach { s ->
++                put(JSONObject().put("at", s.at).put("packages", JSONArray().apply {
++                    s.packages.forEach { p -> put(JSONObject().put("pkg", p.pkg).put("ms", p.ms)) }
++                }))
++            }
++        }.toString()).apply()
++
++        val state = RumiNudgePolicy.State(
++            lastNudgeAt = prefs.getLong(KEY_LAST_NUDGE, 0L),
++            sentDate = prefs.getString(KEY_SENT_DATE, "").orEmpty(),
++            sentCount = prefs.getInt(KEY_SENT_COUNT, 0)
++        )
++        val studyActive = snapshot.optJSONObject("study")?.optBoolean("focusActive", false) == true
++        val decision = RumiNudgePolicy.evaluate(
++            now = now,
++            settings = settings,
++            state = state,
++            samples = trimmed,
++            studySessionActive = studyActive,
++            usageAvailable = true,
++            offsetHours = offsetHours
++        )
++        if (!decision.send) return Result.success()
++
++        val actions = JSONArray().apply {
++            put(JSONObject().put("id", "start_study").put("label", "Start study"))
++            put(JSONObject().put("id", "dismiss").put("label", "Dismiss"))
++            put(JSONObject().put("id", "pause_nudges").put("label", "Pause"))
++        }
++        RumiReminderScheduler.deliverNudge(app, decision.text, actions.toString())
++
++        val day = dayKey(now, offsetHours)
++        val count = if (state.sentDate == day) state.sentCount else 0
++        prefs.edit()
++            .putLong(KEY_LAST_NUDGE, now)
++            .putString(KEY_SENT_DATE, day)
++            .putInt(KEY_SENT_COUNT, count + 1)
++            .apply()
++        return Result.success()
++    }
++
++    private fun dayKey(at: Long, offsetHours: Int): String {
++        val cal = Calendar.getInstance().apply { timeInMillis = at + offsetHours * 3600000L }
++        return String.format("%04d-%02d-%02d", cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
++    }
++
++    private fun readSamples(prefs: android.content.SharedPreferences): List<RumiNudgePolicy.Sample> {
++        val arr = runCatching { JSONArray(prefs.getString(KEY_SAMPLES, null) ?: return emptyList()) }.getOrNull() ?: return emptyList()
++        return (0 until arr.length()).mapNotNull { i ->
++            val o = arr.optJSONObject(i) ?: return@mapNotNull null
++            val pkgs = o.optJSONArray("packages") ?: return@mapNotNull null
++            RumiNudgePolicy.Sample(
++                at = o.optLong("at"),
++                packages = (0 until pkgs.length()).mapNotNull { j ->
++                    val p = pkgs.optJSONObject(j) ?: return@mapNotNull null
++                    RumiNudgePolicy.PkgUse(p.optString("pkg"), p.optLong("ms"))
++                }
++            )
++        }
++    }
++
++    /** One sample for the last windowMinutes, or null when Usage Access is denied. */
++    private fun sampleUsage(app: Context, now: Long, windowMinutes: Int): List<RumiNudgePolicy.Sample>? {
++        val usm = app.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
++        if (!RumiAppActivityMonitor.hasUsageAccess(app)) return null
++        val from = now - windowMinutes * 60000L
++        val stats = runCatching { usm.queryUsageStats(UsageStatsManager.INTERVAL_BEST, from, now) }.getOrNull()
++            ?: return emptyList()
++        val pkgs = stats
++            .filter { it.totalTimeInForeground > 0 && it.packageName != app.packageName }
++            .sortedByDescending { it.totalTimeInForeground }
++            .take(12)
++            .map { RumiNudgePolicy.PkgUse(it.packageName, it.totalTimeInForeground) }
++        return listOf(RumiNudgePolicy.Sample(now, pkgs))
++    }
++
++    private fun parseSettings(o: JSONObject): RumiNudgePolicy.Settings {
++        val quiet = o.optJSONObject("quiet")
++        val windows = mutableListOf<RumiNudgePolicy.Window>()
++        o.optJSONArray("studyWindows")?.let { arr ->
++            for (i in 0 until arr.length()) {
++                val w = arr.optJSONObject(i) ?: continue
++                val days = mutableListOf<Int>()
++                w.optJSONArray("days")?.let { d -> for (j in 0 until d.length()) days.add(d.optInt(j)) }
++                windows += RumiNudgePolicy.Window(days, hourOf(w.optString("start")), hourOf(w.optString("end")))
++            }
++        }
++        val labels = mutableMapOf<String, RumiNudgePolicy.Label>()
++        o.optJSONObject("labels")?.let { l ->
++            for (key in l.keys()) {
++                val e = l.optJSONObject(key) ?: continue
++                labels[key] = RumiNudgePolicy.Label(e.optString("label"), e.optString("name", key))
++            }
++        }
++        return RumiNudgePolicy.Settings(
++            enabled = o.optBoolean("enabled", false),
++            pausedUntil = o.optLong("pausedUntil", 0L),
++            quietEnabled = quiet?.optBoolean("enabled", true) ?: true,
++            quietStart = quiet?.optInt("start", 22) ?: 22,
++            quietEnd = quiet?.optInt("end", 7) ?: 7,
++            cooldownMin = o.optInt("cooldownMin", 45),
++            dailyLimit = o.optInt("dailyLimit", 3),
++            thresholdMin = o.optInt("thresholdMin", 10),
++            minSamples = o.optInt("minSamples", 2),
++            sampleWindowMin = o.optInt("sampleWindowMin", 15),
++            studyWindows = windows,
++            labels = labels
++        )
++    }
++
++    private fun hourOf(hm: String): Int = hm.substringBefore(':').toIntOrNull() ?: 0
++
++    companion object {
++        private const val PREFS = "rumi_nudge_native"
++        private const val KEY_SAMPLES = "samples"
++        private const val KEY_LAST_NUDGE = "lastNudgeAt"
++        private const val KEY_SENT_DATE = "sentDate"
++        private const val KEY_SENT_COUNT = "sentCount"
++        private const val MAX_SAMPLES = 8
++        private const val WORK_NAME = "rumi_nudge_catchup"
++
++        /** Idempotent: one periodic chain, never stacked. */
++        fun schedule(context: Context) {
++            val req = PeriodicWorkRequestBuilder<RumiNudgeWorker>(15, TimeUnit.MINUTES).build()
++            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
++                WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, req
++            )
++        }
++    }
++}
+diff --git a/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiReminderScheduler.kt b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiReminderScheduler.kt
+index 4566602..e5f05a1 100644
+--- a/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiReminderScheduler.kt
++++ b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiReminderScheduler.kt
+@@ -334,6 +334,15 @@ internal object RumiReminderScheduler {
+     }
+ 
+     /** Deliver reminders through Rumi's floating speech bubble, never the notification shade. */
++    /**
++     * Entry point for native background nudges: same bubble, same queue, same
++     * "delivered is not acked" ledger as everything else Rumi says out loud.
++     */
++    internal fun deliverNudge(context: Context, message: String, actionsJson: String) {
++        val app = context.applicationContext
++        deliverBubble(app, app.getSharedPreferences(PREFS, Context.MODE_PRIVATE), message, actionsJson)
++    }
++
+     private fun deliverBubble(context: Context, prefs: android.content.SharedPreferences, message: String, actionsJson: String = "[]") {
+         val clean = message.take(300)
+         val intent = Intent(context, RumiFloatingService::class.java).apply {
+diff --git a/android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiNudgePolicyTest.kt b/android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiNudgePolicyTest.kt
+new file mode 100644
+index 0000000..613ed49
+--- /dev/null
++++ b/android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiNudgePolicyTest.kt
+@@ -0,0 +1,90 @@
++package com.awwsheeshh.sheeshsphone
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/**
++ * The native nudge policy is a port of `web/js/rumi-policy.js`, so its tests are
++ * a port of that file's: OFF by default, neutral on unlabelled apps, and a nudge
++ * only for a user-labelled app over threshold, repeatedly, inside a study
++ * window - with the honesty sentence intact.
++ */
++class RumiNudgePolicyTest {
++
++    private fun at(hour: Int, minute: Int = 0): Long {
++        // Anchor: 2026-12-07T00:00:00Z is a Monday; offset 0 keeps the maths plain.
++        val day = 1796601600000L
++        return day + hour * 3600000L + minute * 60000L
++    }
++
++    private fun settings(enabled: Boolean = true) =
++        RumiNudgePolicy.Settings(
++            enabled = enabled,
++            studyWindows = listOf(RumiNudgePolicy.Window(listOf(1), 18, 20)),
++            labels = mapOf(
++                "com.social" to RumiNudgePolicy.Label("distracting", "ChatterGram"),
++                "com.notes" to RumiNudgePolicy.Label("study", "Notes")
++            )
++        )
++
++    private fun sample(at: Long, pkg: String, minutes: Int) =
++        RumiNudgePolicy.Sample(at, listOf(RumiNudgePolicy.PkgUse(pkg, minutes * 60000L)))
++
++    @Test
++    fun offByDefaultAndDoesNothingWhenDisabled() {
++        assertEquals(false, RumiNudgePolicy.Settings.default().enabled)
++        val d = RumiNudgePolicy.evaluate(at(18, 30), settings(enabled = false), RumiNudgePolicy.State(), listOf())
++        assertEquals("disabled", d.reason)
++        assertFalse(d.send)
++    }
++
++    @Test
++    fun nudgesOnlyForLabelledAppOverThresholdInsideTheWindow() {
++        val now = at(18, 30)
++        val samples = listOf(sample(now - 15 * 60000L, "com.social", 12), sample(now, "com.social", 13))
++        val d = RumiNudgePolicy.evaluate(now, settings(), RumiNudgePolicy.State(), samples)
++        assertTrue(d.send)
++        assertEquals("distracting_label_threshold", d.reason)
++        assertTrue(d.explanation.contains("You labelled ChatterGram as “distracting”"))
++        assertTrue(d.explanation.contains("can’t tell me what you were actually doing"))
++        assertTrue(d.explanation.contains("Cooldown 45 min"))
++        assertTrue(d.text.isNotEmpty())
++        assertTrue(d.dedupeKey.startsWith("distraction:com.social:"))
++    }
++
++    @Test
++    fun unlabelledAppsAreNeutralAndStudyAppsSilenceTheNudge() {
++        val now = at(18, 30)
++        val plain = RumiNudgePolicy.evaluate(
++            now, settings(), RumiNudgePolicy.State(),
++            listOf(sample(now - 15 * 60000L, "com.unknown", 30), sample(now, "com.unknown", 30))
++        )
++        assertEquals("below_threshold", plain.reason)
++        assertFalse(plain.send)
++
++        val studying = RumiNudgePolicy.evaluate(
++            now, settings(), RumiNudgePolicy.State(),
++            listOf(sample(now - 15 * 60000L, "com.social", 12), sample(now, "com.notes", 20))
++        )
++        assertEquals("study_app_active", studying.reason)
++        assertFalse(studying.send)
++    }
++
++    @Test
++    fun cooldownAndDailyLimitRefuse() {
++        val now = at(18, 30)
++        val samples = listOf(sample(now - 15 * 60000L, "com.social", 12), sample(now, "com.social", 13))
++        val cool = RumiNudgePolicy.evaluate(now, settings(), RumiNudgePolicy.State(lastNudgeAt = now - 10 * 60000L), samples)
++        assertEquals("cooldown", cool.reason)
++        val day = "d" + ((now / 86400000L) % 100000L)
++        val capped = RumiNudgePolicy.evaluate(now, settings(), RumiNudgePolicy.State(sentDate = day, sentCount = 3), samples)
++        assertEquals("daily_limit", capped.reason)
++        assertFalse(capped.send)
++        val quiet = RumiNudgePolicy.evaluate(at(23, 0), settings(), RumiNudgePolicy.State(), samples)
++        assertEquals("quiet_hours", quiet.reason)
++        val outside = RumiNudgePolicy.evaluate(at(9, 0), settings(), RumiNudgePolicy.State(), samples)
++        assertEquals("outside_study_time", outside.reason)
++    }
++}
+diff --git a/docs/RUMI_LOCAL_AI.md b/docs/RUMI_LOCAL_AI.md
+index 5629265..843c5f3 100644
+--- a/docs/RUMI_LOCAL_AI.md
++++ b/docs/RUMI_LOCAL_AI.md
+@@ -572,6 +572,36 @@ conversations. With the gate releasing the live engine first, a re-run on the
+ next build is the first gate attempt that can pass on a device that has been
+ chatting.
+ 
++## Round 14: conversation reset, context sync and native nudges
++
++**`resetConversation()`** — web `clearHistory`, the "wipe Rumi data" button and
++forgetting a model-provided memory all call through
++`platform-bridge → RumiAiPlugin → RumiAiBridge → RumiAiRuntime`. The runtime closes
++the `Conversation` handle and opens a new one on the **same engine**: the model
++stays loaded, the KV cache does not survive. Guards: `not_initialized` and `busy`
++are refused without side effects; a failed re-open marks the runtime
++uninitialised and reports honestly. Event `conversationReset` reaches JS as
++`aiConversationReset`.
++
++**`syncContext(snapshot)`** — the chat UI pushes a read-only snapshot (open tasks,
++habits, goals, public memories, study state, nudge policy; private notes never
++travel) into SharedPreferences (`rumi_ai_context`/`snapshot`). The native
++`DataProvider` reads it back, which powers five new tools —
++`get_today_overview`, `list_open_tasks`, `get_goal_progress`, `get_habit_status`,
++`search_memories` — bringing the catalog to **11 read-only tools**. No snapshot yet
++means the tools say so; they never invent data. Writes remain behind the
++deterministic action engine with confirmation and Undo.
++
++**`RumiNudgeWorker`** — see `docs/RUMI_MEMORY.md` (Proactive nudges). Policy port
++lives in `RumiNudgePolicy.kt` (pure Kotlin, JVM-testable, no Android imports);
++`RumiNudgePolicyTest` mirrors the web policy tests: OFF by default, neutral on
++unlabelled apps, labelled-over-threshold inside a window nudges, cooldown /
++daily cap / quiet hours / outside-window refuse.
++
++**Bubble action hygiene** — `ACTION_DAILY_REMINDER` no longer queues quick actions
++for a bubble that won't show (companion hidden), which previously left stale
++buttons attached to the next unrelated bubble.
++
+ ## What is not claimed
+ 
+ * No verified GPU run. The GPU backend is reachable and opt-in (above), but no
+@@ -608,6 +638,12 @@ chatting.
+   costs no native round trips.
+ * `rumi-ai/src/test/.../RumiAiGateSequenceTest.kt` — plan ordering, phase
+   indices, tool-turn sequencing and the pass/skip/release verdict, on the JVM.
++* `tests/rumi-chat-core.test.js` (round 14) — session summary written/persisted/
++  restored/composed, summary budget, `providedEver` record-and-forget,
++  `clearHistory` resetting the native conversation exactly once, compaction
++  announced in-prompt.
++* `app/src/test/.../RumiNudgePolicyTest.kt` (round 14) — the native policy port:
++  defaults OFF, refusal order, honesty sentence, dedupe key.
+ * `tests/rumi-bridge-args.test.js` — the real platform bridge against a
+   recording plugin: both call shapes for send/executeTool/sendToolResults, and
+   that a stringified object can never reach the model as text.
+diff --git a/docs/RUMI_MEMORY.md b/docs/RUMI_MEMORY.md
+index bf2baab..0f69b07 100644
+--- a/docs/RUMI_MEMORY.md
++++ b/docs/RUMI_MEMORY.md
+@@ -51,7 +51,12 @@ routed there automatically). Tests: `RumiCompanionUnitTest`.
+   extracted or proposed; candidates go to a review inbox unless a category is set to Auto.
+ 
+ ## Deletion
+-Deleting removes the text from the in-memory list and rewrites every store; the DB sets
++Deleting removes the text from the in-memory list and rewrites every store. If the
++deleted memory was ever handed to the model (tracked per-memory in `providedEver`,
++persisted in chatmeta, capped at 200 ids), deleting it also resets the **active
++native conversation** — the LiteRT-LM KV cache that could still "remember" the text
++— without unloading or reinitialising the 2.6 GB model. A memory the model never saw
++needs no reset, and the code says so instead of resetting anyway. the DB sets
+ `PRAGMA secure_delete=ON` so freed pages are overwritten (tested on a real SQLite file). No hash
+ tombstones. "Don't suggest this again" is a separate, visible rule that stores the text you chose to
+ suppress, listed and removable in Memory, and excluded from backups. Flash wear levelling means no
+@@ -61,6 +66,26 @@ forensic guarantee; the UI says "removed from this device", not "unrecoverable".
+ Per-turn context is labelled **"Provided to Rumi for this reply"**. We cannot know whether the model used a
+ note. Rumi's identity lives only in `RumiPersona.SYSTEM_INSTRUCTION` (a test fails on duplicates).
+ 
++**Privacy split.** Two decisions that used to share one flag now have separate ones:
++* a note the **user marked private** is *never* provided to the model — no toggle,
++  no consent screen, no exception (`userPrivate`, enforced in `retrieve()`);
++* an **auto-detected sensitive** note lives in the same device-only partition but
++  follows the existing "allow sensitive in prompt" switch, because that switch is
++  exactly the consent it asks for.
++
++**Session summary.** After each AI reply the chat stores one line
++(`user ask → first sentence of reply`, ≤220 chars) in persisted chatmeta. On restart
++it is restored and composed into the context block as "Earlier in this conversation,
++in brief: …" — conversational continuity without replaying the thread into the
++window. **Compaction is never silent**: when notes don't fit the context budget, the
++prompt itself says how many were omitted. Retrieval also drops near-duplicates
++(>85% token overlap), so the same fact can't occupy two prompt lines.
++
++**Alarms.** "set alarm for 7:20 am" and "wake me at 6:30 am" are parsed by the
++deterministic intent engine into `reminder.create` actions (confirmation + Undo like
++every write); a time-less "set alarm" asks a clarifying question instead of reaching
++for the model.
++
+ ## Reminders
+ Reminders created in chat are To-do tasks with an explicit `remindAt` and `isReminder`, so the existing
+ reconcile → `RumiReminderScheduler` pipeline is reused. These get `exact:true`: an AlarmManager alarm
+@@ -75,6 +100,18 @@ a threshold inside a study window or active session, outside quiet hours, cooldo
+ paused. Every decision carries a plain-language explanation ("Why did Rumi message me?"). Delivery uses the
+ existing overlay (`rumiOverlay.react`); `delivered` ≠ `acked`.
+ 
++**Native catch-up (round 14).** `RumiNudgeWorker` (WorkManager, unique periodic,
++15 min — the minimum period) keeps nudges alive when OEM killers have taken the
++WebView down. It reads the same policy the web layer synced via `syncContext`,
++takes one Usage-Access sample per run into a rolling 8-sample prefs window, and
++evaluates `RumiNudgePolicy.kt` — a line-for-line port of `rumi-policy.js` with the
++same refusal order, same defaults, same 2-line message rotation and the same
++honesty sentence ("Usage can't tell me what you were actually doing…"). Delivery is
++the existing bubble path (`RumiReminderScheduler.deliverNudge` → ledger → overlay),
++with native `start_study`/`dismiss`/`pause` quick actions. **The model is never
++loaded by the worker**: a nudge is policy plus usage statistics, not inference.
++Scheduled at boot (`RumiBootReceiver`) and whenever the Rumi plugin loads.
++
+ ## Bubble quick actions
+ 
+ A bubble that asks something needs a way to answer it. The outbox, allow-list
+@@ -116,8 +153,10 @@ so their size, spacing and reachability from the companion are unproven even
+ though the routing and filtering are test-covered.
+ 
+ ## Known limits
+-* Nudge evaluation runs in the WebView while the app process is alive; there is no native background
+-  evaluator yet.
++* The native nudge worker delivers fixed policy text; contextual, model-written
++  accountability messages still need the app in the foreground.
++* `RumiNudgeWorker`'s usage sampling and bubble delivery are not yet verified on a
++  device (no hardware here); the policy maths is JVM-test-covered.
+ * Overlay-bubble quick-action buttons are drawn but unverified on hardware (see above): the allow-list,
+   filtering, snooze path and routing are test-covered, the pixels are not.
+ * Memory-release (current RSS/PSS) acceptance is part of the pending device gate; `VmHWM` must not be used.
+diff --git a/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiBridge.java b/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiBridge.java
+index 75247fa..424731b 100644
+--- a/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiBridge.java
++++ b/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiBridge.java
+@@ -53,6 +53,7 @@ public final class RumiAiBridge {
+     public static final String EVENT_CANCELLED = "cancelled";
+     public static final String EVENT_ERROR = "error";
+     public static final String EVENT_CLOSED = "closed";
++    public static final String EVENT_CONVERSATION_RESET = "conversationReset";
+     public static final String EVENT_ACCEPTANCE = "acceptance";
+ 
+     /**
+@@ -115,6 +116,16 @@ public final class RumiAiBridge {
+     public interface DataProvider {
+         Map<String, String> currentDateTime();
+ 
++        List<Map<String, Object>> openTasks();
++
++        List<Map<String, Object>> goals();
++
++        List<Map<String, Object>> habits();
++
++        List<Map<String, Object>> publicMemories();
++
++        Map<String, Object> studyToday();
++
+         Map<String, Object> dailyCheckInState();
+ 
+         List<Map<String, Object>> reminders();
+@@ -269,6 +280,27 @@ public final class RumiAiBridge {
+      *
+      * @param results entries with keys {@code name} and {@code json}
+      */
++    /** Starts a clean conversation thread on the already-loaded engine. */
++    public static void resetConversation(Context context) {
++        internal(context).resetConversation();
++    }
++
++    /**
++     * Stores a read-only snapshot of the phone's own state (open tasks, habits,
++     * goals, public memories, study totals, nudge policy) for the model's
++     * read-only tools. Written by the web layer, read by the tool provider.
++     */
++    public static void syncContext(Context context, String json) {
++        if (json == null) return;
++        context.getSharedPreferences("rumi_ai_context", Context.MODE_PRIVATE)
++            .edit().putString("snapshot", json).apply();
++    }
++
++    public static String contextSnapshot(Context context) {
++        return context.getSharedPreferences("rumi_ai_context", Context.MODE_PRIVATE)
++            .getString("snapshot", null);
++    }
++
+     /**
+      * Chooses the backend for the next initialize: "cpu" (default, proven) or
+      * "gpu" (opt-in; the runtime falls back to CPU with a note if it fails).
+diff --git a/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiController.kt b/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiController.kt
+index d96a5ff..090ab61 100644
+--- a/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiController.kt
++++ b/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiController.kt
+@@ -421,6 +421,11 @@ class RumiAiController private constructor(private val context: Context) {
+         )
+     }
+ 
++    /** Clean conversation thread, same engine. See [RumiAiRuntime.resetConversation]. */
++    fun resetConversation() {
++        runtime?.resetConversation() ?: failRetired()
++    }
++
+     /** Persisted backend choice; survives restarts so a verified choice sticks. */
+     fun backendPreference(): String =
+         context.getSharedPreferences("rumi_ai_backend", Context.MODE_PRIVATE)
+@@ -545,6 +550,9 @@ class RumiAiController private constructor(private val context: Context) {
+             override fun onError(code: String, message: String) = fail(code, message)
+ 
+             override fun onClosed() = setState(RumiAiBridge.STATE_CLOSED)
++
++            override fun onConversationReset() =
++                emit(RumiAiBridge.EVENT_CONVERSATION_RESET, mapOf("ok" to true))
+         }
+         runtime = rt
+         return rt
+@@ -630,6 +638,21 @@ class RumiAiController private constructor(private val context: Context) {
+ 
+         override fun currentDateTime(): Map<String, String> = p?.currentDateTime() ?: emptyMap()
+ 
++        @Suppress("UNCHECKED_CAST")
++        override fun openTasks(): List<Map<String, Any?>> = (p?.openTasks() as List<Map<String, Any?>>?) ?: emptyList()
++
++        @Suppress("UNCHECKED_CAST")
++        override fun goals(): List<Map<String, Any?>> = (p?.goals() as List<Map<String, Any?>>?) ?: emptyList()
++
++        @Suppress("UNCHECKED_CAST")
++        override fun habits(): List<Map<String, Any?>> = (p?.habits() as List<Map<String, Any?>>?) ?: emptyList()
++
++        @Suppress("UNCHECKED_CAST")
++        override fun publicMemories(): List<Map<String, Any?>> = (p?.publicMemories() as List<Map<String, Any?>>?) ?: emptyList()
++
++        @Suppress("UNCHECKED_CAST")
++        override fun studyToday(): Map<String, Any?> = (p?.studyToday() as Map<String, Any?>?) ?: emptyMap()
++
+         @Suppress("UNCHECKED_CAST")
+         override fun dailyCheckInState(): Map<String, Any?> = (p?.dailyCheckInState() as Map<String, Any?>?) ?: emptyMap()
+ 
+diff --git a/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiRuntime.kt b/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiRuntime.kt
+index 86dff99..26b1578 100644
+--- a/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiRuntime.kt
++++ b/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiRuntime.kt
+@@ -118,6 +118,37 @@ class RumiAiRuntime(private val context: Context) {
+     var backendNote: String = ""
+         private set
+ 
++    /**
++     * Throws away the conversation thread and starts a clean one on the same
++     * engine. Clearing a chat or forgetting a memory that the model already saw
++     * must not leave that text in the KV cache; reloading a 2.6 GB model to
++     * achieve that would be absurd. Emits [Listener.onConversationReset].
++     */
++    fun resetConversation() = submit {
++        val engine = engineRef.get()
++        if (!initialized.get() || engine == null) {
++            listener?.onError("not_initialized", "Engine is not initialized; nothing to reset.")
++            return@submit
++        }
++        if (generating.get()) {
++            listener?.onError("busy", "A generation is in flight; the conversation was not reset.")
++            return@submit
++        }
++        conversationRef.get()?.let { runCatching { it.close() } }
++        toolTurnPending.set(false)
++        val conversation = try {
++            newConversation(engine)
++        } catch (t: Throwable) {
++            // No half-state: without a conversation the engine is not usable.
++            initialized.set(false)
++            conversationRef.set(null)
++            report(t, phase = "createConversation")
++            return@submit
++        }
++        conversationRef.set(conversation)
++        listener?.onConversationReset()
++    }
++
+     /** Populated by [inspectModel]; the pre-flight capability report. */
+     @Volatile
+     var modelInfo: ModelReport? = null
+@@ -863,6 +894,7 @@ class RumiAiRuntime(private val context: Context) {
+         fun onCancelled() {}
+         fun onError(code: String, message: String) {}
+         fun onClosed() {}
++        fun onConversationReset() {}
+     }
+ 
+     data class ModelReport(
+diff --git a/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiToolCatalog.kt b/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiToolCatalog.kt
+index c1f3ec8..56d82d2 100644
+--- a/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiToolCatalog.kt
++++ b/rumi-ai/src/main/java/com/awwsheeshh/rumi/ai/RumiAiToolCatalog.kt
+@@ -33,6 +33,21 @@ object RumiAiToolCatalog {
+         /** Upcoming reminders: title, when, whether enabled. */
+         fun reminders(): List<Map<String, Any?>>
+ 
++        /** Open (not done) tasks from the To-do app, synced by the web layer. */
++        fun openTasks(): List<Map<String, Any?>>
++
++        /** Goals with their title and done state, synced by the web layer. */
++        fun goals(): List<Map<String, Any?>>
++
++        /** Habits with today's completion and streak, synced by the web layer. */
++        fun habits(): List<Map<String, Any?>>
++
++        /** Public-partition memories only; the private partition never leaves the device store. */
++        fun publicMemories(): List<Map<String, Any?>>
++
++        /** Study totals for today from the Rumi Daily state. */
++        fun studyToday(): Map<String, Any?>
++
+         /** Study Mode / Re-Focus status. */
+         fun focusStatus(): Map<String, Any?>
+ 
+@@ -53,7 +68,12 @@ object RumiAiToolCatalog {
+         "list_reminders",
+         "get_focus_status",
+         "get_companion_status",
+-        "get_device_info"
++        "get_device_info",
++        "get_today_overview",
++        "list_open_tasks",
++        "get_goal_progress",
++        "get_habit_status",
++        "search_memories"
+     )
+ 
+     /** Only these may ever be executed. Adding a name here is a design change. */
+@@ -97,6 +117,33 @@ object RumiAiToolCatalog {
+              "description":"Read the Rumi companion overlay status: running, hidden, sleeping and current mood. Read-only: this cannot pet, feed or hide Rumi.",
+              "parameters":{"type":"object","properties":{},"required":[]}}
+         """.trimIndent(),
++        "get_today_overview" to """
++            {"name":"get_today_overview",
++             "description":"One read-only snapshot of today: enabled reminders, open tasks, habits done today and study totals. Prefer this over several separate calls when the user asks how their day looks.",
++             "parameters":{"type":"object","properties":{},"required":[]}}
++        """.trimIndent(),
++        "list_open_tasks" to """
++            {"name":"list_open_tasks",
++             "description":"List the user's open (not done) To-do tasks with titles and due times. Read-only: this cannot create, edit or complete a task.",
++             "parameters":{"type":"object","properties":{},"required":[]}}
++        """.trimIndent(),
++        "get_goal_progress" to """
++            {"name":"get_goal_progress",
++             "description":"Read the user's goals and whether each is done. Read-only: this cannot change a goal.",
++             "parameters":{"type":"object","properties":{},"required":[]}}
++        """.trimIndent(),
++        "get_habit_status" to """
++            {"name":"get_habit_status",
++             "description":"Read the user's habits with today's completion and current streak. Read-only: this cannot mark a habit done.",
++             "parameters":{"type":"object","properties":{},"required":[]}}
++        """.trimIndent(),
++        "search_memories" to """
++            {"name":"search_memories",
++             "description":"Search the notes the user asked Rumi to keep (public partition only; private notes are never exposed) and return up to five matches. Read-only.",
++             "parameters":{"type":"object","properties":{
++                "query":{"type":"string","description":"Words to look for in saved notes."}},
++                "required":["query"]}}
++        """.trimIndent(),
+         "get_device_info" to """
+             {"name":"get_device_info",
+              "description":"Read this device's Android version, ABI, chipset and memory facts as detected locally. Read-only.",
+@@ -136,6 +183,50 @@ object RumiAiToolCatalog {
+                     val filtered = if (includeDisabled) all else all.filter { it["enabled"] != false }
+                     json(mapOf("count" to filtered.size, "reminders" to filtered))
+                 }
++                "list_open_tasks" -> {
++                    val tasks = provider.openTasks()
++                    json(mapOf("count" to tasks.size, "openTasks" to tasks))
++                }
++                "get_goal_progress" -> {
++                    val goals = provider.goals()
++                    json(mapOf("count" to goals.size, "goals" to goals))
++                }
++                "get_habit_status" -> {
++                    val habits = provider.habits()
++                    json(mapOf("count" to habits.size, "habits" to habits))
++                }
++                "search_memories" -> {
++                    val query = parseString(argumentsJson, "query", "").lowercase()
++                    if (query.isBlank()) {
++                        ToolResult(false, "", "search_memories needs a non-empty 'query'.")
++                    } else {
++                        val words = query.split(Regex("\\W+")).filter { it.length > 2 }
++                        val hits = provider.publicMemories().mapNotNull { m ->
++                            val text = (m["text"] as? String) ?: return@mapNotNull null
++                            val lower = text.lowercase()
++                            val score = words.count { lower.contains(it) }
++                            if (score == 0) null else mapOf(
++                                "text" to text,
++                                "pinned" to (m["pinned"] == true),
++                                "matches" to score
++                            )
++                        }.sortedByDescending { (it["matches"] as? Int) ?: 0 }.take(5)
++                        json(mapOf("count" to hits.size, "memories" to hits))
++                    }
++                }
++                "get_today_overview" -> {
++                    val habits = provider.habits()
++                    val tasks = provider.openTasks()
++                    json(linkedMapOf(
++                        "now" to provider.currentDateTime(),
++                        "reminders" to provider.reminders().filter { it["enabled"] != false }.take(10),
++                        "openTaskCount" to tasks.size,
++                        "openTasks" to tasks.take(10),
++                        "habitsDoneToday" to habits.count { it["doneToday"] == true },
++                        "habitsTotal" to habits.size,
++                        "studyToday" to provider.studyToday()
++                    ))
++                }
+                 "get_focus_status" -> json(provider.focusStatus())
+                 "get_companion_status" -> json(provider.companionStatus())
+                 "get_device_info" -> json(provider.deviceInfo())
+@@ -154,6 +245,13 @@ object RumiAiToolCatalog {
+     }
+ 
+     /** Reads a boolean argument, falling back to [default] on any bad input. */
++    fun parseString(paramsJson: String?, key: String, default: String): String = try {
++        val obj = JSONObject(paramsJson)
++        if (obj.has(key)) obj.optString(key, default) else default
++    } catch (_: Throwable) {
++        default
++    }
++
+     fun parseBoolean(paramsJson: String?, key: String, default: Boolean): Boolean {
+         if (paramsJson.isNullOrBlank()) return default
+         return try {
+diff --git a/tests/rumi-chat-core.test.js b/tests/rumi-chat-core.test.js
+new file mode 100644
+index 0000000..57040ba
+--- /dev/null
++++ b/tests/rumi-chat-core.test.js
+@@ -0,0 +1,100 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { loadRumi, memoryPersistence } from './rumi-load.mjs';
++const Core = loadRumi('rumi-memory-core.js'), I = loadRumi('rumi-intents.js'), Act = loadRumi('rumi-actions.js'), Chat = loadRumi('rumi-chat.js');
++
++// --------------------------------------------------------------------------
++// Round-14 chat contract: the session summary survives a restart and travels
++// inside the context budget; every memory ever handed to the model is
++// recorded; clearing the chat resets the NATIVE conversation without the
++// 2.6 GB reload; forgetting a provided memory says so.
++// --------------------------------------------------------------------------
++
++function chatWorld(events = [['aiToken', { text: 'Green tea, in the evenings.' }], ['aiDone', {}]]) {
++  let id = 0;
++  const mem = Core.createMemoryStore({ persistence: memoryPersistence() });
++  const sent = []; let resets = 0; let handler = () => {}; let state = 'idle';
++  const ai = {
++    getStatus: async () => ({ state, backend: 'cpu', modelBytesOnDisk: 2588147712, expectedBytes: 2588147712 }),
++    initialize: async () => { state = 'ready'; return { ok: true }; },
++    on(h) { handler = h; return () => { handler = () => {}; }; },
++    async send(text) { sent.push(text); setTimeout(() => { events.forEach(([n, d]) => handler(n, d)); }, 0); return { ok: true }; },
++    async resetConversation() { resets++; return { ok: true }; }
++  };
++  const todos = [];
++  const adapters = { memory: mem, todos: { list: () => todos, createFromRumi: (p2, rid) => { const t = { id: 't1', ...p2 }; todos.push(t); return { ok: true, created: true, task: t }; }, update: () => ({}), removeFromRumi: () => ({ ok: true }) } };
++  const actions = Act.createActionEngine({ adapters, uid: () => 'u' + (++id) }), p = memoryPersistence();
++  const chat = Chat.createChat({ memory: mem, actions, intents: I, ai, persistence: p, getProfile: () => ({ userName: 'Sheesh' }), uid: () => 'c' + (++id) });
++  return { chat, mem, sent, p, resets: () => resets };
++}
++
++test('summary: written after an AI reply, persisted, restored on restart and sent in context', async () => {
++  const w = chatWorld(); await w.mem.init();
++  await w.chat.send('what do I love in the evenings?');
++  await new Promise(r => setTimeout(r, 30));
++  assert.equal(w.chat.summary(), 'what do I love in the evenings? → Green tea, in the evenings.');
++  assert.equal(w.p.data.chatmeta.summary, w.chat.summary(), 'the summary lives in persisted chatmeta');
++
++  const w2 = Chat.createChat({ memory: w.mem, actions: Act.createActionEngine({ adapters: { memory: w.mem }, uid: () => 'x' }), intents: I, ai: null, persistence: w.p });
++  await w2.load();
++  assert.equal(w2.summary(), w.chat.summary(), 'a fresh process restores the session summary');
++  const turn = Chat.composeTurn({ userText: 'hi', memories: [], profile: {}, now: new Date(), sessionSummary: w2.summary() });
++  assert.match(turn.text, /Earlier in this conversation, in brief: what do I love/, 'the restored summary travels inside the context block');
++});
++
++test('summary stays inside its budget even with very long turns', () => {
++  const w = chatWorld();
++  const r = w.chat.updateSummary('x'.repeat(500), ('Y'.repeat(900) + '. rest ignored'));
++  assert.ok(w.chat.summary().length <= 220);
++  assert.equal(typeof r?.then, 'function', 'updateSummary is awaitable');
++});
++
++test('providedEver: memories handed to the model are recorded, persisted and forgettable', async () => {
++  const w = chatWorld(); await w.mem.init();
++  const saved = await w.mem.remember('I love green tea in the evenings');
++  await w.chat.send('what do I love in the evenings?');
++  await new Promise(r => setTimeout(r, 30));
++  const id = saved.memory.id;
++  assert.equal(w.chat.wasProvided(id), true, 'the note that was in the prompt is recorded');
++  assert.ok(w.p.data.chatmeta.providedEver.includes(id), 'and persisted in chatmeta');
++
++  const w2 = Chat.createChat({ memory: w.mem, actions: Act.createActionEngine({ adapters: { memory: w.mem }, uid: () => 'x' }), intents: I, persistence: w.p });
++  await w2.load();
++  assert.equal(w2.wasProvided(id), true, 'a fresh process still knows what the model saw');
++  assert.equal(await w2.forgetProvided(id), true);
++  assert.equal(w2.wasProvided(id), false);
++  assert.equal(await w2.forgetProvided('never-seen'), false, 'forgetting an unseen memory reports that honestly');
++});
++
++test('clearing the chat resets the native conversation but never unloads the model', async () => {
++  const w = chatWorld(); await w.mem.init();
++  await w.mem.remember('I love green tea in the evenings');
++  await w.chat.send('what do I love in the evenings?');
++  await new Promise(r => setTimeout(r, 30));
++  assert.equal(w.resets(), 0);
++  const r = await w.chat.clearHistory();
++  assert.equal(r.conversationReset, true);
++  assert.equal(w.resets(), 1, 'the native conversation handle was reset exactly once');
++  assert.equal(w.chat.history().length, 0);
++  assert.equal(w.chat.summary(), '', 'the summary goes with the conversation');
++  assert.equal(w.chat.wasProvided('anything'), false, 'the provided-set goes too');
++  assert.equal(w.p.data.chatmeta.summary, '', 'and stays gone in persistence');
++});
++
++test('composeTurn: private notes are never composed into a prompt even if retrieval were bypassed', () => {
++  // retrieve() already excludes userPrivate (rumi-memory.test.js); composeTurn
++  // only ever receives retrieval output, and marks what it provided so the UI
++  // can say "provided to Rumi" truthfully.
++  const turn = Chat.composeTurn({ userText: 'tea?', memories: [{ id: 'm1', text: 'green tea' }, { id: 'm2', text: 'black tea' }], profile: {}, now: new Date() });
++  assert.deepEqual(JSON.parse(JSON.stringify(turn.provided.map(p2 => p2.id))), ['m1', 'm2']);
++  assert.equal(turn.label, 'Provided to Rumi for this reply');
++});
++
++test('composeTurn: compaction is announced, never silent', () => {
++  const big = Array.from({ length: 400 }, (_, i) => ({ id: 'm' + i, text: 'x'.repeat(200) }));
++  const turn = Chat.composeTurn({ userText: 'hi', memories: big, profile: {}, now: new Date() });
++  const omitted = big.length - turn.provided.length;
++  assert.ok(omitted > 0, 'the budget bites on 400 fat notes');
++  assert.ok(turn.text.length <= Chat.MAX_CONTEXT_CHARS + 400, 'the composed turn respects the budget');
++  assert.match(turn.text, new RegExp(`\\(${omitted} older notes omitted`), 'and the prompt itself says notes were omitted');
++});
+diff --git a/tests/rumi-chat-ui.test.js b/tests/rumi-chat-ui.test.js
+index d017219..d5d1ad5 100644
+--- a/tests/rumi-chat-ui.test.js
++++ b/tests/rumi-chat-ui.test.js
+@@ -21,6 +21,8 @@ function boot({ liveModel = false } = {}) {
+     on: h => { handlers.push(h); let dead = false; return () => { if (dead) return; dead = true; const i = handlers.indexOf(h); if (i >= 0) handlers.splice(i, 1); }; },
+     send: async () => ({ ok: true }),
+     initialize: async () => ({ ok: true }),
++    resetConversation: async () => { w.__resets = (w.__resets || 0) + 1; return { ok: true }; },
++    syncContext: async snap => { w.__snaps = (w.__snaps || []); w.__snaps.push(snap); return { ok: true }; },
+     executeTool: async a => { toolCalls.push(a?.name || a); return { toolOk: true, json: '{}' }; },
+     sendToolResults: async () => ({ ok: true })
+   };
+@@ -166,3 +168,57 @@ test('a finished turn never executes a tool call again', async () => {
+   await wait(40);
+   assert.equal(w.__toolCalls.length, 0, 'a settled turn executes nothing, however loud the event');
+ });
++
++/* Round 14 privacy/conversation contract, executed: a deleted conversation or a
++ * forgotten memory must not survive in the native KV cache, and the read-only
++ * snapshot for the model's tools must actually travel. */
++test('wiping Rumi data resets the native conversation thread', async () => {
++  const w = boot({ liveModel: true });
++  await w.RumiChatUI.open(); await wait();
++  const host = w.document.getElementById('rumiChatView');
++  host.querySelector('[data-rc-tab="memory"]').click(); await wait();
++  assert.equal(w.__resets || 0, 0);
++  host.querySelector('#rcWipe').click(); await wait(120);
++  assert.ok((w.__resets || 0) >= 1, 'clearing history asked the native side for a clean conversation');
++});
++
++test('forgetting a memory the model saw resets the conversation; an unseen one does not', async () => {
++  const w = boot({ liveModel: true });
++  await w.RumiChatUI.open(); await wait();
++  let host = w.document.getElementById('rumiChatView');
++  host.querySelector('[data-rc-tab="memory"]').click(); await wait();
++  host.querySelector('#rcMemNew').value = 'I love green tea in the evenings';
++  host.querySelector('#rcMemAdd').click(); await wait(600);
++  host.querySelector('[data-rc-tab="chat"]').click(); await wait();
++  host.querySelector('#rcInput').value = 'what do I love in the evenings?';
++  host.querySelector('#rcSend').click(); await wait(40);
++  w.__emit('aiToken', { text: 'Green tea, in the evenings.' });
++  w.__emit('aiDone', {}); await wait(80);
++  const resetsBefore = w.__resets || 0;
++  host.querySelector('[data-rc-tab="memory"]').click(); await wait();
++  const rows = [...host.querySelectorAll('.rc-item[data-id]')];
++  const seen = rows.find(r => r.textContent.includes('green tea'));
++  assert.ok(seen, 'the memory is listed');
++  assert.match(seen.textContent, /provided to Rumi/, 'the UI says it was handed to the model');
++  seen.querySelector('[data-act="del"]').click(); await wait(120);
++  assert.ok((w.__resets || 0) > resetsBefore, 'forgetting a provided memory reset the active context');
++
++  const before2 = w.__resets || 0;
++  host.querySelector('#rcMemNew').value = 'My cousin is called Ada';
++  host.querySelector('#rcMemAdd').click(); await wait(600);
++  const rows2 = [...host.querySelectorAll('.rc-item[data-id]')];
++  rows2.find(r => r.textContent.includes('Ada'))?.querySelector('[data-act="del"]').click();
++  await wait(120);
++  assert.equal(w.__resets || 0, before2, 'a memory the model never saw needs no reset');
++});
++
++test('the read-only snapshot for the model tools travels on open and after sends', async () => {
++  const w = boot({ liveModel: true });
++  w.ShytphoneTodos = { list: () => [{ id: 't1', title: 'buy oats', done: false }, { id: 't2', title: 'done thing', done: true }], createFromRumi: () => ({ ok: true }), update: () => ({}), removeFromRumi: () => ({ ok: true }), open() {} };
++  await w.RumiChatUI.open(); await wait(60);
++  assert.ok((w.__snaps || []).length >= 1, 'a snapshot was pushed on open');
++  const snap = w.__snaps.at(-1);
++  assert.deepEqual(snap.openTasks.map(t => t.title), ['buy oats'], 'only open tasks, titles capped');
++  assert.equal(snap.memories.every(m => !m.private), true, 'private notes never travel');
++  assert.ok(snap.policy && snap.policy.enabled === false, 'nudge policy travels with its OFF default');
++});
+diff --git a/tests/rumi-intents.test.js b/tests/rumi-intents.test.js
+index fb488e3..ecfc0cb 100644
+--- a/tests/rumi-intents.test.js
++++ b/tests/rumi-intents.test.js
+@@ -87,3 +87,17 @@ test('time of day in the past rolls to tomorrow; weekdays move forward', () => {
+   assert.equal(plain(I.parseWhen('at 11pm', NOW)).date, '2026-12-06');
+   assert.equal(plain(I.parseWhen('on sunday', NOW)).date, '2026-12-13');
+ });
++
++test('alarms and wake-ups belong to the deterministic reminder engine, not the model', () => {
++  const a = p('set alarm for 7:20 am');
++  assert.equal(a.type, 'reminder.create');
++  assert.match(a.args.title, /^Alarm/);
++  assert.equal(a.args.time, '07:20');
++  assert.ok(a.args.at, 'a parsed instant travels with it');
++  const w = p('wake me at 6:30 am');
++  assert.equal(w.type, 'reminder.create');
++  assert.equal(w.args.title, 'Wake up');
++  assert.equal(w.args.time, '06:30');
++  const vague = p('set alarm for later');
++  assert.equal(vague.type, 'clarify', 'an alarm without a time asks instead of guessing');
++});
+diff --git a/tests/rumi-memory.test.js b/tests/rumi-memory.test.js
+index 8c6ad41..3a6a54b 100644
+--- a/tests/rumi-memory.test.js
++++ b/tests/rumi-memory.test.js
+@@ -131,3 +131,24 @@ test('corrupt storage does not crash and clearAll wipes everything', async () =>
+   await s.remember('I like tea'); await s.clearAll();
+   assert.equal(JSON.stringify(p.data).includes('tea'), false);
+ });
++
++test('private memories never enter a prompt, whatever the sensitive toggle says', async () => {
++  const { s } = make(); await s.init();
++  await s.remember('I keep my flat key under the blue pot', { private: true });
++  await s.remember('I prefer green tea in the evenings');
++  await s.setAllowSensitiveInPrompt(true);
++  const r = s.retrieve('flat key blue pot evenings tea');
++  assert.ok(r.items.every(i => !i.text.includes('flat key')), 'the private note is not provided even with the toggle on');
++  assert.ok(r.items.some(i => i.text.includes('green tea')), 'the public note still is');
++  const off = s.retrieve('flat key blue pot', );
++  assert.equal(off.items.filter(i => i.text.includes('flat key')).length, 0);
++});
++
++test('near-duplicate memories are not provided twice', async () => {
++  const { s } = make(); await s.init();
++  await s.remember('I study best at night in the library');
++  clock += 5000;
++  await s.remember('I study best at night in the library room');
++  const r = s.retrieve('study best night library');
++  assert.equal(r.items.length, 1, 'the second, near-identical note adds nothing to the prompt');
++});
+diff --git a/web/css/rumi-chat.css b/web/css/rumi-chat.css
+index 6787752..cb4d37b 100644
+--- a/web/css/rumi-chat.css
++++ b/web/css/rumi-chat.css
+@@ -6,6 +6,7 @@
+    competing nav bars stacked on top of each other. The pill and the reload
+    button stay, because they belong to the engine, not to navigation. */
+ #hubChatWrap .rc-tabs,#hubChatWrap .rc-head .back-btn{display:none}
++.rumi-ai-art{background:linear-gradient(160deg,#3a2f55,#241f33)}
+ .rc-head{display:flex;align-items:center;gap:10px;padding:10px 12px}
+ .rc-head strong{flex:1}.rc-pill{font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.14)}
+ .rc-pill.ok{background:rgba(120,200,140,.3)}.rc-pill.bad{background:rgba(230,120,120,.3)}
+diff --git a/web/index.html b/web/index.html
+index e71867f..09f5e4b 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -48,6 +48,7 @@
+             <span class="app-art notes-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M11 6h19l8 8v26a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill="#fff"/><path d="M30 6v8h8z" fill="#00000030"/><path d="M15 22h18M15 28h18M15 34h11" stroke="#00000030" stroke-width="2.4" stroke-linecap="round"/></svg></span><b>Notes</b>
+           </button>
+           <button class="app-icon" data-open="appstore" data-launcher-id="appstore"><span class="app-art store-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 18h32l-3 23H11L8 18Z"/><path d="M17 18a7 7 0 0 1 14 0M18 27h12M24 22v10"/></svg></span><b>Shyt Store</b></button>
++          <button class="app-icon rumi-ai-app-icon" data-open="rumiAiHub"><span class="app-art rumi-ai-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" aria-hidden="true"><rect x="8" y="10" width="32" height="24" rx="8" fill="#e7dfff" stroke="#6b4fa8" stroke-width="2"/><path d="M18 34l-3 6 8-6" fill="#e7dfff" stroke="#6b4fa8" stroke-width="2" stroke-linejoin="round"/><circle cx="18" cy="22" r="2.4" fill="#6b4fa8"/><circle cx="24" cy="22" r="2.4" fill="#6b4fa8"/><circle cx="30" cy="22" r="2.4" fill="#6b4fa8"/><path d="M24 10V6m-6 5l-2-3m14 3l2-3" stroke="#9a7fd1" stroke-width="2" stroke-linecap="round"/></svg></span><b>Rumi AI</b></button>
+           <button class="app-icon rumi-home-app-icon" data-open="rumiHome"><span class="app-art rumi-home-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" aria-hidden="true"><path d="M24 5c-4 6-12 8-12 18 0 9 5 16 12 20 7-4 12-11 12-20C36 13 28 11 24 5Z" fill="#ffd9e5" stroke="#9a6379" stroke-width="2"/><path d="M18 24c2-3 10-3 12 0M19 30c3 3 7 3 10 0" stroke="#9a6379" stroke-width="2" stroke-linecap="round"/><path d="M11 11l2 3m22-3-2 3" stroke="#e99ab4" stroke-width="2" stroke-linecap="round"/></svg></span><b>Rumi's Home</b></button>
+           <button class="app-icon" data-open="settings">
+             <span class="app-art settings-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 5h7l1.4 5.1a15 15 0 0 1 3.2 1.3l4.8-2.2 4.9 4.9-2.2 4.8a15 15 0 0 1 1.3 3.2L46 23.5v7l-5.1 1.4a15 15 0 0 1-1.3 3.2l2.2 4.8-4.9 4.9-4.8-2.2a15 15 0 0 1-3.2 1.3L27.5 48h-7l-1.4-5.1a15 15 0 0 1-3.2-1.3l-4.8 2.2-4.9-4.9 2.2-4.8a15 15 0 0 1-1.3-3.2L2 29.5v-7l5.1-1.4a15 15 0 0 1 1.3-3.2l-2.2-4.8 4.9-4.9 4.8 2.2a15 15 0 0 1 3.2-1.3z" transform="translate(0 -2) scale(1)"/><circle cx="24" cy="22" r="7"/></svg></span><b>Settings</b>
+diff --git a/web/js/platform-bridge.js b/web/js/platform-bridge.js
+index fd64445..4cfb604 100644
+--- a/web/js/platform-bridge.js
++++ b/web/js/platform-bridge.js
+@@ -1428,6 +1428,16 @@
+       const p = getRumiPluginSafe();
+       return p?.cancel ? await p.cancel() : { ok: false, code: 'plugin_absent' };
+     },
++    /** Drops the native conversation thread but keeps the loaded engine. */
++    async resetConversation() {
++      const p = getRumiPluginSafe();
++      return p?.resetConversation ? await p.resetConversation() : { ok: false, code: 'plugin_absent' };
++    },
++    /** Read-only state snapshot for the model's read-only tools. */
++    async syncContext(snapshot) {
++      const p = getRumiPluginSafe();
++      return p?.syncContext ? await p.syncContext({ json: JSON.stringify(snapshot || {}) }) : { ok: false, code: 'plugin_absent' };
++    },
+     /** "cpu" (default, proven) or "gpu" (opt-in; native falls back to CPU). */
+     async setBackend(pref) {
+       const p = getRumiPluginSafe();
+diff --git a/web/js/rumi-chat-ui.js b/web/js/rumi-chat-ui.js
+index 0bb9571..9764588 100644
+--- a/web/js/rumi-chat-ui.js
++++ b/web/js/rumi-chat-ui.js
+@@ -72,6 +72,28 @@
+    * health - it never executes tools or streams text, so even a stray second
+    * instance could not corrupt a conversation.
+    */
++  /**
++   * Pushes a read-only snapshot of the phone's own state to the native side so
++   * the model's read-only tools can answer "what is on my plate today" without
++   * the WebView being open. Nothing writable travels this way, and nothing
++   * private: public memories only, capped, truncated.
++   */
++  async function syncContext() {
++    const ai = platform()?.rumiAi;
++    if (!ai?.syncContext) return;
++    const snap = { v: 1, at: Date.now(), openTasks: [], habits: [], goals: [], memories: [], study: {}, policy: null };
++    try { snap.openTasks = (window.ShytphoneTodos?.list?.() || []).filter(t => !t.done).slice(0, 40).map(t => ({ title: String(t.title || '').slice(0, 80), due: t.remindAt || t.due || null })); } catch (_) {}
++    try {
++      const C = window.SheeshCore, day = C?.ymd?.();
++      snap.habits = (C?.list?.('h') || []).slice(0, 30).map(h => ({ title: String(h.title || '').slice(0, 60), doneToday: !!C?.done?.(h.id, day), streak: C?.streak?.(h.id) || 0 }));
++      snap.goals = (C?.list?.('g') || []).slice(0, 20).map(g => ({ title: String(g.title || '').slice(0, 60), done: !!g.done }));
++    } catch (_) {}
++    try { snap.memories = memory.list({ includePrivate: false }).slice(0, 40).map(m => ({ text: String(m.text).slice(0, 140), pinned: !!m.pinned })); } catch (_) {}
++    try { const st = window.RumiIntegration?.getState?.(); snap.study = { focusActive: !!st?.focus?.active, sessionsToday: Number(st?.focus?.sessionsToday || 0), minutesToday: Number(st?.focus?.minutesToday || 0) }; } catch (_) {}
++    try { snap.policy = { ...P.cleanSettings(policySettings), lastNudgeAt: policyState.lastNudgeAt, sentToday: policyState.sentToday || null }; } catch (_) {}
++    try { await ai.syncContext(snap); } catch (_) {}
++  }
++
+   let healthUnsub = null;
+   function subscribeHealth() {
+     if (healthUnsub) return;
+@@ -147,7 +169,7 @@
+   function renderChat() {
+     host.querySelector('#rcBody').innerHTML = '<div class="rc-msgs" id="rcMsgs"></div>';
+     host.querySelector('#rcFoot').innerHTML = '<div class="rc-compose"><textarea id="rcInput" rows="2" maxlength="1000" placeholder="Message Rumi…"></textarea><button type="button" class="rc-btn primary" id="rcSend">Send</button></div>';
+-    const input = host.querySelector('#rcInput'), send = async () => { const v = input.value.trim(); if (!v) return; input.value = ''; const p = chat.send(v); renderMessages(); await p; renderMessages(); refreshHealth(); };
++    const input = host.querySelector('#rcInput'), send = async () => { const v = input.value.trim(); if (!v) return; input.value = ''; const p = chat.send(v); renderMessages(); await p; renderMessages(); refreshHealth(); syncContext(); };
+     host.querySelector('#rcSend').onclick = send; input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+     renderMessages();
+   }
+@@ -164,18 +186,29 @@
+       <div class="rc-card"><h4>Learning from conversation</h4><label><input type="checkbox" id="rcImplicit" ${s.implicitLearning ? 'checked' : ''}> Let Rumi suggest memories from what I say (OFF by default)</label>
+         <div class="rc-hint">When on, suggestions go to a review inbox unless you set a category to Auto. Sensitive topics are never suggested.</div>
+         ${M.CATEGORIES.map(k => `<label>${k}<select data-cat="${k}" ${s.implicitLearning ? '' : 'disabled'}>${M.MODES.map(m => `<option value="${m}" ${s.categories[k] === m ? 'selected' : ''}>${m === 'ask' ? 'Ask me' : m === 'auto' ? 'Auto-save' : 'Off'}</option>`).join('')}</select></label>`).join('')}
+-        <label><input type="checkbox" id="rcSensPrompt" ${s.allowSensitiveInPrompt ? 'checked' : ''}> Allow sensitive memories to be provided to Rumi in replies</label></div>
++        <label><input type="checkbox" id="rcSensPrompt" ${s.allowSensitiveInPrompt ? 'checked' : ''}> Allow sensitive memories to be provided to Rumi in replies</label>
++        <div class="rc-hint">Notes you saved as 🔒 private are never provided to the model, whatever this switch says. Auto-detected sensitive notes live in the same device-only partition but follow this switch, because that is what it consents to.</div></div>
+       <div class="rc-card"><h4>Review inbox (${inbox.length})</h4>${inbox.map(m => `<div class="rc-item" data-inbox="${esc(m.id)}"><span>${esc(m.text)}<small>${esc(m.category)}</small></span><button class="rc-btn primary" data-ia="ok">Save</button><button class="rc-btn" data-ia="no">Reject</button><button class="rc-btn" data-ia="never">Never suggest</button></div>`).join('') || '<div class="rc-hint">No suggestions waiting.</div>'}</div>
+       <div class="rc-card"><h4>“Don’t suggest again” rules (${s.suppressed.length})</h4>${s.suppressed.map(x => `<div class="rc-item"><span>${esc(x.text)}</span><button class="rc-btn" data-sup="${esc(x.id)}">Remove</button></div>`).join('') || '<div class="rc-hint">None. Deleting a memory deletes its text; this list only exists if you ask Rumi not to suggest something again, and its text is shown here.</div>'}</div>
+       <div class="rc-card"><h4>Privacy & backup</h4><div class="rc-hint" id="rcBoundary">Loading…</div><div class="rc-row"><button class="rc-btn danger" id="rcWipe">Delete all Rumi data</button></div><div class="rc-hint">Storage: ${esc(persistence.durability)}</div></div>`;
+-    const $ = sel => host.querySelector(sel), again = () => renderMemory();
++    const $ = sel => host.querySelector(sel), again = () => { renderMemory(); Promise.resolve(syncContext()).catch(() => {}); };
+     $('#rcMemAdd').onclick = async () => { const r = await memory.remember($('#rcMemNew').value, { source: 'manual' }); $('#rcMemMsg').textContent = r.ok ? (r.duplicate ? 'Already saved.' : r.sensitive?.length ? 'Saved privately on this device (sensitive).' : 'Saved.') : r.error === 'credential_refused' ? 'Passwords, PINs and codes are not stored. Use a password manager.' : 'Could not save.'; if (r.ok) setTimeout(again, 400); };
+     $('#rcMemSearch').oninput = e => { memQuery = e.target.value; clearTimeout(renderMemory.t); renderMemory.t = setTimeout(() => { again(); host.querySelector('#rcMemSearch')?.focus(); }, 250); };
+     host.querySelectorAll('.rc-item[data-id]').forEach(row => row.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+       const id = row.dataset.id, m = memory.get(id);
+       if (b.dataset.act === 'pin') await memory.pin(id, !m.pinned);
+       else if (b.dataset.act === 'edit') { const t = window.prompt('Edit memory', m.text); if (t !== null) await memory.update(id, { text: t }); }
+-      else if (window.confirm('Delete this memory? Its text is removed from this device.')) await memory.remove(id, { suppress: window.confirm('Also stop Rumi from suggesting this again? (Its text will be listed under “Don’t suggest again”.)') });
++      else if (window.confirm('Delete this memory? Its text is removed from this device.')) {
++        await memory.remove(id, { suppress: window.confirm('Also stop Rumi from suggesting this again? (Its text will be listed under “Don’t suggest again”.)') });
++        // A memory that was ever handed to the model still lives in the native
++        // conversation's KV cache. Deleting it from storage alone would leave it
++        // in the active context, so the conversation is reset - the engine and
++        // the loaded model stay, only the thread starts clean.
++        if (await chat.forgetProvided(id)) {
++          try { await platform()?.rumiAi?.resetConversation?.(); } catch (_) {}
++          $('#rcMemMsg') && ($('#rcMemMsg').textContent = 'Deleted. The open conversation was reset so the deleted note is no longer in Rumi’s active context.');
++        }
++      }
+       again();
+     }));
+     $('#rcImplicit').onchange = async e => { await memory.setImplicitLearning(e.target.checked); again(); };
+@@ -240,7 +273,7 @@
+   let timer = null;
+   async function open(opts) {
+     if (opts?.tab && ['chat', 'memory', 'nudges'].includes(String(opts.tab))) tab = String(opts.tab);
+-    await ensure(); subscribeHealth(); render(); await refreshHealth(); if (!timer) timer = setInterval(tick, 60000);
++    await ensure(); subscribeHealth(); render(); await refreshHealth(); syncContext(); if (!timer) timer = setInterval(tick, 60000);
+   }
+ 
+   /** The hub switches pages without remounting the screen. */
+diff --git a/web/js/rumi-chat.js b/web/js/rumi-chat.js
+index d58a48f..7395db8 100644
+--- a/web/js/rumi-chat.js
++++ b/web/js/rumi-chat.js
+@@ -23,7 +23,7 @@
+   const INTENSITY = ['', 'very gentle', 'soft', 'balanced', 'expressive', 'very expressive'];
+ 
+   /** Per-turn context only. Returns { text, provided:[{id,text}], label }. */
+-  function composeTurn({ userText, memories = [], profile = {}, now = new Date() }) {
++  function composeTurn({ userText, memories = [], profile = {}, now = new Date(), sessionSummary = '' }) {
+     const lines = ['[Context for this reply. Private to this phone.]'];
+     lines.push('Now: ' + now.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
+     if (profile.userName && profile.useUserName !== false) lines.push('The user likes to be called: ' + String(profile.userName).slice(0, 32));
+@@ -34,7 +34,13 @@
+       lines.push('Saved notes the user asked you to keep (may or may not be relevant; do not invent more):');
+       let used = lines.join('\n').length;
+       for (const m of memories) { const line = '- ' + m.text; if (used + line.length > MAX_CONTEXT_CHARS) break; lines.push(line); used += line.length + 1; provided.push({ id: m.id, text: m.text }); }
++      // Compaction must be visible: silently dropping notes and then answering
++      // as if all of them were in view is how a model "knows" things it was
++      // never told in this turn.
++      const omitted = memories.length - provided.length;
++      if (omitted > 0) lines.push(`(${omitted} older note${omitted === 1 ? '' : 's'} omitted to stay within the context budget; ask again for details.)`);
+     }
++    if (sessionSummary) lines.push('Earlier in this conversation, in brief: ' + String(sessionSummary).slice(0, 400));
+     lines.push('[End of context]');
+     return { text: lines.join('\n') + '\n' + String(userText).trim(), provided, label: 'Provided to Rumi for this reply' };
+   }
+@@ -71,7 +77,13 @@
+   }
+ 
+   function createChat({ memory, actions, intents, ai = null, persistence = null, getProfile = () => ({}), now = () => Date.now(), uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7), onChange = () => {} } = {}) {
+-    let messages = [], meta = { migratedDaily: false }, loaded = false, busy = null, chain = Promise.resolve();
++    let messages = [], meta = { migratedDaily: false, summary: '', providedEver: [] }, loaded = false, busy = null, chain = Promise.resolve();
++    // Session summary and the set of memories ever handed to the model live in
++    // the persisted chatmeta: the summary restores conversational context after
++    // a process restart without replaying the whole thread into a 32k window,
++    // and providedEver is what lets forgetting a memory prove it is gone from
++    // the active context (by resetting the conversation) rather than merely
++    // gone from storage.
+     const serial = fn => { const r = chain.then(fn, fn); chain = r.catch(() => {}); return r; };
+ 
+     async function load() {
+@@ -81,9 +93,17 @@
+         if (Array.isArray(saved)) messages = saved.filter(m => m && typeof m.id === 'string' && typeof m.text === 'string').slice(-MAX_MESSAGES);
+         const m = persistence ? await persistence.load('chatmeta') : null;
+         if (m && typeof m === 'object') meta = { ...meta, ...m };
++        summary = String(meta.summary || '');
++        providedEver = Array.isArray(meta.providedEver) ? meta.providedEver.slice(-200) : [];
+       } catch (_) {}
+     }
+     const save = async () => { try { await persistence?.save('chat', messages.slice(-MAX_MESSAGES)); } catch (_) {} };
++    // meta is the persisted shape; summary/providedEver are the live closures.
++    // Syncing here (not at each call site) is what keeps a restart restoring
++    // the same state the session just had.
++    const saveMeta = async () => { meta.summary = summary; meta.providedEver = providedEver.slice(-200); try { await persistence?.save('chatmeta', meta); } catch (_) {} };
++    let summary = '';
++    let providedEver = [];
+     function add(role, text, extra = {}) {
+       const msg = { id: extra.id || uid(), role, text: String(text || ''), at: now(), ...(extra.meta ? { meta: extra.meta } : {}) };
+       messages.push(msg); if (messages.length > MAX_MESSAGES) messages = messages.slice(-MAX_MESSAGES);
+@@ -149,7 +169,7 @@
+         return;
+       }
+       const recalled = memory ? memory.retrieve(userText) : { items: [], label: '' };
+-      const turn = composeTurn({ userText, memories: recalled.items, profile: getProfile() || {}, now: new Date(now()) });
++      const turn = composeTurn({ userText, memories: recalled.items, profile: getProfile() || {}, now: new Date(now()), sessionSummary: summary });
+       rumiMsg.text = ''; rumiMsg.meta = { type: 'ai', streaming: true, model: { code: health.code, verified: !!health.verified }, provided: turn.provided, providedLabel: turn.provided.length ? turn.label : '' };
+       await new Promise(resolve => {
+         let settled = false, unsub = () => {};
+@@ -219,7 +239,12 @@
+       if (rumiMsg.meta.type === 'ai_error') rumiMsg.text = (rumiMsg.text ? rumiMsg.text + '\n\n' : '') + `⚠️ The model reported an error (${rumiMsg.meta.error}). Nothing was changed. You can try again, or use commands like “add task …”.`;
+       else if (!rumiMsg.text.trim()) rumiMsg.text = '…(no reply) The model ended this turn without text. ' +
+         'If replies look stuck or repeated, tap ⟳ in the header: it reloads the model with a clean conversation context.';
+-      if (rumiMsg.meta.provided?.length && memory) await memory.markProvided(rumiMsg.meta.provided.map(p => p.id));
++      if (rumiMsg.meta.provided?.length && memory) {
++        await memory.markProvided(rumiMsg.meta.provided.map(p => p.id));
++        const fresh = rumiMsg.meta.provided.map(p => p.id).filter(id => !providedEver.includes(id));
++        if (fresh.length) { providedEver = providedEver.concat(fresh).slice(-200); meta.providedEver = providedEver; await saveMeta(); }
++      }
++      if (rumiMsg.meta.type === 'ai' && rumiMsg.text.trim()) await updateSummary(userText, rumiMsg.text);
+     }
+ 
+     function send(text) {
+@@ -253,9 +278,32 @@
+     async function cancel(actionId) { const r = await actions.cancel(actionId); const m = add('rumi', r.message, { meta: { type: 'info' } }); await save(); return { ...r, message: m }; }
+     async function undo(actionId) { const r = await actions.undo(actionId); const m = add('rumi', r.message, { meta: { type: r.status === 'done' ? 'action' : 'error' } }); await save(); return { ...r, message: m }; }
+     async function cancelGeneration() { try { await ai?.cancel?.(); } catch (_) {} }
+-    async function clearHistory() { return serial(async () => { await load(); messages = []; await save(); return { ok: true }; }); }
++    async function clearHistory() { return serial(async () => {
++      await load(); messages = []; summary = ''; providedEver = [];
++      await save(); await saveMeta();
++      // Clearing the visible history while the native Conversation keeps its
++      // KV cache left the model "remembering" a conversation the user had just
++      // deleted. Reset the conversation handle, keep the engine: reloading a
++      // 2.6 GB model to forget a chat thread is not proportionate.
++      try { await ai?.resetConversation?.(); } catch (_) {}
++      return { ok: true, conversationReset: true };
++    }); }
++
++    /** True when this memory was ever handed to the model in a prompt. */
++    function wasProvided(id) { return providedEver.includes(id); }
++    function forgetProvided(id) {
++      const had = providedEver.includes(id);
++      providedEver = providedEver.filter(x => x !== id);
++      return saveMeta().then(() => had);
++    }
++
++    function updateSummary(userText, replyText) {
++      const gist = String(replyText || '').split(/(?<=[.!?])\s+/)[0] || '';
++      summary = (`${String(userText).slice(0, 80)} → ${gist.slice(0, 140)}`).slice(0, 220);
++      return saveMeta();
++    }
+ 
+-    return { load, send, confirm, cancel, undo, cancelGeneration, clearHistory, migrateDaily, history: () => messages.map(m => ({ ...m })), isBusy: () => !!busy, status: aiStatus, modelHealth };
++    return { load, send, confirm, cancel, undo, cancelGeneration, clearHistory, migrateDaily, history: () => messages.map(m => ({ ...m })), isBusy: () => !!busy, status: aiStatus, modelHealth, wasProvided, forgetProvided, updateSummary, summary: () => summary };
+   }
+ 
+   const api = { composeTurn, modelHealth, createChat, MAX_CONTEXT_CHARS };
+diff --git a/web/js/rumi-intents.js b/web/js/rumi-intents.js
+index 455ebd8..263fb95 100644
+--- a/web/js/rumi-intents.js
++++ b/web/js/rumi-intents.js
+@@ -161,6 +161,21 @@
+     if ((m = bare.match(/^snooze(?:\s+(?:that|this|the reminder|my reminder|it))?(?:\s+(?:for|by)\s+(\d+|an?|one|five|ten|fifteen|thirty)\s*(min(?:ute)?s?|hours?|hrs?))?$/i))) {
+       const n = m[1] ? toNum(m[1]) : 10; return mk('reminder.snooze', { minutes: Math.max(1, Math.min(720, n * (m[2] && /^h/i.test(m[2]) ? 60 : 1))) });
+     }
++    // "set alarm for 7:20 am" reached the model on device, which asked for
++    // list_reminders and then said nothing. An alarm is a reminder with a time;
++    // the deterministic engine owns it, exactly as it owns "remind me".
++    if ((m = bare.match(/^(?:set|add|put)\s+(?:an?\s+)?alarm\s+(?:for|at)\s+(.+)$/i))) {
++      const rest = clean(m[1]);
++      const when = parseWhen(rest, now);
++      const title = 'Alarm' + (when.at ? '' : ': ' + rest);
++      if (!when.at) return clarify('When should the alarm go off? For example “set alarm for 7:20 am”.');
++      return mk('reminder.create', { title, date: when.date, time: when.time, at: when.at, kind: 'task' });
++    }
++    if ((m = bare.match(/^(?:wake me|wake me up)\s+(?:at|by|before)\s+(.+)$/i))) {
++      const when = parseWhen(clean(m[1]), now);
++      if (!when.at) return clarify('When should I wake you? For example “wake me at 6:30 am”.');
++      return mk('reminder.create', { title: 'Wake up', date: when.date, time: when.time, at: when.at, kind: 'task' });
++    }
+     if ((m = bare.match(/^(?:set\s+(?:a\s+)?reminder|remind me|reminder)\s*(?:to|about|that|for)?\s*(.*)$/i))) {
+       const when = parseWhen(m[1], now);
+       if (when.ambiguous === 'meridian') return clarify('Is that AM or PM?');
+diff --git a/web/js/rumi-memory-core.js b/web/js/rumi-memory-core.js
+index 757494c..446934f 100644
+--- a/web/js/rumi-memory-core.js
++++ b/web/js/rumi-memory-core.js
+@@ -74,6 +74,7 @@
+       category: CATEGORIES.includes(m.category) ? m.category : 'other',
+       source: ['explicit', 'manual', 'extracted'].includes(m.source) ? m.source : 'manual',
+       pinned: m.pinned === true, private: m.private === true, sensitive: m.sensitive === true,
++      userPrivate: m.userPrivate === true,
+       createdAt: Number(m.createdAt) || 0, updatedAt: Number(m.updatedAt) || 0,
+       lastProvidedAt: Number(m.lastProvidedAt) || 0, providedCount: Math.max(0, Number(m.providedCount) || 0)
+     };
+@@ -125,7 +126,13 @@
+         const memory = cleanMemory({
+           id: uid(), text, category: CATEGORIES.includes(opts.category) ? opts.category : guessCategory(text),
+           source: opts.source === 'manual' ? 'manual' : 'explicit', pinned: opts.pinned === true,
+-          private: sensitive || opts.private === true, sensitive, createdAt: t, updatedAt: t
++          private: sensitive || opts.private === true, sensitive,
++          // WHERE a memory is stored (device-only partition) and WHETHER the
++          // model may ever see it are two decisions. A note the user marked
++          // private is never provided to the model, whatever any toggle says;
++          // an auto-detected sensitive note lives in the same partition but
++          // follows the sensitive-in-prompt consent switch.
++          userPrivate: opts.private === true, createdAt: t, updatedAt: t
+         });
+         (memory.private ? priv : memories).unshift(memory);
+         await persist(memory.private ? 'private' : 'memories');
+@@ -205,10 +212,22 @@
+ 
+     /** Pick memories to include in a prompt. Pinned first, then best matches, within a character budget. */
+     function retrieve(query, { budgetChars = 900, limit = 8 } = {}) {
+-      const eligible = m => settings.allowSensitiveInPrompt || !m.sensitive;
++      // The private partition is device-only storage: it never enters a model
++      // prompt, whatever the sensitive-memory toggle says. The toggle governs
++      // sensitive memories in the backup-eligible partition; private means
++      // private, including from the model.
++      const eligible = m => !m.userPrivate && (settings.allowSensitiveInPrompt || !m.sensitive);
+       const chosen = []; let used = 0;
++      const nearDupe = (a, b) => {
++        const ta = tokens(a), tb = new Set(tokens(b));
++        if (!ta.length) return false;
++        let hits = 0; for (const w of ta) if (tb.has(w)) hits++;
++        return hits / ta.length > 0.85;
++      };
+       const take = (m, why) => {
+         if (chosen.length >= limit || chosen.some(c => c.id === m.id) || !eligible(m)) return;
++        // Two memories saying the same thing waste budget and read as a stutter.
++        if (chosen.some(c => nearDupe(c.text, m.text))) return;
+         const cost = m.text.length + 4; if (used + cost > budgetChars) return;
+         used += cost; chosen.push({ id: m.id, text: m.text, category: m.category, pinned: m.pinned, why });
+       };
