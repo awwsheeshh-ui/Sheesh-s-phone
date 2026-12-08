@@ -469,6 +469,18 @@ class RumiPlugin : Plugin() {
             if (mood != null) putExtra(RumiFloatingService.EXTRA_REACT_MOOD, mood)
             if (message.isNotBlank()) putExtra(RumiFloatingService.EXTRA_REACT_MESSAGE, message)
             putExtra(RumiFloatingService.EXTRA_REACT_DURATION, durationMs)
+            // Quick actions travel with the bubble; the service drops any id it
+            // does not know, so a crafted payload cannot invent a button effect.
+            call.getArray("actions")?.let { arr ->
+                val out = org.json.JSONArray()
+                for (i in 0 until minOf(arr.length(), 3)) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val id = o.optString("id")
+                    if (id !in RumiFloatingService.ALLOWED_BUBBLE_ACTIONS) continue
+                    out.put(org.json.JSONObject().put("id", id).put("label", o.optString("label", id).take(24)))
+                }
+                if (out.length() > 0) putExtra(RumiFloatingService.EXTRA_ACTIONS, out.toString())
+            }
         }
         val deliver = {
             try {

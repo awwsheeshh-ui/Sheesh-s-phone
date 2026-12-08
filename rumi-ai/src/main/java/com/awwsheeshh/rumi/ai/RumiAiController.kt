@@ -283,6 +283,8 @@ class RumiAiController private constructor(private val context: Context) {
         "initialized" to (runtime?.isInitialized() == true),
         "generating" to (runtime?.isGenerating() == true),
         "backend" to (runtime?.activeBackend ?: ""),
+        "backendPreference" to backendPreference(),
+        "backendNote" to (runtime?.backendNote ?: ""),
         "downloaded" to store.isDownloaded(),
         "modelBytesOnDisk" to (store.modelFile().takeIf { it.isFile }?.length() ?: 0L),
         "expectedBytes" to RumiAiModel.SIZE_BYTES,
@@ -384,14 +386,35 @@ class RumiAiController private constructor(private val context: Context) {
 
     // ----------------------------------------------------------- initialize
 
-    /** Initializes Engine + Conversation on CPU. */
+    /**
+     * Initializes Engine + Conversation on the preferred backend.
+     *
+     * CPU is the default and the only proven path. "gpu" is an opt-in
+     * experiment the operator chooses in diagnostics; the runtime falls back to
+     * CPU with a note if the GPU engine cannot start, so choosing it can never
+     * leave the device without local AI.
+     */
     fun initialize(maxNumTokens: Int = 0, threadCount: Int = 0) {
         val rt = ensureRuntime() ?: return failRetired()
         setState(RumiAiBridge.STATE_INITIALIZING)
         rt.initialize(
             maxNumTokens = if (maxNumTokens > 0) maxNumTokens else RumiAiRuntime.DEFAULT_MAX_NUM_TOKENS,
-            threadCount = if (threadCount > 0) threadCount else RumiAiRuntime.DEFAULT_CPU_THREADS
+            threadCount = if (threadCount > 0) threadCount else RumiAiRuntime.DEFAULT_CPU_THREADS,
+            backendPref = backendPreference()
         )
+    }
+
+    /** Persisted backend choice; survives restarts so a verified choice sticks. */
+    fun backendPreference(): String =
+        context.getSharedPreferences("rumi_ai_backend", Context.MODE_PRIVATE)
+            .getString("pref", "cpu") ?: "cpu"
+
+    fun setBackendPreference(pref: String): Boolean {
+        if (pref != "cpu" && pref != "gpu") return false
+        context.getSharedPreferences("rumi_ai_backend", Context.MODE_PRIVATE)
+            .edit().putString("pref", pref).apply()
+        runtime?.backendPreference = pref
+        return true
     }
 
     /** Streams one user turn. */
@@ -459,6 +482,9 @@ class RumiAiController private constructor(private val context: Context) {
         runtime?.let { return it }
         val rt = RumiAiRuntime(context)
         rt.tools = RumiAiTools(Adapter())
+        // A runtime created after the operator chose a backend has to know about
+        // it even when initialize() is called without an explicit preference.
+        rt.backendPreference = backendPreference()
         rt.listener = object : RumiAiRuntime.Listener {
             override fun onModelInfo(report: RumiAiRuntime.ModelReport) =
                 emit(RumiAiBridge.EVENT_MODEL_INFO, modelInfoMap(report))

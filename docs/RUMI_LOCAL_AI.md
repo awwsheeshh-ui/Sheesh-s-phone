@@ -458,12 +458,58 @@ durable artifact the gate produces disagreed with the plan it ran. `phase()` now
 renames any result to the declared name, and `RumiAiReportStore` keeps accepting
 both spellings so reports already saved on devices still verify.
 
+## Backend choice: CPU by default, GPU opt-in
+
+Earlier revisions of this document said "no GPU acceleration" as a rule. The
+owner asked for the GPU path in round 12, so it exists now — but only as a
+choice, never as a default, and never as a claim.
+
+* **Selection.** `RumiAiRuntime.initialize(…, backendPref)` builds
+  `EngineConfig(backend = …)`. `Backend.GPU()` takes no arguments in LiteRT-LM
+  0.18.0 (it is declared in `Config.kt`, not a `Backend.kt`); CPU takes an
+  optional `threadCount`.
+* **Preference is persisted** in the `rumi_ai_backend` SharedPreferences file
+  (`cpu` | `gpu`, anything else refused), so a choice that survives a restart is
+  the choice the operator made. Path: diagnostics **BACKEND** card →
+  `rumiAi.setBackend({backend})` → `RumiAiPlugin.setBackend` →
+  `RumiAiBridge.setBackendPreference` → controller → runtime.
+* **Fallback is the safety net.** A GPU engine that throws during construction
+  or `initialize()` is caught, the reason is written to `backendNote` and
+  `Log.w`, and the CPU engine is started instead. Only if *that* also fails does
+  the run report an error. `activeBackend` and `InitReport.backend` say `GPU`
+  only when the GPU engine actually started (`chosenBackend`), so a silent
+  fallback can never be reported as GPU success.
+* **Manifest.** `<uses-native-library android:name="libOpenCL.so"
+  android:required="false" />` — optional, so handsets without an OpenCL driver
+  still install and still run on CPU.
+* **What is expected, and what is not.** This SoC (`SM7550`) is decode-bound on
+  CPU (~7–9 tok/s). The published reference handset gains most from GPU on
+  *prefill* and time-to-first-token (CPU 557 tok/s prefill / 1.8 s TTFT vs GPU
+  3808 / 0.3 s), with decode barely moving (47 → 52 tok/s). So the plausible win
+  here is a faster first token, not faster streaming.
+* **The gate narrates the choice.** `RumiAiGateSequence.labelFor(name, pref)`
+  returns "Initializing the GPU engine (falls back to CPU if it cannot start)"
+  for a GPU run and the usual CPU wording otherwise; the acceptance runner
+  passes `controller.backendPreference()` in. No other phase label depends on the
+  backend. Two JVM tests in `RumiAiGateSequenceTest.kt` pin this, including that
+  the GPU wording never contains "accelerat" — a fallback is possible, so the
+  label must not promise what the run may not deliver.
+* **Output can differ.** GPU backends default to `ActivationDataType.FLOAT16`
+  where CPU defaults to `FLOAT32`; we do not set `activationDataType`, so a GPU
+  run may phrase answers differently. That is another reason a GPU gate run has
+  to be read as its own result rather than as "the same thing, faster".
+
+**Unverified.** No handset has run the GPU path. Until a gate run reports
+`PASSED` with `backend: GPU`, the diagnostics card keeps saying so, and CPU
+remains what a fresh install uses.
+
 ## What is not claimed
 
-* No GPU acceleration. `Backend.GPU` is not referenced in code and no
-  `libOpenCL.so` is declared in the manifest — even though this bundle's own
-  metadata lists GPU as a supported backend.
-* No NPU/vendor bundle.
+* No verified GPU run. The GPU backend is reachable and opt-in (above), but no
+  device has executed it, so no speed, stability or output-quality claim is
+  made for it. CPU is still the default and still the only proven path.
+* No NPU/vendor bundle. `Backend.NPU` and `Backend.GOOGLE_TENSOR` are not
+  referenced.
 * Nothing is proven on a cold process. Both passing runs above happened in a
   process that had already loaded the model once, so the memory figure is
   inherited and the timings are warm-state timings. A cold-start run — first
@@ -478,8 +524,10 @@ both spellings so reports already saved on devices still verify.
 ## Tests
 
 * `tests/rumi-local-ai.test.js` — pinning, isolation, storage/backup exclusion,
-  CPU-only backend, read-only tools, acceptance-gate coverage, plugin
-  registration, web-layer behaviour.
+  the backend contract (CPU default, GPU opt-in, fallback reporting, optional
+  `libOpenCL.so`, and a diagnostics card that offers GPU without claiming it
+  works), read-only tools, acceptance-gate coverage, plugin registration,
+  web-layer behaviour.
 * `tests/rumi-ai-progress.test.js` — executes the screen in JSDOM: status
   render, download bar/label movement from real events, verification wording,
   button gating on an unsupported ABI, and that every called renderer exists.
@@ -496,7 +544,18 @@ both spellings so reports already saved on devices still verify.
   that a stringified object can never reach the model as text.
 * `tests/rumi-hub.test.js` — the Rumi AI app: pages mount inside one view, the
   native subscription exists exactly while the Model page is live and not on
-  chat pages, and the runtime refuses a second tool-result send.
+  chat pages, the runtime refuses a second tool-result send, and the BACKEND
+  card renders both choices, sends the click to the plugin and shows a GPU
+  fallback note (executed in JSDOM, because a rendered-card bug is invisible to
+  `node --check`).
+* `tests/rumi-companion.test.js` — bubble quick actions: the native allow-list
+  is exactly the web `BUBBLE_ACTIONS` list, unknown ids never become buttons,
+  the row is capped at three and kept up long enough to tap, snooze goes through
+  the shared `handleAction` and reports when it did nothing, and outbox actions
+  reach the overlay with human labels.
+* `tests/rumi-daily-routing.test.js` — the routes those buttons deep-link with
+  land on the page they are labelled with, AI routes land inside the single Rumi
+  AI app, and an invented route still lands somewhere real.
 * `rumi-ai/src/test/…/RumiAiGateSequenceTest.kt` — the ordering rules whose
   violation segfaults: tool results are authorized only by an ended turn, a
   phase probe restores the host it captured, the verdict requires a teardown

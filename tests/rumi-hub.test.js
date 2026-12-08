@@ -13,7 +13,7 @@ import { JSDOM } from 'jsdom';
 const windows = [];
 test.after(() => windows.forEach(w => w.close()));
 
-function boot() {
+function boot(status = {}) {
   const dom = new JSDOM(`<body><section class="app-view hidden" id="rumiHubView">
       <div class="rh-hub">
         <header class="rh-hub-head"><button type="button" class="back-btn" data-hub-back>←</button><strong>Rumi AI</strong></header>
@@ -33,12 +33,13 @@ function boot() {
   w.SheeshPlatform = {
     rumiAi: {
       isSupported: () => true,
-      getStatus: async () => ({ ok: true, state: 'idle', gate: 'not_run', modelBytesOnDisk: 100, expectedBytes: 100 }),
+      getStatus: async () => ({ ok: true, state: 'idle', gate: 'not_run', modelBytesOnDisk: 100, expectedBytes: 100, backend: 'CPU', backendPreference: 'cpu', backendNote: '', ...status }),
       isAvailable: async () => ({ supported: true }),
       getAcceptanceReport: async () => ({ ok: false, code: 'no_report' }),
       listTools: async () => ({ ok: true, tools: [] }),
       initialize: async () => { calls.push('initialize'); return { ok: true }; },
       close: async () => { calls.push('ai.close'); return { ok: true }; },
+      setBackend: async a => { calls.push('setBackend:' + a.backend); return { ok: true, backend: a.backend }; },
       on: h => { handler = h; subs.push(h); return () => { subs.length = 0; handler = () => {}; }; },
       send: async () => ({ ok: true }),
       cancel: async () => ({ ok: true })
@@ -81,4 +82,29 @@ test('a second tool-result send is refused by the runtime, not absorbed', () => 
   assert.ok(runtime.includes('no_pending_tool_turn'), 'and a duplicate is refused with a named error');
   const app = readFileSync(new URL('../web/js/app.js', import.meta.url), 'utf8');
   assert.ok((app.match(/window\.RumiAi\?\.close\?\.\(\)/g) || []).length >= 2, 'navigation away from any view also drops the subscription');
+});
+
+/* The GPU backend is the one control on this screen that can change what the
+ * device runs, so it is asserted by execution rather than by reading source: a
+ * rendered card, a click that reaches the plugin, and a fallback note that
+ * reaches the operator. */
+test('the model page offers the backend choice and a GPU fallback is reported', async () => {
+  const { w, calls } = boot({ backend: 'CPU', backendPreference: 'gpu', backendNote: 'GPU engine failed (RuntimeException: no OpenCL); fell back to the CPU path.' });
+  await w.RumiAiHub.open({ page: 'model' }); await wait();
+  const host = w.document.getElementById('raiBackend');
+  assert.ok(host, 'the backend card mounted with the diagnostics');
+  const buttons = [...host.querySelectorAll('[data-rai-backend]')].map(b => b.dataset.raiBackend);
+  assert.deepEqual(buttons, ['cpu', 'gpu'], 'both backends are selectable');
+  assert.match(host.textContent, /CPU · proven/);
+  assert.match(host.textContent, /GPU · experimental/);
+  assert.match(host.textContent, /No handset has verified the GPU path yet/, 'the screen never claims a verified GPU run');
+  assert.match(host.textContent, /GPU engine failed \(RuntimeException: no OpenCL\)/, 'the fallback reason is shown where the choice was made');
+  assert.match(host.textContent, /running: CPU/, 'and what is actually running');
+
+  host.querySelector('[data-rai-backend="cpu"]').click();
+  await wait();
+  assert.ok(calls.includes('setBackend:cpu'), 'choosing CPU reaches the plugin');
+  host.querySelector('[data-rai-backend="gpu"]').click();
+  await wait();
+  assert.ok(calls.includes('setBackend:gpu'), 'choosing GPU reaches the plugin as an explicit opt-in');
 });

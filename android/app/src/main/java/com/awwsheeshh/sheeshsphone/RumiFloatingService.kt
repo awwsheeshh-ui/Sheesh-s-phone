@@ -18,6 +18,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import org.json.JSONArray
+import org.json.JSONObject
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
@@ -105,6 +107,24 @@ class RumiFloatingService : Service() {
             "mischievous", "love", "bored", "sassy", "yawn", "eating", "dance", "focused"
         )
         const val EXTRA_DAILY_MESSAGE = "rumi_daily_message"
+
+        /** JSON array of {id,label,...} quick actions drawn under a bubble. */
+        const val EXTRA_ACTIONS = "rumi_bubble_actions"
+
+        /**
+         * Bubble quick actions that open a page of the phone. PR #26 shipped the
+         * allow-list and the outbox but never drew the buttons; these are the
+         * routes each one takes, dispatched through the existing rumi_route
+         * plumbing so the web layer stays the single owner of navigation.
+         */
+        val BUBBLE_ROUTES = mapOf(
+            "open_chat" to "rumi-chat",
+            "open_tasks" to "todo",
+            "open_memory" to "memory",
+            "start_study" to "study",
+            "pause_nudges" to "nudges"
+        )
+        val ALLOWED_BUBBLE_ACTIONS: Set<String> = BUBBLE_ROUTES.keys + setOf("dismiss", "snooze_reminder")
         const val ACTION_UPDATE_DISCOVERED = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_DISCOVERED"
         const val ACTION_UPDATE_PROGRESS = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_PROGRESS"
         const val ACTION_UPDATE_READY = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_READY"
@@ -273,6 +293,7 @@ class RumiFloatingService : Service() {
             }
             ACTION_DAILY_REMINDER -> {
                 val message = intent.getStringExtra(EXTRA_DAILY_MESSAGE).orEmpty()
+                pendingBubbleActions = parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS))
                 if (message.isNotBlank() && !RumiPrefs.isHidden(this)) {
                     showBubble(message.take(300), 6500L)
                     setTemporaryMood("happy", 2400L)
@@ -289,6 +310,7 @@ class RumiFloatingService : Service() {
                 val mood = intent.getStringExtra(EXTRA_REACT_MOOD)?.takeIf { it in REACTABLE_MOODS }
                 val message = intent.getStringExtra(EXTRA_REACT_MESSAGE)?.trim()?.take(220).orEmpty()
                 val durationMs = intent.getLongExtra(EXTRA_REACT_DURATION, 2800L).coerceIn(600L, 8000L)
+                pendingBubbleActions = parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS))
                 if (mood != null) setTemporaryMood(mood, durationMs)
                 if (message.isNotBlank()) showBubble(message, durationMs)
                 return START_STICKY
@@ -1055,6 +1077,9 @@ class RumiFloatingService : Service() {
         runCatching { wm.updateViewLayout(wrap, bubble) }
     }
 
+    private var pendingBubbleActions: List<JSONObject> = emptyList()
+    private var bubbleActionsRow: LinearLayout? = null
+
     private fun showBubble(text: String, durationMs: Long = 3400L) {
         if (!RumiPrefs.isSpeechBubbles(this) || RumiPrefs.isHidden(this) || RumiPrefs.isStudyMode(this) || hiddenForCurrentApp || hiddenForCapture) return
         val wrap = bubbleContainer ?: return
@@ -1084,12 +1109,99 @@ class RumiFloatingService : Service() {
             message += flavour
         }
         tv.text = message
+        drawBubbleActions()
         wrap.visibility = View.VISIBLE
         updateBubblePosition()
         bubbleHideRunnable?.let { handler.removeCallbacks(it) }
+        // A bubble with buttons is a question, not a remark: give it time to be
+        // answered instead of vanishing mid-reach.
+        val shown = if (bubbleActionsRow != null) maxOf(durationMs, 12000L) else durationMs
         val r = Runnable { wrap.visibility = View.GONE }
         bubbleHideRunnable = r
-        handler.postDelayed(r, durationMs)
+        handler.postDelayed(r, shown)
+    }
+
+    /** Buttons under the speech card, or nothing. Never more than three. */
+    private fun drawBubbleActions() {
+        bubbleActionsRow?.let { bubbleContainer?.removeView(it) }
+        bubbleActionsRow = null
+        val actions = pendingBubbleActions
+        pendingBubbleActions = emptyList()
+        val wrap = bubbleContainer ?: return
+        if (actions.isEmpty()) return
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (a in actions.take(3)) {
+            val id = a.optString("id")
+            val label = a.optString("label").ifBlank { id }.take(24)
+            val button = TextView(this).apply {
+                text = label
+                setTextColor(Color.parseColor("#E7DFFF"))
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#3A3350"))
+                    cornerRadius = dp(12).toFloat()
+                }
+                val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                lp.marginEnd = dp(6)
+                layoutParams = lp
+                setOnClickListener { onBubbleAction(a) }
+            }
+            row.addView(button)
+        }
+        wrap.addView(row, LinearLayout.LayoutParams(dp(196), LinearLayout.LayoutParams.WRAP_CONTENT))
+        bubbleActionsRow = row
+    }
+
+    /**
+     * One tap, one honest effect. dismiss hides; snooze goes through the same
+     * receiver path as the notification action so a snoozed reminder is snoozed
+     * everywhere; the rest open the page they name. Anything else is ignored -
+     * a bubble button is not a general-purpose remote.
+     */
+    private fun onBubbleAction(a: JSONObject) {
+        bubbleContainer?.visibility = View.GONE
+        bubbleHideRunnable?.let { handler.removeCallbacks(it) }
+        when (val id = a.optString("id")) {
+            "dismiss" -> Unit
+            "snooze_reminder" -> {
+                // Same path the notification action uses, so a snooze from the
+                // bubble is a snooze everywhere - and if there is nothing left to
+                // snooze the tap says so instead of pretending it worked.
+                val applied = runCatching {
+                    RumiReminderScheduler.handleAction(
+                        this,
+                        a.optString("accountHash"),
+                        a.optString("reminderId"),
+                        a.optInt("generation", 0),
+                        RumiReminderActionReceiver.ACTION_SNOOZE
+                    )
+                }.getOrDefault(false)
+                if (!applied) showBubble("Nothing to snooze — that one already moved on.", 3400L)
+            }
+            else -> {
+                val route = BUBBLE_ROUTES[id] ?: return
+                runCatching {
+                    startActivity(
+                        Intent(this, MainActivity::class.java)
+                            .putExtra("rumi_route", route)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }
+        }
+    }
+
+    private fun parseBubbleActions(raw: String?): List<JSONObject> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                if (o.optString("id") !in ALLOWED_BUBBLE_ACTIONS) null else o
+            }.take(3)
+        }.getOrDefault(emptyList())
     }
 
     private fun personalityTalkLine(): String {
@@ -1630,6 +1742,7 @@ class RumiFloatingService : Service() {
         rumiView = null
         bubbleContainer = null
         bubbleText = null
+        bubbleActionsRow = null
         bubbleParams = null
         overlayParams = null
         lifecycle.onDetached()

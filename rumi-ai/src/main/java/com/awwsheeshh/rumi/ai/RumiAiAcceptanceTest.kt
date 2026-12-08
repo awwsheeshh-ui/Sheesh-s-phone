@@ -269,7 +269,9 @@ class RumiAiAcceptanceTest(
         block: () -> PhaseResult
     ): PhaseResult {
         val index = plan.indexOfFirst { it.name == name }
-        val label = RumiAiGateSequence.labelFor(name)
+        // The label names the backend this run asked for, so a GPU gate run is
+        // not narrated as a CPU one on the screen the operator is watching.
+        val label = RumiAiGateSequence.labelFor(name, controller.backendPreference())
         controller.gatePhase(index, name, label)
         val started = System.currentTimeMillis()
         val result = runCatching { block() }.getOrElse {

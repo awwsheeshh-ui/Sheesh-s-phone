@@ -186,7 +186,7 @@
   }
   /** Delivery uses the one existing overlay. "delivered" = overlay accepted it, nothing more. */
   async function pumpOutbox() {
-    await outbox.pump(async e => { const o = platform()?.rumiOverlay; if (!o?.react) return { ok: false, error: 'overlay_unavailable' }; const r = await o.react({ mood: e.mood, message: e.text, durationMs: 8000 }); return { ok: !!r?.ok, error: r?.needsOverlayPermission ? 'needs_overlay_permission' : undefined }; });
+    await outbox.pump(async e => { const o = platform()?.rumiOverlay; if (!o?.react) return { ok: false, error: 'overlay_unavailable' }; const labels = { open_chat: 'Chat', open_tasks: 'Tasks', open_memory: 'Memory', start_study: 'Study', snooze_reminder: 'Snooze', dismiss: 'Dismiss', pause_nudges: 'Pause' }; const r = await o.react({ mood: e.mood, message: e.text, durationMs: 8000, actions: (e.actions || []).slice(0, 3).map(id => ({ id, label: labels[id] || String(id).slice(0, 24) })) }); return { ok: !!r?.ok, error: r?.needsOverlayPermission ? 'needs_overlay_permission' : undefined }; });
   }
   function renderNudges() {
     const s = P.cleanSettings(policySettings); host.querySelector('#rcFoot').innerHTML = '';

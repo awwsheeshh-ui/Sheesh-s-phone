@@ -124,3 +124,43 @@ test('closing the daily screen returns to the home screen', async () => {
   assert.equal(shown(window, 'rumiDailyChat'), false, 'the conversation closes');
   assert.equal(shown(window, 'rumiDailyView'), false, 'and its screen closes with it');
 });
+
+/* Bubble quick-action buttons deep-link with the rumi_route extra, so the route
+ * handler is the web half of that feature: a button must land on the page it is
+ * labelled with, and the AI routes must land inside the single Rumi AI app
+ * rather than resurrecting a loose view. */
+test('bubble routes land on the page they are labelled with', async () => {
+  const { window, errors } = boot();
+  const opened = []; const pages = [];
+  const real = window.ShytphoneOpenApp;
+  window.ShytphoneOpenApp = id => { opened.push(id); return real?.(id); };
+  window.RumiAiHub = { show: p => pages.push(p), open: () => {}, page: () => pages.at(-1) };
+  const go = async route => {
+    window.dispatchEvent(new window.CustomEvent('rumi:open-daily', { detail: { route } }));
+    await new Promise(r => setTimeout(r, 10));
+  };
+
+  await go('rumi-chat');
+  assert.deepEqual(opened.at(-1), 'rumiAiHub', 'the chat button opens the one AI app');
+  assert.deepEqual(pages.at(-1), 'chat', 'on its chat page');
+
+  await go('memory');
+  assert.deepEqual(opened.at(-1), 'rumiAiHub'); assert.deepEqual(pages.at(-1), 'memory', 'memory management is a hub page');
+
+  await go('nudges');
+  assert.deepEqual(pages.at(-1), 'nudges', 'and so are the nudge controls');
+
+  await go('todo');
+  assert.deepEqual(opened.at(-1), 'todo', 'tasks still go to the todo app');
+  assert.equal(shown(window, 'rumiDailyView'), false, 'no daily-screen detour');
+
+  await go('study');
+  assert.ok(window.RumiIntegration.getState().focus.active, 'the study button actually starts a focus session');
+  assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
+});
+
+test('an unknown bubble route falls back to the daily check-in instead of doing nothing', async () => {
+  const { window } = boot();
+  window.dispatchEvent(new window.CustomEvent('rumi:open-daily', { detail: { route: 'something-invented' } }));
+  assert.equal(shown(window, 'rumiDailyView'), true, 'the default is a real screen');
+});

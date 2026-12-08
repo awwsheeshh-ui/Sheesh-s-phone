@@ -53,8 +53,21 @@ object RumiAiGateSequence {
     fun phasesFor(offline: Boolean): List<Phase> = if (offline) OFFLINE_PHASES else ONLINE_PHASES
 
     /** The label for a phase name, including ones only a partial run can produce. */
-    fun labelFor(name: String): String =
-        (ONLINE_PHASES + OFFLINE_PHASES).firstOrNull { it.name == name }?.label ?: name
+    fun labelFor(name: String): String = labelFor(name, null)
+
+    /**
+     * The same label, naming the backend the run actually asked for.
+     *
+     * The static plan says "CPU" because CPU is the default and the only proven
+     * path. A run with GPU selected must not be narrated as a CPU run - and must
+     * not promise acceleration either, because the engine may fall back. So the
+     * GPU wording states the fallback in the same breath.
+     */
+    fun labelFor(name: String, backendPref: String?): String {
+        val base = (ONLINE_PHASES + OFFLINE_PHASES).firstOrNull { it.name == name }?.label ?: name
+        if (name != "initialize_engine" || backendPref != "gpu") return base
+        return "Initializing the GPU engine (falls back to CPU if it cannot start)"
+    }
 
     /**
      * Where a phase sits in its run, or -1 when it is not part of it.

@@ -42,6 +42,74 @@ test('outbox: bubble actions run only from the allow-list', async () => {
   assert.deepEqual(plain(Out.BUBBLE_ACTIONS).sort(), ['dismiss', 'open_chat', 'open_memory', 'open_tasks', 'pause_nudges', 'snooze_reminder', 'start_study']);
 });
 
+// ------------------------------------------------------- bubble quick actions
+// PR #26 shipped the outbox, the allow-list and the delivery ledger but never
+// drew the buttons, so a nudge could ask a question nobody could answer on the
+// overlay. These assert the buttons exist, are filtered on both sides, and that
+// the only two ids with side effects go through code that already existed.
+const svc = () => readFileSync('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiFloatingService.kt', 'utf8');
+const sched = () => readFileSync('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiReminderScheduler.kt', 'utf8');
+const rplugin = () => readFileSync('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiPlugin.kt', 'utf8');
+const kcode = src => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/.*$/gm, '$1');
+
+test('bubble buttons: native allow-list is exactly the web allow-list', () => {
+  const src = kcode(svc());
+  const routes = src.slice(src.indexOf('val BUBBLE_ROUTES = mapOf('), src.indexOf('val ALLOWED_BUBBLE_ACTIONS'));
+  const native = [...routes.matchAll(/"(\w+)" to "(rumi-[\w-]+|todo|memory|study|nudges)"/g)].map(m => m[1])
+    .concat(['dismiss', 'snooze_reminder']).sort();
+  assert.deepEqual(native, plain(Out.BUBBLE_ACTIONS).sort(),
+    'every id the web layer can enqueue has a native effect, and no native id is unreachable from web');
+  assert.ok(src.includes('val ALLOWED_BUBBLE_ACTIONS: Set<String> = BUBBLE_ROUTES.keys + setOf("dismiss", "snooze_reminder")'));
+});
+
+test('bubble buttons: drawn from the validated payload, capped, and unknown ids dropped', () => {
+  const src = kcode(svc());
+  assert.ok(src.includes('private fun drawBubbleActions()'), 'the service draws a button row');
+  assert.ok(src.includes('wrap.addView(row,'), 'the row is added to the speech card');
+  assert.ok(/actions\.take\(3\)/.test(src), 'never more than three buttons');
+  assert.ok(src.includes('if (o.optString("id") !in ALLOWED_BUBBLE_ACTIONS) null else o'), 'ids outside the allow-list never become buttons');
+  assert.ok(src.includes('setOnClickListener { onBubbleAction(a) }'), 'each button is wired to one action');
+  assert.ok(src.includes('pendingBubbleActions = parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS))'),
+    'both the react and the daily-reminder intents can carry actions');
+  assert.ok(src.includes('maxOf(durationMs, 12000L)'), 'an actionable bubble stays up long enough to be tapped');
+  assert.ok(src.includes('bubbleActionsRow = null'), 'the row reference is cleared on teardown');
+});
+
+test('bubble buttons: snooze reuses the reminder action path and reports when it did nothing', () => {
+  const src = kcode(svc());
+  assert.ok(src.includes('RumiReminderActionReceiver.ACTION_SNOOZE'), 'snooze is the same action the notification uses');
+  assert.ok(src.includes('RumiReminderScheduler.handleAction('), 'through the scheduler, not a private copy');
+  assert.ok(src.includes('if (!applied) showBubble("Nothing to snooze'), 'a tap that could not act says so');
+  const sc = kcode(sched());
+  assert.ok(sc.includes('action: String): Boolean {'), 'handleAction reports whether it acted');
+  assert.ok(sc.includes('?: return false') && sc.includes('!= generation) return false'), 'unknown or stale reminders are refused');
+  assert.ok(sc.includes('if (item.optString("kind") != "task") return false'), 'only task reminders are snoozable');
+});
+
+test('bubble buttons: routes go through the existing deep-link channel; reminders carry their actions', () => {
+  const src = kcode(svc());
+  assert.ok(src.includes('putExtra("rumi_route", route)'), 'buttons deep-link with the route extra MainActivity already reads');
+  assert.ok(src.includes('Intent.FLAG_ACTIVITY_NEW_TASK'), 'from a service context');
+  const sc = kcode(sched());
+  assert.ok(sc.includes('if (item.optString("kind") == "task")'), 'snooze is offered only where it can work');
+  assert.ok(sc.includes('put(JSONObject().put("id", "dismiss")'), 'dismiss is always offered');
+  assert.ok(sc.includes('put(JSONObject().put("id", "open_tasks")'), 'and a way to the list it came from');
+  assert.ok(sc.includes('deliverBubble(app, prefs, message, actions.toString())'), 'actions travel with the bubble intent');
+  assert.ok(sc.includes('putExtra(RumiFloatingService.EXTRA_ACTIONS, actionsJson)'), 'through the declared extra');
+  const rp = kcode(rplugin());
+  assert.ok(rp.includes('call.getArray("actions")'), 'the react plugin method forwards actions');
+  assert.ok(rp.includes('if (id !in RumiFloatingService.ALLOWED_BUBBLE_ACTIONS) continue'), 'filtering again at the plugin boundary');
+  assert.ok(rp.includes('minOf(arr.length(), 3)'), 'capped again at the boundary');
+});
+
+test('bubble buttons: outbox actions reach the overlay with a human label', () => {
+  const ui = readFileSync('web/js/rumi-chat-ui.js', 'utf8');
+  assert.ok(ui.includes('actions: (e.actions || []).slice(0, 3).map(id => ({ id, label:'), 'delivery maps ids to {id,label}');
+  assert.ok(ui.includes("open_chat: 'Chat'") && ui.includes("snooze_reminder: 'Snooze'"), 'labels are readable, not ids');
+  const bridge = readFileSync('web/js/platform-bridge.js', 'utf8');
+  assert.ok(bridge.includes('await p.react(opts || {})'), 'react passes the payload through untouched');
+});
+
 // ------------------------------------------------------------------ policy
 const at = (h, m = 0) => new Date(2026, 11, 7, h, m); // Monday
 const settings = (over = {}) => ({ enabled: true, studyWindows: [{ days: [1], start: '18:00', end: '20:00' }], labels: { 'com.social': { label: 'distracting', name: 'ChatterGram' }, 'com.notes': { label: 'study', name: 'Notes' } }, ...over });

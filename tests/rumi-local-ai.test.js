@@ -25,6 +25,7 @@ const catalog = read(`${MODULE_DIR}/RumiAiToolCatalog.kt`);
 const controller = read(`${MODULE_DIR}/RumiAiController.kt`);
 const acceptance = read(`${MODULE_DIR}/RumiAiAcceptanceTest.kt`);
 const bridge = read(`${MODULE_DIR}/RumiAiBridge.java`);
+const gateSeq = read(`${MODULE_DIR}/RumiAiGateSequence.kt`);
 const plugin = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiAiPlugin.kt');
 const webAi = read('web/js/rumi-ai.js');
 const bridgeJs = read('web/js/platform-bridge.js');
@@ -122,14 +123,69 @@ test('inference runs on a dedicated background thread with a single resource own
   assert.ok(controller.includes('INSTANCE'), 'one controller owns the runtime');
 });
 
-test('the CPU backend is used and no GPU path is claimed', () => {
-  assert.ok(runtime.includes('Backend.CPU('), 'CPU backend selected');
-  assert.equal(runtime.includes('Backend.GPU'), false, 'GPU backend not used');
-  assert.equal(runtime.includes('Backend.NPU'), false, 'NPU backend not used');
+// Round 12 reverses the earlier 'no GPU' rule at the owner's instruction, but
+// keeps the half that mattered: CPU stays the default and a GPU attempt must
+// fall back to it rather than leave the device without local AI.
+test('GPU is opt-in, CPU stays the default, and a failed GPU engine falls back', () => {
+  assert.ok(runtime.includes('Backend.CPU('), 'the CPU backend is still constructed');
+  assert.ok(code(runtime).includes('Backend.GPU()'), 'the GPU backend is reachable');
+  assert.equal(runtime.includes('Backend.NPU'), false, 'NPU is still not attempted');
+  assert.ok(runtime.includes('var backendPreference: String = "cpu"'), 'CPU is the default preference');
+  assert.ok(runtime.includes('wantGpu'), 'the choice is made explicitly at initialize time');
+  assert.ok(
+    /if \(wantGpu\) startWith\(Backend\.GPU\(\)\) else startWith\(cpu\)/.test(code(runtime)),
+    'a CPU-only device never constructs the GPU engine'
+  );
+  // The fallback is the whole point: an unsupported or refusing OpenCL driver
+  // must not surface as 'local AI is broken'.
+  assert.ok(code(runtime).includes('backendNote = "GPU engine failed'), 'a GPU failure is explained, not swallowed');
+  assert.ok(/catch \(t2: Throwable\) \{\s*report\(t2, phase = "initialize", backend = "CPU"\)/.test(code(runtime)), 'a failed CPU retry still reports honestly');
+  assert.ok(
+    runtime.includes('val chosenBackend = if (wantGpu && backendNote.isEmpty()) "GPU" else "CPU"'),
+    'the report says GPU only when the GPU engine actually started'
+  );
+  assert.ok(runtime.includes('activeBackend = chosenBackend'), 'status reflects what is really running');
+
   const appManifest = read('android/app/src/main/AndroidManifest.xml');
-  assert.equal(appManifest.includes('libOpenCL.so'), false, 'no OpenCL native library declared: GPU is not wired up');
-  assert.ok(webAi.includes('GPU not attempted'), 'the diagnostics screen says GPU is not attempted');
-  assert.ok(webAi.includes('CPU path is the only supported one'), 'no GPU acceleration is claimed in the UI');
+  const openCl = '<uses-native-library android:name="libOpenCL.so" android:required="false" />';
+  assert.ok(appManifest.includes(openCl), 'OpenCL is declared optional: devices without it still install and run on CPU');
+  // AAPT rejects <uses-native-library> at manifest level - it must be a child of
+  // <application>. CI caught this once already, so the placement is asserted.
+  assert.ok(
+    appManifest.indexOf(openCl) > appManifest.indexOf('<application'),
+    'the declaration sits inside <application>, where AAPT accepts it'
+  );
+  assert.ok(
+    appManifest.indexOf(openCl) < appManifest.indexOf('</application>'),
+    'and before that element closes'
+  );
+
+  // The preference has to survive a restart, or a verified GPU choice silently
+  // reverts to CPU on the next cold start.
+  assert.ok(controller.includes('backendPreference(): String ='), 'the preference is persisted');
+  assert.ok(controller.includes('"rumi_ai_backend"'), 'in its own preferences file');
+  assert.ok(controller.includes('if (pref != "cpu" && pref != "gpu") return false'), 'unknown backends are refused');
+  assert.ok(bridge.includes('setBackendPreference'), 'the Java bridge exposes it');
+  assert.ok(plugin.includes('fun setBackend(call: PluginCall)'), 'and the Capacitor plugin binds it');
+  assert.ok(bridgeJs.includes('setBackend({ backend:'), 'the web layer can call it');
+
+  // A GPU gate run is how this gets verified, so the run has to be narrated as
+  // the backend it asked for - and the wording has to carry the fallback.
+  assert.ok(acceptance.includes('labelFor(name, controller.backendPreference())'), 'the gate names the selected backend');
+  assert.ok(gateSeq.includes('falls back to CPU if it cannot start'), 'without promising acceleration');
+  assert.ok(gateSeq.includes('if (name != "initialize_engine" || backendPref != "gpu") return base'), 'no other phase label depends on the choice');
+});
+
+test('the diagnostics screen offers GPU without claiming it works', () => {
+  assert.ok(webAi.includes('data-rai-backend="cpu"'), 'CPU is selectable');
+  assert.ok(webAi.includes('data-rai-backend="gpu"'), 'GPU is selectable');
+  assert.ok(webAi.includes('CPU · proven'), 'CPU is labelled proven');
+  assert.ok(webAi.includes('GPU · experimental'), 'GPU is labelled experimental');
+  assert.ok(webAi.includes('No handset has verified the GPU path yet'), 'the screen states the truth about verification');
+  assert.ok(webAi.includes('function backendLine(s)'), 'the backend row is derived from real state');
+  assert.ok(webAi.includes("'GPU (selected; not verified on this handset)'"), 'a running GPU engine is still called unverified');
+  assert.ok(webAi.includes('backendNote'), 'a fallback reason reaches the screen');
+  assert.equal(/GPU (deliberately )?not attempted/.test(webAi), false, 'the old "never attempted" claims are gone');
 });
 
 test('tool calls are gated by the app and the shipped tool set is read-only', () => {
