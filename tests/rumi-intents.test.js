@@ -101,3 +101,16 @@ test('alarms and wake-ups belong to the deterministic reminder engine, not the m
   const vague = p('set alarm for later');
   assert.equal(vague.type, 'clarify', 'an alarm without a time asks instead of guessing');
 });
+
+test('task phrasings from the device report parse deterministically', () => {
+  // Straight from the on-device transcript: these used to fall through to the
+  // model, which reached for list_reminders and wrote nothing.
+  for (const t of ['list all todo', 'list all my todos', 'show my pending task', 'show me my open tasks', 'my tasks']) {
+    const r = p(t);
+    assert.equal(r.type, 'todo.list', t);
+  }
+  for (const t of ['makr hi todo as complete', 'mark my todo as complete', 'complete the milk task', 'finish homework']) {
+    const r = p(t);
+    assert.equal(r.type, 'todo.complete', t);
+  }
+});

@@ -598,6 +598,12 @@ lives in `RumiNudgePolicy.kt` (pure Kotlin, JVM-testable, no Android imports);
 unlabelled apps, labelled-over-threshold inside a window nudges, cooldown /
 daily cap / quiet hours / outside-window refuse.
 
+**Empty tool turns and tool discipline (device round)** — the composed context
+carries answering rules (notes that answer are used; tasks ≠ reminders; tools
+only for live data), and a tool turn the model leaves empty now shows the raw
+tool data, labelled as such, instead of "…(no reply)". Prompt logic only: the
+model, runtime and artifact stay pinned.
+
 **Bubble action hygiene** — `ACTION_DAILY_REMINDER` no longer queues quick actions
 for a bubble that won't show (companion hidden), which previously left stale
 buttons attached to the next unrelated bubble.
@@ -644,6 +650,10 @@ buttons attached to the next unrelated bubble.
   announced in-prompt.
 * `app/src/test/.../RumiNudgePolicyTest.kt` (round 14) — the native policy port:
   defaults OFF, refusal order, honesty sentence, dedupe key.
+* Device-round regressions: task phrasings parse deterministically; generic
+  completion targets resolve-or-ask without mutating; the empty tool turn shows
+  labelled raw data; the bubble window's touch flag flips with its buttons
+  (static check on the service source).
 * `tests/rumi-bridge-args.test.js` — the real platform bridge against a
   recording plugin: both call shapes for send/executeTool/sendToolResults, and
   that a stringified object can never reach the model as text.

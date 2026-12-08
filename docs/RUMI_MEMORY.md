@@ -81,6 +81,19 @@ window. **Compaction is never silent**: when notes don't fit the context budget,
 prompt itself says how many were omitted. Retrieval also drops near-duplicates
 (>85% token overlap), so the same fact can't occupy two prompt lines.
 
+**Task phrasings (device round).** "list all todo", "show my pending task",
+"my tasks" parse to `todo.list`; "mark/makr … as complete/done" (typo-tolerant
+verbs) parse to `todo.complete`. A completion target that is only filler words
+("my todo", "hi todo") resolves to the single open task, or lists the open tasks
+and asks when there are several — confirmation and Undo still guard the write.
+
+**Empty tool turns.** When the model calls tools and then writes no prose, the
+chat shows the tool data itself, unparaphrased and labelled as raw tool output,
+instead of an apology. The composed context also carries answering rules: use a
+saved note when it answers, tasks ≠ reminders (list_open_tasks /
+get_today_overview for tasks, list_reminders only for time-based alerts), and
+call tools only for live data.
+
 **Alarms.** "set alarm for 7:20 am" and "wake me at 6:30 am" are parsed by the
 deterministic intent engine into `reminder.create` actions (confirmation + Undo like
 every write); a time-less "set alarm" asks a clarifying question instead of reaching
@@ -113,6 +126,13 @@ loaded by the worker**: a nudge is policy plus usage statistics, not inference.
 Scheduled at boot (`RumiBootReceiver`) and whenever the Rumi plugin loads.
 
 ## Bubble quick actions
+
+The speech-bubble window is `FLAG_NOT_TOUCHABLE` by design so Rumi underneath
+keeps her gestures; a device run caught the consequence — quick-action buttons
+rendered but every tap fell through. The flag now flips with the content:
+touchable while the bubble carries buttons, pass-through again when it hides or
+is acted on (`applyBubbleTouchability`). Buttons still allow-list ≤3 actions,
+≤24 chars.
 
 A bubble that asks something needs a way to answer it. The outbox, allow-list
 and action cards existed since the unification work; the buttons on the overlay

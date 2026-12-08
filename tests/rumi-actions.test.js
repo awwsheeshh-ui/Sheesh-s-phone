@@ -127,3 +127,27 @@ test('missing adapters degrade to a clear message, never a crash', async () => {
   const engine = Act.createActionEngine({ adapters: {} });
   assert.equal((await engine.handle(I.parse('add task x', NOW), { messageId: 'm' })).status, 'error');
 });
+
+test('a generic completion target resolves to the single open task, or asks when several', async () => {
+  // "makr hi todo as complete" (straight from the device transcript) names no
+  // task. With exactly one open task that is obviously the one - and the write
+  // still waits for confirmation. With several, the engine lists them instead
+  // of guessing.
+  const w = world();
+  await w.run('add task buy oats', 'm1');
+  const ask = await w.run('makr hi todo as complete', 'm2');
+  assert.equal(ask.status, 'confirm');
+  assert.match(String(ask.message || ask.summary || ''), /buy oats/);
+  assert.ok(!w.todos[0].completed, 'confirmation still guards the write');
+  const done = await w.engine.confirm(ask.actionId);
+  assert.equal(done.status, 'done');
+  assert.equal(w.todos[0].completed, true);
+
+  const w2 = world();
+  await w2.run('add task buy oats', 'm1');
+  await w2.run('add task call mum', 'm2');
+  const ask2 = await w2.run('mark my todo as complete', 'm3');
+  assert.equal(ask2.status, 'clarify');
+  assert.match(String(ask2.message || ''), /Which one/);
+  assert.ok(w2.todos.every(t => !t.completed), 'nothing mutated while asking');
+});

@@ -98,3 +98,27 @@ test('composeTurn: compaction is announced, never silent', () => {
   assert.ok(turn.text.length <= Chat.MAX_CONTEXT_CHARS + 400, 'the composed turn respects the budget');
   assert.match(turn.text, new RegExp(`\\(${omitted} older notes omitted`), 'and the prompt itself says notes were omitted');
 });
+
+test('a tool turn the model leaves empty shows the raw tool data, labelled as such', async () => {
+  // Device transcript: "show my pending task" -> model asked list_reminders,
+  // ended the turn with no text, user saw an apology and nothing else.
+  let handler = () => {};
+  const ai = {
+    getStatus: async () => ({ state: 'ready', backend: 'cpu' }),
+    on(h) { handler = h; return () => { handler = () => {}; }; },
+    async send() {
+      setTimeout(() => handler('aiToolCall', { calls: [{ name: 'list_open_tasks', arguments: {} }], allowed: [true] }), 0);
+      return { ok: true };
+    },
+    async executeTool() { return { toolOk: true, json: '{"count":2,"openTasks":[{"title":"buy oats"},{"title":"call mum"}]}' }; },
+    // The first aiDone closes the requesting turn (tool bookkeeping); the
+    // second is the continuation ending - with no prose, which is the bug.
+    async sendToolResults() { setTimeout(() => { handler('aiDone', {}); handler('aiDone', {}); }, 0); return { ok: true }; }
+  };
+  const mem = Core.createMemoryStore({ persistence: memoryPersistence() }); await mem.init();
+  const chat = Chat.createChat({ memory: mem, actions: Act.createActionEngine({ adapters: { memory: mem }, uid: () => 'x' }), intents: I, ai, persistence: memoryPersistence() });
+  const r = await chat.send('tell me about my pending stuff');
+  assert.match(r.message.text, /list_open_tasks: 2 items — buy oats; call mum/);
+  assert.match(r.message.text, /raw tool data/);
+  assert.match(r.message.text, /wrote no reply of her own/);
+});

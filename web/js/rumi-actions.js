@@ -25,6 +25,13 @@
   const norm = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
   const words = s => norm(s).split(' ').filter(w => w.length > 1);
 
+  /** True when a completion target is only filler words ("my todo", "hi todo", "it"). */
+  const GENERIC_TARGET_WORDS = new Set(['todo', 'todos', 'to', 'do', 'task', 'tasks', 'it', 'my', 'the', 'hi', 'hey', 'a', 'an', 'list', 'item', 'items', 'thing', 'things', 'stuff', 'one', 'that', 'this', 'first', 'last', 'next', 'as', 'complete', 'completed', 'done', 'finished', 'off', 'of']);
+  function isGenericTarget(query) {
+    const rest = words(query).filter(w => !GENERIC_TARGET_WORDS.has(w));
+    return rest.length === 0;
+  }
+
   /** Find one item by loose title match. Returns {match} | {ambiguous:[...]} | {none:true}. */
   function matchItem(query, items, titleOf) {
     const q = norm(query); if (!q) return { none: true };
@@ -116,7 +123,16 @@
       },
       'todo.complete': args => {
         if (!A.todos?.update) return unavailable('To-do');
-        const r = matchItem(args.query, openTodos(), t => t.title);
+        let open = openTodos();
+        let r = matchItem(args.query, open, t => t.title);
+        // "mark my todo as complete" - or its typo'd phone form - names no
+        // specific task. If the remaining words are all filler and exactly one
+        // task is open, that is obviously the one; with several, ask which.
+        // Confirmation still guards the write either way.
+        if (r.none && isGenericTarget(args.query)) {
+          if (open.length === 1) r = { match: open[0] };
+          else if (open.length > 1) r = { ambiguous: open.slice(0, 5) };
+        }
         if (r.none) return { info: `I couldn’t find an open task like “${args.query}”.` };
         if (r.ambiguous) return { clarify: 'Which one? ' + r.ambiguous.map(t => `“${t.title}”`).join(', ') };
         const t = r.match;

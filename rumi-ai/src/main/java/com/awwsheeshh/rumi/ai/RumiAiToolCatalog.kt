@@ -197,22 +197,23 @@ object RumiAiToolCatalog {
                 }
                 "search_memories" -> {
                     val query = parseString(argumentsJson, "query", "").lowercase()
+                    // Early return, not a branch value: a ToolResult inside the
+                    // when would widen every branch to Any (compile error).
                     if (query.isBlank()) {
-                        ToolResult(false, "", "search_memories needs a non-empty 'query'.")
-                    } else {
-                        val words = query.split(Regex("\\W+")).filter { it.length > 2 }
-                        val hits = provider.publicMemories().mapNotNull { m ->
-                            val text = (m["text"] as? String) ?: return@mapNotNull null
-                            val lower = text.lowercase()
-                            val score = words.count { lower.contains(it) }
-                            if (score == 0) null else mapOf(
-                                "text" to text,
-                                "pinned" to (m["pinned"] == true),
-                                "matches" to score
-                            )
-                        }.sortedByDescending { (it["matches"] as? Int) ?: 0 }.take(5)
-                        json(mapOf("count" to hits.size, "memories" to hits))
+                        return ToolResult(false, "", "search_memories needs a non-empty 'query'.")
                     }
+                    val words = query.split(Regex("\\W+")).filter { it.length > 2 }
+                    val hits = provider.publicMemories().mapNotNull { m ->
+                        val text = (m["text"] as? String) ?: return@mapNotNull null
+                        val lower = text.lowercase()
+                        val score = words.count { lower.contains(it) }
+                        if (score == 0) null else mapOf(
+                            "text" to text,
+                            "pinned" to (m["pinned"] == true),
+                            "matches" to score
+                        )
+                    }.sortedByDescending { (it["matches"] as? Int) ?: 0 }.take(5)
+                    json(mapOf("count" to hits.size, "memories" to hits))
                 }
                 "get_today_overview" -> {
                     val habits = provider.habits()

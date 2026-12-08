@@ -206,10 +206,13 @@
 
     // ---- tasks --------------------------------------------------------------------
     if (/^(?:open|show me)\s+(?:my\s+)?(?:tasks|to-?dos?|todo list)$/i.test(bare)) return mk('ui.open_tasks');
-    if (/^(?:show|list|what are|what'?s on)\s+(?:my\s+)?(?:open\s+|pending\s+)?(?:tasks|to-?dos?|todo list|list)\??$|^(?:what'?s next|what do i have(?: to do)?(?: today)?)\??$|^(?:my tasks|tasks due (?:today|tomorrow))$/i.test(bare)) {
+    if (/^(?:show|list|see|view|read(?: out)?|display|what are|what'?s on)\s+(?:me\s+)?(?:all\s+of\s+|all\s+|my\s+|the\s+)*(?:open\s+|pending\s+|active\s+|unfinished\s+|remaining\s+|incomplete\s+)*(?:tasks?|to-?dos?|todo lists?|lists?|things to do)\??$|^(?:what'?s next|what do i have(?: to do)?(?: today)?)\??$|^(?:my tasks|tasks due (?:today|tomorrow))$/i.test(bare)) {
       return mk('todo.list', { scope: /tomorrow/i.test(bare) ? 'tomorrow' : /today/i.test(bare) ? 'today' : /next/i.test(bare) ? 'next' : 'open' });
     }
-    if ((m = bare.match(/^(?:mark|set)\s+(.+?)\s+(?:as\s+)?(?:done|complete|completed|finished)$/i)) || (m = bare.match(/^(?:complete|finish|tick off|check off)\s+(?:my\s+|the\s+)?(?:task\s+)?(.{2,})$/i)) || (m = bare.match(/^i(?:'ve| have)?\s+(?:just\s+)?(?:finished|completed|done)\s+(.{2,})$/i))) {
+    // Typos are normal on a phone: "makr hi todo as complete" is a request,
+    // not noise. The verb set tolerates the common slips; the action engine
+    // still confirms every completion, so a misparse costs one tap, not data.
+    if ((m = bare.match(/^(?:mark|makr|marke|markk|set|put)\s+(.+?)\s+(?:as\s+)?(?:done|complete|completed|complet|finished|finshed)$/i)) || (m = bare.match(/^(?:complete|compleat|complet|finish|finsh|tick off|check off|close(?: out)?)\s+(?:my\s+|the\s+|a\s+)?(?:task\s+|to-?do\s+)?(.{2,})$/i)) || (m = bare.match(/^i(?:'ve| have)?\s+(?:just\s+)?(?:finished|completed|done)\s+(.{2,})$/i))) {
       return mk('todo.complete', { query: clean(m[1].replace(/^(?:my|the)\s+(?:task\s+)?/i, '')) });
     }
     if ((m = bare.match(/^(?:delete|remove|trash)\s+(?:my\s+|the\s+)?(?:task|to-?do)\s+(.{2,})$/i))) return mk('todo.delete', { query: clean(m[1]) });

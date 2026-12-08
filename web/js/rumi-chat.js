@@ -29,6 +29,17 @@
     if (profile.userName && profile.useUserName !== false) lines.push('The user likes to be called: ' + String(profile.userName).slice(0, 32));
     const traits = (profile.personalities || []).map(t => TRAIT_WORDS[t]).filter(Boolean);
     if (traits.length) lines.push(`Style: ${traits.join(', ')}; intensity ${INTENSITY[profile.intensity] || 'balanced'}.`);
+    // Fixed context goes in BEFORE the notes are budgeted, or the note loop
+    // spends money the rules line has not declared (device-run lesson: the
+    // composed turn silently overshot MAX_CONTEXT_CHARS).
+    // A 2B model over-reaches for tools and then writes nothing, and it ignores
+    // notes it was just handed. On-device runs showed it asking list_reminders
+    // for task questions and saying it "has no access" to a memory that was in
+    // this very block. These rules are prompt logic only - model, runtime and
+    // artifact stay exactly as pinned.
+    lines.push('Answering rules: if a saved note answers the question, answer from it plainly. ' +
+      'Tasks/to-dos are NOT reminders: for tasks, todos or "pending" things use list_open_tasks or get_today_overview; ' +
+      'list_reminders is only for time-based alerts. Call a tool only when you need live data; otherwise answer directly in one or two sentences.');
     const provided = [];
     if (memories.length) {
       lines.push('Saved notes the user asked you to keep (may or may not be relevant; do not invent more):');
@@ -74,6 +85,21 @@
     };
     const m = map[state] || { usable: false, label: 'Model: ' + state, detail: '' };
     return { code: state, usable: m.usable, label: m.label, detail: (m.detail + note).trim(), verified };
+  }
+
+  /** Compact, unparaphrased view of tool results for turns the model left empty. */
+  function digestToolResults(list) {
+    if (!Array.isArray(list) || !list.length) return '';
+    const out = [];
+    for (const r of list) {
+      let j = null; try { j = JSON.parse(r.json); } catch (_) {}
+      if (!j || j.error) { out.push(`• ${r.name}: ${j?.error || 'no data'}`); continue; }
+      const arr = [].concat(j.openTasks || j.tasks || j.reminders || j.goals || j.memories || j.habits || []);
+      const titles = arr.slice(0, 5).map(x => String(x.title || x.text || x.name || '').slice(0, 60)).filter(Boolean);
+      const count = Number.isFinite(j.count) ? j.count : arr.length;
+      out.push(`• ${r.name}: ${count} item${count === 1 ? '' : 's'}${titles.length ? ' — ' + titles.join('; ') : ''}`);
+    }
+    return 'The model pulled this data but wrote no reply, so here it is, unparaphrased:\n' + out.join('\n');
   }
 
   function createChat({ memory, actions, intents, ai = null, persistence = null, getProfile = () => ({}), now = () => Date.now(), uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7), onChange = () => {} } = {}) {
@@ -171,6 +197,9 @@
       const recalled = memory ? memory.retrieve(userText) : { items: [], label: '' };
       const turn = composeTurn({ userText, memories: recalled.items, profile: getProfile() || {}, now: new Date(now()), sessionSummary: summary });
       rumiMsg.text = ''; rumiMsg.meta = { type: 'ai', streaming: true, model: { code: health.code, verified: !!health.verified }, provided: turn.provided, providedLabel: turn.provided.length ? turn.label : '' };
+      // converse body scope: the executor below pushes into it, and the
+      // empty-turn digest after the executor settles reads it.
+      const toolResultsAll = [];
       await new Promise(resolve => {
         let settled = false, unsub = () => {};
         const finish = (patch = {}) => { if (settled) return; settled = true; clearTimeout(timer); try { unsub(); } catch (_) {} rumiMsg.meta.streaming = false; Object.assign(rumiMsg.meta, patch); resolve(); };
@@ -201,6 +230,7 @@
             const res = await Promise.resolve(ai.executeTool({ name: c.name, arguments: JSON.stringify(c.arguments || {}) })).catch(() => null);
             results.push({ name: c.name, json: res?.toolOk ? String(res.json || '{}') : JSON.stringify({ error: res?.error || 'tool failed' }) });
           }
+          toolResultsAll.push(...results);
           await Promise.resolve(ai.sendToolResults({ callId: 'chat', results })).catch(() => {});
         };
         unsub = ai.on((name, data) => {
@@ -237,8 +267,17 @@
         Promise.resolve(ai.send(turn.text, { maxOutputTokens: 400 })).then(r => { if (r && r.ok === false) finish({ type: 'ai_error', error: String(r.code || 'send_failed') }); }).catch(() => finish({ type: 'ai_error', error: 'send_failed' }));
       });
       if (rumiMsg.meta.type === 'ai_error') rumiMsg.text = (rumiMsg.text ? rumiMsg.text + '\n\n' : '') + `⚠️ The model reported an error (${rumiMsg.meta.error}). Nothing was changed. You can try again, or use commands like “add task …”.`;
-      else if (!rumiMsg.text.trim()) rumiMsg.text = '…(no reply) The model ended this turn without text. ' +
-        'If replies look stuck or repeated, tap ⟳ in the header: it reloads the model with a clean conversation context.';
+      else if (!rumiMsg.text.trim()) {
+        // On device the model kept ending tool turns with zero prose: the user
+        // saw "asked for: list_reminders" and nothing else. The data it pulled
+        // is right here - show it unparaphrased instead of an apology, and say
+        // plainly that it is raw tool output, not Rumi's words.
+        const d = digestToolResults(toolResultsAll);
+        rumiMsg.text = d
+          ? d + '\n\n(Rumi wrote no reply of her own this turn; the lines above are the raw tool data. Tap ⟳ in the header if replies keep coming back empty: it reloads the model with a clean conversation context.)'
+          : '…(no reply) The model ended this turn without text. ' +
+            'If replies look stuck or repeated, tap ⟳ in the header: it reloads the model with a clean conversation context.';
+      }
       if (rumiMsg.meta.provided?.length && memory) {
         await memory.markProvided(rumiMsg.meta.provided.map(p => p.id));
         const fresh = rumiMsg.meta.provided.map(p => p.id).filter(id => !providedEver.includes(id));

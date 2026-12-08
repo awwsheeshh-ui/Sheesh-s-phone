@@ -6,7 +6,8 @@ Status: PR only — NOT merged, per instruction.
 
 GATES
   * npm run check ......................... PASS (exit 0)
-  * node --test tests/*.test.js ........... 388/388 PASS (was 376; +12 new)
+  * node --test tests/*.test.js ........... 392/392 PASS (376 -> 388 round 14,
+                                                  -> 392 with device-round fixes)
   * Kotlin parse check (tree-sitter) ...... clean on every touched .kt file
     (syntax only — this sandbox has no JDK/Android SDK; CI is the compile gate)
   * On-device runs ........................ NONE this round (no hardware here)
@@ -94,7 +95,40 @@ WHAT WAS COMPLETED
      silences, cooldown/daily-cap/quiet-hours/outside-window refuse. Web policy
      tests unchanged and still passing.
 
-5) Performance validation
+5) DEVICE-REPORT FIXES (user transcript + screenshots, 2026-12-08 IST)
+   The device report is authoritative; each item below reproduces what the
+   screenshots showed and fixes it in this branch.
+   a) "Bubble buttons not working.. can't tap it." The speech-bubble overlay
+      window is FLAG_NOT_TOUCHABLE by design (touches must reach Rumi below),
+      so quick-action buttons rendered as pure decoration. The flag now flips
+      with the content: touchable while buttons are present, pass-through when
+      the bubble hides or is acted on. Static regression test asserts the
+      switcher and that NOT_TOUCHABLE appears only at creation + the switcher.
+   b) "it only load reminder tool even if it's totally irrelevant": the model
+      reached for list_reminders on task questions and then wrote nothing.
+      Three layers of fix: deterministic intents now catch task phrasings
+      before the model ("list all todo", "show my pending task", "my tasks",
+      "mark/makr ... as complete/done" with typo-tolerant verbs; a filler-only
+      target resolves to the single open task or asks which one, confirmation
+      + Undo unchanged); the composed context carries answering rules
+      (tasks are NOT reminders: list_open_tasks/get_today_overview for tasks,
+      list_reminders only for time-based alerts; answer from saved notes when
+      they answer; tools only for live data); and a tool turn the model leaves
+      empty now shows the raw tool data, labelled as raw tool output, instead
+      of an apology bubble.
+   c) "can't even ans simple ans" with a provided memory ("im aspirant of?"
+      while "im neet aspirant" was in the prompt): the rules line now tells the
+      model to answer from saved notes plainly. This is prompt logic only; a
+      2B model can still ignore context - the honest ceiling is noted below.
+   d) Gate numbers in the third screenshot (prefill 3.8 tok/s, decode 2.3
+      tok/s, TTFT 15.57 s) are ~35x worse than DEVICE RUN 7 on the same class
+      of build (134.7/10.0/4.9 s). No code change is claimed to fix this: the
+      likely causes are thermal/background load (the status bar shows heavy
+      multitasking). Re-run the gate cold and idle before judging performance;
+      the report's honesty rules forbid treating either run as "the" number
+      without stating conditions.
+
+6) Performance validation
    * NOT performed this round — no device here. The standing evidence remains
      DEVICE RUN 7 on v1.1.366 (OPPO CPH2757): cold gate PASSED, 22 424 ms all
      phases, prefill 134.7 tok/s, decode 10.0 tok/s, TTFT 4 925 ms, peak RSS
@@ -147,6 +181,12 @@ LIMITATIONS (honest list)
     on-device budget, but it will miss paraphrases.
   * Session summary is one line (last exchange), not a rolling digest of the
     whole thread; longer continuity would grow the context cost.
+  * The answering-rules line improves tool discipline and note usage but
+    cannot guarantee a 2B model obeys it; the empty-turn digest is the
+    backstop, not a cure. On-device prompt A/B (rules on/off) is the only way
+    to size the effect.
+  * Bubble tap routing is verified by static test + code path only until a
+    device build of THIS branch exists.
   * GPU remains opt-in and unproven; CPU is the default and the only backend
     with a passing device gate.
 
@@ -160,8 +200,16 @@ DEVICE-TESTING NEEDED (next hardware session)
      study window with a labelled distracting app in foreground → bubble should
      arrive from the native worker; check ledger + quick actions.
   6. Revoke Usage Access → worker must stay silent.
-  7. Optional GPU trial (rumi_ai_backend=gpu): record TTFT/prefill/decode/RSS/
-     thermal vs the CPU baseline above; do not assume a win.
+  7. Bubble quick actions on THIS branch's build: buttons must be tappable
+     (start_study opens study, dismiss hides, pause pauses), and a plain
+     remark bubble must still pass touches through to Rumi.
+  8. Task phrasings from the transcript ("list all todo", "show my pending
+     task", "makr hi todo as complete") must resolve deterministically with
+     confirmation, with no model round trip.
+  9. Re-run the acceptance gate COLD and IDLE; compare against both the RUN 7
+     numbers and the throttled screenshot numbers, stating conditions.
+  10. Optional GPU trial (rumi_ai_backend=gpu): record TTFT/prefill/decode/RSS/
+      thermal vs the CPU baseline above; do not assume a win.
 
 DELIVERABLES
   * This report: RUMI_IMPLEMENTATION_REPORT.txt
