@@ -1174,6 +1174,47 @@
   document.getElementById('storeSearch')?.addEventListener('input',e=>{storeQuery=e.target.value;renderStore()});
   appStoreView?.addEventListener('keydown',e=>{if(e.key==='Escape'&&storeSelected){e.stopPropagation();storeSelected=null;renderStore()}});
 
+  /**
+   * Opens one of the Rumi companion apps without ever leaving a dead screen.
+   * Waits once for registration, awaits async open(), and shows a recoverable
+   * error panel rather than leaving the user on a blank/loading view.
+   */
+  const rumiPending = new Map();
+  function rumiErrorPanel(view, title, message) {
+    if (!view) return;
+    view.innerHTML = '';
+    const box = document.createElement('div');
+    box.style.cssText = 'padding:24px;color:var(--text,#eef0f6)';
+    const h = document.createElement('strong'); h.textContent = title + ' could not open';
+    const p = document.createElement('p'); p.textContent = String(message || 'Unknown error');
+    const back = document.createElement('button'); back.type = 'button'; back.textContent = 'Back'; back.className = 'back-btn';
+    back.addEventListener('click', () => window.SheeshCloseApp?.());
+    box.append(h, p, back); view.appendChild(box);
+  }
+  function runRumiOpen(view, title, open, isReady, readyEvent, hubMode) {
+    const attempt = () => {
+      try {
+        Promise.resolve(open()).catch(e => { console.warn('[' + title + '] open failed', e); if (!hubMode) rumiErrorPanel(view, title, e?.message || e); });
+      } catch (e) { console.warn('[' + title + '] open failed', e); if (!hubMode) rumiErrorPanel(view, title, e?.message || e); }
+    };
+    if (isReady()) { attempt(); return; }
+    if (rumiPending.has(title)) return;
+    if (view && !view.children.length) view.innerHTML = '<div style="padding:24px">Loading ' + title + '…</div>';
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true; clearTimeout(timer); clearInterval(poll); rumiPending.delete(title);
+      if (readyEvent) window.removeEventListener(readyEvent, onReady);
+      if (isReady()) attempt();
+      else rumiErrorPanel(view, title, 'Its script did not load. Please restart the app or reinstall the latest build.');
+    };
+    const onReady = () => finish();
+    if (readyEvent) window.addEventListener(readyEvent, onReady);
+    const poll = setInterval(() => { if (isReady()) finish(); }, 150);
+    const timer = setTimeout(finish, 4000);
+    rumiPending.set(title, true);
+  }
+
   function openApp(name) {
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();
     if(name!=='notes')closeSecretNotes();
@@ -1211,32 +1252,18 @@
     // where it used to.
     if (name === 'geminiRumi' || name === 'rumi2') {
       rumi2View?.classList.remove('hidden');
-      try {
-        (window.__rumi2App || (window.__rumi2App = window.Rumi2App?.createRumi2App?.()))?.open?.();
-      } catch (e) {
-        if (rumi2View) rumi2View.innerHTML = `<div style="padding:24px"><strong>Gemini Rumi error</strong><p>${String(e?.message || e)}</p><button onclick="window.SheeshCloseApp?.()">Back</button></div>`;
-      }
+      runRumiOpen(rumi2View, 'Gemini Rumi', () => {
+        const app = window.__rumi2App || (window.__rumi2App = window.Rumi2App?.createRumi2App?.());
+        return app?.open?.();
+      }, () => !!window.Rumi2App, 'rumi2:ready');
     }
     if (name === 'claudeRumi') {
       claudeRumiView?.classList.remove('hidden');
-      const openClaude = () => {
-        try {
-          window.ClaudeRumiApp?.open?.(claudeRumiView);
-        } catch (e) {
-          if (claudeRumiView) claudeRumiView.innerHTML = `<div style="padding:24px"><strong>Claude Rumi error</strong><p>${String(e?.message || e)}</p><button onclick="window.SheeshCloseApp?.()">Back</button></div>`;
-        }
-      };
-      if (window.ClaudeRumiApp?.open) openClaude();
-      else {
-        if (claudeRumiView && !claudeRumiView.children.length) claudeRumiView.innerHTML = '<div style="padding:24px">Loading Claude Rumi…</div>';
-        window.addEventListener('claude-rumi:ready', openClaude, { once: true });
-      }
+      runRumiOpen(claudeRumiView, 'Claude Rumi', () => window.ClaudeRumiApp?.open?.(claudeRumiView), () => !!window.ClaudeRumiApp?.open, 'claude-rumi:ready');
     }
     if (name === 'rumiAi' || name === 'rumiChat' || name === 'rumiAiHub') {
       rumiHubView?.classList.remove('hidden');
-      try {
-        window.RumiAiHub?.open?.({ page: name === 'rumiAi' ? 'model' : 'chat' });
-      } catch (_) {}
+      runRumiOpen(rumiHubView, 'Rumi AI', () => window.RumiAiHub?.open?.({ page: name === 'rumiAi' ? 'model' : 'chat' }), () => !!window.RumiAiHub?.open, null, true);
     }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
