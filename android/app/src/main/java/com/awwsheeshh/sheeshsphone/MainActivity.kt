@@ -10,6 +10,7 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(SheeshStoragePlugin::class.java)
         registerPlugin(SheeshMediaPlugin::class.java)
+        registerPlugin(ToolboxPlugin::class.java)
         registerPlugin(SheeshNativePlugin::class.java)
         registerPlugin(RumiPlugin::class.java)
         registerPlugin(RefocusPlugin::class.java)
