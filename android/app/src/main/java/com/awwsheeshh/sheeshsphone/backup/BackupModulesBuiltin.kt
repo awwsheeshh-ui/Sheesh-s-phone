@@ -2,6 +2,7 @@ package com.awwsheeshh.sheeshsphone.backup
 
 import com.awwsheeshh.sheeshsphone.SheeshDatabaseHelper
 import com.awwsheeshh.sheeshsphone.RumiAiReportStore
+import com.awwsheeshh.sheeshsphone.rumi2.Rumi2BackupModule
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -39,7 +40,9 @@ interface BackupDataGateway {
 
     /** Ordinary (non-private) Rumi memories + consent switches. Defaults keep older gateways/test fakes valid. */
     fun exportRumiMemoryJson(): JSONObject = JSONObject()
-    fun importRumiMemoryJson(obj: JSONObject): Boolean = true // no-op for gateways without Rumi memory storage (test fakes); AndroidBackupGateway overrides
+    fun importRumiMemoryJson(obj: JSONObject): Boolean = true
+    fun exportRumi2StateJson(): JSONObject = JSONObject()
+    fun importRumi2StateJson(obj: JSONObject, replaceMode: Boolean = false): Int = 0 // no-op for gateways without Rumi memory storage (test fakes); AndroidBackupGateway overrides
 }
 
 data class OmnitrixSecurityBackupRecord(
@@ -107,6 +110,7 @@ object BackupBuiltinRegistrar {
         registry.register(RumiDailyReportsBackupModule(gateway))
         registry.register(RumiAiDiagnosticsBackupModule(gateway))
         registry.register(RumiMemoryBackupModule(gateway))
+        registry.register(Rumi2BackupModule(gateway))
 
         // Sequential schema migrations (supporting legacy V0 -> V1 upgrades cleanly)
         migrationManager.registerStep(NotesV0ToV1MigrationStep())

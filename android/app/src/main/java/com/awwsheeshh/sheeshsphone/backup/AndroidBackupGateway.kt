@@ -8,6 +8,8 @@ import com.awwsheeshh.sheeshsphone.RumiPreferences
 import com.awwsheeshh.sheeshsphone.RumiToolkitPreferences
 import com.awwsheeshh.sheeshsphone.RumiToolkitSlotConfig
 import com.awwsheeshh.sheeshsphone.SheeshDatabaseHelper
+import com.awwsheeshh.sheeshsphone.rumi2.Rumi2AlarmManager
+import com.awwsheeshh.sheeshsphone.rumi2.Rumi2Database
 import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
@@ -194,6 +196,15 @@ class AndroidBackupGateway(
 
     override fun importRumiAiDiagnosticsJson(scope: String, obj: JSONObject): Boolean =
         com.awwsheeshh.sheeshsphone.RumiAiReportStore.importBackup(context, obj)
+
+    override fun exportRumi2StateJson(): JSONObject =
+        Rumi2Database.getInstance(context).exportForBackup()
+
+    override fun importRumi2StateJson(obj: JSONObject, replaceMode: Boolean): Int {
+        val n = Rumi2Database.getInstance(context).importFromBackup(obj, replaceMode)
+        Rumi2AlarmManager.rearmAll(context)
+        return n
+    }
 
     override fun exportRumiMemoryJson(): JSONObject {
         val memories = JSONArray(db.loadDocs("memories"))
