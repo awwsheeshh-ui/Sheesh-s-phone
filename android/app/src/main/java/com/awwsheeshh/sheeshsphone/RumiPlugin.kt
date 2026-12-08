@@ -563,23 +563,6 @@ class RumiPlugin : Plugin() {
     }
 
     @PluginMethod
-    fun openInteractionPanel(call: PluginCall) {
-        if (!canDrawOverlays()) {
-            call.resolve(buildStatusObject().put("ok", false).put("needsOverlayPermission", true))
-            return
-        }
-        val intent = Intent(context, RumiFloatingService::class.java).apply {
-            action = RumiFloatingService.ACTION_OPEN_PANEL
-        }
-        if (RumiFloatingService.isRunning) {
-            context.startService(intent)
-        } else {
-            ContextCompat.startForegroundService(context, intent)
-        }
-        call.resolve(buildStatusObject().put("ok", true))
-    }
-
-    @PluginMethod
     fun getToolkitConfig(call: PluginCall) {
         call.resolve(JSObject(RumiToolkitPreferences.toToolkitConfigJson(context).toString()))
     }

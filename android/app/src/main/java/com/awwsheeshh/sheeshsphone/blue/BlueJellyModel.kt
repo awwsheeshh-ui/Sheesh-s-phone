@@ -1,5 +1,7 @@
 package com.awwsheeshh.sheeshsphone.blue
 
+import com.awwsheeshh.sheeshsphone.ScreenSpaceBounce
+
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -239,7 +241,7 @@ class BlueJellyBody {
 /** Pure 2-D throw: air drag, elastic edge bounces, impact reports for squash & reactions. */
 class BlueThrowPhysics(
     var minX: Float, var maxX: Float, var minY: Float, var maxY: Float,
-    private val restitution: Float = 0.74f,
+    private val restitution: Float = ScreenSpaceBounce.BLUE_RESTITUTION,
     private val drag: Float = 2.1f
 ) {
     class Impact(val nx: Float, val ny: Float, val intensity: Float)
@@ -260,15 +262,14 @@ class BlueThrowPhysics(
         val damp = exp(-drag * dt)
         vx *= damp; vy *= damp
         x += vx * dt; y += vy * dt
-        var hit: Impact? = null
-        fun report(nx: Float, ny: Float, normalSpeed: Float) {
-            val i = Impact(nx, ny, clampF(normalSpeed / REFERENCE_SPEED, 0f, 1.5f))
-            if (hit == null || i.intensity > hit!!.intensity) hit = i
-        }
-        if (x < minX) { x = minX; report(1f, 0f, abs(vx)); vx = if (abs(vx) < MIN_BOUNCE) 0f else -vx * restitution }
-        else if (x > maxX) { x = maxX; report(-1f, 0f, abs(vx)); vx = if (abs(vx) < MIN_BOUNCE) 0f else -vx * restitution }
-        if (y < minY) { y = minY; report(0f, 1f, abs(vy)); vy = if (abs(vy) < MIN_BOUNCE) 0f else -vy * restitution }
-        else if (y > maxY) { y = maxY; report(0f, -1f, abs(vy)); vy = if (abs(vy) < MIN_BOUNCE) 0f else -vy * restitution }
+        var hitX = 0f
+        var hitY = 0f
+        var normalSpeedSquared = 0f
+        if (x < minX) { x = minX; hitX = 1f; normalSpeedSquared += vx * vx; vx = if (abs(vx) < MIN_BOUNCE) 0f else -vx * restitution }
+        else if (x > maxX) { x = maxX; hitX = -1f; normalSpeedSquared += vx * vx; vx = if (abs(vx) < MIN_BOUNCE) 0f else -vx * restitution }
+        if (y < minY) { y = minY; hitY = 1f; normalSpeedSquared += vy * vy; vy = if (abs(vy) < MIN_BOUNCE) 0f else -vy * restitution }
+        else if (y > maxY) { y = maxY; hitY = -1f; normalSpeedSquared += vy * vy; vy = if (abs(vy) < MIN_BOUNCE) 0f else -vy * restitution }
+        val hit = if (hitX != 0f || hitY != 0f) Impact(hitX, hitY, clampF(kotlin.math.sqrt(normalSpeedSquared) / REFERENCE_SPEED, 0f, 1.5f)) else null
         if (speed < SETTLE_SPEED) stop()
         return hit
     }

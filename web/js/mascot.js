@@ -98,45 +98,80 @@
   let card = null, feedback = null;
   function note(msg) { if (feedback) feedback.textContent = msg; }
 
+  let previewIndex = Math.max(0, IDS.indexOf(active));
+  const previewId = () => IDS[previewIndex];
+  function showPreview(index) {
+    previewIndex = (index + IDS.length) % IDS.length;
+    renderSwitcher();
+  }
   function buildSwitcher() {
     const home = root && root.querySelector('[data-rh-panel="home"]');
     if (!home || home.querySelector('.mascot-card')) return;
     card = document.createElement('section');
     card.className = 'mascot-card';
-    card.setAttribute('aria-label', 'Choose your companion');
+    card.setAttribute('aria-label', 'Choose an Orbie');
     card.innerHTML =
-      '<div class="mc-head"><span class="rh-eyebrow">WHO FLOATS WITH YOU?</span><h3>Your companion</h3></div>' +
-      '<div class="mc-options" role="radiogroup" aria-label="Floating companion">' +
-      '<button type="button" role="radio" class="mc-option" data-mascot-choice="rumi"><span class="mc-art" data-mc-art="rumi"></span><b>Rumi</b><small>Soft, sweet and cuddly</small></button>' +
-      '<button type="button" role="radio" class="mc-option" data-mascot-choice="blue"><span class="mc-art" data-mc-art="blue"></span><b>BLUE</b><small>Bouncy, curious jelly</small></button>' +
-      '<button type="button" role="radio" class="mc-option" data-mascot-choice="grey"><span class="mc-art" data-mc-art="grey"></span><b>GREY</b><small>Wobbly, curious jelly</small></button>' +
-      '</div>' +
+      '<div class="mc-head"><span class="rh-eyebrow">MEET YOUR ORBIES</span><h3>Your little crew</h3><p>Pick an Orbie to see them up close, then equip your favorite.</p></div>' +
+      '<div class="mc-carousel" aria-roledescription="carousel" aria-label="Orbie selection">' +
+      '<button type="button" class="mc-arrow" data-mc-prev aria-label="Previous Orbie">‹</button>' +
+      '<div class="mc-slide" data-mc-slide tabindex="0" aria-live="polite" aria-atomic="true">' +
+      '<span class="mc-art" data-mc-art></span><b data-mc-name></b><small data-mc-description></small><span class="mc-equipped" data-mc-equipped hidden>Currently equipped</span></div>' +
+      '<button type="button" class="mc-arrow" data-mc-next aria-label="Next Orbie">›</button></div>' +
+      '<div class="mc-dots" role="group" aria-label="Choose an Orbie to preview"></div>' +
+      '<button type="button" class="mc-equip" data-mc-equip>Equip this Orbie</button>' +
       '<p class="mc-note" id="mascotFeedback" role="status" aria-live="polite"></p>' +
       '<button type="button" class="mc-studio-btn" data-open-blue-studio hidden>✨ Open BLUE\'s design studio</button>';
     home.insertBefore(card, home.firstChild);
     feedback = card.querySelector('#mascotFeedback');
-    card.querySelector('[data-mc-art="rumi"]').innerHTML = rumiArt();
-    card.querySelector('[data-mc-art="blue"]').innerHTML = blueArt({ expression: 'happy' });
-    card.querySelector('[data-mc-art="grey"]').innerHTML = blueArt({ expression: 'happy' });
-    card.querySelectorAll('[data-mascot-choice]').forEach(b => b.addEventListener('click', () => set(b.dataset.mascotChoice)));
-    card.querySelector('[data-open-blue-studio]').addEventListener('click', openStudio);
-    card.querySelector('.mc-options').addEventListener('keydown', e => {
-      const dir = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-      if (!dir) return;
-      e.preventDefault();
-      const next = IDS[(IDS.indexOf(active) + dir + IDS.length) % IDS.length];
-      set(next).then(() => card.querySelector('[data-mascot-choice="' + next + '"]')?.focus());
+    const slides = [
+      ['rumi', 'Rumi', 'Soft, sweet and cuddly'],
+      ['blue', 'BLUE', 'Bouncy, curious jelly'],
+      ['grey', 'GREY', 'Wobbly, curious jelly']
+    ];
+    const dots = card.querySelector('.mc-dots');
+    dots.innerHTML = slides.map(([id, name], i) => '<button type="button" class="mc-dot" data-mc-index="' + i + '" aria-label="Preview ' + name + '" aria-current="false"></button>').join('');
+    card.querySelector('[data-mc-prev]').addEventListener('click', () => showPreview(previewIndex - 1));
+    card.querySelector('[data-mc-next]').addEventListener('click', () => showPreview(previewIndex + 1));
+    card.querySelector('[data-mc-equip]').addEventListener('click', async e => {
+      const id = previewId(), button = e.currentTarget;
+      if (id === active) { note(displayName(id) + ' is already equipped.'); return; }
+      button.disabled = true; button.textContent = 'Switching…';
+      const result = await set(id);
+      button.disabled = false;
+      if (result.ok) note('Now equipped: ' + displayName(id) + '.');
+      renderSwitcher();
     });
+    dots.querySelectorAll('[data-mc-index]').forEach(b => b.addEventListener('click', () => showPreview(Number(b.dataset.mcIndex))));
+    const slide = card.querySelector('[data-mc-slide]');
+    slide.addEventListener('keydown', e => {
+      const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (dir) { e.preventDefault(); showPreview(previewIndex + dir); }
+    });
+    let touchStart = null;
+    slide.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') touchStart = e.clientX; }, { passive: true });
+    slide.addEventListener('pointerup', e => {
+      if (touchStart === null) return;
+      const dx = e.clientX - touchStart; touchStart = null;
+      if (Math.abs(dx) > 36) showPreview(previewIndex + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+    card.querySelector('[data-open-blue-studio]').addEventListener('click', openStudio);
+    renderSwitcher();
   }
   function renderSwitcher() {
     if (!card) return;
-    card.dataset.active = active;
-    card.querySelectorAll('[data-mascot-choice]').forEach(b => {
-      const on = b.dataset.mascotChoice === active;
-      b.classList.toggle('is-active', on);
-      b.setAttribute('aria-checked', String(on));
-      b.tabIndex = on ? 0 : -1;
-    });
+    const id = previewId(), labels = { rumi: ['Rumi', 'Soft, sweet and cuddly'], blue: ['BLUE', 'Bouncy, curious jelly'], grey: ['GREY', 'Wobbly, curious jelly'] };
+    const [name, description] = labels[id];
+    card.dataset.active = active; card.dataset.preview = id;
+    const art = card.querySelector('[data-mc-art]');
+    art.innerHTML = id === 'rumi' ? rumiArt() : blueArt({ expression: 'happy', title: name });
+    card.querySelector('[data-mc-name]').textContent = name;
+    card.querySelector('[data-mc-description]').textContent = description;
+    const equipped = id === active;
+    card.querySelector('[data-mc-equipped]').hidden = !equipped;
+    const equip = card.querySelector('[data-mc-equip]');
+    equip.textContent = equipped ? name + ' is equipped' : 'Equip ' + name;
+    equip.disabled = equipped;
+    card.querySelectorAll('[data-mc-index]').forEach((b, i) => { b.setAttribute('aria-current', String(i === previewIndex)); });
     const studioBtn = card.querySelector('[data-open-blue-studio]');
     if (studioBtn) studioBtn.hidden = active !== 'blue';
     if (active !== 'blue') closeStudio();

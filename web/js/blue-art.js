@@ -169,7 +169,7 @@
 
   /* ------------------------------------------------------------- frame -> svg */
   let UID = 0;
-  function frameSvg(fr, uid, title) {
+  function frameSvg(fr, uid, title, wardrobeSvg = '') {
     const core = fr.core, shell = fr.shell;
     const mid = [(core[0] + shell[0]) / 2, (core[1] + shell[1]) / 2, (core[2] + shell[2]) / 2];
     const path = bodyPath(fr.radial), b = fr.body, sh = fr.shadow, g = n => n + uid;
@@ -190,7 +190,7 @@
       (fr.blush > 0.01 ? '<ellipse cx="62" cy="121" rx="17" ry="9" fill="url(#' + g('bk') + ')" opacity="' + f(clamp(fr.blush, 0, 1)) + '"/><ellipse cx="136" cy="113" rx="17" ry="9" fill="url(#' + g('bk') + ')" opacity="' + f(clamp(fr.blush, 0, 1)) + '"/>' : '') +
       '</g><path d="' + path + '" fill="none" stroke="' + rgbCss(shell, 0.55) + '" stroke-width="2"/>' +
       eyeSvg('L', fr.eyeL, fr.gaze, fr.lag, uid, fr.blink) + eyeSvg('R', fr.eyeR, fr.gaze, fr.lag, uid, fr.blink) +
-      propSvg(fr.prop, fr.t) + '</g>' + fxSvg(fr.fx, fr.t) + '</svg>';
+      propSvg(fr.prop, fr.t) + '</g>' + fxSvg(fr.fx, fr.t) + (wardrobeSvg || '') + '</svg>';
   }
 
   /* ------------------------------------------------------- physics + rig */
@@ -295,7 +295,7 @@
     const o = opts || {}, rig = createRig(o.seed || 3, o.expression || 'idle'), body = createBody(), spec = rig.spec;
     EYE_FIELDS.forEach(k => { rig.L[k] = spec.left[k]; rig.R[k] = spec.right[k]; });
     rig.t = o.time || 1; body.sq = spec.squash; body.lean = spec.bodyTilt;
-    return frameSvg(makeFrame(rig, body, o), 's' + (++UID), o.title);
+    return frameSvg(makeFrame(rig, body, o), 's' + (++UID), o.title, o.wardrobeSvg);
   }
 
   function mount(el, opts) {
@@ -324,7 +324,7 @@
       stop() { running = false; cancelAnimationFrame(raf); },
       destroy() { destroyed = true; ctl.stop(); if (revert) clearTimeout(revert); }
     };
-    function draw() { if (el) el.innerHTML = frameSvg(makeFrame(rig, body, o), uid, o.title); }
+    function draw() { if (el) el.innerHTML = frameSvg(makeFrame(rig, body, o), uid, o.title, o.wardrobeSvg); }
     function tick(now) {
       if (!running) return; raf = requestAnimationFrame(tick);
       if (!el.isConnected || document.hidden) { last = 0; return; }

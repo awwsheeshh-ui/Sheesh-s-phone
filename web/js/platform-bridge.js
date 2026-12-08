@@ -1224,10 +1224,6 @@
       const p = getRumiPlugin();
       return p ? await p.updateConfig(cfg || {}) : { ok: false };
     },
-    async openInteractionPanel() {
-      const p = getRumiPlugin();
-      return p ? await p.openInteractionPanel() : { ok: false };
-    },
     /** Ask the single floating companion to show a mood and/or a speech bubble. */
     async react(opts) {
       const p = getRumiPlugin();

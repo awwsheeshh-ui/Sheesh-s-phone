@@ -1,4 +1,4 @@
-/* BLUE mascot: expression library parity with the Android renderer, renderer output, and the Rumi Home
+/* BLUE mascot: expression library parity with the Android renderer, renderer output, and the Orbies app
  * mascot switcher (single active mascot, persistence, native sync, rollback, design studio). */
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,7 +43,12 @@ function boot({ native = true, stored = null, nativeMascot = 'rumi', setMascot }
 }
 const tick = (ms = 0) => new Promise(r => setTimeout(r, ms));
 const stage = d => d.querySelector('#rhHomeCharacter');
-const choose = (d, id) => d.querySelector(`[data-mascot-choice="${id}"]`).click();
+const choose = (d, id) => {
+  const index = { rumi: 0, blue: 1, grey: 2 }[id];
+  d.querySelector(`[data-mc-index="${index}"]`).click();
+  const equip = d.querySelector('[data-mc-equip]');
+  if (!equip.disabled) equip.click();
+};
 
 /* ----------------------------------------------------------- library parity */
 test('Kotlin and JS expression libraries list the same ids and body colours', () => {
@@ -90,15 +95,17 @@ test('companion vocabulary maps onto BLUE expressions like the native resolver',
 });
 
 /* ------------------------------------------------------------- switching UI */
-test('Rumi Home offers Rumi, BLUE and GREY, defaulting to Rumi (existing installs unchanged)', async () => {
+test('Orbies offers Rumi, BLUE and GREY in a swipeable carousel, defaulting to Rumi', async () => {
   const { window, d, errors } = boot();
-  const radios = [...d.querySelectorAll('.mascot-card [role="radio"]')];
-  assert.deepEqual(radios.map(r => r.dataset.mascotChoice), ['rumi', 'blue', 'grey']);
-  assert.deepEqual(radios.map(r => r.getAttribute('aria-checked')), ['true', 'false', 'false']);
+  assert.ok(d.querySelector('.mc-carousel[aria-roledescription="carousel"]'));
+  assert.equal(d.querySelectorAll('.mc-dot').length, 3);
+  assert.equal(d.querySelectorAll('.mc-option').length, 0, 'old mascot cards are gone');
+  assert.equal(d.querySelector('.mc-dot[aria-current="true"]').dataset.mcIndex, '0');
+  assert.ok(d.querySelector('[data-mc-prev]') && d.querySelector('[data-mc-next]'));
   assert.equal(window.SheeshMascot.active(), 'rumi');
   assert.equal(stage(d).querySelectorAll('.blue-art').length, 0);
   assert.ok(stage(d).querySelector('.sc-art'), "Rumi's art is shown");
-  assert.equal(d.querySelectorAll('.rh-tab').length, 4, 'Rumi Home keeps its four pages');
+  assert.equal(d.querySelectorAll('.rh-tab').length, 4, 'Orbies keeps its four pages');
   assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
 });
 
@@ -112,8 +119,8 @@ test('selecting BLUE swaps the character everywhere, persists, and tells the nat
   assert.equal(stage(d).querySelectorAll('.sc-art').length, 0, 'Rumi is gone from the hero');
   assert.equal(d.querySelector('#rhHeroName').textContent, 'BLUE');
   assert.equal(d.querySelector('[data-open-blue-studio]').hidden, false);
-  assert.equal(d.querySelector('[data-mascot-choice="blue"]').getAttribute('aria-checked'), 'true');
-  assert.equal(d.querySelector('[data-mascot-choice="rumi"]').getAttribute('aria-checked'), 'false');
+  assert.equal(d.querySelector('[data-mc-index="1"]').getAttribute('aria-current'), 'true');
+  assert.equal(d.querySelector('[data-mc-index="0"]').getAttribute('aria-current'), 'false');
   assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
 });
 
@@ -127,7 +134,7 @@ test('selecting GREY adds the renamed second-agent mascot without changing its a
   assert.equal(stage(d).querySelectorAll('.blue-art').length, 1, 'GREY reuses the existing design unchanged');
   assert.equal(stage(d).querySelectorAll('.sc-art').length, 0);
   assert.equal(d.querySelector('#rhHeroName').textContent, 'GREY');
-  assert.equal(d.querySelector('[data-mascot-choice="grey"]').getAttribute('aria-checked'), 'true');
+  assert.equal(d.querySelector('[data-mc-index="2"]').getAttribute('aria-current'), 'true');
   assert.equal(d.querySelector('[data-open-blue-studio]').hidden, true);
   assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
 });
@@ -196,6 +203,56 @@ test('chat avatars follow the selected mascot', async () => {
   assert.ok(el.querySelector('.blue-art'));
   choose(d, 'rumi'); await tick(5);
   assert.ok(!el.querySelector('.blue-art'));
+});
+
+test('carousel arrows, swipe and equip control select the active Orbie', async () => {
+  const { window, d } = boot();
+  d.querySelector('[data-mc-next]').click();
+  assert.equal(d.querySelector('[data-mc-name]').textContent, 'BLUE');
+  d.querySelector('[data-mc-equip]').click(); await tick(5);
+  assert.equal(window.SheeshMascot.active(), 'blue');
+  const slide = d.querySelector('[data-mc-slide]');
+  const event = (type, x) => {
+    const e = new window.Event(type, { bubbles: true });
+    Object.defineProperties(e, { pointerType: { value: 'touch' }, clientX: { value: x } });
+    slide.dispatchEvent(e);
+  };
+  event('pointerdown', 180); event('pointerup', 40);
+  assert.equal(d.querySelector('[data-mc-name]').textContent, 'GREY');
+  d.querySelector('[data-mc-equip]').click(); await tick(5);
+  assert.equal(window.SheeshMascot.active(), 'grey');
+});
+
+test('each Orbie keeps an isolated closet and searches across its own wardrobe', async () => {
+  const { window, d } = boot();
+  choose(d, 'blue'); await tick(5);
+  await window.RumiHome.open('wardrobe');
+  assert.equal(d.getElementById('rhWardrobeOrbie').textContent, 'BLUE');
+  const search = d.getElementById('rhWardrobeSearch');
+  search.value = 'Comet'; search.dispatchEvent(new window.Event('input'));
+  assert.match(d.getElementById('rhWardrobeItems').textContent, /Comet cap/);
+  d.querySelector('#rhWardrobeItems [data-item="comet-cap"]').click();
+  assert.equal(window.RumiHome.getProfile().wardrobes.blue.headwear, 'comet-cap');
+
+  choose(d, 'grey'); await tick(5);
+  search.value = ''; search.dispatchEvent(new window.Event('input'));
+  assert.equal(d.getElementById('rhWardrobeOrbie').textContent, 'GREY');
+  assert.equal(d.querySelector('#rhWardrobeItems [data-item="comet-cap"]'), null);
+  d.querySelector('#rhWardrobeItems [data-item="moon-beret"]').click();
+  assert.equal(window.RumiHome.getProfile().wardrobes.blue.headwear, 'comet-cap');
+  assert.equal(window.RumiHome.getProfile().wardrobes.grey.headwear, 'moon-beret');
+  choose(d, 'blue'); await tick(5);
+  assert.equal(d.querySelector('#rhWardrobeItems [data-item="comet-cap"]').classList.contains('is-selected'), true);
+  assert.equal(window.RumiHome.getProfile().wardrobes.grey.headwear, 'moon-beret');
+});
+
+test('the old double-tap panel route and launcher button are absent', () => {
+  const html = readFileSync('web/index.html', 'utf8');
+  const app = readFileSync('web/js/app.js', 'utf8');
+  const bridge = readFileSync('web/js/platform-bridge.js', 'utf8');
+  assert.equal(html.includes('rumiNativePanelBtn'), false);
+  assert.equal(app.includes('rumiNativePanelBtn'), false);
+  assert.equal(bridge.includes('openInteractionPanel'), false);
 });
 
 test("BLUE's design studio exposes the whole expression library and releases its loop on close", async () => {

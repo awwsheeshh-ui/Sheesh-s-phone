@@ -401,7 +401,6 @@
     const appInfoBtn=document.getElementById('rumiAppInfoBtn');
     const hideBtn=document.getElementById('rumiNativeHideBtn');
     const resetBtn=document.getElementById('rumiNativeResetBtn');
-    const panelBtn=document.getElementById('rumiNativePanelBtn');
     const sizeInput=document.getElementById('rumiNativeSize');
     const sizeVal=document.getElementById('rumiNativeSizeVal');
     const sizePreviewArt=document.getElementById('rumiNativeSizePreview');
@@ -423,7 +422,7 @@
       const profList=document.getElementById('rumiProfileList');
       if(profList)profList.innerHTML='<small>App personality profiles are configurable in the Android APK build.</small>';
       const tkList=document.getElementById('rumiToolkitSlotList');
-      if(tkList)tkList.innerHTML='<small>Double-tap Radial Toolkit (Screenshot, Quick Note, Lock, Back, Flashlight, Media) is active in the Android APK build.</small>';
+      if(tkList)tkList.innerHTML='<small>Long-press quick actions (Screenshot, Quick Note, Lock, Back, Flashlight, Media) are active in the Android APK build.</small>';
       return;
     }
     const st=await rumiApi.getStatus();
@@ -457,10 +456,6 @@
     if(resetBtn){
       resetBtn.disabled=!canDraw;
       resetBtn.onclick=async()=>{await rumiApi.resetPosition();renderRumiNativeSettings()};
-    }
-    if(panelBtn){
-      panelBtn.disabled=!canDraw;
-      panelBtn.onclick=async()=>{await rumiApi.openInteractionPanel();renderRumiNativeSettings()};
     }
     if(sizeInput&&sizeVal){
       const dp=Number(st.sizeDp)||88;
