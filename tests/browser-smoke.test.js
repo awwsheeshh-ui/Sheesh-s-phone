@@ -542,3 +542,42 @@ test('real DOM: Rumi AI is its own app on the home grid and opens the hub view',
   assert.equal(entry.title,'Rumi AI');
   assert.equal(entry.installed,true);
 });
+
+test('real DOM: Rumi AI closes on SheeshNavigateBack (hardware/nav back button)',()=>{
+  const {window}=makeApp();
+  const d=window.document;
+  d.querySelector('.app-grid>.app-icon[data-open="rumiAiHub"]').click();
+  const hub=d.getElementById('rumiHubView');
+  assert.equal(hub.classList.contains('hidden'),false);
+  const handled=window.SheeshNavigateBack();
+  assert.equal(handled,true,'back button must handle closing Rumi AI');
+  assert.equal(hub.classList.contains('hidden'),true,'Rumi AI must be hidden after back');
+});
+
+test('real DOM: Claude Rumi and Gemini Rumi are independent apps on the home grid',()=>{
+  const {window}=makeApp();
+  const d=window.document;
+  window.eval(readFileSync('web/js/rumi-variants.js','utf8'));
+
+  const claudeIcon=d.querySelector('.app-grid>.app-icon[data-open="claudeRumi"]');
+  const geminiIcon=d.querySelector('.app-grid>.app-icon[data-open="geminiRumi"]');
+  assert.ok(claudeIcon&&geminiIcon,'both icons exist on the home grid');
+  assert.equal(claudeIcon.querySelector('b')?.textContent,'Claude Rumi');
+  assert.equal(geminiIcon.querySelector('b')?.textContent,'Gemini Rumi');
+
+  claudeIcon.click();
+  assert.equal(d.getElementById('claudeRumiView').classList.contains('hidden'),false);
+  assert.equal(d.getElementById('geminiRumiView').classList.contains('hidden'),true);
+  window.ClaudeRumiApp.send('hello claude');
+  assert.equal(window.ClaudeRumiApp.getMessages().length,2);
+  assert.equal(window.GeminiRumiApp.getMessages().length,0);
+  assert.equal(window.SheeshNavigateBack(),true);
+  assert.equal(d.getElementById('claudeRumiView').classList.contains('hidden'),true);
+
+  geminiIcon.click();
+  assert.equal(d.getElementById('geminiRumiView').classList.contains('hidden'),false);
+  window.GeminiRumiApp.send('hello gemini');
+  assert.equal(window.GeminiRumiApp.getMessages().length,2);
+  assert.equal(window.SheeshNavigateBack(),true);
+  assert.equal(d.getElementById('geminiRumiView').classList.contains('hidden'),true);
+});
