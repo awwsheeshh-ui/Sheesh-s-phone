@@ -4,7 +4,7 @@
 1. **`backup_format`** (Archive container version, currently `1`, supported `1..1`):
    - Governs the ZIP container layout, `manifest.json` structure, checksums, and encryption envelope.
    - Archives with `backup_format > MAX_SUPPORTED_FORMAT_VERSION` are rejected safely with a clear prompt to update the app before any data is touched.
-2. **Per-module `schema_version`** (Currently `1` for all 16 built-in modules, including `rumi_memory`):
+2. **Per-module `schema_version`** (Currently `1` for all 13 built-in modules):
    - Governs the JSON structure inside `modules/<moduleId>.json`.
    - Upgraded sequentially step-by-step (`v0 -> v1 -> v2 -> v3`) by `BackupMigrationManager`.
 

@@ -27,7 +27,7 @@ Sheesh Backup Engine is the permanent, modular, offline-first backup and restore
 - `BackupScheduler.kt` — WorkManager `SheeshAutoBackupWorker` supporting `MANUAL`, `DAILY`, and `WEEKLY` schedules with Wi-Fi / charging / battery constraints.
 - `SheeshBackupPlugin.kt` — Capacitor 6 plugin bridge (`window.SheeshPlatform.backup`).
 
-## Built-In Registered Modules (15)
+## Built-In Registered Modules (13)
 | Module ID | Priority | Covers |
 |---|---:|---|
 | `app_preferences` | 10 | `preferences` snapshot, launcher layout, widgets, bookmarks, theme UI, notification shade, local profile, Omnitrix PBKDF2 security record |
@@ -43,8 +43,6 @@ Sheesh Backup Engine is the permanent, modular, offline-first backup and restore
 | `rumi_config` | 70 | Rumi overlay & Context 2.0 settings + companion brain state |
 | `rumi_customizations` | 75 | Rumi Home identity, user nickname, personality traits, wardrobe, saved outfits, per-app profiles, size, opacity, position, mood (depends on `rumi_config`) |
 | `rumi_toolkit` | 80 | Rumi Radial Toolkit 6-slot configuration & open gesture (depends on `rumi_config`) |
-| `rumi_daily_reports` | 85 | Rumi Daily check-in snapshots & pending reports (per account) |
-| `rumi_ai_diagnostics` | 90 | Rumi local-AI acceptance report & diagnostics — phase results, SoC/backend, latency, memory, battery. The 2.59 GB model file is never backed up; `passed` is recomputed from the phases on save and import, and imported reports are flagged `restoredFromBackup` so they cannot verify a device that never ran the gate. See `docs/RUMI_LOCAL_AI.md` |
 
 ## Archive Layout (`.sheeshbackup`)
 ```text
@@ -59,9 +57,3 @@ archive.sheeshbackup (ZIP)
     ├── journal/... (or .enc)
     └── music/... (or .enc)
 ```
-
-## Module `rumi_memory` (schema 1)
-Ordinary Rumi memories and consent switches only. Private/sensitive memories, review inbox, chat, outbox,
-nudge state and "don't suggest" rules are device-only (`noBackupFilesDir/rumi-private/`) and never exported.
-Import merges by id (newer `updatedAt`), drops private/sensitive items, never enables implicit learning.
-See `docs/RUMI_MEMORY.md`.

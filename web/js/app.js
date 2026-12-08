@@ -1209,11 +1209,34 @@
     // The chatbox and the diagnostics are pages of one app now. Old route names
     // keep working and choose the page, so every existing entry point lands
     // where it used to.
-    if (name === 'geminiRumi' || name === 'rumi2') { rumi2View?.classList.remove('hidden'); (window.__rumi2App || (window.__rumi2App = window.Rumi2App?.createRumi2App?.()))?.open?.(); }
-    if (name === 'claudeRumi') { claudeRumiView?.classList.remove('hidden'); window.ClaudeRumiApp?.open?.(claudeRumiView); }
+    if (name === 'geminiRumi' || name === 'rumi2') {
+      rumi2View?.classList.remove('hidden');
+      try {
+        (window.__rumi2App || (window.__rumi2App = window.Rumi2App?.createRumi2App?.()))?.open?.();
+      } catch (e) {
+        if (rumi2View) rumi2View.innerHTML = `<div style="padding:24px"><strong>Gemini Rumi error</strong><p>${String(e?.message || e)}</p><button onclick="window.SheeshCloseApp?.()">Back</button></div>`;
+      }
+    }
+    if (name === 'claudeRumi') {
+      claudeRumiView?.classList.remove('hidden');
+      const openClaude = () => {
+        try {
+          window.ClaudeRumiApp?.open?.(claudeRumiView);
+        } catch (e) {
+          if (claudeRumiView) claudeRumiView.innerHTML = `<div style="padding:24px"><strong>Claude Rumi error</strong><p>${String(e?.message || e)}</p><button onclick="window.SheeshCloseApp?.()">Back</button></div>`;
+        }
+      };
+      if (window.ClaudeRumiApp?.open) openClaude();
+      else {
+        if (claudeRumiView && !claudeRumiView.children.length) claudeRumiView.innerHTML = '<div style="padding:24px">Loading Claude Rumi…</div>';
+        window.addEventListener('claude-rumi:ready', openClaude, { once: true });
+      }
+    }
     if (name === 'rumiAi' || name === 'rumiChat' || name === 'rumiAiHub') {
       rumiHubView?.classList.remove('hidden');
-      window.RumiAiHub?.open?.({ page: name === 'rumiAi' ? 'model' : 'chat' });
+      try {
+        window.RumiAiHub?.open?.({ page: name === 'rumiAi' ? 'model' : 'chat' });
+      } catch (_) {}
     }
     try { tg?.BackButton?.show(); } catch (_) {}
   }

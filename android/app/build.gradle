@@ -109,34 +109,6 @@ repositories {
     }
 }
 
-// :app compiles with Kotlin 1.9.22. The isolated :rumi-ai module resolves a
-// newer Kotlin (2.2.21) and therefore kotlin-stdlib 2.4.0 and coroutines 1.11.0,
-// and Gradle's conflict resolution lifts those onto :app's compile classpath,
-// where 1.9.22 refuses to read them:
-//   "Incompatible classes were found in dependencies ... binary version of its
-//    metadata is 2.4.0, expected version is 1.9.0"
-// Pinning them back is compile-classpath only. The packaged APK still ships the
-// newer stdlib and coroutines :rumi-ai needs at runtime, and both are backward
-// compatible with code compiled against the older ones - which is exactly what
-// :app is. This is what keeps the AI module isolated without upgrading :app's
-// toolchain or asking its compiler to read metadata it cannot parse.
-def rumiAiCompileClasspathPins = [
-    "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version",
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version",
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk8:$kotlin_version",
-    "org.jetbrains.kotlin:kotlin-stdlib-common:$kotlin_version",
-    "org.jetbrains.kotlin:kotlin-reflect:$kotlin_version",
-    "org.jetbrains.kotlinx:kotlinx-coroutines-core:$rumiAiAppCoroutinesVersion",
-    "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:$rumiAiAppCoroutinesVersion",
-    "org.jetbrains.kotlinx:kotlinx-coroutines-android:$rumiAiAppCoroutinesVersion"
-]
-configurations.matching { it.name.endsWith('CompileClasspath') }.configureEach {
-    rumiAiCompileClasspathPins.each { pin -> resolutionStrategy.force pin }
-    // :app only ever calls the plain-Java facade, so the runtime itself must not
-    // be on its compile classpath at all.
-    exclude group: 'com.google.ai.edge.litertlm'
-}
-
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
@@ -147,13 +119,9 @@ dependencies {
     implementation "androidx.documentfile:documentfile:1.0.1"
     implementation "androidx.work:work-runtime-ktx:2.9.0"
     implementation "com.google.android.gms:play-services-auth:21.2.0"
-    implementation project(':rumi-ai')
-    implementation project(':rumi2-ai')
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.json:json:20240303"
-    // Executes the real rumi_docs migration SQL and secure-delete behaviour on a JVM (no emulator needed).
-    testImplementation "org.xerial:sqlite-jdbc:3.45.1.0"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')

@@ -165,19 +165,11 @@ object RumiToolkitPreferences {
         return defs
     }
 
-    const val GESTURE_LONG_PRESS = "long_press"
-    const val GESTURE_DOUBLE_TAP = "double_tap"
-
-    /** Which gesture opens the radial toolkit; the other one opens Rumi's
-     *  interaction panel. Long press is the default so a double tap stays a
-     *  quick way to reach pet / feed / hug. */
-    fun getOpenGesture(ctx: Context): String {
-        val stored = prefs(ctx).getString(KEY_OPEN_GESTURE, null)
-        return if (stored == GESTURE_DOUBLE_TAP || stored == GESTURE_LONG_PRESS) stored else GESTURE_LONG_PRESS
-    }
+    fun getOpenGesture(ctx: Context): String =
+        prefs(ctx).getString(KEY_OPEN_GESTURE, "double_tap") ?: "double_tap"
 
     fun setOpenGesture(ctx: Context, gesture: String) {
-        val clean = if (gesture == GESTURE_DOUBLE_TAP) GESTURE_DOUBLE_TAP else GESTURE_LONG_PRESS
+        val clean = if (gesture == "double_tap") gesture else "double_tap"
         prefs(ctx).edit().putString(KEY_OPEN_GESTURE, clean).apply()
     }
 
