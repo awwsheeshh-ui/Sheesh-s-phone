@@ -421,6 +421,11 @@ class RumiAiController private constructor(private val context: Context) {
         )
     }
 
+    /** Clean conversation thread, same engine. See [RumiAiRuntime.resetConversation]. */
+    fun resetConversation() {
+        runtime?.resetConversation() ?: failRetired()
+    }
+
     /** Persisted backend choice; survives restarts so a verified choice sticks. */
     fun backendPreference(): String =
         context.getSharedPreferences("rumi_ai_backend", Context.MODE_PRIVATE)
@@ -545,6 +550,9 @@ class RumiAiController private constructor(private val context: Context) {
             override fun onError(code: String, message: String) = fail(code, message)
 
             override fun onClosed() = setState(RumiAiBridge.STATE_CLOSED)
+
+            override fun onConversationReset() =
+                emit(RumiAiBridge.EVENT_CONVERSATION_RESET, mapOf("ok" to true))
         }
         runtime = rt
         return rt
@@ -629,6 +637,21 @@ class RumiAiController private constructor(private val context: Context) {
             get() = dataProvider
 
         override fun currentDateTime(): Map<String, String> = p?.currentDateTime() ?: emptyMap()
+
+        @Suppress("UNCHECKED_CAST")
+        override fun openTasks(): List<Map<String, Any?>> = (p?.openTasks() as List<Map<String, Any?>>?) ?: emptyList()
+
+        @Suppress("UNCHECKED_CAST")
+        override fun goals(): List<Map<String, Any?>> = (p?.goals() as List<Map<String, Any?>>?) ?: emptyList()
+
+        @Suppress("UNCHECKED_CAST")
+        override fun habits(): List<Map<String, Any?>> = (p?.habits() as List<Map<String, Any?>>?) ?: emptyList()
+
+        @Suppress("UNCHECKED_CAST")
+        override fun publicMemories(): List<Map<String, Any?>> = (p?.publicMemories() as List<Map<String, Any?>>?) ?: emptyList()
+
+        @Suppress("UNCHECKED_CAST")
+        override fun studyToday(): Map<String, Any?> = (p?.studyToday() as Map<String, Any?>?) ?: emptyMap()
 
         @Suppress("UNCHECKED_CAST")
         override fun dailyCheckInState(): Map<String, Any?> = (p?.dailyCheckInState() as Map<String, Any?>?) ?: emptyMap()

@@ -53,6 +53,7 @@ public final class RumiAiBridge {
     public static final String EVENT_CANCELLED = "cancelled";
     public static final String EVENT_ERROR = "error";
     public static final String EVENT_CLOSED = "closed";
+    public static final String EVENT_CONVERSATION_RESET = "conversationReset";
     public static final String EVENT_ACCEPTANCE = "acceptance";
 
     /**
@@ -114,6 +115,16 @@ public final class RumiAiBridge {
      */
     public interface DataProvider {
         Map<String, String> currentDateTime();
+
+        List<Map<String, Object>> openTasks();
+
+        List<Map<String, Object>> goals();
+
+        List<Map<String, Object>> habits();
+
+        List<Map<String, Object>> publicMemories();
+
+        Map<String, Object> studyToday();
 
         Map<String, Object> dailyCheckInState();
 
@@ -269,6 +280,27 @@ public final class RumiAiBridge {
      *
      * @param results entries with keys {@code name} and {@code json}
      */
+    /** Starts a clean conversation thread on the already-loaded engine. */
+    public static void resetConversation(Context context) {
+        internal(context).resetConversation();
+    }
+
+    /**
+     * Stores a read-only snapshot of the phone's own state (open tasks, habits,
+     * goals, public memories, study totals, nudge policy) for the model's
+     * read-only tools. Written by the web layer, read by the tool provider.
+     */
+    public static void syncContext(Context context, String json) {
+        if (json == null) return;
+        context.getSharedPreferences("rumi_ai_context", Context.MODE_PRIVATE)
+            .edit().putString("snapshot", json).apply();
+    }
+
+    public static String contextSnapshot(Context context) {
+        return context.getSharedPreferences("rumi_ai_context", Context.MODE_PRIVATE)
+            .getString("snapshot", null);
+    }
+
     /**
      * Chooses the backend for the next initialize: "cpu" (default, proven) or
      * "gpu" (opt-in; the runtime falls back to CPU with a note if it fails).

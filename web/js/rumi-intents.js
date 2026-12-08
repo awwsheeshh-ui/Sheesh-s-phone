@@ -161,6 +161,21 @@
     if ((m = bare.match(/^snooze(?:\s+(?:that|this|the reminder|my reminder|it))?(?:\s+(?:for|by)\s+(\d+|an?|one|five|ten|fifteen|thirty)\s*(min(?:ute)?s?|hours?|hrs?))?$/i))) {
       const n = m[1] ? toNum(m[1]) : 10; return mk('reminder.snooze', { minutes: Math.max(1, Math.min(720, n * (m[2] && /^h/i.test(m[2]) ? 60 : 1))) });
     }
+    // "set alarm for 7:20 am" reached the model on device, which asked for
+    // list_reminders and then said nothing. An alarm is a reminder with a time;
+    // the deterministic engine owns it, exactly as it owns "remind me".
+    if ((m = bare.match(/^(?:set|add|put)\s+(?:an?\s+)?alarm\s+(?:for|at)\s+(.+)$/i))) {
+      const rest = clean(m[1]);
+      const when = parseWhen(rest, now);
+      const title = 'Alarm' + (when.at ? '' : ': ' + rest);
+      if (!when.at) return clarify('When should the alarm go off? For example “set alarm for 7:20 am”.');
+      return mk('reminder.create', { title, date: when.date, time: when.time, at: when.at, kind: 'task' });
+    }
+    if ((m = bare.match(/^(?:wake me|wake me up)\s+(?:at|by|before)\s+(.+)$/i))) {
+      const when = parseWhen(clean(m[1]), now);
+      if (!when.at) return clarify('When should I wake you? For example “wake me at 6:30 am”.');
+      return mk('reminder.create', { title: 'Wake up', date: when.date, time: when.time, at: when.at, kind: 'task' });
+    }
     if ((m = bare.match(/^(?:set\s+(?:a\s+)?reminder|remind me|reminder)\s*(?:to|about|that|for)?\s*(.*)$/i))) {
       const when = parseWhen(m[1], now);
       if (when.ambiguous === 'meridian') return clarify('Is that AM or PM?');

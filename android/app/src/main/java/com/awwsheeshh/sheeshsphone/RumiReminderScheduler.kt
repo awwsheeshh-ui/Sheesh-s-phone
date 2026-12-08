@@ -334,6 +334,15 @@ internal object RumiReminderScheduler {
     }
 
     /** Deliver reminders through Rumi's floating speech bubble, never the notification shade. */
+    /**
+     * Entry point for native background nudges: same bubble, same queue, same
+     * "delivered is not acked" ledger as everything else Rumi says out loud.
+     */
+    internal fun deliverNudge(context: Context, message: String, actionsJson: String) {
+        val app = context.applicationContext
+        deliverBubble(app, app.getSharedPreferences(PREFS, Context.MODE_PRIVATE), message, actionsJson)
+    }
+
     private fun deliverBubble(context: Context, prefs: android.content.SharedPreferences, message: String, actionsJson: String = "[]") {
         val clean = message.take(300)
         val intent = Intent(context, RumiFloatingService::class.java).apply {

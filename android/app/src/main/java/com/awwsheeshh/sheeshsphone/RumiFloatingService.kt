@@ -293,10 +293,15 @@ class RumiFloatingService : Service() {
             }
             ACTION_DAILY_REMINDER -> {
                 val message = intent.getStringExtra(EXTRA_DAILY_MESSAGE).orEmpty()
-                pendingBubbleActions = parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS))
+                // Actions are queued only for a bubble that will actually show:
+                // parsing them while the companion is hidden left stale quick
+                // actions attached to some later, unrelated bubble.
                 if (message.isNotBlank() && !RumiPrefs.isHidden(this)) {
+                    pendingBubbleActions = parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS))
                     showBubble(message.take(300), 6500L)
                     setTemporaryMood("happy", 2400L)
+                } else {
+                    pendingBubbleActions = emptyList()
                 }
                 return START_STICKY
             }
@@ -310,7 +315,7 @@ class RumiFloatingService : Service() {
                 val mood = intent.getStringExtra(EXTRA_REACT_MOOD)?.takeIf { it in REACTABLE_MOODS }
                 val message = intent.getStringExtra(EXTRA_REACT_MESSAGE)?.trim()?.take(220).orEmpty()
                 val durationMs = intent.getLongExtra(EXTRA_REACT_DURATION, 2800L).coerceIn(600L, 8000L)
-                pendingBubbleActions = parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS))
+                pendingBubbleActions = if (message.isNotBlank()) parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS)) else emptyList()
                 if (mood != null) setTemporaryMood(mood, durationMs)
                 if (message.isNotBlank()) showBubble(message, durationMs)
                 return START_STICKY

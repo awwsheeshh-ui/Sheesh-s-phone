@@ -87,3 +87,17 @@ test('time of day in the past rolls to tomorrow; weekdays move forward', () => {
   assert.equal(plain(I.parseWhen('at 11pm', NOW)).date, '2026-12-06');
   assert.equal(plain(I.parseWhen('on sunday', NOW)).date, '2026-12-13');
 });
+
+test('alarms and wake-ups belong to the deterministic reminder engine, not the model', () => {
+  const a = p('set alarm for 7:20 am');
+  assert.equal(a.type, 'reminder.create');
+  assert.match(a.args.title, /^Alarm/);
+  assert.equal(a.args.time, '07:20');
+  assert.ok(a.args.at, 'a parsed instant travels with it');
+  const w = p('wake me at 6:30 am');
+  assert.equal(w.type, 'reminder.create');
+  assert.equal(w.args.title, 'Wake up');
+  assert.equal(w.args.time, '06:30');
+  const vague = p('set alarm for later');
+  assert.equal(vague.type, 'clarify', 'an alarm without a time asks instead of guessing');
+});
