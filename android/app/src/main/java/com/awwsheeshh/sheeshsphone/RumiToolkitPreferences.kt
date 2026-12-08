@@ -168,17 +168,14 @@ object RumiToolkitPreferences {
     const val GESTURE_LONG_PRESS = "long_press"
     const val GESTURE_DOUBLE_TAP = "double_tap"
 
-    /** Which gesture opens the radial toolkit; the other one opens Rumi's
-     *  interaction panel. Long press is the default so a double tap stays a
-     *  quick way to reach pet / feed / hug. */
+    /** The quick-action ring is available only by long press; legacy double-tap
+     *  settings are intentionally normalized to this gesture. */
     fun getOpenGesture(ctx: Context): String {
-        val stored = prefs(ctx).getString(KEY_OPEN_GESTURE, null)
-        return if (stored == GESTURE_DOUBLE_TAP || stored == GESTURE_LONG_PRESS) stored else GESTURE_LONG_PRESS
+        return GESTURE_LONG_PRESS
     }
 
     fun setOpenGesture(ctx: Context, gesture: String) {
-        val clean = if (gesture == GESTURE_DOUBLE_TAP) GESTURE_DOUBLE_TAP else GESTURE_LONG_PRESS
-        prefs(ctx).edit().putString(KEY_OPEN_GESTURE, clean).apply()
+        prefs(ctx).edit().putString(KEY_OPEN_GESTURE, GESTURE_LONG_PRESS).apply()
     }
 
     fun toToolkitConfigJson(ctx: Context): JSONObject {

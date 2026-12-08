@@ -1,5 +1,7 @@
 package com.awwsheeshh.sheeshsphone.grey
 
+import com.awwsheeshh.sheeshsphone.ScreenSpaceBounce
+
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -22,14 +24,14 @@ class GreyBounds(val minX: Float, val maxX: Float, val minY: Float, val maxY: Fl
  *
  * GREY floats, so there is no gravity: after release he coasts, slowing with
  * air drag, and rebounds off the screen edges with a high restitution
- * (0.8 vs. Rumi's dampened edge nudge), losing a little energy on each hit.
+ * (0.86 vs. Rumi's 0.24 restitution), losing a little energy on each hit.
  * [step] reports every edge impact so the renderer can squash the jelly body
  * and the service can pick a reaction by intensity. The simulation always
  * terminates: below [stopSpeed] it stops, and [maxBounces] caps pathological
  * bouncing in tiny bounds.
  */
 class GreyThrowSimulator(
-    private val restitution: Float = 0.8f,
+    private val restitution: Float = ScreenSpaceBounce.GREY_RESTITUTION,
     private val dragPerSecond: Float = 1.5f,
     private val stopSpeed: Float = 45f,
     private val maxSpeed: Float = 7000f,

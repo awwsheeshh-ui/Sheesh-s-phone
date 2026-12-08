@@ -1,5 +1,6 @@
 package com.awwsheeshh.sheeshsphone.grey
 
+import com.awwsheeshh.sheeshsphone.ScreenSpaceBounce
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -185,7 +186,7 @@ class GreyBodyAndPhysicsTest {
         assertTrue(impact != null)
         assertEquals("hit the right wall, normal points left", -1f, impact!!.nx, 0f)
         assertEquals(0f, impact.ny, 0f)
-        assertEquals(-2000f * 0.8f, s.vx, 1f)
+        assertEquals(-2000f * ScreenSpaceBounce.GREY_RESTITUTION, s.vx, 1f)
         assertTrue("restitution above Rumi-like damping", abs(s.vx) > 1500f)
     }
 

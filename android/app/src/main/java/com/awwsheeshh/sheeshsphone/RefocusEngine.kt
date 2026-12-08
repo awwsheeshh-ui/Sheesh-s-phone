@@ -33,8 +33,15 @@ data class RefocusRules(
 data class RefocusFlags(
     val youtubeShorts: Boolean,
     val instagramReels: Boolean,
-    val allowFirst: Boolean,
-    val sites: List<String>
+    val ytFirst: Boolean,
+    val igFirst: Boolean,
+    val sites: List<String>,
+    /** Block adult keywords in browser URLs (only while a session/schedule is active). */
+    val adult: Boolean,
+    /** Study Mode: when non-null, browsers may only open these sites. */
+    val studySites: List<String>?,
+    /** Strict protections: block blocked apps in split-screen / floating windows. */
+    val windowGuard: Boolean
 )
 
 /**
@@ -46,6 +53,10 @@ data class RefocusFlags(
 object RefocusEngine {
     const val YOUTUBE = "com.google.android.youtube"
     const val INSTAGRAM = "com.instagram.android"
+    val BROWSERS = setOf(
+        "com.android.chrome", "com.brave.browser", "com.microsoft.emmx", "com.vivaldi.browser", "com.opera.browser",
+        "com.sec.android.app.sbrowser", "org.mozilla.firefox", "com.duckduckgo.mobile.android"
+    )
     private const val PREFS = "refocus_native"
     private const val KEY_CONFIG = "config"
     private const val PASS_MS = 5 * 60_000L
@@ -132,6 +143,7 @@ object RefocusEngine {
     fun scheduleWindowEnd(sch: JSONObject, now: Long): Long {
         if (!sch.optBoolean("enabled", false)) return 0L
         if (now < sch.optLong("pausedUntil", 0L)) return 0L
+        if (now < sch.optLong("breakUntil", 0L)) return 0L
         val daysArr = sch.optJSONArray("days")
         val days = HashSet<Int>()
         if (daysArr != null) for (i in 0 until daysArr.length()) days.add(daysArr.optInt(i))
@@ -192,6 +204,9 @@ object RefocusEngine {
         val study = all.any { it.youtubeStudy }
         // YouTube Study Mode keeps YouTube usable (Shorts get blocked separately).
         if (study) blocked.remove(YOUTUBE)
+        // "Browser apps" toggle in the app picker: block all browsers (Study Mode keeps them usable).
+        val web = cfg.optJSONObject("web")
+        if (web != null && web.optBoolean("browsers", false) && !web.optBoolean("study", false)) blocked.addAll(BROWSERS)
         return RefocusRules(
             blocked = blocked,
             strict = all.any { it.strict },
@@ -301,18 +316,59 @@ object RefocusEngine {
     fun flags(ctx: Context): RefocusFlags {
         val cfg = config(ctx)
         val shorts = cfg.optJSONObject("shorts")
-        val study = activeRules(ctx)?.youtubeStudy == true
-        val sites = ArrayList<String>()
-        val arr = cfg.optJSONArray("sites")
-        if (arr != null) for (i in 0 until arr.length()) {
-            val s = arr.optString(i).trim().lowercase()
-            if (s.isNotEmpty()) sites.add(s)
+        val web = cfg.optJSONObject("web")
+        val protect = cfg.optJSONObject("protect")
+        val rules = activeRules(ctx)
+        val study = rules?.youtubeStudy == true
+        fun list(arr: JSONArray?): List<String> {
+            val out = ArrayList<String>()
+            if (arr != null) for (i in 0 until arr.length()) {
+                val v = arr.optString(i).trim().lowercase()
+                if (v.isNotEmpty()) out.add(v)
+            }
+            return out
         }
         return RefocusFlags(
             youtubeShorts = (shorts?.optBoolean("youtube", false) == true) || study,
             instagramReels = shorts?.optBoolean("instagram", false) == true,
-            allowFirst = shorts?.optBoolean("allowFirst", false) == true,
-            sites = sites
+            ytFirst = shorts?.optBoolean("ytFirst", true) != false,
+            igFirst = shorts?.optBoolean("igFirst", true) != false,
+            sites = list(cfg.optJSONArray("sites")),
+            adult = rules != null && web?.optBoolean("adult", false) == true,
+            studySites = if (rules != null && web?.optBoolean("study", false) == true) list(web?.optJSONArray("allowed")) else null,
+            windowGuard = rules != null && (protect?.optBoolean("split", false) == true || protect?.optBoolean("floating", false) == true)
         )
+    }
+
+    /** One-shot (per day) alarm reminder when an alarm-enabled schedule has just started. */
+    fun dueReminder(ctx: Context, now: Long = System.currentTimeMillis()): Pair<String, Int>? {
+        val arr = config(ctx).optJSONArray("schedules") ?: return null
+        for (i in 0 until arr.length()) {
+            val sch = arr.optJSONObject(i) ?: continue
+            val alarm = sch.optJSONObject("alarm") ?: continue
+            if (!alarm.optBoolean("on", false)) continue
+            if (scheduleWindowEnd(sch, now) == 0L) continue
+            val sinceStart = (minuteOfDay(now) - sch.optInt("from", 0) + 1440) % 1440
+            if (sinceStart > 10) continue
+            val key = "remind_${sch.optString("id")}_${dayCode(now)}"
+            if (prefs(ctx).getBoolean(key, false)) continue
+            prefs(ctx).edit().putBoolean(key, true).apply()
+            return Pair(sch.optString("name", "Focus schedule"), alarm.optInt("poster", 0))
+        }
+        return null
+    }
+
+    /** Minutes left (<= 5) before a daily limit is hit; returns each warning once per day. */
+    fun limitWarning(ctx: Context, pkg: String, now: Long = System.currentTimeMillis()): Int? {
+        val limit = limitFor(config(ctx), pkg) ?: return null
+        if (!limit.optBoolean("remind", true)) return null
+        val cap = limit.optLong("limitMs", 0L)
+        if (cap <= 0L) return null
+        val left = cap - usedToday(ctx, pkg, now)
+        if (left <= 0L || left > 5 * 60_000L) return null
+        val key = "warn_${dayCode(now)}_$pkg"
+        if (prefs(ctx).getBoolean(key, false)) return null
+        prefs(ctx).edit().putBoolean(key, true).apply()
+        return ((left + 59_999L) / 60_000L).toInt()
     }
 }

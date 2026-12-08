@@ -1,39 +1,37 @@
 # Re-Focus (inside Sheesh's Phone)
 
-Personal focus app inspired by Regain. UI: `web/js/refocus.js` + `web/css/refocus.css`.
+Personal focus app modelled on Regain. UI: `web/js/refocus.js` + `web/css/refocus.css`.
 Native enforcement: `Refocus*.kt` in `android/app/src/main/java/com/awwsheeshh/sheeshsphone/`.
 
-## What it does
-- Focus tab: daily goal ring, Timer / Stopwatch / Pomodoro, breaks, pause, strict mode, session themes, history (day/week/month), screen time summary.
-- Schedule tab: recurring windows (days + from/to) that block chosen apps automatically; pause for today / 7 days / until re-enabled.
-- Blocks tab: per-app daily limits (strict + emergency uses), YouTube Shorts / Instagram Reels blocking (with "allow the first one"), website blocking.
-- Stats tab: daily / weekly usage, tag apps as Distracting / Productive / Others.
-- Stamp Book: photograph your desk after a session, pick a filter, keep a perforated stamp.
+## Screens
+- **Focus**: thick goal ring with arrow marker, screen-time card, Stamp Book card, upcoming schedule, "Start focus timer".
+  Start sheet (Timer / Stopwatch / Pomodoro, focus-time wheel, break sheet, Blocked apps + Ultra focus tiles) then
+  Ultra Focus Settings (strict, YouTube Study Mode, uninstall protection, block notifications, block home screen).
+- **Session**: themed background, streak pill, tag dropdown, break / pause ("Giving up early?"), mascot, blocked-apps and allowed-apps drawers, themes.
+- **History**: Day / Week / Month with ring calendar, summary timeline, tags, sessions, goal editor.
+- **Schedule**: cards with pause sheet, suggested carousel, editor (from/to, days, alarm reminder posters, breaks, blocked apps, ultra focus).
+- **Blocks**: app limits (emergency uses, reminders, strict), Block Shorts (allow first?), Block Websites, strict-mode protections.
+- **Stats**: Daily / Weekly chart with axis, legend, vs-last-week, per-app list (tap to set Distracting / Productive / Others).
+- **Stamp Book**: in-app camera with dashed frame, filters, border / borderless, perforated stamps pasted into a book, page per day.
 
-## Permissions (Android Settings, you grant them)
+## Permissions
 | Permission | Needed for |
 |---|---|
-| Accessibility service "Re-Focus app blocker" | all blocking (REQUIRED) |
+| Accessibility service "Re-Focus app blocker" | all blocking (required) |
 | Usage access | screen time, stats, daily limits |
-| Notification access | silencing blocked apps during focus (optional) |
+| Notification access | silence blocked apps' notifications (optional) |
 | Device admin | uninstall protection (optional) |
-| Photos | Uses Android's system photo/camera picker; no camera permission is requested |
+| Camera | stamp photos (asked on first use) |
 
-Sideloaded APKs: Android 13+ greys out the accessibility toggle until you open
-Settings > Apps > Sheesh's Phone > menu (3 dots) > "Allow restricted settings".
-On Xiaomi/Oppo/Vivo/Samsung also allow auto-start and set battery to Unrestricted.
-
-## How blocking works
-The UI writes one JSON config via `Refocus.setConfig`. `RefocusEngine` merges the running
-session + active schedules + limits; `RefocusAccessibilityService` sees the foreground app
-and, when it is blocked, sends you Home and shows `RefocusBlockActivity`. A 15s tick also
-catches schedules starting / limits being hit while an app is already open.
+## How it works
+The UI writes one JSON config via `Refocus.setConfig`. `RefocusEngine` merges the running session, active schedules and limits;
+`RefocusAccessibilityService` sees the foreground app, sends blocked apps Home and shows `RefocusBlockActivity`.
+A 15 s tick also catches schedules starting, limits being hit, limit warnings and alarm reminders (`RefocusReminderActivity`).
+"Block split screen / floating window" checks every app window; "Browser apps", "Block adult content" and "Study Mode"
+(allow-list) read the browser address bar.
 
 ## Known limits
-- Shorts/Reels and browser-URL detection rely on app-internal view ids (see the lists at the
-  top of `RefocusAccessibilityService`). They can break when YouTube/Instagram/browsers update.
-- Not built: Groups/friends, PRO/rewards, alarm-reminder images, block split-screen / floating
-  window, adult-content filter, in-schedule breaks, photo themes. Uninstall protection is
-  Android device-admin only (it does not stop you disabling the accessibility service).
-- Kotlin was written without a compiler available; run `./gradlew assembleDebug` and fix any
-  stray compile error before relying on it.
+- Shorts / Reels / browser-URL detection relies on app-internal view ids (top of `RefocusAccessibilityService`); updates can break it.
+- Alarm reminders fire from the 15 s tick, so they appear when the phone is awake within 10 minutes of the start time.
+- Not built: Groups / friends, PRO / rewards, photo themes (themes are drawn with CSS), home-screen widget.
+- Uninstall protection is Android device-admin only (it does not stop you disabling the accessibility service).
