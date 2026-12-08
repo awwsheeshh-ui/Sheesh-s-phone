@@ -21,6 +21,8 @@ function boot({ liveModel = false } = {}) {
     on: h => { handlers.push(h); let dead = false; return () => { if (dead) return; dead = true; const i = handlers.indexOf(h); if (i >= 0) handlers.splice(i, 1); }; },
     send: async () => ({ ok: true }),
     initialize: async () => ({ ok: true }),
+    resetConversation: async () => { w.__resets = (w.__resets || 0) + 1; return { ok: true }; },
+    syncContext: async snap => { w.__snaps = (w.__snaps || []); w.__snaps.push(snap); return { ok: true }; },
     executeTool: async a => { toolCalls.push(a?.name || a); return { toolOk: true, json: '{}' }; },
     sendToolResults: async () => ({ ok: true })
   };
@@ -165,4 +167,58 @@ test('a finished turn never executes a tool call again', async () => {
   w.__emit('aiToolCall', { calls: [{ name: 'list_reminders', arguments: {} }], allowed: [true] });
   await wait(40);
   assert.equal(w.__toolCalls.length, 0, 'a settled turn executes nothing, however loud the event');
+});
+
+/* Round 14 privacy/conversation contract, executed: a deleted conversation or a
+ * forgotten memory must not survive in the native KV cache, and the read-only
+ * snapshot for the model's tools must actually travel. */
+test('wiping Rumi data resets the native conversation thread', async () => {
+  const w = boot({ liveModel: true });
+  await w.RumiChatUI.open(); await wait();
+  const host = w.document.getElementById('rumiChatView');
+  host.querySelector('[data-rc-tab="memory"]').click(); await wait();
+  assert.equal(w.__resets || 0, 0);
+  host.querySelector('#rcWipe').click(); await wait(120);
+  assert.ok((w.__resets || 0) >= 1, 'clearing history asked the native side for a clean conversation');
+});
+
+test('forgetting a memory the model saw resets the conversation; an unseen one does not', async () => {
+  const w = boot({ liveModel: true });
+  await w.RumiChatUI.open(); await wait();
+  let host = w.document.getElementById('rumiChatView');
+  host.querySelector('[data-rc-tab="memory"]').click(); await wait();
+  host.querySelector('#rcMemNew').value = 'I love green tea in the evenings';
+  host.querySelector('#rcMemAdd').click(); await wait(600);
+  host.querySelector('[data-rc-tab="chat"]').click(); await wait();
+  host.querySelector('#rcInput').value = 'what do I love in the evenings?';
+  host.querySelector('#rcSend').click(); await wait(40);
+  w.__emit('aiToken', { text: 'Green tea, in the evenings.' });
+  w.__emit('aiDone', {}); await wait(80);
+  const resetsBefore = w.__resets || 0;
+  host.querySelector('[data-rc-tab="memory"]').click(); await wait();
+  const rows = [...host.querySelectorAll('.rc-item[data-id]')];
+  const seen = rows.find(r => r.textContent.includes('green tea'));
+  assert.ok(seen, 'the memory is listed');
+  assert.match(seen.textContent, /provided to Rumi/, 'the UI says it was handed to the model');
+  seen.querySelector('[data-act="del"]').click(); await wait(120);
+  assert.ok((w.__resets || 0) > resetsBefore, 'forgetting a provided memory reset the active context');
+
+  const before2 = w.__resets || 0;
+  host.querySelector('#rcMemNew').value = 'My cousin is called Ada';
+  host.querySelector('#rcMemAdd').click(); await wait(600);
+  const rows2 = [...host.querySelectorAll('.rc-item[data-id]')];
+  rows2.find(r => r.textContent.includes('Ada'))?.querySelector('[data-act="del"]').click();
+  await wait(120);
+  assert.equal(w.__resets || 0, before2, 'a memory the model never saw needs no reset');
+});
+
+test('the read-only snapshot for the model tools travels on open and after sends', async () => {
+  const w = boot({ liveModel: true });
+  w.ShytphoneTodos = { list: () => [{ id: 't1', title: 'buy oats', done: false }, { id: 't2', title: 'done thing', done: true }], createFromRumi: () => ({ ok: true }), update: () => ({}), removeFromRumi: () => ({ ok: true }), open() {} };
+  await w.RumiChatUI.open(); await wait(60);
+  assert.ok((w.__snaps || []).length >= 1, 'a snapshot was pushed on open');
+  const snap = w.__snaps.at(-1);
+  assert.deepEqual(snap.openTasks.map(t => t.title), ['buy oats'], 'only open tasks, titles capped');
+  assert.equal(snap.memories.every(m => !m.private), true, 'private notes never travel');
+  assert.ok(snap.policy && snap.policy.enabled === false, 'nudge policy travels with its OFF default');
 });

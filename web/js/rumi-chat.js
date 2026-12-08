@@ -23,18 +23,35 @@
   const INTENSITY = ['', 'very gentle', 'soft', 'balanced', 'expressive', 'very expressive'];
 
   /** Per-turn context only. Returns { text, provided:[{id,text}], label }. */
-  function composeTurn({ userText, memories = [], profile = {}, now = new Date() }) {
+  function composeTurn({ userText, memories = [], profile = {}, now = new Date(), sessionSummary = '' }) {
     const lines = ['[Context for this reply. Private to this phone.]'];
     lines.push('Now: ' + now.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
     if (profile.userName && profile.useUserName !== false) lines.push('The user likes to be called: ' + String(profile.userName).slice(0, 32));
     const traits = (profile.personalities || []).map(t => TRAIT_WORDS[t]).filter(Boolean);
     if (traits.length) lines.push(`Style: ${traits.join(', ')}; intensity ${INTENSITY[profile.intensity] || 'balanced'}.`);
+    // Fixed context goes in BEFORE the notes are budgeted, or the note loop
+    // spends money the rules line has not declared (device-run lesson: the
+    // composed turn silently overshot MAX_CONTEXT_CHARS).
+    // A 2B model over-reaches for tools and then writes nothing, and it ignores
+    // notes it was just handed. On-device runs showed it asking list_reminders
+    // for task questions and saying it "has no access" to a memory that was in
+    // this very block. These rules are prompt logic only - model, runtime and
+    // artifact stay exactly as pinned.
+    lines.push('Answering rules: if a saved note answers the question, answer from it plainly. ' +
+      'Tasks/to-dos are NOT reminders: for tasks, todos or "pending" things use list_open_tasks or get_today_overview; ' +
+      'list_reminders is only for time-based alerts. Call a tool only when you need live data; otherwise answer directly in one or two sentences.');
     const provided = [];
     if (memories.length) {
       lines.push('Saved notes the user asked you to keep (may or may not be relevant; do not invent more):');
       let used = lines.join('\n').length;
       for (const m of memories) { const line = '- ' + m.text; if (used + line.length > MAX_CONTEXT_CHARS) break; lines.push(line); used += line.length + 1; provided.push({ id: m.id, text: m.text }); }
+      // Compaction must be visible: silently dropping notes and then answering
+      // as if all of them were in view is how a model "knows" things it was
+      // never told in this turn.
+      const omitted = memories.length - provided.length;
+      if (omitted > 0) lines.push(`(${omitted} older note${omitted === 1 ? '' : 's'} omitted to stay within the context budget; ask again for details.)`);
     }
+    if (sessionSummary) lines.push('Earlier in this conversation, in brief: ' + String(sessionSummary).slice(0, 400));
     lines.push('[End of context]');
     return { text: lines.join('\n') + '\n' + String(userText).trim(), provided, label: 'Provided to Rumi for this reply' };
   }
@@ -70,8 +87,29 @@
     return { code: state, usable: m.usable, label: m.label, detail: (m.detail + note).trim(), verified };
   }
 
+  /** Compact, unparaphrased view of tool results for turns the model left empty. */
+  function digestToolResults(list) {
+    if (!Array.isArray(list) || !list.length) return '';
+    const out = [];
+    for (const r of list) {
+      let j = null; try { j = JSON.parse(r.json); } catch (_) {}
+      if (!j || j.error) { out.push(`• ${r.name}: ${j?.error || 'no data'}`); continue; }
+      const arr = [].concat(j.openTasks || j.tasks || j.reminders || j.goals || j.memories || j.habits || []);
+      const titles = arr.slice(0, 5).map(x => String(x.title || x.text || x.name || '').slice(0, 60)).filter(Boolean);
+      const count = Number.isFinite(j.count) ? j.count : arr.length;
+      out.push(`• ${r.name}: ${count} item${count === 1 ? '' : 's'}${titles.length ? ' — ' + titles.join('; ') : ''}`);
+    }
+    return 'The model pulled this data but wrote no reply, so here it is, unparaphrased:\n' + out.join('\n');
+  }
+
   function createChat({ memory, actions, intents, ai = null, persistence = null, getProfile = () => ({}), now = () => Date.now(), uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7), onChange = () => {} } = {}) {
-    let messages = [], meta = { migratedDaily: false }, loaded = false, busy = null, chain = Promise.resolve();
+    let messages = [], meta = { migratedDaily: false, summary: '', providedEver: [] }, loaded = false, busy = null, chain = Promise.resolve();
+    // Session summary and the set of memories ever handed to the model live in
+    // the persisted chatmeta: the summary restores conversational context after
+    // a process restart without replaying the whole thread into a 32k window,
+    // and providedEver is what lets forgetting a memory prove it is gone from
+    // the active context (by resetting the conversation) rather than merely
+    // gone from storage.
     const serial = fn => { const r = chain.then(fn, fn); chain = r.catch(() => {}); return r; };
 
     async function load() {
@@ -81,9 +119,17 @@
         if (Array.isArray(saved)) messages = saved.filter(m => m && typeof m.id === 'string' && typeof m.text === 'string').slice(-MAX_MESSAGES);
         const m = persistence ? await persistence.load('chatmeta') : null;
         if (m && typeof m === 'object') meta = { ...meta, ...m };
+        summary = String(meta.summary || '');
+        providedEver = Array.isArray(meta.providedEver) ? meta.providedEver.slice(-200) : [];
       } catch (_) {}
     }
     const save = async () => { try { await persistence?.save('chat', messages.slice(-MAX_MESSAGES)); } catch (_) {} };
+    // meta is the persisted shape; summary/providedEver are the live closures.
+    // Syncing here (not at each call site) is what keeps a restart restoring
+    // the same state the session just had.
+    const saveMeta = async () => { meta.summary = summary; meta.providedEver = providedEver.slice(-200); try { await persistence?.save('chatmeta', meta); } catch (_) {} };
+    let summary = '';
+    let providedEver = [];
     function add(role, text, extra = {}) {
       const msg = { id: extra.id || uid(), role, text: String(text || ''), at: now(), ...(extra.meta ? { meta: extra.meta } : {}) };
       messages.push(msg); if (messages.length > MAX_MESSAGES) messages = messages.slice(-MAX_MESSAGES);
@@ -149,8 +195,11 @@
         return;
       }
       const recalled = memory ? memory.retrieve(userText) : { items: [], label: '' };
-      const turn = composeTurn({ userText, memories: recalled.items, profile: getProfile() || {}, now: new Date(now()) });
+      const turn = composeTurn({ userText, memories: recalled.items, profile: getProfile() || {}, now: new Date(now()), sessionSummary: summary });
       rumiMsg.text = ''; rumiMsg.meta = { type: 'ai', streaming: true, model: { code: health.code, verified: !!health.verified }, provided: turn.provided, providedLabel: turn.provided.length ? turn.label : '' };
+      // converse body scope: the executor below pushes into it, and the
+      // empty-turn digest after the executor settles reads it.
+      const toolResultsAll = [];
       await new Promise(resolve => {
         let settled = false, unsub = () => {};
         const finish = (patch = {}) => { if (settled) return; settled = true; clearTimeout(timer); try { unsub(); } catch (_) {} rumiMsg.meta.streaming = false; Object.assign(rumiMsg.meta, patch); resolve(); };
@@ -181,6 +230,7 @@
             const res = await Promise.resolve(ai.executeTool({ name: c.name, arguments: JSON.stringify(c.arguments || {}) })).catch(() => null);
             results.push({ name: c.name, json: res?.toolOk ? String(res.json || '{}') : JSON.stringify({ error: res?.error || 'tool failed' }) });
           }
+          toolResultsAll.push(...results);
           await Promise.resolve(ai.sendToolResults({ callId: 'chat', results })).catch(() => {});
         };
         unsub = ai.on((name, data) => {
@@ -217,9 +267,23 @@
         Promise.resolve(ai.send(turn.text, { maxOutputTokens: 400 })).then(r => { if (r && r.ok === false) finish({ type: 'ai_error', error: String(r.code || 'send_failed') }); }).catch(() => finish({ type: 'ai_error', error: 'send_failed' }));
       });
       if (rumiMsg.meta.type === 'ai_error') rumiMsg.text = (rumiMsg.text ? rumiMsg.text + '\n\n' : '') + `⚠️ The model reported an error (${rumiMsg.meta.error}). Nothing was changed. You can try again, or use commands like “add task …”.`;
-      else if (!rumiMsg.text.trim()) rumiMsg.text = '…(no reply) The model ended this turn without text. ' +
-        'If replies look stuck or repeated, tap ⟳ in the header: it reloads the model with a clean conversation context.';
-      if (rumiMsg.meta.provided?.length && memory) await memory.markProvided(rumiMsg.meta.provided.map(p => p.id));
+      else if (!rumiMsg.text.trim()) {
+        // On device the model kept ending tool turns with zero prose: the user
+        // saw "asked for: list_reminders" and nothing else. The data it pulled
+        // is right here - show it unparaphrased instead of an apology, and say
+        // plainly that it is raw tool output, not Rumi's words.
+        const d = digestToolResults(toolResultsAll);
+        rumiMsg.text = d
+          ? d + '\n\n(Rumi wrote no reply of her own this turn; the lines above are the raw tool data. Tap ⟳ in the header if replies keep coming back empty: it reloads the model with a clean conversation context.)'
+          : '…(no reply) The model ended this turn without text. ' +
+            'If replies look stuck or repeated, tap ⟳ in the header: it reloads the model with a clean conversation context.';
+      }
+      if (rumiMsg.meta.provided?.length && memory) {
+        await memory.markProvided(rumiMsg.meta.provided.map(p => p.id));
+        const fresh = rumiMsg.meta.provided.map(p => p.id).filter(id => !providedEver.includes(id));
+        if (fresh.length) { providedEver = providedEver.concat(fresh).slice(-200); meta.providedEver = providedEver; await saveMeta(); }
+      }
+      if (rumiMsg.meta.type === 'ai' && rumiMsg.text.trim()) await updateSummary(userText, rumiMsg.text);
     }
 
     function send(text) {
@@ -253,9 +317,32 @@
     async function cancel(actionId) { const r = await actions.cancel(actionId); const m = add('rumi', r.message, { meta: { type: 'info' } }); await save(); return { ...r, message: m }; }
     async function undo(actionId) { const r = await actions.undo(actionId); const m = add('rumi', r.message, { meta: { type: r.status === 'done' ? 'action' : 'error' } }); await save(); return { ...r, message: m }; }
     async function cancelGeneration() { try { await ai?.cancel?.(); } catch (_) {} }
-    async function clearHistory() { return serial(async () => { await load(); messages = []; await save(); return { ok: true }; }); }
+    async function clearHistory() { return serial(async () => {
+      await load(); messages = []; summary = ''; providedEver = [];
+      await save(); await saveMeta();
+      // Clearing the visible history while the native Conversation keeps its
+      // KV cache left the model "remembering" a conversation the user had just
+      // deleted. Reset the conversation handle, keep the engine: reloading a
+      // 2.6 GB model to forget a chat thread is not proportionate.
+      try { await ai?.resetConversation?.(); } catch (_) {}
+      return { ok: true, conversationReset: true };
+    }); }
 
-    return { load, send, confirm, cancel, undo, cancelGeneration, clearHistory, migrateDaily, history: () => messages.map(m => ({ ...m })), isBusy: () => !!busy, status: aiStatus, modelHealth };
+    /** True when this memory was ever handed to the model in a prompt. */
+    function wasProvided(id) { return providedEver.includes(id); }
+    function forgetProvided(id) {
+      const had = providedEver.includes(id);
+      providedEver = providedEver.filter(x => x !== id);
+      return saveMeta().then(() => had);
+    }
+
+    function updateSummary(userText, replyText) {
+      const gist = String(replyText || '').split(/(?<=[.!?])\s+/)[0] || '';
+      summary = (`${String(userText).slice(0, 80)} → ${gist.slice(0, 140)}`).slice(0, 220);
+      return saveMeta();
+    }
+
+    return { load, send, confirm, cancel, undo, cancelGeneration, clearHistory, migrateDaily, history: () => messages.map(m => ({ ...m })), isBusy: () => !!busy, status: aiStatus, modelHealth, wasProvided, forgetProvided, updateSummary, summary: () => summary };
   }
 
   const api = { composeTurn, modelHealth, createChat, MAX_CONTEXT_CHARS };

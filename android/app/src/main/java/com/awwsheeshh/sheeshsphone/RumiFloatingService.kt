@@ -293,10 +293,15 @@ class RumiFloatingService : Service() {
             }
             ACTION_DAILY_REMINDER -> {
                 val message = intent.getStringExtra(EXTRA_DAILY_MESSAGE).orEmpty()
-                pendingBubbleActions = parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS))
+                // Actions are queued only for a bubble that will actually show:
+                // parsing them while the companion is hidden left stale quick
+                // actions attached to some later, unrelated bubble.
                 if (message.isNotBlank() && !RumiPrefs.isHidden(this)) {
+                    pendingBubbleActions = parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS))
                     showBubble(message.take(300), 6500L)
                     setTemporaryMood("happy", 2400L)
+                } else {
+                    pendingBubbleActions = emptyList()
                 }
                 return START_STICKY
             }
@@ -310,7 +315,7 @@ class RumiFloatingService : Service() {
                 val mood = intent.getStringExtra(EXTRA_REACT_MOOD)?.takeIf { it in REACTABLE_MOODS }
                 val message = intent.getStringExtra(EXTRA_REACT_MESSAGE)?.trim()?.take(220).orEmpty()
                 val durationMs = intent.getLongExtra(EXTRA_REACT_DURATION, 2800L).coerceIn(600L, 8000L)
-                pendingBubbleActions = parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS))
+                pendingBubbleActions = if (message.isNotBlank()) parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS)) else emptyList()
                 if (mood != null) setTemporaryMood(mood, durationMs)
                 if (message.isNotBlank()) showBubble(message, durationMs)
                 return START_STICKY
@@ -1080,6 +1085,24 @@ class RumiFloatingService : Service() {
     private var pendingBubbleActions: List<JSONObject> = emptyList()
     private var bubbleActionsRow: LinearLayout? = null
 
+    /**
+     * A plain remark bubble stays transparent to touch so Rumi underneath keeps
+     * her gestures; a bubble carrying answer buttons MUST accept taps or the
+     * buttons are decoration - which is exactly what a device run caught: the
+     * quick actions rendered, and every tap fell through to the cat below.
+     * The flag flips with the content, and back when the bubble hides.
+     */
+    private fun applyBubbleTouchability(touchable: Boolean) {
+        val p = bubbleParams ?: return
+        val wrap = bubbleContainer ?: return
+        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            if (touchable) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        if (p.flags == flags) return
+        p.flags = flags
+        runCatching { windowManager?.updateViewLayout(wrap, p) }
+    }
+
     private fun showBubble(text: String, durationMs: Long = 3400L) {
         if (!RumiPrefs.isSpeechBubbles(this) || RumiPrefs.isHidden(this) || RumiPrefs.isStudyMode(this) || hiddenForCurrentApp || hiddenForCapture) return
         val wrap = bubbleContainer ?: return
@@ -1116,7 +1139,10 @@ class RumiFloatingService : Service() {
         // A bubble with buttons is a question, not a remark: give it time to be
         // answered instead of vanishing mid-reach.
         val shown = if (bubbleActionsRow != null) maxOf(durationMs, 12000L) else durationMs
-        val r = Runnable { wrap.visibility = View.GONE }
+        val r = Runnable {
+            wrap.visibility = View.GONE
+            applyBubbleTouchability(false)
+        }
         bubbleHideRunnable = r
         handler.postDelayed(r, shown)
     }
@@ -1152,6 +1178,7 @@ class RumiFloatingService : Service() {
         }
         wrap.addView(row, LinearLayout.LayoutParams(dp(196), LinearLayout.LayoutParams.WRAP_CONTENT))
         bubbleActionsRow = row
+        applyBubbleTouchability(true)
     }
 
     /**
@@ -1162,6 +1189,7 @@ class RumiFloatingService : Service() {
      */
     private fun onBubbleAction(a: JSONObject) {
         bubbleContainer?.visibility = View.GONE
+        applyBubbleTouchability(false)
         bubbleHideRunnable?.let { handler.removeCallbacks(it) }
         when (val id = a.optString("id")) {
             "dismiss" -> Unit

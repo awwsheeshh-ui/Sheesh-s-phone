@@ -51,7 +51,12 @@ routed there automatically). Tests: `RumiCompanionUnitTest`.
   extracted or proposed; candidates go to a review inbox unless a category is set to Auto.
 
 ## Deletion
-Deleting removes the text from the in-memory list and rewrites every store; the DB sets
+Deleting removes the text from the in-memory list and rewrites every store. If the
+deleted memory was ever handed to the model (tracked per-memory in `providedEver`,
+persisted in chatmeta, capped at 200 ids), deleting it also resets the **active
+native conversation** — the LiteRT-LM KV cache that could still "remember" the text
+— without unloading or reinitialising the 2.6 GB model. A memory the model never saw
+needs no reset, and the code says so instead of resetting anyway. the DB sets
 `PRAGMA secure_delete=ON` so freed pages are overwritten (tested on a real SQLite file). No hash
 tombstones. "Don't suggest this again" is a separate, visible rule that stores the text you chose to
 suppress, listed and removable in Memory, and excluded from backups. Flash wear levelling means no
@@ -60,6 +65,39 @@ forensic guarantee; the UI says "removed from this device", not "unrecoverable".
 ## Prompting honesty
 Per-turn context is labelled **"Provided to Rumi for this reply"**. We cannot know whether the model used a
 note. Rumi's identity lives only in `RumiPersona.SYSTEM_INSTRUCTION` (a test fails on duplicates).
+
+**Privacy split.** Two decisions that used to share one flag now have separate ones:
+* a note the **user marked private** is *never* provided to the model — no toggle,
+  no consent screen, no exception (`userPrivate`, enforced in `retrieve()`);
+* an **auto-detected sensitive** note lives in the same device-only partition but
+  follows the existing "allow sensitive in prompt" switch, because that switch is
+  exactly the consent it asks for.
+
+**Session summary.** After each AI reply the chat stores one line
+(`user ask → first sentence of reply`, ≤220 chars) in persisted chatmeta. On restart
+it is restored and composed into the context block as "Earlier in this conversation,
+in brief: …" — conversational continuity without replaying the thread into the
+window. **Compaction is never silent**: when notes don't fit the context budget, the
+prompt itself says how many were omitted. Retrieval also drops near-duplicates
+(>85% token overlap), so the same fact can't occupy two prompt lines.
+
+**Task phrasings (device round).** "list all todo", "show my pending task",
+"my tasks" parse to `todo.list`; "mark/makr … as complete/done" (typo-tolerant
+verbs) parse to `todo.complete`. A completion target that is only filler words
+("my todo", "hi todo") resolves to the single open task, or lists the open tasks
+and asks when there are several — confirmation and Undo still guard the write.
+
+**Empty tool turns.** When the model calls tools and then writes no prose, the
+chat shows the tool data itself, unparaphrased and labelled as raw tool output,
+instead of an apology. The composed context also carries answering rules: use a
+saved note when it answers, tasks ≠ reminders (list_open_tasks /
+get_today_overview for tasks, list_reminders only for time-based alerts), and
+call tools only for live data.
+
+**Alarms.** "set alarm for 7:20 am" and "wake me at 6:30 am" are parsed by the
+deterministic intent engine into `reminder.create` actions (confirmation + Undo like
+every write); a time-less "set alarm" asks a clarifying question instead of reaching
+for the model.
 
 ## Reminders
 Reminders created in chat are To-do tasks with an explicit `remindAt` and `isReminder`, so the existing
@@ -75,7 +113,26 @@ a threshold inside a study window or active session, outside quiet hours, cooldo
 paused. Every decision carries a plain-language explanation ("Why did Rumi message me?"). Delivery uses the
 existing overlay (`rumiOverlay.react`); `delivered` ≠ `acked`.
 
+**Native catch-up (round 14).** `RumiNudgeWorker` (WorkManager, unique periodic,
+15 min — the minimum period) keeps nudges alive when OEM killers have taken the
+WebView down. It reads the same policy the web layer synced via `syncContext`,
+takes one Usage-Access sample per run into a rolling 8-sample prefs window, and
+evaluates `RumiNudgePolicy.kt` — a line-for-line port of `rumi-policy.js` with the
+same refusal order, same defaults, same 2-line message rotation and the same
+honesty sentence ("Usage can't tell me what you were actually doing…"). Delivery is
+the existing bubble path (`RumiReminderScheduler.deliverNudge` → ledger → overlay),
+with native `start_study`/`dismiss`/`pause` quick actions. **The model is never
+loaded by the worker**: a nudge is policy plus usage statistics, not inference.
+Scheduled at boot (`RumiBootReceiver`) and whenever the Rumi plugin loads.
+
 ## Bubble quick actions
+
+The speech-bubble window is `FLAG_NOT_TOUCHABLE` by design so Rumi underneath
+keeps her gestures; a device run caught the consequence — quick-action buttons
+rendered but every tap fell through. The flag now flips with the content:
+touchable while the bubble carries buttons, pass-through again when it hides or
+is acted on (`applyBubbleTouchability`). Buttons still allow-list ≤3 actions,
+≤24 chars.
 
 A bubble that asks something needs a way to answer it. The outbox, allow-list
 and action cards existed since the unification work; the buttons on the overlay
@@ -116,8 +173,10 @@ so their size, spacing and reachability from the companion are unproven even
 though the routing and filtering are test-covered.
 
 ## Known limits
-* Nudge evaluation runs in the WebView while the app process is alive; there is no native background
-  evaluator yet.
+* The native nudge worker delivers fixed policy text; contextual, model-written
+  accountability messages still need the app in the foreground.
+* `RumiNudgeWorker`'s usage sampling and bubble delivery are not yet verified on a
+  device (no hardware here); the policy maths is JVM-test-covered.
 * Overlay-bubble quick-action buttons are drawn but unverified on hardware (see above): the allow-list,
   filtering, snooze path and routing are test-covered, the pixels are not.
 * Memory-release (current RSS/PSS) acceptance is part of the pending device gate; `VmHWM` must not be used.

@@ -24,7 +24,10 @@ class RumiBootReceiver : BroadcastReceiver() {
             "android.intent.action.TIME_SET",
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                RumiReminderScheduler.restoreSaved(context)
+                // OEM killers take the WebView down with the screen; the native nudge
+        // chain keeps the check-ins the user opted into alive without them.
+        RumiNudgeWorker.schedule(context)
+        RumiReminderScheduler.restoreSaved(context)
                 RumiDailyReportScheduler.restoreSaved(context)
             }
             else -> return

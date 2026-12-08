@@ -74,6 +74,7 @@
       category: CATEGORIES.includes(m.category) ? m.category : 'other',
       source: ['explicit', 'manual', 'extracted'].includes(m.source) ? m.source : 'manual',
       pinned: m.pinned === true, private: m.private === true, sensitive: m.sensitive === true,
+      userPrivate: m.userPrivate === true,
       createdAt: Number(m.createdAt) || 0, updatedAt: Number(m.updatedAt) || 0,
       lastProvidedAt: Number(m.lastProvidedAt) || 0, providedCount: Math.max(0, Number(m.providedCount) || 0)
     };
@@ -125,7 +126,13 @@
         const memory = cleanMemory({
           id: uid(), text, category: CATEGORIES.includes(opts.category) ? opts.category : guessCategory(text),
           source: opts.source === 'manual' ? 'manual' : 'explicit', pinned: opts.pinned === true,
-          private: sensitive || opts.private === true, sensitive, createdAt: t, updatedAt: t
+          private: sensitive || opts.private === true, sensitive,
+          // WHERE a memory is stored (device-only partition) and WHETHER the
+          // model may ever see it are two decisions. A note the user marked
+          // private is never provided to the model, whatever any toggle says;
+          // an auto-detected sensitive note lives in the same partition but
+          // follows the sensitive-in-prompt consent switch.
+          userPrivate: opts.private === true, createdAt: t, updatedAt: t
         });
         (memory.private ? priv : memories).unshift(memory);
         await persist(memory.private ? 'private' : 'memories');
@@ -205,10 +212,22 @@
 
     /** Pick memories to include in a prompt. Pinned first, then best matches, within a character budget. */
     function retrieve(query, { budgetChars = 900, limit = 8 } = {}) {
-      const eligible = m => settings.allowSensitiveInPrompt || !m.sensitive;
+      // The private partition is device-only storage: it never enters a model
+      // prompt, whatever the sensitive-memory toggle says. The toggle governs
+      // sensitive memories in the backup-eligible partition; private means
+      // private, including from the model.
+      const eligible = m => !m.userPrivate && (settings.allowSensitiveInPrompt || !m.sensitive);
       const chosen = []; let used = 0;
+      const nearDupe = (a, b) => {
+        const ta = tokens(a), tb = new Set(tokens(b));
+        if (!ta.length) return false;
+        let hits = 0; for (const w of ta) if (tb.has(w)) hits++;
+        return hits / ta.length > 0.85;
+      };
       const take = (m, why) => {
         if (chosen.length >= limit || chosen.some(c => c.id === m.id) || !eligible(m)) return;
+        // Two memories saying the same thing waste budget and read as a stutter.
+        if (chosen.some(c => nearDupe(c.text, m.text))) return;
         const cost = m.text.length + 4; if (used + cost > budgetChars) return;
         used += cost; chosen.push({ id: m.id, text: m.text, category: m.category, pinned: m.pinned, why });
       };

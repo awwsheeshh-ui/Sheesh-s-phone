@@ -131,3 +131,24 @@ test('corrupt storage does not crash and clearAll wipes everything', async () =>
   await s.remember('I like tea'); await s.clearAll();
   assert.equal(JSON.stringify(p.data).includes('tea'), false);
 });
+
+test('private memories never enter a prompt, whatever the sensitive toggle says', async () => {
+  const { s } = make(); await s.init();
+  await s.remember('I keep my flat key under the blue pot', { private: true });
+  await s.remember('I prefer green tea in the evenings');
+  await s.setAllowSensitiveInPrompt(true);
+  const r = s.retrieve('flat key blue pot evenings tea');
+  assert.ok(r.items.every(i => !i.text.includes('flat key')), 'the private note is not provided even with the toggle on');
+  assert.ok(r.items.some(i => i.text.includes('green tea')), 'the public note still is');
+  const off = s.retrieve('flat key blue pot', );
+  assert.equal(off.items.filter(i => i.text.includes('flat key')).length, 0);
+});
+
+test('near-duplicate memories are not provided twice', async () => {
+  const { s } = make(); await s.init();
+  await s.remember('I study best at night in the library');
+  clock += 5000;
+  await s.remember('I study best at night in the library room');
+  const r = s.retrieve('study best night library');
+  assert.equal(r.items.length, 1, 'the second, near-identical note adds nothing to the prompt');
+});

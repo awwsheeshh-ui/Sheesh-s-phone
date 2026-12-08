@@ -72,6 +72,28 @@
    * health - it never executes tools or streams text, so even a stray second
    * instance could not corrupt a conversation.
    */
+  /**
+   * Pushes a read-only snapshot of the phone's own state to the native side so
+   * the model's read-only tools can answer "what is on my plate today" without
+   * the WebView being open. Nothing writable travels this way, and nothing
+   * private: public memories only, capped, truncated.
+   */
+  async function syncContext() {
+    const ai = platform()?.rumiAi;
+    if (!ai?.syncContext) return;
+    const snap = { v: 1, at: Date.now(), openTasks: [], habits: [], goals: [], memories: [], study: {}, policy: null };
+    try { snap.openTasks = (window.ShytphoneTodos?.list?.() || []).filter(t => !t.done).slice(0, 40).map(t => ({ title: String(t.title || '').slice(0, 80), due: t.remindAt || t.due || null })); } catch (_) {}
+    try {
+      const C = window.SheeshCore, day = C?.ymd?.();
+      snap.habits = (C?.list?.('h') || []).slice(0, 30).map(h => ({ title: String(h.title || '').slice(0, 60), doneToday: !!C?.done?.(h.id, day), streak: C?.streak?.(h.id) || 0 }));
+      snap.goals = (C?.list?.('g') || []).slice(0, 20).map(g => ({ title: String(g.title || '').slice(0, 60), done: !!g.done }));
+    } catch (_) {}
+    try { snap.memories = memory.list({ includePrivate: false }).slice(0, 40).map(m => ({ text: String(m.text).slice(0, 140), pinned: !!m.pinned })); } catch (_) {}
+    try { const st = window.RumiIntegration?.getState?.(); snap.study = { focusActive: !!st?.focus?.active, sessionsToday: Number(st?.focus?.sessionsToday || 0), minutesToday: Number(st?.focus?.minutesToday || 0) }; } catch (_) {}
+    try { snap.policy = { ...P.cleanSettings(policySettings), lastNudgeAt: policyState.lastNudgeAt, sentToday: policyState.sentToday || null }; } catch (_) {}
+    try { await ai.syncContext(snap); } catch (_) {}
+  }
+
   let healthUnsub = null;
   function subscribeHealth() {
     if (healthUnsub) return;
@@ -147,7 +169,7 @@
   function renderChat() {
     host.querySelector('#rcBody').innerHTML = '<div class="rc-msgs" id="rcMsgs"></div>';
     host.querySelector('#rcFoot').innerHTML = '<div class="rc-compose"><textarea id="rcInput" rows="2" maxlength="1000" placeholder="Message Rumi…"></textarea><button type="button" class="rc-btn primary" id="rcSend">Send</button></div>';
-    const input = host.querySelector('#rcInput'), send = async () => { const v = input.value.trim(); if (!v) return; input.value = ''; const p = chat.send(v); renderMessages(); await p; renderMessages(); refreshHealth(); };
+    const input = host.querySelector('#rcInput'), send = async () => { const v = input.value.trim(); if (!v) return; input.value = ''; const p = chat.send(v); renderMessages(); await p; renderMessages(); refreshHealth(); syncContext(); };
     host.querySelector('#rcSend').onclick = send; input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
     renderMessages();
   }
@@ -164,18 +186,29 @@
       <div class="rc-card"><h4>Learning from conversation</h4><label><input type="checkbox" id="rcImplicit" ${s.implicitLearning ? 'checked' : ''}> Let Rumi suggest memories from what I say (OFF by default)</label>
         <div class="rc-hint">When on, suggestions go to a review inbox unless you set a category to Auto. Sensitive topics are never suggested.</div>
         ${M.CATEGORIES.map(k => `<label>${k}<select data-cat="${k}" ${s.implicitLearning ? '' : 'disabled'}>${M.MODES.map(m => `<option value="${m}" ${s.categories[k] === m ? 'selected' : ''}>${m === 'ask' ? 'Ask me' : m === 'auto' ? 'Auto-save' : 'Off'}</option>`).join('')}</select></label>`).join('')}
-        <label><input type="checkbox" id="rcSensPrompt" ${s.allowSensitiveInPrompt ? 'checked' : ''}> Allow sensitive memories to be provided to Rumi in replies</label></div>
+        <label><input type="checkbox" id="rcSensPrompt" ${s.allowSensitiveInPrompt ? 'checked' : ''}> Allow sensitive memories to be provided to Rumi in replies</label>
+        <div class="rc-hint">Notes you saved as 🔒 private are never provided to the model, whatever this switch says. Auto-detected sensitive notes live in the same device-only partition but follow this switch, because that is what it consents to.</div></div>
       <div class="rc-card"><h4>Review inbox (${inbox.length})</h4>${inbox.map(m => `<div class="rc-item" data-inbox="${esc(m.id)}"><span>${esc(m.text)}<small>${esc(m.category)}</small></span><button class="rc-btn primary" data-ia="ok">Save</button><button class="rc-btn" data-ia="no">Reject</button><button class="rc-btn" data-ia="never">Never suggest</button></div>`).join('') || '<div class="rc-hint">No suggestions waiting.</div>'}</div>
       <div class="rc-card"><h4>“Don’t suggest again” rules (${s.suppressed.length})</h4>${s.suppressed.map(x => `<div class="rc-item"><span>${esc(x.text)}</span><button class="rc-btn" data-sup="${esc(x.id)}">Remove</button></div>`).join('') || '<div class="rc-hint">None. Deleting a memory deletes its text; this list only exists if you ask Rumi not to suggest something again, and its text is shown here.</div>'}</div>
       <div class="rc-card"><h4>Privacy & backup</h4><div class="rc-hint" id="rcBoundary">Loading…</div><div class="rc-row"><button class="rc-btn danger" id="rcWipe">Delete all Rumi data</button></div><div class="rc-hint">Storage: ${esc(persistence.durability)}</div></div>`;
-    const $ = sel => host.querySelector(sel), again = () => renderMemory();
+    const $ = sel => host.querySelector(sel), again = () => { renderMemory(); Promise.resolve(syncContext()).catch(() => {}); };
     $('#rcMemAdd').onclick = async () => { const r = await memory.remember($('#rcMemNew').value, { source: 'manual' }); $('#rcMemMsg').textContent = r.ok ? (r.duplicate ? 'Already saved.' : r.sensitive?.length ? 'Saved privately on this device (sensitive).' : 'Saved.') : r.error === 'credential_refused' ? 'Passwords, PINs and codes are not stored. Use a password manager.' : 'Could not save.'; if (r.ok) setTimeout(again, 400); };
     $('#rcMemSearch').oninput = e => { memQuery = e.target.value; clearTimeout(renderMemory.t); renderMemory.t = setTimeout(() => { again(); host.querySelector('#rcMemSearch')?.focus(); }, 250); };
     host.querySelectorAll('.rc-item[data-id]').forEach(row => row.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
       const id = row.dataset.id, m = memory.get(id);
       if (b.dataset.act === 'pin') await memory.pin(id, !m.pinned);
       else if (b.dataset.act === 'edit') { const t = window.prompt('Edit memory', m.text); if (t !== null) await memory.update(id, { text: t }); }
-      else if (window.confirm('Delete this memory? Its text is removed from this device.')) await memory.remove(id, { suppress: window.confirm('Also stop Rumi from suggesting this again? (Its text will be listed under “Don’t suggest again”.)') });
+      else if (window.confirm('Delete this memory? Its text is removed from this device.')) {
+        await memory.remove(id, { suppress: window.confirm('Also stop Rumi from suggesting this again? (Its text will be listed under “Don’t suggest again”.)') });
+        // A memory that was ever handed to the model still lives in the native
+        // conversation's KV cache. Deleting it from storage alone would leave it
+        // in the active context, so the conversation is reset - the engine and
+        // the loaded model stay, only the thread starts clean.
+        if (await chat.forgetProvided(id)) {
+          try { await platform()?.rumiAi?.resetConversation?.(); } catch (_) {}
+          $('#rcMemMsg') && ($('#rcMemMsg').textContent = 'Deleted. The open conversation was reset so the deleted note is no longer in Rumi’s active context.');
+        }
+      }
       again();
     }));
     $('#rcImplicit').onchange = async e => { await memory.setImplicitLearning(e.target.checked); again(); };
@@ -240,7 +273,7 @@
   let timer = null;
   async function open(opts) {
     if (opts?.tab && ['chat', 'memory', 'nudges'].includes(String(opts.tab))) tab = String(opts.tab);
-    await ensure(); subscribeHealth(); render(); await refreshHealth(); if (!timer) timer = setInterval(tick, 60000);
+    await ensure(); subscribeHealth(); render(); await refreshHealth(); syncContext(); if (!timer) timer = setInterval(tick, 60000);
   }
 
   /** The hub switches pages without remounting the screen. */

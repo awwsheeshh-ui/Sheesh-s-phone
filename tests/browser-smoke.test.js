@@ -520,3 +520,25 @@ test('Rumi report saves a visible Journal page once and remains idempotent on re
   assert.equal(errors.length,0,errors.map(e=>e.message).join('; '));
   dom.window.close();
 });
+
+test('real DOM: Rumi AI is its own app on the home grid and opens the hub view',()=>{
+  // The round-14 device complaint was exactly this: the hub existed but the
+  // home screen never offered it, so on a phone there was no Rumi AI app to
+  // find. The icon, the label, the route and the launcher listing are all
+  // asserted on the REAL index.html, clicked like a user would.
+  const {window}=makeApp();
+  const d=window.document;
+  const icon=d.querySelector('.app-grid>.app-icon[data-open="rumiAiHub"]');
+  assert.ok(icon,'the home grid carries a Rumi AI app icon');
+  assert.equal(icon.querySelector('b')?.textContent,'Rumi AI');
+  assert.equal(icon.hidden,false,'and it is on the home screen by default');
+  const hub=d.getElementById('rumiHubView');
+  assert.ok(hub,'the hub view exists in the real home screen');
+  assert.ok(hub.classList.contains('hidden'));
+  icon.click();
+  assert.equal(hub.classList.contains('hidden'),false,'tapping the icon opens the hub');
+  const entry=window.ShytphoneLauncher.apps().find(a=>a.route==='rumiAiHub');
+  assert.ok(entry,'the launcher/store lists it like any other app');
+  assert.equal(entry.title,'Rumi AI');
+  assert.equal(entry.installed,true);
+});

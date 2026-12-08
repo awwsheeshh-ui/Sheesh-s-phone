@@ -48,6 +48,41 @@ class RumiAiToolCatalogTest {
             return reminders
         }
 
+        // Round-14 snapshot-backed providers: the fake mirrors the contract the
+        // plugin implements over the synced SharedPreferences snapshot.
+        val openTasks: List<Map<String, Any?>> = listOf(
+            mapOf("title" to "buy oats", "due" to null),
+            mapOf("title" to "call mum", "due" to "2026-12-08")
+        )
+        val goals: List<Map<String, Any?>> = listOf(mapOf("title" to "NEET prep", "done" to false))
+        val habits: List<Map<String, Any?>> = listOf(mapOf("title" to "water", "doneToday" to true, "streak" to 4))
+        val memories: List<Map<String, Any?>> = listOf(mapOf("text" to "im neet aspirant", "pinned" to true))
+
+        override fun openTasks(): List<Map<String, Any?>> {
+            calls += "openTasks"
+            return openTasks
+        }
+
+        override fun goals(): List<Map<String, Any?>> {
+            calls += "goals"
+            return goals
+        }
+
+        override fun habits(): List<Map<String, Any?>> {
+            calls += "habits"
+            return habits
+        }
+
+        override fun publicMemories(): List<Map<String, Any?>> {
+            calls += "publicMemories"
+            return memories
+        }
+
+        override fun studyToday(): Map<String, Any?> {
+            calls += "studyToday"
+            return linkedMapOf("sessionsToday" to 1, "minutesToday" to 25, "focusActive" to false)
+        }
+
         override fun focusStatus(): Map<String, Any?> {
             calls += "focusStatus"
             return linkedMapOf("studyMode" to true, "manualStudyMode" to false)
@@ -81,7 +116,7 @@ class RumiAiToolCatalogTest {
     @Test
     fun everyToolDescriptionIsValidOpenApiStyleJson() {
         val descriptions = tools().descriptions()
-        assertEquals("One schema per tool.", 6, descriptions.size)
+        assertEquals("One schema per tool.", 11, descriptions.size)
         descriptions.forEach { raw ->
             val schema = JSONObject(raw)
             val name = schema.optString("name")
@@ -104,12 +139,14 @@ class RumiAiToolCatalogTest {
     }
 
     @Test
-    fun onlyTheReminderToolTakesAParameter() {
+    fun onlyTwoReadOnlyToolsTakeAParameterAndBothAreBounded() {
+        // list_reminders' includeDisabled and search_memories' query are the
+        // only knobs a model gets; everything else is a plain read.
         val withParams = tools().descriptions()
             .map { JSONObject(it) }
             .filter { it.getJSONObject("parameters").getJSONObject("properties").length() > 0 }
             .map { it.getString("name") }
-        assertEquals(listOf("list_reminders"), withParams)
+        assertEquals(listOf("list_reminders", "search_memories"), withParams.sorted())
     }
 
     @Test
@@ -160,7 +197,7 @@ class RumiAiToolCatalogTest {
                 )
             }
         }
-        assertEquals("Exactly the six read-only tools.", 6, RumiAiToolCatalog.ALLOWED_TOOLS.size)
+        assertEquals("Exactly the eleven read-only tools.", 11, RumiAiToolCatalog.ALLOWED_TOOLS.size)
     }
 
     // ----------------------------------------------------------- execution
@@ -214,6 +251,42 @@ class RumiAiToolCatalogTest {
             assertTrue("Arguments '$args' must not break the tool: ${result.error}", result.ok)
             assertTrue(result.json.contains("\"count\""))
         }
+    }
+
+    @Test
+    fun theSnapshotToolsAnswerFromSyncedDataAndSaySoWhenThereIsNone() {
+        val r = tools(FakeProvider()).execute("list_open_tasks", "{}")
+        assertTrue(r.ok)
+        val tasks = JSONObject(r.json)
+        assertEquals(2, tasks.getInt("count"))
+        assertEquals("buy oats", tasks.getJSONArray("openTasks").getJSONObject(0).getString("title"))
+
+        val overview = JSONObject(tools(FakeProvider()).execute("get_today_overview", "{}").json)
+        assertEquals(2, overview.getInt("openTaskCount"))
+        assertEquals(1, overview.getInt("habitsDoneToday"))
+        assertEquals(25, overview.getJSONObject("studyToday").getInt("minutesToday"))
+
+        val habits = JSONObject(tools(FakeProvider()).execute("get_habit_status", "{}").json)
+        assertEquals(4, habits.getJSONArray("habits").getJSONObject(0).getInt("streak"))
+
+        val goals = JSONObject(tools(FakeProvider()).execute("get_goal_progress", "{}").json)
+        assertEquals("NEET prep", goals.getJSONArray("goals").getJSONObject(0).getString("title"))
+
+        val hit = JSONObject(tools(FakeProvider()).execute("search_memories", "{\"query\": \"aspirant\"}").json)
+        assertEquals(1, hit.getInt("count"))
+        assertEquals("im neet aspirant", hit.getJSONArray("memories").getJSONObject(0).getString("text"))
+
+        val blank = tools(FakeProvider()).execute("search_memories", "{\"query\": \" \"}")
+        assertFalse("A blank query must be refused, not answered with everything.", blank.ok)
+
+        val empty = tools(object : FakeProvider() {
+            override fun openTasks() = emptyList<Map<String, Any?>>()
+            override fun goals() = emptyList<Map<String, Any?>>()
+            override fun habits() = emptyList<Map<String, Any?>>()
+            override fun publicMemories() = emptyList<Map<String, Any?>>()
+        }).execute("get_today_overview", "{}")
+        assertTrue("No snapshot data must still be a successful, honest zero.", empty.ok)
+        assertEquals(0, JSONObject(empty.json).getInt("openTaskCount"))
     }
 
     @Test

@@ -210,3 +210,15 @@ test('no second overlay or companion is introduced by the new web modules', () =
     assert.ok(!/TYPE_APPLICATION_OVERLAY|addView\(|WindowManager|startFloating/.test(src), f);
   }
 });
+
+test('bubble quick actions are tappable: the bubble window stops passing touches through while it carries buttons', () => {
+  // Device run: buttons rendered, every tap fell through to the cat below,
+  // because the speech-bubble window is FLAG_NOT_TOUCHABLE by design.
+  const s = svc();
+  assert.ok(s.includes('private fun applyBubbleTouchability(touchable: Boolean)'), 'the flag switcher exists');
+  assert.ok(/bubbleActionsRow = row\s*\n\s*applyBubbleTouchability\(true\)/.test(s), 'buttons flip the window touchable');
+  assert.ok(/wrap\.visibility = View\.GONE\s*\n\s*applyBubbleTouchability\(false\)/.test(s), 'hiding restores pass-through');
+  assert.ok(/onBubbleAction[\s\S]{0,220}?applyBubbleTouchability\(false\)/.test(s), 'acting restores pass-through');
+  const creates = s.match(/FLAG_NOT_TOUCHABLE/g) || [];
+  assert.equal(creates.length, 2, 'NOT_TOUCHABLE appears only at window creation and inside the switcher');
+});

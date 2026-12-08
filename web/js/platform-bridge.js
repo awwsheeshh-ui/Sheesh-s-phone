@@ -1428,6 +1428,16 @@
       const p = getRumiPluginSafe();
       return p?.cancel ? await p.cancel() : { ok: false, code: 'plugin_absent' };
     },
+    /** Drops the native conversation thread but keeps the loaded engine. */
+    async resetConversation() {
+      const p = getRumiPluginSafe();
+      return p?.resetConversation ? await p.resetConversation() : { ok: false, code: 'plugin_absent' };
+    },
+    /** Read-only state snapshot for the model's read-only tools. */
+    async syncContext(snapshot) {
+      const p = getRumiPluginSafe();
+      return p?.syncContext ? await p.syncContext({ json: JSON.stringify(snapshot || {}) }) : { ok: false, code: 'plugin_absent' };
+    },
     /** "cpu" (default, proven) or "gpu" (opt-in; native falls back to CPU). */
     async setBackend(pref) {
       const p = getRumiPluginSafe();

@@ -6,6 +6,7 @@
    competing nav bars stacked on top of each other. The pill and the reload
    button stay, because they belong to the engine, not to navigation. */
 #hubChatWrap .rc-tabs,#hubChatWrap .rc-head .back-btn{display:none}
+.rumi-ai-art{background:linear-gradient(160deg,#3a2f55,#241f33)}
 .rc-head{display:flex;align-items:center;gap:10px;padding:10px 12px}
 .rc-head strong{flex:1}.rc-pill{font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.14)}
 .rc-pill.ok{background:rgba(120,200,140,.3)}.rc-pill.bad{background:rgba(230,120,120,.3)}

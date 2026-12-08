@@ -33,6 +33,21 @@ object RumiAiToolCatalog {
         /** Upcoming reminders: title, when, whether enabled. */
         fun reminders(): List<Map<String, Any?>>
 
+        /** Open (not done) tasks from the To-do app, synced by the web layer. */
+        fun openTasks(): List<Map<String, Any?>>
+
+        /** Goals with their title and done state, synced by the web layer. */
+        fun goals(): List<Map<String, Any?>>
+
+        /** Habits with today's completion and streak, synced by the web layer. */
+        fun habits(): List<Map<String, Any?>>
+
+        /** Public-partition memories only; the private partition never leaves the device store. */
+        fun publicMemories(): List<Map<String, Any?>>
+
+        /** Study totals for today from the Rumi Daily state. */
+        fun studyToday(): Map<String, Any?>
+
         /** Study Mode / Re-Focus status. */
         fun focusStatus(): Map<String, Any?>
 
@@ -53,7 +68,12 @@ object RumiAiToolCatalog {
         "list_reminders",
         "get_focus_status",
         "get_companion_status",
-        "get_device_info"
+        "get_device_info",
+        "get_today_overview",
+        "list_open_tasks",
+        "get_goal_progress",
+        "get_habit_status",
+        "search_memories"
     )
 
     /** Only these may ever be executed. Adding a name here is a design change. */
@@ -97,6 +117,33 @@ object RumiAiToolCatalog {
              "description":"Read the Rumi companion overlay status: running, hidden, sleeping and current mood. Read-only: this cannot pet, feed or hide Rumi.",
              "parameters":{"type":"object","properties":{},"required":[]}}
         """.trimIndent(),
+        "get_today_overview" to """
+            {"name":"get_today_overview",
+             "description":"One read-only snapshot of today: enabled reminders, open tasks, habits done today and study totals. Prefer this over several separate calls when the user asks how their day looks.",
+             "parameters":{"type":"object","properties":{},"required":[]}}
+        """.trimIndent(),
+        "list_open_tasks" to """
+            {"name":"list_open_tasks",
+             "description":"List the user's open (not done) To-do tasks with titles and due times. Read-only: this cannot create, edit or complete a task.",
+             "parameters":{"type":"object","properties":{},"required":[]}}
+        """.trimIndent(),
+        "get_goal_progress" to """
+            {"name":"get_goal_progress",
+             "description":"Read the user's goals and whether each is done. Read-only: this cannot change a goal.",
+             "parameters":{"type":"object","properties":{},"required":[]}}
+        """.trimIndent(),
+        "get_habit_status" to """
+            {"name":"get_habit_status",
+             "description":"Read the user's habits with today's completion and current streak. Read-only: this cannot mark a habit done.",
+             "parameters":{"type":"object","properties":{},"required":[]}}
+        """.trimIndent(),
+        "search_memories" to """
+            {"name":"search_memories",
+             "description":"Search the notes the user asked Rumi to keep (public partition only; private notes are never exposed) and return up to five matches. Read-only.",
+             "parameters":{"type":"object","properties":{
+                "query":{"type":"string","description":"Words to look for in saved notes."}},
+                "required":["query"]}}
+        """.trimIndent(),
         "get_device_info" to """
             {"name":"get_device_info",
              "description":"Read this device's Android version, ABI, chipset and memory facts as detected locally. Read-only.",
@@ -136,6 +183,51 @@ object RumiAiToolCatalog {
                     val filtered = if (includeDisabled) all else all.filter { it["enabled"] != false }
                     json(mapOf("count" to filtered.size, "reminders" to filtered))
                 }
+                "list_open_tasks" -> {
+                    val tasks = provider.openTasks()
+                    json(mapOf("count" to tasks.size, "openTasks" to tasks))
+                }
+                "get_goal_progress" -> {
+                    val goals = provider.goals()
+                    json(mapOf("count" to goals.size, "goals" to goals))
+                }
+                "get_habit_status" -> {
+                    val habits = provider.habits()
+                    json(mapOf("count" to habits.size, "habits" to habits))
+                }
+                "search_memories" -> {
+                    val query = parseString(argumentsJson, "query", "").lowercase()
+                    // Early return, not a branch value: a ToolResult inside the
+                    // when would widen every branch to Any (compile error).
+                    if (query.isBlank()) {
+                        return ToolResult(false, "", "search_memories needs a non-empty 'query'.")
+                    }
+                    val words = query.split(Regex("\\W+")).filter { it.length > 2 }
+                    val hits = provider.publicMemories().mapNotNull { m ->
+                        val text = (m["text"] as? String) ?: return@mapNotNull null
+                        val lower = text.lowercase()
+                        val score = words.count { lower.contains(it) }
+                        if (score == 0) null else mapOf(
+                            "text" to text,
+                            "pinned" to (m["pinned"] == true),
+                            "matches" to score
+                        )
+                    }.sortedByDescending { (it["matches"] as? Int) ?: 0 }.take(5)
+                    json(mapOf("count" to hits.size, "memories" to hits))
+                }
+                "get_today_overview" -> {
+                    val habits = provider.habits()
+                    val tasks = provider.openTasks()
+                    json(linkedMapOf(
+                        "now" to provider.currentDateTime(),
+                        "reminders" to provider.reminders().filter { it["enabled"] != false }.take(10),
+                        "openTaskCount" to tasks.size,
+                        "openTasks" to tasks.take(10),
+                        "habitsDoneToday" to habits.count { it["doneToday"] == true },
+                        "habitsTotal" to habits.size,
+                        "studyToday" to provider.studyToday()
+                    ))
+                }
                 "get_focus_status" -> json(provider.focusStatus())
                 "get_companion_status" -> json(provider.companionStatus())
                 "get_device_info" -> json(provider.deviceInfo())
@@ -154,6 +246,13 @@ object RumiAiToolCatalog {
     }
 
     /** Reads a boolean argument, falling back to [default] on any bad input. */
+    fun parseString(paramsJson: String?, key: String, default: String): String = try {
+        val obj = JSONObject(paramsJson)
+        if (obj.has(key)) obj.optString(key, default) else default
+    } catch (_: Throwable) {
+        default
+    }
+
     fun parseBoolean(paramsJson: String?, key: String, default: Boolean): Boolean {
         if (paramsJson.isNullOrBlank()) return default
         return try {

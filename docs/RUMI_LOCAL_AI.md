@@ -572,6 +572,42 @@ conversations. With the gate releasing the live engine first, a re-run on the
 next build is the first gate attempt that can pass on a device that has been
 chatting.
 
+## Round 14: conversation reset, context sync and native nudges
+
+**`resetConversation()`** — web `clearHistory`, the "wipe Rumi data" button and
+forgetting a model-provided memory all call through
+`platform-bridge → RumiAiPlugin → RumiAiBridge → RumiAiRuntime`. The runtime closes
+the `Conversation` handle and opens a new one on the **same engine**: the model
+stays loaded, the KV cache does not survive. Guards: `not_initialized` and `busy`
+are refused without side effects; a failed re-open marks the runtime
+uninitialised and reports honestly. Event `conversationReset` reaches JS as
+`aiConversationReset`.
+
+**`syncContext(snapshot)`** — the chat UI pushes a read-only snapshot (open tasks,
+habits, goals, public memories, study state, nudge policy; private notes never
+travel) into SharedPreferences (`rumi_ai_context`/`snapshot`). The native
+`DataProvider` reads it back, which powers five new tools —
+`get_today_overview`, `list_open_tasks`, `get_goal_progress`, `get_habit_status`,
+`search_memories` — bringing the catalog to **11 read-only tools**. No snapshot yet
+means the tools say so; they never invent data. Writes remain behind the
+deterministic action engine with confirmation and Undo.
+
+**`RumiNudgeWorker`** — see `docs/RUMI_MEMORY.md` (Proactive nudges). Policy port
+lives in `RumiNudgePolicy.kt` (pure Kotlin, JVM-testable, no Android imports);
+`RumiNudgePolicyTest` mirrors the web policy tests: OFF by default, neutral on
+unlabelled apps, labelled-over-threshold inside a window nudges, cooldown /
+daily cap / quiet hours / outside-window refuse.
+
+**Empty tool turns and tool discipline (device round)** — the composed context
+carries answering rules (notes that answer are used; tasks ≠ reminders; tools
+only for live data), and a tool turn the model leaves empty now shows the raw
+tool data, labelled as such, instead of "…(no reply)". Prompt logic only: the
+model, runtime and artifact stay pinned.
+
+**Bubble action hygiene** — `ACTION_DAILY_REMINDER` no longer queues quick actions
+for a bubble that won't show (companion hidden), which previously left stale
+buttons attached to the next unrelated bubble.
+
 ## What is not claimed
 
 * No verified GPU run. The GPU backend is reachable and opt-in (above), but no
@@ -608,6 +644,16 @@ chatting.
   costs no native round trips.
 * `rumi-ai/src/test/.../RumiAiGateSequenceTest.kt` — plan ordering, phase
   indices, tool-turn sequencing and the pass/skip/release verdict, on the JVM.
+* `tests/rumi-chat-core.test.js` (round 14) — session summary written/persisted/
+  restored/composed, summary budget, `providedEver` record-and-forget,
+  `clearHistory` resetting the native conversation exactly once, compaction
+  announced in-prompt.
+* `app/src/test/.../RumiNudgePolicyTest.kt` (round 14) — the native policy port:
+  defaults OFF, refusal order, honesty sentence, dedupe key.
+* Device-round regressions: task phrasings parse deterministically; generic
+  completion targets resolve-or-ask without mutating; the empty tool turn shows
+  labelled raw data; the bubble window's touch flag flips with its buttons
+  (static check on the service source).
 * `tests/rumi-bridge-args.test.js` — the real platform bridge against a
   recording plugin: both call shapes for send/executeTool/sendToolResults, and
   that a stringified object can never reach the model as text.

@@ -69,6 +69,7 @@ class RumiAiPlugin : Plugin() {
             }
         )
         RumiAiBridge.setDataProvider(context, Provider())
+        RumiNudgeWorker.schedule(context)
     }
 
     /**
@@ -175,6 +176,21 @@ class RumiAiPlugin : Plugin() {
     fun close(call: PluginCall) = guard(call) {
         RumiAiBridge.close(context)
         call.resolve(ok(JSObject()))
+    }
+
+    /** Clean conversation thread; the loaded engine stays loaded. */
+    @PluginMethod
+    fun resetConversation(call: PluginCall) = guard(call) {
+        RumiAiBridge.resetConversation(context)
+        call.resolve(ok(JSObject().put("ok", true)))
+    }
+
+    /** Read-only state snapshot from the web layer, for the model's tools. */
+    @PluginMethod
+    fun syncContext(call: PluginCall) = guard(call) {
+        val json = call.getString("json") ?: ""
+        RumiAiBridge.syncContext(context, json)
+        call.resolve(ok(JSObject().put("ok", true)))
     }
 
     /** "cpu" (default, proven) or "gpu" (opt-in experiment with CPU fallback). */
@@ -415,6 +431,7 @@ class RumiAiPlugin : Plugin() {
             RumiAiBridge.EVENT_CANCELLED -> "aiCancelled"
             RumiAiBridge.EVENT_ERROR -> "aiError"
             RumiAiBridge.EVENT_CLOSED -> "aiClosed"
+            RumiAiBridge.EVENT_CONVERSATION_RESET -> "aiConversationReset"
             RumiAiBridge.EVENT_ACCEPTANCE -> "aiAcceptance"
             RumiAiBridge.EVENT_GATE_PROGRESS -> "aiGateProgress"
             else -> "ai$event"
@@ -450,6 +467,40 @@ class RumiAiPlugin : Plugin() {
 
     /** Read-only app data the model's tools may return. */
     private inner class Provider : RumiAiBridge.DataProvider {
+
+        /**
+         * The web layer pushes a read-only snapshot (open tasks, habits, goals,
+         * public memories, study totals) whenever it changes; the tools read it
+         * here. Absent snapshot means absent data - the tools say so rather than
+         * inventing an empty day.
+         */
+        private fun snap(): org.json.JSONObject = runCatching {
+            org.json.JSONObject(RumiAiBridge.contextSnapshot(context) ?: "{}")
+        }.getOrDefault(org.json.JSONObject())
+
+        @Suppress("UNCHECKED_CAST")
+        private fun listOfMaps(key: String): List<Map<String, Any?>> {
+            val arr = snap().optJSONArray(key) ?: return emptyList()
+            return (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val m = linkedMapOf<String, Any?>()
+                for (k in o.keys()) m[k] = o.opt(k)
+                m
+            }.take(60)
+        }
+
+        override fun openTasks(): List<Map<String, Any?>> = listOfMaps("openTasks")
+        override fun goals(): List<Map<String, Any?>> = listOfMaps("goals")
+        override fun habits(): List<Map<String, Any?>> = listOfMaps("habits")
+        override fun publicMemories(): List<Map<String, Any?>> = listOfMaps("memories")
+
+        @Suppress("UNCHECKED_CAST")
+        override fun studyToday(): Map<String, Any?> {
+            val o = snap().optJSONObject("study") ?: return emptyMap()
+            val m = linkedMapOf<String, Any?>()
+            for (k in o.keys()) m[k] = o.opt(k)
+            return m
+        }
 
         override fun currentDateTime(): MutableMap<String, String> {
             val now = Date()

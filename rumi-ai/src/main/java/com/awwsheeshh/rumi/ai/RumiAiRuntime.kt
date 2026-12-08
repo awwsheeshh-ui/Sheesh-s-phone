@@ -118,6 +118,37 @@ class RumiAiRuntime(private val context: Context) {
     var backendNote: String = ""
         private set
 
+    /**
+     * Throws away the conversation thread and starts a clean one on the same
+     * engine. Clearing a chat or forgetting a memory that the model already saw
+     * must not leave that text in the KV cache; reloading a 2.6 GB model to
+     * achieve that would be absurd. Emits [Listener.onConversationReset].
+     */
+    fun resetConversation() = submit {
+        val engine = engineRef.get()
+        if (!initialized.get() || engine == null) {
+            listener?.onError("not_initialized", "Engine is not initialized; nothing to reset.")
+            return@submit
+        }
+        if (generating.get()) {
+            listener?.onError("busy", "A generation is in flight; the conversation was not reset.")
+            return@submit
+        }
+        conversationRef.get()?.let { runCatching { it.close() } }
+        toolTurnPending.set(false)
+        val conversation = try {
+            newConversation(engine)
+        } catch (t: Throwable) {
+            // No half-state: without a conversation the engine is not usable.
+            initialized.set(false)
+            conversationRef.set(null)
+            report(t, phase = "createConversation")
+            return@submit
+        }
+        conversationRef.set(conversation)
+        listener?.onConversationReset()
+    }
+
     /** Populated by [inspectModel]; the pre-flight capability report. */
     @Volatile
     var modelInfo: ModelReport? = null
@@ -863,6 +894,7 @@ class RumiAiRuntime(private val context: Context) {
         fun onCancelled() {}
         fun onError(code: String, message: String) {}
         fun onClosed() {}
+        fun onConversationReset() {}
     }
 
     data class ModelReport(
