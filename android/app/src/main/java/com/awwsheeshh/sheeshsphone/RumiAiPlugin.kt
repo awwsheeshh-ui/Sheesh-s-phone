@@ -177,6 +177,18 @@ class RumiAiPlugin : Plugin() {
         call.resolve(ok(JSObject()))
     }
 
+    /** "cpu" (default, proven) or "gpu" (opt-in experiment with CPU fallback). */
+    @PluginMethod
+    fun setBackend(call: PluginCall) = guard(call) {
+        val pref = call.getString("backend") ?: "cpu"
+        if (pref != "cpu" && pref != "gpu") {
+            call.resolve(ok(JSObject().put("ok", false).put("error", "unknown_backend")))
+            return
+        }
+        RumiAiBridge.setBackendPreference(context, pref)
+        call.resolve(ok(JSObject().put("ok", true).put("backend", pref)))
+    }
+
     // ---------------------------------------------------------- generation
 
     /** Sends one user turn; tokens stream back as `aiToken` events. */

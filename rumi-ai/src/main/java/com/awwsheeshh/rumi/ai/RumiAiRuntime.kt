@@ -106,6 +106,18 @@ class RumiAiRuntime(private val context: Context) {
     var activeBackend: String = ""
         private set
 
+    /**
+     * "cpu" (default, proven) or "gpu" (opt-in, experimental). Written by the
+     * controller from any thread, read on the executor, hence volatile.
+     */
+    @Volatile
+    var backendPreference: String = "cpu"
+
+    /** Why the active backend is not the preferred one, when that happened. */
+    @Volatile
+    var backendNote: String = ""
+        private set
+
     /** Populated by [inspectModel]; the pre-flight capability report. */
     @Volatile
     var modelInfo: ModelReport? = null
@@ -216,7 +228,11 @@ class RumiAiRuntime(private val context: Context) {
      *   model supports up to 32k, but a large KV cache multiplies peak RSS on a
      *   phone that also runs an overlay service.
      */
-    fun initialize(maxNumTokens: Int? = DEFAULT_MAX_NUM_TOKENS, threadCount: Int? = DEFAULT_CPU_THREADS) = submit {
+    fun initialize(
+        maxNumTokens: Int? = DEFAULT_MAX_NUM_TOKENS,
+        threadCount: Int? = DEFAULT_CPU_THREADS,
+        backendPref: String? = null
+    ) = submit {
         if (initialized.get()) {
             listener?.onError("already_initialized", "Engine is already initialized.")
             return@submit
@@ -235,25 +251,48 @@ class RumiAiRuntime(private val context: Context) {
         enableBenchmarking()
 
         val started = System.nanoTime()
-        val backend = Backend.CPU(threadCount = threadCount)
-        val engine = Engine(
-            EngineConfig(
-                modelPath = file.absolutePath,
-                backend = backend,
-                // Writable cache dir speeds up the second load; must not be the
-                // model dir itself if that is ever read-only.
-                cacheDir = store.cacheDir().absolutePath,
-                maxNumTokens = maxNumTokens
+        val cpu = Backend.CPU(threadCount = threadCount)
+        val wantGpu = (backendPref ?: backendPreference) == "gpu"
+        backendNote = ""
+
+        fun startWith(b: Backend): Engine {
+            val e = Engine(
+                EngineConfig(
+                    modelPath = file.absolutePath,
+                    backend = b,
+                    // Writable cache dir speeds up the second load; must not be the
+                    // model dir itself if that is ever read-only.
+                    cacheDir = store.cacheDir().absolutePath,
+                    maxNumTokens = maxNumTokens
+                )
             )
-        )
-        engineRef.set(engine)
-        try {
-            engine.initialize()
-        } catch (t: Throwable) {
-            engineRef.set(null)
-            report(t, phase = "initialize", backend = "CPU")
-            return@submit
+            e.initialize()
+            return e
         }
+
+        // GPU is opt-in and unproven on any handset yet: the bundle advertises
+        // [CPU, GPU], but only a run can say whether this Adreno driver copes.
+        // A GPU failure therefore lands on the proven CPU path with a note in
+        // the report, never on an error screen - and CPU stays the default.
+        val engine = try {
+            if (wantGpu) startWith(Backend.GPU()) else startWith(cpu)
+        } catch (t: Throwable) {
+            if (!wantGpu) {
+                report(t, phase = "initialize", backend = "CPU")
+                return@submit
+            }
+            backendNote = "GPU engine failed (" + t.javaClass.simpleName + ": " + (t.message?.take(120) ?: "") + "); " +
+                "fell back to the CPU path."
+            Log.w(TAG, backendNote)
+            try {
+                startWith(cpu)
+            } catch (t2: Throwable) {
+                report(t2, phase = "initialize", backend = "CPU")
+                return@submit
+            }
+        }
+        engineRef.set(engine)
+        val chosenBackend = if (wantGpu && backendNote.isEmpty()) "GPU" else "CPU"
 
         val toolProviders = tools?.providers() ?: emptyList()
         val conversation = try {
@@ -266,12 +305,12 @@ class RumiAiRuntime(private val context: Context) {
         }
         conversationRef.set(conversation)
         initialized.set(true)
-        activeBackend = "CPU"
+        activeBackend = chosenBackend
 
         val initMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
         listener?.onInitialized(
             InitReport(
-                backend = "CPU",
+                backend = chosenBackend,
                 threadCount = threadCount ?: -1,
                 initMillis = initMs,
                 modelBytes = file.length(),

@@ -302,4 +302,45 @@ class RumiAiGateSequenceTest {
             assertEquals(plan.size, plan.map { it.name }.distinct().size)
         }
     }
+
+    /**
+     * The screen narrates the run the operator is watching. A GPU gate run must
+     * not be described as a CPU run, and must not promise acceleration the
+     * engine may not deliver - it can fall back. Every other phase is unaffected
+     * by the backend choice, and an unknown phase still falls back to its name
+     * rather than inventing a label.
+     */
+    @Test
+    fun initializeLabelNamesTheSelectedBackendWithoutPromisingIt() {
+        assertEquals(
+            "Initializing the CPU engine",
+            RumiAiGateSequence.labelFor("initialize_engine", "cpu")
+        )
+        assertEquals(
+            "Initializing the CPU engine",
+            RumiAiGateSequence.labelFor("initialize_engine", null)
+        )
+        val gpu = RumiAiGateSequence.labelFor("initialize_engine", "gpu")
+        assertTrue("a GPU run is narrated as GPU: $gpu", gpu.startsWith("Initializing the GPU engine"))
+        assertTrue("and states the fallback: $gpu", gpu.contains("falls back to CPU"))
+        assertFalse("no promise of acceleration: $gpu", gpu.contains("accelerat"))
+    }
+
+    @Test
+    fun backendPreferenceOnlyChangesTheInitializeLabel() {
+        for (phase in RumiAiGateSequence.ONLINE_PHASES + RumiAiGateSequence.OFFLINE_PHASES) {
+            if (phase.name == "initialize_engine") continue
+            assertEquals(
+                "phase ${phase.name} must not depend on the backend choice",
+                RumiAiGateSequence.labelFor(phase.name),
+                RumiAiGateSequence.labelFor(phase.name, "gpu")
+            )
+        }
+        // A known phase keeps the label the screen shows, whatever the backend.
+        assertEquals("Verifying checksum", RumiAiGateSequence.labelFor("verify_checksum", "gpu"))
+        // A phase only a partial run can produce has no entry in either plan, so
+        // its name is the label rather than an invented sentence.
+        assertEquals("invented_phase", RumiAiGateSequence.labelFor("invented_phase", "gpu"))
+        assertEquals("invented_phase", RumiAiGateSequence.labelFor("invented_phase"))
+    }
 }

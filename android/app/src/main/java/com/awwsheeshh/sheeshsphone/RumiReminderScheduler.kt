@@ -172,18 +172,23 @@ internal object RumiReminderScheduler {
         }
     }
 
-    internal fun handleAction(context: Context, accountHash: String, reminderId: String, generation: Int, action: String) {
+    /**
+     * Applies a reminder action. Returns false when there was nothing to act on
+     * (unknown reminder, stale generation, or a non-snoozable kind), so a caller
+     * drawing a button can tell the user the tap did not do what it said.
+     */
+    internal fun handleAction(context: Context, accountHash: String, reminderId: String, generation: Int, action: String): Boolean {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val prefix = "$PREF_PREFIX$accountHash:"
         val schedules = parseObject(prefs.getString(prefix + "schedules", null))
-        val item = schedules.optJSONObject(reminderId) ?: return
-        if (item.optInt("generation", 0) != generation) return
+        val item = schedules.optJSONObject(reminderId) ?: return false
+        if (item.optInt("generation", 0) != generation) return false
         val id = notificationId(accountHash, reminderId)
         runCatching { NotificationManagerCompat.from(app).cancel(id) }
         when (action) {
             RumiReminderActionReceiver.ACTION_SNOOZE -> {
-                if (item.optString("kind") != "task") return
+                if (item.optString("kind") != "task") return false
                 val at = System.currentTimeMillis() + 30 * 60_000L
                 enqueueAt(app, accountHash, item, at)
             }
@@ -201,6 +206,7 @@ internal object RumiReminderScheduler {
                 }
             }
         }
+        return true
     }
 
     internal fun runReminder(context: Context, accountHash: String, reminderId: String, generation: Int): Boolean {
@@ -238,7 +244,18 @@ internal object RumiReminderScheduler {
         if (item.optBoolean("exact", false) && !RumiExactAlarms.claimDelivery(app, accountHash, reminderId, generation)) return false
         val body = item.optString("body", "I’m here when you’re ready.").take(300)
         val message = if (level > 1) "$body · gentle check-in $level" else body
-        deliverBubble(app, prefs, message)
+        // The bubble is the only surface this reminder gets, so it carries the
+        // same actions the notification would: snooze through the shared
+        // receiver path, dismiss, or open the list it came from.
+        val actions = JSONArray().apply {
+            if (item.optString("kind") == "task") {
+                put(JSONObject().put("id", "snooze_reminder").put("label", "Snooze 30 min")
+                    .put("accountHash", accountHash).put("reminderId", reminderId).put("generation", generation))
+            }
+            put(JSONObject().put("id", "dismiss").put("label", "Dismiss"))
+            put(JSONObject().put("id", "open_tasks").put("label", "Open tasks"))
+        }
+        deliverBubble(app, prefs, message, actions.toString())
         prefs.edit().putInt(dedupeKey, level).apply()
         if (item.optBoolean("repeatDaily", false)) {
             enqueueNextDay(app, accountHash, reminderId, item)
@@ -317,11 +334,12 @@ internal object RumiReminderScheduler {
     }
 
     /** Deliver reminders through Rumi's floating speech bubble, never the notification shade. */
-    private fun deliverBubble(context: Context, prefs: android.content.SharedPreferences, message: String) {
+    private fun deliverBubble(context: Context, prefs: android.content.SharedPreferences, message: String, actionsJson: String = "[]") {
         val clean = message.take(300)
         val intent = Intent(context, RumiFloatingService::class.java).apply {
             action = RumiFloatingService.ACTION_DAILY_REMINDER
             putExtra(RumiFloatingService.EXTRA_DAILY_MESSAGE, clean)
+            putExtra(RumiFloatingService.EXTRA_ACTIONS, actionsJson)
         }
         val delivered = if (RumiFloatingService.isRunning && !RumiPrefs.isHidden(context)) {
             runCatching { context.startService(intent) }.isSuccess

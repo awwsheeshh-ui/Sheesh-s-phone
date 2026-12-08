@@ -269,6 +269,14 @@ public final class RumiAiBridge {
      *
      * @param results entries with keys {@code name} and {@code json}
      */
+    /**
+     * Chooses the backend for the next initialize: "cpu" (default, proven) or
+     * "gpu" (opt-in; the runtime falls back to CPU with a note if it fails).
+     */
+    public static void setBackendPreference(Context context, String pref) {
+        internal(context).setBackendPreference(pref == null ? "cpu" : pref);
+    }
+
     public static void sendToolResults(Context context, String callId, List<Map<String, String>> results) {
         internal(context).sendToolResults(callId, results);
     }

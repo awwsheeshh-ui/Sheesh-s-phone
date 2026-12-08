@@ -1428,6 +1428,12 @@
       const p = getRumiPluginSafe();
       return p?.cancel ? await p.cancel() : { ok: false, code: 'plugin_absent' };
     },
+    /** "cpu" (default, proven) or "gpu" (opt-in; native falls back to CPU). */
+    async setBackend(pref) {
+      const p = getRumiPluginSafe();
+      return p?.setBackend ? await p.setBackend({ backend: String(pref || 'cpu') })
+        : { ok: false, code: 'plugin_absent' };
+    },
     async listTools() {
       const p = getRumiPluginSafe();
       return p?.listTools ? await p.listTools() : { ok: false, tools: [], readOnly: true };

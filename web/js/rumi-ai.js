@@ -7,7 +7,8 @@
  *
  * The banner states plainly whether the gate has passed. Until a device run
  * reports PASSED, the feature is presented as unverified — no green ticks by
- * default, no claim that GPU acceleration works.
+ * default. GPU is an opt-in experiment the operator selects; nothing here
+ * claims a GPU run has been verified on any handset.
  */
 (() => {
   const PLATFORM = () => window.SheeshPlatform;
@@ -135,6 +136,11 @@
         <pre class="rai-stream" id="raiStream" aria-live="polite"></pre>
         <div class="rai-grid" id="raiTools"></div>
         <div class="rai-actions" id="raiToolActions"></div>
+      </section>
+
+      <section class="rai-card">
+        <h3>BACKEND</h3>
+        <div id="raiBackend"></div>
       </section>
 
       <section class="rai-card">
@@ -591,7 +597,7 @@
     }
     el.innerHTML = passed
       ? `<strong>Acceptance gate passed on this device.</strong> Local AI is verified here: the pinned model downloaded, its checksum matched, the CPU engine initialized, a conversation completed, a validated tool call executed, and resources were released.`
-      : `<strong>Local AI is not verified yet.</strong> A Gradle build passing does not prove on-device inference. Until the acceptance gate reports PASSED on this exact device, treat every claim below as untested. Nothing here enables GPU acceleration: the CPU path is the only supported one for now.`;
+      : `<strong>Local AI is not verified yet.</strong> A Gradle build passing does not prove on-device inference. Until the acceptance gate reports PASSED on this exact device, treat every claim below as untested. CPU is the only backend this screen calls proven: the GPU path below is opt-in and has not passed a gate run on any handset yet.`;
     const hint = root?.querySelector('#raiOfflineHint');
     if (hint) {
       hint.textContent = 'Offline phase: enable airplane mode first, then run it. The report records whether the network was really down, so a connected run cannot be mistaken for offline proof.';
@@ -645,6 +651,7 @@
     safe('device', () => renderDevice(status));
     safe('progress', () => renderProgress(status.modelBytesOnDisk, status.expectedBytes, pct(status.modelBytesOnDisk, status.expectedBytes)));
     safe('availability', () => renderAvailability(status));
+    safe('backend', () => renderBackend(status));
     safe('gate progress', renderGateProgress);
     // The badge and the notice are drawn from gateRunning, which only this call
     // can change, so a screen reopened mid-run has to redraw them. Without this
@@ -685,7 +692,7 @@
       ['Size', `${mb(s.sizeBytes)} (${s.sizeBytes} bytes)`],
       ['SHA-256', String(s.sha256 || '').slice(0, 16) + '…'],
       ['License', s.license],
-      ['Backend', `${s.backend || 'CPU'} (GPU not attempted)`],
+      ['Backend', backendLine(s)],
       ['Storage', s.storagePath],
       ['In the APK', 'no — downloaded to app-private storage'],
       ['Free space', `${mb(s.availableBytes)} available / ${mb(s.requiredFreeBytes)} required`]
@@ -744,7 +751,7 @@
       ['ABIs', (Array.isArray(s.abis) ? s.abis.join(', ') : s.abis) || '—'],
       ['JNI library loads', s.nativeLibraryAvailable === undefined ? '—' : (s.nativeLibraryAvailable ? 'yes' : 'NO — this ABI is unsupported')],
       ['Engine state', `${s.state || 'idle'}${s.initialized ? ' · initialized' : ''}`],
-      ['Backend in use', `${s.backend || 'CPU'} (GPU deliberately not attempted)`],
+      ['Backend in use', backendLine(s)],
       ['Tools registered', (Array.isArray(s.tools) ? s.tools.length : 0) + ' (read-only)'],
       ['Free storage', `${mb(s.availableBytes)} available / ${mb(s.requiredFreeBytes)} required`],
       ['Thermal', d.thermalStatus || 'not read yet'],
@@ -758,6 +765,50 @@
   function renderAvailability(s) {
     state.status = s || {};
     syncControls();
+  }
+
+  /**
+   * One honest line for the backend: what is running, what was chosen, and
+   * why the two differ when they do. Never implies a verified GPU run.
+   */
+  function backendLine(s) {
+    const active = String(s?.backend || 'CPU');
+    const pref = String(s?.backendPreference || 'cpu');
+    const note = String(s?.backendNote || '');
+    if (active === 'GPU') return 'GPU (selected; not verified on this handset)';
+    return pref === 'gpu'
+      ? `CPU (GPU requested${note ? ': ' + note : '; not available'})`
+      : 'CPU (default)';
+  }
+
+  /**
+   * CPU is the proven path; GPU is an experiment the operator opts into.
+   *
+   * The bundle advertises [CPU, GPU] and the reference GPU numbers are an order
+   * of magnitude beyond what this handset reaches on CPU, so the choice belongs
+   * on screen - but nothing about a GPU run is verified yet, the card says so,
+   * and a GPU engine that cannot start falls back to CPU with the reason shown
+   * here rather than an error somewhere else.
+   */
+  function renderBackend(s) {
+    const host = root?.querySelector('#raiBackend');
+    if (!host) return;
+    const pref = String(s?.backendPreference || 'cpu');
+    const active = String(s?.backend || '');
+    const note = String(s?.backendNote || '');
+    host.innerHTML = `
+      <div class="rai-actions">
+        <button type="button" data-rai-backend="cpu" class="${pref === 'cpu' ? '' : 'ghost'}">CPU · proven</button>
+        <button type="button" data-rai-backend="gpu" class="${pref === 'gpu' ? '' : 'ghost'}">GPU · experimental</button>
+      </div>
+      <small>${esc(active ? `running: ${active}` : 'engine not running')}${note ? ' — ' + esc(note) : ''}</small>
+      <small>No handset has verified the GPU path yet. If its engine cannot start, the run falls back to CPU and says so here. The acceptance gate tests whichever backend is selected, so a GPU gate run is the proof this card cannot give itself.</small>`;
+    host.querySelectorAll('[data-rai-backend]').forEach(b => {
+      b.onclick = async () => {
+        await call('setBackend', { backend: b.dataset.raiBackend });
+        await refresh();
+      };
+    });
   }
 
   /**
