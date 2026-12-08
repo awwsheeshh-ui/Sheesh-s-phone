@@ -65,3 +65,8 @@ Ordinary Rumi memories and consent switches only. Private/sensitive memories, re
 nudge state and "don't suggest" rules are device-only (`noBackupFilesDir/rumi-private/`) and never exported.
 Import merges by id (newer `updatedAt`), drops private/sensitive items, never enables implicit learning.
 See `docs/RUMI_MEMORY.md`.
+
+
+## Rumi mascot selection
+
+The `rumi_customizations` payload carries an additive optional `active_mascot` (`rumi` | `blue`) key. Missing or unknown values keep/fall back to Rumi, so schema version 1 is unchanged. See `docs/BLUE_MASCOT.md`.

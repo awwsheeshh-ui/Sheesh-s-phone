@@ -343,6 +343,9 @@
   function accessorySvg() { return window.RumiWardrobeArt?.svg?.(profile.wardrobe) || ''; }
   function renderCharacter(el) {
     if (!el) return;
+    // BLUE (when selected) paints his own live jelly here; Rumi's art is never drawn at the same time.
+    if (window.SheeshMascot?.active?.() === 'blue' && window.SheeshMascot.paint(el)) return;
+    window.SheeshMascot?.release?.(el);
     const art = window.ShytCompanionArt?.svg?.() || '<div class="rh-fallback">♡</div>';
     el.innerHTML = art;
     const layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -413,10 +416,11 @@
     const user = profile.userName.trim();
     const tod = timeOfDay();
     const set = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
-    set('#rhHeroName', name);
-    set('#rhHeroPersonality', selectedNames().slice(0, 3).join(' · ') || 'Finding her vibe');
-    set('#rhGreeting', 'Hewwooo' + (user && profile.useUserName ? ', ' + user : '') + '! 💗');
-    set('#rhSubGreeting', 'Welcome to ' + name + "'s little corner.");
+    const blue = window.SheeshMascot?.active?.() === 'blue';
+    set('#rhHeroName', blue ? 'BLUE' : name);
+    set('#rhHeroPersonality', blue ? 'Bouncy · Curious · Easily startled' : (selectedNames().slice(0, 3).join(' · ') || 'Finding her vibe'));
+    set('#rhGreeting', blue ? 'Boing! Hi' + (user && profile.useUserName ? ', ' + user : '') + '! 💙' : 'Hewwooo' + (user && profile.useUserName ? ', ' + user : '') + '! 💗');
+    set('#rhSubGreeting', blue ? "I'm BLUE! …is this where the humans keep their pictures?" : 'Welcome to ' + name + "'s little corner.");
     set('#rhTodLabel', tod.label);
     set('#rhHeaderEyebrow', name.toUpperCase() + "'S LITTLE CORNER");
     const scene = $('#rhScene');
@@ -848,7 +852,8 @@
     getActivePage: () => activePage,
     getProfile: () => JSON.parse(JSON.stringify(profile)),
     getPet: () => ({ ...currentPet() }),
-    act, claimGift
+    act, claimGift,
+    renderCharacters: () => { renderHome(); renderWardrobe(); }
   };
   applyToCompanion();
   renderAll();

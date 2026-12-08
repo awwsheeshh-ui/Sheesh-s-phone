@@ -1,0 +1,43 @@
+/* BLUE — mascot switcher, design studio, bubble + icon style. Light "jelly glass" surfaces, deliberately
+   unlike Rumi's lavender cards. */
+.mascot-card{margin:0 0 14px;padding:14px;border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.12)}
+.mascot-card .mc-head h3{margin:2px 0 10px;font-size:1.05rem}
+.mc-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mc-option{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px 12px;border-radius:18px;border:2px solid transparent;background:rgba(255,255,255,.06);color:inherit;font:inherit;cursor:pointer;transition:transform .25s cubic-bezier(.3,1.6,.5,1),border-color .2s,background .2s}
+.mc-option:active{transform:scale(.94,1.05)}
+.mc-option[data-mascot-choice="blue"].is-active{border-color:#6fa8f0;background:linear-gradient(160deg,rgba(111,168,240,.28),rgba(138,124,224,.18))}
+.mc-option[data-mascot-choice="rumi"].is-active{border-color:#e889b0;background:rgba(232,137,176,.16)}
+.mc-option:focus-visible{outline:3px solid #9cc2ff;outline-offset:2px}
+.mc-art{display:block;width:76px;height:76px}.mc-art svg{width:100%;height:100%;overflow:visible}
+.mc-option small{opacity:.7;font-size:.74rem}
+.mc-note{min-height:1.2em;margin:10px 2px 0;font-size:.8rem;opacity:.8}
+.mc-studio-btn{width:100%;margin-top:8px;padding:11px 14px;border:0;border-radius:16px;color:#fff;font:inherit;font-weight:700;background:linear-gradient(135deg,#4f7ce8,#8a7ce0);cursor:pointer}
+.mc-studio-btn[hidden]{display:none}
+.blue-art{overflow:visible}
+
+.blue-studio{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(14,22,48,.55);backdrop-filter:blur(6px)}
+.blue-studio[hidden]{display:none}
+.bs-sheet{width:min(560px,100%);max-height:92vh;overflow:auto;padding:16px 16px 28px;border-radius:28px 28px 0 0;background:linear-gradient(180deg,#f5f9ff,#d4e4ff);color:#1b2b4d}
+.bs-head{display:flex;justify-content:space-between;align-items:flex-start}
+.bs-head h2{margin:2px 0 0}
+.bs-close{width:40px;height:40px;border-radius:20px;border:0;background:rgba(79,124,232,.15);color:#1b2b4d;font-size:1rem;cursor:pointer}
+.bs-stage{width:min(240px,70vw);height:min(240px,70vw);margin:6px auto 0;touch-action:none;border-radius:40px;background:radial-gradient(circle at 50% 70%,rgba(255,255,255,.9),rgba(255,255,255,0) 70%)}
+.bs-stage svg{width:100%;height:100%;overflow:visible}
+.bs-caption{text-align:center;font-weight:800;margin:0 0 6px;color:#3a55a8}
+.bs-sheet h3{margin:16px 0 8px;font-size:.95rem}.bs-sheet h3 small{font-weight:500;opacity:.65;margin-left:6px}
+.bs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+.bs-grid-sm{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));margin-top:6px}
+.bs-chip{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:999px;border:1.5px solid rgba(79,124,232,.25);background:rgba(255,255,255,.7);color:#1b2b4d;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer;transition:transform .2s cubic-bezier(.3,1.7,.5,1)}
+.bs-chip:active{transform:scale(.92,1.08)}
+.bs-chip[aria-pressed="true"]{background:#4f7ce8;border-color:#4f7ce8;color:#fff}
+.bs-chip:focus-visible{outline:3px solid #4f7ce8;outline-offset:2px}
+.bs-bubble-demo{padding:6px 0 14px}
+.blue-bubble{position:relative;display:inline-block;max-width:260px;padding:9px 14px;border-radius:20px;font-weight:800;font-size:.9rem;color:#1b2b4d;background:linear-gradient(180deg,#f6faff,#c9dbff);border:1.5px solid #fff;box-shadow:0 6px 16px rgba(79,124,232,.25);animation:blue-pop .5s cubic-bezier(.3,1.9,.5,1) both}
+.blue-bubble::after{content:"";position:absolute;left:50%;bottom:-8px;width:14px;height:12px;margin-left:-7px;background:#c9dbff;border-radius:0 0 50% 50%;clip-path:polygon(0 0,100% 0,50% 100%)}
+@keyframes blue-pop{0%{transform:scale(.55);transform-origin:50% 100%}100%{transform:scale(1);transform-origin:50% 100%}}
+.bs-icons{display:flex;gap:10px;flex-wrap:wrap}
+.blue-icon{display:inline-grid;place-items:center;width:46px;height:42px;border-radius:20px 20px 18px 18px;background:linear-gradient(180deg,#6f9cf5,#4a6fc4);box-shadow:inset 0 4px 6px rgba(255,255,255,.5),0 4px 8px rgba(79,124,232,.35)}
+.blue-icon i{font-style:normal;font-size:1.15rem}
+.bs-behaviours{display:grid;grid-template-columns:70px 1fr;gap:6px 10px;margin:0;font-size:.82rem}
+.bs-behaviours dt{font-weight:800;color:#3a55a8}.bs-behaviours dd{margin:0}
+@media (prefers-reduced-motion:reduce){.blue-bubble,.mc-option,.bs-chip{animation:none;transition:none}}

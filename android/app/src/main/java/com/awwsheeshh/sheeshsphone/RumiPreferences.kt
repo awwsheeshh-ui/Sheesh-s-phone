@@ -72,6 +72,7 @@ object RumiPreferences {
     private const val KEY_BUBBLES = "speech_bubbles"
     private const val KEY_MOOD = "mood"
     private const val KEY_SLEEPING = "sleeping"
+    private const val KEY_ACTIVE_MASCOT = "active_mascot"
     private const val KEY_MANUAL_STUDY_MODE = "manual_study_mode"
     private const val KEY_REFOCUS_STUDY_MODE = "refocus_study_mode"
 
@@ -131,6 +132,13 @@ object RumiPreferences {
 
     fun isSpeechBubbles(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_BUBBLES, true)
     fun setSpeechBubbles(ctx: Context, value: Boolean) { prefs(ctx).edit().putBoolean(KEY_BUBBLES, value).apply() }
+
+    /** Raw id of the selected floating mascot ("rumi" | "blue"); validated by [MascotPrefs]. Absent = Rumi. */
+    fun getActiveMascotId(ctx: Context): String = prefs(ctx).getString(KEY_ACTIVE_MASCOT, null) ?: Mascot.DEFAULT.id
+    fun setActiveMascotId(ctx: Context, id: String) {
+        // commit(): the service is notified right after, and must read the new value, not the old one.
+        prefs(ctx).edit().putString(KEY_ACTIVE_MASCOT, Mascot.fromId(id).id).commit()
+    }
 
     fun getMood(ctx: Context): String = prefs(ctx).getString(KEY_MOOD, "idle") ?: "idle"
     fun setMood(ctx: Context, mood: String) { prefs(ctx).edit().putString(KEY_MOOD, mood).apply() }

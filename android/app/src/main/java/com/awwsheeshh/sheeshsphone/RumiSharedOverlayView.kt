@@ -21,7 +21,7 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
 
     /** True once the WebView render process has died: the window would keep
      *  showing Rumi's last frame forever unless the service rebuilds it. */
-    var rendererGone: Boolean = false
+    override var rendererGone: Boolean = false
         private set
 
     /** Invoked on the main thread when the render process dies. */
