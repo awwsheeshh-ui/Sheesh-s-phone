@@ -1,6 +1,11 @@
 /* Rumi chat, memory and nudge controls. Prefix rc- to avoid collisions. */
 .rc-entry{margin-top:10px;padding:10px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:inherit;font:inherit;cursor:pointer}
 .rc-wrap{display:flex;flex-direction:column;height:100%;min-height:0;color:var(--text,#f4eefc);font-size:14px}
+/* Inside the Rumi AI hub the hub already owns navigation: its back button and
+   its Chat/Memory/Nudges/Model tabs. The chat's own copy of both read as two
+   competing nav bars stacked on top of each other. The pill and the reload
+   button stay, because they belong to the engine, not to navigation. */
+#hubChatWrap .rc-tabs,#hubChatWrap .rc-head .back-btn{display:none}
 .rc-head{display:flex;align-items:center;gap:10px;padding:10px 12px}
 .rc-head strong{flex:1}.rc-pill{font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.14)}
 .rc-pill.ok{background:rgba(120,200,140,.3)}.rc-pill.bad{background:rgba(230,120,120,.3)}

@@ -188,10 +188,23 @@ class RumiAiAcceptanceTest(
         phases += phase(plan, "model_info") { modelInfoPhase() }
 
         // ---- Phase 2: initialize the engine on CPU ------------------------
+        // The gate proves initialize and teardown, so the engine has to be the
+        // gate's own. The chat loads the model on demand, so on a device that
+        // had been conversing minutes earlier this phase failed with
+        // already_initialized - and the report then claimed the CPU path was
+        // unusable, the opposite of the truth. Both calls queue on the runtime's
+        // single executor, so the release is ordered before the initialize.
+        if (controller.status()["initialized"] == true) {
+            notes += "The app was using the engine; the gate released it before initializing its own."
+            runCatching { controller.close() }
+        }
         val initResult = phase(plan, "initialize_engine") { initializeBlocking() }
         phases += initResult
         if (!initResult.ok) {
-            notes += "Stopped: engine initialization failed; the CPU path is not usable on this device."
+            // Quote the actual refusal. A blanket "the CPU path is not usable"
+            // turned a scheduling conflict into a hardware verdict.
+            notes += "Stopped: engine initialization failed" +
+                initResult.detail.takeIf { it.isNotBlank() }?.let { " (${it.take(160)})" }.orEmpty() + "."
             return
         }
 
@@ -239,10 +252,15 @@ class RumiAiAcceptanceTest(
         }
         if (online) notes += "Offline phase ran with the network up: treat its result as unverified."
 
+        if (controller.status()["initialized"] == true) {
+            notes += "The app was using the engine; the gate released it before initializing its own."
+            runCatching { controller.close() }
+        }
         val init = phase(plan, "initialize_engine") { initializeBlocking() }
         phases += init
         if (!init.ok) {
-            notes += "Offline phase could not initialize the engine."
+            notes += "Offline phase could not initialize the engine" +
+                init.detail.takeIf { it.isNotBlank() }?.let { " (${it.take(160)})" }.orEmpty() + "."
             return
         }
         phases += phase(plan, "offline_conversation") { conversationPhase(conversationPrompt, "offline_conversation") }

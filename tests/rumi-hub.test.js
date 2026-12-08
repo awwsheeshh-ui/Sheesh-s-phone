@@ -40,7 +40,15 @@ function boot(status = {}) {
       initialize: async () => { calls.push('initialize'); return { ok: true }; },
       close: async () => { calls.push('ai.close'); return { ok: true }; },
       setBackend: async a => { calls.push('setBackend:' + a.backend); return { ok: true, backend: a.backend }; },
-      on: h => { handler = h; subs.push(h); return () => { subs.length = 0; handler = () => {}; }; },
+      // Per-handler removal, like Capacitor's real listeners. An earlier fake
+      // cleared ALL subscriptions on any unsubscribe, which is exactly the
+      // semantics that let the round-13 leak hide: a leaked generation looked
+      // identical to a clean teardown.
+      on: h => {
+        subs.push(h); handler = h;
+        let dead = false;
+        return () => { if (dead) return; dead = true; const i = subs.indexOf(h); if (i >= 0) subs.splice(i, 1); };
+      },
       send: async () => ({ ok: true }),
       cancel: async () => ({ ok: true })
     },
@@ -50,18 +58,24 @@ function boot(status = {}) {
     w.eval(readFileSync(new URL('../web/js/' + f, import.meta.url), 'utf8'));
   }
   windows.push(w);
-  return { w, calls, subs, emit: (n, d) => handler(n, d) };
+  return { w, calls, subs, emit: (n, d) => subs.slice().forEach(h => h(n, d)) };
 }
 const wait = (ms = 40) => new Promise(r => setTimeout(r, ms));
 const hidden = (w, id) => w.document.getElementById(id).classList.contains('hidden');
 
 test('the hub opens on the chat page with the diagnostics subscription closed', async () => {
-  const { w, subs } = boot();
+  const { w, subs, emit, calls } = boot();
   await w.RumiAiHub.open({ page: 'chat' }); await wait();
   assert.ok(!hidden(w, 'hubChatWrap'), 'chat pane live');
   assert.ok(hidden(w, 'hubAiWrap'), 'diagnostics pane hidden');
   assert.ok(w.document.getElementById('rcPill'), 'the chatbox mounted inside the hub');
-  assert.equal(subs.length, 0, 'no native subscription is held on a chat page');
+  // The chat keeps ONE permanent listener for state events so its status pill
+  // tracks the engine; it only refreshes health and can never execute a tool.
+  // The diagnostics subscription - the one that can act - must be absent here.
+  assert.equal(subs.length, 1, 'only the chat health listener is held on a chat page');
+  emit('aiToolCall', { calls: [{ name: 'get_current_date_time', arguments: {} }], allowed: [true] });
+  await wait();
+  assert.ok(!calls.includes('executeTool'), 'nothing on a chat page executes a tool call from a native event');
 });
 
 test('moving to the Model page opens the subscription, leaving it closes it', async () => {
@@ -69,9 +83,9 @@ test('moving to the Model page opens the subscription, leaving it closes it', as
   await w.RumiAiHub.open({ page: 'chat' }); await wait();
   await w.RumiAiHub.show('model'); await wait();
   assert.ok(!hidden(w, 'hubAiWrap') && hidden(w, 'hubChatWrap'), 'model page shows the diagnostics');
-  assert.equal(subs.length, 1, 'the diagnostics subscribes exactly when its page is live');
+  assert.equal(subs.length, 2, 'the diagnostics subscribes exactly when its page is live, on top of the chat health listener');
   await w.RumiAiHub.show('memory'); await wait();
-  assert.equal(subs.length, 0, 'leaving the page drops the subscription');
+  assert.equal(subs.length, 1, 'leaving the page drops the diagnostics subscription and keeps only the health listener');
   assert.ok(!hidden(w, 'hubChatWrap'), 'and the memory page is live');
   assert.ok(w.document.getElementById('rcMemNew'), 'memory management is a first-class page');
 });
