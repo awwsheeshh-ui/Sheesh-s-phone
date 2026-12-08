@@ -116,7 +116,7 @@ class RumiAiToolCatalogTest {
     @Test
     fun everyToolDescriptionIsValidOpenApiStyleJson() {
         val descriptions = tools().descriptions()
-        assertEquals("One schema per tool.", 6, descriptions.size)
+        assertEquals("One schema per tool.", 11, descriptions.size)
         descriptions.forEach { raw ->
             val schema = JSONObject(raw)
             val name = schema.optString("name")
@@ -139,12 +139,14 @@ class RumiAiToolCatalogTest {
     }
 
     @Test
-    fun onlyTheReminderToolTakesAParameter() {
+    fun onlyTwoReadOnlyToolsTakeAParameterAndBothAreBounded() {
+        // list_reminders' includeDisabled and search_memories' query are the
+        // only knobs a model gets; everything else is a plain read.
         val withParams = tools().descriptions()
             .map { JSONObject(it) }
             .filter { it.getJSONObject("parameters").getJSONObject("properties").length() > 0 }
             .map { it.getString("name") }
-        assertEquals(listOf("list_reminders"), withParams)
+        assertEquals(listOf("list_reminders", "search_memories"), withParams.sorted())
     }
 
     @Test
@@ -195,7 +197,7 @@ class RumiAiToolCatalogTest {
                 )
             }
         }
-        assertEquals("Exactly the six read-only tools.", 6, RumiAiToolCatalog.ALLOWED_TOOLS.size)
+        assertEquals("Exactly the eleven read-only tools.", 11, RumiAiToolCatalog.ALLOWED_TOOLS.size)
     }
 
     // ----------------------------------------------------------- execution
