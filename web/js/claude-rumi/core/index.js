@@ -52,8 +52,8 @@ export async function createRumi2({ adapter = createMemoryStorage(), runtime = n
 }
 
 export { createMemoryStorage, FakeScheduler, InPageScheduler, NullRuntime, DEFAULT_COMPANION_SETTINGS };
-export { ScriptedRuntime, NativeRuntime, MODEL_CATALOG, buildPrompt, ensureText, extractJson } from './runtime.js';
+export { ScriptedRuntime, NativeRuntime, AnthropicRuntime, ModelRegistry, ANTHROPIC_MODELS, MODEL_CATALOG, buildPrompt, ensureText, extractJson } from './runtime.js';
 export { createLocalStorageAdapter, createNativeStorage } from './storage.js';
 export { createHostBridge } from './host.js';
-export { createNativeScheduler, createNativeCompanion, getRumi2Plugin } from './native.js';
+export { createNativeScheduler, createNativeCompanion, getRumi2Plugin, getRumiAiPlugin } from './native.js';
 export { classify } from './nlu.js';

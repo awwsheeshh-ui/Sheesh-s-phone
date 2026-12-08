@@ -1,40 +1,149 @@
-/* Rumi chat, memory and nudge controls. Prefix rc- to avoid collisions. */
-.rc-entry{margin-top:10px;padding:10px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:inherit;font:inherit;cursor:pointer}
-.rc-wrap{display:flex;flex-direction:column;height:100%;min-height:0;color:var(--text,#f4eefc);font-size:14px}
-/* Inside the Rumi AI hub the hub already owns navigation: its back button and
-   its Chat/Memory/Nudges/Model tabs. The chat's own copy of both read as two
-   competing nav bars stacked on top of each other. The pill and the reload
-   button stay, because they belong to the engine, not to navigation. */
-#hubChatWrap .rc-tabs,#hubChatWrap .rc-head .back-btn{display:none}
-.rumi-ai-art{background:linear-gradient(160deg,#3a2f55,#241f33)}
-.rc-head{display:flex;align-items:center;gap:10px;padding:10px 12px}
-.rc-head strong{flex:1}.rc-pill{font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.14)}
-.rc-pill.ok{background:rgba(120,200,140,.3)}.rc-pill.bad{background:rgba(230,120,120,.3)}
-.rc-tabs{display:flex;gap:6px;padding:0 12px 8px}.rc-tabs button{flex:1;padding:8px;border-radius:12px;border:0;background:rgba(255,255,255,.1);color:inherit}
-.rc-tabs button.on{background:rgba(160,120,255,.45)}
-.rc-body{flex:1;min-height:0;overflow:auto;padding:0 12px 12px}
-.rc-msgs{display:flex;flex-direction:column;gap:8px}
-.rc-msg{max-width:88%;padding:9px 12px;border-radius:16px;white-space:pre-wrap;word-break:break-word;background:rgba(255,255,255,.12)}
-.rc-msg.user{align-self:flex-end;background:rgba(160,120,255,.45)}
-.rc-msg small,.rc-hint{display:block;opacity:.75;font-size:11px;margin-top:4px}
-.rc-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.rc-row button,.rc-btn{padding:6px 10px;border-radius:10px;border:0;background:rgba(255,255,255,.18);color:inherit;cursor:pointer}
-.rc-btn.danger{background:rgba(230,100,100,.4)}.rc-btn.primary{background:rgba(160,120,255,.6)}
-.rc-compose{display:flex;gap:8px;padding:8px 12px;border-top:1px solid rgba(255,255,255,.1)}
-.rc-compose textarea{flex:1;resize:none;border-radius:12px;border:0;padding:8px;background:rgba(255,255,255,.12);color:inherit;font:inherit}
-.rc-card{background:rgba(255,255,255,.08);border-radius:14px;padding:10px;margin:8px 0}
-.rc-card h4{margin:0 0 6px}.rc-item{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}
-.rc-item span{flex:1}.rc-card input,.rc-card select{background:rgba(255,255,255,.12);color:inherit;border:0;border-radius:8px;padding:6px;font:inherit;max-width:100%}
-.rc-card label{display:flex;gap:8px;align-items:center;margin:6px 0}
+/* Original Rumi AI — Professional Design System (Dark & Light Theme Compatible) */
+.rc-entry {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: var(--surface, rgba(255, 255, 255, 0.08));
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.rc-wrap {
+  --rc-bg: var(--bg, #11131b);
+  --rc-card: var(--card, #1a1e28);
+  --rc-surface: var(--surface, #212636);
+  --rc-line: rgba(148, 163, 184, 0.16);
+  --rc-text: var(--text, #eef0f8);
+  --rc-dim: var(--muted, #9aa0b8);
+  --rc-accent: #a78bfa;
+  --rc-accent-soft: rgba(167, 139, 250, 0.16);
+  --rc-accent-ink: #171227;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--rc-bg);
+  color: var(--rc-text);
+  font: 14.5px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+body[data-theme="light"] .rc-wrap {
+  --rc-bg: var(--bg, #f4f5f9);
+  --rc-card: var(--card, #ffffff);
+  --rc-surface: #eef1f7;
+  --rc-line: rgba(30, 41, 59, 0.12);
+  --rc-text: var(--text, #1e293b);
+  --rc-dim: var(--muted, #64748b);
+  --rc-accent: #6d4fc2;
+  --rc-accent-soft: rgba(109, 79, 194, 0.12);
+  --rc-accent-ink: #ffffff;
+}
+
+#hubChatWrap .rc-tabs, #hubChatWrap .rc-head .back-btn { display: none; }
+.rumi-ai-art { background: linear-gradient(160deg, #3a2f55, #241f33); }
+.rc-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--rc-line); background: var(--rc-card); }
+.rc-head strong { flex: 1; font-size: 15px; }
+.rc-pill { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--rc-surface); color: var(--rc-dim); }
+.rc-pill.ok { background: rgba(16, 185, 129, 0.18); color: #10b981; }
+.rc-pill.bad { background: rgba(239, 68, 68, 0.16); color: #f87171; }
+
+.rc-tabs { display: flex; gap: 6px; padding: 8px 12px; background: var(--rc-card); border-bottom: 1px solid var(--rc-line); }
+.rc-tabs button { flex: 1; padding: 8px; border-radius: 10px; border: 0; background: transparent; color: var(--rc-dim); font-weight: 600; cursor: pointer; }
+.rc-tabs button.on { background: var(--rc-accent-soft); color: var(--rc-accent); }
+
+.rc-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.rc-app-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; flex-shrink: 0; }
+.rc-app-pill {
+  flex: 0 0 auto;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--rc-line);
+  background: var(--rc-card);
+  color: var(--rc-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rc-msgs { display: flex; flex-direction: column; gap: 10px; }
+.rc-msg {
+  max-width: 84%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--rc-card);
+  border: 1px solid var(--rc-line);
+  border-bottom-left-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+.rc-msg.user {
+  align-self: flex-end;
+  background: var(--rc-accent);
+  color: var(--rc-accent-ink);
+  border-color: transparent;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 4px;
+  font-weight: 500;
+}
+.rc-msg small, .rc-hint { display: block; color: var(--rc-dim); font-size: 11.5px; margin-top: 4px; }
+.rc-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.rc-row button, .rc-btn {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--rc-line);
+  background: var(--rc-surface);
+  color: var(--rc-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.rc-btn.danger { background: #ef4444; border-color: transparent; color: #fff; }
+.rc-btn.primary { background: var(--rc-accent); border-color: transparent; color: var(--rc-accent-ink); }
+
+.rc-compose { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--rc-line); background: var(--rc-card); }
+.rc-compose textarea {
+  flex: 1;
+  resize: none;
+  border-radius: 12px;
+  border: 1px solid var(--rc-line);
+  padding: 9px 12px;
+  background: var(--rc-bg);
+  color: var(--rc-text);
+  font: inherit;
+  outline: none;
+}
+.rc-compose textarea:focus { border-color: var(--rc-accent); }
+
+.rc-card {
+  background: var(--rc-card);
+  border: 1px solid var(--rc-line);
+  border-radius: 16px;
+  padding: 14px;
+  margin: 4px 0;
+}
+.rc-card h4 { margin: 0 0 8px; font-size: 14.5px; }
+.rc-item { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--rc-line); }
+.rc-item span { flex: 1; }
+.rc-card input:not([type="checkbox"]), .rc-card select {
+  background: var(--rc-surface);
+  color: var(--rc-text);
+  border: 1px solid var(--rc-line);
+  border-radius: 10px;
+  padding: 7px 10px;
+  font: inherit;
+  max-width: 100%;
+}
+.rc-card label { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
 
 /* ---- Rumi AI hub: one app, four pages ------------------------------- */
-.rh-hub { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.rh-hub-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
-.rh-hub-head strong { font-size: 17px; }
-.rh-hub-head small { opacity: .65; margin-inline-start: auto; }
-.rh-hub-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0 12px 10px; }
-.rh-hub-nav button { padding: 9px 4px; border-radius: 12px; border: 1px solid var(--line, #333); background: var(--panel, #1c1c22); color: inherit; font-size: 13px; }
-.rh-hub-nav button.on { background: var(--accent, #6d4fc2); color: #fff; border-color: transparent; }
+.rh-hub { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg, #11131b); color: var(--text, #eef0f8); }
+.rh-hub-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.16); background: var(--card, #1a1e28); }
+.rh-hub-head strong { font-size: 16px; font-weight: 700; }
+.rh-hub-head small { color: var(--muted, #9aa0b8); margin-inline-start: auto; font-size: 11.5px; }
+.rh-hub-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 12px; background: var(--card, #1a1e28); border-bottom: 1px solid rgba(148, 163, 184, 0.16); }
+.rh-hub-nav button { padding: 8px 4px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--muted, #9aa0b8); font-size: 13px; font-weight: 600; cursor: pointer; }
+.rh-hub-nav button.on { background: rgba(167, 139, 250, 0.18); color: #a78bfa; border-color: rgba(167, 139, 250, 0.35); }
+body[data-theme="light"] .rh-hub-nav button.on { background: rgba(109, 79, 194, 0.12); color: #6d4fc2; border-color: rgba(109, 79, 194, 0.3); }
 .rh-hub-body { flex: 1; min-height: 0; overflow: hidden; }
 .rh-hub-pane { height: 100%; min-height: 0; overflow: auto; }
 .rh-hub-pane.hidden { display: none; }

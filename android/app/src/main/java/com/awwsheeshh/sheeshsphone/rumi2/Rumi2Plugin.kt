@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import com.awwsheeshh.rumi2.ai.Rumi2Bridge
+import com.awwsheeshh.sheeshsphone.RumiFloatingService
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -276,35 +277,43 @@ class Rumi2Plugin : Plugin() {
     @PluginMethod
     fun startBubble(call: PluginCall) {
         if (!Settings.canDrawOverlays(context)) {
-            call.resolve(JSObject().put("started", false).put("reason", "overlay_permission_required"))
+            call.resolve(JSObject().put("started", false).put("reason", "overlay_permission_required").put("unified", true))
             return
         }
-        val mood = call.getString("mood") ?: "idle"
-        val message = call.getString("message") ?: ""
-        Rumi2BubbleService.start(context, mood, message)
-        call.resolve(JSObject().put("started", true))
+        val intent = Intent(context, RumiFloatingService::class.java).apply {
+            action = RumiFloatingService.ACTION_START
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
+        call.resolve(JSObject().put("started", true).put("unified", true))
     }
 
     @PluginMethod
     fun stopBubble(call: PluginCall) {
-        Rumi2BubbleService.stop(context)
-        call.resolve(JSObject().put("stopped", true))
+        context.startService(Intent(context, RumiFloatingService::class.java).apply {
+            action = RumiFloatingService.ACTION_STOP
+        })
+        call.resolve(JSObject().put("stopped", true).put("unified", true))
     }
 
     @PluginMethod
     fun updateBubbleState(call: PluginCall) {
         val mood = call.getString("mood") ?: "idle"
         val message = call.getString("message") ?: ""
-        if (Rumi2BubbleService.isRunning) {
-            Rumi2BubbleService.start(context, mood, message)
+        if (RumiFloatingService.isRunning) {
+            context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_REACT
+                putExtra("mood", mood)
+                putExtra("message", message)
+            })
         }
-        call.resolve(JSObject().put("updated", Rumi2BubbleService.isRunning))
+        call.resolve(JSObject().put("updated", RumiFloatingService.isRunning).put("unified", true))
     }
 
     @PluginMethod
     fun getBubbleStatus(call: PluginCall) {
         call.resolve(JSObject()
-            .put("running", Rumi2BubbleService.isRunning)
-            .put("overlayGranted", Settings.canDrawOverlays(context)))
+            .put("running", RumiFloatingService.isRunning)
+            .put("overlayGranted", Settings.canDrawOverlays(context))
+            .put("unified", true))
     }
 }

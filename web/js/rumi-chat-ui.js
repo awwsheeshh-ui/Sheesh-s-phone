@@ -53,6 +53,13 @@
   const outbox = O.createOutbox({ persistence });
   const chat = C.createChat({ memory, actions, intents: I, ai: platform()?.rumiAi, persistence, getProfile: () => window.RumiHome?.getProfile?.() || {}, onChange: () => { if (tab === 'chat') renderMessages(); } });
 
+  try {
+    window.RumiEcosystem?.register?.('original', {
+      label: 'Rumi AI',
+      getStatus: () => ({ ok: true, modelUsable: Boolean(health?.usable), label: health?.label || 'Checking' }),
+      onMessage: async msg => ({ accepted: true, peer: 'original', note: msg?.topic ? `Rumi AI noted: ${msg.topic}` : '' })
+    });
+  } catch (_) {}
   let tab = 'chat', ready = null, health = null, memQuery = '';
   const ensure = () => ready || (ready = (async () => {
     live(); await memory.init(); await chat.load();
@@ -167,7 +174,8 @@
   }
   function uiAction(id) { if (id === 'open_tasks') window.ShytphoneTodos?.open?.(); else if (id === 'open_memory') { tab = 'memory'; render(); } else if (id === 'open_chat') { tab = 'chat'; render(); } }
   function renderChat() {
-    host.querySelector('#rcBody').innerHTML = '<div class="rc-msgs" id="rcMsgs"></div>';
+    host.querySelector('#rcBody').innerHTML = '<div class="rc-app-strip" aria-label="Original Sheesh\'s Phone apps"><button type="button" class="rc-app-pill" data-rc-app="todo">✓ To-do</button><button type="button" class="rc-app-pill" data-rc-app="goals">◎ Goals</button><button type="button" class="rc-app-pill" data-rc-app="claudeJournal">📔 Journal</button><button type="button" class="rc-app-pill" data-rc-app="sheeshLyf2">🌱 Habits</button></div><div class="rc-msgs" id="rcMsgs"></div>';
+    host.querySelectorAll('[data-rc-app]').forEach(b => b.onclick = () => { window.RumiEcosystem?.apps?.open?.(b.dataset.rcApp) || window.ShytphoneOpenApp?.(b.dataset.rcApp); });
     host.querySelector('#rcFoot').innerHTML = '<div class="rc-compose"><textarea id="rcInput" rows="2" maxlength="1000" placeholder="Message Rumi…"></textarea><button type="button" class="rc-btn primary" id="rcSend">Send</button></div>';
     const input = host.querySelector('#rcInput'), send = async () => { const v = input.value.trim(); if (!v) return; input.value = ''; const p = chat.send(v); renderMessages(); await p; renderMessages(); refreshHealth(); syncContext(); };
     host.querySelector('#rcSend').onclick = send; input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
@@ -260,9 +268,11 @@
         <div class="rc-row"><button class="rc-btn primary" id="pnSave">Save rules</button></div></div>
       <div class="rc-card"><h4>App labels</h4>${seen.length ? seen.map(([pkg, name]) => `<div class="rc-item"><span>${esc(name)}<small>${esc(pkg)}</small></span><select data-lbl="${esc(pkg)}">${P.LABELS.map(l => `<option value="${l}" ${(s.labels[pkg]?.label || 'neutral') === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`).join('') : '<div class="rc-hint">Apps appear here after Rumi has seen them in use (needs Usage Access). Unlabelled apps are neutral.</div>'}</div>
       <div class="rc-card"><h4>Why did Rumi message me?</h4><div class="rc-hint" id="pnWhy">${esc(policyState.lastExplanation || 'No nudge has been sent yet.')}</div></div>
+      <div class="rc-card"><h4>Inter-Rumi Connectivity</h4><label><input type="checkbox" id="pnPeerShare" ${window.RumiEcosystem?.getSharingPolicy?.('original')?.allowPeerExchange !== false ? 'checked' : ''}> Allow controlled peer coordination</label><div class="rc-hint">Connected Rumis (${(window.RumiEcosystem?.listPeers?.() || []).length}): ${(window.RumiEcosystem?.listPeers?.() || []).map(x => esc(x.label)).join(', ') || 'Standalone'}. Private memories are never shared.</div></div>
       <div class="rc-card"><h4>Reminder reliability</h4><div class="rc-hint" id="pnCap">Checking…</div><div class="rc-row"><button class="rc-btn" id="pnExact">Exact-alarm settings</button></div></div>`;
     const $ = sel => host.querySelector(sel), num = (sel, d) => Number($(sel).value) || d;
     $('#pnOn').onchange = e => { policySettings = { ...s, enabled: e.target.checked }; savePolicy(); };
+    if ($('#pnPeerShare')) $('#pnPeerShare').onchange = e => { window.RumiEcosystem?.setSharingPolicy?.('original', { allowPeerExchange: e.target.checked }); };
     $('#pnPause').onclick = () => { adapters.nudges.pause(60); renderNudges(); }; $('#pnResume').onclick = () => { adapters.nudges.resume(); renderNudges(); };
     $('#pnSave').onclick = () => { policySettings = P.cleanSettings({ ...policySettings, quiet: { enabled: true, start: num('#pnQs', 22), end: num('#pnQe', 7) }, cooldownMin: num('#pnCd', 45), dailyLimit: Number($('#pnDl').value), thresholdMin: num('#pnTh', 10), studyWindows: [{ days: [], start: $('#pnWs').value, end: $('#pnWe').value }] }); savePolicy(); renderNudges(); };
     host.querySelectorAll('[data-lbl]').forEach(sel => sel.onchange = () => { const labels = { ...policySettings.labels, [sel.dataset.lbl]: { label: sel.value, name: policyState.seenApps?.[sel.dataset.lbl] || sel.dataset.lbl } }; policySettings = P.cleanSettings({ ...policySettings, labels }); savePolicy(); });
