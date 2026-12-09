@@ -135,7 +135,9 @@ object RumiToolkitPreferences {
             val enabled = enRegex.find(block)?.groupValues?.getOrNull(1)?.toBooleanStrictOrNull() ?: true
             parsed.add(RumiToolkitSlotConfig(actionId = id, enabled = enabled))
         }
-        return if (parsed.isEmpty()) defaultSlots() else parsed
+        val required = DEFAULT_SLOT_IDS.toSet()
+        val complete = parsed.size == DEFAULT_SLOT_IDS.size && parsed.map { it.actionId }.toSet() == required
+        return if (!complete) defaultSlots() else DEFAULT_SLOT_IDS.map { id -> parsed.first { it.actionId == id } }
     }
 
     fun serializeSlotsJson(slots: List<RumiToolkitSlotConfig>): String {
