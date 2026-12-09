@@ -114,7 +114,7 @@ class RumiGestureMapUnitTest {
 
 class OrbiInteractionPanelUnitTest {
     private fun source(name: String): String =
-        File("android/app/src/main/java/com/awwsheeshh/sheeshsphone/$name").readText()
+        File("src/main/java/com/awwsheeshh/sheeshsphone/$name").readText()
 
     @Test
     fun `panel is a fixed three by two grid and follows the active mascot theme`() {
