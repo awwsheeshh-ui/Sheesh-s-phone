@@ -9,7 +9,7 @@
  *  2. Mirrors localStorage mutations back to native SQLite + DataStore/SharedPreferences.
  *  3. Provides a local offline-first implementation of window.Telegram.WebApp & Serverless.call
  *     for access/PIN, notes, secret notes, todos, goals, shytlyf, sheeshlyf, sheeshlyf2,
- *     claude_journal, journal_media, gallery, music, and preferences.
+ *     claude_journal, claude_journal2, journal_media, gallery, music, and preferences.
  *  4. Exposes window.SheeshPlatform for Android SAF file/folder picking, media imports,
  *     backup export/import, native share, clipboard, haptics, notifications, and back-button routing.
  */
@@ -581,14 +581,14 @@
       }
     }
 
-    if (endpoint === 'claude_journal') {
+    if (endpoint === 'claude_journal' || endpoint === 'claude_journal2') {
       if (input?.action === 'load') {
-        const snap = await loadFeatureSnapshot('claude_journal');
+        const snap = await loadFeatureSnapshot(endpoint);
         return { entries: Array.isArray(snap.data) ? snap.data : [], updatedAt: snap.updatedAt || 0 };
       }
       if (input?.action === 'save') {
         const entries = Array.isArray(input.entries) ? input.entries : [];
-        const res = await saveFeatureSnapshot('claude_journal', entries, null, input.expectedUpdatedAt ?? null);
+        const res = await saveFeatureSnapshot(endpoint, entries, null, input.expectedUpdatedAt ?? null);
         return res.ok ? { ok: true, updatedAt: res.updatedAt } : { ok: false, conflict: !!res.conflict, updatedAt: res.updatedAt };
       }
     }
@@ -1132,6 +1132,14 @@
         settings: {}
       };
     },
+    async getMascot() {
+      const p = getRumiPlugin();
+      return p && p.getMascot ? await p.getMascot() : { mascot: null, unsupported: true };
+    },
+    async setMascot(mascot) {
+      const p = getRumiPlugin();
+      return p && p.setMascot ? await p.setMascot({ mascot }) : { ok: false, unsupported: true };
+    },
     async openOverlaySettings() {
       const p = getRumiPlugin();
       return p ? await p.openOverlaySettings() : { opened: false };
@@ -1216,10 +1224,6 @@
       const p = getRumiPlugin();
       return p ? await p.updateConfig(cfg || {}) : { ok: false };
     },
-    async openInteractionPanel() {
-      const p = getRumiPlugin();
-      return p ? await p.openInteractionPanel() : { ok: false };
-    },
     /** Ask the single floating companion to show a mood and/or a speech bubble. */
     async react(opts) {
       const p = getRumiPlugin();
@@ -1250,6 +1254,14 @@
     async restoreToolkitDefaults() {
       const p = getRumiPlugin();
       return p?.restoreToolkitDefaults ? await p.restoreToolkitDefaults() : { ok: false };
+    },
+    async getQuickActionApps() {
+      const p = getRumiPlugin();
+      return p?.getQuickActionApps ? await p.getQuickActionApps() : { apps: [] };
+    },
+    async saveQuickActionSettings(settings) {
+      const p = getRumiPlugin();
+      return p?.saveQuickActionSettings ? await p.saveQuickActionSettings(settings || {}) : { ok: false };
     },
     async openDeviceAdminSettings() {
       const p = getRumiPlugin();
@@ -1584,3 +1596,4 @@
     callLocal: dispatchLocalServerless
   };
 })();
+

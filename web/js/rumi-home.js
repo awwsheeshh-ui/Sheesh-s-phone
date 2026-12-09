@@ -1,4 +1,4 @@
-/* Rumi's Home — pet care, identity, personality and wardrobe UI.
+/* Orbies — pet care, identity, personality and wardrobe UI.
  *
  * Everything persisted here lives inside the single Home profile
  * (`shytphone-rumi-home-profile-v1`), which is already mirrored to the native
@@ -33,6 +33,28 @@
     { id: 'headphones', label: 'Audio', items: [['headphones', 'Headphones', '🎧'], ['gaming', 'Gaming set', '🎮']] },
     { id: 'hairpin', label: 'Hairpins', items: [['clip', 'Hair clip', '📎'], ['ribbon', 'Ribbon', '🎀'], ['star', 'Star pin', '⭐']] }
   ];
+  const wardrobeCatalogs = {
+    rumi: categories,
+    blue: [
+      { id: 'headwear', label: 'Headwear', items: [['bubble-hood', 'Bubble hood', '🫧'], ['comet-cap', 'Comet cap', '🚀'], ['cloud-crown', 'Cloud crown', '☁️']] },
+      { id: 'glasses', label: 'Visors', items: [['starlight-visor', 'Starlight visor', '🛡️'], ['pixel-shades', 'Pixel shades', '🕶️']] },
+      { id: 'neck', label: 'Neckwear', items: [['orbit-scarf', 'Orbit scarf', '🪐'], ['lightning-bib', 'Lightning bib', '⚡']] },
+      { id: 'outfit', label: 'Shells', items: [['aqua-shell', 'Aqua shell', '💧'], ['cosmic-shell', 'Cosmic shell', '🌌'], ['holo-shell', 'Holo shell', '✨']] },
+      { id: 'headphones', label: 'Extras', items: [['starbuds', 'Star buds', '🎧'], ['comet-pack', 'Comet pack', '☄️']] }
+    ],
+    grey: [
+      { id: 'headwear', label: 'Headwear', items: [['moon-beret', 'Moon beret', '🌙'], ['fog-cap', 'Fog cap', '☁️'], ['crystal-halo', 'Crystal halo', '💎']] },
+      { id: 'glasses', label: 'Eyewear', items: [['frost-goggles', 'Frost goggles', '🥽'], ['silver-monocle', 'Silver monocle', '🔘']] },
+      { id: 'neck', label: 'Neckwear', items: [['comet-collar', 'Comet collar', '☄️'], ['mist-bow', 'Mist bow', '🎀']] },
+      { id: 'outfit', label: 'Capes', items: [['mist-cape', 'Mist cape', '🌫️'], ['meteor-cape', 'Meteor cape', '🌠'], ['aurora-cape', 'Aurora cape', '🌈']] },
+      { id: 'headphones', label: 'Extras', items: [['moon-bell', 'Moon bell', '🔔'], ['orbit-satchel', 'Orbit satchel', '🪐']] }
+    ]
+  };
+  const orbieIds = ['rumi', 'blue', 'grey'];
+  const activeOrbie = () => orbieIds.includes(window.SheeshMascot?.active?.()) ? window.SheeshMascot.active() : 'rumi';
+  const catalogFor = id => wardrobeCatalogs[id] || wardrobeCatalogs.rumi;
+  const wardrobeFor = (id = activeOrbie()) => profile.wardrobes[id];
+  const looksFor = (id = activeOrbie()) => profile.savedLooks[id];
   const INTENSITY = ['', 'Gentle', 'Soft', 'Balanced', 'Expressive', 'Full chaos'];
   const MAX_OUTFITS = 20;
   const MAX_MOMENTS = 10;
@@ -221,15 +243,11 @@
   }
 
   /* ------------------------------------------------------------- profile */
-  const defaults = () => ({ version: 1, rumiName: 'Rumi', userName: '', useUserName: true, personalities: ['playful', 'sweet'], intensity: 3, wardrobe: {}, outfits: [], pet: defaultPet(), moments: [] });
-  function normalizeWardrobe(value) {
-    const source = value && typeof value === 'object' ? value : {};
-    const clean = { ...source };
-    categories.forEach(c => {
-      const chosen = source[c.id];
-      clean[c.id] = c.items.some(item => item[0] === chosen) ? chosen : undefined;
-      if (clean[c.id] === undefined) delete clean[c.id];
-    });
+  const defaults = () => ({ version: 1, rumiName: 'Rumi', userName: '', useUserName: true, personalities: ['playful', 'sweet'], intensity: 3, wardrobe: {}, outfits: [], wardrobes: { rumi: {}, blue: {}, grey: {} }, savedLooks: { rumi: [], blue: [], grey: [] }, pet: defaultPet(), moments: [] });
+  function normalizeWardrobe(value, orbie = 'rumi') {
+    const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    const clean = {};
+    catalogFor(orbie).forEach(c => { if (c.items.some(item => item[0] === source[c.id])) clean[c.id] = source[c.id]; });
     return clean;
   }
   function normalizeMoments(value) {
@@ -247,10 +265,22 @@
     base.useUserName = base.useUserName !== false;
     base.personalities = Array.isArray(base.personalities) ? [...new Set(base.personalities.filter(id => traits.some(t => t[0] === id)))] : ['playful', 'sweet'];
     base.intensity = clamp(Number(base.intensity) || 3, 1, 5);
-    base.wardrobe = normalizeWardrobe(base.wardrobe);
-    base.outfits = Array.isArray(base.outfits)
-      ? base.outfits.filter(o => o && typeof o === 'object' && typeof o.name === 'string' && o.wardrobe && typeof o.wardrobe === 'object').slice(0, MAX_OUTFITS).map(o => ({ ...o, name: o.name.slice(0, 32), wardrobe: normalizeWardrobe(o.wardrobe) }))
-      : [];
+    const sourceWardrobes = source.wardrobes && typeof source.wardrobes === 'object' ? source.wardrobes : {};
+    const sourceLooks = source.savedLooks && typeof source.savedLooks === 'object' ? source.savedLooks : {};
+    base.wardrobes = {};
+    base.savedLooks = {};
+    orbieIds.forEach(id => {
+      const legacyWardrobe = id === 'rumi' ? source.wardrobe : null;
+      const rawWardrobe = Object.prototype.hasOwnProperty.call(sourceWardrobes, id) ? sourceWardrobes[id] : legacyWardrobe;
+      base.wardrobes[id] = normalizeWardrobe(rawWardrobe, id);
+      const rawLooks = Object.prototype.hasOwnProperty.call(sourceLooks, id) ? sourceLooks[id] : (id === 'rumi' ? source.outfits : []);
+      base.savedLooks[id] = Array.isArray(rawLooks)
+        ? rawLooks.filter(o => o && typeof o === 'object' && typeof o.name === 'string' && o.wardrobe && typeof o.wardrobe === 'object').slice(0, MAX_OUTFITS).map(o => ({ name: o.name.slice(0, 32), wardrobe: normalizeWardrobe(o.wardrobe, id) }))
+        : [];
+    });
+    // Keep the original Rumi-only fields readable for older app versions and backups.
+    base.wardrobe = { ...base.wardrobes.rumi };
+    base.outfits = base.savedLooks.rumi.map(o => ({ name: o.name, wardrobe: { ...o.wardrobe } }));
     base.pet = normalizePet(source.pet);
     base.moments = normalizeMoments(source.moments);
     return base;
@@ -267,6 +297,8 @@
   function saveBrowserProfile(value) { try { localStorage.setItem(KEY, JSON.stringify(value)); } catch (_) {} }
   /** Write to browser + native stores without touching the companion or the UI. */
   function persist() {
+    profile.wardrobe = { ...profile.wardrobes.rumi };
+    profile.outfits = profile.savedLooks.rumi.map(o => ({ name: o.name, wardrobe: { ...o.wardrobe } }));
     profile = normalizeProfile(profile);
     saveBrowserProfile(profile);
     try { window.SheeshPlatform?.rumiOverlay?.saveHomeProfile?.(profile, ACCOUNT_ID)?.catch?.(() => {}); } catch (_) {}
@@ -335,21 +367,41 @@
   const selectedNames = () => traits.filter(t => profile.personalities.includes(t[0])).map(t => t[2]);
   const currentPet = () => projectPet(profile.pet);
 
-  function describeLook(wardrobe) {
+  function describeLook(wardrobe, catalog = catalogFor()) {
     const parts = [];
-    categories.forEach(c => { const it = c.items.find(i => i[0] === wardrobe[c.id]); if (it) parts.push(it[1]); });
+    catalog.forEach(c => { const it = c.items.find(i => i[0] === wardrobe[c.id]); if (it) parts.push(it[1]); });
     return parts;
   }
-  function accessorySvg() { return window.RumiWardrobeArt?.svg?.(profile.wardrobe) || ''; }
+  function accessorySvg(orbie = activeOrbie()) {
+    const wardrobe = wardrobeFor(orbie);
+    if (orbie === 'rumi') return window.RumiWardrobeArt?.svg?.(wardrobe) || '';
+    const color = orbie === 'blue' ? '#78c9ff' : '#bec8da';
+    const accent = orbie === 'blue' ? '#375f9e' : '#586477';
+    let svg = '';
+    const hat = wardrobe.headwear || '';
+    if (hat === 'bubble-hood') svg += '<path d="M45 80Q48 30 100 30Q152 30 155 80" fill="none" stroke="#a8eaff" stroke-width="13"/><circle cx="56" cy="43" r="8" fill="#fff" opacity=".8"/><circle cx="143" cy="42" r="7" fill="#fff" opacity=".7"/>';
+    if (hat === 'comet-cap' || hat === 'fog-cap') svg += '<path d="M50 72Q58 35 104 38Q137 39 150 67L103 73Z" fill="' + color + '" stroke="' + accent + '" stroke-width="4"/><path d="M100 68Q143 60 163 76Q133 88 104 78Z" fill="' + accent + '"/>';
+    if (hat === 'cloud-crown' || hat === 'crystal-halo') svg += '<path d="M58 56Q60 39 76 48Q83 26 100 47Q118 24 126 49Q146 39 145 61Z" fill="' + color + '" stroke="' + accent + '" stroke-width="3"/>';
+    if (hat === 'moon-beret') svg += '<ellipse cx="98" cy="43" rx="44" ry="15" fill="#c5b8f2" stroke="' + accent + '" stroke-width="3"/><path d="M128 35a9 9 0 1 0 12 12 10 10 0 0 1-12-12" fill="#fff1a8"/>';
+    if (wardrobe.glasses) svg += '<g fill="none" stroke="' + accent + '" stroke-width="5"><rect x="54" y="89" width="37" height="27" rx="10"/><rect x="109" y="89" width="37" height="27" rx="10"/><path d="M91 98q9-7 18 0"/></g>';
+    if (wardrobe.neck) svg += '<path d="M67 145Q100 160 133 145L126 163Q100 176 74 163Z" fill="' + color + '" stroke="' + accent + '" stroke-width="3"/><circle cx="100" cy="158" r="7" fill="#fff"/>';
+    if (wardrobe.outfit) svg += '<path d="M49 130Q100 111 151 130L158 169Q100 186 42 169Z" fill="' + color + '" fill-opacity=".86" stroke="' + accent + '" stroke-width="3"/><path d="M66 145Q100 157 134 145" fill="none" stroke="#fff" stroke-width="3" opacity=".8"/>';
+    if (wardrobe.headphones) svg += '<path d="M45 100V82Q45 43 100 43Q155 43 155 82V100" fill="none" stroke="' + accent + '" stroke-width="8"/><rect x="38" y="91" width="18" height="29" rx="8" fill="' + color + '"/><rect x="144" y="91" width="18" height="29" rx="8" fill="' + color + '"/>';
+    return svg;
+  }
   function renderCharacter(el) {
     if (!el) return;
+    // A selected jelly mascot paints its own live preview; Rumi's art is never drawn at the same time.
+    const orbie = activeOrbie();
+    if (orbie !== 'rumi' && window.SheeshMascot?.paint(el, { wardrobeSvg: accessorySvg(orbie) })) return;
+    window.SheeshMascot?.release?.(el);
     const art = window.ShytCompanionArt?.svg?.() || '<div class="rh-fallback">♡</div>';
     el.innerHTML = art;
     const layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     layer.setAttribute('viewBox', '0 0 200 200');
     layer.setAttribute('class', 'rh-accessory-layer');
     layer.setAttribute('aria-hidden', 'true');
-    layer.innerHTML = accessorySvg();
+    layer.innerHTML = accessorySvg('rumi');
     el.appendChild(layer);
   }
   function renderMeters() {
@@ -413,15 +465,18 @@
     const user = profile.userName.trim();
     const tod = timeOfDay();
     const set = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
-    set('#rhHeroName', name);
-    set('#rhHeroPersonality', selectedNames().slice(0, 3).join(' · ') || 'Finding her vibe');
-    set('#rhGreeting', 'Hewwooo' + (user && profile.useUserName ? ', ' + user : '') + '! 💗');
-    set('#rhSubGreeting', 'Welcome to ' + name + "'s little corner.");
+    const mascot = activeOrbie();
+    const jelly = mascot !== 'rumi';
+    const mascotName = mascot === 'grey' ? 'GREY' : mascot === 'blue' ? 'BLUE' : name;
+    set('#rhHeroName', jelly ? mascotName : name);
+    set('#rhHeroPersonality', jelly ? 'Bouncy · Curious · Easily startled' : (selectedNames().slice(0, 3).join(' · ') || 'Finding her vibe'));
+    set('#rhGreeting', jelly ? 'Boing! Hi' + (user && profile.useUserName ? ', ' + user : '') + '! 💙' : 'Hewwooo' + (user && profile.useUserName ? ', ' + user : '') + '! 💗');
+    set('#rhSubGreeting', jelly ? "I'm " + mascotName + "! …is this where the humans keep their pictures?" : 'Welcome to ' + name + "'s little corner.");
     set('#rhTodLabel', tod.label);
-    set('#rhHeaderEyebrow', name.toUpperCase() + "'S LITTLE CORNER");
+    set('#rhHeaderEyebrow', jelly ? mascotName + "'S LITTLE CORNER" : name.toUpperCase() + "'S LITTLE CORNER");
     const scene = $('#rhScene');
     if (scene) scene.dataset.tod = tod.id;
-    const look = describeLook(profile.wardrobe);
+    const look = describeLook(wardrobeFor(), catalogFor());
     set('#rhLookSummary', look.length ? look.join(' · ') : 'Everyday ' + name);
     renderMeters();
     renderMoments();
@@ -480,57 +535,64 @@
   }
 
   function renderWardrobe() {
+    const orbie = activeOrbie(), wardrobe = wardrobeFor(orbie), catalog = catalogFor(orbie), looks = looksFor(orbie);
+    const id = $('#rhWardrobeOrbie'); if (id) id.textContent = orbie === 'rumi' ? profile.rumiName : orbie.toUpperCase();
     renderCharacter($('#rhWardrobeCharacter'));
     const cat = $('#rhWardrobeCategories'), items = $('#rhWardrobeItems');
     if (!cat || !items) return;
-    cat.innerHTML = categories.map(c => '<button type="button" data-category="' + c.id + '" class="' + (activeCategory === c.id ? 'is-active' : '') + '" aria-pressed="' + (activeCategory === c.id) + '">' + c.label + (profile.wardrobe[c.id] ? '<i aria-hidden="true"></i>' : '') + '</button>').join('');
+    if (!catalog.some(c => c.id === activeCategory)) activeCategory = catalog[0].id;
+    cat.innerHTML = catalog.map(c => '<button type="button" data-category="' + c.id + '" class="' + (activeCategory === c.id ? 'is-active' : '') + '" aria-pressed="' + (activeCategory === c.id) + '">' + c.label + (wardrobe[c.id] ? '<i aria-hidden="true"></i>' : '') + '</button>').join('');
     cat.querySelectorAll('[data-category]').forEach(b => { b.onclick = () => { activeCategory = b.dataset.category; renderWardrobe(); }; });
-    const current = categories.find(c => c.id === activeCategory);
-    items.innerHTML = '<button type="button" class="rh-item ' + (!profile.wardrobe[activeCategory] ? 'is-selected' : '') + '" data-item=""><span aria-hidden="true">✕</span><b>None</b></button>'
-      + current.items.map(it => '<button type="button" class="rh-item ' + (profile.wardrobe[activeCategory] === it[0] ? 'is-selected' : '') + '" data-item="' + it[0] + '"><span aria-hidden="true">' + it[2] + '</span><b>' + it[1] + '</b></button>').join('');
+    const current = catalog.find(c => c.id === activeCategory);
+    const query = ($('#rhWardrobeSearch')?.value || '').trim().toLocaleLowerCase();
+    const results = query
+      ? catalog.flatMap(c => c.items.filter(it => (it[1] + ' ' + c.label).toLocaleLowerCase().includes(query)).map(it => ({ category: c, item: it })))
+      : current.items.map(item => ({ category: current, item }));
+    const none = query ? '' : '<button type="button" class="rh-item ' + (!wardrobe[activeCategory] ? 'is-selected' : '') + '" data-category="' + activeCategory + '" data-item=""><span aria-hidden="true">✕</span><b>None</b></button>';
+    items.innerHTML = none + (results.length ? results.map(({ category, item: it }) => '<button type="button" class="rh-item ' + (wardrobe[category.id] === it[0] ? 'is-selected' : '') + '" data-category="' + category.id + '" data-item="' + it[0] + '"><span aria-hidden="true">' + it[2] + '</span><b>' + safe(it[1]) + '</b>' + (query ? '<small>' + safe(category.label) + '</small>' : '') + '</button>').join('') : '<p class="rh-empty-search">No pieces match “' + safe(query) + '”.</p>');
     items.querySelectorAll('[data-item]').forEach(b => {
-      b.onclick = () => { if (b.dataset.item) profile.wardrobe[activeCategory] = b.dataset.item; else delete profile.wardrobe[activeCategory]; save(); };
+      b.onclick = () => { const category = b.dataset.category || activeCategory; activeCategory = category; if (b.dataset.item) wardrobe[category] = b.dataset.item; else delete wardrobe[category]; save(); };
     });
-    const worn = describeLook(profile.wardrobe);
-    const saved = profile.outfits.find(o => sameLook(o.wardrobe, profile.wardrobe) && worn.length);
+    const worn = describeLook(wardrobe, catalog);
+    const saved = looks.find(o => sameLook(o.wardrobe, wardrobe) && worn.length);
     const lookName = $('#rhWardrobeLookName');
-    if (lookName) lookName.textContent = saved ? saved.name : worn.length ? worn.length + ' item' + (worn.length === 1 ? '' : 's') + ' selected' : 'Everyday ' + profile.rumiName;
+    if (lookName) lookName.textContent = saved ? saved.name : worn.length ? worn.length + ' item' + (worn.length === 1 ? '' : 's') + ' selected' : 'Everyday ' + (orbie === 'rumi' ? profile.rumiName : orbie.toUpperCase());
     const wornBox = $('#rhWorn');
     if (wornBox) wornBox.innerHTML = worn.length ? worn.map(w => '<span class="rh-chip">' + safe(w) + '</span>').join('') : '<span class="rh-muted">Nothing on yet — pick a piece below.</span>';
     renderCharacter($('#rhHomeCharacter'));
-    window.ShytphoneCompanion?.setWardrobeOverlay?.('<svg viewBox="0 0 200 200" class="sc-wardrobe-overlay" aria-hidden="true">' + accessorySvg() + '</svg>');
+    window.ShytphoneCompanion?.setWardrobeOverlay?.('<svg viewBox="0 0 200 200" class="sc-wardrobe-overlay" aria-hidden="true">' + accessorySvg('rumi') + '</svg>');
   }
   function sameLook(a, b) {
     const ka = Object.keys(a || {}).sort(), kb = Object.keys(b || {}).sort();
     return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k]);
   }
-  function lookEmoji(wardrobe) {
+  function lookEmoji(wardrobe, catalog = catalogFor()) {
     const out = [];
-    categories.forEach(c => { const it = c.items.find(i => i[0] === wardrobe[c.id]); if (it) out.push(it[2]); });
+    catalog.forEach(c => { const it = c.items.find(i => i[0] === wardrobe[c.id]); if (it) out.push(it[2]); });
     return out.slice(0, 5).join(' ') || '·';
   }
   function renderOutfits() {
     const el = $('#rhSavedOutfits');
     if (!el) return;
     const count = $('#rhSavedCount');
-    if (count) count.textContent = profile.outfits.length + ' / ' + MAX_OUTFITS;
-    if (!profile.outfits.length) { el.innerHTML = '<p class="rh-muted">No saved outfits yet.</p>'; return; }
-    el.innerHTML = profile.outfits.map((o, i) => {
-      const current = Object.keys(o.wardrobe).length && sameLook(o.wardrobe, profile.wardrobe);
-      return '<div class="rh-saved-row' + (current ? ' is-current' : '') + '"><span class="rh-saved-emoji" aria-hidden="true">' + safe(lookEmoji(o.wardrobe)) + '</span><strong>' + safe(o.name) + (current ? ' <em>· wearing</em>' : '') + '</strong><button type="button" data-wear="' + i + '"' + (current ? ' disabled' : '') + '>Wear</button><button type="button" data-delete="' + i + '" aria-label="Delete ' + safe(o.name) + '">×</button></div>';
+    if (count) count.textContent = looksFor().length + ' / ' + MAX_OUTFITS;
+    if (!looksFor().length) { el.innerHTML = '<p class="rh-muted">No saved outfits yet.</p>'; return; }
+    el.innerHTML = looksFor().map((o, i) => {
+      const current = Object.keys(o.wardrobe).length && sameLook(o.wardrobe, wardrobeFor());
+      return '<div class="rh-saved-row' + (current ? ' is-current' : '') + '"><span class="rh-saved-emoji" aria-hidden="true">' + safe(lookEmoji(o.wardrobe, catalogFor())) + '</span><strong>' + safe(o.name) + (current ? ' <em>· wearing</em>' : '') + '</strong><button type="button" data-wear="' + i + '"' + (current ? ' disabled' : '') + '>Wear</button><button type="button" data-delete="' + i + '" aria-label="Delete ' + safe(o.name) + '">×</button></div>';
     }).join('');
     el.querySelectorAll('[data-wear]').forEach(b => {
       b.onclick = () => {
-        const o = profile.outfits[Number(b.dataset.wear)];
+        const o = looksFor()[Number(b.dataset.wear)];
         if (!o) return;
-        profile.wardrobe = { ...o.wardrobe };
+        profile.wardrobes[activeOrbie()] = { ...o.wardrobe };
         save();
         wardrobeNote('Now wearing “' + o.name + '”.');
       };
     });
     el.querySelectorAll('[data-delete]').forEach(b => {
       b.onclick = () => {
-        const o = profile.outfits.splice(Number(b.dataset.delete), 1)[0];
+        const o = looksFor().splice(Number(b.dataset.delete), 1)[0];
         save();
         if (o) wardrobeNote('Deleted “' + o.name + '”.');
       };
@@ -540,7 +602,7 @@
 
   function applyToCompanion() {
     window.ShytphoneCompanion?.configureProfile?.({ rumiName: profile.rumiName, userName: profile.userName, useUserName: profile.useUserName, personalities: profile.personalities, intensity: profile.intensity });
-    window.ShytphoneCompanion?.setWardrobeOverlay?.('<svg viewBox="0 0 200 200" class="sc-wardrobe-overlay" aria-hidden="true">' + accessorySvg() + '</svg>');
+    window.ShytphoneCompanion?.setWardrobeOverlay?.('<svg viewBox="0 0 200 200" class="sc-wardrobe-overlay" aria-hidden="true">' + accessorySvg('rumi') + '</svg>');
   }
   function renderAll() {
     draft = { traits: [...profile.personalities] };
@@ -553,7 +615,7 @@
   }
 
   /* ----------------------------------------------------------------- pages */
-  // Rumi's Home is four genuinely separate pages. Every panel is shown or
+  // Orbies is four genuinely separate pages. Every panel is shown or
   // removed through BOTH the class and the `hidden` attribute so a page can
   // never stay stacked under another one.
   const PAGES = ['home', 'personality', 'wardrobe', 'companion'];
@@ -775,21 +837,23 @@
   $('#rhUseUserName').addEventListener('change', () => { renderDirty(); renderVoice(false); });
 
   /* -------------------------------------------------------------- wardrobe */
-  $('#rhClearWardrobe').onclick = () => { profile.wardrobe = {}; save(); wardrobeNote('All accessories removed.'); };
+  $('#rhWardrobeSearch')?.addEventListener('input', () => renderWardrobe());
+  $('#rhWardrobeSearch')?.addEventListener('search', () => renderWardrobe());
+  $('#rhClearWardrobe').onclick = () => { profile.wardrobes[activeOrbie()] = {}; save(); wardrobeNote('All accessories removed.'); };
   $('#rhRandomOutfit').onclick = () => {
-    profile.wardrobe = {};
-    categories.forEach(c => { if (Math.random() > 0.35) profile.wardrobe[c.id] = pickOne(c.items)[0]; });
-    if (!Object.keys(profile.wardrobe).length) { const c = pickOne(categories); profile.wardrobe[c.id] = pickOne(c.items)[0]; }
+    const catalog = catalogFor(); profile.wardrobes[activeOrbie()] = {};
+    catalog.forEach(c => { if (Math.random() > 0.35) wardrobeFor()[c.id] = pickOne(c.items)[0]; });
+    if (!Object.keys(wardrobeFor()).length) { const c = pickOne(catalog); wardrobeFor()[c.id] = pickOne(c.items)[0]; }
     save();
     wardrobeNote('Ta-da! A surprise look ✨');
   };
   $('#rhOutfitForm').addEventListener('submit', e => {
     e.preventDefault();
-    if (!Object.keys(profile.wardrobe).length) { wardrobeNote('Pick at least one item before saving a look.'); return; }
-    if (profile.outfits.length >= MAX_OUTFITS) { wardrobeNote('You can keep up to ' + MAX_OUTFITS + ' looks. Delete one first.'); return; }
+    if (!Object.keys(wardrobeFor()).length) { wardrobeNote('Pick at least one item before saving a look.'); return; }
+    if (looksFor().length >= MAX_OUTFITS) { wardrobeNote('You can keep up to ' + MAX_OUTFITS + ' looks. Delete one first.'); return; }
     const input = $('#rhOutfitName');
-    const name = input.value.trim().slice(0, 32) || 'Look ' + (profile.outfits.length + 1);
-    profile.outfits.unshift({ name, wardrobe: { ...profile.wardrobe } });
+    const name = input.value.trim().slice(0, 32) || 'Look ' + (looksFor().length + 1);
+    looksFor().unshift({ name, wardrobe: { ...wardrobeFor() } });
     input.value = '';
     save();
     wardrobeNote('Saved “' + name + '”.');
@@ -843,12 +907,18 @@
     }
     return shown;
   }
+  window.SheeshMascot?.onChange?.(() => {
+    activeCategory = catalogFor()[0].id;
+    renderHome(); renderWardrobe(); renderOutfits();
+  });
+
   window.RumiHome = {
     open, showTab, save, ready: () => startupPromise,
     getActivePage: () => activePage,
     getProfile: () => JSON.parse(JSON.stringify(profile)),
     getPet: () => ({ ...currentPet() }),
-    act, claimGift
+    act, claimGift,
+    renderCharacters: () => { renderHome(); renderWardrobe(); }
   };
   applyToCompanion();
   renderAll();

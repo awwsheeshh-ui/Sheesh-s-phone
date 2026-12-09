@@ -10,6 +10,7 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(SheeshStoragePlugin::class.java)
         registerPlugin(SheeshMediaPlugin::class.java)
+        registerPlugin(ToolboxPlugin::class.java)
         registerPlugin(SheeshNativePlugin::class.java)
         registerPlugin(RumiPlugin::class.java)
         registerPlugin(RefocusPlugin::class.java)
@@ -34,6 +35,53 @@ class MainActivity : BridgeActivity() {
         }
         dispatchRumiReminderIntent(intent)
         dispatchRumiHomeShortcut(intent)
+        dispatchSheeshNotesIntent(intent)
+        dispatchShytLyfTodoIntent(intent)
+        dispatchSharedImagesIntent(intent)
+    }
+
+    private fun dispatchSharedImagesIntent(intent: android.content.Intent?) {
+        if (intent == null) return
+        val action = intent.action ?: return
+        if (action != android.content.Intent.ACTION_SEND && action != android.content.Intent.ACTION_SEND_MULTIPLE) return
+        val uris = mutableListOf<android.net.Uri>()
+        if (action == android.content.Intent.ACTION_SEND) {
+            @Suppress("DEPRECATION")
+            val single = intent.getParcelableExtra<android.net.Uri>(android.content.Intent.EXTRA_STREAM)
+            if (single != null) uris.add(single)
+        } else {
+            @Suppress("DEPRECATION")
+            val multi = intent.getParcelableArrayListExtra<android.net.Uri>(android.content.Intent.EXTRA_STREAM)
+            if (multi != null) uris.addAll(multi)
+        }
+        if (uris.isEmpty()) return
+        val webView = bridge?.webView ?: return
+        Thread {
+            val mediaEncoded = org.json.JSONArray()
+            val audioEncoded = org.json.JSONArray()
+            for (uri in uris) {
+                runCatching {
+                    val mime = contentResolver.getType(uri) ?: "image/jpeg"
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        val bytes = input.readBytes()
+                        if (bytes.isNotEmpty() && bytes.size <= 24 * 1024 * 1024) {
+                            val b64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                            val dataUrl = "data:$mime;base64,$b64"
+                            if (mime.startsWith("audio/")) audioEncoded.put(dataUrl)
+                            else mediaEncoded.put(dataUrl)
+                        }
+                    }
+                }
+            }
+            if (mediaEncoded.length() > 0) {
+                val js = "window.dispatchEvent(new CustomEvent('sheesh-gallery-import',{detail:{images:${mediaEncoded}}}));"
+                webView.postDelayed({ webView.evaluateJavascript(js, null) }, 800)
+            }
+            if (audioEncoded.length() > 0) {
+                val js = "window.dispatchEvent(new CustomEvent('sheesh-music-import',{detail:{tracks:${audioEncoded}}}));"
+                webView.postDelayed({ webView.evaluateJavascript(js, null) }, 800)
+            }
+        }.start()
     }
 
     override fun onResume() {
@@ -59,8 +107,11 @@ class MainActivity : BridgeActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        dispatchSharedImagesIntent(intent)
         dispatchRumiReminderIntent(intent)
         dispatchRumiHomeShortcut(intent)
+        dispatchSheeshNotesIntent(intent)
+        dispatchShytLyfTodoIntent(intent)
         if (intent.getBooleanExtra("open_updates", false)) {
             bridge?.webView?.post {
                 bridge?.webView?.evaluateJavascript("window.dispatchEvent(new Event('sheesh-update-open'))", null)
@@ -93,6 +144,53 @@ class MainActivity : BridgeActivity() {
                     if (result == "true") {
                         webView.evaluateJavascript(route, null)
                         intent.removeExtra(RumiShortcut.EXTRA_OPEN_RUMI_HOME)
+                    } else if (tries++ < 24) {
+                        webView.postDelayed(this, 500L)
+                    }
+                }
+            }
+        }
+        webView.postDelayed(attempt, 600L)
+    }
+
+
+    /** Open the Notes app when launched from Shytphone's Orbi Note action. */
+    private fun dispatchSheeshNotesIntent(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra("open_sheesh_notes", false) != true) return
+        val webView = bridge?.webView ?: return
+        val ready = "(function(){return typeof window.ShytphoneOpenApp==='function'})()"
+        val open = "window.ShytphoneOpenApp('notes')"
+        val attempt = object : Runnable {
+            private var tries = 0
+            override fun run() {
+                if (intent.getBooleanExtra("open_sheesh_notes", false).not()) return
+                webView.evaluateJavascript(ready) { result ->
+                    if (result == "true") {
+                        webView.evaluateJavascript(open, null)
+                        intent.removeExtra("open_sheesh_notes")
+                    } else if (tries++ < 24) {
+                        webView.postDelayed(this, 500L)
+                    }
+                }
+            }
+        }
+        webView.postDelayed(attempt, 600L)
+    }
+
+    /** Open Shyt Lyf's To-do tab inside Sheesh's Phone (never launch the separate Shytphone app). */
+    private fun dispatchShytLyfTodoIntent(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra("open_shytlyf_todo", false) != true) return
+        val webView = bridge?.webView ?: return
+        val ready = "(function(){return typeof window.ShytphoneOpenApp==='function' && !!window.ShytphoneLyf})()"
+        val open = "window.ShytphoneOpenApp('shytlyf');window.ShytphoneLyf.showTab('todo')"
+        val attempt = object : Runnable {
+            private var tries = 0
+            override fun run() {
+                if (intent.getBooleanExtra("open_shytlyf_todo", false).not()) return
+                webView.evaluateJavascript(ready) { result ->
+                    if (result == "true") {
+                        webView.evaluateJavascript(open, null)
+                        intent.removeExtra("open_shytlyf_todo")
                     } else if (tries++ < 24) {
                         webView.postDelayed(this, 500L)
                     }

@@ -287,7 +287,7 @@ export class Brain {
     const name = (await this.memory.byKey('name'))?.value || '';
     const nm = name ? `, ${name}` : '';
     const seed = this.turn + text.length;
-    const open = (await this.domain.listTasks({ filter: 'open', scope: 'today' }));
+    const open = this.host?.hasDirectAccess?.() ? this.host.listTasks({ filter: 'open' }) : (await this.domain.listTasks({ filter: 'open', scope: 'today' }));
     if (intent === 'chat.greeting') {
       const h = this.now().getHours();
       const part = slots.part || (h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening');
@@ -307,7 +307,8 @@ export class Brain {
     if (this.runtime?.isReady()) {
       const hits = await this.memory.search(text, { limit: 4 });
       const summaries = await this.memory.recentSummaries(2);
-      const prompt = buildPrompt({ memories: hits.map((h) => h.memory), summaries, history: this.history.slice(0, -1), userText: text, now: this.now(), budgetTokens: settings.promptBudget || 380, stateful: !!this.runtime.capabilities?.stateful });
+      const goalsList = this.host?.hasDirectAccess?.() ? this.host.listGoals() : [];
+      const prompt = buildPrompt({ memories: hits.map((h) => h.memory), summaries, history: this.history.slice(0, -1), openTasks: open, goals: goalsList, userText: text, now: this.now(), budgetTokens: settings.promptBudget || 480, stateful: !!this.runtime.capabilities?.stateful });
       const req = { system: prompt.system, messages: prompt.messages, maxTokens: settings.maxTokens || 120, temperature: 0.7 };
       const t1 = Date.now();
       const g = await ensureText(this.runtime, req, onToken);
@@ -327,7 +328,7 @@ export class Brain {
     const nm = name ? `, ${name}` : '';
     const kind = /\b(joke|story|poem|song|riddle)\b/.test(t) ? 'creative' : /^(?:why|how|what|who|when|where|explain|define|tell me)\b/.test(t) ? 'question' : /\?\s*$/.test(t) ? 'question' : 'statement';
     const topic = text.replace(/[?!.]+$/, '').slice(0, 48);
-    const why = modelFailed ? 'my language model gave me nothing for that one' : 'my language model isn\'t loaded right now (Rumi → Model & Diagnostics)';
+    const why = modelFailed ? 'my language model gave me nothing for that one' : 'my language model isn\'t loaded right now (Claude Rumi → Model)';
     const options = {
       question: [
         `That's a general-knowledge question${nm}, and ${why}. I can still answer anything about *you*, your tasks, goals, habits and day.`,

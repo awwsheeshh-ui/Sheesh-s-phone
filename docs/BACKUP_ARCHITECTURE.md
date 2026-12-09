@@ -34,7 +34,7 @@ Sheesh Backup Engine is the permanent, modular, offline-first backup and restore
 | `notes` | 20 | `notes` snapshot, legacy KV keys, Secret Notes PBKDF2 PIN record |
 | `todos` | 25 | `todos` snapshot |
 | `goals` | 30 | `goals` snapshot, `shytphone-goals-v1`, `shytphone-goal-tasks-v1` |
-| `journals` | 35 | `claude_journal` snapshot, `journal_media` rows + binary files |
+| `journals` | 35 | `claude_journal` and `claude_journal2` (Journal 2) snapshots, `journal_media` rows + binary files |
 | `life_trackers` | 40 | `shytlyf`, `sheeshlyf`, `sheeshlyf2` snapshots + KV keys |
 | `records` | 45 | `shytphone-records-v1` custom progress trackers |
 | `music_library` | 50 | `media_items(kind="music")`, playback prefs + audio files |
@@ -65,3 +65,9 @@ Ordinary Rumi memories and consent switches only. Private/sensitive memories, re
 nudge state and "don't suggest" rules are device-only (`noBackupFilesDir/rumi-private/`) and never exported.
 Import merges by id (newer `updatedAt`), drops private/sensitive items, never enables implicit learning.
 See `docs/RUMI_MEMORY.md`.
+
+
+## Rumi mascot selection
+
+The `rumi_customizations` payload carries an additive optional `active_mascot` (`rumi` | `blue`) key. Missing or unknown values keep/fall back to Rumi, so schema version 1 is unchanged. See `docs/BLUE_MASCOT.md`.
+

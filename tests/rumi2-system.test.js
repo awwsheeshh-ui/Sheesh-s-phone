@@ -281,13 +281,13 @@ test('Rumi 2.0 Proactive Engine respects quiet hours, cooldowns, and generates d
   assert.match(report.summaryText, /Daily Report/);
 });
 
-test('Rumi 2.0 Dedicated App UI mounts, switches all 5 tabs, and remains isolated from Rumi 1.0', () => {
+test('Rumi 2.0 Dedicated App UI mounts, switches all 4 tabs, and remains isolated from Rumi 1.0', () => {
   const { win } = makeFakeHostEnv();
   const app = win.Rumi2App.createRumi2App({ doc: win.document, win });
   app.open();
 
   const tabs = win.document.querySelectorAll('[data-rumi2-tab]');
-  assert.equal(tabs.length, 5);
+  assert.equal(tabs.length, 4);
   app.switchTab('memory');
   assert.equal(win.document.getElementById('rumi2PageMemory').classList.contains('hidden'), false);
   app.switchTab('brain');
@@ -393,9 +393,14 @@ test('Rumi 2.0 Live Streaming: renders assistant bubble immediately, appends tok
     return { cancelled: true };
   };
   let lastTurnId = '';
+  let firstTokenDelivered;
+  const firstToken = new Promise(resolve => { firstTokenDelivered = resolve; });
   win.Capacitor.Plugins.Rumi2.generate = async ({ turnId }) => {
     lastTurnId = turnId;
-    setTimeout(() => (listeners.rumi2AiToken || []).forEach(fn => fn({ turnId, token: 'Hello ' })), 15);
+    setTimeout(() => {
+      (listeners.rumi2AiToken || []).forEach(fn => fn({ turnId, token: 'Hello ' }));
+      firstTokenDelivered();
+    }, 15);
     setTimeout(() => (listeners.rumi2AiToken || []).forEach(fn => fn({ turnId, token: 'world!' })), 45);
     setTimeout(() => (listeners.rumi2AiDone || []).forEach(fn => fn({ turnId, text: 'Hello world!' })), 75);
     return { started: true, turnId };
@@ -410,8 +415,8 @@ test('Rumi 2.0 Live Streaming: renders assistant bubble immediately, appends tok
   assert.ok(win.document.getElementById('rumi2StreamingText'), 'streaming message bubble rendered immediately');
   assert.ok(win.document.getElementById('rumi2StopBtn'), 'Stop button visible during generation');
 
-  // After first token arrives, the existing node updates progressively
-  await new Promise(r => setTimeout(r, 25));
+  // After the first token arrives, the existing node updates progressively.
+  await firstToken;
   assert.equal(win.document.getElementById('rumi2StreamingText').textContent, 'Hello ');
 
   await sendPromise;

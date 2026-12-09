@@ -43,17 +43,17 @@ object RumiShortcut {
     fun shortcutId(page: String): String = SHORTCUT_ID_PREFIX + page
 
     fun shortLabel(page: String): String = when (page) {
-        PAGE_PERSONALITY -> "Rumi's Personality"
-        PAGE_WARDROBE -> "Rumi's Wardrobe"
-        PAGE_COMPANION -> "Rumi's Companion"
-        else -> "Rumi's Home"
+        PAGE_PERSONALITY -> "Orbie Personality"
+        PAGE_WARDROBE -> "Orbie Wardrobe"
+        PAGE_COMPANION -> "Orbie Settings"
+        else -> "Orbies"
     }
 
     fun longLabel(page: String): String = when (page) {
-        PAGE_PERSONALITY -> "Open Rumi's personality page"
-        PAGE_WARDROBE -> "Open Rumi's wardrobe"
-        PAGE_COMPANION -> "Open Rumi's companion controls"
-        else -> "Open Rumi's Home"
+        PAGE_PERSONALITY -> "Open Orbie personality settings"
+        PAGE_WARDROBE -> "Open the equipped Orbie's wardrobe"
+        PAGE_COMPANION -> "Open Orbie companion settings"
+        else -> "Open Orbies"
     }
 
     const val APP_PACKAGE = "com.awwsheeshh.sheeshsphone"

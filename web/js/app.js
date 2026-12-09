@@ -33,10 +33,13 @@
     legacyKeys.forEach(k=>{const value=localStorage.getItem(k);if(value!==null)localStorage.setItem(accountScope+k,value);localStorage.removeItem(k)});
     localStorage.setItem('shytphone-account-storage-migrated-v1','1');
   }
+  // preferences.js loads AFTER this script. Queue early writes so they are still tracked as local changes
+  // (otherwise the sync layer sees them later as a foreign difference and shows the "Apply synced preferences" prompt).
+  const notifyPrefChanged=key=>{if(window.ShytphonePreferences?.changed)window.ShytphonePreferences.changed(key);else(window.__shytphonePrefQueue=window.__shytphonePrefQueue||[]).push(key)};
   const scopedStorage={
     getItem:key=>localStorage.getItem(accountScope+key),
-    setItem:(key,value)=>{localStorage.setItem(accountScope+key,String(value));window.ShytphonePreferences?.changed(key)},
-    removeItem:key=>{localStorage.removeItem(accountScope+key);window.ShytphonePreferences?.changed(key)}
+    setItem:(key,value)=>{localStorage.setItem(accountScope+key,String(value));notifyPrefChanged(key)},
+    removeItem:key=>{localStorage.removeItem(accountScope+key);notifyPrefChanged(key)}
   };
   try { tg?.ready(); tg?.expand(); } catch (_) {}
 
@@ -46,9 +49,11 @@
   const musicView = document.getElementById('musicView');
   const musicV2View = document.getElementById('v2_musicView');
   const appStoreView = document.getElementById('appStoreView');
+  const toolboxView = document.getElementById('toolboxView');
   const aboutView = document.getElementById('aboutView');
   const notesView = document.getElementById('notesView');
   const claudeJournalView = document.getElementById('claudeJournalView');
+  const journal2View = document.getElementById('journal2View');
   const rumiDailyView=document.getElementById('rumiDailyView');
   const rumiAiView=document.getElementById('rumiAiView');
   const rumiChatView=document.getElementById('rumiChatView');
@@ -401,7 +406,6 @@
     const appInfoBtn=document.getElementById('rumiAppInfoBtn');
     const hideBtn=document.getElementById('rumiNativeHideBtn');
     const resetBtn=document.getElementById('rumiNativeResetBtn');
-    const panelBtn=document.getElementById('rumiNativePanelBtn');
     const sizeInput=document.getElementById('rumiNativeSize');
     const sizeVal=document.getElementById('rumiNativeSizeVal');
     const sizePreviewArt=document.getElementById('rumiNativeSizePreview');
@@ -423,7 +427,7 @@
       const profList=document.getElementById('rumiProfileList');
       if(profList)profList.innerHTML='<small>App personality profiles are configurable in the Android APK build.</small>';
       const tkList=document.getElementById('rumiToolkitSlotList');
-      if(tkList)tkList.innerHTML='<small>Double-tap Radial Toolkit (Screenshot, Quick Note, Lock, Back, Flashlight, Media) is active in the Android APK build.</small>';
+      if(tkList)tkList.innerHTML='<small>Long-press quick actions (Screenshot, To-do, Hide, Pat, Note and Quick action) are active in the Android APK build.</small>';
       return;
     }
     const st=await rumiApi.getStatus();
@@ -458,14 +462,10 @@
       resetBtn.disabled=!canDraw;
       resetBtn.onclick=async()=>{await rumiApi.resetPosition();renderRumiNativeSettings()};
     }
-    if(panelBtn){
-      panelBtn.disabled=!canDraw;
-      panelBtn.onclick=async()=>{await rumiApi.openInteractionPanel();renderRumiNativeSettings()};
-    }
     if(sizeInput&&sizeVal){
       const dp=Number(st.sizeDp)||88;
       sizeInput.value=String(dp);sizeVal.textContent=dp+' dp';
-      if(sizePreviewArt){sizePreviewArt.innerHTML=window.ShytCompanionArt?.svg?.()||'♡';sizePreviewArt.style.width=dp+'px';sizePreviewArt.style.height=dp+'px'}
+      if(sizePreviewArt){sizePreviewArt.innerHTML=window.SheeshMascot?.avatarSvg?.()||window.ShytCompanionArt?.svg?.()||'♡';sizePreviewArt.style.width=dp+'px';sizePreviewArt.style.height=dp+'px'}
       sizeInput.oninput=()=>{const nextSize=Number(sizeInput.value);sizeVal.textContent=nextSize+' dp';rumiApi.updateConfig({sizeDp:nextSize}).catch(()=>{})};
       sizeInput.onchange=async()=>{await rumiApi.updateConfig({sizeDp:Number(sizeInput.value)});renderRumiNativeSettings()};
     }
@@ -609,50 +609,59 @@
       });
     }
 
-    // Radial Toolkit Slot Configuration (Phase 7)
+    // Orbie's fixed six-action panel: only Quick action is configurable.
     const tkList=document.getElementById('rumiToolkitSlotList');
     const tkRestoreBtn=document.getElementById('rumiToolkitRestoreBtn');
-    if(tkList&&rumiApi.getToolkitConfig){
-      const tkCfg=st.toolkit&&Array.isArray(st.toolkit.slots)?st.toolkit:await rumiApi.getToolkitConfig();
-      const slots=Array.isArray(tkCfg?.slots)?tkCfg.slots:[];
-      const catalog=Array.isArray(tkCfg?.catalog)?tkCfg.catalog:[];
+    if(tkList){
+      const tkCfg=st.toolkit||await rumiApi.getToolkitConfig();
+      const enabled=tkCfg.quickActionEnabled!==false;
+      const appResult=await rumiApi.getQuickActionApps?.()||{apps:[]};
+      const apps=Array.isArray(appResult.apps)?appResult.apps:[];
       tkList.innerHTML='';
-      slots.forEach((slot,idx)=>{
-        const row=document.createElement('div');row.className='rumi-toolkit-slot-row';
-        const idxEl=document.createElement('span');idxEl.className='rumi-toolkit-slot-idx';idxEl.textContent=String(idx+1);
-        const sel=document.createElement('select');
-        catalog.forEach(item=>{
-          const opt=document.createElement('option');opt.value=item.id;opt.textContent=item.label+(item.description?' — '+item.description:'');sel.appendChild(opt);
-        });
-        sel.value=slot.actionId;
-        sel.onchange=async()=>{
-          const next=slots.map((s,i)=>i===idx?{...s,actionId:sel.value}:s);
-          await rumiApi.saveToolkitSlots(next);renderRumiNativeSettings();
-        };
-        const upBtn=document.createElement('button');upBtn.type='button';upBtn.className='rumi-toolkit-move';upBtn.textContent='↑';upBtn.disabled=idx===0;
-        upBtn.onclick=async()=>{
-          if(idx<=0)return;
-          const copy=[...slots];const [moved]=copy.splice(idx,1);copy.splice(idx-1,0,moved);
-          await rumiApi.saveToolkitSlots(copy);renderRumiNativeSettings();
-        };
-        const dnBtn=document.createElement('button');dnBtn.type='button';dnBtn.className='rumi-toolkit-move';dnBtn.textContent='↓';dnBtn.disabled=idx===slots.length-1;
-        dnBtn.onclick=async()=>{
-          if(idx>=slots.length-1)return;
-          const copy=[...slots];const [moved]=copy.splice(idx,1);copy.splice(idx+1,0,moved);
-          await rumiApi.saveToolkitSlots(copy);renderRumiNativeSettings();
-        };
-        const enBtn=document.createElement('button');enBtn.type='button';enBtn.className='settings-toggle'+(slot.enabled!==false?' is-on':'');
-        enBtn.setAttribute('role','switch');enBtn.setAttribute('aria-checked',String(slot.enabled!==false));enBtn.innerHTML='<span></span>';
-        enBtn.onclick=async()=>{
-          const next=slots.map((s,i)=>i===idx?{...s,enabled:s.enabled===false}:s);
-          await rumiApi.saveToolkitSlots(next);renderRumiNativeSettings();
-        };
-        row.append(idxEl,sel,upBtn,dnBtn,enBtn);
-        tkList.appendChild(row);
+      const toggleRow=document.createElement('div');
+      toggleRow.className='rumi-toolkit-slot-row';
+      const toggleLabel=document.createElement('strong');
+      toggleLabel.textContent='Quick action button';
+      toggleLabel.style.flex='1';
+      const toggleBtn=document.createElement('button');
+      toggleBtn.type='button';
+      toggleBtn.className='settings-toggle'+(enabled?' is-on':'');
+      toggleBtn.setAttribute('role','switch');
+      toggleBtn.setAttribute('aria-checked',String(enabled));
+      toggleBtn.setAttribute('aria-label','Enable Quick action');
+      toggleBtn.innerHTML='<span></span>';
+      toggleBtn.onclick=async()=>{await rumiApi.saveQuickActionSettings({enabled:!enabled});renderRumiNativeSettings()};
+      toggleRow.append(toggleLabel,toggleBtn);
+      tkList.appendChild(toggleRow);
+
+      const appRow=document.createElement('div');
+      appRow.className='rumi-toolkit-slot-row';
+      const appLabel=document.createElement('label');
+      appLabel.textContent='Launch app';
+      appLabel.style.minWidth='86px';
+      const appSelect=document.createElement('select');
+      appSelect.disabled=!enabled;
+      const placeholder=document.createElement('option');
+      placeholder.value='';
+      placeholder.textContent='Choose an installed app';
+      appSelect.appendChild(placeholder);
+      apps.forEach(app=>{
+        const opt=document.createElement('option');
+        opt.value=app.packageName;
+        opt.textContent=app.label;
+        appSelect.appendChild(opt);
       });
+      appSelect.value=tkCfg.quickActionPackage||'';
+      appSelect.onchange=async()=>{await rumiApi.saveQuickActionSettings({packageName:appSelect.value});renderRumiNativeSettings()};
+      appRow.append(appLabel,appSelect);
+      tkList.appendChild(appRow);
+      const hint=document.createElement('small');
+      hint.textContent='The other five tiles stay fixed. Choose any installed app for the sixth tile; long-press that tile to change it quickly.';
+      tkList.appendChild(hint);
       if(tkRestoreBtn){
         tkRestoreBtn.disabled=false;
-        tkRestoreBtn.onclick=async()=>{await rumiApi.restoreToolkitDefaults();renderRumiNativeSettings()};
+        tkRestoreBtn.textContent='Clear Quick action app';
+        tkRestoreBtn.onclick=async()=>{await rumiApi.saveQuickActionSettings({packageName:''});renderRumiNativeSettings()};
       }
     }
   }
@@ -1065,6 +1074,7 @@
   const storeIcons={
     gallery:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
     journal:'<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19l-4 1z"/><path d="m14 7 3 3"/>',
+    journal2:'<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19l-4 1z"/><path d="m14 7 3 3"/><path d="M16 16h4l-4 4h4"/>',
     sheeshLyf:'<path d="M12 21v-9"/><path d="M12 13c0-4-3-6-7-6 0 4 3 6 7 6z"/><path d="M12 11c0-3 2-5 6-5 0 3-2 5-6 5z"/>',
     sheeshLyf2:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.5 2.5 4.5-5"/>',
     notes:'<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
@@ -1085,6 +1095,7 @@
   const storeIcon=(route,cls)=>'<svg viewBox="0 0 24 24" aria-hidden="true"'+(cls?' class="'+cls+'"':'')+'>'+(storeIcons[route]||storeIcons.fallback)+'</svg>';
   const storeCatalog={
     gallery:{category:'Personal',tone:['#70d7c0','#278c91'],tagline:'A private home for your photos.',description:'Keep your personal photos together, browse them in a calm grid, and sync your gallery with your Shytphone bot.',highlights:['Calm, browsable photo grid','Syncs with your Shytphone bot','All your photos in one place']},
+    journal2:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'New',tagline:'A journal you flip through day by day.',description:'Covers with your own text, a default page for every journal, and pages that open on this week\'s Monday with a real page turn.',highlights:['Cover designs with custom text','One default page for every new day','Page number and day on every page']},
     journal:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'Creative',tagline:'Paper, stickers and your own pages.',description:'Design journal pages with paper styles, templates, stickers, shapes, drawing, text and photos.',highlights:['Paper styles and page templates','Stickers, shapes and drawing','Add text and photos to any page']},
     sheeshLyf:{category:'Personal',tone:['#6a63d8','#ff9e7a'],badge:'Featured',tagline:'Grow your days like a garden.',description:'Plan your day under a live sky, grow habits as plants, break goals into steps, focus until sunset and keep a mood diary.',highlights:['A live sky that follows your day','Habits that grow as plants','Focus until sunset and a mood diary']},
     sheeshLyf2:{category:'Personal',tone:['#0d7c7a','#17a3a0'],tagline:'Tasks, habits, goals and plans in one place.',description:'A planner where tasks, habits, goals and plans link together. Plans can have subpages, and tags work across everything.',highlights:['Today brings tasks, habits and goals together','Plans with subpages, like a bucket list','Tags across everything']},
@@ -1174,22 +1185,67 @@
   document.getElementById('storeSearch')?.addEventListener('input',e=>{storeQuery=e.target.value;renderStore()});
   appStoreView?.addEventListener('keydown',e=>{if(e.key==='Escape'&&storeSelected){e.stopPropagation();storeSelected=null;renderStore()}});
 
+  const rumiPending = new Map();
+  function rumiErrorPanel(view, title, message) {
+    if (!view) return;
+    view.innerHTML = '';
+    const box = document.createElement('div');
+    box.style.cssText = 'padding:24px;color:var(--text,#eef0f6)';
+    const h = document.createElement('strong'); h.textContent = title + ' could not open';
+    const p = document.createElement('p'); p.textContent = String(message || 'Unknown error');
+    const back = document.createElement('button'); back.type = 'button'; back.textContent = 'Back'; back.className = 'back-btn';
+    back.addEventListener('click', () => window.SheeshCloseApp?.());
+    box.append(h, p, back); view.appendChild(box);
+  }
+  function runRumiOpen(view, title, open, isReady, readyEvent, hubMode = false) {
+    const attempt = () => {
+      try {
+        Promise.resolve(open()).catch(e => {
+          console.warn('[' + title + '] open failed', e);
+          if (!hubMode) rumiErrorPanel(view, title, e?.message || e);
+        });
+      } catch (e) {
+        console.warn('[' + title + '] open failed', e);
+        if (!hubMode) rumiErrorPanel(view, title, e?.message || e);
+      }
+    };
+    if (isReady()) { attempt(); return; }
+    if (rumiPending.has(title)) return;
+    if (view && !view.children.length) view.innerHTML = '<div style="padding:24px">Loading ' + title + '…</div>';
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true; clearTimeout(timer); clearInterval(poll); rumiPending.delete(title);
+      if (readyEvent) window.removeEventListener(readyEvent, onReady);
+      if (isReady()) attempt();
+      else rumiErrorPanel(view, title, 'Its script did not load. Please restart the app or reinstall the latest build.');
+    };
+    const onReady = () => finish();
+    if (readyEvent) window.addEventListener(readyEvent, onReady);
+    const poll = setInterval(() => { if (isReady()) finish(); }, 150);
+    const timer = setTimeout(finish, 4000);
+    rumiPending.set(title, true);
+  }
+
   function openApp(name) {
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, musicView, musicV2View, appStoreView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView].forEach(v => v && v.classList.add('hidden'));
     // The diagnostics screen keeps a native event subscription while open. Left
     // subscribed behind another view it became a second executor for tool calls
     // the chat was already answering, and two tool-result turns desynced the
     // conversation. Leaving any view drops it; the hub re-opens it per page.
     try { window.RumiAi?.close?.(); } catch (_) {}
     if (name === 'appstore') { appStoreView?.classList.remove('hidden'); renderStore(); }
+    if (name === 'toolbox') { toolboxView?.classList.remove('hidden'); window.ToolboxApp?.open?.(); }
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'music') { musicView?.classList.remove('hidden'); window.ShytphoneMusic?.open(); }
     if (name === 'musicV2') { musicV2View?.classList.remove('hidden'); window.ShytphoneMusicV2?.open(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
+    if (name !== 'journal2') { try { window.ShytphoneJournal2?.close(); } catch (_) {} }
     if (name === 'journal') { claudeJournalView?.classList.remove('hidden'); window.ShytphoneClaudeJournal?.open(); }
+    if (name === 'journal2') { journal2View?.classList.remove('hidden'); window.ShytphoneJournal2?.open(); }
     if (name !== 'sheeshLyf') window.SheeshLyf?.close();
     if (name !== 'sheeshLyf2') window.SheeshLyf2?.close();
     if (name === 'sheeshLyf2') { try { window.ShytphoneClaudeJournal?.close(); } catch (_) {} sheeshLyf2View?.classList.remove('hidden'); window.SheeshLyf2?.open(); }
@@ -1211,32 +1267,18 @@
     // where it used to.
     if (name === 'geminiRumi' || name === 'rumi2') {
       rumi2View?.classList.remove('hidden');
-      try {
-        (window.__rumi2App || (window.__rumi2App = window.Rumi2App?.createRumi2App?.()))?.open?.();
-      } catch (e) {
-        if (rumi2View) rumi2View.innerHTML = `<div style="padding:24px"><strong>Gemini Rumi error</strong><p>${String(e?.message || e)}</p><button onclick="window.SheeshCloseApp?.()">Back</button></div>`;
-      }
+      runRumiOpen(rumi2View, 'Gemini Rumi', () => {
+        const instance = window.__rumi2App || (window.__rumi2App = window.Rumi2App?.createRumi2App?.());
+        return instance?.open?.();
+      }, () => !!window.Rumi2App, 'rumi2:ready');
     }
     if (name === 'claudeRumi') {
       claudeRumiView?.classList.remove('hidden');
-      const openClaude = () => {
-        try {
-          window.ClaudeRumiApp?.open?.(claudeRumiView);
-        } catch (e) {
-          if (claudeRumiView) claudeRumiView.innerHTML = `<div style="padding:24px"><strong>Claude Rumi error</strong><p>${String(e?.message || e)}</p><button onclick="window.SheeshCloseApp?.()">Back</button></div>`;
-        }
-      };
-      if (window.ClaudeRumiApp?.open) openClaude();
-      else {
-        if (claudeRumiView && !claudeRumiView.children.length) claudeRumiView.innerHTML = '<div style="padding:24px">Loading Claude Rumi…</div>';
-        window.addEventListener('claude-rumi:ready', openClaude, { once: true });
-      }
+      runRumiOpen(claudeRumiView, 'Claude Rumi', () => window.ClaudeRumiApp?.open?.(claudeRumiView), () => !!window.ClaudeRumiApp?.open, 'claude-rumi:ready');
     }
     if (name === 'rumiAi' || name === 'rumiChat' || name === 'rumiAiHub') {
       rumiHubView?.classList.remove('hidden');
-      try {
-        window.RumiAiHub?.open?.({ page: name === 'rumiAi' ? 'model' : 'chat' });
-      } catch (_) {}
+      runRumiOpen(rumiHubView, 'Rumi AI', () => window.RumiAiHub?.open?.({ page: name === 'rumiAi' ? 'model' : 'chat' }), () => !!window.RumiAiHub?.open, null, true);
     }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
@@ -1245,6 +1287,7 @@
     try { window.SheeshLyf?.close(); } catch (_) {}
     try { window.SheeshLyf2?.close(); } catch (_) {}
     try { window.ShytphoneClaudeJournal?.close(); } catch (_) {}
+    try { window.ShytphoneJournal2?.close(); } catch (_) {}
     try { window.ShytphoneRecords?.close?.(); } catch (_) {}
     try { window.ShytphoneRefocus?.close?.(); } catch (_) {}
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();
@@ -1252,7 +1295,7 @@
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { window.RumiAi?.close?.(); } catch (_) {}
     try { window.ClaudeRumiApp?.close?.(); } catch (_) {}
     try { tg?.BackButton?.hide(); } catch (_) {}
@@ -1276,6 +1319,7 @@
     if (musicView && !musicView.classList.contains('hidden') && window.ShytphoneMusic?.back?.()) return true;
     if (musicV2View && !musicV2View.classList.contains('hidden') && window.ShytphoneMusicV2?.back?.()) return true;
     if (claudeJournalView && !claudeJournalView.classList.contains('hidden') && window.ShytphoneClaudeJournal?.back?.()) return true;
+    if (journal2View && !journal2View.classList.contains('hidden') && window.ShytphoneJournal2?.back?.()) return true;
     if (listSheet && !listSheet.classList.contains('hidden')) { listSheet.classList.add('hidden'); return true; }
     if (shytLyfView && !shytLyfView.classList.contains('hidden') && document.querySelector('#lyfPanel [data-goal-cancel]')) { document.querySelector('#lyfPanel [data-goal-cancel]').click(); return true; }
     if (shytLyfView && !shytLyfView.classList.contains('hidden') && lyfTab !== 'todo') { lyfTab='todo'; renderShytLyf(); return true; }
@@ -1283,7 +1327,7 @@
     if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden');currentNoteId=null;formatToolbar?.classList.remove('open');return true; }
     if (refocusView && !refocusView.classList.contains('hidden') && window.ShytphoneRefocus?.back?.()) return true;
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, rumi2View].some(v=>v&&!v.classList.contains('hidden'));
+    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, rumi2View].some(v=>v&&!v.classList.contains('hidden'));
     if(!anyOpen)return false;
     closeApp();
     return true;
@@ -2284,8 +2328,11 @@
   }
   function renderLyfTodo(panel){
     const node=todoView;if(!node)return;
-    if(taskEditor)node.appendChild(taskEditor);if(listSheet)node.appendChild(listSheet);
-    panel.replaceChildren(node);node.classList.remove('hidden');node.classList.add('lyf-embedded-todo','lyf-todo-tabs-inline');
+    if(listSheet)node.appendChild(listSheet);
+    panel.replaceChildren(node);
+    // Keep the task editor at the document level: embedded To-do sits inside
+    // a clipped Shyt Lyf panel, which must not constrain the editor viewport.
+    if(taskEditor && taskEditor.parentElement !== document.body) document.body.appendChild(taskEditor);node.classList.remove('hidden');node.classList.add('lyf-embedded-todo','lyf-todo-tabs-inline');
     node.querySelector('.todo-tools')?.classList.add('lyf-tools-hidden');
     node.querySelector('#todoTabs')?.classList.add('lyf-embedded-switcher');
     const progress=node.querySelector('#todoProgress'),tabs=node.querySelector('#todoTabs'),scroll=node.querySelector('#todoScroll');
@@ -2621,3 +2668,4 @@
   try { renderHomeWidget(); } catch(_) {}
   try { renderNotes(); } catch(_) {}
 })();
+

@@ -1,5 +1,5 @@
-/* Settings layout regressions: readable contrast in every theme, compact
- * update buttons, comfortable touch targets, sane alignment. */
+/* Settings and Orbies layout regressions: readable contrast in every theme,
+ * compact update buttons, comfortable touch targets, sane alignment. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,8 +17,8 @@ function boot(theme) {
   window.document.head.appendChild(style);
   window.document.body.setAttribute('data-theme', theme);
   window.document.documentElement.setAttribute('data-theme', theme);
-  // Reveal what the audit must inspect: the two settings surfaces, every Rumi
-  // Home page, and the update buttons that are hidden until they are needed.
+  // Reveal what the audit must inspect: the two settings surfaces, every
+  // Orbies page, and update buttons that are hidden until they are needed.
   for (const id of ['settingsView', 'rumiHomeView']) window.document.getElementById(id)?.classList.remove('hidden');
   window.document.querySelectorAll('[data-rh-panel]').forEach(p => { p.classList.remove('hidden'); p.removeAttribute('hidden'); });
   window.document.querySelectorAll('.updater-actions button.hidden, .updater-progress-wrap.hidden, .updater-changelog.hidden').forEach(b => b.classList.remove('hidden'));
@@ -94,7 +94,7 @@ function isLargeText(el, window) {
 }
 
 for (const theme of ['dark', 'light']) {
-  test(`Settings and Rumi Home text meets WCAG AA contrast in the ${theme} theme`, () => {
+  test(`Settings and Orbies text meets WCAG AA contrast in the ${theme} theme`, () => {
     const dom = boot(theme);
     const { window } = dom;
     const failures = [];
@@ -181,11 +181,11 @@ test('Settings controls keep comfortable touch targets and sane alignment', () =
   // the action column follows its content instead of a fixed 54px track
   assert.match(window.getComputedStyle(d.querySelector('#settingsView .settings-card')).gridTemplateColumns, /42px minmax\(0, ?1fr\) auto/);
   const action = d.querySelector('#settingsView .settings-action');
-  assert.ok(px(action, 'minHeight') >= 38, 'the Rumi\'s Home action is a comfortable target');
+  assert.ok(px(action, 'minHeight') >= 38, 'the Orbies action is a comfortable target');
   assert.equal(window.getComputedStyle(action).whiteSpace, 'nowrap', 'its label never wraps into a narrow column');
   // button rows
   for (const b of d.querySelectorAll('#settingsView .sc-btn-row button')) assert.ok(px(b, 'minHeight') >= 40, b.id + ' min-height');
-  // Rumi Home tabs and the shortcut button
+  // Orbies tabs and the shortcut button
   for (const t of d.querySelectorAll('#rumiHomeView .rh-tab')) assert.ok(px(t, 'minHeight') >= 40, 'tab ' + t.dataset.rhTab + ' is tappable');
   const shortcut = d.getElementById('rhAddShortcut');
   assert.ok(px(shortcut, 'width') >= 40 && px(shortcut, 'height') >= 40, 'Add to Home Screen is a comfortable target');

@@ -80,10 +80,10 @@ class RumiShortcutUnitTest {
 
     @Test
     fun `labels are human readable and page specific`() {
-        assertEquals("Rumi's Home", RumiShortcut.shortLabel(RumiShortcut.PAGE_HOME))
-        assertEquals("Rumi's Wardrobe", RumiShortcut.shortLabel(RumiShortcut.PAGE_WARDROBE))
-        assertEquals("Rumi's Companion", RumiShortcut.shortLabel(RumiShortcut.PAGE_COMPANION))
-        assertEquals("Rumi's Personality", RumiShortcut.shortLabel(RumiShortcut.PAGE_PERSONALITY))
+        assertEquals("Orbies", RumiShortcut.shortLabel(RumiShortcut.PAGE_HOME))
+        assertEquals("Orbie Wardrobe", RumiShortcut.shortLabel(RumiShortcut.PAGE_WARDROBE))
+        assertEquals("Orbie Settings", RumiShortcut.shortLabel(RumiShortcut.PAGE_COMPANION))
+        assertEquals("Orbie Personality", RumiShortcut.shortLabel(RumiShortcut.PAGE_PERSONALITY))
         for (page in RumiShortcut.PAGES) {
             assertTrue(RumiShortcut.shortLabel(page).isNotBlank())
             assertTrue(RumiShortcut.longLabel(page).length > RumiShortcut.shortLabel(page).length)

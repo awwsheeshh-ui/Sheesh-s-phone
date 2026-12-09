@@ -187,19 +187,23 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   // second, separately rendered in-app Rumi).
   assert.ok(svc.includes('val hidden = RumiPrefs.isHidden(this) || hiddenForCurrentApp || hiddenForCapture'));
   assert.ok(!/RumiPrefs\.isHidden\(this\) \|\| appInForeground/.test(svc));
-  // The interaction panel leads with affections (pet / feed / hug / play) plus
-  // daily / home / gallery / study. The radial utility ring (torch, screenshot,
-  // media, quick note, lock) lives in the toolkit catalog instead.
+  // The old double-tap interaction panel is permanently removed. Utilities
+  // remain available from the long-press quick-action catalog.
   const toolkitPrefs = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitPreferences.kt');
-  assert.ok(svc.includes('COMPANION') && svc.includes('CompanionIconView'));
-  assert.ok(svc.includes('Triple("pet"') && svc.includes('Triple("feed"') && svc.includes('Triple("hug"') && svc.includes('Triple("play"'));
-  assert.ok(svc.includes('"Daily check-in"') && svc.includes('"Gallery"') && svc.includes('"Study mode"'));
-  assert.ok(toolkitPrefs.includes('"Screenshot"') && toolkitPrefs.includes('"Flashlight"') && toolkitPrefs.includes('"Media"'));
-  assert.ok(!svc.includes('Triple("tools", "Tools")')); assert.ok(!svc.includes('Triple("dance", "Dance")'));
-  assert.ok(svc.includes('now - lastTapAtMs in 1L..320L') && svc.includes('toolkitController?.openMainToolkit()'));
+  assert.ok(!svc.includes('showInteractionPanel') && !svc.includes('dismissInteractionPanel'));
+  assert.ok(!plugin.includes('openInteractionPanel'));
+  assert.ok(toolkitPrefs.includes('"Screenshot"') && toolkitPrefs.includes('"To-do"') && toolkitPrefs.includes('"Quick action"'));
+  assert.ok(svc.includes('now - lastTapAtMs in 1L..320L') && svc.includes('Double tap never opens an interface'));
+  assert.ok(svc.includes('toolkitController?.openMainToolkit()'));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiSharedOverlayView.kt')));
-  assert.ok(!svc.includes('Triple("screenshot", "Screenshot")'));
-  assert.ok(toolkitPrefs.includes('ACTION_SCREENSHOT') && toolkitPrefs.includes('ACTION_FLASHLIGHT'));
+  assert.ok(toolkitPrefs.includes('ACTION_SCREENSHOT') && toolkitPrefs.includes('ACTION_TODO') && toolkitPrefs.includes('ACTION_QUICK'));
+  const mainActivity = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/MainActivity.kt');
+  const toolkitController = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitController.kt');
+  const shytLyfCss = read('web/css/shyt-lyf-redesign.css');
+  assert.ok(toolkitController.includes('launchExternalApp(context.packageName, "open_shytlyf_todo")'));
+  assert.ok(mainActivity.includes('dispatchShytLyfTodoIntent(intent)') && mainActivity.includes("window.ShytphoneLyf.showTab('todo')"));
+  assert.ok(shytLyfCss.includes('--lyf-bg:#cfd2df') && shytLyfCss.includes('#e5a51f') && shytLyfCss.includes('#a697d3'));
+
   assert.ok(plugin.includes('handleOnStart') && plugin.includes('handleOnStop'));
   assert.ok(plugin.includes('fun openAppInfo') && plugin.includes('fun syncState'));
   assert.ok(view.includes('#FBB7C6') && view.includes('#7B4A3A') && view.includes('#EA4A4F'));
