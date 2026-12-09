@@ -1522,6 +1522,40 @@ class RumiToolkitController(
                     canvas.drawLine(8.5f, 13f, 15.5f, 13f, strokePaint)
                     canvas.drawLine(8.5f, 17f, 12.5f, 17f, strokePaint)
                 }
+                "todo" -> {
+                    canvas.drawRoundRect(RectF(4f, 3f, 20f, 21f), 2.5f, 2.5f, strokePaint)
+                    val check = Path().apply { moveTo(7f, 9f); lineTo(9f, 11f); lineTo(12f, 7f) }
+                    canvas.drawPath(check, strokePaint)
+                    canvas.drawLine(14f, 9f, 17f, 9f, strokePaint)
+                    canvas.drawLine(7f, 16f, 9f, 18f, strokePaint)
+                    canvas.drawLine(9f, 18f, 12f, 14f, strokePaint)
+                    canvas.drawLine(14f, 16f, 17f, 16f, strokePaint)
+                }
+                "hide" -> {
+                    val eye = Path().apply {
+                        moveTo(2.5f, 12f)
+                        cubicTo(5.5f, 5.5f, 18.5f, 5.5f, 21.5f, 12f)
+                        cubicTo(18.5f, 18.5f, 5.5f, 18.5f, 2.5f, 12f)
+                    }
+                    canvas.drawPath(eye, strokePaint)
+                    canvas.drawCircle(12f, 12f, 2.6f, strokePaint)
+                    canvas.drawLine(4f, 4f, 20f, 20f, strokePaint)
+                }
+                "pat" -> {
+                    canvas.drawOval(RectF(7f, 12f, 17f, 20f), strokePaint)
+                    canvas.drawCircle(5.5f, 10f, 1.9f, strokePaint)
+                    canvas.drawCircle(9.2f, 6.2f, 1.9f, strokePaint)
+                    canvas.drawCircle(14.8f, 6.2f, 1.9f, strokePaint)
+                    canvas.drawCircle(18.5f, 10f, 1.9f, strokePaint)
+                }
+                "quick" -> {
+                    val app = Path().apply {
+                        moveTo(4f, 8f); lineTo(4f, 20f); lineTo(16f, 20f)
+                        moveTo(9f, 15f); lineTo(20f, 4f); lineTo(13f, 4f)
+                        moveTo(20f, 4f); lineTo(20f, 11f)
+                    }
+                    canvas.drawPath(app, strokePaint)
+                }
                 "lock" -> {
                     canvas.drawRoundRect(RectF(5f, 11f, 19f, 20f), 2.5f, 2.5f, strokePaint)
                     canvas.drawArc(RectF(8f, 4.5f, 16f, 13.5f), 180f, 180f, false, strokePaint)
