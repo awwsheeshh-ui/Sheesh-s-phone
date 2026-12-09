@@ -192,11 +192,11 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   const toolkitPrefs = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitPreferences.kt');
   assert.ok(!svc.includes('showInteractionPanel') && !svc.includes('dismissInteractionPanel'));
   assert.ok(!plugin.includes('openInteractionPanel'));
-  assert.ok(toolkitPrefs.includes('"Screenshot"') && toolkitPrefs.includes('"Flashlight"') && toolkitPrefs.includes('"Media"'));
+  assert.ok(toolkitPrefs.includes('"Screenshot"') && toolkitPrefs.includes('"To-do"') && toolkitPrefs.includes('"Quick action"'));
   assert.ok(svc.includes('now - lastTapAtMs in 1L..320L') && svc.includes('Double tap never opens an interface'));
   assert.ok(svc.includes('toolkitController?.openMainToolkit()'));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiSharedOverlayView.kt')));
-  assert.ok(toolkitPrefs.includes('ACTION_SCREENSHOT') && toolkitPrefs.includes('ACTION_FLASHLIGHT'));
+  assert.ok(toolkitPrefs.includes('ACTION_SCREENSHOT') && toolkitPrefs.includes('ACTION_TODO') && toolkitPrefs.includes('ACTION_QUICK'));
   assert.ok(plugin.includes('handleOnStart') && plugin.includes('handleOnStop'));
   assert.ok(plugin.includes('fun openAppInfo') && plugin.includes('fun syncState'));
   assert.ok(view.includes('#FBB7C6') && view.includes('#7B4A3A') && view.includes('#EA4A4F'));
