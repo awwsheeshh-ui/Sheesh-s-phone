@@ -247,6 +247,27 @@
     return out;
   }
 
+  /* Inverse of arrayBufferToBase64 — the share sheet hands us `data:` URLs, and
+     both the media stores and the native bridge expect raw bytes. */
+  function base64ToArrayBuffer(base64) {
+    const clean = String(base64 || '').replace(/[^A-Za-z0-9+/]/g, '');
+    if (!clean) return new ArrayBuffer(0);
+    const binary = atob(clean.length % 4 === 0 ? clean : clean.slice(0, clean.length - (clean.length % 4)));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  /* `data:image/jpeg;base64,xxxx` -> { mimeType, base64 } */
+  function splitDataUrl(dataUrl) {
+    const match = /^data:([^;,]*)?(?:;[^,]*)?;base64,([\s\S]*)$/i.exec(String(dataUrl || ''));
+    if (!match) return null;
+    return { mimeType: (match[1] || '').trim().toLowerCase(), base64: match[2] };
+  }
+
+  function isVideoMime(mime) { return /^video\//i.test(String(mime || '')); }
+  function isGalleryMime(mime) { return /^(image|video)\//i.test(String(mime || '')); }
+
   // ---- 4. Local Snapshot Store (SQLite on Android, localStorage fallback) ---
   function readJson(key, fallback) {
     try {
@@ -866,15 +887,16 @@
     if (nativeMedia) {
       return await nativeMedia.importGalleryPhotos();
     }
-    const files = await pickBrowserFiles('image/*', true);
+    const files = await pickBrowserFiles('image/*,video/*', true);
     if (!files.length) return { imported: 0, cancelled: true };
     let imported = 0;
     for (const file of files) {
-      if (!file.type.startsWith('image/')) continue;
+      if (!isGalleryMime(file.type)) continue;
+      const video = isVideoMime(file.type);
       const dataUrl = await fileToDataUrl(file);
       await idbAdd('gallery', {
-        type: 'photo',
-        mimeType: file.type || 'image/jpeg',
+        type: video ? 'video' : 'photo',
+        mimeType: file.type || (video ? 'video/mp4' : 'image/jpeg'),
         dataUrl,
         caption: file.name.replace(/\.[^.]+$/, ''),
         date: Math.floor(Date.now() / 1000)
@@ -882,6 +904,135 @@
       imported++;
     }
     return { imported };
+  }
+
+  /**
+   * Import media that arrived as `data:` URLs (share sheet, drag & drop).
+   * The gallery used to be a localStorage-only side store, so shared media
+   * never reached the single Gallery implementation. Everything funnels here.
+   * @param {string[]} dataUrls
+   */
+  async function importGalleryDataUrls(dataUrls) {
+    const list = (Array.isArray(dataUrls) ? dataUrls : []).map(splitDataUrl).filter(Boolean)
+      .filter(item => isGalleryMime(item.mimeType));
+    if (!list.length) return { imported: 0, skipped: 0, failed: 0 };
+    if (nativeMedia && !nativeMedia.importSharedMedia) {
+      // The native gallery reads its own database, so an IndexedDB fallback here
+      // would silently store media nobody can see. Say so instead.
+      return { imported: 0, skipped: 0, failed: list.length, errors: ['This app build cannot import shared media. Update Sheesh\'s Phone.'] };
+    }
+    if (nativeMedia?.importSharedMedia) {
+      const res = await nativeMedia.importSharedMedia({
+        kind: 'gallery',
+        items: list.map((item, index) => ({
+          fileName: `shared_${Date.now()}_${index}`,
+          mimeType: item.mimeType,
+          contentBase64: item.base64
+        }))
+      });
+      return res || { imported: 0, skipped: 0, failed: list.length };
+    }
+    let imported = 0, failed = 0;
+    for (const item of list) {
+      try {
+        await idbAdd('gallery', {
+          type: isVideoMime(item.mimeType) ? 'video' : 'photo',
+          mimeType: item.mimeType,
+          dataUrl: `data:${item.mimeType};base64,${item.base64}`,
+          caption: 'Shared media',
+          date: Math.floor(Date.now() / 1000)
+        });
+        imported++;
+      } catch (_) { failed++; }
+    }
+    return { imported, skipped: 0, failed };
+  }
+
+  /**
+   * Add tracks handed over by the Android share sheet (already `data:` URLs).
+   * Before this existed the v2 player opened and then showed nothing.
+   */
+  async function importSharedMusic(input) {
+    const raw = Array.isArray(input) ? input : (input?.tracks || []);
+    const list = raw.map(entry => {
+      if (typeof entry === 'string') return splitDataUrl(entry);
+      if (entry?.dataUrl) return splitDataUrl(entry.dataUrl);
+      if (entry?.contentBase64) return { mimeType: entry.mimeType || 'audio/mpeg', base64: entry.contentBase64, fileName: entry.fileName };
+      return null;
+    }).filter(Boolean).filter(item => /^audio\//.test(item.mimeType) || !item.mimeType);
+    if (!list.length) return { imported: 0, skipped: 0, failed: 0 };
+    if (nativeMedia && !nativeMedia.importSharedMedia) {
+      return { imported: 0, skipped: 0, failed: list.length, errors: ['This app build cannot store shared audio. Update Sheesh\'s Phone.'] };
+    }
+    if (nativeMedia?.importSharedMedia) {
+      const res = await nativeMedia.importSharedMedia({
+        kind: 'music',
+        items: list.map((item, index) => ({
+          fileName: item.fileName || `shared_track_${Date.now()}_${index}`,
+          mimeType: item.mimeType || 'audio/mpeg',
+          contentBase64: item.base64
+        }))
+      });
+      return res || { imported: 0, skipped: 0, failed: list.length };
+    }
+    let imported = 0, failed = 0;
+    for (const item of list) {
+      try {
+        const buffer = base64ToArrayBuffer(item.base64);
+        if (!buffer.byteLength) { failed++; continue; }
+        const name = item.fileName || `Shared track ${new Date().toLocaleTimeString()}`;
+        const cleanName = name.replace(/\.[^.]+$/, '');
+        const parts = cleanName.split(' - ');
+        await idbAdd('music', {
+          fileName: name,
+          title: (parts.length > 1 ? parts.slice(1).join(' - ').trim() : cleanName) || 'Untitled track',
+          artist: parts.length > 1 ? parts[0].trim() : '',
+          duration: 0,
+          mimeType: item.mimeType || 'audio/mpeg',
+          fileSize: buffer.byteLength,
+          date: Math.floor(Date.now() / 1000),
+          buffer
+        });
+        imported++;
+      } catch (_) { failed++; }
+    }
+    return { imported, skipped: 0, failed };
+  }
+
+  /** Files dropped onto the player (drag & drop on desktop). */
+  async function importLocalMusicFiles(files) {
+    const list = Array.from(files || []).filter(file => file && /^audio\//i.test(file.type || ''));
+    if (!list.length) return { imported: 0, skipped: 0, failed: 0 };
+    if (nativeMedia?.importSharedMedia) {
+      const items = [];
+      for (const file of list) {
+        const buffer = await file.arrayBuffer();
+        items.push({ fileName: file.name, mimeType: file.type || 'audio/mpeg', contentBase64: arrayBufferToBase64(buffer) });
+      }
+      const res = await nativeMedia.importSharedMedia({ kind: 'music', items });
+      return res || { imported: 0, skipped: 0, failed: list.length };
+    }
+    let imported = 0, failed = 0;
+    for (const file of list) {
+      try {
+        const buffer = await file.arrayBuffer();
+        const duration = await probeAudioDuration(file);
+        const cleanName = file.name.replace(/\.[^.]+$/, '');
+        const parts = cleanName.split(' - ');
+        await idbAdd('music', {
+          fileName: file.name,
+          title: (parts.length > 1 ? parts.slice(1).join(' - ').trim() : cleanName) || 'Untitled track',
+          artist: parts.length > 1 ? parts[0].trim() : '',
+          duration,
+          mimeType: file.type || 'audio/mpeg',
+          fileSize: file.size,
+          date: Math.floor(Date.now() / 1000),
+          buffer
+        });
+        imported++;
+      } catch (_) { failed++; }
+    }
+    return { imported, skipped: 0, failed };
   }
 
   async function importMusicFiles() {
@@ -1571,8 +1722,11 @@
     getProfile: getLocalProfile,
     saveProfile: saveLocalProfile,
     importGalleryPhotos,
+    importGalleryDataUrls,
     importMusicFiles,
     importMusicFolder,
+    importSharedMusic,
+    importLocalMusicFiles,
     deleteMusicTrack,
     requestAudioFocus: () => nativeMedia?.requestAudioFocus?.().catch(() => ({ granted: true })) || Promise.resolve({ granted: true }),
     abandonAudioFocus: () => nativeMedia?.abandonAudioFocus?.().catch(() => ({ ok: true })) || Promise.resolve({ ok: true }),

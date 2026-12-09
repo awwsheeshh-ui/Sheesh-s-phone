@@ -19,6 +19,10 @@ button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .sun-orb{width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe8a0,#f0a060);display:grid;place-items:center;font-size:22px;box-shadow:0 0 24px #f0a06055}
 .app-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;margin-top:18px}
 .app-icon{display:flex;flex-direction:column;align-items:center;gap:6px}
+/* `.app-icon{display:flex}` outranks the UA `[hidden]` rule, so removed or
+   uninstalled shortcuts came back on every cold start. Keep the attribute
+   authoritative. */
+.app-grid>.app-icon[hidden],.app-icon[hidden]{display:none!important}
 .app-icon b{font-size:11px;font-weight:600;color:#c8c6d4}
 .app-art{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;box-shadow:0 6px 16px #00000035}
 .gallery-art{background:linear-gradient(145deg,#7eb8f7,#5a8fd4)}
@@ -254,14 +258,15 @@ button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .gallery-status[data-kind=success]{color:#a8e6cf;background:#a8e6cf12}
 .gallery-grid{flex:1;overflow:auto;padding:0 12px 100px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:112px;gap:5px;align-content:start}
 .gallery-item{position:relative;overflow:hidden;border-radius:8px;background:#ffffff0b}
-.gallery-item img{width:100%;height:100%;object-fit:cover;display:block}
+.gallery-item img,.gallery-item video{width:100%;height:100%;object-fit:cover;display:block}
 .gallery-item span{position:absolute;bottom:0;left:0;right:0;padding:12px 5px 5px;background:linear-gradient(transparent,#0009);color:#fff;font-size:9px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gallery-item .gallery-play-badge{position:absolute;top:6px;left:6px;bottom:auto;right:auto;width:22px;height:22px;padding:0;border-radius:50%;background:#000000a6;color:#fff;display:grid;place-items:center;font-size:9px;line-height:1;padding-left:1px;box-sizing:border-box;text-align:center}
 .gallery-empty{position:absolute;left:20px;right:20px;top:48%;transform:translateY(-50%);text-align:center;color:var(--muted);font-size:12px}
 .gallery-empty strong{display:block;color:#e8e6f0;font-size:16px;margin-bottom:5px}
 .gallery-viewer{position:absolute;inset:0;z-index:80;background:#05060aee;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:50px 12px 24px}
 .gallery-viewer.hidden{display:none!important}
 .gallery-viewer>button{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:14px;width:40px;height:40px;border-radius:50%;background:#ffffff18;font-size:26px}
-.gallery-viewer img{max-width:100%;max-height:78%;object-fit:contain}
+.gallery-viewer img,.gallery-viewer video{max-width:100%;max-height:78%;object-fit:contain}
 .gallery-viewer p{font-size:12px;color:#ddd;margin-top:12px}
 
 
@@ -326,7 +331,7 @@ button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .list-sheet-panel{position:absolute;bottom:0;left:0;right:0;background:#1a1e28;border-radius:20px 20px 0 0;padding:20px;max-height:60%}
 .gallery-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}
 .gallery-item{border:0;background:#1a1e28;border-radius:12px;overflow:hidden;padding:0}
-.gallery-item img{width:100%;display:block;aspect-ratio:1;object-fit:cover}
+.gallery-item img,.gallery-item video{width:100%;display:block;aspect-ratio:1;object-fit:cover}
 .gallery-viewer{position:absolute;inset:0;background:#000d;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
 .gallery-viewer.hidden{display:none!important}
 .gallery-viewer img{max-width:100%;max-height:80%;border-radius:12px}

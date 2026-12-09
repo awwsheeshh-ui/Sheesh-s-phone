@@ -75,13 +75,36 @@ class MainActivity : BridgeActivity() {
             }
             if (mediaEncoded.length() > 0) {
                 val js = "window.dispatchEvent(new CustomEvent('sheesh-gallery-import',{detail:{images:${mediaEncoded}}}));"
-                webView.postDelayed({ webView.evaluateJavascript(js, null) }, 800)
+                dispatchToWebWhenReady(webView, js)
             }
             if (audioEncoded.length() > 0) {
                 val js = "window.dispatchEvent(new CustomEvent('sheesh-music-import',{detail:{tracks:${audioEncoded}}}));"
-                webView.postDelayed({ webView.evaluateJavascript(js, null) }, 800)
+                dispatchToWebWhenReady(webView, js)
             }
         }.start()
+    }
+
+    /**
+     * Shared media used to be fired at a fixed 800 ms after launch, which lost
+     * the payload on a cold start (the web layer was not listening yet) — the
+     * share sheet looked broken. Retry until the bridge exists, bounded so a
+     * broken page cannot loop forever.
+     */
+    private fun dispatchToWebWhenReady(webView: android.webkit.WebView, js: String) {
+        val ready = "(function(){return typeof window.ShytphoneOpenApp==='function' && !!window.SheeshPlatform})()"
+        val attempt = object : Runnable {
+            private var tries = 0
+            override fun run() {
+                webView.evaluateJavascript(ready) { result ->
+                    if (result == "true") {
+                        webView.evaluateJavascript(js, null)
+                    } else if (tries++ < 24) {
+                        webView.postDelayed(this, 500L)
+                    }
+                }
+            }
+        }
+        webView.postDelayed(attempt, 400L)
     }
 
     override fun onResume() {

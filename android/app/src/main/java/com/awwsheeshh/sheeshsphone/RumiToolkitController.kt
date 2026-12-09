@@ -712,16 +712,22 @@ class RumiToolkitController(
             clipToPadding = false
             clipChildren = false
         }
+        // The heading used to sit in a 14 dp box with 7 dp of bottom padding, so
+        // ascenders/descenders of the 10 sp label were clipped. Give it real
+        // height, drop the font's extra vertical padding, and keep it on one line.
         val heading = TextView(context).apply {
             text = headingText
             setTextColor(palette[2])
             textSize = 10f
             paint.isFakeBoldText = true
-            letterSpacing = if (mascot == Mascot.BLUE) .16f else .12f
+            letterSpacing = if (mascot == Mascot.BLUE) .12f else .1f
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), 0, 0, dp(7))
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(6), 0, dp(3), 0)
         }
-        panel.addView(heading, LinearLayout.LayoutParams(-1, dp(14)))
+        panel.addView(heading, LinearLayout.LayoutParams(-1, dp(18)))
 
         val actions = listOf(
             Triple(RumiToolkitPreferences.ACTION_SCREENSHOT, "Screenshot", "camera"),

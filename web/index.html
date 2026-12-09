@@ -424,7 +424,7 @@
       <div class="mx-sheet-body" id="v2_mxSheetBody"></div>
     </div>
   </section>
-  <section class="app-view hidden" id="galleryView"><div class="gallery-header"><button class="back-btn" data-close>←</button><div class="gallery-title"><p class="eyebrow">YOUR STORAGE</p><h2>Gallery</h2></div><button class="gallery-sync" id="galleryImport" aria-label="Import photos" title="Import photos"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="gallery-sync" id="gallerySync" aria-label="Sync gallery"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></div><div class="gallery-status" id="galleryStatus">Your private Gallery · tap + to import photos from your device</div><div class="gallery-selection-bar hidden" id="gallerySelectionBar"><span id="gallerySelectionCount">0 selected</span><button type="button" id="gallerySelectionCancel">Cancel</button><button type="button" id="gallerySelectionDelete">Delete</button></div><div class="gallery-grid" id="galleryGrid"></div><button type="button" class="hidden" id="galleryMore">Load more</button><div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Import photos from your device storage using the + button above. Photos stay private on your phone.</p><button type="button" class="gallery-import-btn" id="galleryImportEmpty">Import photos</button></div><div class="gallery-viewer hidden" id="galleryViewer"><button id="galleryViewerClose" aria-label="Close">×</button><img id="galleryViewerImage" alt="Gallery image"><p id="galleryViewerCaption"></p></div></section>
+  <section class="app-view hidden" id="galleryView"><div class="gallery-header"><button class="back-btn" data-close>←</button><div class="gallery-title"><p class="eyebrow">YOUR STORAGE</p><h2>Gallery</h2></div><button class="gallery-sync" id="galleryImport" aria-label="Import photos and videos" title="Import photos and videos"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="gallery-sync" id="gallerySync" aria-label="Sync gallery"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></div><div class="gallery-status" id="galleryStatus">Your private Gallery · tap + to import photos and videos from your device</div><div class="gallery-selection-bar hidden" id="gallerySelectionBar"><span id="gallerySelectionCount">0 selected</span><button type="button" id="gallerySelectionCancel">Cancel</button><button type="button" id="gallerySelectionDelete">Delete</button></div><div class="gallery-grid" id="galleryGrid"></div><button type="button" class="hidden" id="galleryMore">Load more</button><div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Import photos and videos from your device storage using the + button above. They stay private on your phone.</p><button type="button" class="gallery-import-btn" id="galleryImportEmpty">Import media</button></div><div class="gallery-viewer hidden" id="galleryViewer"><button id="galleryViewerClose" aria-label="Close">×</button><img id="galleryViewerImage" alt="Gallery image"><video id="galleryViewerVideo" controls playsinline preload="metadata" hidden></video><p id="galleryViewerCaption"></p></div></section>
   <section class="app-view hidden" id="settingsView">
     <div class="settings-screen">
       <header class="settings-header"><button class="back-btn" data-close aria-label="Back to launcher">←</button><div><p class="eyebrow">PHONE</p><h2>Settings</h2></div></header>
@@ -628,12 +628,23 @@
       <section class="rh-panel hidden" role="tabpanel" aria-label="Companion" aria-hidden="true" hidden data-rh-panel="companion">
         <div class="rh-section-intro"><span class="rh-eyebrow">YOUR ORBIE</span><h2>Companion controls</h2><p>Manage your equipped Orbie’s visibility, behaviour, app awareness, permissions and privacy.</p></div>
         <div class="rh-settings-content">
+      <nav class="rh-subtabs" role="tablist" aria-label="Companion sections">
+        <button type="button" role="tab" class="rh-subtab is-active" id="rhSubtabBasics" data-rh-subtab="basics" aria-selected="true" aria-controls="rhSubpanelBasics">Everyday</button>
+        <button type="button" role="tab" class="rh-subtab" id="rhSubtabFloating" data-rh-subtab="floating" aria-selected="false" aria-controls="rhSubpanelFloating">Floating Orbie</button>
+        <button type="button" role="tab" class="rh-subtab" id="rhSubtabAi" data-rh-subtab="ai" aria-selected="false" aria-controls="rhSubpanelAi">Local AI</button>
+        <button type="button" role="tab" class="rh-subtab" id="rhSubtabContext" data-rh-subtab="context" aria-selected="false" aria-controls="rhSubpanelContext">Awareness</button>
+        <button type="button" role="tab" class="rh-subtab" id="rhSubtabExtras" data-rh-subtab="extras" aria-selected="false" aria-controls="rhSubpanelExtras">Toolkit</button>
+        <button type="button" role="tab" class="rh-subtab" id="rhSubtabPrivacy" data-rh-subtab="privacy" aria-selected="false" aria-controls="rhSubpanelPrivacy">Privacy</button>
+      </nav>
+      <div class="rh-subpanel is-active" role="tabpanel" id="rhSubpanelBasics" data-rh-subpanel="basics" aria-label="Everyday companion">
       <h3 class="sc-settings-title" id="scSettingsTitle">Orbie companion</h3>
       <section class="settings-card"><span class="settings-icon">♡</span><div><strong>Show companion</strong><small>A tiny floating Orbie that stays with you in every app</small></div><button type="button" id="scEnabled" class="settings-toggle" role="switch" aria-checked="true" aria-label="Show companion"><span></span></button></section>
       <section class="settings-card"><span class="settings-icon">✦</span><div><strong>Random behaviour</strong><small>Moods and idle surprises from your Orbie</small></div><button type="button" id="scRandom" class="settings-toggle" role="switch" aria-checked="true" aria-label="Random behaviour"><span></span></button></section>
       <section class="settings-card"><span class="settings-icon">“</span><div><strong>Speech bubbles</strong><small>Short, privacy-safe chatter</small></div><button type="button" id="scBubbles" class="settings-toggle" role="switch" aria-checked="true" aria-label="Speech bubbles"><span></span></button></section>
       <section class="sc-settings-card"><div><strong>Interaction frequency</strong><small>How often your Orbie acts on its own</small></div><div class="sc-seg" role="group" aria-label="Interaction frequency"><button type="button" data-sc-freq="calm">Calm</button><button type="button" data-sc-freq="normal">Normal</button><button type="button" data-sc-freq="chatty">Chatty</button></div></section>
       <section class="sc-settings-card"><div><strong>Controls</strong><small class="sc-status" id="scStatus" role="status" aria-live="polite">Awake and floating around.</small></div><div class="sc-btn-row"><button type="button" id="scReset">Reset position</button><button type="button" id="scSleep">Put to sleep</button><button type="button" id="scWake">Wake up</button></div></section>
+      </div>
+      <div class="rh-subpanel hidden" role="tabpanel" hidden aria-hidden="true" id="rhSubpanelFloating" aria-label="Floating Orbie" data-rh-subpanel="floating">
       <h3 class="sc-settings-title" id="rumiNativeTitle">System-Wide Floating Orbie (Android)</h3>
       <section class="settings-card"><span class="settings-icon">🐾</span><div><strong>Floating Orbie</strong><small id="rumiNativeStatus">Your equipped Orbie follows you through Sheesh's Phone and your other apps.</small></div><button type="button" id="rumiNativeToggle" class="settings-toggle" role="switch" aria-checked="false" aria-label="Enable floating Orbie"><span></span></button></section>
       <section class="sc-settings-card" id="rumiNativeControls">
@@ -651,6 +662,9 @@
         <p class="settings-note" id="rumiNativeNote">Size and transparency update the floating Orbie as you slide. Uses Android's system overlay permission and a low-priority notification with Hide/Stop actions. Android battery savers or force-stopping the app can still pause background overlays.</p>
       </section>
 
+      </div>
+      </div>
+      <div class="rh-subpanel hidden" role="tabpanel" hidden aria-hidden="true" id="rhSubpanelAi" aria-label="Local AI" data-rh-subpanel="ai">
       <h3 class="sc-settings-title">Rumi Local AI (on-device)</h3>
       <section class="sc-settings-card" id="rumiAiCard">
         <div><strong>Local AI diagnostics</strong><small id="rumiAiStatus">Runs entirely on this phone — no cloud, no network. Check what is installed, download the model and run the acceptance test.</small></div>
@@ -662,6 +676,9 @@
         <p class="settings-note" id="rumiAiNote">Not verified yet: a passing build is not proof that on-device inference works. The acceptance gate must report PASSED on this device first.</p>
       </section>
 
+      </div>
+      </div>
+      <div class="rh-subpanel hidden" role="tabpanel" hidden aria-hidden="true" id="rhSubpanelContext" aria-label="Awareness" data-rh-subpanel="context">
       <h3 class="sc-settings-title">Rumi Context &amp; Behaviour 2.0</h3>
       <section class="sc-settings-card" id="rumiContextGeneralCard">
         <div><strong>General Context Engine</strong><small id="rumiLiveContextText">Live state: IDLE · On-device only</small></div>
@@ -697,6 +714,9 @@
         </div>
       </section>
 
+      </div>
+      </div>
+      <div class="rh-subpanel hidden" role="tabpanel" hidden aria-hidden="true" id="rhSubpanelExtras" aria-label="Toolkit" data-rh-subpanel="extras">
       <section class="sc-settings-card" id="rumiProfilesCard">
         <div><strong>App Personality Profiles</strong><small>Customize category, behaviour, quiet mode, or hide your Orbie in specific apps</small></div>
         <div class="rumi-profile-list" id="rumiProfileList"></div>
@@ -708,6 +728,9 @@
         <div class="sc-btn-row"><button type="button" id="rumiToolkitRestoreBtn">Clear Quick action app</button></div>
       </section>
 
+      </div>
+      </div>
+      <div class="rh-subpanel hidden" role="tabpanel" hidden aria-hidden="true" id="rhSubpanelPrivacy" aria-label="Permissions & privacy" data-rh-subpanel="privacy">
       <section class="sc-settings-card" id="rumiPermissionsCard">
         <div><strong>Android Context Permissions</strong><small>Every permission is optional and degrades gracefully when disabled</small></div>
         <div class="rumi-perm-list" id="rumiPermList">
@@ -744,6 +767,7 @@
       </section>
 
         </div>
+      </div>
       </section>
     </div>
   </section>

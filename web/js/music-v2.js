@@ -103,7 +103,13 @@
     clearTimeout(statusTimer);
     if (kind === 'info') statusTimer = setTimeout(() => el.classList.remove('show'), 3800);
   }
+  /* Codes that describe a healthy (if empty) library rather than a failure.
+     They are still reported to the console and to the diagnostics report, but
+     they no longer force the diagnostics panel open — a brand-new install used
+     to greet people with a raw JSON blob instead of the import screen. */
+  const BENIGN_DIAGNOSTICS = new Set(['MUSIC_LIBRARY_EMPTY', 'MUSIC_LOCAL_READY', 'MUSIC_LIBRARY_READY']);
   function diagnostic(code, stage, message, extra = {}) {
+    const { silent, ...extraFields } = extra;
     const panel = $('musicDiagnostics'), pre = $('musicDiagnosticText');
     const t = current();
     const report = {
@@ -111,18 +117,18 @@
       code,
       stage,
       message,
-      fileName: t?.fileName || extra.fileName || '',
-      mimeType: t?.mimeType || extra.mimeType || '',
-      fileSize: t?.fileSize ?? extra.fileSize ?? 0,
-      storedLocation: t?.storedLocation || extra.storedLocation || '',
-      dbStatus: t?.dbStatus || extra.dbStatus || (window.SheeshPlatform?.isStandalone ? 'indexed' : 'remote'),
-      playbackSourceType: t?._sourceType || extra.playbackSourceType || (t?.fileUrl ? 'capacitor_file_blob' : 'chunked_bridge_blob'),
+      fileName: t?.fileName || extraFields.fileName || '',
+      mimeType: t?.mimeType || extraFields.mimeType || '',
+      fileSize: t?.fileSize ?? extraFields.fileSize ?? 0,
+      storedLocation: t?.storedLocation || extraFields.storedLocation || '',
+      dbStatus: t?.dbStatus || extraFields.dbStatus || (window.SheeshPlatform?.isStandalone ? 'indexed' : 'remote'),
+      playbackSourceType: t?._sourceType || extraFields.playbackSourceType || (t?.fileUrl ? 'capacitor_file_blob' : 'chunked_bridge_blob'),
       lastPlaybackError: message,
-      nativeBridgeResponse: extra.nativeBridgeResponse ?? null,
-      ...extra
+      nativeBridgeResponse: extraFields.nativeBridgeResponse ?? null,
+      ...extraFields
     };
     if (pre) pre.textContent = JSON.stringify(report, null, 2);
-    if (panel) { panel.hidden = false; panel.open = true; }
+    if (panel && silent !== true && !BENIGN_DIAGNOSTICS.has(code)) { panel.hidden = false; panel.open = true; }
     console.error('[Shytphone Music]', report);
   }
 
@@ -959,13 +965,42 @@
     e.preventDefault();
     root.style.outline = '';
     const files = Array.from(e.dataTransfer?.files || []).filter(f => f.type && f.type.startsWith('audio/'));
-    if (files.length && typeof importLocalFiles === 'function') importLocalFiles(files);
+    if (files.length) importLocalFiles(files);
+    else if (e.dataTransfer?.files?.length) status('Only audio files can be added to your library.', 'warning');
   });
-  window.addEventListener('sheesh-music-import', e => {
+  /* Import local audio files (drag & drop or anything that hands us File objects). */
+  async function importLocalFiles(files) {
+    const list = Array.from(files || []).filter(f => f && f.type && f.type.startsWith('audio/'));
+    if (!list.length) return;
+    const importer = window.SheeshPlatform?.importLocalMusicFiles;
+    if (!importer) { status('Importing audio files is not available on this device.', 'warning'); return; }
+    status('Importing ' + plural(list.length, 'file') + '…', 'loading');
+    try {
+      const res = await importer(list);
+      await load(false);
+      const notes = [];
+      if (res?.imported) notes.push('Imported ' + plural(res.imported, 'song'));
+      if (res?.skippedDuplicates) notes.push(res.skippedDuplicates + ' duplicate' + (res.skippedDuplicates === 1 ? '' : 's') + ' skipped');
+      if (res?.failed) notes.push(res.failed + ' failed');
+      status(notes.length ? notes.join(' · ') : 'No new audio files imported', res?.failed ? 'warning' : 'info');
+    } catch (err) { status(err?.message || 'Could not import audio files', 'warning'); }
+  }
+  window.addEventListener('sheesh-music-import', async e => {
     const tracks = e?.detail?.tracks;
-    if (Array.isArray(tracks) && tracks.length) {
-      window.ShytphoneOpenApp?.('musicV2');
-    }
+    if (!Array.isArray(tracks) || !tracks.length) return;
+    window.ShytphoneOpenApp?.('musicV2');
+    const importer = window.SheeshPlatform?.importSharedMusic;
+    if (!importer) { status('Received audio, but this build cannot store it yet.', 'warning'); return; }
+    status('Adding ' + plural(tracks.length, 'shared track') + '…', 'loading');
+    try {
+      const res = await importer({ tracks });
+      await load(false);
+      const notes = [];
+      if (res?.imported) notes.push('Added ' + plural(res.imported, 'shared track'));
+      if (res?.skippedDuplicates ?? res?.skipped) notes.push((res.skippedDuplicates ?? res.skipped) + ' duplicate' + ((res.skippedDuplicates ?? res.skipped) === 1 ? '' : 's') + ' skipped');
+      if (res?.failed) notes.push(res.failed + ' failed');
+      status(notes.length ? notes.join(' · ') : 'No shared audio could be added', res?.failed ? 'warning' : 'info');
+    } catch (err) { status(err?.message || 'Could not add the shared audio file.', 'warning'); }
   });
 
   applyVolume();

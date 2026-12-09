@@ -34,6 +34,13 @@ body[data-theme="light"] #rumiHomeView{
 .rh-panel{animation:rh-in .25s ease both}
 @keyframes rh-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 
+.rh-subtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0 0 12px;position:sticky;top:-1px;z-index:4;background:var(--bg,#11131b)}
+.rh-subtab{min-height:40px;border:1px solid var(--rh-line);background:var(--card,#1a1e28);color:var(--muted,#a09eb2);border-radius:12px;padding:6px 8px;font-size:11px;font-weight:700;line-height:1.2;transition:transform .15s ease,background .15s ease}
+.rh-subtab:active{transform:scale(.96)}
+.rh-subtab.is-active{background:linear-gradient(135deg,#f7bfd0,#d9c3fa);color:var(--rh-ink);border-color:transparent;box-shadow:0 6px 16px #d18ba52e}
+.rh-subpanel[hidden],.rh-subpanel.hidden{display:none!important}
+.rh-subpanel{animation:rh-in .2s ease both}
+
 /* ------------------------------------------------------------ shared cards */
 .rh-card{background:var(--card,#1a1e28);border:1px solid var(--rh-line);border-radius:20px;padding:14px;margin-bottom:11px;color:var(--text,#e8e6f0)}
 .rh-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}

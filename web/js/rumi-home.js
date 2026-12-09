@@ -653,6 +653,49 @@
     showTab(page);
     root.querySelector('.rh-tab[data-rh-tab="' + page + '"]')?.focus();
   });
+  /* Companion panel is split into a second, inline "capsule" of sub-tabs so
+     permissions, privacy and the floating-Orbie controls are not buried in one
+     endless scroll. Same WAI-ARIA behaviour as the primary tabs. */
+  const SUBPAGES = ['basics', 'floating', 'ai', 'context', 'extras', 'privacy'];
+  let activeSubPage = 'basics';
+  function showCompanionSubTab(name) {
+    const page = SUBPAGES.includes(name) ? name : 'basics';
+    activeSubPage = page;
+    root.querySelectorAll('[data-rh-subpanel]').forEach(p => {
+      const on = p.dataset.rhSubpanel === page;
+      p.classList.toggle('hidden', !on);
+      p.classList.toggle('is-active', on);
+      p.hidden = !on;
+      p.setAttribute('aria-hidden', String(!on));
+    });
+    root.querySelectorAll('.rh-subtab').forEach(t => {
+      const on = t.dataset.rhSubtab === page;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
+    const screen = root.querySelector('.rh-screen');
+    const panel = root.querySelector('[data-rh-panel="companion"]');
+    const tabs = root.querySelector('.rh-subtabs');
+    if (screen && panel && tabs) {
+      const offset = tabs.getBoundingClientRect().top - screen.getBoundingClientRect().top + screen.scrollTop - 6;
+      if (screen.scrollTop > offset) screen.scrollTop = Math.max(0, offset);
+    }
+    return page;
+  }
+  root.querySelectorAll('[data-rh-subtab]').forEach(btn => btn.addEventListener('click', () => showCompanionSubTab(btn.dataset.rhSubtab)));
+  $('.rh-subtabs')?.addEventListener('keydown', e => {
+    const i = SUBPAGES.indexOf(activeSubPage);
+    const next = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : null;
+    if (next === null) return;
+    e.preventDefault();
+    const page = SUBPAGES[(next + SUBPAGES.length) % SUBPAGES.length];
+    showCompanionSubTab(page);
+    root.querySelector('.rh-subtab[data-rh-subtab="' + page + '"]')?.focus();
+  });
+  // The companion sub-tabs must be in a known state even before the first click.
+  showCompanionSubTab(activeSubPage);
+
   // needs drift with real time, so refresh the numbers whenever she is looked at
   let lastRefresh = 0;
   const refreshIfStale = () => { if (Date.now() - lastRefresh > 15000) { lastRefresh = Date.now(); renderMeters(); renderMoments(); } };

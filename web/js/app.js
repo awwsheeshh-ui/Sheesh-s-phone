@@ -161,6 +161,39 @@
     else gallerySelection.add(key);
     updateGallerySelectionBar();
   }
+  /* Gallery holds photos *and* videos, so type has to come from the record or
+     the mime type — never from a hard-coded "photo" label. */
+  function galleryItemIsVideo(item){
+    if(!item)return false;
+    if(item.type==='video')return true;
+    return /^video\//i.test(item.mimeType||'')||/^data:video\//i.test(item.dataUrl||'')||/\.(mp4|m4v|webm|mov|ogv|3gp|mkv)$/i.test(item.fileName||'');
+  }
+  function showGalleryViewer(item){
+    const viewer=document.getElementById('galleryViewer');
+    const img=document.getElementById('galleryViewerImage');
+    const video=document.getElementById('galleryViewerVideo');
+    const cap=document.getElementById('galleryViewerCaption');
+    const videoMode=galleryItemIsVideo(item);
+    if(img){img.hidden=videoMode;img.style.display=videoMode?'none':''}
+    if(video){
+      video.hidden=!videoMode;
+      video.style.display=videoMode?'':'none';
+      if(videoMode){
+        video.src=item.dataUrl;
+        try{const started=video.play?.();if(started&&typeof started.catch==='function')started.catch(()=>{})}catch(_){}
+      }
+      else{video.pause?.();video.removeAttribute('src');video.load?.()}
+    }
+    if(img&&!videoMode)img.src=item.dataUrl;
+    if(cap)cap.textContent=item.caption||'';
+    viewer?.classList.remove('hidden');
+  }
+  function hideGalleryViewer(){
+    const viewer=document.getElementById('galleryViewer');
+    const video=document.getElementById('galleryViewerVideo');
+    if(video){video.pause?.();video.removeAttribute('src');video.load?.()}
+    viewer?.classList.add('hidden');
+  }
   function renderGallery() {
     const grid=document.getElementById('galleryGrid');
     const empty=document.getElementById('galleryEmpty');
@@ -170,10 +203,23 @@
     empty?.classList.add('hidden');
     galleryItems.forEach(item=>{
       if(!item?.dataUrl)return;
+      const isVideo=galleryItemIsVideo(item);
       const card=document.createElement('button');card.type='button';card.className='gallery-item';card.dataset.galleryId=String(item.id);
-      const img=document.createElement('img');img.loading='lazy';img.alt=item.caption||'Stored image';img.src=item.dataUrl;
+      if(isVideo)card.dataset.kind='video';
+      let media;
+      if(isVideo){
+        media=document.createElement('video');
+        media.preload='metadata';media.muted=true;media.playsInline=true;
+        media.setAttribute('playsinline','');media.setAttribute('webkit-playsinline','');
+        media.src=item.dataUrl;
+        media.addEventListener('loadedmetadata',()=>{try{media.currentTime=Math.min(0.1,media.duration||0)}catch(_){}} ,{once:true});
+      }else{
+        media=document.createElement('img');media.loading='lazy';
+        media.alt=item.caption||'Stored image';media.src=item.dataUrl;
+      }
       const mark=document.createElement('span');mark.className='gallery-select-mark';mark.textContent=gallerySelection.has(String(item.id))?'✓':'';
-      card.append(img,mark);
+      card.append(media,mark);
+      if(isVideo){const badge=document.createElement('span');badge.className='gallery-play-badge';badge.textContent='▶';card.appendChild(badge)}
       if(item.caption){const cap=document.createElement('span');cap.textContent=item.caption;card.appendChild(cap)}
       card.addEventListener('pointerdown',()=>{
         if(gallerySelection.size)return;
@@ -185,10 +231,7 @@
       card.addEventListener('click',e=>{
         if(galleryLongPressed){galleryLongPressed=false;e.preventDefault();return}
         if(gallerySelection.size){toggleGallerySelection(item.id);return}
-        const viewer=document.getElementById('galleryViewer');
-        document.getElementById('galleryViewerImage').src=item.dataUrl;
-        document.getElementById('galleryViewerCaption').textContent=item.caption||'';
-        viewer?.classList.remove('hidden');
+        showGalleryViewer(item);
       });
       grid.appendChild(card);
     });
@@ -260,7 +303,7 @@
           const keys=result&&typeof result==='object'?Object.keys(result).join(', '):typeof result;
           galleryStatus('Gallery response format unexpected ('+keys+'). Tap Sync to retry.','error');return
         }
-        const isUsableGalleryUrl=u=>typeof u==='string'&&(u.startsWith('data:image/')||u.startsWith('/_capacitor_file_')||u.startsWith('http://localhost/_capacitor_file_')||u.startsWith('https://localhost/_capacitor_file_')||u.startsWith('capacitor://localhost/_capacitor_file_')||u.startsWith('blob:'));
+        const isUsableGalleryUrl=u=>typeof u==='string'&&(u.startsWith('data:image/')||u.startsWith('data:video/')||u.startsWith('/_capacitor_file_')||u.startsWith('http://localhost/_capacitor_file_')||u.startsWith('https://localhost/_capacitor_file_')||u.startsWith('capacitor://localhost/_capacitor_file_')||u.startsWith('blob:'));
         const incoming=result.items.filter(item=>item&&isUsableGalleryUrl(item.dataUrl));
         galleryItems=append ? [...galleryItems,...incoming.filter(item=>!galleryItems.some(existing=>existing.id===item.id))] : incoming;
         galleryNextOffset=Number.isSafeInteger(result.nextOffset)?result.nextOffset:null;
@@ -270,8 +313,9 @@
         if(result.isAdmin===false)notes.push('Bot is not an admin in the storage channel');
         if(result.channelError)notes.push('Channel: '+String(result.channelError));
         if(Number(result.failedCount)>0){const first=result.failedItems?.[0]?.error;notes.push(result.failedCount+' image(s) could not be loaded'+(first?' ('+first+')':''));}
-        if(Number(result.indexedCount)===0)notes.push('No images indexed yet');
-        const summary=galleryItems.length?galleryItems.length+' photos loaded':'No images available';
+        if(Number(result.indexedCount)===0)notes.push('Nothing indexed yet');
+        const videoCount=galleryItems.filter(galleryItemIsVideo).length;
+        const summary=galleryItems.length?(videoCount?galleryItems.length+' items loaded ('+videoCount+' video'+(videoCount===1?'':'s')+')':galleryItems.length+' photos loaded'):'No images available';
         galleryStatus(summary+(notes.length?' · '+notes.join(' · '):''),notes.length?'warning':'info');
       });
     } catch(error){
@@ -298,8 +342,16 @@
   document.getElementById('galleryImportEmpty')?.addEventListener('click',runGalleryImport);
   document.getElementById('galleryMore')?.addEventListener('click',()=>{if(galleryNextOffset!==null)loadGallery(true)});
   document.getElementById('galleryViewer')?.addEventListener('contextmenu',e=>e.preventDefault());
-  document.getElementById('galleryViewerClose')?.addEventListener('click',()=>document.getElementById('galleryViewer')?.classList.add('hidden'));
-  document.getElementById('galleryViewer')?.addEventListener('click',e=>{if(e.target.id==='galleryViewer')e.currentTarget.classList.add('hidden')});
+  document.getElementById('galleryViewerClose')?.addEventListener('click',hideGalleryViewer);
+  document.getElementById('galleryViewer')?.addEventListener('click',e=>{if(e.target.id==='galleryViewer')hideGalleryViewer()});
+  document.getElementById('galleryViewer')?.addEventListener('click',e=>{
+    const video=document.getElementById('galleryViewerVideo');
+    if(video&&!video.hidden&&e.target!==video&&e.target.id!=='galleryViewerVideo')return;
+    if(video&&!video.hidden&&e.target===video){
+      if(video.paused){try{const started=video.play?.();if(started&&typeof started.catch==='function')started.catch(()=>{})}catch(_){}}
+      else video.pause?.();
+    }
+  });
 
   const PHONE_UI_KEY='shytphone-phone-ui-v1';
   let phoneUi={theme:'dark'};
@@ -1282,6 +1334,15 @@
     }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
+  /* Single Gallery implementation: other scripts (and the share-sheet bridge)
+     reload through here instead of rendering a second, competing grid. */
+  window.ShytphoneGallery = {
+    load: (append = false) => loadGallery(append),
+    reload: () => { galleryItems = []; galleryLoaded = false; gallerySelection.clear(); renderGallery(); return loadGallery(); },
+    items: () => galleryItems.slice(),
+    isVideo: galleryItemIsVideo,
+    clearSelection: () => { gallerySelection.clear(); renderGallery(); }
+  };
   window.ShytphoneOpenApp = openApp;
   function closeApp() {
     try { window.SheeshLyf?.close(); } catch (_) {}
