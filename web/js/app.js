@@ -423,7 +423,7 @@
       const profList=document.getElementById('rumiProfileList');
       if(profList)profList.innerHTML='<small>App personality profiles are configurable in the Android APK build.</small>';
       const tkList=document.getElementById('rumiToolkitSlotList');
-      if(tkList)tkList.innerHTML='<small>Long-press quick actions (Screenshot, Quick Note, Lock, Back, Flashlight, Media) are active in the Android APK build.</small>';
+      if(tkList)tkList.innerHTML='<small>Long-press quick actions (Screenshot, To-do, Hide, Pat, Note and Quick action) are active in the Android APK build.</small>';
       return;
     }
     const st=await rumiApi.getStatus();
@@ -605,50 +605,59 @@
       });
     }
 
-    // Radial Toolkit Slot Configuration (Phase 7)
+    // Orbie's fixed six-action panel: only Quick action is configurable.
     const tkList=document.getElementById('rumiToolkitSlotList');
     const tkRestoreBtn=document.getElementById('rumiToolkitRestoreBtn');
-    if(tkList&&rumiApi.getToolkitConfig){
-      const tkCfg=st.toolkit&&Array.isArray(st.toolkit.slots)?st.toolkit:await rumiApi.getToolkitConfig();
-      const slots=Array.isArray(tkCfg?.slots)?tkCfg.slots:[];
-      const catalog=Array.isArray(tkCfg?.catalog)?tkCfg.catalog:[];
+    if(tkList){
+      const tkCfg=st.toolkit||await rumiApi.getToolkitConfig();
+      const enabled=tkCfg.quickActionEnabled!==false;
+      const appResult=await rumiApi.getQuickActionApps?.()||{apps:[]};
+      const apps=Array.isArray(appResult.apps)?appResult.apps:[];
       tkList.innerHTML='';
-      slots.forEach((slot,idx)=>{
-        const row=document.createElement('div');row.className='rumi-toolkit-slot-row';
-        const idxEl=document.createElement('span');idxEl.className='rumi-toolkit-slot-idx';idxEl.textContent=String(idx+1);
-        const sel=document.createElement('select');
-        catalog.forEach(item=>{
-          const opt=document.createElement('option');opt.value=item.id;opt.textContent=item.label+(item.description?' — '+item.description:'');sel.appendChild(opt);
-        });
-        sel.value=slot.actionId;
-        sel.onchange=async()=>{
-          const next=slots.map((s,i)=>i===idx?{...s,actionId:sel.value}:s);
-          await rumiApi.saveToolkitSlots(next);renderRumiNativeSettings();
-        };
-        const upBtn=document.createElement('button');upBtn.type='button';upBtn.className='rumi-toolkit-move';upBtn.textContent='↑';upBtn.disabled=idx===0;
-        upBtn.onclick=async()=>{
-          if(idx<=0)return;
-          const copy=[...slots];const [moved]=copy.splice(idx,1);copy.splice(idx-1,0,moved);
-          await rumiApi.saveToolkitSlots(copy);renderRumiNativeSettings();
-        };
-        const dnBtn=document.createElement('button');dnBtn.type='button';dnBtn.className='rumi-toolkit-move';dnBtn.textContent='↓';dnBtn.disabled=idx===slots.length-1;
-        dnBtn.onclick=async()=>{
-          if(idx>=slots.length-1)return;
-          const copy=[...slots];const [moved]=copy.splice(idx,1);copy.splice(idx+1,0,moved);
-          await rumiApi.saveToolkitSlots(copy);renderRumiNativeSettings();
-        };
-        const enBtn=document.createElement('button');enBtn.type='button';enBtn.className='settings-toggle'+(slot.enabled!==false?' is-on':'');
-        enBtn.setAttribute('role','switch');enBtn.setAttribute('aria-checked',String(slot.enabled!==false));enBtn.innerHTML='<span></span>';
-        enBtn.onclick=async()=>{
-          const next=slots.map((s,i)=>i===idx?{...s,enabled:s.enabled===false}:s);
-          await rumiApi.saveToolkitSlots(next);renderRumiNativeSettings();
-        };
-        row.append(idxEl,sel,upBtn,dnBtn,enBtn);
-        tkList.appendChild(row);
+      const toggleRow=document.createElement('div');
+      toggleRow.className='rumi-toolkit-slot-row';
+      const toggleLabel=document.createElement('strong');
+      toggleLabel.textContent='Quick action button';
+      toggleLabel.style.flex='1';
+      const toggleBtn=document.createElement('button');
+      toggleBtn.type='button';
+      toggleBtn.className='settings-toggle'+(enabled?' is-on':'');
+      toggleBtn.setAttribute('role','switch');
+      toggleBtn.setAttribute('aria-checked',String(enabled));
+      toggleBtn.setAttribute('aria-label','Enable Quick action');
+      toggleBtn.innerHTML='<span></span>';
+      toggleBtn.onclick=async()=>{await rumiApi.saveQuickActionSettings({enabled:!enabled});renderRumiNativeSettings()};
+      toggleRow.append(toggleLabel,toggleBtn);
+      tkList.appendChild(toggleRow);
+
+      const appRow=document.createElement('div');
+      appRow.className='rumi-toolkit-slot-row';
+      const appLabel=document.createElement('label');
+      appLabel.textContent='Launch app';
+      appLabel.style.minWidth='86px';
+      const appSelect=document.createElement('select');
+      appSelect.disabled=!enabled;
+      const placeholder=document.createElement('option');
+      placeholder.value='';
+      placeholder.textContent='Choose an installed app';
+      appSelect.appendChild(placeholder);
+      apps.forEach(app=>{
+        const opt=document.createElement('option');
+        opt.value=app.packageName;
+        opt.textContent=app.label;
+        appSelect.appendChild(opt);
       });
+      appSelect.value=tkCfg.quickActionPackage||'';
+      appSelect.onchange=async()=>{await rumiApi.saveQuickActionSettings({packageName:appSelect.value});renderRumiNativeSettings()};
+      appRow.append(appLabel,appSelect);
+      tkList.appendChild(appRow);
+      const hint=document.createElement('small');
+      hint.textContent='The other five tiles stay fixed. Choose any installed app for the sixth tile; long-press that tile to change it quickly.';
+      tkList.appendChild(hint);
       if(tkRestoreBtn){
         tkRestoreBtn.disabled=false;
-        tkRestoreBtn.onclick=async()=>{await rumiApi.restoreToolkitDefaults();renderRumiNativeSettings()};
+        tkRestoreBtn.textContent='Clear Quick action app';
+        tkRestoreBtn.onclick=async()=>{await rumiApi.saveQuickActionSettings({packageName:''});renderRumiNativeSettings()};
       }
     }
   }
