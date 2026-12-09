@@ -63,7 +63,7 @@ class MainActivity : BridgeActivity() {
         setIntent(intent)
         dispatchRumiReminderIntent(intent)
         dispatchRumiHomeShortcut(intent)
-        dispatchSheeshNotesIntent(intent)
+        dispatchAppRouteIntent(intent)
         if (intent.getBooleanExtra("open_updates", false)) {
             bridge?.webView?.post {
                 bridge?.webView?.evaluateJavascript("window.dispatchEvent(new Event('sheesh-update-open'))", null)
