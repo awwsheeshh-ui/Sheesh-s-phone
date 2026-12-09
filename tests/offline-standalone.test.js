@@ -197,7 +197,8 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   assert.ok(svc.includes('now - lastTapAtMs in 1L..320L') && svc.includes('Double tap never opens an interface'));
   assert.ok(svc.includes('toolkitController?.openMainToolkit()'));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiSharedOverlayView.kt')));
-  assert.ok(toolkitPrefs.includes('ACTION_SCREENSHOT') && toolkitPrefs.includes('ACTION_FLASHLIGHT'));
+  assert.ok(['ACTION_SCREENSHOT','ACTION_TODO','ACTION_HIDE','ACTION_PAT','ACTION_NOTE','ACTION_QUICK_ACTION'].every(id=>toolkitPrefs.includes(id)));
+  assert.ok(!['ACTION_QUICK_NOTE','ACTION_LOCK_PHONE','ACTION_BACK','ACTION_FLASHLIGHT','ACTION_MEDIA'].some(id=>toolkitPrefs.includes(id)));
   assert.ok(plugin.includes('handleOnStart') && plugin.includes('handleOnStop'));
   assert.ok(plugin.includes('fun openAppInfo') && plugin.includes('fun syncState'));
   assert.ok(view.includes('#FBB7C6') && view.includes('#7B4A3A') && view.includes('#EA4A4F'));
@@ -236,7 +237,7 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   assert.ok(html.includes('id="rumiPermissionsCard"'));
   assert.ok(html.includes('id="rumiPrivacySummary"'));
 
-  // Rumi Radial Toolkit bridge, manifest, privacy & Settings UI checks
+  // Orbi interaction panel bridge, manifest, privacy & Settings UI checks
   for (const fn of [
     'getToolkitConfig',
     'saveToolkitSlots',
@@ -259,7 +260,9 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitPreferences.kt')));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitAnimationController.kt')));
   assert.ok(html.includes('id="rumiToolkitCard"'));
-  assert.ok(html.includes('id="rumiToolkitSlotList"'));
+  assert.ok(html.includes('id="rumiQuickActionEnabled"'));
+  assert.ok(html.includes('id="rumiQuickActionApp"'));
+  assert.ok(!html.includes('id="rumiToolkitSlotList"'));
   assert.ok(html.includes('id="rumiToolkitRestoreBtn"'));
   assert.ok(html.includes('id="rumiPermDeviceAdminBadge"'));
   assert.ok(html.includes('id="rumiOpenDeviceAdminBtn"'));
