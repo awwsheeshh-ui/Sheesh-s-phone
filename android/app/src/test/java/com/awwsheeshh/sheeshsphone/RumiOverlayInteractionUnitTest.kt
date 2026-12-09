@@ -111,3 +111,26 @@ class RumiGestureMapUnitTest {
         assertFalse(source("RumiPlugin.kt").contains("openInteractionPanel"))
     }
 }
+
+class OrbiInteractionPanelUnitTest {
+    private fun source(name: String): String =
+        File("android/app/src/main/java/com/awwsheeshh/sheeshsphone/$name").readText()
+
+    @Test
+    fun `panel is a fixed three by two grid and follows the active mascot theme`() {
+        val controller = source("RumiToolkitController.kt")
+        val start = controller.indexOf("private fun renderInteractionPanel")
+        val end = controller.indexOf("private fun buildMainItems", start)
+        assertTrue("panel renderer exists", start >= 0 && end > start)
+        val renderer = controller.substring(start, end)
+        assertTrue(renderer.contains("items.chunked(3)"))
+        assertTrue(renderer.contains("MascotPrefs.get(context)"))
+        assertFalse(renderer.contains("RumiRadialLayout.computeLayout"))
+        assertTrue(controller.contains("ACTION_SCREENSHOT"))
+        assertTrue(controller.contains("ACTION_TODO"))
+        assertTrue(controller.contains("ACTION_HIDE"))
+        assertTrue(controller.contains("ACTION_PAT"))
+        assertTrue(controller.contains("ACTION_NOTE"))
+        assertTrue(controller.contains("ACTION_QUICK_ACTION"))
+    }
+}
