@@ -670,15 +670,33 @@ class RumiToolkitController(
 
     /** A compact, rectangular 3 × 2 action tray replaces the old radial toolkit. */
     private fun renderRectangularActionPanel(layer: FrameLayout, rumiWrap: View) {
-        val mascotId = MascotPrefs.get(context).id.lowercase()
-        val palettes = listOf(
-            intArrayOf(Color.parseColor("#F4A8C4"), Color.parseColor("#A98BE8"), Color.parseColor("#F5D6E4")),
-            intArrayOf(Color.parseColor("#82C9D8"), Color.parseColor("#6687C9"), Color.parseColor("#D4EEF0")),
-            intArrayOf(Color.parseColor("#E8B86E"), Color.parseColor("#D98778"), Color.parseColor("#F5E3B9")),
-            intArrayOf(Color.parseColor("#A6D6A8"), Color.parseColor("#6EAD91"), Color.parseColor("#E0F0D9")),
-            intArrayOf(Color.parseColor("#B9A4ED"), Color.parseColor("#7E75C7"), Color.parseColor("#E9E2FA"))
-        )
-        val palette = palettes[Math.floorMod(mascotId.hashCode(), palettes.size)]
+        val mascot = MascotPrefs.get(context)
+        val mascotId = mascot.id
+        // Each Orbie gets a genuinely distinct panel treatment, not just a random tint.
+        val palette = when (mascot) {
+            Mascot.RUMI -> intArrayOf(Color.parseColor("#F4A8C4"), Color.parseColor("#A98BE8"), Color.parseColor("#F5D6E4"))
+            Mascot.BLUE -> intArrayOf(Color.parseColor("#82D8E7"), Color.parseColor("#668FCE"), Color.parseColor("#D4F1F6"))
+            Mascot.GREY -> intArrayOf(Color.parseColor("#D0D7E1"), Color.parseColor("#929EAF"), Color.parseColor("#E8ECF1"))
+        }
+        val panelGradient = when (mascot) {
+            Mascot.RUMI -> intArrayOf(Color.parseColor("#3A263D"), Color.parseColor("#241D35"))
+            Mascot.BLUE -> intArrayOf(Color.parseColor("#17364B"), Color.parseColor("#10243A"))
+            Mascot.GREY -> intArrayOf(Color.parseColor("#303640"), Color.parseColor("#1F252E"))
+        }
+        val panelRadius = when (mascot) { Mascot.RUMI -> 24; Mascot.BLUE -> 18; Mascot.GREY -> 12 }
+        val tileRadius = when (mascot) { Mascot.RUMI -> 17; Mascot.BLUE -> 12; Mascot.GREY -> 8 }
+        val tileFillAlpha = when (mascot) { Mascot.RUMI -> 22; Mascot.BLUE -> 30; Mascot.GREY -> 34 }
+        val tileStrokeAlpha = when (mascot) { Mascot.RUMI -> 48; Mascot.BLUE -> 78; Mascot.GREY -> 88 }
+        val actionAccents = when (mascot) {
+            Mascot.RUMI -> intArrayOf("#F2B96F", "#79D0B4", "#A7B4E4", "#F29ABC", "#BBA5F4", "#E8CB78")
+            Mascot.BLUE -> intArrayOf("#F2C77D", "#70D6D9", "#83A9E7", "#9ECBF8", "#A3B9F3", "#78D9E2")
+            Mascot.GREY -> intArrayOf("#E0C58F", "#A5D5C8", "#B8C2D0", "#D1A6B9", "#C0C8D6", "#D8DCE5")
+        }.map(Color::parseColor)
+        val headingText = when (mascot) {
+            Mascot.RUMI -> "RUMI  ·  SOFT BLOOM"
+            Mascot.BLUE -> "BLUE  ·  COOL CURRENT"
+            Mascot.GREY -> "GREY  ·  SILVER QUIET"
+        }
         val panelWidth = minOf(dp(304), (context.resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(dp(260)))
         val panelHeight = dp(190)
         val panel = LinearLayout(context).apply {
@@ -686,34 +704,34 @@ class RumiToolkitController(
             setPadding(dp(12), dp(10), dp(12), dp(11))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(35, 37, 54), Color.rgb(23, 25, 39))
+                panelGradient
             ).apply {
-                cornerRadius = dp(23).toFloat()
-                setStroke(dp(1), Color.argb(120, Color.red(palette[0]), Color.green(palette[0]), Color.blue(palette[0])))
+                cornerRadius = dp(panelRadius).toFloat()
+                setStroke(dp(if (mascot == Mascot.GREY) 2 else 1), Color.argb(150, Color.red(palette[0]), Color.green(palette[0]), Color.blue(palette[0])))
             }
             elevation = dp(18).toFloat()
             clipToPadding = false
             clipChildren = false
         }
         val heading = TextView(context).apply {
-            text = "${mascotId.replaceFirstChar { it.uppercase() }}  ·  QUICK ACTIONS"
+            text = headingText
             setTextColor(palette[2])
             textSize = 10f
             paint.isFakeBoldText = true
-            letterSpacing = .12f
+            letterSpacing = if (mascot == Mascot.BLUE) .16f else .12f
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), 0, 0, dp(7))
         }
         panel.addView(heading, LinearLayout.LayoutParams(-1, dp(25)))
 
         val actions = listOf(
-            Triple(RumiToolkitPreferences.ACTION_SCREENSHOT, "Screenshot", "camera") to Color.parseColor("#F2B96F"),
-            Triple(RumiToolkitPreferences.ACTION_TODO, "To-do", "todo") to Color.parseColor("#79D0B4"),
-            Triple(RumiToolkitPreferences.ACTION_HIDE, "Hide", "hide") to Color.parseColor("#A7B4E4"),
-            Triple(RumiToolkitPreferences.ACTION_PAT, "Pat", "pat") to Color.parseColor("#F29ABC"),
-            Triple(RumiToolkitPreferences.ACTION_NOTE, "Note", "note") to Color.parseColor("#BBA5F4"),
-            Triple(RumiToolkitPreferences.ACTION_QUICK, "Quick action", "quick") to Color.parseColor("#E8CB78")
-        )
+            Triple(RumiToolkitPreferences.ACTION_SCREENSHOT, "Screenshot", "camera"),
+            Triple(RumiToolkitPreferences.ACTION_TODO, "To-do", "todo"),
+            Triple(RumiToolkitPreferences.ACTION_HIDE, "Hide", "hide"),
+            Triple(RumiToolkitPreferences.ACTION_PAT, "Pat", "pat"),
+            Triple(RumiToolkitPreferences.ACTION_NOTE, "Note", "note"),
+            Triple(RumiToolkitPreferences.ACTION_QUICK, "Quick action", "quick")
+        ).mapIndexed { index, action -> action to actionAccents[index] }
         repeat(2) { rowIndex ->
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -721,7 +739,7 @@ class RumiToolkitController(
             }
             repeat(3) { columnIndex ->
                 val item = actions[rowIndex * 3 + columnIndex]
-                val tile = createRectangularActionTile(item.first.first, item.first.second, item.first.third, item.second)
+                val tile = createRectangularActionTile(item.first.first, item.first.second, item.first.third, item.second, tileRadius, tileFillAlpha, tileStrokeAlpha, mascot)
                 row.addView(tile, LinearLayout.LayoutParams(0, dp(69), 1f).apply {
                     if (columnIndex > 0) marginStart = dp(6)
                     if (columnIndex < 2) marginEnd = dp(2)
@@ -747,7 +765,7 @@ class RumiToolkitController(
         bubbleViews.add(panel)
     }
 
-    private fun createRectangularActionTile(actionId: String, label: String, iconKey: String, accent: Int): View {
+    private fun createRectangularActionTile(actionId: String, label: String, iconKey: String, accent: Int, cornerRadius: Int, fillAlpha: Int, strokeAlpha: Int, mascot: Mascot): View {
         val tile = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -756,13 +774,13 @@ class RumiToolkitController(
             background = StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply {
                     setColor(Color.argb(48, Color.red(accent), Color.green(accent), Color.blue(accent)))
-                    cornerRadius = dp(16).toFloat()
-                    setStroke(dp(1), Color.argb(170, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                    cornerRadius = dp(cornerRadius).toFloat()
+                    setStroke(dp(1), Color.argb(190, Color.red(accent), Color.green(accent), Color.blue(accent)))
                 })
                 addState(intArrayOf(), GradientDrawable().apply {
-                    setColor(Color.argb(20, 255, 255, 255))
-                    cornerRadius = dp(16).toFloat()
-                    setStroke(dp(1), Color.argb(45, 255, 255, 255))
+                    setColor(Color.argb(fillAlpha, 255, 255, 255))
+                    cornerRadius = dp(cornerRadius).toFloat()
+                    setStroke(dp(1), Color.argb(strokeAlpha, Color.red(accent), Color.green(accent), Color.blue(accent)))
                 })
             }
         }
@@ -770,7 +788,7 @@ class RumiToolkitController(
         tile.addView(icon, LinearLayout.LayoutParams(dp(25), dp(25)).apply { bottomMargin = dp(5) })
         val text = TextView(context).apply {
             this.text = label
-            setTextColor(Color.parseColor("#F7F4FC"))
+            setTextColor(if (mascot == Mascot.GREY) Color.parseColor("#F0F2F6") else Color.parseColor("#F7F4FC"))
             textSize = 10.5f
             paint.isFakeBoldText = true
             gravity = Gravity.CENTER
