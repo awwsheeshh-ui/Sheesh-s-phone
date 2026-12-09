@@ -132,5 +132,10 @@ class OrbiInteractionPanelUnitTest {
         assertTrue(controller.contains("ACTION_PAT"))
         assertTrue(controller.contains("ACTION_NOTE"))
         assertTrue(controller.contains("ACTION_QUICK_ACTION"))
+        val service = source("RumiFloatingService.kt")
+        assertTrue(service.contains("\"screenshot\" ->"))
+        assertTrue(service.contains("setTemporaryMood(\"embarrassed\", 3000L)"))
+        assertTrue(service.contains("Click! 📸"))
+        assertTrue(service.contains("ACTION_TOGGLE_HIDE"))
     }
 }
