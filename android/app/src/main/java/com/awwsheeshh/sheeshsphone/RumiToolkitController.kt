@@ -698,9 +698,9 @@ class RumiToolkitController(
         ).apply { topMargin = dp(5) })
 
         val bounds = computeSafeBounds()
-        val maxWidth = (bounds.width - dp(20)).roundToInt().coerceAtLeast(dp(250))
+        val maxWidth = minOf(dp(340), (bounds.width - dp(20)).roundToInt()).coerceAtLeast(dp(220))
         panel.measure(
-            View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec((bounds.bottom - bounds.top).roundToInt(), View.MeasureSpec.AT_MOST)
         )
         val panelW = panel.measuredWidth.coerceAtMost(maxWidth)
