@@ -36,6 +36,7 @@ class MainActivity : BridgeActivity() {
         dispatchRumiReminderIntent(intent)
         dispatchRumiHomeShortcut(intent)
         dispatchSheeshNotesIntent(intent)
+        dispatchShytLyfTodoIntent(intent)
     }
 
     override fun onResume() {
@@ -120,6 +121,29 @@ class MainActivity : BridgeActivity() {
                     if (result == "true") {
                         webView.evaluateJavascript(open, null)
                         intent.removeExtra("open_sheesh_notes")
+                    } else if (tries++ < 24) {
+                        webView.postDelayed(this, 500L)
+                    }
+                }
+            }
+        }
+        webView.postDelayed(attempt, 600L)
+    }
+
+    /** Open Shyt Lyf's To-do tab inside Sheesh's Phone (never launch the separate Shytphone app). */
+    private fun dispatchShytLyfTodoIntent(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra("open_shytlyf_todo", false) != true) return
+        val webView = bridge?.webView ?: return
+        val ready = "(function(){return typeof window.ShytphoneOpenApp==='function' && !!window.ShytphoneLyf})()"
+        val open = "window.ShytphoneOpenApp('shytlyf');window.ShytphoneLyf.showTab('todo')"
+        val attempt = object : Runnable {
+            private var tries = 0
+            override fun run() {
+                if (intent.getBooleanExtra("open_shytlyf_todo", false).not()) return
+                webView.evaluateJavascript(ready) { result ->
+                    if (result == "true") {
+                        webView.evaluateJavascript(open, null)
+                        intent.removeExtra("open_shytlyf_todo")
                     } else if (tries++ < 24) {
                         webView.postDelayed(this, 500L)
                     }
