@@ -568,7 +568,10 @@ class RumiToolkitController(
         val border: Int,
         val accent: Int,
         val text: Int,
-        val muted: Int
+        val muted: Int,
+        val panelRadiusDp: Int,
+        val tileRadiusDp: Int,
+        val strokeWidthDp: Int
     )
 
     private fun currentOrbiPanelTheme(): OrbiPanelTheme = when (MascotPrefs.get(context)) {
@@ -576,19 +579,22 @@ class RumiToolkitController(
             Color.parseColor("#182D43"), Color.parseColor("#102235"),
             Color.parseColor("#24445D"), Color.parseColor("#315D78"),
             Color.parseColor("#527F9A"), Color.parseColor("#82DFFF"),
-            Color.parseColor("#F1FAFF"), Color.parseColor("#A9C8D9")
+            Color.parseColor("#F1FAFF"), Color.parseColor("#A9C8D9"),
+            18, 12, 2
         )
         Mascot.GREY -> OrbiPanelTheme(
             Color.parseColor("#303640"), Color.parseColor("#222831"),
             Color.parseColor("#414A56"), Color.parseColor("#515D6A"),
             Color.parseColor("#66717D"), Color.parseColor("#D3D9E2"),
-            Color.parseColor("#F5F7FA"), Color.parseColor("#BBC2CC")
+            Color.parseColor("#F5F7FA"), Color.parseColor("#BBC2CC"),
+            20, 12, 1
         )
         else -> OrbiPanelTheme(
             Color.parseColor("#35263E"), Color.parseColor("#211C30"),
             Color.parseColor("#49334F"), Color.parseColor("#5D4164"),
             Color.parseColor("#80536D"), Color.parseColor("#F4A9C8"),
-            Color.parseColor("#FFF4F8"), Color.parseColor("#D6B9CC")
+            Color.parseColor("#FFF4F8"), Color.parseColor("#D6B9CC"),
+            24, 16, 1
         )
     }
 
@@ -612,8 +618,8 @@ class RumiToolkitController(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(theme.backgroundTop, theme.backgroundBottom)
             ).apply {
-                cornerRadius = dp(23).toFloat()
-                setStroke(dp(1), theme.border)
+                cornerRadius = dp(theme.panelRadiusDp).toFloat()
+                setStroke(dp(theme.strokeWidthDp), theme.border)
             }
             elevation = dp(18).toFloat()
             alpha = if (animateOpen) 0f else 1f
@@ -733,14 +739,18 @@ class RumiToolkitController(
             isClickable = true
             isFocusable = true
             alpha = if (item.disabledLook) 0.42f else 1f
-            background = GradientDrawable().apply {
-                setColor(theme.tile)
-                cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), Color.argb(115, Color.red(item.accentColor), Color.green(item.accentColor), Color.blue(item.accentColor)))
+            background = StateListDrawable().apply {
+                fun tileDrawable(color: Int) = GradientDrawable().apply {
+                    setColor(color)
+                    cornerRadius = dp(theme.tileRadiusDp).toFloat()
+                    setStroke(dp(1), Color.argb(115, Color.red(item.accentColor), Color.green(item.accentColor), Color.blue(item.accentColor)))
+                }
+                addState(intArrayOf(android.R.attr.state_pressed), tileDrawable(theme.tilePressed))
+                addState(intArrayOf(), tileDrawable(theme.tile))
             }
             elevation = dp(2).toFloat()
         }
-        val icon = RadialIconView(context, item.iconKey, item.accentColor, item.disabledLook)
+        val icon = OrbiActionIconView(context, item.iconKey, item.accentColor, item.disabledLook)
         tile.addView(icon, LinearLayout.LayoutParams(dp(25), dp(25)))
         val label = TextView(context).apply {
             text = item.label
@@ -1328,7 +1338,7 @@ class RumiToolkitController(
             elevation = dp(6).toFloat()
         }
 
-        val iconView = RadialIconView(
+        val iconView = OrbiActionIconView(
             context = context,
             iconKey = item.iconKey,
             accentColor = item.accentColor,
@@ -1468,7 +1478,7 @@ class RumiToolkitController(
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), context.resources.displayMetrics).roundToInt()
 
     // ---- Vector-style Canvas Icons for Radial Bubbles ----------------------
-    private class RadialIconView(
+    private class OrbiActionIconView(
         context: Context,
         private val iconKey: String,
         private val accentColor: Int,
