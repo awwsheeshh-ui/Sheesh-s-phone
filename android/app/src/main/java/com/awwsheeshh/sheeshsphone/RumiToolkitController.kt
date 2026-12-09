@@ -1062,11 +1062,11 @@ class RumiToolkitController(
                 }
             }
             RumiToolkitPreferences.ACTION_SCREENSHOT -> {
-                rumiAnimController()?.setToolkitOverride("happy", "camera", "float", "Smile! Ready to capture ♪")
-                closeToolkit(animated = true)
+                closeToolkit(animated = false)
                 handler.postDelayed({
+                    rumiAnimController()?.setToolkitOverride("happy", "camera", "float", "Say cheese! 📸", 1700L)
                     onRequestScreenshotConsent()
-                }, 160L)
+                }, 120L)
             }
             RumiToolkitPreferences.ACTION_QUICK_NOTE -> {
                 rumiAnimController()?.setToolkitOverride("happy", "pencil", "sit", "Ready to jot it down!")
