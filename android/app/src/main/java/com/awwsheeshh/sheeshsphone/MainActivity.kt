@@ -54,21 +54,28 @@ class MainActivity : BridgeActivity() {
         if (uris.isEmpty()) return
         val webView = bridge?.webView ?: return
         Thread {
-            val encoded = org.json.JSONArray()
+            val mediaEncoded = org.json.JSONArray()
+            val audioEncoded = org.json.JSONArray()
             for (uri in uris) {
                 runCatching {
                     val mime = contentResolver.getType(uri) ?: "image/jpeg"
                     contentResolver.openInputStream(uri)?.use { input ->
                         val bytes = input.readBytes()
-                        if (bytes.isNotEmpty() && bytes.size <= 12 * 1024 * 1024) {
+                        if (bytes.isNotEmpty() && bytes.size <= 24 * 1024 * 1024) {
                             val b64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-                            encoded.put("data:$mime;base64,$b64")
+                            val dataUrl = "data:$mime;base64,$b64"
+                            if (mime.startsWith("audio/")) audioEncoded.put(dataUrl)
+                            else mediaEncoded.put(dataUrl)
                         }
                     }
                 }
             }
-            if (encoded.length() > 0) {
-                val js = "window.dispatchEvent(new CustomEvent('sheesh-gallery-import',{detail:{images:${encoded}}}));"
+            if (mediaEncoded.length() > 0) {
+                val js = "window.dispatchEvent(new CustomEvent('sheesh-gallery-import',{detail:{images:${mediaEncoded}}}));"
+                webView.postDelayed({ webView.evaluateJavascript(js, null) }, 800)
+            }
+            if (audioEncoded.length() > 0) {
+                val js = "window.dispatchEvent(new CustomEvent('sheesh-music-import',{detail:{tracks:${audioEncoded}}}));"
                 webView.postDelayed({ webView.evaluateJavascript(js, null) }, 800)
             }
         }.start()

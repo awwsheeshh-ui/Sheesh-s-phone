@@ -31,13 +31,14 @@
     try { localStorage.setItem(ALBUMS_KEY, JSON.stringify(albums)); } catch (_) {}
   }
 
-  function addImages(dataUrls, namePrefix = 'Photo') {
+  function addImages(dataUrls, namePrefix = 'Media') {
     let added = 0;
     for (const url of dataUrls) {
-      if (typeof url !== 'string' || !url.startsWith('data:image/')) continue;
+      if (typeof url !== 'string' || (!url.startsWith('data:image/') && !url.startsWith('data:video/'))) continue;
       items.unshift({
         id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
         url,
+        kind: url.startsWith('data:video/') ? 'video' : 'image',
         name: `${namePrefix} ${items.length + 1}`,
         fav: false,
         albumId: activeFilter !== 'all' && activeFilter !== 'fav' ? activeFilter : null,
@@ -53,7 +54,7 @@
   }
 
   function readFiles(files) {
-    const list = Array.from(files || []).filter(f => f.type && f.type.startsWith('image/'));
+    const list = Array.from(files || []).filter(f => f.type && (f.type.startsWith('image/') || f.type.startsWith('video/')));
     if (!list.length) return;
     Promise.all(list.map(f => new Promise(resolve => {
       const r = new FileReader();
