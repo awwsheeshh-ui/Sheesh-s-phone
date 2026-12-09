@@ -232,7 +232,7 @@ class RumiToolkitController(
             onRestoreCompactOverlay(finalX, finalY, anchorDraggedDuringOpen)
         }
 
-        if (animated && bubbleViews.isNotEmpty()) {
+        if (animated && bubbleViews.isNotEmpty() && currentMode != Mode.MAIN) {
             currentMode = Mode.CLOSED
             animController.animateBubblesClose(
                 bubbles = bubbleViews.toList(),
@@ -602,6 +602,11 @@ class RumiToolkitController(
         nowPlayingPill?.let { layer.removeView(it) }
         nowPlayingPill = null
 
+        if (currentMode == Mode.MAIN) {
+            renderRectangularActionPanel(layer, rumiWrap)
+            return
+        }
+
         val items = when (currentMode) {
             Mode.MEDIA_SUBMENU -> buildMediaSubmenuItems()
             Mode.VOLUME_SUBMENU -> buildVolumeSubmenuItems()
@@ -660,6 +665,159 @@ class RumiToolkitController(
                 onInteractive = {}
             )
         }
+    }
+
+
+    /** A compact, rectangular 3 × 2 action tray replaces the old radial toolkit. */
+    private fun renderRectangularActionPanel(layer: FrameLayout, rumiWrap: View) {
+        val mascotId = MascotPrefs.get(context).id.lowercase()
+        val palettes = listOf(
+            intArrayOf(Color.parseColor("#F4A8C4"), Color.parseColor("#A98BE8"), Color.parseColor("#F5D6E4")),
+            intArrayOf(Color.parseColor("#82C9D8"), Color.parseColor("#6687C9"), Color.parseColor("#D4EEF0")),
+            intArrayOf(Color.parseColor("#E8B86E"), Color.parseColor("#D98778"), Color.parseColor("#F5E3B9")),
+            intArrayOf(Color.parseColor("#A6D6A8"), Color.parseColor("#6EAD91"), Color.parseColor("#E0F0D9")),
+            intArrayOf(Color.parseColor("#B9A4ED"), Color.parseColor("#7E75C7"), Color.parseColor("#E9E2FA"))
+        )
+        val palette = palettes[Math.floorMod(mascotId.hashCode(), palettes.size)]
+        val panelWidth = minOf(dp(304), (context.resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(dp(260)))
+        val panelHeight = dp(190)
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(11))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(35, 37, 54), Color.rgb(23, 25, 39))
+            ).apply {
+                cornerRadius = dp(23).toFloat()
+                setStroke(dp(1), Color.argb(120, Color.red(palette[0]), Color.green(palette[0]), Color.blue(palette[0])))
+            }
+            elevation = dp(18).toFloat()
+            clipToPadding = false
+            clipChildren = false
+        }
+        val heading = TextView(context).apply {
+            text = "${mascotId.replaceFirstChar { it.uppercase() }}  ·  QUICK ACTIONS"
+            setTextColor(palette[2])
+            textSize = 10f
+            paint.isFakeBoldText = true
+            letterSpacing = .12f
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), 0, 0, dp(7))
+        }
+        panel.addView(heading, LinearLayout.LayoutParams(-1, dp(25)))
+
+        val actions = listOf(
+            Triple(RumiToolkitPreferences.ACTION_SCREENSHOT, "Screenshot", "camera") to Color.parseColor("#F2B96F"),
+            Triple(RumiToolkitPreferences.ACTION_TODO, "To-do", "todo") to Color.parseColor("#79D0B4"),
+            Triple(RumiToolkitPreferences.ACTION_HIDE, "Hide", "hide") to Color.parseColor("#A7B4E4"),
+            Triple(RumiToolkitPreferences.ACTION_PAT, "Pat", "pat") to Color.parseColor("#F29ABC"),
+            Triple(RumiToolkitPreferences.ACTION_NOTE, "Note", "note") to Color.parseColor("#BBA5F4"),
+            Triple(RumiToolkitPreferences.ACTION_QUICK, "Quick action", "quick") to Color.parseColor("#E8CB78")
+        )
+        repeat(2) { rowIndex ->
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            repeat(3) { columnIndex ->
+                val item = actions[rowIndex * 3 + columnIndex]
+                val tile = createRectangularActionTile(item.first.first, item.first.second, item.first.third, item.second)
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(69), 1f).apply {
+                    if (columnIndex > 0) marginStart = dp(6)
+                    if (columnIndex < 2) marginEnd = dp(2)
+                })
+            }
+            panel.addView(row, LinearLayout.LayoutParams(-1, dp(69)).apply {
+                if (rowIndex == 1) topMargin = dp(6)
+            })
+        }
+
+        val bounds = computeSafeBounds()
+        val centerX = hubCenterX.coerceIn(bounds.left + panelWidth / 2f, bounds.right - panelWidth / 2f)
+        val below = hubCenterY + maxOf(rumiWrap.height * .5f, dp(42).toFloat()) + dp(12)
+        val top = if (below + panelHeight <= bounds.bottom) below else hubCenterY - maxOf(rumiWrap.height * .5f, dp(42).toFloat()) - panelHeight - dp(12)
+        val lp = FrameLayout.LayoutParams(panelWidth, panelHeight, Gravity.TOP or Gravity.START).apply {
+            leftMargin = (centerX - panelWidth / 2f).roundToInt()
+            topMargin = top.coerceIn(bounds.top, bounds.bottom - panelHeight).roundToInt()
+        }
+        layer.addView(panel, lp)
+        panel.alpha = 0f
+        panel.translationY = dp(10).toFloat()
+        panel.animate().alpha(1f).translationY(0f).setDuration(190L).start()
+        bubbleViews.add(panel)
+    }
+
+    private fun createRectangularActionTile(actionId: String, label: String, iconKey: String, accent: Int): View {
+        val tile = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = true
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply {
+                    setColor(Color.argb(48, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(1), Color.argb(170, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                })
+                addState(intArrayOf(), GradientDrawable().apply {
+                    setColor(Color.argb(20, 255, 255, 255))
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(1), Color.argb(45, 255, 255, 255))
+                })
+            }
+        }
+        val icon = RadialIconView(context, iconKey, accent, muted = false)
+        tile.addView(icon, LinearLayout.LayoutParams(dp(25), dp(25)).apply { bottomMargin = dp(5) })
+        val text = TextView(context).apply {
+            this.text = label
+            setTextColor(Color.parseColor("#F7F4FC"))
+            textSize = 10.5f
+            paint.isFakeBoldText = true
+            gravity = Gravity.CENTER
+            maxLines = 1
+        }
+        tile.addView(text)
+        tile.setOnClickListener { executeMainAction(actionId) }
+        if (actionId == RumiToolkitPreferences.ACTION_QUICK) {
+            tile.setOnLongClickListener {
+                chooseQuickActionApp()
+                true
+            }
+        }
+        return tile
+    }
+
+    private fun launchExternalApp(packageName: String, extraName: String? = null): Boolean {
+        return try {
+            val launch = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+            if (extraName != null) launch.putExtra(extraName, true)
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            context.startActivity(launch)
+            true
+        } catch (_: Exception) { false }
+    }
+
+    private fun chooseQuickActionApp() {
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val choices = context.packageManager.queryIntentActivities(launcher, 0)
+            .filter { it.activityInfo.packageName != context.packageName }
+            .sortedBy { it.loadLabel(context.packageManager).toString().lowercase() }
+        if (choices.isEmpty()) {
+            onShowBubble("No launchable apps were found.", 1800L)
+            return
+        }
+        val labels = choices.map { it.loadLabel(context.packageManager).toString() }.toTypedArray()
+        android.app.AlertDialog.Builder(context)
+            .setTitle("Choose Quick action app")
+            .setItems(labels) { _, index ->
+                val pkg = choices[index].activityInfo.packageName
+                RumiToolkitPreferences.setQuickActionPackage(context, pkg)
+                val ok = launchExternalApp(pkg)
+                onShowBubble(if (ok) "Quick action set to ${labels[index]}." else "Couldn't open that app.", 1900L)
+                if (ok) closeToolkit(animated = false)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun refreshActiveRingVisuals() {
@@ -859,6 +1017,42 @@ class RumiToolkitController(
     private fun executeMainAction(actionId: String) {
         if (animController.isOpeningOrClosing) return
         when (actionId) {
+            RumiToolkitPreferences.ACTION_TODO -> {
+                closeToolkit(animated = false)
+                if (!launchExternalApp("com.shytphone.app", "open_shytlyf_todo")) {
+                    onShowBubble("Install or update Shytphone to open Shyt Lyf To-do.", 2600L)
+                }
+            }
+            RumiToolkitPreferences.ACTION_HIDE -> {
+                closeToolkit(animated = false)
+                context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                    action = RumiFloatingService.ACTION_TOGGLE_HIDE
+                })
+            }
+            RumiToolkitPreferences.ACTION_PAT -> {
+                rumiAnimController()?.setToolkitOverride("blushing", "heart", "sit", "That feels nice… ♡", 2200L)
+                closeToolkit(animated = false)
+            }
+            RumiToolkitPreferences.ACTION_NOTE -> {
+                closeToolkit(animated = false)
+                if (!launchExternalApp(context.packageName, "open_sheesh_notes")) {
+                    onShowBubble("Couldn't open Notes right now.", 2200L)
+                }
+            }
+            RumiToolkitPreferences.ACTION_QUICK -> {
+                if (!RumiToolkitPreferences.isQuickActionEnabled(context)) {
+                    onShowBubble("Quick action is turned off in Orbies settings.", 2200L)
+                } else {
+                    val pkg = RumiToolkitPreferences.getQuickActionPackage(context)
+                    if (pkg.isBlank()) chooseQuickActionApp()
+                    else if (launchExternalApp(pkg)) closeToolkit(animated = false)
+                    else {
+                        RumiToolkitPreferences.setQuickActionPackage(context, "")
+                        onShowBubble("Choose an app for Quick action.", 2000L)
+                        chooseQuickActionApp()
+                    }
+                }
+            }
             RumiToolkitPreferences.ACTION_SCREENSHOT -> {
                 rumiAnimController()?.setToolkitOverride("happy", "camera", "float", "Smile! Ready to capture ♪")
                 closeToolkit(animated = true)
@@ -1474,6 +1668,28 @@ class RumiToolkitController(
             fillPaint.color = mainColor
 
             when (iconKey) {
+                "todo" -> {
+                    canvas.drawRoundRect(RectF(5f, 3f, 19f, 21f), 2f, 2f, strokePaint)
+                    canvas.drawLine(8f, 8f, 10f, 10f, strokePaint)
+                    canvas.drawLine(10f, 10f, 14f, 6f, strokePaint)
+                    canvas.drawLine(8f, 15f, 16f, 15f, strokePaint)
+                }
+                "hide" -> {
+                    canvas.drawOval(RectF(3f, 6f, 21f, 18f), strokePaint)
+                    canvas.drawCircle(12f, 12f, 3f, strokePaint)
+                    canvas.drawLine(4f, 4f, 20f, 20f, strokePaint)
+                }
+                "pat" -> {
+                    canvas.drawCircle(6f, 7f, 1.7f, strokePaint)
+                    canvas.drawCircle(10f, 4.5f, 1.7f, strokePaint)
+                    canvas.drawCircle(14f, 4.5f, 1.7f, strokePaint)
+                    canvas.drawCircle(18f, 7f, 1.7f, strokePaint)
+                    canvas.drawRoundRect(RectF(6f, 10f, 18f, 20f), 4f, 4f, strokePaint)
+                }
+                "quick" -> {
+                    val bolt = Path().apply { moveTo(13f, 2f); lineTo(5f, 13f); lineTo(11f, 13f); lineTo(10f, 22f); lineTo(19f, 10f); lineTo(13f, 10f); close() }
+                    canvas.drawPath(bolt, strokePaint)
+                }
                 "camera", "open_camera" -> {
                     canvas.drawRoundRect(RectF(3f, 7f, 21f, 19f), 2.5f, 2.5f, strokePaint)
                     val top = Path().apply { moveTo(8f, 7f); lineTo(10f, 4f); lineTo(14f, 4f); lineTo(16f, 7f) }
