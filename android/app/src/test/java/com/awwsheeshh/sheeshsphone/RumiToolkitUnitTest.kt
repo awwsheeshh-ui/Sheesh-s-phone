@@ -13,10 +13,21 @@ class RumiToolkitUnitTest {
         val defaults = RumiToolkitPreferences.defaultSlots()
         assertEquals(6, defaults.size)
         assertEquals(
-            listOf("screenshot", "quick_note", "lock_phone", "back", "flashlight", "media"),
+            listOf("screenshot", "todo", "hide", "pat", "note", "quick"),
             defaults.map { it.actionId }
         )
         assertTrue(defaults.all { it.enabled })
+    }
+
+
+    @Test
+    fun quickActionIsOneOfTheSixFixedActionsAndCanBeConfigured() {
+        val defaults = RumiToolkitPreferences.defaultSlots().map { it.actionId }
+        assertEquals(listOf("screenshot", "todo", "hide", "pat", "note", "quick"), defaults)
+        assertTrue(RumiToolkitPreferences.ACTION_CATALOG.any { it.id == RumiToolkitPreferences.ACTION_QUICK })
+        assertTrue(RumiToolkitPreferences.ACTION_CATALOG.none {
+            it.id in listOf("flashlight", "media", "quick_note", "lock_phone", "back")
+        })
     }
 
     @Test
