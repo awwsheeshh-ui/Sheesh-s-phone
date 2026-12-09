@@ -818,9 +818,11 @@ class RumiToolkitController(
             }
             .setNegativeButton("Cancel", null)
             .create()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-        }
+        dialog.window?.setType(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else WindowManager.LayoutParams.TYPE_PHONE
+        )
         dialog.show()
     }
 
@@ -1034,8 +1036,10 @@ class RumiToolkitController(
                 })
             }
             RumiToolkitPreferences.ACTION_PAT -> {
-                rumiAnimController()?.setToolkitOverride("blushing", "none", "sit", "That feels nice… ♡", 2200L)
                 closeToolkit(animated = false)
+                handler.postDelayed({
+                    rumiAnimController()?.setToolkitOverride("blushing", "none", "sit", "That feels nice… ♡", 2200L)
+                }, 120L)
             }
             RumiToolkitPreferences.ACTION_NOTE -> {
                 closeToolkit(animated = false)
