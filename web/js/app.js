@@ -1576,6 +1576,7 @@
     noteEditor.classList.remove('hidden');
     formatToolbar?.classList.remove('open');
     noteUndoStack=[noteSnapshot()];noteRedoStack=[];updateNoteHistoryButtons();
+    try{resetEditorSaveButton()}catch(_){}
     bindNoteImages(editorContent);
     linkifyNote(editorContent);
     try { tg?.BackButton?.show(); } catch (_) {}
@@ -1783,7 +1784,39 @@
   ['pointerup','pointercancel','pointerleave'].forEach(type=>notesTitleLongPress?.addEventListener(type,()=>clearTimeout(secretTitleTimer)));
   notesTitleLongPress?.addEventListener('click',e=>{if(secretTitleTriggered){e.preventDefault();e.stopPropagation();secretTitleTriggered=false}else if(notesSecretMode){closeSecretNotes()}});
 
-  document.getElementById('editorBack')?.addEventListener('click', () => { saveCurrentNote(); noteEditor.classList.add('hidden'); currentNoteId = null; formatToolbar?.classList.remove('open'); });
+  /* Explicit Save control for both Notes and Secret Notes.
+     Autosave still runs on every keystroke, but people want a button they can
+     press (and get an acknowledgement from) before leaving a note. */
+  const editorSaveButton = document.getElementById('editorSave');
+  let editorSaveAckTimer = null;
+  function resetEditorSaveButton() {
+    clearTimeout(editorSaveAckTimer);
+    if (!editorSaveButton) return;
+    editorSaveButton.classList.remove('is-saved');
+    editorSaveButton.textContent = 'Save';
+    editorSaveButton.removeAttribute('aria-disabled');
+  }
+  function acknowledgeNoteSaved() {
+    if (!editorSaveButton) return;
+    editorSaveButton.classList.add('is-saved');
+    editorSaveButton.textContent = 'Saved';
+    clearTimeout(editorSaveAckTimer);
+    editorSaveAckTimer = setTimeout(resetEditorSaveButton, 1600);
+  }
+  function saveNoteFromButton() {
+    if (!currentNoteId) return;
+    saveCurrentNote();
+    acknowledgeNoteSaved();
+    const status = document.getElementById('notesStatus');
+    if (status) {
+      status.textContent = notesSecretMode ? 'Secret note saved on this device.' : 'Note saved.';
+      status.dataset.kind = 'success';
+      clearTimeout(saveNoteFromButton.statusTimer);
+      saveNoteFromButton.statusTimer = setTimeout(() => { if (status.textContent.match(/saved/i)) status.textContent = ''; }, 2600);
+    }
+  }
+  editorSaveButton?.addEventListener('click', saveNoteFromButton);
+  document.getElementById('editorBack')?.addEventListener('click', () => { saveCurrentNote(); noteEditor.classList.add('hidden'); currentNoteId = null; formatToolbar?.classList.remove('open'); resetEditorSaveButton(); });
   document.getElementById('editorDelete')?.addEventListener('click', () => {
     if (!currentNoteId) return;
     if (confirm('Delete note?')) { notes = notes.filter(x => x.id !== currentNoteId); saveNotes(); renderNotes(); noteEditor.classList.add('hidden'); currentNoteId = null; formatToolbar?.classList.remove('open'); }

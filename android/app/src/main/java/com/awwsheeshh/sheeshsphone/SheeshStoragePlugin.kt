@@ -195,6 +195,30 @@ class SheeshStoragePlugin : Plugin() {
         call.resolve(JSObject().put("ok", false).put("error", "Use createNotePin instead."))
     }
 
+    /**
+     * Re-inserts a passcode row from the device's own durable mirror.
+     *
+     * The web layer keeps a PBKDF2 copy of the Secret Notes passcode in the
+     * SQLite-backed key/value store; when the `note_pin_settings` row is lost
+     * (app update gone wrong, storage reset), this puts the same hash back so
+     * the passcode and the notes behind it are not silently lost.
+     */
+    @PluginMethod
+    fun restoreNotePin(call: PluginCall) {
+        val scope = call.getString("scope") ?: "shytphone:user:1:"
+        val salt = call.getString("salt") ?: ""
+        val pinHash = call.getString("pinHash") ?: ""
+        val iterations = (call.getInt("iterations") ?: 120_000).coerceIn(10_000, 300_000)
+        val validHash = pinHash.matches(Regex("^[0-9a-f]{64}$"))
+        val validSalt = salt.matches(Regex("^[0-9a-f]{8,64}$"))
+        if (!validHash || !validSalt) {
+            call.resolve(JSObject().put("ok", false).put("error", "Invalid passcode record."))
+            return
+        }
+        db.restoreNotePinFull(scope, salt, pinHash, iterations)
+        call.resolve(JSObject().put("ok", true).put("configured", true))
+    }
+
     @PluginMethod
     fun exportFile(call: PluginCall) {
         val filename = call.getString("filename") ?: "sheeshs-phone-export.json"

@@ -37,9 +37,15 @@
   const NOTE_PIN_KEY = LOCAL_SCOPE + 'sheeshphone-note-settings-v1';
 
   // ---- 1. Synchronous SQLite KV hydration & guest->user migration ----------
-  const nativeStorage = capPlugins.SheeshStorage || null;
-  const nativeMedia = capPlugins.SheeshMedia || null;
-  const nativeDevice = capPlugins.SheeshNative || null;
+  /* These are `let`, not `const`, on purpose: Capacitor injects its bridge into
+     the WebView slightly *after* these scripts start running. Caching the lookup
+     once meant that a session which began before the bridge appeared wrote every
+     note (and the Secret Notes passcode) into WebView-only localStorage, which
+     is exactly the data that disappeared after an app update. They are resolved
+     again on a short retry ladder and adopted as soon as they exist. */
+  let nativeStorage = capPlugins.SheeshStorage || null;
+  let nativeMedia = capPlugins.SheeshMedia || null;
+  let nativeDevice = capPlugins.SheeshNative || null;
 
   const rawSetItem = Storage.prototype.setItem;
   const rawRemoveItem = Storage.prototype.removeItem;
@@ -110,25 +116,110 @@
     }, 120);
   }
 
-  if (!hasGenuineTelegram && nativeStorage && !window.__sheeshStoragePatched) {
+  const isMirroredKey = key => {
+    const k = String(key);
+    return k.startsWith(LOCAL_SCOPE) || k.startsWith('shytphone') || k.startsWith('sheeshphone');
+  };
+  let storageMirrorInstalled = false;
+  function installStorageMirror() {
+    if (hasGenuineTelegram || !nativeStorage || storageMirrorInstalled) return;
+    storageMirrorInstalled = true;
     window.__sheeshStoragePatched = true;
     const origSet = localStorage.setItem.bind(localStorage);
     const origRemove = localStorage.removeItem.bind(localStorage);
     localStorage.setItem = function (key, value) {
       const str = String(value);
       origSet(key, str);
-      if (String(key).startsWith(LOCAL_SCOPE) || String(key).startsWith('shytphone') || String(key).startsWith('sheeshphone')) {
+      if (isMirroredKey(key)) {
         kvPending.set(String(key), str);
         scheduleKvFlush();
       }
     };
     localStorage.removeItem = function (key) {
       origRemove(key);
-      if (String(key).startsWith(LOCAL_SCOPE) || String(key).startsWith('shytphone') || String(key).startsWith('sheeshphone')) {
+      if (isMirroredKey(key)) {
         kvPending.set(String(key), null);
         scheduleKvFlush();
       }
     };
+  }
+
+  /* Push everything this session wrote before the bridge existed into SQLite. */
+  function adoptLateNativeStorage() {
+    if (hasGenuineTelegram || !nativeStorage) return;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !isMirroredKey(key)) continue;
+        const value = localStorage.getItem(key);
+        if (value !== null) kvPending.set(String(key), value);
+      }
+      scheduleKvFlush();
+    } catch (_) {}
+  }
+
+  /* Feature snapshots (notes, goals, journal …) written before the bridge
+     existed only live in localStorage. Re-home every one of them in SQLite as
+     soon as it is available, and only when the local copy is the newer one. */
+  function adoptLocalSnapshots() {
+    if (hasGenuineTelegram || !nativeStorage) return;
+    const prefix = LOCAL_SCOPE + 'sheeshphone:snapshot:';
+    const jobs = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith(prefix)) continue;
+        const feature = key.slice(prefix.length);
+        const local = readJson(key, null);
+        if (!local || typeof local !== 'object' || !('data' in local) || !feature) continue;
+        jobs.push((async () => {
+          let native = null;
+          try {
+            const res = await nativeStorage.loadSnapshot({ scope: LOCAL_SCOPE, feature });
+            if (res && typeof res.data === 'string' && res.data.length > 0) {
+              native = { revision: Number(res.revision) || 0, updatedAt: Number(res.updatedAt) || 0 };
+            } else if (res && res.data === null) {
+              native = { revision: Number(res.revision) || 0, updatedAt: Number(res.updatedAt) || 0 };
+            }
+          } catch (_) {}
+          const stamp = rec => (Number(rec?.updatedAt) || 0) * 1000000 + (Number(rec?.revision) || 0);
+          if (native && stamp(native) >= stamp(local)) return;
+          try {
+            await nativeStorage.saveSnapshot({
+              scope: LOCAL_SCOPE,
+              feature,
+              data: JSON.stringify(local.data),
+              revision: Number(local.revision) || 1,
+              updatedAt: Number(local.updatedAt) || Math.floor(Date.now() / 1000)
+            });
+          } catch (_) {}
+        })());
+      }
+    } catch (_) {}
+    return Promise.all(jobs).catch(() => {});
+  }
+
+  function resolveNativePlugins() {
+    if (hasGenuineTelegram) return null;
+    const plugins = window.Capacitor?.Plugins || {};
+    const hadStorage = !!nativeStorage;
+    nativeStorage = nativeStorage || plugins.SheeshStorage || null;
+    nativeMedia = nativeMedia || plugins.SheeshMedia || null;
+    nativeDevice = nativeDevice || plugins.SheeshNative || null;
+    if (nativeStorage && !hadStorage) {
+      hydrateFromNativeSync();
+      installStorageMirror();
+      adoptLateNativeStorage();
+      adoptLocalSnapshots();
+      restoreNotePinMirror().catch(() => {});
+    }
+    return nativeStorage;
+  }
+
+  if (!hasGenuineTelegram) {
+    installStorageMirror();
+    // Bounded retry ladder: the bridge is usually there by the first tick.
+    for (const delay of [0, 200, 800, 2000, 5000]) setTimeout(resolveNativePlugins, delay);
   }
 
   // ---- 2. Portable PBKDF2-SHA256 for local PIN security --------------------
@@ -279,20 +370,50 @@
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
   }
 
+  /**
+   * Reads a feature snapshot from whichever copy is newer.
+   *
+   * SQLite and the WebView mirror can drift apart (a session that started before
+   * Capacitor's bridge appeared only had localStorage; a WebView storage reset
+   * only leaves SQLite). Whichever copy carries the higher revision survives, and
+   * the other side is rewritten from it — so notes, secret notes and the rest
+   * heal themselves instead of silently reverting to "nothing here yet".
+   */
   async function loadFeatureSnapshot(feature) {
+    const localKey = LOCAL_SCOPE + 'sheeshphone:snapshot:' + feature;
+    const local = readJson(localKey, null);
+    let native = null;
     if (nativeStorage) {
       try {
         const res = await nativeStorage.loadSnapshot({ scope: LOCAL_SCOPE, feature });
         if (res && typeof res.data === 'string' && res.data.length > 0) {
-          return { data: JSON.parse(res.data), revision: Number(res.revision) || 0, updatedAt: Number(res.updatedAt) || 0 };
-        }
-        if (res && res.data === null) {
-          return { data: null, revision: Number(res.revision) || 0, updatedAt: Number(res.updatedAt) || 0 };
+          native = { data: JSON.parse(res.data), revision: Number(res.revision) || 0, updatedAt: Number(res.updatedAt) || 0 };
+        } else if (res && res.data === null) {
+          native = { data: null, revision: Number(res.revision) || 0, updatedAt: Number(res.updatedAt) || 0 };
         }
       } catch (_) {}
     }
-    const stored = readJson(LOCAL_SCOPE + 'sheeshphone:snapshot:' + feature, null);
-    if (stored && typeof stored === 'object') return stored;
+    const usable = rec => rec && typeof rec === 'object' && Object.prototype.hasOwnProperty.call(rec, 'data');
+    const stamp = rec => (Number(rec?.updatedAt) || 0) * 1000000 + (Number(rec?.revision) || 0);
+    const healNative = async rec => {
+      if (!nativeStorage || !usable(rec)) return;
+      try {
+        await nativeStorage.saveSnapshot({
+          scope: LOCAL_SCOPE,
+          feature,
+          data: JSON.stringify(rec.data),
+          revision: Number(rec.revision) || 1,
+          updatedAt: Number(rec.updatedAt) || Math.floor(Date.now() / 1000)
+        });
+      } catch (_) {}
+    };
+    if (usable(native) && usable(local)) {
+      if (stamp(local) > stamp(native)) { healNative(local); return local; }
+      writeJson(localKey, native);
+      return native;
+    }
+    if (usable(native)) { writeJson(localKey, native); return native; }
+    if (usable(local)) { healNative(local); return local; }
     return { data: null, revision: 0, updatedAt: 0 };
   }
 
@@ -341,6 +462,37 @@
     return readJson(SECURITY_KEY, { lockEnabled: false, salt: '', pinHash: '', iterations: 120000, failedAttempts: 0, lockedUntil: 0 });
   }
   function writeSecurity(sec) { writeJson(SECURITY_KEY, sec); }
+
+  /* ---- Secret Notes passcode durability -----------------------------------
+   * The passcode lives in two places: the SQLite `note_pin_settings` row and a
+   * PBKDF2 mirror in the (SQLite-backed) key/value store. Either one alone can
+   * disappear with an app update or a WebView storage reset; keeping both lets
+   * the surviving copy restore the other instead of asking the person to set a
+   * new passcode — and to re-find their secret notes — every single time.
+   */
+  async function pushNotePinToNative(record) {
+    if (!nativeStorage?.restoreNotePin || !record?.salt || !record?.pinHash) return false;
+    try {
+      const res = await nativeStorage.restoreNotePin({
+        scope: LOCAL_SCOPE,
+        salt: String(record.salt),
+        pinHash: String(record.pinHash),
+        iterations: Number(record.iterations) || 120000
+      });
+      return !!res?.ok;
+    } catch (_) { return false; }
+  }
+
+  async function restoreNotePinMirror() {
+    if (!nativeStorage?.restoreNotePin) return false;
+    const mirror = readJson(NOTE_PIN_KEY, null);
+    if (!mirror?.salt || !mirror?.pinHash) return false;
+    try {
+      const st = await nativeStorage.getNotePinState({ scope: LOCAL_SCOPE });
+      if (st?.configured) return true; // SQLite is intact; never overwrite it
+      return await pushNotePinToNative(mirror);
+    } catch (_) { return false; }
+  }
 
   async function handleAccess(input) {
     const action = String(input?.action || 'status');
@@ -496,74 +648,92 @@
     if (endpoint === 'note_settings') {
       const act = String(input?.action || 'status');
       const nowSec = Math.floor(Date.now() / 1000);
-      if (nativeStorage) {
-        if (act === 'status' || act === 'load') {
-          const st = await nativeStorage.getNotePinState({ scope: LOCAL_SCOPE });
-          return { configured: !!st?.configured, failedAttempts: Number(st?.failedAttempts) || 0, lockedUntil: Number(st?.lockedUntil) || 0 };
+      const mirror = readJson(NOTE_PIN_KEY, null);
+      const mirrorConfigured = !!(mirror && mirror.salt && mirror.pinHash);
+
+      /* Verifies against a stored PBKDF2 record and returns the refreshed copy
+         (attempt counters, legacy-hash upgrade) without persisting it. */
+      const verifyRecord = async (record, rawPin) => {
+        if (!record || !record.salt || !record.pinHash) return { result: { ok: false, retryAfter: 0 }, record };
+        if (record.lockedUntil && record.lockedUntil > nowSec) return { result: { ok: false, retryAfter: record.lockedUntil - nowSec }, record };
+        const pin = String(rawPin ?? '');
+        if (!/^\d{4}$/.test(pin)) return { result: { ok: false, retryAfter: 0 }, record };
+        const candidate = record.iterations
+          ? await pbkdf2Hex(pin, record.salt, record.iterations)
+          : bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(record.salt + ':' + pin))));
+        if (candidate === record.pinHash) {
+          const updated = record.iterations
+            ? { ...record, failedAttempts: 0, lockedUntil: 0 }
+            : { salt: record.salt, pinHash: await pbkdf2Hex(pin, record.salt, 120000), iterations: 120000, failedAttempts: 0, lockedUntil: 0 };
+          return { result: { ok: true, retryAfter: 0 }, record: updated };
         }
-        if (act === 'create') {
-          return await nativeStorage.createNotePin({ scope: LOCAL_SCOPE, pin: String(input?.pin ?? '') });
+        const nextFailed = (Number(record.failedAttempts) || 0) + 1;
+        const lockedUntil = nextFailed >= 5 ? nowSec + 60 : 0;
+        return { result: { ok: false, retryAfter: lockedUntil > nowSec ? 60 : 0 }, record: { ...record, failedAttempts: nextFailed >= 5 ? 0 : nextFailed, lockedUntil } };
+      };
+      const verifyAndPersist = async (record, rawPin) => {
+        const { result, record: updated } = await verifyRecord(record, rawPin);
+        if (updated) writeJson(NOTE_PIN_KEY, updated);
+        return result;
+      };
+      const storePin = async pin => {
+        const salt = randomHex(16), iterations = 120000;
+        const record = { salt, pinHash: await pbkdf2Hex(pin, salt, iterations), iterations, failedAttempts: 0, lockedUntil: 0 };
+        writeJson(NOTE_PIN_KEY, record);
+        if (nativeStorage) {
+          const pushed = await pushNotePinToNative(record);
+          if (!pushed) { try { await nativeStorage.createNotePin({ scope: LOCAL_SCOPE, pin }); } catch (_) {} }
         }
-        if (act === 'verify') {
-          return await nativeStorage.verifyNotePin({ scope: LOCAL_SCOPE, pin: String(input?.pin ?? '') });
-        }
-        if (act === 'change') {
-          return await nativeStorage.changeNotePin({ scope: LOCAL_SCOPE, currentPin: String(input?.currentPin ?? ''), newPin: String(input?.newPin ?? '') });
-        }
-        if (act === 'reset') {
-          return await nativeStorage.resetNotePin({ scope: LOCAL_SCOPE });
-        }
-      }
-      // Browser standalone fallback (PBKDF2-SHA256; never returns salt or pinHash to caller)
-      const stored = readJson(NOTE_PIN_KEY, null);
+        return record;
+      };
+
       if (act === 'status' || act === 'load') {
+        if (nativeStorage) {
+          let st = null;
+          try { st = await nativeStorage.getNotePinState({ scope: LOCAL_SCOPE }); } catch (_) {}
+          if (st?.configured) return { configured: true, failedAttempts: Number(st.failedAttempts) || 0, lockedUntil: Number(st.lockedUntil) || 0 };
+          // The SQLite row is gone but the durable mirror survived: restore it.
+          if (mirrorConfigured && await pushNotePinToNative(mirror)) return { configured: true, failedAttempts: 0, lockedUntil: 0 };
+        }
         return {
-          configured: !!(stored && stored.salt && stored.pinHash),
-          failedAttempts: Number(stored?.failedAttempts) || 0,
-          lockedUntil: Number(stored?.lockedUntil) || 0
+          configured: mirrorConfigured,
+          failedAttempts: Number(mirror?.failedAttempts) || 0,
+          lockedUntil: Number(mirror?.lockedUntil) || 0
         };
       }
       if (act === 'create') {
         const pin = String(input?.pin ?? '');
         if (!/^\d{4}$/.test(pin)) return { ok: false, error: 'Enter exactly 4 numeric digits.' };
-        const salt = randomHex(16);
-        const pinHash = await pbkdf2Hex(pin, salt, 120000);
-        writeJson(NOTE_PIN_KEY, { salt, pinHash, iterations: 120000, failedAttempts: 0, lockedUntil: 0 });
+        await storePin(pin);
         return { ok: true, configured: true };
       }
       if (act === 'verify') {
-        if (!stored || !stored.salt || !stored.pinHash) return { ok: false, retryAfter: 0 };
-        if (stored.lockedUntil && stored.lockedUntil > nowSec) {
-          return { ok: false, retryAfter: stored.lockedUntil - nowSec };
-        }
-        const pin = String(input?.pin ?? '');
-        if (!/^\d{4}$/.test(pin)) return { ok: false, retryAfter: 0 };
-        const candidate = stored.iterations
-          ? await pbkdf2Hex(pin, stored.salt, stored.iterations)
-          : bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stored.salt + ':' + pin))));
-        if (candidate === stored.pinHash) {
-          const updated = stored.iterations
-            ? { ...stored, failedAttempts: 0, lockedUntil: 0 }
-            : { salt: stored.salt, pinHash: await pbkdf2Hex(pin, stored.salt, 120000), iterations: 120000, failedAttempts: 0, lockedUntil: 0 };
-          writeJson(NOTE_PIN_KEY, updated);
-          return { ok: true, retryAfter: 0 };
-        }
-        const nextFailed = (Number(stored.failedAttempts) || 0) + 1;
-        const lockedUntil = nextFailed >= 5 ? nowSec + 60 : 0;
-        writeJson(NOTE_PIN_KEY, { ...stored, failedAttempts: nextFailed >= 5 ? 0 : nextFailed, lockedUntil });
-        return { ok: false, retryAfter: lockedUntil > nowSec ? 60 : 0 };
+        if (mirrorConfigured) return await verifyAndPersist(readJson(NOTE_PIN_KEY, mirror), input?.pin);
+        // A passcode created by an older build lives only in the SQLite row.
+        if (nativeStorage) { try { return await nativeStorage.verifyNotePin({ scope: LOCAL_SCOPE, pin: String(input?.pin ?? '') }); } catch (_) {} }
+        return { ok: false, retryAfter: 0 };
       }
       if (act === 'change') {
         const newPin = String(input?.newPin ?? '');
         if (!/^\d{4}$/.test(newPin)) return { ok: false, error: 'New passcode must be 4 numeric digits.' };
-        if (stored && stored.salt && stored.pinHash) {
-          const check = await dispatchLocalServerless('note_settings', { action: 'verify', pin: input?.currentPin });
-          if (!check?.ok) return { ok: false, retryAfter: check?.retryAfter || 0, error: check?.retryAfter ? `Too many attempts. Try again in ${check.retryAfter}s.` : 'Current passcode is incorrect.' };
+        if (mirrorConfigured) {
+          const check = await verifyAndPersist(readJson(NOTE_PIN_KEY, mirror), input?.currentPin);
+          if (!check.ok) return { ok: false, retryAfter: check.retryAfter || 0, error: check.retryAfter ? `Too many attempts. Try again in ${check.retryAfter}s.` : 'Current passcode is incorrect.' };
+        } else if (nativeStorage) {
+          let nativeConfigured = false;
+          try { nativeConfigured = !!((await nativeStorage.getNotePinState({ scope: LOCAL_SCOPE }))?.configured); } catch (_) {}
+          if (nativeConfigured) {
+            let check = { ok: false, retryAfter: 0 };
+            try { check = await nativeStorage.verifyNotePin({ scope: LOCAL_SCOPE, pin: String(input?.currentPin ?? '') }); } catch (_) {}
+            if (!check?.ok) return { ok: false, retryAfter: check?.retryAfter || 0, error: check?.retryAfter ? `Too many attempts. Try again in ${check.retryAfter}s.` : 'Current passcode is incorrect.' };
+          }
         }
-        return await dispatchLocalServerless('note_settings', { action: 'create', pin: newPin });
+        await storePin(newPin);
+        return { ok: true, configured: true };
       }
       if (act === 'reset') {
         try { localStorage.removeItem(NOTE_PIN_KEY); } catch (_) {}
+        if (nativeStorage) { try { await nativeStorage.resetNotePin({ scope: LOCAL_SCOPE }); } catch (_) {} }
         return { ok: true, configured: false };
       }
     }
