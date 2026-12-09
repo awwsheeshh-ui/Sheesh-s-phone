@@ -696,11 +696,11 @@ class RumiToolkitController(
             Mascot.BLUE -> "BLUE  ·  COOL CURRENT"
             Mascot.GREY -> "GREY  ·  SILVER QUIET"
         }
-        val panelWidth = minOf(dp(284), (context.resources.displayMetrics.widthPixels - dp(32)).coerceAtLeast(dp(252)))
-        val panelHeight = dp(150)
+        val panelWidth = minOf(dp(244), (context.resources.displayMetrics.widthPixels - dp(40)).coerceAtLeast(dp(220)))
+        val panelHeight = dp(112)
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(9))
+            setPadding(dp(7), dp(5), dp(7), dp(6))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 panelGradient
@@ -721,7 +721,7 @@ class RumiToolkitController(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), 0, 0, dp(7))
         }
-        panel.addView(heading, LinearLayout.LayoutParams(-1, dp(19)))
+        panel.addView(heading, LinearLayout.LayoutParams(-1, dp(14)))
 
         val actions = listOf(
             Triple(RumiToolkitPreferences.ACTION_SCREENSHOT, "Screenshot", "camera"),
@@ -739,13 +739,13 @@ class RumiToolkitController(
             repeat(3) { columnIndex ->
                 val item = actions[rowIndex * 3 + columnIndex]
                 val tile = createRectangularActionTile(item.first.first, item.first.second, item.first.third, item.second, tileRadius, tileFillAlpha, tileStrokeAlpha, mascot)
-                row.addView(tile, LinearLayout.LayoutParams(0, dp(54), 1f).apply {
-                    if (columnIndex > 0) marginStart = dp(6)
-                    if (columnIndex < 2) marginEnd = dp(2)
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                    if (columnIndex > 0) marginStart = dp(3)
+                    if (columnIndex < 2) marginEnd = dp(1)
                 })
             }
-            panel.addView(row, LinearLayout.LayoutParams(-1, dp(54)).apply {
-                if (rowIndex == 1) topMargin = dp(5)
+            panel.addView(row, LinearLayout.LayoutParams(-1, dp(40)).apply {
+                if (rowIndex == 1) topMargin = dp(1)
             })
         }
 
@@ -772,23 +772,18 @@ class RumiToolkitController(
             isFocusable = true
             background = StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply {
-                    setColor(Color.argb(48, Color.red(accent), Color.green(accent), Color.blue(accent)))
-                    setCornerRadius(dp(cornerRadius).toFloat())
-                    setStroke(dp(1).toInt(), Color.argb(190, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                    setColor(Color.argb(54, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                    cornerRadius = dp(8).toFloat()
                 })
-                addState(intArrayOf(), GradientDrawable().apply {
-                    setColor(Color.argb(fillAlpha, 255, 255, 255))
-                    this.cornerRadius = dp(cornerRadius).toFloat()
-                    setStroke(dp(1).toInt(), Color.argb(strokeAlpha, Color.red(accent), Color.green(accent), Color.blue(accent)))
-                })
+                addState(intArrayOf(), GradientDrawable().apply { setColor(Color.TRANSPARENT) })
             }
         }
         val icon = RadialIconView(context, iconKey, accent, muted = false)
-        tile.addView(icon, LinearLayout.LayoutParams(dp(21), dp(21)).apply { bottomMargin = dp(3) })
+        tile.addView(icon, LinearLayout.LayoutParams(dp(17), dp(17)).apply { bottomMargin = dp(1) })
         val text = TextView(context).apply {
             this.text = label
             setTextColor(if (mascot == Mascot.GREY) Color.parseColor("#F0F2F6") else Color.parseColor("#F7F4FC"))
-            textSize = 9.5f
+            textSize = 8.5f
             paint.isFakeBoldText = true
             gravity = Gravity.CENTER
             maxLines = 1
