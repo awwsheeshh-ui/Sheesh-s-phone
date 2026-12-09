@@ -33,11 +33,11 @@ class RumiToolkitUnitTest {
     @Test
     fun slotCustomizationReorderAssignToggleAndJsonRoundTripWork() {
         val initial = RumiToolkitPreferences.defaultSlots()
-        val swapped = RumiToolkitPreferences.assignSlot(initial, 4, RumiToolkitPreferences.ACTION_RUMI_PLAY)
-        assertEquals("rumi_play", swapped[4].actionId)
+        val swapped = RumiToolkitPreferences.assignSlot(initial, 4, RumiToolkitPreferences.ACTION_QUICK)
+        assertEquals("quick", swapped[4].actionId)
 
         val moved = RumiToolkitPreferences.reorderSlots(swapped, 4, 0)
-        assertEquals("rumi_play", moved[0].actionId)
+        assertEquals("quick", moved[0].actionId)
 
         val toggled = RumiToolkitPreferences.setSlotEnabled(moved, 2, false)
         assertFalse(toggled[2].enabled)
