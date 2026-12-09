@@ -143,7 +143,7 @@ class RumiToolkitController(
     /** Capture a still screenshot through the explicitly enabled AccessibilityService. */
     fun requestScreenshotCapture() {
         rumiAnimController()?.setToolkitOverride("happy", "camera", "float", "Say cheese! ♡")
-        // Hide the companion overlay before taking the still so Rumi is not captured over the user's screen.
+        // Hide the companion overlay before taking the still so the Orbi is not captured over the user's screen.
         onSetOverlayHiddenForCapture(true)
         handler.postDelayed({
             val started = RumiTypingAccessibilityService.requestScreenshot(context) { bitmap ->
@@ -279,7 +279,7 @@ class RumiToolkitController(
     }
 
     /**
-     * Moves Rumi and the radial bubbles together as one unit when Rumi is dragged while open.
+     * Moves the selected Orbi and its rectangular action panel together when dragged while open.
      */
     fun onRumiDraggedToScreenCenter(screenCenterX: Float, screenCenterY: Float) {
         if (!isOpen || !isExpandedWindow) return
