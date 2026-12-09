@@ -583,6 +583,35 @@ class RumiPlugin : Plugin() {
         call.resolve(buildStatusObject().put("ok", true))
     }
 
+
+    @PluginMethod
+    fun getQuickActionApps(call: PluginCall) {
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = context.packageManager.queryIntentActivities(launcher, 0)
+            .filter { it.activityInfo.packageName != context.packageName }
+            .distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.loadLabel(context.packageManager).toString().lowercase() }
+        val arr = JSArray()
+        apps.forEach { info ->
+            arr.put(JSObject()
+                .put("packageName", info.activityInfo.packageName)
+                .put("label", info.loadLabel(context.packageManager).toString()))
+        }
+        call.resolve(JSObject().put("apps", arr))
+    }
+
+    @PluginMethod
+    fun saveQuickActionSettings(call: PluginCall) {
+        call.getBoolean("enabled")?.let { RumiToolkitPreferences.setQuickActionEnabled(context, it) }
+        call.getString("packageName")?.let { RumiToolkitPreferences.setQuickActionPackage(context, it) }
+        if (RumiFloatingService.isRunning) {
+            context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_REFRESH
+            })
+        }
+        call.resolve(buildStatusObject().put("ok", true))
+    }
+
     @PluginMethod
     fun restoreToolkitDefaults(call: PluginCall) {
         RumiToolkitPreferences.restoreDefaults(context)
