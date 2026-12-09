@@ -773,7 +773,7 @@ class RumiToolkitController(
             background = StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply {
                     setColor(Color.argb(54, Color.red(accent), Color.green(accent), Color.blue(accent)))
-                    cornerRadius = dp(8).toFloat()
+                    setCornerRadius(dp(8).toFloat())
                 })
                 addState(intArrayOf(), GradientDrawable().apply { setColor(Color.TRANSPARENT) })
             }
