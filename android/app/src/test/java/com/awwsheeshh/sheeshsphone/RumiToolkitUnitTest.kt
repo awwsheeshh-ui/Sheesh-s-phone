@@ -13,20 +13,31 @@ class RumiToolkitUnitTest {
         val defaults = RumiToolkitPreferences.defaultSlots()
         assertEquals(6, defaults.size)
         assertEquals(
-            listOf("screenshot", "quick_note", "lock_phone", "back", "flashlight", "media"),
+            listOf("screenshot", "todo", "hide", "pat", "note", "quick"),
             defaults.map { it.actionId }
         )
         assertTrue(defaults.all { it.enabled })
     }
 
+
+    @Test
+    fun quickActionIsOneOfTheSixFixedActionsAndCanBeConfigured() {
+        val defaults = RumiToolkitPreferences.defaultSlots().map { it.actionId }
+        assertEquals(listOf("screenshot", "todo", "hide", "pat", "note", "quick"), defaults)
+        assertTrue(RumiToolkitPreferences.ACTION_CATALOG.any { it.id == RumiToolkitPreferences.ACTION_QUICK })
+        assertTrue(RumiToolkitPreferences.ACTION_CATALOG.none {
+            it.id in listOf("flashlight", "media", "quick_note", "lock_phone", "back")
+        })
+    }
+
     @Test
     fun slotCustomizationReorderAssignToggleAndJsonRoundTripWork() {
         val initial = RumiToolkitPreferences.defaultSlots()
-        val swapped = RumiToolkitPreferences.assignSlot(initial, 4, RumiToolkitPreferences.ACTION_RUMI_PLAY)
-        assertEquals("rumi_play", swapped[4].actionId)
+        val swapped = RumiToolkitPreferences.assignSlot(initial, 4, RumiToolkitPreferences.ACTION_QUICK)
+        assertEquals("quick", swapped[4].actionId)
 
         val moved = RumiToolkitPreferences.reorderSlots(swapped, 4, 0)
-        assertEquals("rumi_play", moved[0].actionId)
+        assertEquals("quick", moved[0].actionId)
 
         val toggled = RumiToolkitPreferences.setSlotEnabled(moved, 2, false)
         assertFalse(toggled[2].enabled)

@@ -4,6 +4,14 @@
 
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <queries>
+        <package android:name="com.shytphone.app" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/rumi_ai_backup_rules"
