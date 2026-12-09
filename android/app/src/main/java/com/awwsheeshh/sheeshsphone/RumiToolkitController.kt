@@ -696,11 +696,11 @@ class RumiToolkitController(
             Mascot.BLUE -> "BLUE  ·  COOL CURRENT"
             Mascot.GREY -> "GREY  ·  SILVER QUIET"
         }
-        val panelWidth = minOf(dp(304), (context.resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(dp(260)))
-        val panelHeight = dp(190)
+        val panelWidth = minOf(dp(284), (context.resources.displayMetrics.widthPixels - dp(32)).coerceAtLeast(dp(252)))
+        val panelHeight = dp(150)
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(11))
+            setPadding(dp(10), dp(8), dp(10), dp(9))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 panelGradient
@@ -721,7 +721,7 @@ class RumiToolkitController(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), 0, 0, dp(7))
         }
-        panel.addView(heading, LinearLayout.LayoutParams(-1, dp(25)))
+        panel.addView(heading, LinearLayout.LayoutParams(-1, dp(19)))
 
         val actions = listOf(
             Triple(RumiToolkitPreferences.ACTION_SCREENSHOT, "Screenshot", "camera"),
@@ -739,13 +739,13 @@ class RumiToolkitController(
             repeat(3) { columnIndex ->
                 val item = actions[rowIndex * 3 + columnIndex]
                 val tile = createRectangularActionTile(item.first.first, item.first.second, item.first.third, item.second, tileRadius, tileFillAlpha, tileStrokeAlpha, mascot)
-                row.addView(tile, LinearLayout.LayoutParams(0, dp(69), 1f).apply {
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(54), 1f).apply {
                     if (columnIndex > 0) marginStart = dp(6)
                     if (columnIndex < 2) marginEnd = dp(2)
                 })
             }
-            panel.addView(row, LinearLayout.LayoutParams(-1, dp(69)).apply {
-                if (rowIndex == 1) topMargin = dp(6)
+            panel.addView(row, LinearLayout.LayoutParams(-1, dp(54)).apply {
+                if (rowIndex == 1) topMargin = dp(5)
             })
         }
 
@@ -784,11 +784,11 @@ class RumiToolkitController(
             }
         }
         val icon = RadialIconView(context, iconKey, accent, muted = false)
-        tile.addView(icon, LinearLayout.LayoutParams(dp(25), dp(25)).apply { bottomMargin = dp(5) })
+        tile.addView(icon, LinearLayout.LayoutParams(dp(21), dp(21)).apply { bottomMargin = dp(3) })
         val text = TextView(context).apply {
             this.text = label
             setTextColor(if (mascot == Mascot.GREY) Color.parseColor("#F0F2F6") else Color.parseColor("#F7F4FC"))
-            textSize = 10.5f
+            textSize = 9.5f
             paint.isFakeBoldText = true
             gravity = Gravity.CENTER
             maxLines = 1
