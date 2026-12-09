@@ -1,6 +1,7 @@
 package com.awwsheeshh.sheeshsphone
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
@@ -200,14 +201,47 @@ object RumiToolkitPreferences {
 
     fun getQuickActionApp(ctx: Context): String {
         val stored = prefs(ctx).getString(KEY_QUICK_ACTION_APP, "gallery") ?: "gallery"
-        return if (QUICK_ACTION_APPS.any { it.first == stored }) stored else "gallery"
+        return if (isValidQuickActionApp(ctx, stored)) stored else "gallery"
     }
 
     fun isValidQuickActionApp(appId: String): Boolean =
         QUICK_ACTION_APPS.any { it.first == appId }
 
+    fun isValidQuickActionApp(ctx: Context, appId: String): Boolean {
+        if (isValidQuickActionApp(appId)) return true
+        if (!appId.startsWith("package:")) return false
+        val packageName = appId.removePrefix("package:").trim()
+        if (packageName.isEmpty() || packageName == ctx.packageName) return false
+        return try { ctx.packageManager.getLaunchIntentForPackage(packageName) != null } catch (_: Exception) { false }
+    }
+
+    fun getQuickActionApps(ctx: Context): JSONArray {
+        val apps = JSONArray()
+        QUICK_ACTION_APPS.forEach { (id, label) ->
+            apps.put(JSONObject().put("id", id).put("label", label).put("source", "phone"))
+        }
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val external = try {
+            @Suppress("DEPRECATION")
+            ctx.packageManager.queryIntentActivities(launcherIntent, 0)
+                .mapNotNull { info ->
+                    val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+                    if (pkg == ctx.packageName) return@mapNotNull null
+                    val label = info.loadLabel(ctx.packageManager)?.toString()?.trim().orEmpty()
+                    if (label.isEmpty()) return@mapNotNull null
+                    "package:$pkg" to label
+                }
+                .distinctBy { it.first }
+                .sortedBy { it.second.lowercase() }
+        } catch (_: Exception) { emptyList() }
+        external.forEach { (id, label) ->
+            apps.put(JSONObject().put("id", id).put("label", label).put("source", "device"))
+        }
+        return apps
+    }
+
     fun saveQuickActionConfig(ctx: Context, enabled: Boolean, appId: String): Boolean {
-        if (!isValidQuickActionApp(appId)) return false
+        if (!isValidQuickActionApp(ctx, appId)) return false
         prefs(ctx).edit()
             .putBoolean(KEY_QUICK_ACTION_ENABLED, enabled)
             .putString(KEY_QUICK_ACTION_APP, appId)
@@ -255,8 +289,6 @@ object RumiToolkitPreferences {
             .put("catalog", catalogArr)
             .put("quickActionEnabled", isQuickActionEnabled(ctx))
             .put("quickActionApp", getQuickActionApp(ctx))
-            .put("quickActionApps", JSONArray().apply {
-                QUICK_ACTION_APPS.forEach { (id, label) -> put(JSONObject().put("id", id).put("label", label)) }
-            })
+            .put("quickActionApps", getQuickActionApps(ctx))
     }
 }
