@@ -96,6 +96,25 @@ class SheeshMediaPlugin : Plugin() {
         }
     }
 
+    private fun resolveGalleryMime(origName: String, resolverMime: String?): String {
+        if (!resolverMime.isNullOrBlank() && (resolverMime.startsWith("image/") || resolverMime.startsWith("video/")) &&
+            resolverMime != "image/*" && resolverMime != "video/*"
+        ) {
+            return resolverMime
+        }
+        val ext = origName.substringAfterLast('.', "").lowercase()
+        return when (ext) {
+            "mp4" -> "video/mp4"
+            "m4v" -> "video/x-m4v"
+            "webm" -> "video/webm"
+            "mov" -> "video/quicktime"
+            "ogv" -> "video/ogg"
+            "3gp" -> "video/3gpp"
+            "mkv" -> "video/x-matroska"
+            else -> resolveImageMime(origName, resolverMime)
+        }
+    }
+
     private fun resolveAudioMime(origName: String, resolverMime: String?): String {
         if (!resolverMime.isNullOrBlank() && resolverMime.startsWith("audio/") && resolverMime != "audio/*") {
             return resolverMime
@@ -151,6 +170,24 @@ class SheeshMediaPlugin : Plugin() {
         return opts.outWidth > 0 && opts.outHeight > 0
     }
 
+    /** Gallery holds photos and videos; each is validated with the right probe. */
+    private fun isValidGalleryFile(file: File, mime: String): Boolean {
+        if (file.length() <= 0L) return false
+        if (mime.startsWith("video/")) {
+            val retriever = MediaMetadataRetriever()
+            return try {
+                retriever.setDataSource(file.absolutePath)
+                val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                duration > 0L
+            } catch (_: Exception) {
+                false
+            } finally {
+                try { retriever.release() } catch (_: Exception) {}
+            }
+        }
+        return isValidImageFile(file)
+    }
+
     private fun collectSelectedUris(data: Intent?): List<Uri> {
         val uris = mutableListOf<Uri>()
         if (data == null) return uris
@@ -170,10 +207,13 @@ class SheeshMediaPlugin : Plugin() {
     fun importGalleryPhotos(call: PluginCall) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/*"
+            type = "*/*"
             putExtra(
                 Intent.EXTRA_MIME_TYPES,
-                arrayOf("image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif", "image/bmp", "image/*")
+                arrayOf(
+                    "image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif", "image/bmp",
+                    "video/mp4", "video/x-m4v", "video/webm", "video/quicktime", "video/ogg", "video/3gpp"
+                )
             )
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -201,18 +241,20 @@ class SheeshMediaPlugin : Plugin() {
             for (uri in uris) {
                 try {
                     val (name, _) = queryNameAndSize(uri)
-                    val mime = resolveImageMime(name, context.contentResolver.getType(uri))
-                    val copied = copyUriToPrivateFile(uri, dir, name, mime, "jpg")
+                    val mime = resolveGalleryMime(name, context.contentResolver.getType(uri))
+                    val fallbackExt = if (mime.startsWith("video/")) "mp4" else "jpg"
+                    val copied = copyUriToPrivateFile(uri, dir, name, mime, fallbackExt)
                     val existing = db.findMediaByHash("gallery", copied.sha256)
                     if (existing != null && File(existing.filePath).exists()) {
                         copied.file.delete()
                         skippedDuplicates++
                         continue
                     }
-                    if (!isValidImageFile(copied.file)) {
+                    if (!isValidGalleryFile(copied.file, mime)) {
                         copied.file.delete()
                         failed++
-                        errors.put("$name: unsupported or corrupted image file")
+                        val kindLabel = if (mime.startsWith("video/")) "video" else "image"
+                        errors.put("$name: unsupported or corrupted $kindLabel file")
                         continue
                     }
                     db.insertMediaItem(
@@ -230,7 +272,7 @@ class SheeshMediaPlugin : Plugin() {
                     imported++
                 } catch (e: Exception) {
                     failed++
-                    errors.put(e.message ?: "Could not import selected photo")
+                    errors.put(e.message ?: "Could not import selected media")
                 }
             }
             call.resolve(
@@ -240,6 +282,168 @@ class SheeshMediaPlugin : Plugin() {
                     .put("failed", failed)
                     .put("errors", errors)
             )
+        }
+    }
+
+    /**
+     * Import media handed over by the Android share sheet or the web layer's
+     * drag & drop. Both hand us bytes that never went through a document picker,
+     * so there is no Uri to copy — we write the base64 payload straight into the
+     * private media folder and index it exactly like a picked file.
+     *
+     * kind = "music" | "gallery"; items = [{ fileName, mimeType, contentBase64 }]
+     */
+    @PluginMethod
+    fun importSharedMedia(call: PluginCall) {
+        val kind = if ((call.getString("kind") ?: "gallery").lowercase() == "music") "music" else "gallery"
+        val items = call.getArray("items") ?: run {
+            call.reject("Missing items")
+            return
+        }
+        val payload = mutableListOf<Triple<String, String, String>>()
+        for (index in 0 until items.length()) {
+            val obj = items.optJSONObject(index) ?: continue
+            val base64 = obj.optString("contentBase64")
+            if (base64.isBlank()) continue
+            val name = obj.optString("fileName").ifBlank { "shared_$index" }
+            val mime = obj.optString("mimeType").ifBlank { "application/octet-stream" }
+            payload.add(Triple(name, mime, base64))
+        }
+        if (payload.isEmpty()) {
+            call.resolve(
+                JSObject()
+                    .put("imported", 0)
+                    .put("skippedDuplicates", 0)
+                    .put("failed", 0)
+                    .put("errors", JSArray())
+            )
+            return
+        }
+        ioExecutor.execute {
+            var imported = 0
+            var skippedDuplicates = 0
+            var failed = 0
+            val errors = JSArray()
+            val dir = mediaDir(kind)
+            for ((rawName, rawMime, base64) in payload) {
+                var target: File? = null
+                try {
+                    val bytes = Base64.decode(base64, Base64.DEFAULT)
+                    if (bytes.isEmpty()) {
+                        failed++
+                        errors.put("$rawName: file is empty")
+                        continue
+                    }
+                    val mime = if (kind == "music") resolveAudioMime(rawName, rawMime) else resolveGalleryMime(rawName, rawMime)
+                    val fallbackExt = when {
+                        kind == "music" -> "mp3"
+                        mime.startsWith("video/") -> "mp4"
+                        else -> "jpg"
+                    }
+                    val ext = resolveExtension(rawName, mime, fallbackExt)
+                    val file = File(dir, "${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}.$ext")
+                    target = file
+                    FileOutputStream(file).use { dst -> dst.write(bytes) }
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    digest.update(bytes)
+                    val hex = digest.digest().joinToString("") { "%02x".format(it) }
+                    val existing = db.findMediaByHash(kind, hex)
+                    if (existing != null && File(existing.filePath).exists()) {
+                        file.delete()
+                        skippedDuplicates++
+                        continue
+                    }
+                    if (kind == "music") {
+                        if (!isPlayableAudio(file, mime)) {
+                            file.delete()
+                            failed++
+                            errors.put("$rawName: not a valid audio track")
+                            continue
+                        }
+                        var title = rawName.substringBeforeLast('.').ifEmpty { rawName }
+                        var artist = ""
+                        var durationSec = 0
+                        val retriever = MediaMetadataRetriever()
+                        try {
+                            retriever.setDataSource(file.absolutePath)
+                            val metaTitle = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.trim()
+                            val metaArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.trim()
+                            val metaDurMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                            if (!metaTitle.isNullOrEmpty()) title = metaTitle
+                            if (!metaArtist.isNullOrEmpty()) artist = metaArtist
+                            if (metaDurMs > 0) durationSec = (metaDurMs / 1000L).toInt()
+                        } catch (_: Exception) {
+                        } finally {
+                            try { retriever.release() } catch (_: Exception) {}
+                        }
+                        if (artist.isEmpty() && title.contains(" - ")) {
+                            val parts = title.split(" - ", limit = 2)
+                            artist = parts[0].trim()
+                            title = parts[1].trim().ifEmpty { title }
+                        }
+                        db.insertMediaItem(
+                            kind = "music",
+                            filePath = file.absolutePath,
+                            fileName = rawName,
+                            mimeType = mime,
+                            fileSize = file.length(),
+                            title = title.ifEmpty { "Untitled track" },
+                            artist = artist,
+                            duration = durationSec,
+                            caption = "",
+                            contentHash = hex
+                        )
+                    } else {
+                        if (!isValidGalleryFile(file, mime)) {
+                            file.delete()
+                            failed++
+                            val kindLabel = if (mime.startsWith("video/")) "video" else "image"
+                            errors.put("$rawName: unsupported or corrupted $kindLabel file")
+                            continue
+                        }
+                        db.insertMediaItem(
+                            kind = "gallery",
+                            filePath = file.absolutePath,
+                            fileName = rawName,
+                            mimeType = mime,
+                            fileSize = file.length(),
+                            title = rawName.substringBeforeLast('.').ifEmpty { rawName },
+                            artist = "",
+                            duration = 0,
+                            caption = "Shared media",
+                            contentHash = hex
+                        )
+                    }
+                    imported++
+                } catch (e: Exception) {
+                    try { target?.delete() } catch (_: Exception) {}
+                    failed++
+                    errors.put(e.message ?: "Could not import $rawName")
+                }
+            }
+            call.resolve(
+                JSObject()
+                    .put("imported", imported)
+                    .put("skippedDuplicates", skippedDuplicates)
+                    .put("failed", failed)
+                    .put("errors", errors)
+            )
+        }
+    }
+
+    /** Cheap sanity check for audio that arrived as bytes (no picker metadata). */
+    private fun isPlayableAudio(file: File, mime: String): Boolean {
+        if (file.length() < 128L) return false
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)
+            val durMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            hasAudio == "yes" || durMs > 0L || mime.startsWith("audio/")
+        } catch (_: Exception) {
+            mime.startsWith("audio/")
+        } finally {
+            try { retriever.release() } catch (_: Exception) {}
         }
     }
 
@@ -257,7 +461,7 @@ class SheeshMediaPlugin : Plugin() {
                 items.put(
                     JSObject()
                         .put("id", row.id)
-                        .put("type", "photo")
+                        .put("type", if (row.mimeType.startsWith("video/")) "video" else "photo")
                         .put("mimeType", row.mimeType)
                         .put("fileName", row.fileName)
                         .put("fileSize", row.fileSize)

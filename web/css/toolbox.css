@@ -41,7 +41,7 @@
 
 .tb-status{font-size:12px;color:var(--muted);line-height:1.55;min-height:19px;margin-top:12px;overflow-wrap:anywhere;white-space:pre-line}
 .tb-status.success{color:#75d5a8}.tb-status.error{color:#ff929b}
-.toolbox-screen .hidden,.toolbox-work .hidden{display:none!important}
+.toolbox-screen .hidden,.toolbox-work .hidden,.toolbox-work.hidden{display:none!important}
 body[data-theme="light"] .toolbox-tile{background:linear-gradient(145deg,#fff,#f0eff8);border-color:#2222;box-shadow:0 12px 28px #25243b0b}
 body[data-theme="light"] .tb-card{border-color:#2222}
 body[data-theme="light"] .tb-select,body[data-theme="light"] .tb-fields input{background:#fff;color:#20212a;border-color:#2222}

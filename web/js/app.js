@@ -161,6 +161,39 @@
     else gallerySelection.add(key);
     updateGallerySelectionBar();
   }
+  /* Gallery holds photos *and* videos, so type has to come from the record or
+     the mime type — never from a hard-coded "photo" label. */
+  function galleryItemIsVideo(item){
+    if(!item)return false;
+    if(item.type==='video')return true;
+    return /^video\//i.test(item.mimeType||'')||/^data:video\//i.test(item.dataUrl||'')||/\.(mp4|m4v|webm|mov|ogv|3gp|mkv)$/i.test(item.fileName||'');
+  }
+  function showGalleryViewer(item){
+    const viewer=document.getElementById('galleryViewer');
+    const img=document.getElementById('galleryViewerImage');
+    const video=document.getElementById('galleryViewerVideo');
+    const cap=document.getElementById('galleryViewerCaption');
+    const videoMode=galleryItemIsVideo(item);
+    if(img){img.hidden=videoMode;img.style.display=videoMode?'none':''}
+    if(video){
+      video.hidden=!videoMode;
+      video.style.display=videoMode?'':'none';
+      if(videoMode){
+        video.src=item.dataUrl;
+        try{const started=video.play?.();if(started&&typeof started.catch==='function')started.catch(()=>{})}catch(_){}
+      }
+      else{video.pause?.();video.removeAttribute('src');video.load?.()}
+    }
+    if(img&&!videoMode)img.src=item.dataUrl;
+    if(cap)cap.textContent=item.caption||'';
+    viewer?.classList.remove('hidden');
+  }
+  function hideGalleryViewer(){
+    const viewer=document.getElementById('galleryViewer');
+    const video=document.getElementById('galleryViewerVideo');
+    if(video){video.pause?.();video.removeAttribute('src');video.load?.()}
+    viewer?.classList.add('hidden');
+  }
   function renderGallery() {
     const grid=document.getElementById('galleryGrid');
     const empty=document.getElementById('galleryEmpty');
@@ -170,10 +203,23 @@
     empty?.classList.add('hidden');
     galleryItems.forEach(item=>{
       if(!item?.dataUrl)return;
+      const isVideo=galleryItemIsVideo(item);
       const card=document.createElement('button');card.type='button';card.className='gallery-item';card.dataset.galleryId=String(item.id);
-      const img=document.createElement('img');img.loading='lazy';img.alt=item.caption||'Stored image';img.src=item.dataUrl;
+      if(isVideo)card.dataset.kind='video';
+      let media;
+      if(isVideo){
+        media=document.createElement('video');
+        media.preload='metadata';media.muted=true;media.playsInline=true;
+        media.setAttribute('playsinline','');media.setAttribute('webkit-playsinline','');
+        media.src=item.dataUrl;
+        media.addEventListener('loadedmetadata',()=>{try{media.currentTime=Math.min(0.1,media.duration||0)}catch(_){}} ,{once:true});
+      }else{
+        media=document.createElement('img');media.loading='lazy';
+        media.alt=item.caption||'Stored image';media.src=item.dataUrl;
+      }
       const mark=document.createElement('span');mark.className='gallery-select-mark';mark.textContent=gallerySelection.has(String(item.id))?'✓':'';
-      card.append(img,mark);
+      card.append(media,mark);
+      if(isVideo){const badge=document.createElement('span');badge.className='gallery-play-badge';badge.textContent='▶';card.appendChild(badge)}
       if(item.caption){const cap=document.createElement('span');cap.textContent=item.caption;card.appendChild(cap)}
       card.addEventListener('pointerdown',()=>{
         if(gallerySelection.size)return;
@@ -185,10 +231,7 @@
       card.addEventListener('click',e=>{
         if(galleryLongPressed){galleryLongPressed=false;e.preventDefault();return}
         if(gallerySelection.size){toggleGallerySelection(item.id);return}
-        const viewer=document.getElementById('galleryViewer');
-        document.getElementById('galleryViewerImage').src=item.dataUrl;
-        document.getElementById('galleryViewerCaption').textContent=item.caption||'';
-        viewer?.classList.remove('hidden');
+        showGalleryViewer(item);
       });
       grid.appendChild(card);
     });
@@ -260,7 +303,7 @@
           const keys=result&&typeof result==='object'?Object.keys(result).join(', '):typeof result;
           galleryStatus('Gallery response format unexpected ('+keys+'). Tap Sync to retry.','error');return
         }
-        const isUsableGalleryUrl=u=>typeof u==='string'&&(u.startsWith('data:image/')||u.startsWith('/_capacitor_file_')||u.startsWith('http://localhost/_capacitor_file_')||u.startsWith('https://localhost/_capacitor_file_')||u.startsWith('capacitor://localhost/_capacitor_file_')||u.startsWith('blob:'));
+        const isUsableGalleryUrl=u=>typeof u==='string'&&(u.startsWith('data:image/')||u.startsWith('data:video/')||u.startsWith('/_capacitor_file_')||u.startsWith('http://localhost/_capacitor_file_')||u.startsWith('https://localhost/_capacitor_file_')||u.startsWith('capacitor://localhost/_capacitor_file_')||u.startsWith('blob:'));
         const incoming=result.items.filter(item=>item&&isUsableGalleryUrl(item.dataUrl));
         galleryItems=append ? [...galleryItems,...incoming.filter(item=>!galleryItems.some(existing=>existing.id===item.id))] : incoming;
         galleryNextOffset=Number.isSafeInteger(result.nextOffset)?result.nextOffset:null;
@@ -270,8 +313,9 @@
         if(result.isAdmin===false)notes.push('Bot is not an admin in the storage channel');
         if(result.channelError)notes.push('Channel: '+String(result.channelError));
         if(Number(result.failedCount)>0){const first=result.failedItems?.[0]?.error;notes.push(result.failedCount+' image(s) could not be loaded'+(first?' ('+first+')':''));}
-        if(Number(result.indexedCount)===0)notes.push('No images indexed yet');
-        const summary=galleryItems.length?galleryItems.length+' photos loaded':'No images available';
+        if(Number(result.indexedCount)===0)notes.push('Nothing indexed yet');
+        const videoCount=galleryItems.filter(galleryItemIsVideo).length;
+        const summary=galleryItems.length?(videoCount?galleryItems.length+' items loaded ('+videoCount+' video'+(videoCount===1?'':'s')+')':galleryItems.length+' photos loaded'):'No images available';
         galleryStatus(summary+(notes.length?' · '+notes.join(' · '):''),notes.length?'warning':'info');
       });
     } catch(error){
@@ -298,8 +342,16 @@
   document.getElementById('galleryImportEmpty')?.addEventListener('click',runGalleryImport);
   document.getElementById('galleryMore')?.addEventListener('click',()=>{if(galleryNextOffset!==null)loadGallery(true)});
   document.getElementById('galleryViewer')?.addEventListener('contextmenu',e=>e.preventDefault());
-  document.getElementById('galleryViewerClose')?.addEventListener('click',()=>document.getElementById('galleryViewer')?.classList.add('hidden'));
-  document.getElementById('galleryViewer')?.addEventListener('click',e=>{if(e.target.id==='galleryViewer')e.currentTarget.classList.add('hidden')});
+  document.getElementById('galleryViewerClose')?.addEventListener('click',hideGalleryViewer);
+  document.getElementById('galleryViewer')?.addEventListener('click',e=>{if(e.target.id==='galleryViewer')hideGalleryViewer()});
+  document.getElementById('galleryViewer')?.addEventListener('click',e=>{
+    const video=document.getElementById('galleryViewerVideo');
+    if(video&&!video.hidden&&e.target!==video&&e.target.id!=='galleryViewerVideo')return;
+    if(video&&!video.hidden&&e.target===video){
+      if(video.paused){try{const started=video.play?.();if(started&&typeof started.catch==='function')started.catch(()=>{})}catch(_){}}
+      else video.pause?.();
+    }
+  });
 
   const PHONE_UI_KEY='shytphone-phone-ui-v1';
   let phoneUi={theme:'dark'};
@@ -688,13 +740,163 @@
     .replace(/\*\*(.*?)\*\*/g,'$1')
     .replace(/`([^`]+)`/g,'$1')
     .trim();
+  /* ---- New-update sheet -------------------------------------------------------
+     Rocket badge + version hand-off + scrollable release notes + a live status
+     strip (download percentage / "Downloaded! Launching installer…") and the
+     GitHub / Later / Install action row. */
+  const UPDATE_RELEASES_URL='https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases';
+  let updateDialogAutoInstalled=false;
+  const updateVersionLabel=value=>{const v=String(value||'').trim();if(!v)return 'v—';return /^v/i.test(v)?v:`v${v}`};
+  function updateNoteLines(raw){
+    const lines=formatReleaseNotes(raw)
+      .split('\n')
+      .map(line=>line.replace(/^[•*·]\s*/,'').replace(/^\s*\d+[.)]\s*/,'').trim())
+      .filter(Boolean);
+    // The generated changelog opens with "# Sheesh's Phone v1.1.384"; the sheet
+    // already shows the title and both versions, so that line is not a note.
+    if(lines.length>1&&/^(sheesh.?s phone|release|changelog)\b/i.test(lines[0]))lines.shift();
+    return lines.length?lines:['No release notes were provided for this build.'];
+  }
+  function updateDialogEls(){
+    const dialog=document.getElementById('updateDetailsDialog');
+    if(!dialog)return null;
+    const byId=id=>document.getElementById(id);
+    return {
+      dialog,
+      subtitle:byId('updateDialogSubtitle'),
+      current:byId('updateDialogCurrent'),
+      latest:byId('updateDialogLatest'),
+      notes:byId('updateDialogChangelog'),
+      status:byId('updateDialogStatus'),
+      statusText:byId('updateDialogStatusText'),
+      statusMeta:byId('updateDialogStatusMeta'),
+      progressBar:byId('updateDialogProgressBar'),
+      primary:byId('updateDialogDownload'),
+      primaryLabel:byId('updateDialogPrimaryLabel'),
+      later:byId('updateDialogLater'),
+      github:byId('updateDialogGithub')
+    };
+  }
+  function paintUpdateDialogStatus(els,kind,text,meta,percent){
+    if(!els?.status)return;
+    if(!kind){els.status.classList.add('hidden');return}
+    els.status.classList.remove('hidden');
+    els.status.dataset.kind=kind;
+    if(els.statusText)els.statusText.textContent=text||'';
+    if(els.statusMeta){els.statusMeta.textContent=meta||'';els.statusMeta.classList.toggle('hidden',!meta)}
+    if(els.progressBar){
+      const p=Number(percent);
+      els.progressBar.style.width=`${Number.isFinite(p)?Math.max(0,Math.min(100,p)):(kind==='ready'?100:0)}%`;
+    }
+  }
+  function paintUpdateDialogPrimary(els,label,disabled){
+    if(els?.primaryLabel)els.primaryLabel.textContent=label;
+    if(els?.primary)els.primary.disabled=!!disabled;
+  }
+  function renderUpdateDialog(state,{keepStatus=false}={}){
+    const els=updateDialogEls();if(!els||!state)return null;
+    if(els.subtitle)els.subtitle.textContent=state.critical?'Important Update':'Release Update';
+    if(els.current)els.current.textContent=updateVersionLabel(state.installedVersionName);
+    if(els.latest)els.latest.textContent=updateVersionLabel(state.latestVersionName);
+    if(els.notes){
+      els.notes.textContent='';
+      updateNoteLines(state.changelog).forEach((line,index)=>{
+        const li=document.createElement('li');
+        const step=document.createElement('span');step.className='ud-step';step.textContent=`${index+1}.`;
+        const body=document.createElement('span');body.textContent=line;
+        li.append(step,body);els.notes.appendChild(li);
+      });
+    }
+    if(els.github)els.github.href=UPDATE_RELEASES_URL;
+    // A re-render must not erase live download progress the sheet is showing.
+    const liveStatus=!els.status?.classList.contains('hidden')&&['busy','error'].includes(els.status?.dataset.kind||'');
+    if(keepStatus&&liveStatus)return els;
+    if(state.downloadReady){
+      paintUpdateDialogStatus(els,'ready','Downloaded! Launching installer…',`${updateFormatBytes(state.fileSize||0)} · verified on this device`,100);
+      paintUpdateDialogPrimary(els,'Install',false);
+    } else if(state.downloadActive){
+      paintUpdateDialogStatus(els,'busy','Downloading the release…','Starting the secure download',0);
+      paintUpdateDialogPrimary(els,'Downloading…',true);
+    } else {
+      paintUpdateDialogStatus(els,null,'');
+      paintUpdateDialogPrimary(els,'Install',false);
+    }
+    return els;
+  }
+  /* Mirrors native progress events into the sheet while it is open. */
+  function paintUpdateDialogProgress(ev){
+    const els=updateDialogEls();if(!els||!els.dialog.open)return;
+    const kind=ev?.state||'';
+    if(kind==='downloading'){
+      const percent=Number(ev.percent)||0;
+      paintUpdateDialogPrimary(els,'Downloading…',true);
+      paintUpdateDialogStatus(els,'busy','Downloading the release…',`${updateFormatBytes(ev.downloadedBytes||0)} of ${ev.totalBytes?updateFormatBytes(ev.totalBytes):'unknown size'} · ${Math.round(percent)}%`,percent);
+      return;
+    }
+    if(kind==='ready'){
+      paintUpdateDialogStatus(els,'ready','Downloaded! Launching installer…',`${updateFormatBytes(ev.size||0)} · SHA-256 and signing certificate verified`,100);
+      paintUpdateDialogPrimary(els,'Install',false);
+      if(!updateDialogAutoInstalled){updateDialogAutoInstalled=true;setTimeout(()=>openUpdateInstallerFromDialog(),260)}
+      return;
+    }
+    if(kind==='cancelled'||kind==='error'){
+      paintUpdateDialogPrimary(els,'Retry',false);
+      paintUpdateDialogStatus(els,'error',ev.message||(kind==='cancelled'?'Download cancelled.':'Download failed. Please retry.'),'');
+    }
+  }
+  async function openUpdateInstallerFromDialog(){
+    const els=updateDialogEls(),api=updater();
+    if(!els||!api||!els.dialog.open)return;
+    try{
+      const result=await api.installUpdate();
+      if(result?.permissionRequired){
+        paintUpdateDialogStatus(els,'busy','Allow Sheesh’s Phone to install updates…','On the Android screen that just opened, allow installs, then tap Install again.');
+        paintUpdateDialogPrimary(els,'Install',false);
+      } else if(result?.installerLaunched){
+        paintUpdateDialogStatus(els,'ready','Downloaded! Launching installer…','Confirm the update on the Android install screen. Your data stays put.');
+      }
+    }catch(error){
+      paintUpdateDialogStatus(els,'error',error?.message||'Android could not start the installer.','Tap Install to try again.');
+      paintUpdateDialogPrimary(els,'Install',false);
+    }
+  }
+  async function dialogPrimaryAction(){
+    updaterDownloadFailed=false;
+    const api=updater();if(!api)return;
+    const state=await api.getState().catch(()=>null);
+    if(state?.downloadReady){await openUpdateInstallerFromDialog();return}
+    updateDialogAutoInstalled=false;
+    const els=updateDialogEls();
+    if(els){paintUpdateDialogStatus(els,'busy','Downloading the release…','Starting the secure download',0);paintUpdateDialogPrimary(els,'Downloading…',true)}
+    try{await api.downloadUpdate()}catch(error){
+      const failed=updateDialogEls();
+      if(failed){paintUpdateDialogStatus(failed,'error',error?.message||'Download failed. You can retry.','');paintUpdateDialogPrimary(failed,'Retry',false)}
+      document.getElementById('updateRetryButton')?.classList.remove('hidden');
+    }
+    await renderUpdater();
+  }
   function showUpdateDialog(state){
     const dialog=document.getElementById('updateDetailsDialog');if(!dialog||!state?.updateAvailable)return;
-    const title=document.getElementById('updateDialogTitle'),summary=document.getElementById('updateDialogSummary'),changelog=document.getElementById('updateDialogChangelog');
-    if(title)title.textContent=`Sheesh's Phone ${state.latestVersionName||''}`;
-    if(summary)summary.textContent=state.critical?'A recommended important update is available. Installation is always your choice.':'A fresh upgrade is ready whenever you are.';
-    if(changelog)changelog.textContent=formatReleaseNotes(state.changelog);
-    if(!dialog.open)dialog.showModal();
+    updateDialogAutoInstalled=false;
+    const current=updateDialogEls();
+    if(current?.status){current.status.classList.add('hidden');current.status.dataset.kind='ready'}
+    renderUpdateDialog(state);
+    if(!dialog.open){
+      // Older WebViews ship <dialog> without showModal; the sheet must still open.
+      if(typeof dialog.showModal==='function')dialog.showModal();
+      else dialog.setAttribute('open','');
+    }
+  }
+  function wireUpdateDialog(){
+    const els=updateDialogEls();if(!els||els.dialog.dataset.wired==='1')return;
+    els.dialog.dataset.wired='1';
+    const closeSheet=()=>{if(typeof els.dialog.close==='function')els.dialog.close();else{els.dialog.removeAttribute('open');updateDialogAutoInstalled=false}};
+    els.primary?.addEventListener('click',event=>{event.preventDefault();dialogPrimaryAction()});
+    els.later?.addEventListener('click',closeSheet);
+    els.github?.addEventListener('click',event=>{
+      if(window.Capacitor?.Plugins){event.preventDefault();try{window.open(UPDATE_RELEASES_URL,'_blank','noopener')}catch(_){location.href=UPDATE_RELEASES_URL}}
+    });
+    els.dialog.addEventListener('close',()=>{updateDialogAutoInstalled=false});
   }
   async function renderUpdater(){
     const api=updater();if(!api)return;
@@ -720,8 +922,10 @@
       const prefs=await api.getPreferences?.().catch(()=>null);if(prefs){for(const [id,key] of [['updateAutoToggle','autoChecksEnabled'],['updateRumiToggle','rumiAnnouncementsEnabled']]){const b=document.getElementById(id);b?.classList.toggle('is-on',!!prefs[key]);b?.setAttribute('aria-checked',String(!!prefs[key]))}}
     };
     try{await paint(await api.getState())}catch(e){status.textContent=e?.message||'Native update service is unavailable in this build.'}
+    try{const sheet=document.getElementById('updateDetailsDialog');if(sheet?.open)renderUpdateDialog(await api.getState(),{keepStatus:true})}catch(_){}
     if(updaterListenerSet)return;updaterListenerSet=true;
     api.addListener?.('updateProgress',async ev=>{
+      paintUpdateDialogProgress(ev);
       const wrap=document.getElementById('updateProgressWrap'),bar=document.getElementById('updateProgress'),txt=document.getElementById('updateProgressText'),pct=document.getElementById('updateProgressPercent'),bytes=document.getElementById('updateByteProgress');
       const state=ev?.state||'';wrap?.classList.toggle('hidden',!['downloading','ready'].includes(state));
       if(state==='downloading'){
@@ -742,7 +946,7 @@
     const on=(id,fn)=>{const el=document.getElementById(id);if(el&&!el.dataset.updaterBound){el.dataset.updaterBound='1';el.addEventListener('click',fn)}};
     on('updateCheckButton',async()=>{const b=document.getElementById('updateCheckButton'),s=document.getElementById('updateStatus');if(b)b.disabled=true;if(s)s.textContent='Checking GitHub for the latest stable release…';try{const result=await api.checkForUpdates();await renderUpdater();if(result.updateAvailable)showUpdateDialog(result)}catch(e){if(s)s.textContent=e?.message||'Could not check for updates. Check your connection and try again.'}finally{if(b)b.disabled=false}});
     const startDownload=async()=>{updaterDownloadFailed=false;const s=document.getElementById('updateStatus');if(s)s.textContent='Downloading the release APK to private app storage…';try{await api.downloadUpdate()}catch(e){if(s)s.textContent=e?.message||'Download failed. You can retry.';document.getElementById('updateRetryButton')?.classList.remove('hidden')}await renderUpdater()};
-    on('updateDownloadButton',startDownload);on('updateRetryButton',startDownload);on('updateDialogDownload',()=>{document.getElementById('updateDetailsDialog')?.close();startDownload()});on('updateDialogLater',()=>document.getElementById('updateDetailsDialog')?.close());
+    on('updateDownloadButton',startDownload);on('updateRetryButton',startDownload);wireUpdateDialog();
     on('updateCancelButton',async()=>{await api.cancelDownload().catch(()=>{});const s=document.getElementById('updateStatus');if(s)s.textContent='Download cancelled. Your current app and its data are unchanged.';await renderUpdater()});
     on('updateInstallButton',async()=>{let message='';try{const r=await api.installUpdate();if(r.permissionRequired)message='Allow Sheesh’s Phone to install updates on the Android screen that just opened, then return and tap Install Update again.'}catch(e){message=e?.message||'Android could not start the installer.'}await renderUpdater();if(message){const s=document.getElementById('updateStatus');if(s)s.textContent=message}});
     for(const [id,key] of [['updateAutoToggle','autoChecksEnabled'],['updateRumiToggle','rumiAnnouncementsEnabled']])on(id,async()=>{const b=document.getElementById(id);const next=!b?.classList.contains('is-on');await api.setPreferences({[key]:next});await renderUpdater()});
@@ -1282,6 +1486,15 @@
     }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
+  /* Single Gallery implementation: other scripts (and the share-sheet bridge)
+     reload through here instead of rendering a second, competing grid. */
+  window.ShytphoneGallery = {
+    load: (append = false) => loadGallery(append),
+    reload: () => { galleryItems = []; galleryLoaded = false; gallerySelection.clear(); renderGallery(); return loadGallery(); },
+    items: () => galleryItems.slice(),
+    isVideo: galleryItemIsVideo,
+    clearSelection: () => { gallerySelection.clear(); renderGallery(); }
+  };
   window.ShytphoneOpenApp = openApp;
   function closeApp() {
     try { window.SheeshLyf?.close(); } catch (_) {}
@@ -1515,6 +1728,7 @@
     noteEditor.classList.remove('hidden');
     formatToolbar?.classList.remove('open');
     noteUndoStack=[noteSnapshot()];noteRedoStack=[];updateNoteHistoryButtons();
+    try{resetEditorSaveButton()}catch(_){}
     bindNoteImages(editorContent);
     linkifyNote(editorContent);
     try { tg?.BackButton?.show(); } catch (_) {}
@@ -1722,7 +1936,39 @@
   ['pointerup','pointercancel','pointerleave'].forEach(type=>notesTitleLongPress?.addEventListener(type,()=>clearTimeout(secretTitleTimer)));
   notesTitleLongPress?.addEventListener('click',e=>{if(secretTitleTriggered){e.preventDefault();e.stopPropagation();secretTitleTriggered=false}else if(notesSecretMode){closeSecretNotes()}});
 
-  document.getElementById('editorBack')?.addEventListener('click', () => { saveCurrentNote(); noteEditor.classList.add('hidden'); currentNoteId = null; formatToolbar?.classList.remove('open'); });
+  /* Explicit Save control for both Notes and Secret Notes.
+     Autosave still runs on every keystroke, but people want a button they can
+     press (and get an acknowledgement from) before leaving a note. */
+  const editorSaveButton = document.getElementById('editorSave');
+  let editorSaveAckTimer = null;
+  function resetEditorSaveButton() {
+    clearTimeout(editorSaveAckTimer);
+    if (!editorSaveButton) return;
+    editorSaveButton.classList.remove('is-saved');
+    editorSaveButton.textContent = 'Save';
+    editorSaveButton.removeAttribute('aria-disabled');
+  }
+  function acknowledgeNoteSaved() {
+    if (!editorSaveButton) return;
+    editorSaveButton.classList.add('is-saved');
+    editorSaveButton.textContent = 'Saved';
+    clearTimeout(editorSaveAckTimer);
+    editorSaveAckTimer = setTimeout(resetEditorSaveButton, 1600);
+  }
+  function saveNoteFromButton() {
+    if (!currentNoteId) return;
+    saveCurrentNote();
+    acknowledgeNoteSaved();
+    const status = document.getElementById('notesStatus');
+    if (status) {
+      status.textContent = notesSecretMode ? 'Secret note saved on this device.' : 'Note saved.';
+      status.dataset.kind = 'success';
+      clearTimeout(saveNoteFromButton.statusTimer);
+      saveNoteFromButton.statusTimer = setTimeout(() => { if (status.textContent.match(/saved/i)) status.textContent = ''; }, 2600);
+    }
+  }
+  editorSaveButton?.addEventListener('click', saveNoteFromButton);
+  document.getElementById('editorBack')?.addEventListener('click', () => { saveCurrentNote(); noteEditor.classList.add('hidden'); currentNoteId = null; formatToolbar?.classList.remove('open'); resetEditorSaveButton(); });
   document.getElementById('editorDelete')?.addEventListener('click', () => {
     if (!currentNoteId) return;
     if (confirm('Delete note?')) { notes = notes.filter(x => x.id !== currentNoteId); saveNotes(); renderNotes(); noteEditor.classList.add('hidden'); currentNoteId = null; formatToolbar?.classList.remove('open'); }

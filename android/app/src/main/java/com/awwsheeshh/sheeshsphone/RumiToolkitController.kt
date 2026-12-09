@@ -696,11 +696,13 @@ class RumiToolkitController(
             Mascot.BLUE -> "BLUE  ·  COOL CURRENT"
             Mascot.GREY -> "GREY  ·  SILVER QUIET"
         }
-        val panelWidth = minOf(dp(244), (context.resources.displayMetrics.widthPixels - dp(40)).coerceAtLeast(dp(220)))
-        val panelHeight = dp(112)
+        // A touch smaller and tighter than the original tray: the icons inside
+        // sit closer together and the panel no longer feels oversized.
+        val panelWidth = minOf(dp(230), (context.resources.displayMetrics.widthPixels - dp(40)).coerceAtLeast(dp(208)))
+        val panelHeight = dp(106)
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(7), dp(5), dp(7), dp(6))
+            setPadding(dp(6), dp(4), dp(6), dp(4))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 panelGradient
@@ -712,16 +714,22 @@ class RumiToolkitController(
             clipToPadding = false
             clipChildren = false
         }
+        // The heading used to sit in a 14 dp box with 7 dp of bottom padding, so
+        // ascenders/descenders of the 10 sp label were clipped. Give it real
+        // height, drop the font's extra vertical padding, and keep it on one line.
         val heading = TextView(context).apply {
             text = headingText
             setTextColor(palette[2])
             textSize = 10f
             paint.isFakeBoldText = true
-            letterSpacing = if (mascot == Mascot.BLUE) .16f else .12f
+            letterSpacing = if (mascot == Mascot.BLUE) .12f else .1f
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), 0, 0, dp(7))
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(6), 0, dp(3), 0)
         }
-        panel.addView(heading, LinearLayout.LayoutParams(-1, dp(14)))
+        panel.addView(heading, LinearLayout.LayoutParams(-1, dp(18)))
 
         val actions = listOf(
             Triple(RumiToolkitPreferences.ACTION_SCREENSHOT, "Screenshot", "camera"),
@@ -739,14 +747,13 @@ class RumiToolkitController(
             repeat(3) { columnIndex ->
                 val item = actions[rowIndex * 3 + columnIndex]
                 val tile = createRectangularActionTile(item.first.first, item.first.second, item.first.third, item.second, tileRadius, tileFillAlpha, tileStrokeAlpha, mascot)
-                row.addView(tile, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
-                    if (columnIndex > 0) marginStart = dp(3)
-                    if (columnIndex < 2) marginEnd = dp(1)
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+                    // Icons sit closer to each other than before (2 dp gutter, no
+                    // trailing margin); the panel is narrower to match.
+                    if (columnIndex > 0) marginStart = dp(2)
                 })
             }
-            panel.addView(row, LinearLayout.LayoutParams(-1, dp(40)).apply {
-                if (rowIndex == 1) topMargin = dp(1)
-            })
+            panel.addView(row, LinearLayout.LayoutParams(-1, dp(38)))
         }
 
         val bounds = computeSafeBounds()
@@ -779,11 +786,12 @@ class RumiToolkitController(
             }
         }
         val icon = RadialIconView(context, iconKey, accent, muted = false)
-        tile.addView(icon, LinearLayout.LayoutParams(dp(17), dp(17)).apply { bottomMargin = dp(1) })
+        // No gap between an icon and its label: the pair reads as one glyph.
+        tile.addView(icon, LinearLayout.LayoutParams(dp(16), dp(16)))
         val text = TextView(context).apply {
             this.text = label
             setTextColor(if (mascot == Mascot.GREY) Color.parseColor("#F0F2F6") else Color.parseColor("#F7F4FC"))
-            textSize = 8.5f
+            textSize = 8f
             paint.isFakeBoldText = true
             gravity = Gravity.CENTER
             maxLines = 1
