@@ -1266,6 +1266,11 @@
     try { tg?.BackButton?.show(); } catch (_) {}
   }
   window.ShytphoneOpenApp = openApp;
+  window.ShytphoneOpenAppRoute = (name, section) => {
+    if (name === 'shytlyf' && section === 'todo') lyfTab = 'todo';
+    openApp(name);
+    if (name === 'shytlyf' && section === 'todo' && lyfLoaded) renderShytLyf();
+  };
   function closeApp() {
     try { window.SheeshLyf?.close(); } catch (_) {}
     try { window.SheeshLyf2?.close(); } catch (_) {}
