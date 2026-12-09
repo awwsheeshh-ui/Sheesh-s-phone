@@ -50,6 +50,7 @@
   const aboutView = document.getElementById('aboutView');
   const notesView = document.getElementById('notesView');
   const claudeJournalView = document.getElementById('claudeJournalView');
+  const journal2View = document.getElementById('journal2View');
   const rumiDailyView=document.getElementById('rumiDailyView');
   const rumiAiView=document.getElementById('rumiAiView');
   const rumiChatView=document.getElementById('rumiChatView');
@@ -1070,6 +1071,7 @@
   const storeIcons={
     gallery:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
     journal:'<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19l-4 1z"/><path d="m14 7 3 3"/>',
+    journal2:'<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19l-4 1z"/><path d="m14 7 3 3"/><path d="M16 16h4l-4 4h4"/>',
     sheeshLyf:'<path d="M12 21v-9"/><path d="M12 13c0-4-3-6-7-6 0 4 3 6 7 6z"/><path d="M12 11c0-3 2-5 6-5 0 3-2 5-6 5z"/>',
     sheeshLyf2:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.5 2.5 4.5-5"/>',
     notes:'<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
@@ -1090,6 +1092,7 @@
   const storeIcon=(route,cls)=>'<svg viewBox="0 0 24 24" aria-hidden="true"'+(cls?' class="'+cls+'"':'')+'>'+(storeIcons[route]||storeIcons.fallback)+'</svg>';
   const storeCatalog={
     gallery:{category:'Personal',tone:['#70d7c0','#278c91'],tagline:'A private home for your photos.',description:'Keep your personal photos together, browse them in a calm grid, and sync your gallery with your Shytphone bot.',highlights:['Calm, browsable photo grid','Syncs with your Shytphone bot','All your photos in one place']},
+    journal2:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'New',tagline:'A journal you flip through day by day.',description:'Covers with your own text, a default page for every journal, and pages that open on this week\'s Monday with a real page turn.',highlights:['Cover designs with custom text','One default page for every new day','Page number and day on every page']},
     journal:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'Creative',tagline:'Paper, stickers and your own pages.',description:'Design journal pages with paper styles, templates, stickers, shapes, drawing, text and photos.',highlights:['Paper styles and page templates','Stickers, shapes and drawing','Add text and photos to any page']},
     sheeshLyf:{category:'Personal',tone:['#6a63d8','#ff9e7a'],badge:'Featured',tagline:'Grow your days like a garden.',description:'Plan your day under a live sky, grow habits as plants, break goals into steps, focus until sunset and keep a mood diary.',highlights:['A live sky that follows your day','Habits that grow as plants','Focus until sunset and a mood diary']},
     sheeshLyf2:{category:'Personal',tone:['#0d7c7a','#17a3a0'],tagline:'Tasks, habits, goals and plans in one place.',description:'A planner where tasks, habits, goals and plans link together. Plans can have subpages, and tags work across everything.',highlights:['Today brings tasks, habits and goals together','Plans with subpages, like a bucket list','Tags across everything']},
@@ -1224,7 +1227,7 @@
   function openApp(name) {
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView].forEach(v => v && v.classList.add('hidden'));
     // The diagnostics screen keeps a native event subscription while open. Left
     // subscribed behind another view it became a second executor for tool calls
     // the chat was already answering, and two tool-result turns desynced the
@@ -1237,7 +1240,9 @@
     if (name === 'musicV2') { musicV2View?.classList.remove('hidden'); window.ShytphoneMusicV2?.open(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
+    if (name !== 'journal2') { try { window.ShytphoneJournal2?.close(); } catch (_) {} }
     if (name === 'journal') { claudeJournalView?.classList.remove('hidden'); window.ShytphoneClaudeJournal?.open(); }
+    if (name === 'journal2') { journal2View?.classList.remove('hidden'); window.ShytphoneJournal2?.open(); }
     if (name !== 'sheeshLyf') window.SheeshLyf?.close();
     if (name !== 'sheeshLyf2') window.SheeshLyf2?.close();
     if (name === 'sheeshLyf2') { try { window.ShytphoneClaudeJournal?.close(); } catch (_) {} sheeshLyf2View?.classList.remove('hidden'); window.SheeshLyf2?.open(); }
@@ -1279,6 +1284,7 @@
     try { window.SheeshLyf?.close(); } catch (_) {}
     try { window.SheeshLyf2?.close(); } catch (_) {}
     try { window.ShytphoneClaudeJournal?.close(); } catch (_) {}
+    try { window.ShytphoneJournal2?.close(); } catch (_) {}
     try { window.ShytphoneRecords?.close?.(); } catch (_) {}
     try { window.ShytphoneRefocus?.close?.(); } catch (_) {}
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();
@@ -1286,7 +1292,7 @@
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { window.RumiAi?.close?.(); } catch (_) {}
     try { window.ClaudeRumiApp?.close?.(); } catch (_) {}
     try { tg?.BackButton?.hide(); } catch (_) {}
@@ -1310,6 +1316,7 @@
     if (musicView && !musicView.classList.contains('hidden') && window.ShytphoneMusic?.back?.()) return true;
     if (musicV2View && !musicV2View.classList.contains('hidden') && window.ShytphoneMusicV2?.back?.()) return true;
     if (claudeJournalView && !claudeJournalView.classList.contains('hidden') && window.ShytphoneClaudeJournal?.back?.()) return true;
+    if (journal2View && !journal2View.classList.contains('hidden') && window.ShytphoneJournal2?.back?.()) return true;
     if (listSheet && !listSheet.classList.contains('hidden')) { listSheet.classList.add('hidden'); return true; }
     if (shytLyfView && !shytLyfView.classList.contains('hidden') && document.querySelector('#lyfPanel [data-goal-cancel]')) { document.querySelector('#lyfPanel [data-goal-cancel]').click(); return true; }
     if (shytLyfView && !shytLyfView.classList.contains('hidden') && lyfTab !== 'todo') { lyfTab='todo'; renderShytLyf(); return true; }
@@ -1317,7 +1324,7 @@
     if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden');currentNoteId=null;formatToolbar?.classList.remove('open');return true; }
     if (refocusView && !refocusView.classList.contains('hidden') && window.ShytphoneRefocus?.back?.()) return true;
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, rumi2View].some(v=>v&&!v.classList.contains('hidden'));
+    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, rumi2View].some(v=>v&&!v.classList.contains('hidden'));
     if(!anyOpen)return false;
     closeApp();
     return true;
@@ -2658,3 +2665,4 @@
   try { renderHomeWidget(); } catch(_) {}
   try { renderNotes(); } catch(_) {}
 })();
+

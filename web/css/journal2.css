@@ -1,0 +1,59 @@
+/* Journal 2: same paper studio as Journal, scoped to #journal2View.
+   Shared .jr-* rules in journal.css apply here too; only the rules that are
+   scoped to the original view id are repeated for this one. */
+   Scoped to #journal2View so it can coexist with Notebook Studio. */
+#journal2View{--jr-pink:#ffc1ca;--jr-rose:#f2798f;--jr-paper:#f9f8f6;--jr-seg:#efeded;--jr-canvas:#efede9;--jr-blue:#2e8bf0;--jr-ink:#1f1d20;--jr-soft:#8c878b;--jr-nav:calc(62px + env(safe-area-inset-bottom));background:var(--jr-paper);color:var(--jr-ink);padding:env(safe-area-inset-top) 0 var(--jr-nav);user-select:none;-webkit-user-select:none}
+#journal2View input,#journal2View textarea,#journal2View select{font:inherit;color:var(--jr-ink);user-select:text;-webkit-user-select:text}
+#journal2View button{-webkit-touch-callout:none}
+#journal2View button:disabled{opacity:.35;cursor:default}
+#journal2View h2{font-size:19px;font-weight:750}
+#journal2View h3{font-size:17px;font-weight:750}
+#journal2View h4{font-size:13px;font-weight:700;margin:14px 0 8px}
+#journal2View>.sync-conflict{flex:none;margin:6px 12px 0;color:#7a3340;background:#ffe3e8}
+#journal2View>.sync-conflict.hidden{display:none}
+#journal2View .jr-pill.small{padding:7px 13px;font-size:12.5px}
+#journal2View .jr-pill.ghost{background:var(--jr-seg)}
+#journal2View .jr-pill.danger{background:#ff6f6f;color:#fff}
+#journal2View .jr-textinput{position:absolute;z-index:3;resize:none;overflow:hidden;border:0;outline:1.5px dashed var(--jr-blue);padding:1px 2px;line-height:1.3;margin:0}
+#journal2View .jr-menu>.jr-panel>h4{margin:8px 0}
+#journal2View .cjr-widget-slotpreview .jr-page-svg,.cjr-widget-slot .jr-page-svg{height:auto}
+
+/* ---- Journal 2 additions (same paper, pink and ink as Journal) ---- */
+/* more cover patterns */
+#journal2View .jr-cover{container-type:inline-size}
+#journal2View .jr-cover.c4{background-image:repeating-linear-gradient(90deg,#ffffff40 0 6px,transparent 6px 16px)}
+#journal2View .jr-cover.c5{background-image:radial-gradient(#ffffff55 2px,transparent 3px),radial-gradient(#ffffff33 2px,transparent 3px);background-size:26px 26px;background-position:0 0,13px 13px}
+#journal2View .jr-cover.c6{background-image:linear-gradient(160deg,#ffffff66,transparent 55%)}
+#journal2View .jr-cover.c7{background-image:repeating-radial-gradient(circle at 50% 120%,#ffffff40 0 6px,transparent 6px 16px)}
+#journal2View .jr-cover.c8{background-image:linear-gradient(135deg,#ffffff4d 25%,transparent 25% 50%,#ffffff4d 50% 75%,transparent 75%);background-size:28px 28px}
+#journal2View .jr-cover.c9{background-image:linear-gradient(0deg,#00000012,transparent 40%),repeating-linear-gradient(0deg,#ffffff55 0 1px,transparent 1px 14px)}
+/* cover text */
+#journal2View .jr-cover.has-text{grid-template-rows:1fr auto;place-items:center}
+#journal2View .jr-cover.has-text em{align-self:end;font-size:30cqw;line-height:1}
+#journal2View .jr-covertext{z-index:1;align-self:start;font-size:18px;font-weight:800;line-height:1.05;text-align:center;letter-spacing:.02em;padding:6px 14% 14% 18%;overflow-wrap:anywhere;text-transform:none}
+#journal2View .jr-coverprev{width:44%;margin:0 auto 12px}
+#journal2View .jr-coverpick{max-height:210px;overflow-y:auto;overscroll-behavior:contain;padding:2px}
+#journal2View .jr-coverpick .jr-covertext{font-size:6cqw!important}
+#journal2View .jr-fontpick{display:flex;gap:8px;margin-top:10px}
+#journal2View .jr-fontpick button{flex:1;padding:8px 6px;border-radius:999px;background:var(--jr-seg);font-size:12.5px;font-weight:650}
+#journal2View .jr-fontpick button.on{background:var(--jr-pink)}
+/* one-screen Create Page */
+#journal2View .jr-secthead{font-size:15px;font-weight:750;margin:22px 0 2px;padding-top:14px;border-top:1px solid #0000000f}
+/* page turn */
+#journal2View .jr-canvas{position:relative}
+#journal2View .jr-flip{position:absolute;z-index:6;pointer-events:none;perspective:1600px}
+#journal2View .jr-leaf{backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 8px 24px #0000004d;will-change:transform}
+@media (prefers-reduced-motion:reduce){#journal2View .jr-flip{display:none}}
+/* page number and day settings */
+#journal2View .jr-marksheet{padding:4px 18px 28px}
+#journal2View .jr-markprev{width:30%;margin:6px auto 4px;line-height:0;border-radius:10px;overflow:hidden;box-shadow:0 4px 14px #0000002b;background:#fff}
+#journal2View .jr-markprev .jr-page-svg{width:100%;height:auto}
+#journal2View .jr-chiprow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+#journal2View .jr-chip{padding:8px 14px;border-radius:999px;background:var(--jr-seg);font-size:12.5px;font-weight:650}
+#journal2View .jr-chip.on{background:var(--jr-pink)}
+#journal2View .jr-markpos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:240px}
+#journal2View .jr-markpos button{height:38px;border-radius:10px;background:var(--jr-seg);position:relative}
+#journal2View .jr-markpos button:after{content:"";position:absolute;width:10px;height:10px;border-radius:50%;background:#00000030;left:50%;top:50%;transform:translate(-50%,-50%)}
+#journal2View .jr-markpos button.on{background:var(--jr-pink)}
+#journal2View .jr-markpos button.on:after{background:var(--jr-rose)}
+#journal2View .jr-sw.sel{outline:3px solid var(--jr-rose);outline-offset:2px}
