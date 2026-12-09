@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/css/app.css">
 <link rel="stylesheet" href="/css/shyt-lyf-redesign.css">
 <link rel="stylesheet" href="/css/journal.css">
+<link rel="stylesheet" href="/css/journal2.css">
 <link rel="stylesheet" href="/css/goals.css">
 <link rel="stylesheet" href="/css/refocus.css">
 <link rel="stylesheet" href="/css/sheesh-lyf.css">
@@ -46,6 +47,7 @@
             <span class="app-art music-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M19 34.5V11.2c0-1 .7-1.7 1.7-1.9l16-3.2c1.2-.2 2.3.6 2.3 1.8V29" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="13.5" cy="35" rx="6.5" ry="5.2" fill="#fff"/><ellipse cx="34" cy="31" rx="6.5" ry="5.2" fill="#fff"/></svg></span><b>Music</b>
           </button>
           <button class="app-icon" data-open="musicV2"><span class="app-art musicv2-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M8 27a16 16 0 0 1 32 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><rect x="5" y="25" width="9" height="15" rx="4.5" fill="#fff"/><rect x="34" y="25" width="9" height="15" rx="4.5" fill="#fff"/><path d="M14 36a14 14 0 0 0 10 4" fill="none" stroke="#00000030" stroke-width="2" stroke-linecap="round"/></svg></span><b>Music v2</b></button>          <button class="app-icon" data-open="journal"><span class="app-art journal-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M24 14c-4.5-3.2-10-4-16-3.2V37c6-.8 11.5 0 16 3.2 4.5-3.2 10-4 16-3.2V10.8c-6-.8-11.5 0-16 3.2z" fill="#fff"/><path d="M24 14v26" stroke="#00000030" stroke-width="1.6"/><path d="M11 18h8M11 23h8M29 18h8M29 23h8" stroke="#00000030" stroke-width="1.6" stroke-linecap="round"/></svg></span><b>Journal</b></button>
+          <button class="app-icon" data-open="journal2"><span class="app-art journal-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M24 14c-4.5-3.2-10-4-16-3.2V37c6-.8 11.5 0 16 3.2 4.5-3.2 10-4 16-3.2V10.8c-6-.8-11.5 0-16 3.2z" fill="#fff"/><path d="M24 14v26" stroke="#00000030" stroke-width="1.6"/><path d="M11 18h8M11 23h8M29 18h8M29 23h8" stroke="#00000030" stroke-width="1.6" stroke-linecap="round"/><circle cx="37" cy="11" r="7" fill="#c9764f"/><text x="37" y="14.6" font-size="10" font-weight="800" text-anchor="middle" fill="#fff" font-family="system-ui,sans-serif">2</text></svg></span><b>Journal 2</b></button>
           <button class="app-icon" data-open="sheeshLyf"><span class="app-art sheesh-lyf-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="15" r="7" fill="#ffd24d" stroke="none"/><path d="M24 40V28M24 32c0-6-4-8-10-8 0 6 4 8 10 8zM24 30c0-5 3-7 9-7 0 5-3 7-9 7z"/></svg></span><b>Sheesh's Lyf</b></button>
           <button class="app-icon" data-open="sheeshLyf2"><span class="app-art sheesh-lyf2-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="30" height="30" rx="8"/><path d="M17 24.5l5 5 9-10"/></svg></span><b>Sheesh's Lyf 2</b></button>
           <button class="app-icon" data-open="notes">
@@ -805,6 +807,11 @@
     <button type="button" class="sync-conflict hidden" id="claudeJournalSyncBackup">Download Journal conflict backup</button>
   </section>
 
+  <section class="app-view hidden" id="journal2View" aria-label="Journal 2">
+    <button type="button" class="sync-conflict hidden" id="journal2SyncResolve">Resolve Journal 2 sync conflict</button>
+    <button type="button" class="sync-conflict hidden" id="journal2SyncBackup">Download Journal 2 conflict backup</button>
+  </section>
+
   <section class="app-view hidden" id="rumiDailyView" aria-label="Rumi Daily"></section>
   <!-- One app for everything the on-device model backs: the chatbox, memory
        management, nudges and the model/gate diagnostics. The two inner sections
@@ -1041,6 +1048,9 @@
 <script src="/js/claude-journal-assets.js"></script>
 <script src="/js/claude-journal.js"></script>
 <script src="/js/claude-journal-editor.js"></script>
+<script src="/js/journal2-assets.js"></script>
+<script src="/js/journal2.js"></script>
+<script src="/js/journal2-editor.js"></script>
 <script src="/js/sheesh-lyf-core.js"></script>
 <script src="/js/sheesh-lyf.js"></script>
 <script src="/js/sheesh-lyf2-core.js"></script>
@@ -1083,3 +1093,4 @@
 <script type="module" src="/js/claude-rumi/boot.js"></script>
 </body>
 </html>
+

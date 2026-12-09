@@ -265,6 +265,7 @@ class SheeshBackupEngineUnitTest {
         h.gateway.putSnapshot(scope, "todos", """[{"id":"t1","title":"Buy milk","done":false}]""", 2)
         h.gateway.putSnapshot(scope, "goals", """{"goals":[{"id":"g1","title":"Ship Backup Engine"}],"tasks":[]}""", 1)
         h.gateway.putSnapshot(scope, "claude_journal", """[{"id":"j1","body":"Great day"}]""", 4)
+        h.gateway.putSnapshot(scope, "claude_journal2", """[{"id":"b2","kind":"book","title":"2027","coverText":"2027","daily":true,"startDay":"2026-12-07"}]""", 2)
         h.gateway.putSnapshot(scope, "sheeshlyf2", """{"plans":[{"id":"p1","title":"2026"}]}""", 1)
         h.gateway.putSnapshot(scope, "music_playlists", """[{"id":"pl1","name":"Focus"}]""", 1)
         h.gateway.putSnapshot(scope, "preferences", """{"shytphone-launcher-layout-v3":"{}"}""", 1)
@@ -730,3 +731,4 @@ class SheeshBackupEngineUnitTest {
         assertFalse(h2.engine.driveProvider!!.isAvailable())
     }
 }
+
