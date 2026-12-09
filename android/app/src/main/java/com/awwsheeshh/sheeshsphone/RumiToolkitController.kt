@@ -142,7 +142,7 @@ class RumiToolkitController(
 
     /** Capture a still screenshot through the explicitly enabled AccessibilityService. */
     fun requestScreenshotCapture() {
-        rumiAnimController()?.setToolkitOverride("happy", "camera", "float", "Say cheese! ♡")
+        // The native overlay is restored after capture, then the active Orbi plays its own camera reaction.
         // Hide the companion overlay before taking the still so the Orbi is not captured over the user's screen.
         onSetOverlayHiddenForCapture(true)
         handler.postDelayed({
@@ -406,7 +406,14 @@ class RumiToolkitController(
         onSetOverlayHiddenForCapture(false)
 
         if (savedUri != null) {
-            rumiAnimController()?.applyManualReaction("happy", "camera", 2800L, "Snap! Saved screenshot ♪")
+            try {
+                context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                    action = RumiFloatingService.ACTION_HOME_ACTION
+                    putExtra(RumiFloatingService.EXTRA_HOME_ACTION, "screenshot")
+                })
+            } catch (_: Exception) {
+                onShowBubble("Snap! Saved screenshot ♪", 2200L)
+            }
             showScreenshotPreviewCard(savedUri, previewBitmap)
         } else {
             previewBitmap?.recycle()
