@@ -41,9 +41,12 @@
     dirty=true;generation++;saveMeta();
     if(timer)clearTimeout(timer);timer=setTimeout(flush,500);
   }
-  const isNativeAndroid=!!(window.Capacitor?.isNativePlatform?.()||window.Capacitor?.Plugins?.SheeshNative);
+  // The Android app / standalone web build has no real Telegram account: platform-bridge.js installs a local
+  // Telegram shim whose "cloud" is just a snapshot on this same device. Prompting to "apply synced preferences from
+  // your Telegram account" there is meaningless (and looped forever), so only a genuine Telegram session syncs.
+  const isLocalShim=!!(tg?.__isSheeshShim||window.Capacitor?.isNativePlatform?.()||window.Capacitor?.Plugins?.SheeshNative);
   function load(){
-    if(isNativeAndroid)return;
+    if(isLocalShim)return;
     if(!userId||!tg?.Serverless?.call||loading||loaded)return;
     loading=true;call({action:'load'},(error,result)=>{
       loading=false;
@@ -89,6 +92,8 @@
   });
   updateBackupButton();
   window.ShytphonePreferences={changed,load,flush};
+  // Replay changes made by earlier scripts (launcher/app) before this module existed.
+  if(Array.isArray(window.__shytphonePrefQueue)){const queued=window.__shytphonePrefQueue.splice(0);if(!isLocalShim)queued.forEach(changed)}
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush();else if(!loaded)load()});
   window.addEventListener('pagehide',flush);
   load();

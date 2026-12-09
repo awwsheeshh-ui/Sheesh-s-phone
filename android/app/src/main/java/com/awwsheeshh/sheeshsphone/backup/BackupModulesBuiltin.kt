@@ -65,6 +65,7 @@ object BackupBuiltinRegistrar {
         "todos" to "todos",
         "goals" to "goals",
         "claude_journal" to "journals",
+        "claude_journal2" to "journals",
         "shytlyf" to "life_trackers",
         "sheeshlyf" to "life_trackers",
         "sheeshlyf2" to "life_trackers",
@@ -476,6 +477,7 @@ class JournalsBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(ga
     override fun exportData(context: BackupExportContext): BackupModulePayload {
         val root = JSONObject()
         var count = putSnapshotBundle(root, gateway, context.scope, "claude_journal")
+        count += putSnapshotBundle(root, gateway, context.scope, "claude_journal2")
         val kv = gateway.listKvEntries(listOf("claude-journal", "shytphone-journal"))
         root.putKvMap(kv)
         count += kv.size
@@ -525,6 +527,7 @@ class JournalsBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(ga
     override fun importData(context: BackupImportContext, payload: BackupModulePayload): BackupModuleImportResult {
         val obj = JSONObject(payload.dataJson)
         var count = restoreSnapshotBundle(obj, gateway, context.scope, "claude_journal")
+        count += restoreSnapshotBundle(obj, gateway, context.scope, "claude_journal2")
         count += restoreKvMap(obj, gateway, context.scope)
         val mediaArr = obj.optJSONArray("journal_media") ?: JSONArray()
         val journalDir = File(context.mediaRootDir, "journal").apply { mkdirs() }
@@ -989,3 +992,4 @@ class RumiMemoryBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(
             warnings = if (ok) emptyList() else listOf("Rumi memory backup could not be applied."))
     }
 }
+

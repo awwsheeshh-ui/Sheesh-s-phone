@@ -2210,3 +2210,7 @@ body[data-theme="light"] .rumi-perm-pill.ok{background:#1f9d6524;color:#17794c}
   .updater-actions #updateCheckButton{grid-column:auto}
   .updater-actions #updateCheckButton,.updater-actions #updateInstallButton,.updater-actions #updateNotificationsButton{grid-column:1/-1}
 }
+
+/* To-do editor is a true full-screen layer, including when launched from embedded Shyt Lyf. */
+.task-editor{position:fixed!important;inset:0!important;width:100vw;height:100vh;height:100dvh;min-height:100vh;box-sizing:border-box;z-index:1000!important;overflow:hidden}
+.task-editor .task-body{min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}

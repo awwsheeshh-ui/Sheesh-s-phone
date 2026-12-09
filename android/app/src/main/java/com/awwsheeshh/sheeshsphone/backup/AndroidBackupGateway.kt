@@ -137,6 +137,7 @@ class AndroidBackupGateway(
             put("opacity", RumiPreferences.getOpacity(context).toDouble())
             put("mood", RumiPreferences.getMood(context))
             put("sleeping", RumiPreferences.isSleeping(context))
+            put("active_mascot", RumiPreferences.getActiveMascotId(context))
             put("app_profiles", profilesArr)
             put("home_profile", RumiPreferences.getHomeProfile(context))
         }
@@ -155,6 +156,8 @@ class AndroidBackupGateway(
         if (obj.has("opacity")) RumiPreferences.setOpacity(context, obj.optDouble("opacity", 1.0).toFloat())
         if (obj.has("mood")) RumiPreferences.setMood(context, obj.optString("mood", "idle"))
         if (obj.has("sleeping")) RumiPreferences.setSleeping(context, obj.optBoolean("sleeping", false))
+        // Additive key: backups made before BLUE have none and keep the current (default Rumi) mascot.
+        if (obj.has("active_mascot")) RumiPreferences.setActiveMascotId(context, obj.optString("active_mascot", "rumi"))
         val profilesArr = obj.optJSONArray("app_profiles")
         if (profilesArr != null) {
             for (i in 0 until profilesArr.length()) {

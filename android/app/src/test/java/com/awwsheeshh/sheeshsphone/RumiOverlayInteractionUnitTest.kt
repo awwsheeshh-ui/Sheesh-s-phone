@@ -64,12 +64,7 @@ class RumiOverlayInteractionUnitTest {
     }
 }
 
-/**
- * Gesture-map regressions: a double tap must open Rumi's interaction panel
- * (pet / feed / hug / play), not the radial utility ring. The ring moved to
- * long press (configurable through the toolkit open-gesture pref), and the
- * interaction panel is the affection panel users remember from single tap.
- */
+/** Double tap must never reopen the removed interaction panel or utility ring. */
 class RumiGestureMapUnitTest {
 
     private fun source(name: String): String =
@@ -88,45 +83,31 @@ class RumiGestureMapUnitTest {
     }
 
     @Test
-    fun `double tap opens the interaction panel by default`() {
+    fun `double tap has no menu or panel action`() {
         val service = source("RumiFloatingService.kt")
         val doubleTap = between(service, "if (now - lastTapAtMs in 1L..320L) {", "} else {\n                                // Single tap")
-        assertTrue("double tap toggles the interaction panel", doubleTap.contains("showInteractionPanel()"))
-        assertTrue("only when the toolkit gesture is configured to double tap", doubleTap.contains("GESTURE_DOUBLE_TAP"))
+        assertFalse(doubleTap.contains("showInteractionPanel"))
+        assertFalse(doubleTap.contains("openMainToolkit"))
+        assertFalse(service.contains("private fun showInteractionPanel"))
+        assertFalse(service.contains("private fun dismissInteractionPanel"))
         val longPress = between(service, "val lpRun = Runnable {", "longPressRunnable = lpRun")
-        assertTrue("long press opens the radial toolkit by default", longPress.contains("openMainToolkit()"))
-        assertTrue("long press falls back to the panel when configured", longPress.contains("showInteractionPanel()"))
+        assertFalse(longPress.contains("showInteractionPanel"))
     }
 
     @Test
-    fun `the toolkit open gesture defaults to long press and stays configurable`() {
+    fun `quick actions remain long press only and bridge has no panel route`() {
         val prefs = source("RumiToolkitPreferences.kt")
         assertTrue(prefs.contains("GESTURE_LONG_PRESS = \"long_press\""))
-        assertTrue(prefs.contains("GESTURE_DOUBLE_TAP = \"double_tap\""))
         val getter = between(prefs, "fun getOpenGesture", "fun setOpenGesture")
-        assertTrue("unknown/legacy values fall back to long press", getter.contains("else GESTURE_LONG_PRESS"))
+        assertTrue(getter.contains("return GESTURE_LONG_PRESS"))
+        assertFalse(getter.contains("GESTURE_DOUBLE_TAP"))
         val setterStart = prefs.indexOf("fun setOpenGesture")
         val setter = prefs.substring(setterStart, prefs.indexOf("\n    }", setterStart))
-        assertTrue("both gestures can be stored", setter.contains("GESTURE_DOUBLE_TAP") && setter.contains("GESTURE_LONG_PRESS"))
-    }
-
-    @Test
-    fun `the interaction panel leads with affections, not utilities`() {
+        assertTrue(setter.contains("GESTURE_LONG_PRESS"))
+        assertFalse(setter.contains("GESTURE_DOUBLE_TAP"))
         val service = source("RumiFloatingService.kt")
-        val panel = between(service, "private fun showInteractionPanel()", "private fun dismissInteractionPanel")
-        val actions = listOf("pet", "feed", "hug", "play", "daily", "home", "gallery", "study", "hide")
-        for (action in actions) {
-            assertTrue("panel offers $action", panel.contains("Triple(\"$action\""))
-        }
-        assertTrue(
-            "affections lead the panel",
-            panel.indexOf("Triple(\"pet\"") < panel.indexOf("Triple(\"daily\"")
-        )
-        for (utility in listOf("torch", "screenshot", "music", "quick_note")) {
-            assertFalse("radial-only utilities stay out of the panel", panel.contains("Triple(\"$utility\""))
-        }
-        assertTrue("the radial ring stays reachable from the panel", panel.contains("addHeaderChip(\"Toolkit\")"))
-        val prefs = source("RumiToolkitPreferences.kt")
-        assertTrue("the toolkit catalog keeps those utilities", prefs.contains("ACTION_SCREENSHOT") && prefs.contains("ACTION_FLASHLIGHT"))
+        val longPress = between(service, "val lpRun = Runnable {", "longPressRunnable = lpRun")
+        assertTrue(longPress.contains("openMainToolkit()"))
+        assertFalse(source("RumiPlugin.kt").contains("openInteractionPanel"))
     }
 }

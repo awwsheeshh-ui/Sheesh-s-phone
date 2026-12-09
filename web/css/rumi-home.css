@@ -240,3 +240,118 @@ body[data-theme="light"] #rumiHomeView{
   .rh-fx span{animation-duration:.01s!important}
   .rh-bubble,.rh-bar i,.rh-hero-card,.rh-hero-card::after{transition:none}
 }
+
+
+/* Orbies — unified star-club redesign */
+#rumiHomeView{
+  --rh-line:rgba(198,184,255,.18);--rh-soft:rgba(198,184,255,.08);--rh-accent:#c2a8ff;--rh-accent-2:#8ce5dc;
+  --rh-good:#8ce5bd;--rh-warn:#ffb09f;--rh-ink:#201a35;
+  background:#100f1b;color:#f4f0ff
+}
+#rumiHomeView .rh-screen{max-width:680px;margin:0 auto;padding-left:18px;padding-right:18px;background:radial-gradient(ellipse at 10% 2%,rgba(120,94,186,.18),transparent 38%),radial-gradient(ellipse at 95% 25%,rgba(77,151,157,.1),transparent 35%),#100f1b}
+#rumiHomeView .rh-header{padding-top:8px}
+#rumiHomeView .rh-header h2{font-size:26px;letter-spacing:-.8px}
+#rumiHomeView .rh-icon-btn,#rumiHomeView .rh-tab,#rumiHomeView .rh-card,#rumiHomeView .rh-trait,#rumiHomeView .rh-wardrobe-picker,#rumiHomeView .settings-card,#rumiHomeView .sc-settings-card{border-color:var(--rh-line);box-shadow:0 12px 34px rgba(3,3,13,.22)}
+#rumiHomeView .rh-tabs{background:#100f1b;padding-top:6px}
+#rumiHomeView .rh-tab{min-height:58px;background:rgba(31,28,49,.94);border-radius:17px;color:#ada8c1}
+#rumiHomeView .rh-tab.is-active{background:linear-gradient(135deg,#d4bcff,#9be8df);color:#201a35;box-shadow:0 8px 24px rgba(166,139,235,.22)}
+#rumiHomeView .rh-panel{padding-bottom:12px}
+#rumiHomeView .rh-card,#rumiHomeView .rh-trait,#rumiHomeView .rh-wardrobe-picker,#rumiHomeView .settings-card,#rumiHomeView .sc-settings-card{background:linear-gradient(145deg,rgba(37,33,57,.97),rgba(25,23,40,.96));border-radius:22px}
+#rumiHomeView .rh-section-intro{padding-top:20px}
+#rumiHomeView .rh-section-intro .rh-eyebrow,#rumiHomeView .rh-welcome .rh-eyebrow{color:#9be8df;letter-spacing:2px}
+#rumiHomeView .rh-section-intro h2{font-size:28px;letter-spacing:-.9px}
+#rumiHomeView .rh-section-intro p,#rumiHomeView .rh-welcome p{color:#b2aec4}
+#rumiHomeView .rh-hero-card{min-height:360px;border:1px solid rgba(213,199,255,.28);background:radial-gradient(circle at 78% 18%,rgba(207,193,255,.72),transparent 2%),radial-gradient(ellipse at 50% 100%,#69578e 0%,#3e3565 42%,#20233f 100%);box-shadow:0 22px 60px rgba(8,7,23,.42)}
+#rumiHomeView .rh-hero-card[data-tod="dawn"]{background:linear-gradient(150deg,#735879,#df9fae 62%,#f0caa3)}
+#rumiHomeView .rh-hero-card[data-tod="dusk"]{background:linear-gradient(150deg,#3d345f,#90668f 60%,#e7a990)}
+#rumiHomeView .rh-hero-card[data-tod="night"]{background:linear-gradient(155deg,#10172c,#26284f 60%,#50406f)}
+#rumiHomeView .rh-hero-card .rh-mood-pill{background:rgba(255,255,255,.88);color:#27203c}
+#rumiHomeView .rh-hero-card .rh-level-pill{background:#292441;color:#e6ddff;border:1px solid #ffffff30}
+#rumiHomeView .rh-hero-caption{background:rgba(24,21,41,.8);color:white;border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(12px)}
+#rumiHomeView .rh-hero-caption span{color:#c8c3d8}
+#rumiHomeView .rh-pet-actions button{background:linear-gradient(145deg,#28243d,#1c1a2d);border-color:var(--rh-line);border-radius:19px}
+#rumiHomeView .rh-pet-actions button:active{border-color:var(--rh-accent)}
+#rumiHomeView .rh-dress-link{background:linear-gradient(100deg,rgba(194,168,255,.15),rgba(140,229,220,.08));border-color:var(--rh-line)}
+#rumiHomeView .rh-primary,#rumiHomeView .rh-save-look-row button,#rumiHomeView .rh-outfit-actions button:last-child{background:linear-gradient(115deg,#c7afff,#93e6dc);color:#201a35}
+#rumiHomeView .rh-trait.is-selected{border-color:#c2a8ff;background:linear-gradient(135deg,rgba(194,168,255,.24),rgba(140,229,220,.1))}
+#rumiHomeView .rh-voice-card{border-left-color:#9be8df}
+#rumiHomeView .rh-identity-card input:not([type=checkbox]),#rumiHomeView .rh-save-look input{background:rgba(12,11,23,.45);border-color:var(--rh-line)}
+
+/* Orbie carousel */
+#rumiHomeView .mascot-card{margin:10px 0 16px;padding:18px;border-radius:26px;background:radial-gradient(ellipse at 50% 6%,rgba(194,168,255,.22),transparent 52%),linear-gradient(145deg,#28233f,#1b1a2d);border:1px solid rgba(194,168,255,.24);box-shadow:0 18px 42px rgba(3,3,13,.28)}
+#rumiHomeView .mc-head h3{font-size:19px;letter-spacing:-.4px;margin:4px 0}
+#rumiHomeView .mc-head p{color:#b2aec4;font-size:12px;line-height:1.5;margin:0 0 10px}
+#rumiHomeView .mc-carousel{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;gap:8px}
+#rumiHomeView .mc-arrow{width:40px;height:40px;border-radius:50%;border:1px solid var(--rh-line);background:#ffffff0c;color:#f5f0ff;font-size:28px;line-height:1;cursor:pointer;transition:transform .16s ease,background .16s ease}
+#rumiHomeView .mc-arrow:active{transform:scale(.9);background:#c2a8ff33}
+#rumiHomeView .mc-slide{min-height:188px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid #ffffff16;border-radius:22px;background:radial-gradient(ellipse at 50% 35%,rgba(186,169,255,.16),transparent 64%),rgba(8,8,18,.28);touch-action:pan-y;outline:none}
+#rumiHomeView .mc-slide:focus-visible,#rumiHomeView .mc-arrow:focus-visible,#rumiHomeView .mc-dot:focus-visible,#rumiHomeView .mc-equip:focus-visible{outline:3px solid #9be8df;outline-offset:3px}
+#rumiHomeView .mc-art{width:126px;height:126px;display:grid;place-items:center;filter:drop-shadow(0 12px 12px #09081466)}
+#rumiHomeView .mc-art svg{width:100%;height:100%;overflow:visible}
+#rumiHomeView .mc-slide [data-mc-name]{font-size:17px;letter-spacing:.3px}
+#rumiHomeView .mc-slide [data-mc-description]{font-size:11px;color:#b8b3c9}
+#rumiHomeView .mc-equipped{margin-top:3px;padding:4px 10px;border-radius:999px;background:#9be8df22;color:#9be8df;font-size:10px;font-weight:800}
+#rumiHomeView .mc-dots{display:flex;justify-content:center;gap:8px;margin:12px 0}
+#rumiHomeView .mc-dot{width:8px;height:8px;padding:0;border-radius:50%;background:#77718d;border:0;transition:width .2s ease,background .2s ease}
+#rumiHomeView .mc-dot[aria-current="true"]{width:24px;border-radius:8px;background:#9be8df}
+#rumiHomeView .mc-equip{width:100%;min-height:46px;border:0;border-radius:15px;background:linear-gradient(110deg,#c7afff,#93e6dc);color:#201a35;font:inherit;font-weight:850}
+#rumiHomeView .mc-equip:disabled{background:#ffffff12;color:#b9b4ca;cursor:default}
+#rumiHomeView .mc-note{font-size:11px;color:#9be8df;margin:8px 0 0;min-height:16px}
+#rumiHomeView .mc-studio-btn{background:linear-gradient(120deg,#4b83da,#876fe0)}
+
+/* Wardrobe preview stays in view; only the item tray scrolls while browsing. */
+#rumiHomeView .rh-wardrobe-layout{align-items:start;gap:12px}
+#rumiHomeView .rh-mirror-card{position:sticky;top:76px;z-index:3;min-height:222px;border-radius:24px;background:radial-gradient(circle at 50% 45%,rgba(194,168,255,.3),transparent 52%),linear-gradient(150deg,#34304f,#202237);color:#f7f2ff;border-color:rgba(194,168,255,.3);box-shadow:0 14px 36px rgba(2,2,12,.34)}
+#rumiHomeView .rh-mirror-card .rh-character-stage{width:min(54vw,178px);max-height:178px}
+#rumiHomeView .rh-mirror-card strong{font-size:15px}
+#rumiHomeView .rh-mirror-card small{color:#c1bdd1}
+#rumiHomeView .rh-wardrobe-picker{padding:12px;overflow:visible}
+#rumiHomeView .rh-worn{min-height:32px;margin-bottom:8px}
+#rumiHomeView .rh-category-tabs{position:sticky;top:0;z-index:2;margin:0 -2px 8px;padding:4px 2px 9px;background:#1d1b30}
+#rumiHomeView .rh-category-tabs button{background:#ffffff08;border-color:#ffffff18}
+#rumiHomeView .rh-category-tabs button.is-active{background:linear-gradient(110deg,#c7afff,#93e6dc);color:#201a35}
+#rumiHomeView .rh-wardrobe-search{position:sticky;top:51px;z-index:2;display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:0 12px;min-height:42px;border:1px solid var(--rh-line);border-radius:14px;background:#171528}
+#rumiHomeView .rh-wardrobe-search span{font-size:22px;color:#9be8df}
+#rumiHomeView .rh-wardrobe-search input{width:100%;min-width:0;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;outline:none}
+#rumiHomeView .rh-item-grid{max-height:min(38dvh,360px);overflow:auto;overscroll-behavior:contain;scrollbar-color:#8477b0 transparent;grid-template-columns:repeat(3,minmax(0,1fr));padding:1px}
+#rumiHomeView .rh-item{background:#12111f;border-color:#ffffff14;min-height:82px}
+#rumiHomeView .rh-item.is-selected{background:rgba(194,168,255,.18);border-color:#c2a8ff}
+#rumiHomeView .rh-item small{font-size:9px;color:#9be8df}
+#rumiHomeView .rh-empty-search{grid-column:1/-1;margin:4px;padding:18px;text-align:center;color:#b2aec4;font-size:12px}
+#rumiHomeView .rh-outfit-actions button{border-color:var(--rh-line);background:#232039}
+#rumiHomeView .rh-save-look{padding:16px}
+#rumiHomeView .rh-saved-row{border-color:#ffffff14}
+#rumiHomeView .rh-saved-row button{background:#ffffff0d}
+#rumiHomeView .rh-settings-content .settings-card,#rumiHomeView .rh-settings-content .sc-settings-card{background:linear-gradient(145deg,#28243d,#1d1a30);border:1px solid var(--rh-line);border-radius:19px}
+#rumiHomeView .rh-settings-content .settings-action{background:linear-gradient(115deg,#c7afff,#93e6dc);color:#201a35}
+#rumiHomeView .rh-settings-content .sc-settings-title{color:#9be8df;letter-spacing:.2px}
+#rumiHomeView button{transition:transform .16s ease,filter .16s ease,border-color .16s ease}
+#rumiHomeView button:active{filter:brightness(1.12)}
+body[data-theme="light"] #rumiHomeView{background:#f5f2fb;color:#302a43}
+body[data-theme="light"] #rumiHomeView .rh-screen{background:radial-gradient(ellipse at 10% 2%,#d8c8fa88,transparent 38%),radial-gradient(ellipse at 95% 25%,#b3ece288,transparent 35%),#f5f2fb}
+body[data-theme="light"] #rumiHomeView .rh-tabs{background:#f5f2fb}
+body[data-theme="light"] #rumiHomeView .rh-card,body[data-theme="light"] #rumiHomeView .rh-trait,body[data-theme="light"] #rumiHomeView .rh-wardrobe-picker,body[data-theme="light"] #rumiHomeView .settings-card,body[data-theme="light"] #rumiHomeView .sc-settings-card{background:linear-gradient(145deg,#fff,#f0ecf8);color:#302a43}
+body[data-theme="light"] #rumiHomeView .rh-mirror-card{background:radial-gradient(circle at 50% 45%,#c5b2ff99,transparent 56%),linear-gradient(150deg,#e2d8f5,#cedfe6);color:#302a43}
+body[data-theme="light"] #rumiHomeView .rh-wardrobe-search{background:#fff;color:#302a43}
+body[data-theme="light"] #rumiHomeView .rh-category-tabs{background:#f5f2fb}
+body[data-theme="light"] #rumiHomeView .rh-item{background:#fff;color:#302a43}
+@media(max-width:420px){#rumiHomeView .rh-screen{padding-left:14px;padding-right:14px}#rumiHomeView .rh-hero-card{min-height:340px}#rumiHomeView .mc-slide{min-height:174px}#rumiHomeView .rh-item-grid{max-height:34dvh}}
+@media(min-width:520px){#rumiHomeView .rh-wardrobe-layout{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}#rumiHomeView .rh-item-grid{max-height:48dvh}}
+@media(prefers-reduced-motion:reduce){#rumiHomeView .mc-arrow,#rumiHomeView .mc-dot,#rumiHomeView button{transition:none!important}}
+
+/* Light-theme contrast overrides (text remains at least AA against the light surfaces). */
+body[data-theme="light"] #rumiHomeView{color:#29233a;--text:#29233a;--muted:#514a62;--card:#fff;--bg:#f5f2fb;--rh-accent:#793b68;--rh-accent-2:#006a64;--rh-ink:#29233a}
+body[data-theme="light"] #rumiHomeView .rh-section-intro .rh-eyebrow,body[data-theme="light"] #rumiHomeView .rh-welcome .rh-eyebrow,body[data-theme="light"] #rumiHomeView .rh-settings-content .sc-settings-title{color:#17615d}
+body[data-theme="light"] #rumiHomeView .rh-section-intro p,body[data-theme="light"] #rumiHomeView .rh-welcome p,body[data-theme="light"] #rumiHomeView .mc-head p,body[data-theme="light"] #rumiHomeView .mc-slide [data-mc-description],body[data-theme="light"] #rumiHomeView .rh-mirror-card small,body[data-theme="light"] #rumiHomeView .rh-wardrobe-search span,body[data-theme="light"] #rumiHomeView .rh-item small{color:#514a62}
+body[data-theme="light"] #rumiHomeView .rh-pet-actions button,body[data-theme="light"] #rumiHomeView .rh-outfit-actions button,body[data-theme="light"] #rumiHomeView .rh-saved-row button,body[data-theme="light"] #rumiHomeView .rh-category-tabs button{color:#29233a}
+body[data-theme="light"] #rumiHomeView .rh-mirror-card{color:#29233a}
+
+#rumiHomeView .rh-outfit-actions button:last-child{background:#50466e!important;color:#fff!important}
+#rumiHomeView .rumi-perm-pill{background:#514768;color:#fff}
+body[data-theme="light"] #rumiHomeView .rh-outfit-actions button:last-child{background:#d9c9f3!important;color:#29233a!important}
+body[data-theme="light"] #rumiHomeView .rumi-perm-pill{background:#eee8f6;color:#39324a}
+
+body[data-theme="light"] #rumiHomeView .rh-pet-actions button{background:#fff!important;border-color:#cfc6df;color:#29233a!important}
+body[data-theme="light"] #rumiHomeView .rh-outfit-actions button{background:#fff!important;border:1px solid #cfc6df!important;color:#29233a!important}
+body[data-theme="light"] #rumiHomeView .rh-outfit-actions button:last-child{background:#e6dcf2!important;color:#29233a!important}
+body[data-theme="light"] #rumiHomeView .settings-icon{color:#453653!important}
