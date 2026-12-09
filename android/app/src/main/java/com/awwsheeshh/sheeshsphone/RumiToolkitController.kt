@@ -671,7 +671,6 @@ class RumiToolkitController(
     /** A compact, rectangular 3 × 2 action tray replaces the old radial toolkit. */
     private fun renderRectangularActionPanel(layer: FrameLayout, rumiWrap: View) {
         val mascot = MascotPrefs.get(context)
-        val mascotId = mascot.id
         // Each Orbie gets a genuinely distinct panel treatment, not just a random tint.
         val palette = when (mascot) {
             Mascot.RUMI -> intArrayOf(Color.parseColor("#F4A8C4"), Color.parseColor("#A98BE8"), Color.parseColor("#F5D6E4"))
