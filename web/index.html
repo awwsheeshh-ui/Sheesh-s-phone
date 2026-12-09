@@ -693,9 +693,13 @@
       </section>
 
       <section class="sc-settings-card" id="rumiToolkitCard">
-        <div><strong>Orbie quick actions</strong><small>Long-press your floating Orbie to open quick actions. Customize or reorder slots below.</small></div>
-        <div class="rumi-toolkit-slots" id="rumiToolkitSlotList"></div>
-        <div class="sc-btn-row"><button type="button" id="rumiToolkitRestoreBtn">Restore default 6 actions</button></div>
+        <div><strong>Orbie interaction panel</strong><small>Long-press your Orbie for six actions in a clean 3 × 2 panel: Screenshot, To-do, Hide, Pat, Note and Quick action.</small></div>
+        <div class="rumi-toggle-list">
+          <label class="rumi-toggle-row"><span><b>Quick action tile</b><small>Show or disable the customizable sixth tile</small></span><button type="button" id="rumiQuickActionEnabled" class="settings-toggle is-on" role="switch" aria-checked="true"><span></span></button></label>
+        </div>
+        <label class="rumi-quick-app"><span>Quick action launches</span><select id="rumiQuickActionApp"></select></label>
+        <div class="sc-btn-row"><button type="button" id="rumiToolkitRestoreBtn">Restore panel defaults</button></div>
+        <p class="settings-note" id="rumiQuickActionStatus" role="status" aria-live="polite">Choose any installed app to launch from your Orbie panel.</p>
       </section>
 
       <section class="sc-settings-card" id="rumiPermissionsCard">
