@@ -967,9 +967,29 @@ class RumiToolkitController(
                 if (!RumiToolkitPreferences.isQuickActionEnabled(context)) {
                     onShowBubble("Quick action is turned off in Orbies settings.", 2200L)
                 } else {
-                    launchAppRoute(RumiToolkitPreferences.getQuickActionApp(context))
+                    launchQuickAction(RumiToolkitPreferences.getQuickActionApp(context))
                 }
             }
+        }
+    }
+
+    private fun launchQuickAction(appId: String) {
+        if (!appId.startsWith("package:")) {
+            launchAppRoute(appId)
+            return
+        }
+        val packageName = appId.removePrefix("package:").trim()
+        val launch = try { context.packageManager.getLaunchIntentForPackage(packageName) } catch (_: Exception) { null }
+        if (launch == null) {
+            onShowBubble("That app is no longer installed.", 2200L)
+            return
+        }
+        closeToolkit(animated = false)
+        try {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(launch)
+        } catch (_: Exception) {
+            onShowBubble("Couldn't launch that app.", 2200L)
         }
     }
 
