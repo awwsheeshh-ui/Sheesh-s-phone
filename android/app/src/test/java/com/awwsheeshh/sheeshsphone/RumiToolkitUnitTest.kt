@@ -37,6 +37,15 @@ class RumiToolkitUnitTest {
     }
 
     @Test
+    fun quickActionOnlyAcceptsKnownLauncherRoutes() {
+        assertTrue(RumiToolkitPreferences.isValidQuickActionApp("notes"))
+        assertTrue(RumiToolkitPreferences.isValidQuickActionApp("shytlyf"))
+        assertTrue(RumiToolkitPreferences.isValidQuickActionApp("claudeRumi"))
+        assertFalse(RumiToolkitPreferences.isValidQuickActionApp("com.example.unknown"))
+        assertFalse(RumiToolkitPreferences.isValidQuickActionApp(""))
+    }
+
+    @Test
     fun radialLayoutCentersSixBubblesAndStaysInsideBoundsPortraitAndLandscape() {
         val portraitBounds = RumiSafeBounds(left = 20f, top = 90f, right = 1060f, bottom = 2260f)
         val portrait = RumiRadialLayout.computeLayout(
