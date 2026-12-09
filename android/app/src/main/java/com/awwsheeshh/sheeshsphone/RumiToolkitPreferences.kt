@@ -52,11 +52,6 @@ object RumiToolkitPreferences {
     const val ACTION_PAT = "pat"
     const val ACTION_NOTE = "note"
     const val ACTION_QUICK_ACTION = "quick_action"
-    const val ACTION_QUICK_NOTE = "quick_note"
-    const val ACTION_LOCK_PHONE = "lock_phone"
-    const val ACTION_BACK = "back"
-    const val ACTION_FLASHLIGHT = "flashlight"
-    const val ACTION_MEDIA = "media"
 
     // Additional configurable actions (Phase 7 & 8)
     const val ACTION_RUMI_PLAY = "rumi_play"
