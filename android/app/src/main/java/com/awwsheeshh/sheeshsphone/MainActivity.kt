@@ -35,7 +35,7 @@ class MainActivity : BridgeActivity() {
         }
         dispatchRumiReminderIntent(intent)
         dispatchRumiHomeShortcut(intent)
-        dispatchSheeshNotesIntent(intent)
+        dispatchAppRouteIntent(intent)
     }
 
     override fun onResume() {
@@ -106,19 +106,27 @@ class MainActivity : BridgeActivity() {
     }
 
 
-    /** Open the Notes app when launched from Shytphone's Orbi Note action. */
-    private fun dispatchSheeshNotesIntent(intent: android.content.Intent?) {
-        if (intent?.getBooleanExtra("open_sheesh_notes", false) != true) return
+    /** Open a launcher app (and optional subpage) from the system-wide Orbi panel. */
+    private fun dispatchAppRouteIntent(intent: android.content.Intent?) {
+        val legacyNote = intent?.getBooleanExtra("open_sheesh_notes", false) == true
+        val route = intent?.getStringExtra("open_app_route")?.takeIf { it.isNotBlank() }
+            ?: if (legacyNote) "notes" else return
+        val section = intent.getStringExtra("open_app_section").orEmpty()
         val webView = bridge?.webView ?: return
-        val ready = "(function(){return typeof window.ShytphoneOpenApp==='function'})()"
-        val open = "window.ShytphoneOpenApp('notes')"
+        val quotedRoute = org.json.JSONObject.quote(route)
+        val quotedSection = org.json.JSONObject.quote(section)
+        val ready = "(function(){return typeof window.ShytphoneOpenAppRoute==='function'})()"
+        val open = "window.ShytphoneOpenAppRoute($quotedRoute,$quotedSection)"
         val attempt = object : Runnable {
             private var tries = 0
             override fun run() {
-                if (intent.getBooleanExtra("open_sheesh_notes", false).not()) return
+                val pending = intent.hasExtra("open_app_route") || intent.getBooleanExtra("open_sheesh_notes", false)
+                if (!pending) return
                 webView.evaluateJavascript(ready) { result ->
                     if (result == "true") {
                         webView.evaluateJavascript(open, null)
+                        intent.removeExtra("open_app_route")
+                        intent.removeExtra("open_app_section")
                         intent.removeExtra("open_sheesh_notes")
                     } else if (tries++ < 24) {
                         webView.postDelayed(this, 500L)
