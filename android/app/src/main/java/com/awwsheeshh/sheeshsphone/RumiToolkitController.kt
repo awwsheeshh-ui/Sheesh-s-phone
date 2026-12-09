@@ -260,7 +260,7 @@ class RumiToolkitController(
             Mode.INFO_CARD -> {
                 removeSubCards()
                 currentMode = Mode.MAIN
-                renderCurrentRadialRing(animateOpen = false)
+                renderInteractionPanel(animateOpen = false)
                 true
             }
             Mode.QUICK_NOTE -> {
@@ -269,13 +269,13 @@ class RumiToolkitController(
                 updateWindowSoftInput(needsIme = false)
                 currentMode = Mode.MAIN
                 rumiAnimController()?.setToolkitOverride("happy", "none", "float")
-                renderCurrentRadialRing(animateOpen = false)
+                renderInteractionPanel(animateOpen = false)
                 true
             }
             Mode.MEDIA_SUBMENU, Mode.VOLUME_SUBMENU -> {
                 currentMode = Mode.MAIN
                 rumiAnimController()?.setToolkitOverride("happy", "none", "float")
-                renderCurrentRadialRing(animateOpen = true)
+                renderInteractionPanel(animateOpen = true)
                 true
             }
             Mode.MAIN -> {
@@ -810,7 +810,7 @@ class RumiToolkitController(
             RadialItem("media_return", "Return", "return_menu", Color.parseColor("#E889B0")) {
                 currentMode = Mode.MAIN
                 rumiAnimController()?.setToolkitOverride("happy", "none", "float")
-                renderCurrentRadialRing(animateOpen = true)
+                renderInteractionPanel(animateOpen = true)
             }
         )
     }
@@ -839,7 +839,7 @@ class RumiToolkitController(
             },
             RadialItem("vol_return", "Return", "return_menu", Color.parseColor("#E889B0")) {
                 currentMode = Mode.MAIN
-                renderCurrentRadialRing(animateOpen = true)
+                renderInteractionPanel(animateOpen = true)
             }
         )
     }
@@ -923,91 +923,59 @@ class RumiToolkitController(
         }
     }
 
-    // ---- Action Dispatch & Phase 5 Personality Reactions -------------------
+    // ---- Six Orbi Panel Actions -------------------------------------------
     private fun executeMainAction(actionId: String) {
         if (animController.isOpeningOrClosing) return
         when (actionId) {
             RumiToolkitPreferences.ACTION_SCREENSHOT -> {
-                rumiAnimController()?.setToolkitOverride("happy", "camera", "float", "Smile! Ready to capture ♪")
+                rumiAnimController()?.setToolkitOverride("happy", "camera", "float", "Say cheese! 📸")
                 closeToolkit(animated = true)
-                handler.postDelayed({
-                    onRequestScreenshotConsent()
-                }, 160L)
+                handler.postDelayed({ onRequestScreenshotConsent() }, 180L)
             }
-            RumiToolkitPreferences.ACTION_QUICK_NOTE -> {
-                rumiAnimController()?.setToolkitOverride("happy", "pencil", "sit", "Ready to jot it down!")
-                openQuickNoteEditor()
-            }
-            RumiToolkitPreferences.ACTION_LOCK_PHONE -> {
-                rumiAnimController()?.setToolkitOverride("happy", "lock", "float")
-                val res = RumiToolkitActions.LockController.lockPhone(context)
-                if (res.ok) {
-                    closeToolkit(animated = false)
-                } else if (res.needsSetup) {
-                    showPermissionCard(
-                        title = "Enable Lock Screen Permission",
-                        body = res.message + " Sheesh's Phone only requests the lock-screen policy and never changes passwords or security.",
-                        buttonLabel = "Authorize Lock Permission",
-                        onAuthorize = {
-                            closeToolkit(animated = false)
-                            onRequestDeviceAdminConsent()
-                        }
-                    )
+            RumiToolkitPreferences.ACTION_TODO -> launchAppRoute("shytlyf", "todo")
+            RumiToolkitPreferences.ACTION_HIDE -> {
+                closeToolkit(animated = false)
+                try {
+                    context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                        action = RumiFloatingService.ACTION_TOGGLE_HIDE
+                    })
+                } catch (_: Exception) {
+                    onShowBubble("Could not hide your Orbi right now.", 1800L)
                 }
             }
-            RumiToolkitPreferences.ACTION_BACK -> {
-                rumiAnimController()?.setToolkitOverride("mischievous", "arrow_back", "peek")
-                val res = RumiToolkitActions.BackController.performBack(context)
-                if (res.ok) {
-                    closeToolkit(animated = false)
-                } else if (res.needsSetup) {
-                    showPermissionCard(
-                        title = "Optional Accessibility for Back",
-                        body = res.message,
-                        buttonLabel = "Open Accessibility Settings",
-                        onAuthorize = {
-                            closeToolkit(animated = false)
-                            try {
-                                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            } catch (_: Exception) {}
-                        }
-                    )
+            RumiToolkitPreferences.ACTION_PAT -> {
+                closeToolkit(animated = false)
+                try {
+                    context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                        action = RumiFloatingService.ACTION_HOME_ACTION
+                        putExtra(RumiFloatingService.EXTRA_HOME_ACTION, "pet")
+                    })
+                } catch (_: Exception) {
+                    onShowBubble("Your Orbi couldn't feel that pat.", 1800L)
                 }
             }
-            RumiToolkitPreferences.ACTION_FLASHLIGHT -> {
-                val res = flashlightController.toggle()
-                val torchOn = flashlightController.isTorchOn
-                rumiAnimController()?.setToolkitOverride(
-                    expression = if (torchOn) "surprised" else "happy",
-                    prop = if (torchOn) "torch" else "none",
-                    pose = "float",
-                    bubble = res.message,
-                    durationMs = 1800L
-                )
-                refreshActiveRingVisuals()
-            }
-            RumiToolkitPreferences.ACTION_MEDIA -> {
-                currentMode = Mode.MEDIA_SUBMENU
-                rumiAnimController()?.setToolkitOverride("dance", "headphones", "float")
-                renderCurrentRadialRing(animateOpen = true)
-            }
-            RumiToolkitPreferences.ACTION_VOLUME -> {
-                currentMode = Mode.VOLUME_SUBMENU
-                rumiAnimController()?.setToolkitOverride("happy", "headphones", "float")
-                renderCurrentRadialRing(animateOpen = true)
-            }
-            RumiToolkitPreferences.ACTION_RUMI_PLAY -> {
-                val (expr, prop, line) = RumiToolkitActions.RumiPlayController.nextPlay(context)
-                rumiAnimController()?.setToolkitOverride(expr, prop, if (expr == "dance") "cheer" else "float", line, 2600L)
-            }
-            else -> {
-                val res = RumiToolkitActions.launchAdditionalAction(context, actionId)
-                if (res.closeToolkit) {
-                    closeToolkit(animated = true)
+            RumiToolkitPreferences.ACTION_NOTE -> launchAppRoute("notes")
+            RumiToolkitPreferences.ACTION_QUICK_ACTION -> {
+                if (!RumiToolkitPreferences.isQuickActionEnabled(context)) {
+                    onShowBubble("Quick action is turned off in Orbies settings.", 2200L)
                 } else {
-                    onShowBubble(res.message, 2200L)
+                    launchAppRoute(RumiToolkitPreferences.getQuickActionApp(context))
                 }
             }
+        }
+    }
+
+    private fun launchAppRoute(route: String, section: String = "") {
+        closeToolkit(animated = false)
+        val intent = Intent(context, MainActivity::class.java).apply {
+            putExtra("open_app_route", route)
+            if (section.isNotBlank()) putExtra("open_app_section", section)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            onShowBubble("Couldn't open that app right now.", 2200L)
         }
     }
 
@@ -1127,7 +1095,7 @@ class RumiToolkitController(
                     updateWindowSoftInput(needsIme = false)
                     currentMode = Mode.MAIN
                     rumiAnimController()?.setToolkitOverride("happy", "pencil", "float", res.message, 2200L)
-                    renderCurrentRadialRing(animateOpen = true)
+                    renderInteractionPanel(animateOpen = true)
                 } else {
                     onShowBubble(res.message, 2000L)
                 }
