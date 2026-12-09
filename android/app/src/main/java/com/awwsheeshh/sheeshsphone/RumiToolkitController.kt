@@ -807,7 +807,7 @@ class RumiToolkitController(
             return
         }
         val labels = choices.map { it.loadLabel(context.packageManager).toString() }.toTypedArray()
-        android.app.AlertDialog.Builder(context)
+        val dialog = android.app.AlertDialog.Builder(context)
             .setTitle("Choose Quick action app")
             .setItems(labels) { _, index ->
                 val pkg = choices[index].activityInfo.packageName
@@ -817,7 +817,11 @@ class RumiToolkitController(
                 if (ok) closeToolkit(animated = false)
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        }
+        dialog.show()
     }
 
     private fun refreshActiveRingVisuals() {
@@ -1030,7 +1034,7 @@ class RumiToolkitController(
                 })
             }
             RumiToolkitPreferences.ACTION_PAT -> {
-                rumiAnimController()?.setToolkitOverride("blushing", "heart", "sit", "That feels nice… ♡", 2200L)
+                rumiAnimController()?.setToolkitOverride("blushing", "none", "sit", "That feels nice… ♡", 2200L)
                 closeToolkit(animated = false)
             }
             RumiToolkitPreferences.ACTION_NOTE -> {
