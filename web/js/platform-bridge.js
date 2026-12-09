@@ -1255,6 +1255,14 @@
       const p = getRumiPlugin();
       return p?.restoreToolkitDefaults ? await p.restoreToolkitDefaults() : { ok: false };
     },
+    async getQuickActionApps() {
+      const p = getRumiPlugin();
+      return p?.getQuickActionApps ? await p.getQuickActionApps() : { apps: [] };
+    },
+    async saveQuickActionSettings(settings) {
+      const p = getRumiPlugin();
+      return p?.saveQuickActionSettings ? await p.saveQuickActionSettings(settings || {}) : { ok: false };
+    },
     async openDeviceAdminSettings() {
       const p = getRumiPlugin();
       return p?.openDeviceAdminSettings ? await p.openDeviceAdminSettings() : { opened: false };
