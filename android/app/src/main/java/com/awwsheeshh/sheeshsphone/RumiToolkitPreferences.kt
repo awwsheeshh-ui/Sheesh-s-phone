@@ -204,6 +204,8 @@ object RumiToolkitPreferences {
         }
         return JSONObject()
             .put("openGesture", getOpenGesture(ctx))
+            .put("quickActionEnabled", isQuickActionEnabled(ctx))
+            .put("quickActionPackage", getQuickActionPackage(ctx))
             .put("slots", slotsArr)
             .put("catalog", catalogArr)
     }
