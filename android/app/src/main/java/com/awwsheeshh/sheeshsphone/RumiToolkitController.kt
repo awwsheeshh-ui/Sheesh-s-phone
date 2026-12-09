@@ -937,7 +937,6 @@ class RumiToolkitController(
         if (animController.isOpeningOrClosing) return
         when (actionId) {
             RumiToolkitPreferences.ACTION_SCREENSHOT -> {
-                rumiAnimController()?.setToolkitOverride("happy", "camera", "float", "Say cheese! 📸")
                 closeToolkit(animated = true)
                 handler.postDelayed({ onRequestScreenshotConsent() }, 180L)
             }
