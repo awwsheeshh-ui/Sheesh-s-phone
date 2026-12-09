@@ -1396,10 +1396,10 @@ class RumiFloatingService : Service() {
      * everywhere and the three call sites cannot drift apart.
      */
     private fun performHomeAction(action: String) {
-        // Study Mode keeps Rumi calm: affection actions are ignored while it is
+        // Study Mode keeps Rumi calm: autonomous actions are ignored while it is
         // on, exactly as the native home-action intent behaved before this was
         // shared with the interaction panel.
-        if (RumiPrefs.isStudyMode(this)) return
+        if (RumiPrefs.isStudyMode(this) && action != "pet") return
         if (isGrey) {
             when (action) {
                 "pet" -> if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("embarrassed", 3000L); showBubble(GreyVoice.line("pet")) }
