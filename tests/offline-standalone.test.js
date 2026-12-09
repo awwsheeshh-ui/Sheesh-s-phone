@@ -197,6 +197,13 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   assert.ok(svc.includes('toolkitController?.openMainToolkit()'));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiSharedOverlayView.kt')));
   assert.ok(toolkitPrefs.includes('ACTION_SCREENSHOT') && toolkitPrefs.includes('ACTION_TODO') && toolkitPrefs.includes('ACTION_QUICK'));
+  const mainActivity = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/MainActivity.kt');
+  const toolkitController = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitController.kt');
+  const shytLyfCss = read('web/css/shyt-lyf-redesign.css');
+  assert.ok(toolkitController.includes('launchExternalApp(context.packageName, "open_shytlyf_todo")'));
+  assert.ok(mainActivity.includes('dispatchShytLyfTodoIntent(intent)') && mainActivity.includes("window.ShytphoneLyf.showTab('todo')"));
+  assert.ok(shytLyfCss.includes('--lyf-bg:#cfd2df') && shytLyfCss.includes('#e5a51f') && shytLyfCss.includes('#a697d3'));
+
   assert.ok(plugin.includes('handleOnStart') && plugin.includes('handleOnStop'));
   assert.ok(plugin.includes('fun openAppInfo') && plugin.includes('fun syncState'));
   assert.ok(view.includes('#FBB7C6') && view.includes('#7B4A3A') && view.includes('#EA4A4F'));
