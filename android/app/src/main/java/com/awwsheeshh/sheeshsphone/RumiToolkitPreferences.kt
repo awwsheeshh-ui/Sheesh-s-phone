@@ -201,8 +201,11 @@ object RumiToolkitPreferences {
         return if (QUICK_ACTION_APPS.any { it.first == stored }) stored else "gallery"
     }
 
+    fun isValidQuickActionApp(appId: String): Boolean =
+        QUICK_ACTION_APPS.any { it.first == appId }
+
     fun saveQuickActionConfig(ctx: Context, enabled: Boolean, appId: String): Boolean {
-        if (QUICK_ACTION_APPS.none { it.first == appId }) return false
+        if (!isValidQuickActionApp(appId)) return false
         prefs(ctx).edit()
             .putBoolean(KEY_QUICK_ACTION_ENABLED, enabled)
             .putString(KEY_QUICK_ACTION_APP, appId)
