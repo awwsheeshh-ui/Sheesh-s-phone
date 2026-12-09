@@ -132,10 +132,22 @@ class OrbiInteractionPanelUnitTest {
         assertTrue(controller.contains("ACTION_PAT"))
         assertTrue(controller.contains("ACTION_NOTE"))
         assertTrue(controller.contains("ACTION_QUICK_ACTION"))
+        listOf("\"camera\" ->", "\"todo\" ->", "\"hide\" ->", "\"pat\" ->", "\"note\" ->", "\"quick\" ->").forEach { icon ->
+            assertTrue("missing vector icon $icon", controller.contains(icon))
+        }
         val service = source("RumiFloatingService.kt")
         assertTrue(service.contains("\"screenshot\" ->"))
         assertTrue(service.contains("setTemporaryMood(\"embarrassed\", 3000L)"))
         assertTrue(service.contains("Click! 📸"))
         assertTrue(service.contains("ACTION_TOGGLE_HIDE"))
+        val mainActivity = source("MainActivity.kt")
+        assertTrue(mainActivity.contains("open_app_route"))
+        val webApp = File("src/main/assets/public/js/app.js").takeIf { it.exists() }
+            ?: File("../web/js/app.js")
+        if (webApp.exists()) {
+            val appSource = webApp.readText()
+            assertTrue(appSource.contains("window.ShytphoneOpenAppRoute"))
+            assertTrue(appSource.contains("lyfTab = 'todo'"))
+        }
     }
 }
