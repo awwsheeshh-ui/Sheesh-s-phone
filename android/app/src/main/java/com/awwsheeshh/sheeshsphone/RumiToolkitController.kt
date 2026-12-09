@@ -1025,8 +1025,8 @@ class RumiToolkitController(
         when (actionId) {
             RumiToolkitPreferences.ACTION_TODO -> {
                 closeToolkit(animated = false)
-                if (!launchExternalApp("com.shytphone.app", "open_shytlyf_todo")) {
-                    onShowBubble("Install or update Shytphone to open Shyt Lyf To-do.", 2600L)
+                if (!launchExternalApp(context.packageName, "open_shytlyf_todo")) {
+                    onShowBubble("Couldn't open Shyt Lyf To-do right now.", 2200L)
                 }
             }
             RumiToolkitPreferences.ACTION_HIDE -> {
