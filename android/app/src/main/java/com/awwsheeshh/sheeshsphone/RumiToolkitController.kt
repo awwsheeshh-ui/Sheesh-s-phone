@@ -43,8 +43,8 @@ import android.widget.TextView
 import kotlin.math.roundToInt
 
 /**
- * Controls Rumi's Radial Toolkit inside RumiFloatingService's single WindowManager container.
- * Handles radial layout, spring animations, submenus (Media / Volume), Quick Note floating editor,
+ * Controls the mascot-themed six-action Orbi panel inside RumiFloatingService's WindowManager container.
+ * Handles the fixed 3 × 2 panel, smooth transitions, quick app routing,
  * MediaProjection screenshot capture + preview, permission guidance cards, and unit repositioning.
  */
 class RumiToolkitController(
@@ -73,7 +73,7 @@ class RumiToolkitController(
         INFO_CARD
     }
 
-    private data class RadialItem(
+    private data class PanelItem(
         val id: String,
         val label: String,
         val iconKey: String,
@@ -84,8 +84,7 @@ class RumiToolkitController(
     )
 
     private val handler = Handler(Looper.getMainLooper())
-    private val flashlightController = RumiToolkitActions.FlashlightController(context)
-    private var toolkitLayer: FrameLayout? = null
+        private var toolkitLayer: FrameLayout? = null
     private var toolkitPanel: View? = null
     private var backdropView: View? = null
     private var nowPlayingPill: TextView? = null
@@ -117,19 +116,12 @@ class RumiToolkitController(
         get() = currentMode != Mode.CLOSED
 
     fun start() {
-        flashlightController.onTorchStateChanged = {
-            if (currentMode == Mode.MAIN) {
-                refreshActiveRingVisuals()
-            }
-        }
-        flashlightController.start()
+        // The old torch/media radial toolkit has been replaced by the six-action Orbi panel.
     }
 
     fun stop() {
         previewDismissRunnable?.let { handler.removeCallbacks(it) }
         releaseProjectionResources()
-        flashlightController.onTorchStateChanged = null
-        flashlightController.stop()
         forceCloseImmediate()
     }
 
@@ -718,11 +710,11 @@ class RumiToolkitController(
         }
     }
 
-    private fun buildMainItems(): List<RadialItem> {
+    private fun buildMainItems(): List<PanelItem> {
         val quickEnabled = RumiToolkitPreferences.isQuickActionEnabled(context)
         return RumiToolkitPreferences.DEFAULT_SLOT_IDS.mapNotNull { id ->
             val def = RumiToolkitPreferences.getActionDef(id) ?: return@mapNotNull null
-            RadialItem(
+            PanelItem(
                 id = def.id,
                 label = def.label,
                 iconKey = def.iconKey,
@@ -734,7 +726,7 @@ class RumiToolkitController(
         }
     }
 
-    private fun createPanelActionView(item: RadialItem, theme: OrbiPanelTheme): View {
+    private fun createPanelActionView(item: PanelItem, theme: OrbiPanelTheme): View {
         val tile = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -777,37 +769,37 @@ class RumiToolkitController(
         if (currentMode == Mode.MAIN) renderInteractionPanel(animateOpen = false)
     }
 
-    private fun buildMediaSubmenuItems(): List<RadialItem> {
+    private fun buildMediaSubmenuItems(): List<PanelItem> {
         val summary = RumiToolkitActions.MediaControlHelper.getSummary(context)
         val playLabel = if (summary.isPlaying) "Pause" else "Play"
         val playIcon = if (summary.isPlaying) "pause" else "play_arrow"
         return listOf(
-            RadialItem("media_prev", "Previous", "skip_prev", Color.parseColor("#C7B8F3")) {
+            PanelItem("media_prev", "Previous", "skip_prev", Color.parseColor("#C7B8F3")) {
                 val res = RumiToolkitActions.MediaControlHelper.previous(context)
                 rumiAnimController()?.setToolkitOverride("dance", "headphones", "float", res.message, 1500L)
                 handler.postDelayed({ refreshActiveRingVisuals() }, 220L)
             },
-            RadialItem("media_play", playLabel, playIcon, Color.parseColor("#8FD4A8"), active = summary.isPlaying) {
+            PanelItem("media_play", playLabel, playIcon, Color.parseColor("#8FD4A8"), active = summary.isPlaying) {
                 val res = RumiToolkitActions.MediaControlHelper.playPause(context)
                 rumiAnimController()?.setToolkitOverride("dance", "headphones", "float", res.message, 1500L)
                 handler.postDelayed({ refreshActiveRingVisuals() }, 220L)
             },
-            RadialItem("media_next", "Next", "skip_next", Color.parseColor("#C7B8F3")) {
+            PanelItem("media_next", "Next", "skip_next", Color.parseColor("#C7B8F3")) {
                 val res = RumiToolkitActions.MediaControlHelper.next(context)
                 rumiAnimController()?.setToolkitOverride("dance", "headphones", "float", res.message, 1500L)
                 handler.postDelayed({ refreshActiveRingVisuals() }, 220L)
             },
-            RadialItem("media_vol_up", "Vol +", "vol_up", Color.parseColor("#7EB8F7")) {
+            PanelItem("media_vol_up", "Vol +", "vol_up", Color.parseColor("#7EB8F7")) {
                 val res = RumiToolkitActions.MediaControlHelper.adjustVolume(context, AudioManager.ADJUST_RAISE)
                 onShowBubble(res.message, 1200L)
                 repositionNowPlayingPill()
             },
-            RadialItem("media_vol_down", "Vol −", "vol_down", Color.parseColor("#7EB8F7")) {
+            PanelItem("media_vol_down", "Vol −", "vol_down", Color.parseColor("#7EB8F7")) {
                 val res = RumiToolkitActions.MediaControlHelper.adjustVolume(context, AudioManager.ADJUST_LOWER)
                 onShowBubble(res.message, 1200L)
                 repositionNowPlayingPill()
             },
-            RadialItem("media_return", "Return", "return_menu", Color.parseColor("#E889B0")) {
+            PanelItem("media_return", "Return", "return_menu", Color.parseColor("#E889B0")) {
                 currentMode = Mode.MAIN
                 rumiAnimController()?.setToolkitOverride("happy", "none", "float")
                 renderInteractionPanel(animateOpen = true)
@@ -815,21 +807,21 @@ class RumiToolkitController(
         )
     }
 
-    private fun buildVolumeSubmenuItems(): List<RadialItem> {
+    private fun buildVolumeSubmenuItems(): List<PanelItem> {
         return listOf(
-            RadialItem("vol_up", "Vol +", "vol_up", Color.parseColor("#A9E0B8")) {
+            PanelItem("vol_up", "Vol +", "vol_up", Color.parseColor("#A9E0B8")) {
                 val res = RumiToolkitActions.MediaControlHelper.adjustVolume(context, AudioManager.ADJUST_RAISE)
                 onShowBubble(res.message, 1200L)
             },
-            RadialItem("vol_mute", "Mute", "vol_mute", Color.parseColor("#F5B88E")) {
+            PanelItem("vol_mute", "Mute", "vol_mute", Color.parseColor("#F5B88E")) {
                 val res = RumiToolkitActions.MediaControlHelper.adjustVolume(context, AudioManager.ADJUST_TOGGLE_MUTE)
                 onShowBubble(res.message, 1200L)
             },
-            RadialItem("vol_down", "Vol −", "vol_down", Color.parseColor("#A9E0B8")) {
+            PanelItem("vol_down", "Vol −", "vol_down", Color.parseColor("#A9E0B8")) {
                 val res = RumiToolkitActions.MediaControlHelper.adjustVolume(context, AudioManager.ADJUST_LOWER)
                 onShowBubble(res.message, 1200L)
             },
-            RadialItem("vol_panel", "System", "settings", Color.parseColor("#7EB8F7")) {
+            PanelItem("vol_panel", "System", "settings", Color.parseColor("#7EB8F7")) {
                 closeToolkit(animated = false)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     try {
@@ -837,7 +829,7 @@ class RumiToolkitController(
                     } catch (_: Exception) {}
                 }
             },
-            RadialItem("vol_return", "Return", "return_menu", Color.parseColor("#E889B0")) {
+            PanelItem("vol_return", "Return", "return_menu", Color.parseColor("#E889B0")) {
                 currentMode = Mode.MAIN
                 renderInteractionPanel(animateOpen = true)
             }
@@ -1315,7 +1307,7 @@ class RumiToolkitController(
     }
 
     // ---- Visual Bubble Builder (Phase 4) -----------------------------------
-    private fun createBubbleView(item: RadialItem): View {
+    private fun createBubbleView(item: PanelItem): View {
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
