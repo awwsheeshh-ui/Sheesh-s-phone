@@ -1251,6 +1251,10 @@
       const p = getRumiPlugin();
       return p?.saveToolkitSlots ? await p.saveToolkitSlots({ slots }) : { ok: false };
     },
+    async saveQuickActionConfig(enabled, appId) {
+      const p = getRumiPlugin();
+      return p?.saveQuickActionConfig ? await p.saveQuickActionConfig({ enabled: !!enabled, appId: String(appId || 'gallery') }) : { ok: false };
+    },
     async restoreToolkitDefaults() {
       const p = getRumiPlugin();
       return p?.restoreToolkitDefaults ? await p.restoreToolkitDefaults() : { ok: false };
