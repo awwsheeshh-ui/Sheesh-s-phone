@@ -953,6 +953,21 @@
   // static icons
   root.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = svg(el.dataset.icon, Number(el.dataset.size) || 22) + (el.dataset.label ? '<span>' + esc(el.dataset.label) + '</span>' : ''); });
   setIcon($('musicShuffle'), 'shuffle', 21);
+  root.addEventListener('dragover', e => { e.preventDefault(); root.style.outline = '2px dashed #7c5cff'; });
+  root.addEventListener('dragleave', () => { root.style.outline = ''; });
+  root.addEventListener('drop', e => {
+    e.preventDefault();
+    root.style.outline = '';
+    const files = Array.from(e.dataTransfer?.files || []).filter(f => f.type && f.type.startsWith('audio/'));
+    if (files.length && typeof importLocalFiles === 'function') importLocalFiles(files);
+  });
+  window.addEventListener('sheesh-music-import', e => {
+    const tracks = e?.detail?.tracks;
+    if (Array.isArray(tracks) && tracks.length) {
+      window.ShytphoneOpenApp?.('musicV2');
+    }
+  });
+
   applyVolume();
   renderAll();
 })();

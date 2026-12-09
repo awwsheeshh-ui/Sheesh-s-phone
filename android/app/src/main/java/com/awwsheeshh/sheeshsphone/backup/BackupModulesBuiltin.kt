@@ -1,13 +1,15 @@
 package com.awwsheeshh.sheeshsphone.backup
 
 import com.awwsheeshh.sheeshsphone.SheeshDatabaseHelper
+import com.awwsheeshh.sheeshsphone.RumiAiReportStore
+import com.awwsheeshh.sheeshsphone.rumi2.Rumi2BackupModule
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
 /**
  * Clean abstraction over Sheesh's Phone persistent stores (SQLite snapshots, KV store,
- * media tables, PIN hashes, and Rumi native SharedPreferences) so all 13 built-in
+ * media tables, PIN hashes, and Rumi native SharedPreferences) so all 16 built-in
  * BackupModules work identically in production Android and JVM unit tests.
  */
 interface BackupDataGateway {
@@ -33,6 +35,14 @@ interface BackupDataGateway {
     fun importRumiToolkitJson(obj: JSONObject)
     fun exportRumiDailyReportsJson(scope: String): JSONObject
     fun importRumiDailyReportsJson(scope: String, obj: JSONObject): Boolean
+    fun exportRumiAiDiagnosticsJson(scope: String): JSONObject
+    fun importRumiAiDiagnosticsJson(scope: String, obj: JSONObject): Boolean
+
+    /** Ordinary (non-private) Rumi memories + consent switches. Defaults keep older gateways/test fakes valid. */
+    fun exportRumiMemoryJson(): JSONObject = JSONObject()
+    fun importRumiMemoryJson(obj: JSONObject): Boolean = true
+    fun exportRumi2StateJson(): JSONObject = JSONObject()
+    fun importRumi2StateJson(obj: JSONObject, replaceMode: Boolean = false): Int = 0 // no-op for gateways without Rumi memory storage (test fakes); AndroidBackupGateway overrides
 }
 
 data class OmnitrixSecurityBackupRecord(
@@ -98,6 +108,9 @@ object BackupBuiltinRegistrar {
         registry.register(RumiCustomizationsBackupModule(gateway))
         registry.register(RumiToolkitBackupModule(gateway))
         registry.register(RumiDailyReportsBackupModule(gateway))
+        registry.register(RumiAiDiagnosticsBackupModule(gateway))
+        registry.register(RumiMemoryBackupModule(gateway))
+        registry.register(Rumi2BackupModule(gateway))
 
         // Sequential schema migrations (supporting legacy V0 -> V1 upgrades cleanly)
         migrationManager.registerStep(NotesV0ToV1MigrationStep())
@@ -837,6 +850,65 @@ class RumiDailyReportsBackupModule(gateway: BackupDataGateway) : BaseJsonBackupM
     }
 }
 
+/**
+ * Rumi's local-AI acceptance report and diagnostics state.
+ *
+ * The 2.59 GB model itself is deliberately NOT part of any backup: it is
+ * re-downloadable, checksum-verified and excluded from Android's own backup via
+ * `res/xml/rumi_ai_backup_rules.xml`. What is worth keeping is the evidence —
+ * the phase-by-phase report that says whether on-device inference was verified
+ * on a device, with its SoC, backend, latency and memory numbers.
+ *
+ * `passed` is recomputed from the phases on both save and import, and an
+ * imported report is flagged as restored, so no backup can manufacture a green
+ * acceptance gate for a device that never ran one.
+ */
+class RumiAiDiagnosticsBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(gateway) {
+    override val moduleId = "rumi_ai_diagnostics"
+    override val displayName = "Rumi Local AI Diagnostics & Acceptance Report"
+    override val moduleVersion = 1
+    override val schemaVersion = RumiAiReportStore.SCHEMA_VERSION
+    override val priority = 90
+
+    override fun exportData(context: BackupExportContext): BackupModulePayload {
+        val root = gateway.exportRumiAiDiagnosticsJson(context.scope)
+        val phases = root.optJSONObject("report")?.optJSONArray("phases")?.length() ?: 0
+        return BackupModulePayload(moduleId, moduleVersion, schemaVersion, root.toString(), phases)
+    }
+
+    override fun validatePayload(
+        payload: BackupModulePayload,
+        manifestEntry: BackupModuleManifestEntry
+    ): BackupValidationResult {
+        val base = super.validatePayload(payload, manifestEntry)
+        if (!base.valid) return base
+        if (manifestEntry.schemaVersion > RumiAiReportStore.SCHEMA_VERSION) {
+            return BackupValidationResult(
+                false,
+                errors = listOf(
+                    "Rumi AI diagnostics schema v${manifestEntry.schemaVersion} is newer than this build understands (v${RumiAiReportStore.SCHEMA_VERSION})."
+                )
+            )
+        }
+        return try {
+            val root = JSONObject(payload.dataJson)
+            if (RumiAiReportStore.isValidPayload(root)) BackupValidationResult(true)
+            else BackupValidationResult(false, errors = listOf("Rumi AI diagnostics payload is missing its phase list."))
+        } catch (t: Throwable) {
+            BackupValidationResult(false, errors = listOf("Rumi AI diagnostics payload is not readable JSON: ${t.message}"))
+        }
+    }
+
+    override fun importData(context: BackupImportContext, payload: BackupModulePayload): BackupModuleImportResult {
+        val ok = gateway.importRumiAiDiagnosticsJson(context.scope, JSONObject(payload.dataJson))
+        return BackupModuleImportResult(
+            moduleId, ok, if (ok) payload.recordCount else 0,
+            warnings = if (ok) listOf("Acceptance reports restored from a backup are marked as restored: they do not verify this device.")
+            else listOf("Rumi AI diagnostics backup has an unsupported schema or is not a valid report.")
+        )
+    }
+}
+
 class RumiToolkitV0ToV1MigrationStep : BackupSchemaMigrationStep {
     override val moduleId = "rumi_toolkit"
     override val fromSchemaVersion = 0
@@ -888,4 +960,32 @@ private fun jsonToMediaRecord(m: JSONObject, defaultKind: String, finalPath: Str
         contentHash = m.optString("content_hash", ""),
         createdAt = m.optLong("created_at", System.currentTimeMillis() / 1000L)
     )
+}
+
+
+/**
+ * Rumi long-term memory (ordinary partition only).
+ *
+ * Exports `memories` and the consent switches. It NEVER exports private/sensitive memories, the
+ * review inbox, chat history, nudge state, the outbox or "don't suggest again" text: those live in
+ * noBackupFilesDir (see RumiCollections). Import merges by id (newer updatedAt wins), drops any
+ * item flagged private/sensitive, and never turns implicit learning ON from a backup.
+ */
+class RumiMemoryBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(gateway) {
+    override val moduleId = "rumi_memory"
+    override val displayName = "Rumi Memories (ordinary only; private memories are never backed up)"
+    override val moduleVersion = 1
+    override val schemaVersion = 1
+    override val priority = 95
+
+    override fun exportData(context: BackupExportContext): BackupModulePayload {
+        val root = gateway.exportRumiMemoryJson()
+        return BackupModulePayload(moduleId, moduleVersion, schemaVersion, root.toString(), root.optJSONArray("memories")?.length() ?: 0)
+    }
+
+    override fun importData(context: BackupImportContext, payload: BackupModulePayload): BackupModuleImportResult {
+        val ok = gateway.importRumiMemoryJson(JSONObject(payload.dataJson))
+        return BackupModuleImportResult(moduleId, ok, if (ok) payload.recordCount else 0,
+            warnings = if (ok) emptyList() else listOf("Rumi memory backup could not be applied."))
+    }
 }

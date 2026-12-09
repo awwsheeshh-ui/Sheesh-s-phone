@@ -41,7 +41,9 @@
     dirty=true;generation++;saveMeta();
     if(timer)clearTimeout(timer);timer=setTimeout(flush,500);
   }
+  const isNativeAndroid=!!(window.Capacitor?.isNativePlatform?.()||window.Capacitor?.Plugins?.SheeshNative);
   function load(){
+    if(isNativeAndroid)return;
     if(!userId||!tg?.Serverless?.call||loading||loaded)return;
     loading=true;call({action:'load'},(error,result)=>{
       loading=false;
