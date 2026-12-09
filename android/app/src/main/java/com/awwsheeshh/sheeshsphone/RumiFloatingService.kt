@@ -1416,7 +1416,7 @@ class RumiFloatingService : Service() {
             // BLUE's own reactions: he is startled, blushes, bounces — he does not purr.
             when (action) {
                 "screenshot" -> { setTemporaryMood("surprised", 2400L); blueView?.playPreset("boing"); showBubble("Click! 📸", 2000L) }
-                "pet" -> if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("embarrassed", 3000L); blueView?.playPreset("wobble"); showBubble(BlueVoice.pet()) }
+                "pet" -> { if (RumiPrefs.isSleeping(this)) wakeRumi(); setTemporaryMood("embarrassed", 3000L); blueView?.playPreset("wobble"); showBubble(BlueVoice.pet()) }
                 "feed" -> { setTemporaryMood("eating", 4200L); showBubble(BlueVoice.feed(), 3000L) }
                 "hug" -> { setTemporaryMood("love", 3400L); blueView?.playPreset("boing"); showBubble(BlueVoice.hug(), 2800L) }
                 "play" -> { setTemporaryMood("excited", 5200L); blueView?.playPreset("bounce"); showBubble(BlueVoice.play(), 2400L) }
@@ -1427,7 +1427,7 @@ class RumiFloatingService : Service() {
         }
         when (action) {
             "screenshot" -> { animationController?.applyManualReaction("happy", "camera", 2800L, "Snap! Saved screenshot ♪"); showBubble("Click! 📸", 2000L) }
-            "pet" -> if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("embarrassed", 3000L); showBubble("Aww… that feels nice! ♡") }
+            "pet" -> { if (RumiPrefs.isSleeping(this)) wakeRumi(); setTemporaryMood("embarrassed", 3000L); showBubble("Aww… that feels nice! ♡") }
             "feed" -> { setTemporaryMood("eating", 4200L); showBubble("Nom nom nom! Thank you! 🍓", 3000L) }
             "hug" -> { setTemporaryMood("love", 3400L); showBubble("Squeeeze~ you're my favourite human ♡", 2800L) }
             "play" -> if (!RumiPrefs.isStudyMode(this)) { setTemporaryMood("dance", 5200L); showBubble("Wheee! Let's play!", 2400L) }
