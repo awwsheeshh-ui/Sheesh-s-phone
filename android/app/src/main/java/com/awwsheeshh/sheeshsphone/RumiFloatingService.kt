@@ -18,8 +18,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import org.json.JSONArray
-import org.json.JSONObject
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
@@ -44,6 +42,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.PI
 import kotlin.math.roundToInt
 
 class RumiFloatingService : Service() {
@@ -59,14 +58,6 @@ class RumiFloatingService : Service() {
     private var overlayParams: WindowManager.LayoutParams? = null
     private var panelParams: WindowManager.LayoutParams? = null
 
-    /**
-     * Single source of truth for "is Rumi on screen". View references are
-     * published only after a successful addView and cleared on every teardown,
-     * so the service can never believe a detached window is still alive (stuck
-     * overlay) or attach a second one (duplicate Rumi).
-     */
-    private val lifecycle = RumiOverlayLifecycle()
-
     private val handler = Handler(Looper.getMainLooper())
     private var bubbleHideRunnable: Runnable? = null
     private var moodResetRunnable: Runnable? = null
@@ -79,7 +70,6 @@ class RumiFloatingService : Service() {
     private var lastUserInteractionAtMs: Long = android.os.SystemClock.uptimeMillis()
     private var lastTapAtMs: Long = 0L
     private var torchEnabled: Boolean = false
-    private var velocityTracker: VelocityTracker? = null
 
     companion object {
         const val CHANNEL_ID = "rumi_overlay_channel"
@@ -97,34 +87,7 @@ class RumiFloatingService : Service() {
         const val ACTION_DAILY_REMINDER = "com.awwsheeshh.sheeshsphone.RUMI_DAILY_REMINDER"
         const val ACTION_HOME_ACTION = "com.awwsheeshh.sheeshsphone.RUMI_HOME_ACTION"
         const val EXTRA_HOME_ACTION = "rumi_home_action"
-        const val ACTION_REACT = "com.awwsheeshh.sheeshsphone.RUMI_REACT"
-        const val EXTRA_REACT_MOOD = "rumi_react_mood"
-        const val EXTRA_REACT_MESSAGE = "rumi_react_message"
-        const val EXTRA_REACT_DURATION = "rumi_react_duration"
-        /** Expressions the in-app layer may request; anything else is ignored. */
-        val REACTABLE_MOODS = setOf(
-            "idle", "happy", "angry", "sad", "sleepy", "sleeping", "surprised",
-            "mischievous", "love", "bored", "sassy", "yawn", "eating", "dance", "focused"
-        )
         const val EXTRA_DAILY_MESSAGE = "rumi_daily_message"
-
-        /** JSON array of {id,label,...} quick actions drawn under a bubble. */
-        const val EXTRA_ACTIONS = "rumi_bubble_actions"
-
-        /**
-         * Bubble quick actions that open a page of the phone. PR #26 shipped the
-         * allow-list and the outbox but never drew the buttons; these are the
-         * routes each one takes, dispatched through the existing rumi_route
-         * plumbing so the web layer stays the single owner of navigation.
-         */
-        val BUBBLE_ROUTES = mapOf(
-            "open_chat" to "rumi-chat",
-            "open_tasks" to "todo",
-            "open_memory" to "memory",
-            "start_study" to "study",
-            "pause_nudges" to "nudges"
-        )
-        val ALLOWED_BUBBLE_ACTIONS: Set<String> = BUBBLE_ROUTES.keys + setOf("dismiss", "snooze_reminder")
         const val ACTION_UPDATE_DISCOVERED = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_DISCOVERED"
         const val ACTION_UPDATE_PROGRESS = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_PROGRESS"
         const val ACTION_UPDATE_READY = "com.awwsheeshh.sheeshsphone.RUMI_UPDATE_READY"
@@ -134,8 +97,6 @@ class RumiFloatingService : Service() {
         const val EXTRA_TYPING_ACTIVE = "typing_active"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
-
-        private const val RECOVERY_DELAY_MS = 1200L
 
         @Volatile
         var isRunning: Boolean = false
@@ -188,46 +149,12 @@ class RumiFloatingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            RumiPrefs.setEnabled(this, false)
-            stopSelfGracefully()
-            return START_NOT_STICKY
-        }
-
-        // Every other entry point — a fresh start, an action intent, or a
-        // system restart with a null intent — must end up with exactly one
-        // healthy overlay before anything else touches the views. onServiceStart
-        // also clears a previous shutdown latch, because a new start intent can
-        // arrive before an earlier stopSelf() finished destroying this instance.
-        val startAction = lifecycle.onServiceStart()
-        if (!Settings.canDrawOverlays(this)) {
-            RumiPrefs.setEnabled(this, false)
-            stopSelfGracefully()
-            return START_NOT_STICKY
-        }
-        // Promote before attaching so an action intent that arrives on a
-        // freshly (re)started instance cannot be killed for running a
-        // background service. A refused promotion is non-fatal: the overlay
-        // still attaches and the next regular start retries.
-        runCatching { startInForeground() }
-        if (startAction == RumiOverlayLifecycle.Action.ATTACH) {
-            attachOverlay()
-            // Arm the watchdog here too: an action intent can be the first
-            // thing this instance ever sees, and recovery must not depend on
-            // reaching the regular start path below.
-            scheduleRandomBehavior()
-        } else if (rootContainer?.isAttachedToWindow != true) {
-            // The service believes Rumi is attached but the window is gone.
-            ensureOverlayHealthy()
-        }
-        isRunning = !lifecycle.stopping
-        if (intent?.action != ACTION_DAILY_REMINDER && !RumiPrefs.isHidden(this)) {
-            RumiReminderScheduler.consumePendingBubble(this)?.let { pending ->
-                showBubble(pending, 6500L)
-            }
-        }
-
         when (intent?.action) {
+            ACTION_STOP -> {
+                RumiPrefs.setEnabled(this, false)
+                stopSelfGracefully()
+                return START_NOT_STICKY
+            }
             ACTION_TOGGLE_HIDE -> {
                 val nextHidden = !RumiPrefs.isHidden(this)
                 RumiPrefs.setHidden(this, nextHidden)
@@ -293,31 +220,21 @@ class RumiFloatingService : Service() {
             }
             ACTION_DAILY_REMINDER -> {
                 val message = intent.getStringExtra(EXTRA_DAILY_MESSAGE).orEmpty()
-                // Actions are queued only for a bubble that will actually show:
-                // parsing them while the companion is hidden left stale quick
-                // actions attached to some later, unrelated bubble.
-                if (message.isNotBlank() && !RumiPrefs.isHidden(this)) {
-                    pendingBubbleActions = parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS))
-                    showBubble(message.take(300), 6500L)
+                if (message.isNotBlank() && !RumiPrefs.isHidden(this) && !appInForeground) {
+                    showBubble(message.take(220), 5200L)
                     setTemporaryMood("happy", 2400L)
-                } else {
-                    pendingBubbleActions = emptyList()
                 }
                 return START_STICKY
             }
             ACTION_HOME_ACTION -> {
-                performHomeAction(intent.getStringExtra(EXTRA_HOME_ACTION).orEmpty())
-                return START_STICKY
-            }
-            ACTION_REACT -> {
-                // The in-app layer no longer draws its own Rumi: it asks the
-                // single floating companion to show a mood and/or a bubble.
-                val mood = intent.getStringExtra(EXTRA_REACT_MOOD)?.takeIf { it in REACTABLE_MOODS }
-                val message = intent.getStringExtra(EXTRA_REACT_MESSAGE)?.trim()?.take(220).orEmpty()
-                val durationMs = intent.getLongExtra(EXTRA_REACT_DURATION, 2800L).coerceIn(600L, 8000L)
-                pendingBubbleActions = if (message.isNotBlank()) parseBubbleActions(intent.getStringExtra(EXTRA_ACTIONS)) else emptyList()
-                if (mood != null) setTemporaryMood(mood, durationMs)
-                if (message.isNotBlank()) showBubble(message, durationMs)
+                if (RumiPrefs.isStudyMode(this)) return START_STICKY
+                when (intent.getStringExtra(EXTRA_HOME_ACTION)) {
+                    "pet" -> { if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("love", 2800L); showBubble("Prrrr~ that tickles! ♡") } }
+                    "feed" -> { setTemporaryMood("eating", 4200L); showBubble("Nom nom nom! Thank you! 🍓", 3000L) }
+                    "play" -> { if (!RumiPrefs.isStudyMode(this)) { setTemporaryMood("dance", 5200L); showBubble("Wheee! Let's play!", 2400L) } }
+                    "sleep" -> { RumiPrefs.setSleeping(this, true); RumiPrefs.setMood(this, "sleeping"); applyOverlayVisibility(); showBubble("Goodnight… zzz") }
+                    "wake" -> wakeRumi()
+                }
                 return START_STICKY
             }
             ACTION_UPDATE_DISCOVERED, ACTION_UPDATE_PROGRESS, ACTION_UPDATE_READY, ACTION_UPDATE_INSTALLED -> {
@@ -340,7 +257,7 @@ class RumiFloatingService : Service() {
         startInForeground()
         isRunning = true
         RumiPrefs.setEnabled(this, true)
-        if (!lifecycle.attached) {
+        if (rootContainer == null) {
             attachOverlay()
         } else {
             applyConfigFromPrefs()
@@ -419,10 +336,6 @@ class RumiFloatingService : Service() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // A configuration change (rotation, font scale, locale) can invalidate the
-        // window that the service is holding. Verify it is still attached and
-        // rebuild it exactly once if it is not.
-        ensureOverlayHealthy()
         if (toolkitController?.isOpen == true) {
             toolkitController?.onConfigurationChanged()
         } else {
@@ -435,7 +348,6 @@ class RumiFloatingService : Service() {
 
     override fun onDestroy() {
         isRunning = false
-        lifecycle.onShutdown()
         handler.removeCallbacksAndMessages(null)
         toolkitController?.stop()
         toolkitController = null
@@ -449,10 +361,6 @@ class RumiFloatingService : Service() {
 
     private fun stopSelfGracefully() {
         isRunning = false
-        lifecycle.onShutdown()
-        // Drop every pending task before tearing the views down so a queued
-        // recovery or mood reset can never re-create the overlay we just removed.
-        handler.removeCallbacksAndMessages(null)
         toolkitController?.stop()
         toolkitController = null
         behaviourController?.stop()
@@ -569,11 +477,7 @@ class RumiFloatingService : Service() {
     }
 
     private fun attachOverlay() {
-        // Always start from a clean slate: any previously attached window (or a
-        // half-attached one whose addView failed) is torn down first, so there
-        // can never be two Rumis on screen.
         removeOverlayViews()
-        lifecycle.onAttachStarted()
         val wm = windowManager ?: return
 
         val container = object : FrameLayout(this) {
@@ -602,30 +506,11 @@ class RumiFloatingService : Service() {
 
         val pet = RumiSharedOverlayView(this).apply {
             expression = if (RumiPrefs.isSleeping(this@RumiFloatingService)) "sleeping" else RumiPrefs.getMood(this@RumiFloatingService)
-            setWardrobeProfile(RumiPreferences.getActiveHomeProfileState(this@RumiFloatingService).wardrobe)
+            setWardrobeProfile(RumiPreferences.getActiveHomeProfile(this@RumiFloatingService).optJSONObject("wardrobe"))
             startAnimation()
-            // If the WebView render process dies (memory pressure) the window
-            // stays attached showing Rumi's last frame forever — a frozen,
-            // lifeless overlay. Rebuild it through the bounded recovery path.
-            onRendererGone = {
-                if (lifecycle.onWindowLost() == RumiOverlayLifecycle.Action.REBUILD) {
-                    scheduleOverlayRecovery()
-                }
-            }
         }
         val petLp = FrameLayout.LayoutParams(sizePx, sizePx, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
         anchorWrap.addView(pet, petLp)
-
-        // A WebView consumes touch gestures in onTouchEvent even when it is
-        // disabled and not clickable, so a listener on the wrapper around it
-        // never fired on a real device: Rumi looked stuck — she could not be
-        // dragged, tapped or double-tapped. This transparent layer sits above
-        // the renderer and owns every gesture; the character view underneath
-        // is display-only.
-        val touchLayer = View(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
-        }
-        anchorWrap.addView(touchLayer, FrameLayout.LayoutParams(winW, winH, Gravity.TOP or Gravity.START))
 
         val bubbleWrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -678,23 +563,6 @@ class RumiFloatingService : Service() {
             gravity = Gravity.TOP or Gravity.START
         }
 
-        bindDragAndTap(touchLayer)
-
-        // Publish the view references only after the window is really attached.
-        // If addView throws (overlay permission revoked, window token gone,
-        // WindowManager restarted) the service must not believe Rumi exists,
-        // otherwise it would skip re-attaching and leave a dead, frozen overlay.
-        try {
-            wm.addView(container, params)
-        } catch (_: Exception) {
-            runCatching { pet.release() }
-            if (lifecycle.onAttachFailed() == RumiOverlayLifecycle.Action.REBUILD) {
-                scheduleOverlayRecovery()
-            }
-            return
-        }
-        lifecycle.onAttachSucceeded()
-
         rootContainer = container
         rumiAnchorWrap = anchorWrap
         rumiView = pet
@@ -702,12 +570,12 @@ class RumiFloatingService : Service() {
         bubbleText = bubbleTv
         overlayParams = params
 
+        bindDragAndTap(anchorWrap)
         applyOverlayVisibility()
         applyOpacity()
 
-        // The speech bubble is a separate, non-touchable window. Its failure must
-        // never take the character window down with it.
         try {
+            wm.addView(container, params)
             val bubbleType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
@@ -719,8 +587,8 @@ class RumiFloatingService : Service() {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT
             ).apply { gravity = Gravity.TOP or Gravity.START }
-            wm.addView(bubbleWrap, bParams)
             bubbleParams = bParams
+            wm.addView(bubbleWrap, bParams)
             updateBubblePosition()
         } catch (_: Exception) {
             bubbleParams = null
@@ -744,25 +612,9 @@ class RumiFloatingService : Service() {
         var gestureRadius = 0f
         var dizzyTriggered = false
         var longPressRunnable: Runnable? = null
-        velocityTracker?.recycle()
-        val tracker = VelocityTracker.obtain().also { velocityTracker = it }
+        val velocityTracker = VelocityTracker.obtain()
 
         view.setOnTouchListener { _, event ->
-            // If the window was lost (WindowManager restart, permission change,
-            // process-level view replacement) the old view can still receive
-            // touches while being completely detached. Rebuild the overlay
-            // instead of silently swallowing the gesture: this is what makes a
-            // "stuck" Rumi recover on the very next tap.
-            if (!lifecycle.attached || rootContainer?.isAttachedToWindow != true) {
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                    longPressRunnable?.let { handler.removeCallbacks(it) }
-                    longPressRunnable = null
-                    if (lifecycle.onWindowLost() == RumiOverlayLifecycle.Action.REBUILD) {
-                        scheduleOverlayRecovery()
-                    }
-                }
-                return@setOnTouchListener true
-            }
             val params = overlayParams ?: return@setOnTouchListener false
             val wm = windowManager ?: return@setOnTouchListener false
             val container = rootContainer ?: return@setOnTouchListener false
@@ -770,8 +622,8 @@ class RumiFloatingService : Service() {
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    tracker.clear()
-                    tracker.addMovement(event)
+                    velocityTracker.clear()
+                    velocityTracker.addMovement(event)
                     val hitRadius = minOf(view.width, view.height) * 0.46f
                     val hitDx = event.x - view.width * 0.5f
                     val hitDy = event.y - view.height * 0.5f
@@ -797,10 +649,11 @@ class RumiFloatingService : Service() {
                         val lpRun = Runnable {
                             if (!moved && toolkitController?.isOpen != true) {
                                 longPressed = true
-                                if (RumiToolkitPreferences.getOpenGesture(this) == RumiToolkitPreferences.GESTURE_LONG_PRESS) {
-                                    showBubble("Opening Rumi controls…", 1400L)
-                                    toolkitController?.openMainToolkit()
-                                } else if (panelContainer != null) dismissInteractionPanel() else showInteractionPanel()
+                                showBubble("Opening Rumi controls…", 1400L)
+                                val launch = Intent(this, MainActivity::class.java).apply {
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                }
+                                startActivity(launch)
                             }
                         }
                         longPressRunnable = lpRun
@@ -809,7 +662,7 @@ class RumiFloatingService : Service() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    tracker.addMovement(event)
+                    velocityTracker.addMovement(event)
                     val dx = (event.rawX - startRawX).roundToInt()
                     val dy = (event.rawY - startRawY).roundToInt()
                     if (!dizzyTriggered) {
@@ -854,25 +707,16 @@ class RumiFloatingService : Service() {
                             val (sw, sh) = screenMetrics()
                             params.x = (startX + dx).coerceIn(0, maxOf(0, sw - params.width))
                             params.y = (startY + dy).coerceIn(dp(16), maxOf(dp(16), sh - params.height - dp(16)))
-                            try {
-                                wm.updateViewLayout(container, params)
-                            } catch (_: Exception) {
-                                // The window is gone: rebuild it rather than
-                                // letting the drag appear frozen.
-                                if (lifecycle.onWindowLost() == RumiOverlayLifecycle.Action.REBUILD) {
-                                    scheduleOverlayRecovery()
-                                }
-                                return@setOnTouchListener true
-                            }
+                            try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
                             updateBubblePosition()
                         }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    tracker.addMovement(event)
-                    tracker.computeCurrentVelocity(1000)
-                    val flingX = tracker.xVelocity
+                    velocityTracker.addMovement(event)
+                    velocityTracker.computeCurrentVelocity(1000)
+                    val flingX = velocityTracker.xVelocity
                     longPressRunnable?.let { handler.removeCallbacks(it) }
                     if (moved) {
                         if (toolkitController?.isOpen != true) {
@@ -903,25 +747,13 @@ class RumiFloatingService : Service() {
                         } else {
                             val now = android.os.SystemClock.uptimeMillis()
                             if (now - lastTapAtMs in 1L..320L) {
-                                // Double tap opens Rumi's interaction panel
-                                // (pet / feed / hug / play) unless the user
-                                // configured the radial toolkit on double tap;
-                                // the two gestures simply swap roles.
                                 lastTapAtMs = 0L
-                                if (RumiToolkitPreferences.getOpenGesture(this) == RumiToolkitPreferences.GESTURE_DOUBLE_TAP) {
-                                    dismissInteractionPanel()
-                                    rumiView?.expression = "surprised"
-                                    toolkitController?.openMainToolkit()
-                                } else if (panelContainer != null) dismissInteractionPanel() else showInteractionPanel()
+                                dismissInteractionPanel()
+                                rumiView?.expression = "surprised"
+                                toolkitController?.openMainToolkit()
                             } else {
-                                // Single tap is a quick affectionate reaction.
                                 lastTapAtMs = now
-                                if (panelContainer != null) {
-                                    dismissInteractionPanel()
-                                } else {
-                                    setTemporaryMood("love", 2200L)
-                                    showBubble("Hehe~ ♡", 1800L)
-                                }
+                                if (panelContainer != null) dismissInteractionPanel() else showInteractionPanel()
                             }
                         }
                     } else {
@@ -990,7 +822,7 @@ class RumiFloatingService : Service() {
             params.height = winH
             repositionFromPrefs()
         }
-        rumiView?.setWardrobeProfile(RumiPreferences.getActiveHomeProfileState(this).wardrobe)
+        rumiView?.setWardrobeProfile(RumiPreferences.getActiveHomeProfile(this).optJSONObject("wardrobe"))
         applyOpacity()
         applyOverlayVisibility()
         if (toolkitController?.isOpen != true) {
@@ -1016,22 +848,14 @@ class RumiFloatingService : Service() {
     }
 
     private fun applyOverlayVisibility() {
-        val homeState = RumiPreferences.getActiveHomeProfileState(this)
-        val homeProfile = homeState.profile
+        val homeProfile = RumiPreferences.getActiveHomeProfile(this)
         val study = RumiPrefs.isStudyMode(this)
         rumiView?.studyMode = study
-        // Wardrobe is appearance, not visibility: it is applied through the
-        // explicit resolver so an unresolved account can never strip it.
-        rumiView?.setWardrobeProfile(homeState.wardrobe)
+        rumiView?.setWardrobeProfile(homeProfile.optJSONObject("wardrobe"))
         val personalityIntensity = homeProfile.optInt("intensity", 3).coerceIn(1, 5)
         rumiView?.intensityScale = 0.65f + ((personalityIntensity - 1) * 0.15f)
         rumiView?.contentDescription = (homeProfile.optString("rumiName", "Rumi").ifBlank { "Rumi" }) + " floating companion"
-        // Rumi is the canonical companion: the same overlay floats over other
-        // apps AND over Sheesh's Phone itself (launcher, Sheesh's Lyf, Rumi's
-        // Home). It is only hidden by explicit user/permission decisions, never
-        // merely because the app is in the foreground — that used to swap in a
-        // second, separately rendered Rumi inside the app.
-        val hidden = RumiPrefs.isHidden(this) || hiddenForCurrentApp || hiddenForCapture
+        val hidden = RumiPrefs.isHidden(this) || appInForeground || hiddenForCurrentApp || hiddenForCapture
         rootContainer?.visibility = if (hidden) View.GONE else View.VISIBLE
         bubbleContainer?.visibility = if (hidden || study) View.GONE else bubbleContainer?.visibility ?: View.GONE
         if (hidden) {
@@ -1082,29 +906,8 @@ class RumiFloatingService : Service() {
         runCatching { wm.updateViewLayout(wrap, bubble) }
     }
 
-    private var pendingBubbleActions: List<JSONObject> = emptyList()
-    private var bubbleActionsRow: LinearLayout? = null
-
-    /**
-     * A plain remark bubble stays transparent to touch so Rumi underneath keeps
-     * her gestures; a bubble carrying answer buttons MUST accept taps or the
-     * buttons are decoration - which is exactly what a device run caught: the
-     * quick actions rendered, and every tap fell through to the cat below.
-     * The flag flips with the content, and back when the bubble hides.
-     */
-    private fun applyBubbleTouchability(touchable: Boolean) {
-        val p = bubbleParams ?: return
-        val wrap = bubbleContainer ?: return
-        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-            if (touchable) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        if (p.flags == flags) return
-        p.flags = flags
-        runCatching { windowManager?.updateViewLayout(wrap, p) }
-    }
-
     private fun showBubble(text: String, durationMs: Long = 3400L) {
-        if (!RumiPrefs.isSpeechBubbles(this) || RumiPrefs.isHidden(this) || RumiPrefs.isStudyMode(this) || hiddenForCurrentApp || hiddenForCapture) return
+        if (!RumiPrefs.isSpeechBubbles(this) || RumiPrefs.isHidden(this) || RumiPrefs.isStudyMode(this) || appInForeground || hiddenForCurrentApp || hiddenForCapture) return
         val wrap = bubbleContainer ?: return
         val tv = bubbleText ?: return
         val homeProfile = RumiPreferences.getActiveHomeProfile(this)
@@ -1132,104 +935,12 @@ class RumiFloatingService : Service() {
             message += flavour
         }
         tv.text = message
-        drawBubbleActions()
         wrap.visibility = View.VISIBLE
         updateBubblePosition()
         bubbleHideRunnable?.let { handler.removeCallbacks(it) }
-        // A bubble with buttons is a question, not a remark: give it time to be
-        // answered instead of vanishing mid-reach.
-        val shown = if (bubbleActionsRow != null) maxOf(durationMs, 12000L) else durationMs
-        val r = Runnable {
-            wrap.visibility = View.GONE
-            applyBubbleTouchability(false)
-        }
+        val r = Runnable { wrap.visibility = View.GONE }
         bubbleHideRunnable = r
-        handler.postDelayed(r, shown)
-    }
-
-    /** Buttons under the speech card, or nothing. Never more than three. */
-    private fun drawBubbleActions() {
-        bubbleActionsRow?.let { bubbleContainer?.removeView(it) }
-        bubbleActionsRow = null
-        val actions = pendingBubbleActions
-        pendingBubbleActions = emptyList()
-        val wrap = bubbleContainer ?: return
-        if (actions.isEmpty()) return
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for (a in actions.take(3)) {
-            val id = a.optString("id")
-            val label = a.optString("label").ifBlank { id }.take(24)
-            val button = TextView(this).apply {
-                text = label
-                setTextColor(Color.parseColor("#E7DFFF"))
-                textSize = 12f
-                gravity = Gravity.CENTER
-                setPadding(dp(8), dp(6), dp(8), dp(6))
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#3A3350"))
-                    cornerRadius = dp(12).toFloat()
-                }
-                val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                lp.marginEnd = dp(6)
-                layoutParams = lp
-                setOnClickListener { onBubbleAction(a) }
-            }
-            row.addView(button)
-        }
-        wrap.addView(row, LinearLayout.LayoutParams(dp(196), LinearLayout.LayoutParams.WRAP_CONTENT))
-        bubbleActionsRow = row
-        applyBubbleTouchability(true)
-    }
-
-    /**
-     * One tap, one honest effect. dismiss hides; snooze goes through the same
-     * receiver path as the notification action so a snoozed reminder is snoozed
-     * everywhere; the rest open the page they name. Anything else is ignored -
-     * a bubble button is not a general-purpose remote.
-     */
-    private fun onBubbleAction(a: JSONObject) {
-        bubbleContainer?.visibility = View.GONE
-        applyBubbleTouchability(false)
-        bubbleHideRunnable?.let { handler.removeCallbacks(it) }
-        when (val id = a.optString("id")) {
-            "dismiss" -> Unit
-            "snooze_reminder" -> {
-                // Same path the notification action uses, so a snooze from the
-                // bubble is a snooze everywhere - and if there is nothing left to
-                // snooze the tap says so instead of pretending it worked.
-                val applied = runCatching {
-                    RumiReminderScheduler.handleAction(
-                        this,
-                        a.optString("accountHash"),
-                        a.optString("reminderId"),
-                        a.optInt("generation", 0),
-                        RumiReminderActionReceiver.ACTION_SNOOZE
-                    )
-                }.getOrDefault(false)
-                if (!applied) showBubble("Nothing to snooze — that one already moved on.", 3400L)
-            }
-            else -> {
-                val route = BUBBLE_ROUTES[id] ?: return
-                runCatching {
-                    startActivity(
-                        Intent(this, MainActivity::class.java)
-                            .putExtra("rumi_route", route)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }
-            }
-        }
-    }
-
-    private fun parseBubbleActions(raw: String?): List<JSONObject> {
-        if (raw.isNullOrBlank()) return emptyList()
-        return runCatching {
-            val arr = JSONArray(raw)
-            (0 until arr.length()).mapNotNull { i ->
-                val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                if (o.optString("id") !in ALLOWED_BUBBLE_ACTIONS) null else o
-            }.take(3)
-        }.getOrDefault(emptyList())
+        handler.postDelayed(r, durationMs)
     }
 
     private fun personalityTalkLine(): String {
@@ -1281,35 +992,9 @@ class RumiFloatingService : Service() {
         }
     }
 
-    /**
-     * Affection actions shared by the in-app home profile, the overlay
-     * interaction panel and native intents, so petting Rumi behaves the same
-     * everywhere and the three call sites cannot drift apart.
-     */
-    private fun performHomeAction(action: String) {
-        // Study Mode keeps Rumi calm: affection actions are ignored while it is
-        // on, exactly as the native home-action intent behaved before this was
-        // shared with the interaction panel.
-        if (RumiPrefs.isStudyMode(this)) return
-        when (action) {
-            "pet" -> if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("love", 2800L); showBubble("Prrrr~ that tickles! ♡") }
-            "feed" -> { setTemporaryMood("eating", 4200L); showBubble("Nom nom nom! Thank you! 🍓", 3000L) }
-            "hug" -> { setTemporaryMood("love", 3400L); showBubble("Squeeeze~ you're my favourite human ♡", 2800L) }
-            "play" -> if (!RumiPrefs.isStudyMode(this)) { setTemporaryMood("dance", 5200L); showBubble("Wheee! Let's play!", 2400L) }
-            "sleep" -> { RumiPrefs.setSleeping(this, true); RumiPrefs.setMood(this, "sleeping"); applyOverlayVisibility(); showBubble("Goodnight… zzz") }
-            "wake" -> wakeRumi()
-        }
-    }
-
     private fun setTemporaryMood(mood: String, durationMs: Long = 3500L) {
-        // Study Mode keeps Rumi calm, so a temporary mood may only override it
-        // with the focused expression. This used to be two sequential guards —
-        // one exception for the focused mood, one for the old study mood name —
-        // which no mood could ever satisfy, so the focused expression was
-        // blocked along with everything else. Automatic reactions stay
-        // suppressed while studying, exactly as the toolkit/home actions and
-        // speech bubbles already are.
-        if (RumiPrefs.isStudyMode(this) && mood != "focused" && mood != "study") return
+        if (RumiPrefs.isStudyMode(this) && mood != "focused") return
+        if (RumiPrefs.isStudyMode(this) && mood != "study") return
         RumiPrefs.setMood(this, mood)
         animationController?.applyManualReaction(
             expression = mood,
@@ -1593,10 +1278,6 @@ class RumiFloatingService : Service() {
             }
             startActivity(launch)
         }
-        addHeaderChip("Toolkit") {
-            dismissInteractionPanel()
-            toolkitController?.openMainToolkit()
-        }
         addHeaderChip("Stop") {
             RumiPrefs.setEnabled(this, false)
             stopSelfGracefully()
@@ -1606,10 +1287,29 @@ class RumiFloatingService : Service() {
         val lavender = Color.parseColor("#C7B8F3")
         val pink = Color.parseColor("#E889B0")
         val actions: List<Triple<String, String, () -> Unit>> = listOf(
-            Triple("pet", "Pet") { performHomeAction("pet") },
-            Triple("feed", "Feed") { performHomeAction("feed") },
-            Triple("hug", "Hug") { performHomeAction("hug") },
-            Triple("play", "Play") { performHomeAction("play") },
+            Triple("screenshot", "Screenshot") { toolkitController?.requestScreenshotCapture() },
+            Triple("torch", "Torch") { toggleTorch() },
+            Triple("gallery", "Gallery") {
+                val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    type = "image/*"
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                try { startActivity(Intent.createChooser(pick, "Open Gallery")) } catch (_: Exception) { showBubble("I couldn't open Gallery.") }
+            },
+            Triple("music", "Music") {
+                val launch = packageManager.getLaunchIntentForPackage("com.google.android.apps.youtube.music")
+                    ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC)
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try { startActivity(launch) } catch (_: Exception) { showBubble("No music app found.") }
+            },
+            Triple("study", if (RumiPrefs.isStudyMode(this)) "Study: ON" else "Study mode") {
+                val next = !RumiPrefs.isManualStudyMode(this)
+                RumiPrefs.setManualStudyMode(this, next)
+                applyOverlayVisibility()
+                showBubble(if (RumiPrefs.isStudyMode(this)) "Study mode on. I'll stay focused with you. 🎓" else "Study mode off. Play time? ♡", 2600L)
+                stateListener?.invoke()
+            },
             Triple("daily", "Daily check-in") {
                 showBubble("Let's check in together. ♡", 2600L)
                 val launch = Intent(this, MainActivity::class.java).apply {
@@ -1619,28 +1319,6 @@ class RumiFloatingService : Service() {
                 }
                 startActivity(launch)
             },
-            Triple("home", "Home") {
-                val home = Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_HOME)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                try { startActivity(home) } catch (_: Exception) { showBubble("Couldn't open Android Home.") }
-            },
-            Triple("gallery", "Gallery") {
-                val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
-                    type = "image/*"
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                try { startActivity(Intent.createChooser(pick, "Open Gallery")) } catch (_: Exception) { showBubble("I couldn't open Gallery.") }
-            },
-            Triple("study", if (RumiPrefs.isStudyMode(this)) "Study: ON" else "Study mode") {
-                val next = !RumiPrefs.isManualStudyMode(this)
-                RumiPrefs.setManualStudyMode(this, next)
-                applyOverlayVisibility()
-                showBubble(if (RumiPrefs.isStudyMode(this)) "Study mode on. I'll stay focused with you. 🎓" else "Study mode off. Play time? ♡", 2600L)
-                stateListener?.invoke()
-            },
             Triple("hide", "Hide") {
                 RumiPrefs.setHidden(this, true)
                 applyOverlayVisibility()
@@ -1649,7 +1327,7 @@ class RumiFloatingService : Service() {
             }
         )
 
-        val columns = 3
+        val columns = 4
         for (rowIdx in actions.indices step columns) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1702,7 +1380,7 @@ class RumiFloatingService : Service() {
         }
 
         val panelW = dp(232)
-        val panelH = dp(148)
+        val panelH = dp(126)
         val sizePx = dp(RumiPrefs.getSizeDp(this))
         val (sw, sh) = screenMetrics()
         val isLeftEdge = baseParams.x + baseParams.width / 2 < sw / 2
@@ -1739,16 +1417,9 @@ class RumiFloatingService : Service() {
             } else false
         }
 
-        // Publish the panel only once it is really attached, so a failed add
-        // cannot leave the service thinking a panel is open (which would make
-        // the next tap "dismiss" a window that was never shown).
-        try {
-            wm.addView(panel, pParams)
-        } catch (_: Exception) {
-            return
-        }
         panelContainer = panel
         panelParams = pParams
+        try { wm.addView(panel, pParams) } catch (_: Exception) {}
     }
 
     private fun dismissInteractionPanel() {
@@ -1760,86 +1431,24 @@ class RumiFloatingService : Service() {
 
     private fun removeOverlayViews() {
         dismissInteractionPanel()
-        // Clear the published state first so a re-entrant call (or a recovery
-        // scheduled while tearing down) can never operate on half-removed views.
-        val container = rootContainer
-        val bubble = bubbleContainer
-        val pet = rumiView
+        rumiView?.stopAnimation()
+        val container = rootContainer ?: return
         rootContainer = null
         rumiAnchorWrap = null
         rumiView = null
+        val bubble = bubbleContainer
         bubbleContainer = null
         bubbleText = null
-        bubbleActionsRow = null
         bubbleParams = null
         overlayParams = null
-        lifecycle.onDetached()
-        bubbleHideRunnable?.let { handler.removeCallbacks(it) }
-        bubbleHideRunnable = null
-        velocityTracker?.recycle()
-        velocityTracker = null
-
-        pet?.stopAnimation()
         if (bubble != null) try { windowManager?.removeViewImmediate(bubble) } catch (_: Exception) {}
-        if (container != null) try { windowManager?.removeViewImmediate(container) } catch (_: Exception) {}
-        // Destroy the WebView only now that nothing references it. Destroying it
-        // in onDetachedFromWindow used to leave a dead renderer behind whenever
-        // the window was re-attached, which is what froze Rumi on screen.
-        pet?.release()
-    }
-
-    /**
-     * Queue a rebuild after a failed attach or a lost window. The lifecycle
-     * bounds the number of attempts, so a permanent failure (for example the
-     * overlay permission being revoked) can never become an endless
-     * add/remove loop. Callers must already have reported the loss through
-     * [RumiOverlayLifecycle.onWindowLost] / [RumiOverlayLifecycle.onAttachFailed].
-     */
-    private fun scheduleOverlayRecovery() {
-        if (lifecycle.stopping || lifecycle.attached) return
-        handler.postDelayed({
-            if (lifecycle.stopping || lifecycle.attached) return@postDelayed
-            if (!Settings.canDrawOverlays(this)) {
-                RumiPrefs.setEnabled(this, false)
-                stopSelfGracefully()
-                return@postDelayed
-            }
-            attachOverlay()
-        }, RECOVERY_DELAY_MS)
-    }
-
-    /** Single entry point for "the window may be stale": verify and self-heal. */
-    private fun ensureOverlayHealthy() {
-        // Covers "never attached", "reference exists but the window was
-        // detached by the system" and "window attached but the renderer died".
-        if (lifecycle.attached && rootContainer?.isAttachedToWindow == true && rumiView?.rendererGone != true) return
-        if (lifecycle.onWindowLost() != RumiOverlayLifecycle.Action.REBUILD) return
-        if (!Settings.canDrawOverlays(this)) {
-            RumiPrefs.setEnabled(this, false)
-            stopSelfGracefully()
-            return
-        }
-        attachOverlay()
+        try { windowManager?.removeViewImmediate(container) } catch (_: Exception) {}
     }
 
     private fun scheduleRandomBehavior() {
         randomBehaviorRunnable?.let { handler.removeCallbacks(it) }
         val r = object : Runnable {
             override fun run() {
-                // Cheap periodic watchdog: after a process death, a service
-                // restart, an app update or a permission change the window may
-                // be missing while the service still believes it is running.
-                // Re-attach it (bounded) or shut down cleanly if the permission
-                // is gone — never leave a frozen or duplicated Rumi behind.
-                if (isRunning) {
-                    if (!Settings.canDrawOverlays(this@RumiFloatingService)) {
-                        RumiPrefs.setEnabled(this@RumiFloatingService, false)
-                        stopSelfGracefully()
-                        return
-                    }
-                    ensureOverlayHealthy()
-                    lifecycle.healthCheck()
-                }
                 syncRefocusStudyMode()
                 val curState = behaviourController?.getCurrentDecision()?.state ?: RumiContextState.IDLE
                 val quiet = RumiPreferences.isGlobalQuietMode(this@RumiFloatingService)
