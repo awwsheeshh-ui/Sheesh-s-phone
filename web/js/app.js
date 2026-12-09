@@ -628,10 +628,14 @@
       if(quickApp){
         quickApp.disabled=false;
         quickApp.innerHTML='';
-        apps.forEach(item=>{
-          const option=document.createElement('option');
-          option.value=item.id;option.textContent=item.label;
-          quickApp.appendChild(option);
+        [['phone',"Sheesh's Phone"],['device','Installed apps']].forEach(([source,label])=>{
+          const group=document.createElement('optgroup');group.label=label;
+          apps.filter(item=>(item.source||'phone')===source).forEach(item=>{
+            const option=document.createElement('option');
+            option.value=item.id;option.textContent=item.label;
+            group.appendChild(option);
+          });
+          if(group.children.length)quickApp.appendChild(group);
         });
         quickApp.value=apps.some(item=>item.id===appId)?appId:'gallery';
         quickApp.onchange=async()=>{
