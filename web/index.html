@@ -61,7 +61,7 @@
           <button class="app-icon gemini-rumi-app-icon" data-open="geminiRumi" aria-label="Open Gemini Rumi">
             <span class="app-art gemini-rumi-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M24 5l3.5 12.5L40 21l-12.5 3.5L24 37l-3.5-12.5L8 21l12.5-3.5z" fill="#fff"/><path d="M36 31l1.6 5.4L43 38l-5.4 1.6L36 45l-1.6-5.4L29 38l5.4-1.6z" fill="#d8e7ff"/></svg></span><b>Gemini Rumi</b>
           </button>
-          <button class="app-icon rumi-home-app-icon" data-open="rumiHome"><span class="app-art rumi-home-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" aria-hidden="true"><path d="M24 5c-4 6-12 8-12 18 0 9 5 16 12 20 7-4 12-11 12-20C36 13 28 11 24 5Z" fill="#ffd9e5" stroke="#9a6379" stroke-width="2"/><path d="M18 24c2-3 10-3 12 0M19 30c3 3 7 3 10 0" stroke="#9a6379" stroke-width="2" stroke-linecap="round"/><path d="M11 11l2 3m22-3-2 3" stroke="#e99ab4" stroke-width="2" stroke-linecap="round"/></svg></span><b>Orbies</b></button>
+          <button class="app-icon rumi-home-app-icon" data-open="rumiHome" aria-label="Open Orbies"><span class="app-art rumi-home-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" aria-hidden="true"><path d="M9 19 11 8q.5-3 3-1l8 6q2-.7 4 0l8-6q2.5-2 3 1l2 11q3 4 2 10-2 12-17 12T7 29q-1-6 2-10Z" fill="#ffd9e8" stroke="#a65e82" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10 14 19l6-5M36 10l-2 9-6-5" fill="#f4a9c8" stroke="#a65e82" stroke-width="1.2" stroke-linejoin="round"/><ellipse cx="18" cy="25" rx="2" ry="2.8" fill="#493247"/><ellipse cx="30" cy="25" rx="2" ry="2.8" fill="#493247"/><path d="M22 30q2 2 4 0" stroke="#a65e82" stroke-width="1.5" stroke-linecap="round"/><circle cx="13" cy="29" r="2.5" fill="#f39ab9" opacity=".8"/><circle cx="35" cy="29" r="2.5" fill="#f39ab9" opacity=".8"/><path d="m7 14-3-2m37 2 3-2" stroke="#f4c1d6" stroke-width="2" stroke-linecap="round"/></svg></span><b>Orbies</b></button>
           <button class="app-icon" data-open="toolbox" aria-label="Open Toolbox">
             <span class="app-art toolbox-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="15" width="36" height="27" rx="6"/><path d="M17 15v-4a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v4M6 25h36M20 25v5h8v-5"/></svg></span><b>Toolbox</b>
           </button>
@@ -152,11 +152,11 @@
     <div class="toolbox-screen" id="toolboxHome">
       <header class="toolbox-head"><div><p class="eyebrow">EVERYDAY UTILITIES</p><h1>Toolbox</h1></div><button class="toolbox-close" data-close aria-label="Close Toolbox">×</button></header>
       <p class="toolbox-subtitle">Simple tools. Real results. Process files on this device.</p>
-      <div class="toolbox-grid">
+      <div class="toolbox-grid" aria-label="Available tools">
         <button class="toolbox-tile" type="button" data-toolbox-tool="pdf"><span class="toolbox-tile-icon"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M9 14h8M9 17h5"/></svg></span><span><strong>PDF Compressor</strong><small>Reduce PDF size</small></span></button>
         <button class="toolbox-tile" type="button" data-toolbox-tool="resize"><span class="toolbox-tile-icon"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M4 4l6 6M20 4l-6 6M4 20l6-6M20 20l-6-6"/></svg></span><span><strong>Image Resizer</strong><small>Set exact dimensions</small></span></button>
         <button class="toolbox-tile" type="button" data-toolbox-tool="compress"><span class="toolbox-tile-icon"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h11M4 17h7M18 10l2 2-2 2"/></svg></span><span><strong>Image Compressor</strong><small>Reduce image size</small></span></button>
-        <button class="toolbox-tile" type="button" data-toolbox-tool="crop"><span class="toolbox-tile-icon"><svg viewBox="0 0 24 24"><path d="M7 3v14a2 2 0 0 0 2 2h12M3 7h14a2 2 0 0 1 2 2v12"/></svg></span><span><strong>Image Cropper</strong><small>Crop any area</small></span></button>
+        
       </div>
     </div>
     <div class="toolbox-work hidden" id="toolboxWork">
@@ -165,7 +165,7 @@
         <div class="tb-file-area" id="tbFileArea"><span class="tb-file-mark">＋</span><strong>Select a file</strong><p id="tbFileName">Choose a PDF or image from your device</p><button type="button" class="tb-secondary" id="tbChoose" style="margin-top:14px">Browse files</button></div>
         <input id="tbFile" type="file" hidden>
         <p class="tb-hint" id="tbSelected">No file selected</p>
-        <div class="tb-preview-wrap hidden" id="tbPreviewWrap"><img class="tb-preview" id="tbPreview" alt="Selected image preview"><div class="tb-crop-box hidden" id="tbCropBox"><span class="tb-crop-handle"></span></div></div>
+        <div class="tb-preview-wrap hidden" id="tbPreviewWrap"><img class="tb-preview" id="tbPreview" alt="Selected image preview"></div>
         <button type="button" class="tb-secondary" id="tbChooseAgain" style="margin-top:10px">Choose another image</button>
       </div>
       <div class="tb-card" id="tbSettings"></div>

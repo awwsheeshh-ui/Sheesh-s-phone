@@ -170,12 +170,21 @@ class ToolboxPlugin : Plugin() {
         return Uri.fromFile(file)
     }
 
-    private fun fileResult(uri: Uri, name: String, size: Long) = JSObject()
-        .put("saved", true)
-        .put("uri", uri.toString())
-        .put("fileName", name)
-        .put("bytes", size)
-        .put("folder", "Downloads/Toolbox")
+    private fun fileResult(uri: Uri, name: String, size: Long): JSObject {
+        val folder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            File(Environment.getExternalStorageDirectory(), "Download/Toolbox")
+        } else {
+            File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Toolbox")
+        }
+        val exactPath = File(folder, name).absolutePath
+        return JSObject()
+            .put("saved", true)
+            .put("uri", uri.toString())
+            .put("fileName", name)
+            .put("bytes", size)
+            .put("folder", folder.absolutePath)
+            .put("path", exactPath)
+    }
 
     private fun safeName(value: String): String {
         val clean = value.substringAfterLast('/').substringAfterLast('\\')
