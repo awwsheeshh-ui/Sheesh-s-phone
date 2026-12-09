@@ -36,8 +36,7 @@ data class RumiToolkitSlotConfig(
 }
 
 /**
- * Persistent configuration store for Rumi's Radial Toolkit slots, opening gesture,
- * and extensible action catalog.
+ * Persistent configuration for the six-action Orbi interaction panel and its optional app shortcut.
  */
 object RumiToolkitPreferences {
     private const val PREFS_NAME = "rumi_overlay_prefs"
@@ -220,8 +219,7 @@ object RumiToolkitPreferences {
     const val GESTURE_LONG_PRESS = "long_press"
     const val GESTURE_DOUBLE_TAP = "double_tap"
 
-    /** The quick-action ring is available only by long press; legacy double-tap
-     *  settings are intentionally normalized to this gesture. */
+    /** The Orbi interaction panel is available only by long press; double-tap never opens it. */
     fun getOpenGesture(ctx: Context): String {
         return GESTURE_LONG_PRESS
     }
