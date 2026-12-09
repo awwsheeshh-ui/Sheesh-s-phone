@@ -1424,7 +1424,7 @@ class RumiFloatingService : Service() {
             return
         }
         when (action) {
-            "pet" -> if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("love", 2800L); showBubble("Prrrr~ that tickles! ♡") }
+            "pet" -> if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("embarrassed", 3000L); showBubble("Aww… that feels nice! ♡") }
             "feed" -> { setTemporaryMood("eating", 4200L); showBubble("Nom nom nom! Thank you! 🍓", 3000L) }
             "hug" -> { setTemporaryMood("love", 3400L); showBubble("Squeeeze~ you're my favourite human ♡", 2800L) }
             "play" -> if (!RumiPrefs.isStudyMode(this)) { setTemporaryMood("dance", 5200L); showBubble("Wheee! Let's play!", 2400L) }
