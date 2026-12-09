@@ -584,6 +584,22 @@ class RumiPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun saveQuickActionConfig(call: PluginCall) {
+        val enabled = call.getBoolean("enabled", true) ?: true
+        val appId = call.getString("appId")?.trim().orEmpty()
+        if (!RumiToolkitPreferences.saveQuickActionConfig(context, enabled, appId)) {
+            call.reject("Choose an installed app route from the Orbies list.")
+            return
+        }
+        if (RumiFloatingService.isRunning) {
+            context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_REFRESH
+            })
+        }
+        call.resolve(buildStatusObject().put("ok", true))
+    }
+
+    @PluginMethod
     fun restoreToolkitDefaults(call: PluginCall) {
         RumiToolkitPreferences.restoreDefaults(context)
         if (RumiFloatingService.isRunning) {
