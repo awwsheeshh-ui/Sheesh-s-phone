@@ -771,8 +771,30 @@
       </section>
     </div>
   </section>
-  <dialog class="updater-dialog" id="updateDetailsDialog">
-    <div class="updater-dialog-inner"><span class="updater-mark">✦</span><p class="eyebrow">A LITTLE UPGRADE</p><h2 id="updateDialogTitle">Sheesh's Phone update</h2><p id="updateDialogSummary">There's something new for your phone.</p><div class="updater-changelog"><strong>What's new</strong><p id="updateDialogChangelog"></p></div><div class="updater-actions"><button type="button" class="updater-primary" id="updateDialogDownload">Download update</button><button type="button" id="updateDialogLater">Maybe later</button></div></div>
+  <dialog class="updater-dialog ud-dialog" id="updateDetailsDialog" aria-labelledby="updateDialogTitle">
+    <div class="ud-card">
+      <div class="ud-head">
+        <span class="ud-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13.6 2.4c2.9-.6 5.9-.5 7 .2 1.1.7 1.1 3.9.4 6.9-.8 3.3-2.6 6.3-5.4 8.4l-1.2 3.4a1 1 0 0 1-1.6.4l-2.1-2.1-2.6-2.6-2.1-2.1a1 1 0 0 1 .4-1.6l3.4-1.2c2.2-2.8 5.1-4.6 8.4-5.4ZM4.1 15.9c1.1-1.1 2.4-.5 3 .1s1.2 1.9.1 3c-1.1 1.1-3.1 1.4-4.2 1.6-.5.1-.9-.3-.8-.8.2-1.1.5-3.1 1.9-3.9Zm13.3-9.2a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2Z"/></svg></span>
+        <div class="ud-head-text">
+          <h2 id="updateDialogTitle">New Update Available</h2>
+          <p class="ud-subtitle" id="updateDialogSubtitle">Release Update</p>
+        </div>
+      </div>
+      <div class="ud-versions"><span id="updateDialogCurrent">v—</span><svg class="ud-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg><span class="ud-next" id="updateDialogLatest">v—</span></div>
+      <p class="ud-eyebrow">What&#39;s new</p>
+      <ol class="ud-notes" id="updateDialogChangelog" tabindex="0" role="region" aria-label="What&#39;s new in this release"></ol>
+      <div class="ud-status hidden" id="updateDialogStatus" role="status" aria-live="polite" data-kind="ready">
+        <span class="ud-status-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></svg></span>
+        <div class="ud-status-body"><span id="updateDialogStatusText">Downloaded! Launching installer…</span><div class="ud-progress"><div class="ud-progress-bar" id="updateDialogProgressBar"></div></div><small class="ud-status-meta" id="updateDialogStatusMeta"></small></div>
+      </div>
+      <div class="ud-actions">
+        <a class="ud-gh" id="updateDialogGithub" href="https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg>GitHub</a>
+        <div class="ud-actions-right">
+          <button type="button" class="ud-later" id="updateDialogLater">Later</button>
+          <button type="button" class="ud-install" id="updateDialogDownload"><svg viewBox="0 0 24 24"><path d="M12 3v11m0 0 4-4m-4 4-4-4"/><path d="M5 19h14"/></svg><span id="updateDialogPrimaryLabel">Install</span></button>
+        </div>
+      </div>
+    </div>
   </dialog>
 
   <section class="app-view hidden" id="aboutView">
