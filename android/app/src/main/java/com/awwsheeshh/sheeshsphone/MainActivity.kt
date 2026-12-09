@@ -108,10 +108,11 @@ class MainActivity : BridgeActivity() {
 
     /** Open a launcher app (and optional subpage) from the system-wide Orbi panel. */
     private fun dispatchAppRouteIntent(intent: android.content.Intent?) {
-        val legacyNote = intent?.getBooleanExtra("open_sheesh_notes", false) == true
-        val route = intent?.getStringExtra("open_app_route")?.takeIf { it.isNotBlank() }
+        val sourceIntent = intent ?: return
+        val legacyNote = sourceIntent.getBooleanExtra("open_sheesh_notes", false)
+        val route = sourceIntent.getStringExtra("open_app_route")?.takeIf { it.isNotBlank() }
             ?: if (legacyNote) "notes" else return
-        val section = intent.getStringExtra("open_app_section").orEmpty()
+        val section = sourceIntent.getStringExtra("open_app_section").orEmpty()
         val webView = bridge?.webView ?: return
         val quotedRoute = org.json.JSONObject.quote(route)
         val quotedSection = org.json.JSONObject.quote(section)
@@ -120,14 +121,14 @@ class MainActivity : BridgeActivity() {
         val attempt = object : Runnable {
             private var tries = 0
             override fun run() {
-                val pending = intent.hasExtra("open_app_route") || intent.getBooleanExtra("open_sheesh_notes", false)
+                val pending = sourceIntent.hasExtra("open_app_route") || sourceIntent.getBooleanExtra("open_sheesh_notes", false)
                 if (!pending) return
                 webView.evaluateJavascript(ready) { result ->
                     if (result == "true") {
                         webView.evaluateJavascript(open, null)
-                        intent.removeExtra("open_app_route")
-                        intent.removeExtra("open_app_section")
-                        intent.removeExtra("open_sheesh_notes")
+                        sourceIntent.removeExtra("open_app_route")
+                        sourceIntent.removeExtra("open_app_section")
+                        sourceIntent.removeExtra("open_sheesh_notes")
                     } else if (tries++ < 24) {
                         webView.postDelayed(this, 500L)
                     }
