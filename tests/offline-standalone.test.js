@@ -192,7 +192,8 @@ test('platform-bridge exposes Rumi overlay controls and AndroidManifest/RumiPlug
   const toolkitPrefs = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitPreferences.kt');
   assert.ok(!svc.includes('showInteractionPanel') && !svc.includes('dismissInteractionPanel'));
   assert.ok(!plugin.includes('openInteractionPanel'));
-  assert.ok(toolkitPrefs.includes('"Screenshot"') && toolkitPrefs.includes('"Flashlight"') && toolkitPrefs.includes('"Media"'));
+  assert.ok(toolkitPrefs.includes('"Screenshot"') && toolkitPrefs.includes('"To-do"') && toolkitPrefs.includes('"Hide"') && toolkitPrefs.includes('"Pat"') && toolkitPrefs.includes('"Note"') && toolkitPrefs.includes('"Quick action"'))
+  assert.ok(!toolkitPrefs.includes('"Flashlight"') && !toolkitPrefs.includes('"Media"') && !toolkitPrefs.includes('"Quick Note"'));
   assert.ok(svc.includes('now - lastTapAtMs in 1L..320L') && svc.includes('Double tap never opens an interface'));
   assert.ok(svc.includes('toolkitController?.openMainToolkit()'));
   assert.ok(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiSharedOverlayView.kt')));
