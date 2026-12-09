@@ -35,6 +35,7 @@ class MainActivity : BridgeActivity() {
         }
         dispatchRumiReminderIntent(intent)
         dispatchRumiHomeShortcut(intent)
+        dispatchSheeshNotesIntent(intent)
     }
 
     override fun onResume() {
@@ -62,6 +63,7 @@ class MainActivity : BridgeActivity() {
         setIntent(intent)
         dispatchRumiReminderIntent(intent)
         dispatchRumiHomeShortcut(intent)
+        dispatchSheeshNotesIntent(intent)
         if (intent.getBooleanExtra("open_updates", false)) {
             bridge?.webView?.post {
                 bridge?.webView?.evaluateJavascript("window.dispatchEvent(new Event('sheesh-update-open'))", null)
@@ -94,6 +96,30 @@ class MainActivity : BridgeActivity() {
                     if (result == "true") {
                         webView.evaluateJavascript(route, null)
                         intent.removeExtra(RumiShortcut.EXTRA_OPEN_RUMI_HOME)
+                    } else if (tries++ < 24) {
+                        webView.postDelayed(this, 500L)
+                    }
+                }
+            }
+        }
+        webView.postDelayed(attempt, 600L)
+    }
+
+
+    /** Open the Notes app when launched from Shytphone's Orbi Note action. */
+    private fun dispatchSheeshNotesIntent(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra("open_sheesh_notes", false) != true) return
+        val webView = bridge?.webView ?: return
+        val ready = "(function(){return typeof window.ShytphoneOpenApp==='function'})()"
+        val open = "window.ShytphoneOpenApp('notes')"
+        val attempt = object : Runnable {
+            private var tries = 0
+            override fun run() {
+                if (intent.getBooleanExtra("open_sheesh_notes", false).not()) return
+                webView.evaluateJavascript(ready) { result ->
+                    if (result == "true") {
+                        webView.evaluateJavascript(open, null)
+                        intent.removeExtra("open_sheesh_notes")
                     } else if (tries++ < 24) {
                         webView.postDelayed(this, 500L)
                     }
