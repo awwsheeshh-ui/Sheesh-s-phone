@@ -375,3 +375,7 @@ body[data-theme="light"] #rumiHomeView .settings-icon{color:#453653!important}
 body[data-theme="light"] #rumiToolkitCard .rumi-quick-app select{
   background:#fff;color:#302a43;border-color:#d8d1e2
 }
+
+body[data-theme="light"] #rumiToolkitCard .rumi-quick-app{
+  color:#5b536b
+}
