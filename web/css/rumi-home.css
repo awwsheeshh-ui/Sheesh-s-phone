@@ -355,3 +355,27 @@ body[data-theme="light"] #rumiHomeView .rh-pet-actions button{background:#fff!im
 body[data-theme="light"] #rumiHomeView .rh-outfit-actions button{background:#fff!important;border:1px solid #cfc6df!important;color:#29233a!important}
 body[data-theme="light"] #rumiHomeView .rh-outfit-actions button:last-child{background:#e6dcf2!important;color:#29233a!important}
 body[data-theme="light"] #rumiHomeView .settings-icon{color:#453653!important}
+
+
+/* Orbies' native quick-action preference controls. */
+#rumiToolkitCard .rumi-quick-app{
+  display:grid;gap:7px;margin-top:12px;
+  color:var(--rh-muted,#a9a4bb);font-size:12px;font-weight:700
+}
+#rumiToolkitCard .rumi-quick-app select{
+  width:100%;min-height:44px;padding:0 13px;
+  border:1px solid var(--rh-line,#4c455d);border-radius:13px;
+  background:rgba(255,255,255,.06);color:var(--rh-text,#f6f1fa);
+  font:inherit;font-size:13px;outline:none
+}
+#rumiToolkitCard .rumi-quick-app select:focus-visible{
+  border-color:var(--rh-accent,#e8a8c4);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--rh-accent,#e8a8c4) 20%,transparent)
+}
+body[data-theme="light"] #rumiToolkitCard .rumi-quick-app select{
+  background:#fff;color:#302a43;border-color:#d8d1e2
+}
+
+body[data-theme="light"] #rumiToolkitCard .rumi-quick-app{
+  color:#5b536b
+}

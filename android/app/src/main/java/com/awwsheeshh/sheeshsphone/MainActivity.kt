@@ -35,6 +35,7 @@ class MainActivity : BridgeActivity() {
         }
         dispatchRumiReminderIntent(intent)
         dispatchRumiHomeShortcut(intent)
+        dispatchAppRouteIntent(intent)
     }
 
     override fun onResume() {
@@ -62,6 +63,7 @@ class MainActivity : BridgeActivity() {
         setIntent(intent)
         dispatchRumiReminderIntent(intent)
         dispatchRumiHomeShortcut(intent)
+        dispatchAppRouteIntent(intent)
         if (intent.getBooleanExtra("open_updates", false)) {
             bridge?.webView?.post {
                 bridge?.webView?.evaluateJavascript("window.dispatchEvent(new Event('sheesh-update-open'))", null)
@@ -94,6 +96,39 @@ class MainActivity : BridgeActivity() {
                     if (result == "true") {
                         webView.evaluateJavascript(route, null)
                         intent.removeExtra(RumiShortcut.EXTRA_OPEN_RUMI_HOME)
+                    } else if (tries++ < 24) {
+                        webView.postDelayed(this, 500L)
+                    }
+                }
+            }
+        }
+        webView.postDelayed(attempt, 600L)
+    }
+
+
+    /** Open a launcher app (and optional subpage) from the system-wide Orbi panel. */
+    private fun dispatchAppRouteIntent(intent: android.content.Intent?) {
+        val sourceIntent = intent ?: return
+        val legacyNote = sourceIntent.getBooleanExtra("open_sheesh_notes", false)
+        val route = sourceIntent.getStringExtra("open_app_route")?.takeIf { it.isNotBlank() }
+            ?: if (legacyNote) "notes" else return
+        val section = sourceIntent.getStringExtra("open_app_section").orEmpty()
+        val webView = bridge?.webView ?: return
+        val quotedRoute = org.json.JSONObject.quote(route)
+        val quotedSection = org.json.JSONObject.quote(section)
+        val ready = "(function(){return typeof window.ShytphoneOpenAppRoute==='function'})()"
+        val open = "window.ShytphoneOpenAppRoute($quotedRoute,$quotedSection)"
+        val attempt = object : Runnable {
+            private var tries = 0
+            override fun run() {
+                val pending = sourceIntent.hasExtra("open_app_route") || sourceIntent.getBooleanExtra("open_sheesh_notes", false)
+                if (!pending) return
+                webView.evaluateJavascript(ready) { result ->
+                    if (result == "true") {
+                        webView.evaluateJavascript(open, null)
+                        sourceIntent.removeExtra("open_app_route")
+                        sourceIntent.removeExtra("open_app_section")
+                        sourceIntent.removeExtra("open_sheesh_notes")
                     } else if (tries++ < 24) {
                         webView.postDelayed(this, 500L)
                     }

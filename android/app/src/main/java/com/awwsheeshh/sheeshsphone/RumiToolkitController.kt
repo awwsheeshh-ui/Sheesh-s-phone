@@ -43,8 +43,8 @@ import android.widget.TextView
 import kotlin.math.roundToInt
 
 /**
- * Controls Rumi's Radial Toolkit inside RumiFloatingService's single WindowManager container.
- * Handles radial layout, spring animations, submenus (Media / Volume), Quick Note floating editor,
+ * Controls the mascot-themed six-action Orbi panel inside RumiFloatingService's WindowManager container.
+ * Handles the fixed 3 × 2 panel, smooth transitions, quick app routing,
  * MediaProjection screenshot capture + preview, permission guidance cards, and unit repositioning.
  */
 class RumiToolkitController(
@@ -73,7 +73,7 @@ class RumiToolkitController(
         INFO_CARD
     }
 
-    private data class RadialItem(
+    private data class PanelItem(
         val id: String,
         val label: String,
         val iconKey: String,
@@ -84,8 +84,8 @@ class RumiToolkitController(
     )
 
     private val handler = Handler(Looper.getMainLooper())
-    private val flashlightController = RumiToolkitActions.FlashlightController(context)
-    private var toolkitLayer: FrameLayout? = null
+        private var toolkitLayer: FrameLayout? = null
+    private var toolkitPanel: View? = null
     private var backdropView: View? = null
     private var nowPlayingPill: TextView? = null
     private var editorCard: LinearLayout? = null
@@ -116,19 +116,12 @@ class RumiToolkitController(
         get() = currentMode != Mode.CLOSED
 
     fun start() {
-        flashlightController.onTorchStateChanged = {
-            if (currentMode == Mode.MAIN) {
-                refreshActiveRingVisuals()
-            }
-        }
-        flashlightController.start()
+        // The old torch/media radial toolkit has been replaced by the six-action Orbi panel.
     }
 
     fun stop() {
         previewDismissRunnable?.let { handler.removeCallbacks(it) }
         releaseProjectionResources()
-        flashlightController.onTorchStateChanged = null
-        flashlightController.stop()
         forceCloseImmediate()
     }
 
@@ -137,7 +130,8 @@ class RumiToolkitController(
         handler.post {
             if (isOpen) {
                 when (currentMode) {
-                    Mode.MAIN, Mode.MEDIA_SUBMENU, Mode.VOLUME_SUBMENU -> renderCurrentRadialRing(animateOpen = false)
+                    Mode.MAIN -> renderInteractionPanel(animateOpen = false)
+                    Mode.MEDIA_SUBMENU, Mode.VOLUME_SUBMENU -> renderInteractionPanel(animateOpen = false)
                     Mode.QUICK_NOTE -> repositionOverlayCard(editorCard)
                     Mode.INFO_CARD -> repositionOverlayCard(infoCard)
                     Mode.CLOSED -> {}
@@ -148,8 +142,8 @@ class RumiToolkitController(
 
     /** Capture a still screenshot through the explicitly enabled AccessibilityService. */
     fun requestScreenshotCapture() {
-        rumiAnimController()?.setToolkitOverride("happy", "camera", "float", "Say cheese! ♡")
-        // Hide the companion overlay before taking the still so Rumi is not captured over the user's screen.
+        // The native overlay is restored after capture, then the active Orbi plays its own camera reaction.
+        // Hide the companion overlay before taking the still so the Orbi is not captured over the user's screen.
         onSetOverlayHiddenForCapture(true)
         handler.postDelayed({
             val started = RumiTypingAccessibilityService.requestScreenshot(context) { bitmap ->
@@ -210,7 +204,7 @@ class RumiToolkitController(
 
         expandRootWindowToFullscreen(root, baseParams, needsIme = false) {
             currentMode = Mode.MAIN
-            renderCurrentRadialRing(animateOpen = true)
+            renderInteractionPanel(animateOpen = true)
         }
     }
 
@@ -232,17 +226,11 @@ class RumiToolkitController(
             onRestoreCompactOverlay(finalX, finalY, anchorDraggedDuringOpen)
         }
 
-        if (animated && bubbleViews.isNotEmpty()) {
+        val panel = toolkitPanel
+        if (animated && panel != null) {
             currentMode = Mode.CLOSED
-            animController.animateBubblesClose(
-                bubbles = bubbleViews.toList(),
-                hubCenterX = hubCenterX,
-                hubCenterY = hubCenterY,
-                bubbleWidth = dp(66),
-                bubbleHeight = dp(76),
-                targetCenters = currentPlacements,
-                onClosed = finalizeClose
-            )
+            panel.animate().alpha(0f).scaleX(0.94f).scaleY(0.94f)
+                .setDuration(155L).withEndAction { finalizeClose() }.start()
         } else {
             finalizeClose()
         }
@@ -264,7 +252,7 @@ class RumiToolkitController(
             Mode.INFO_CARD -> {
                 removeSubCards()
                 currentMode = Mode.MAIN
-                renderCurrentRadialRing(animateOpen = false)
+                renderInteractionPanel(animateOpen = false)
                 true
             }
             Mode.QUICK_NOTE -> {
@@ -273,13 +261,13 @@ class RumiToolkitController(
                 updateWindowSoftInput(needsIme = false)
                 currentMode = Mode.MAIN
                 rumiAnimController()?.setToolkitOverride("happy", "none", "float")
-                renderCurrentRadialRing(animateOpen = false)
+                renderInteractionPanel(animateOpen = false)
                 true
             }
             Mode.MEDIA_SUBMENU, Mode.VOLUME_SUBMENU -> {
                 currentMode = Mode.MAIN
                 rumiAnimController()?.setToolkitOverride("happy", "none", "float")
-                renderCurrentRadialRing(animateOpen = true)
+                renderInteractionPanel(animateOpen = true)
                 true
             }
             Mode.MAIN -> {
@@ -291,7 +279,7 @@ class RumiToolkitController(
     }
 
     /**
-     * Moves Rumi and the radial bubbles together as one unit when Rumi is dragged while open.
+     * Moves the selected Orbi and its rectangular action panel together when dragged while open.
      */
     fun onRumiDraggedToScreenCenter(screenCenterX: Float, screenCenterY: Float) {
         if (!isOpen || !isExpandedWindow) return
@@ -305,31 +293,7 @@ class RumiToolkitController(
         hubCenterY = localY
         positionRumiWrapAt(hubCenterX, hubCenterY)
 
-        if (currentMode == Mode.MAIN || currentMode == Mode.MEDIA_SUBMENU || currentMode == Mode.VOLUME_SUBMENU) {
-            val bubbleW = dp(66)
-            val bubbleH = dp(76)
-            val layout = RumiRadialLayout.computeLayout(
-                rawRumiCenterX = hubCenterX,
-                rawRumiCenterY = hubCenterY,
-                rumiHalfSize = rumiHalf,
-                bubbleHalfW = bubbleW * 0.5f,
-                bubbleHalfH = bubbleH * 0.5f,
-                preferredRadius = preferredRingRadius(),
-                bubbleCount = bubbleViews.size,
-                bounds = bounds,
-                allowAnchorShift = false
-            )
-            currentPlacements = layout.bubbles
-            bubbleViews.forEachIndexed { idx, view ->
-                val p = layout.bubbles.getOrNull(idx) ?: return@forEachIndexed
-                (view.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-                    lp.leftMargin = (p.centerX - bubbleW * 0.5f).roundToInt()
-                    lp.topMargin = (p.centerY - bubbleH * 0.5f).roundToInt()
-                    view.layoutParams = lp
-                }
-            }
-            repositionNowPlayingPill()
-        }
+        if (currentMode == Mode.MAIN) renderInteractionPanel(animateOpen = false)
     }
 
     // ---- Screenshot Consent & MediaProjection Capture ----------------------
@@ -442,7 +406,14 @@ class RumiToolkitController(
         onSetOverlayHiddenForCapture(false)
 
         if (savedUri != null) {
-            rumiAnimController()?.applyManualReaction("happy", "camera", 2800L, "Snap! Saved screenshot ♪")
+            try {
+                context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                    action = RumiFloatingService.ACTION_HOME_ACTION
+                    putExtra(RumiFloatingService.EXTRA_HOME_ACTION, "screenshot")
+                })
+            } catch (_: Exception) {
+                onShowBubble("Snap! Saved screenshot ♪", 2200L)
+            }
             showScreenshotPreviewCard(savedUri, previewBitmap)
         } else {
             previewBitmap?.recycle()
@@ -562,6 +533,7 @@ class RumiToolkitController(
         toolkitLayer = null
         backdropView = null
         nowPlayingPill = null
+        toolkitPanel = null
     }
 
     private fun positionRumiWrapAt(centerX: Float, centerY: Float) {
@@ -594,174 +566,279 @@ class RumiToolkitController(
         rumiWrap.animate().translationX(0f).translationY(0f).setDuration(210L).start()
     }
 
-    // ---- Radial Ring Rendering ---------------------------------------------
-    private fun renderCurrentRadialRing(animateOpen: Boolean) {
+    // ---- Orbi Interaction Panel: fixed 3 × 2 rectangular layout ----------
+    private data class OrbiPanelTheme(
+        val backgroundTop: Int,
+        val backgroundBottom: Int,
+        val tile: Int,
+        val tilePressed: Int,
+        val border: Int,
+        val accent: Int,
+        val text: Int,
+        val muted: Int,
+        val panelRadiusDp: Int,
+        val tileRadiusDp: Int,
+        val strokeWidthDp: Int
+    )
+
+    private fun currentOrbiPanelTheme(): OrbiPanelTheme = when (MascotPrefs.get(context)) {
+        Mascot.BLUE -> OrbiPanelTheme(
+            Color.parseColor("#182D43"), Color.parseColor("#102235"),
+            Color.parseColor("#24445D"), Color.parseColor("#315D78"),
+            Color.parseColor("#527F9A"), Color.parseColor("#82DFFF"),
+            Color.parseColor("#F1FAFF"), Color.parseColor("#A9C8D9"),
+            18, 12, 2
+        )
+        Mascot.GREY -> OrbiPanelTheme(
+            Color.parseColor("#303640"), Color.parseColor("#222831"),
+            Color.parseColor("#414A56"), Color.parseColor("#515D6A"),
+            Color.parseColor("#66717D"), Color.parseColor("#D3D9E2"),
+            Color.parseColor("#F5F7FA"), Color.parseColor("#BBC2CC"),
+            20, 12, 1
+        )
+        else -> OrbiPanelTheme(
+            Color.parseColor("#35263E"), Color.parseColor("#211C30"),
+            Color.parseColor("#49334F"), Color.parseColor("#5D4164"),
+            Color.parseColor("#80536D"), Color.parseColor("#F4A9C8"),
+            Color.parseColor("#FFF4F8"), Color.parseColor("#D6B9CC"),
+            24, 16, 1
+        )
+    }
+
+    private fun renderInteractionPanel(animateOpen: Boolean) {
         val layer = toolkitLayer ?: return
-        val rumiWrap = getRumiAnchorWrap() ?: return
         clearBubblesOnly()
         nowPlayingPill?.let { layer.removeView(it) }
         nowPlayingPill = null
+        toolkitPanel?.let { layer.removeView(it) }
+        toolkitPanel = null
 
-        val items = when (currentMode) {
-            Mode.MEDIA_SUBMENU -> buildMediaSubmenuItems()
-            Mode.VOLUME_SUBMENU -> buildVolumeSubmenuItems()
-            else -> buildMainItems()
+        val theme = currentOrbiPanelTheme()
+        val mascot = MascotPrefs.get(context)
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            clipChildren = false
+            clipToPadding = false
+            setPadding(dp(12), dp(11), dp(12), dp(12))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(theme.backgroundTop, theme.backgroundBottom)
+            ).apply {
+                cornerRadius = dp(theme.panelRadiusDp).toFloat()
+                setStroke(dp(theme.strokeWidthDp), theme.border)
+            }
+            elevation = dp(18).toFloat()
+            alpha = if (animateOpen) 0f else 1f
+            scaleX = if (animateOpen) 0.94f else 1f
+            scaleY = if (animateOpen) 0.94f else 1f
         }
+
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val dot = View(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(theme.accent)
+            }
+        }
+        header.addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) })
+        val title = TextView(context).apply {
+            text = mascot.displayName + "  ·  QUICK ACTIONS"
+            setTextColor(theme.accent)
+            textSize = 10f
+            letterSpacing = 0.09f
+            paint.isFakeBoldText = true
+            maxLines = 1
+        }
+        header.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val close = TextView(context).apply {
+            text = "×"
+            gravity = Gravity.CENTER
+            setTextColor(theme.text)
+            textSize = 19f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(28, 255, 255, 255))
+                setStroke(dp(1), theme.border)
+            }
+            setOnClickListener { closeToolkit(animated = true) }
+        }
+        header.addView(close, LinearLayout.LayoutParams(dp(29), dp(29)))
+        panel.addView(header, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(31)
+        ))
+
+        val grid = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val items = buildMainItems()
+        items.chunked(3).forEachIndexed { rowIndex, rowItems ->
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            rowItems.forEachIndexed { colIndex, item ->
+                val tile = createPanelActionView(item, theme)
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(72), 1f).apply {
+                    if (colIndex > 0) marginStart = dp(5)
+                    if (colIndex < 2) marginEnd = dp(5)
+                })
+            }
+            grid.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(72)
+            ).apply {
+                if (rowIndex > 0) topMargin = dp(7)
+            })
+        }
+        panel.addView(grid, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(5) })
 
         val bounds = computeSafeBounds()
-        val rumiHalf = maxOf(rumiWrap.width, rumiWrap.height, dp(88)) * 0.5f
-        val bubbleW = dp(66)
-        val bubbleH = dp(76)
-
-        val placement = RumiRadialLayout.computeLayout(
-            rawRumiCenterX = hubCenterX,
-            rawRumiCenterY = hubCenterY,
-            rumiHalfSize = rumiHalf,
-            bubbleHalfW = bubbleW * 0.5f,
-            bubbleHalfH = bubbleH * 0.5f,
-            preferredRadius = preferredRingRadius(),
-            bubbleCount = items.size,
-            bounds = bounds,
-            allowAnchorShift = !anchorDraggedDuringOpen
+        val maxWidth = minOf(dp(340), (bounds.width - dp(20)).roundToInt()).coerceAtLeast(dp(220))
+        panel.measure(
+            View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec((bounds.bottom - bounds.top).roundToInt(), View.MeasureSpec.AT_MOST)
         )
-
-        hubCenterX = placement.rumiCenterX
-        hubCenterY = placement.rumiCenterY
-        currentPlacements = placement.bubbles
+        val panelW = panel.measuredWidth.coerceAtMost(maxWidth)
+        val panelH = panel.measuredHeight
+        val left = (hubCenterX - panelW * 0.5f).coerceIn(
+            bounds.left, maxOf(bounds.left, bounds.right - panelW)
+        )
+        val below = hubCenterY + dp(61)
+        val above = hubCenterY - dp(61) - panelH
+        val top = if (below + panelH <= bounds.bottom) below else above.coerceIn(
+            bounds.top, maxOf(bounds.top, bounds.bottom - panelH)
+        )
+        layer.addView(panel, FrameLayout.LayoutParams(panelW, panelH, Gravity.TOP or Gravity.START).apply {
+            leftMargin = left.roundToInt()
+            topMargin = top.roundToInt()
+        })
+        toolkitPanel = panel
         if (animateOpen) {
-            animateRumiWrapTo(hubCenterX, hubCenterY)
-        } else {
-            positionRumiWrapAt(hubCenterX, hubCenterY)
-        }
-
-        items.forEachIndexed { idx, item ->
-            val pos = placement.bubbles.getOrNull(idx) ?: return@forEachIndexed
-            val bubble = createBubbleView(item)
-            val lp = FrameLayout.LayoutParams(bubbleW, bubbleH, Gravity.TOP or Gravity.START).apply {
-                leftMargin = (pos.centerX - bubbleW * 0.5f).roundToInt()
-                topMargin = (pos.centerY - bubbleH * 0.5f).roundToInt()
-            }
-            layer.addView(bubble, lp)
-            bubbleViews.add(bubble)
-        }
-
-        if (currentMode == Mode.MEDIA_SUBMENU) {
-            attachNowPlayingPill(layer)
-        }
-
-        if (animateOpen) {
-            animController.animateBubblesOpen(
-                bubbles = bubbleViews,
-                hubCenterX = hubCenterX,
-                hubCenterY = hubCenterY,
-                bubbleWidth = bubbleW,
-                bubbleHeight = bubbleH,
-                targetCenters = currentPlacements,
-                onInteractive = {}
-            )
+            panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(205L).start()
         }
     }
 
-    private fun refreshActiveRingVisuals() {
-        if (currentMode == Mode.MAIN || currentMode == Mode.MEDIA_SUBMENU || currentMode == Mode.VOLUME_SUBMENU) {
-            renderCurrentRadialRing(animateOpen = false)
-        }
-    }
-
-    private fun clearBubblesOnly() {
-        val layer = toolkitLayer
-        bubbleViews.forEach { v ->
-            v.animate().cancel()
-            if (layer != null) {
-                try { layer.removeView(v) } catch (_: Exception) {}
-            }
-        }
-        bubbleViews.clear()
-    }
-
-    private fun buildMainItems(): List<RadialItem> {
-        val activeSlots = RumiToolkitPreferences.getActiveSlots(context)
-        val torchOn = flashlightController.isTorchOn
-        val hasTorch = flashlightController.hasTorch()
-        val lockReady = RumiToolkitActions.LockController.isAuthorized(context)
-        val backReady = RumiToolkitActions.BackController.isAuthorized(context)
-
-        return activeSlots.mapNotNull { slot ->
-            val def = RumiToolkitPreferences.getActionDef(slot.actionId) ?: return@mapNotNull null
-            val accent = Color.parseColor(def.accentHex)
-            val isActive = (def.id == RumiToolkitPreferences.ACTION_FLASHLIGHT && torchOn)
-            val label = if (def.id == RumiToolkitPreferences.ACTION_FLASHLIGHT && torchOn) "Torch On" else def.label
-            val disabledLook = when (def.id) {
-                RumiToolkitPreferences.ACTION_FLASHLIGHT -> !hasTorch
-                RumiToolkitPreferences.ACTION_LOCK_PHONE -> !lockReady
-                RumiToolkitPreferences.ACTION_BACK -> !backReady
-                else -> false
-            }
-            RadialItem(
+    private fun buildMainItems(): List<PanelItem> {
+        val quickEnabled = RumiToolkitPreferences.isQuickActionEnabled(context)
+        return RumiToolkitPreferences.DEFAULT_SLOT_IDS.mapNotNull { id ->
+            val def = RumiToolkitPreferences.getActionDef(id) ?: return@mapNotNull null
+            PanelItem(
                 id = def.id,
-                label = label,
+                label = def.label,
                 iconKey = def.iconKey,
-                accentColor = accent,
-                active = isActive,
-                disabledLook = disabledLook,
+                accentColor = Color.parseColor(def.accentHex),
+                active = false,
+                disabledLook = def.id == RumiToolkitPreferences.ACTION_QUICK_ACTION && !quickEnabled,
                 onSelect = { executeMainAction(def.id) }
             )
         }
     }
 
-    private fun buildMediaSubmenuItems(): List<RadialItem> {
+    private fun createPanelActionView(item: PanelItem, theme: OrbiPanelTheme): View {
+        val tile = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = true
+            alpha = if (item.disabledLook) 0.42f else 1f
+            background = StateListDrawable().apply {
+                fun tileDrawable(color: Int) = GradientDrawable().apply {
+                    setColor(color)
+                    cornerRadius = dp(theme.tileRadiusDp).toFloat()
+                    setStroke(dp(1), Color.argb(115, Color.red(item.accentColor), Color.green(item.accentColor), Color.blue(item.accentColor)))
+                }
+                addState(intArrayOf(android.R.attr.state_pressed), tileDrawable(theme.tilePressed))
+                addState(intArrayOf(), tileDrawable(theme.tile))
+            }
+            elevation = dp(2).toFloat()
+        }
+        val icon = OrbiActionIconView(context, item.iconKey, item.accentColor, item.disabledLook)
+        tile.addView(icon, LinearLayout.LayoutParams(dp(25), dp(25)))
+        val label = TextView(context).apply {
+            text = item.label
+            setTextColor(if (item.disabledLook) theme.muted else theme.text)
+            textSize = 11f
+            paint.isFakeBoldText = true
+            gravity = Gravity.CENTER
+            maxLines = 1
+        }
+        tile.addView(label, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(6) })
+        tile.setOnTouchListener { view, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                view.animate().scaleX(0.96f).scaleY(0.96f).setDuration(85L).start()
+            } else if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                view.animate().scaleX(1f).scaleY(1f).setDuration(125L).start()
+            }
+            false
+        }
+        tile.setOnClickListener { item.onSelect() }
+        return tile
+    }
+
+    private fun refreshActiveRingVisuals() {
+        if (currentMode == Mode.MAIN) renderInteractionPanel(animateOpen = false)
+    }
+
+    private fun buildMediaSubmenuItems(): List<PanelItem> {
         val summary = RumiToolkitActions.MediaControlHelper.getSummary(context)
         val playLabel = if (summary.isPlaying) "Pause" else "Play"
         val playIcon = if (summary.isPlaying) "pause" else "play_arrow"
         return listOf(
-            RadialItem("media_prev", "Previous", "skip_prev", Color.parseColor("#C7B8F3")) {
+            PanelItem("media_prev", "Previous", "skip_prev", Color.parseColor("#C7B8F3")) {
                 val res = RumiToolkitActions.MediaControlHelper.previous(context)
                 rumiAnimController()?.setToolkitOverride("dance", "headphones", "float", res.message, 1500L)
                 handler.postDelayed({ refreshActiveRingVisuals() }, 220L)
             },
-            RadialItem("media_play", playLabel, playIcon, Color.parseColor("#8FD4A8"), active = summary.isPlaying) {
+            PanelItem("media_play", playLabel, playIcon, Color.parseColor("#8FD4A8"), active = summary.isPlaying) {
                 val res = RumiToolkitActions.MediaControlHelper.playPause(context)
                 rumiAnimController()?.setToolkitOverride("dance", "headphones", "float", res.message, 1500L)
                 handler.postDelayed({ refreshActiveRingVisuals() }, 220L)
             },
-            RadialItem("media_next", "Next", "skip_next", Color.parseColor("#C7B8F3")) {
+            PanelItem("media_next", "Next", "skip_next", Color.parseColor("#C7B8F3")) {
                 val res = RumiToolkitActions.MediaControlHelper.next(context)
                 rumiAnimController()?.setToolkitOverride("dance", "headphones", "float", res.message, 1500L)
                 handler.postDelayed({ refreshActiveRingVisuals() }, 220L)
             },
-            RadialItem("media_vol_up", "Vol +", "vol_up", Color.parseColor("#7EB8F7")) {
+            PanelItem("media_vol_up", "Vol +", "vol_up", Color.parseColor("#7EB8F7")) {
                 val res = RumiToolkitActions.MediaControlHelper.adjustVolume(context, AudioManager.ADJUST_RAISE)
                 onShowBubble(res.message, 1200L)
                 repositionNowPlayingPill()
             },
-            RadialItem("media_vol_down", "Vol −", "vol_down", Color.parseColor("#7EB8F7")) {
+            PanelItem("media_vol_down", "Vol −", "vol_down", Color.parseColor("#7EB8F7")) {
                 val res = RumiToolkitActions.MediaControlHelper.adjustVolume(context, AudioManager.ADJUST_LOWER)
                 onShowBubble(res.message, 1200L)
                 repositionNowPlayingPill()
             },
-            RadialItem("media_return", "Return", "return_menu", Color.parseColor("#E889B0")) {
+            PanelItem("media_return", "Return", "return_menu", Color.parseColor("#E889B0")) {
                 currentMode = Mode.MAIN
                 rumiAnimController()?.setToolkitOverride("happy", "none", "float")
-                renderCurrentRadialRing(animateOpen = true)
+                renderInteractionPanel(animateOpen = true)
             }
         )
     }
 
-    private fun buildVolumeSubmenuItems(): List<RadialItem> {
+    private fun buildVolumeSubmenuItems(): List<PanelItem> {
         return listOf(
-            RadialItem("vol_up", "Vol +", "vol_up", Color.parseColor("#A9E0B8")) {
+            PanelItem("vol_up", "Vol +", "vol_up", Color.parseColor("#A9E0B8")) {
                 val res = RumiToolkitActions.MediaControlHelper.adjustVolume(context, AudioManager.ADJUST_RAISE)
                 onShowBubble(res.message, 1200L)
             },
-            RadialItem("vol_mute", "Mute", "vol_mute", Color.parseColor("#F5B88E")) {
+            PanelItem("vol_mute", "Mute", "vol_mute", Color.parseColor("#F5B88E")) {
                 val res = RumiToolkitActions.MediaControlHelper.adjustVolume(context, AudioManager.ADJUST_TOGGLE_MUTE)
                 onShowBubble(res.message, 1200L)
             },
-            RadialItem("vol_down", "Vol −", "vol_down", Color.parseColor("#A9E0B8")) {
+            PanelItem("vol_down", "Vol −", "vol_down", Color.parseColor("#A9E0B8")) {
                 val res = RumiToolkitActions.MediaControlHelper.adjustVolume(context, AudioManager.ADJUST_LOWER)
                 onShowBubble(res.message, 1200L)
             },
-            RadialItem("vol_panel", "System", "settings", Color.parseColor("#7EB8F7")) {
+            PanelItem("vol_panel", "System", "settings", Color.parseColor("#7EB8F7")) {
                 closeToolkit(animated = false)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     try {
@@ -769,9 +846,9 @@ class RumiToolkitController(
                     } catch (_: Exception) {}
                 }
             },
-            RadialItem("vol_return", "Return", "return_menu", Color.parseColor("#E889B0")) {
+            PanelItem("vol_return", "Return", "return_menu", Color.parseColor("#E889B0")) {
                 currentMode = Mode.MAIN
-                renderCurrentRadialRing(animateOpen = true)
+                renderInteractionPanel(animateOpen = true)
             }
         )
     }
@@ -855,91 +932,78 @@ class RumiToolkitController(
         }
     }
 
-    // ---- Action Dispatch & Phase 5 Personality Reactions -------------------
+    // ---- Six Orbi Panel Actions -------------------------------------------
     private fun executeMainAction(actionId: String) {
         if (animController.isOpeningOrClosing) return
         when (actionId) {
             RumiToolkitPreferences.ACTION_SCREENSHOT -> {
-                rumiAnimController()?.setToolkitOverride("happy", "camera", "float", "Smile! Ready to capture ♪")
                 closeToolkit(animated = true)
-                handler.postDelayed({
-                    onRequestScreenshotConsent()
-                }, 160L)
+                handler.postDelayed({ onRequestScreenshotConsent() }, 180L)
             }
-            RumiToolkitPreferences.ACTION_QUICK_NOTE -> {
-                rumiAnimController()?.setToolkitOverride("happy", "pencil", "sit", "Ready to jot it down!")
-                openQuickNoteEditor()
-            }
-            RumiToolkitPreferences.ACTION_LOCK_PHONE -> {
-                rumiAnimController()?.setToolkitOverride("happy", "lock", "float")
-                val res = RumiToolkitActions.LockController.lockPhone(context)
-                if (res.ok) {
-                    closeToolkit(animated = false)
-                } else if (res.needsSetup) {
-                    showPermissionCard(
-                        title = "Enable Lock Screen Permission",
-                        body = res.message + " Sheesh's Phone only requests the lock-screen policy and never changes passwords or security.",
-                        buttonLabel = "Authorize Lock Permission",
-                        onAuthorize = {
-                            closeToolkit(animated = false)
-                            onRequestDeviceAdminConsent()
-                        }
-                    )
+            RumiToolkitPreferences.ACTION_TODO -> launchAppRoute("shytlyf", "todo")
+            RumiToolkitPreferences.ACTION_HIDE -> {
+                closeToolkit(animated = false)
+                try {
+                    context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                        action = RumiFloatingService.ACTION_TOGGLE_HIDE
+                    })
+                } catch (_: Exception) {
+                    onShowBubble("Could not hide your Orbi right now.", 1800L)
                 }
             }
-            RumiToolkitPreferences.ACTION_BACK -> {
-                rumiAnimController()?.setToolkitOverride("mischievous", "arrow_back", "peek")
-                val res = RumiToolkitActions.BackController.performBack(context)
-                if (res.ok) {
-                    closeToolkit(animated = false)
-                } else if (res.needsSetup) {
-                    showPermissionCard(
-                        title = "Optional Accessibility for Back",
-                        body = res.message,
-                        buttonLabel = "Open Accessibility Settings",
-                        onAuthorize = {
-                            closeToolkit(animated = false)
-                            try {
-                                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            } catch (_: Exception) {}
-                        }
-                    )
+            RumiToolkitPreferences.ACTION_PAT -> {
+                closeToolkit(animated = false)
+                try {
+                    context.startService(Intent(context, RumiFloatingService::class.java).apply {
+                        action = RumiFloatingService.ACTION_HOME_ACTION
+                        putExtra(RumiFloatingService.EXTRA_HOME_ACTION, "pet")
+                    })
+                } catch (_: Exception) {
+                    onShowBubble("Your Orbi couldn't feel that pat.", 1800L)
                 }
             }
-            RumiToolkitPreferences.ACTION_FLASHLIGHT -> {
-                val res = flashlightController.toggle()
-                val torchOn = flashlightController.isTorchOn
-                rumiAnimController()?.setToolkitOverride(
-                    expression = if (torchOn) "surprised" else "happy",
-                    prop = if (torchOn) "torch" else "none",
-                    pose = "float",
-                    bubble = res.message,
-                    durationMs = 1800L
-                )
-                refreshActiveRingVisuals()
-            }
-            RumiToolkitPreferences.ACTION_MEDIA -> {
-                currentMode = Mode.MEDIA_SUBMENU
-                rumiAnimController()?.setToolkitOverride("dance", "headphones", "float")
-                renderCurrentRadialRing(animateOpen = true)
-            }
-            RumiToolkitPreferences.ACTION_VOLUME -> {
-                currentMode = Mode.VOLUME_SUBMENU
-                rumiAnimController()?.setToolkitOverride("happy", "headphones", "float")
-                renderCurrentRadialRing(animateOpen = true)
-            }
-            RumiToolkitPreferences.ACTION_RUMI_PLAY -> {
-                val (expr, prop, line) = RumiToolkitActions.RumiPlayController.nextPlay(context)
-                rumiAnimController()?.setToolkitOverride(expr, prop, if (expr == "dance") "cheer" else "float", line, 2600L)
-            }
-            else -> {
-                val res = RumiToolkitActions.launchAdditionalAction(context, actionId)
-                if (res.closeToolkit) {
-                    closeToolkit(animated = true)
+            RumiToolkitPreferences.ACTION_NOTE -> launchAppRoute("notes")
+            RumiToolkitPreferences.ACTION_QUICK_ACTION -> {
+                if (!RumiToolkitPreferences.isQuickActionEnabled(context)) {
+                    onShowBubble("Quick action is turned off in Orbies settings.", 2200L)
                 } else {
-                    onShowBubble(res.message, 2200L)
+                    launchQuickAction(RumiToolkitPreferences.getQuickActionApp(context))
                 }
             }
+        }
+    }
+
+    private fun launchQuickAction(appId: String) {
+        if (!appId.startsWith("package:")) {
+            launchAppRoute(appId)
+            return
+        }
+        val packageName = appId.removePrefix("package:").trim()
+        val launch = try { context.packageManager.getLaunchIntentForPackage(packageName) } catch (_: Exception) { null }
+        if (launch == null) {
+            onShowBubble("That app is no longer installed.", 2200L)
+            return
+        }
+        closeToolkit(animated = false)
+        try {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(launch)
+        } catch (_: Exception) {
+            onShowBubble("Couldn't launch that app.", 2200L)
+        }
+    }
+
+    private fun launchAppRoute(route: String, section: String = "") {
+        closeToolkit(animated = false)
+        val intent = Intent(context, MainActivity::class.java).apply {
+            putExtra("open_app_route", route)
+            if (section.isNotBlank()) putExtra("open_app_section", section)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            onShowBubble("Couldn't open that app right now.", 2200L)
         }
     }
 
@@ -1059,7 +1123,7 @@ class RumiToolkitController(
                     updateWindowSoftInput(needsIme = false)
                     currentMode = Mode.MAIN
                     rumiAnimController()?.setToolkitOverride("happy", "pencil", "float", res.message, 2200L)
-                    renderCurrentRadialRing(animateOpen = true)
+                    renderInteractionPanel(animateOpen = true)
                 } else {
                     onShowBubble(res.message, 2000L)
                 }
@@ -1279,7 +1343,7 @@ class RumiToolkitController(
     }
 
     // ---- Visual Bubble Builder (Phase 4) -----------------------------------
-    private fun createBubbleView(item: RadialItem): View {
+    private fun createBubbleView(item: PanelItem): View {
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -1300,7 +1364,7 @@ class RumiToolkitController(
             elevation = dp(6).toFloat()
         }
 
-        val iconView = RadialIconView(
+        val iconView = OrbiActionIconView(
             context = context,
             iconKey = item.iconKey,
             accentColor = item.accentColor,
@@ -1440,7 +1504,7 @@ class RumiToolkitController(
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), context.resources.displayMetrics).roundToInt()
 
     // ---- Vector-style Canvas Icons for Radial Bubbles ----------------------
-    private class RadialIconView(
+    private class OrbiActionIconView(
         context: Context,
         private val iconKey: String,
         private val accentColor: Int,
@@ -1485,6 +1549,40 @@ class RumiToolkitController(
                     canvas.drawLine(8.5f, 9f, 15.5f, 9f, strokePaint)
                     canvas.drawLine(8.5f, 13f, 15.5f, 13f, strokePaint)
                     canvas.drawLine(8.5f, 17f, 12.5f, 17f, strokePaint)
+                }
+                "todo" -> {
+                    canvas.drawRoundRect(RectF(4f, 3f, 20f, 21f), 2.5f, 2.5f, strokePaint)
+                    val check = Path().apply { moveTo(7f, 9f); lineTo(9f, 11f); lineTo(12f, 7f) }
+                    canvas.drawPath(check, strokePaint)
+                    canvas.drawLine(14f, 9f, 17f, 9f, strokePaint)
+                    canvas.drawLine(7f, 16f, 9f, 18f, strokePaint)
+                    canvas.drawLine(9f, 18f, 12f, 14f, strokePaint)
+                    canvas.drawLine(14f, 16f, 17f, 16f, strokePaint)
+                }
+                "hide" -> {
+                    val eye = Path().apply {
+                        moveTo(2.5f, 12f)
+                        cubicTo(5.5f, 5.5f, 18.5f, 5.5f, 21.5f, 12f)
+                        cubicTo(18.5f, 18.5f, 5.5f, 18.5f, 2.5f, 12f)
+                    }
+                    canvas.drawPath(eye, strokePaint)
+                    canvas.drawCircle(12f, 12f, 2.6f, strokePaint)
+                    canvas.drawLine(4f, 4f, 20f, 20f, strokePaint)
+                }
+                "pat" -> {
+                    canvas.drawOval(RectF(7f, 12f, 17f, 20f), strokePaint)
+                    canvas.drawCircle(5.5f, 10f, 1.9f, strokePaint)
+                    canvas.drawCircle(9.2f, 6.2f, 1.9f, strokePaint)
+                    canvas.drawCircle(14.8f, 6.2f, 1.9f, strokePaint)
+                    canvas.drawCircle(18.5f, 10f, 1.9f, strokePaint)
+                }
+                "quick" -> {
+                    val app = Path().apply {
+                        moveTo(4f, 8f); lineTo(4f, 20f); lineTo(16f, 20f)
+                        moveTo(9f, 15f); lineTo(20f, 4f); lineTo(13f, 4f)
+                        moveTo(20f, 4f); lineTo(20f, 11f)
+                    }
+                    canvas.drawPath(app, strokePaint)
                 }
                 "lock" -> {
                     canvas.drawRoundRect(RectF(5f, 11f, 19f, 20f), 2.5f, 2.5f, strokePaint)

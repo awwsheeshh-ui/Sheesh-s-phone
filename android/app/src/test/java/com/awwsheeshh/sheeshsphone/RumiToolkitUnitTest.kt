@@ -13,30 +13,36 @@ class RumiToolkitUnitTest {
         val defaults = RumiToolkitPreferences.defaultSlots()
         assertEquals(6, defaults.size)
         assertEquals(
-            listOf("screenshot", "quick_note", "lock_phone", "back", "flashlight", "media"),
+            listOf("screenshot", "todo", "hide", "pat", "note", "quick_action"),
             defaults.map { it.actionId }
+        )
+        assertEquals(defaults.map { it.actionId }, RumiToolkitPreferences.ACTION_CATALOG.map { it.id })
+        assertTrue(RumiToolkitPreferences.QUICK_ACTION_APPS.any { it.first == "shytlyf" })
+        assertTrue(RumiToolkitPreferences.QUICK_ACTION_APPS.any { it.first == "notes" })
+        assertEquals(
+            RumiToolkitPreferences.QUICK_ACTION_APPS.map { it.first }.distinct().size,
+            RumiToolkitPreferences.QUICK_ACTION_APPS.size
         )
         assertTrue(defaults.all { it.enabled })
     }
 
     @Test
-    fun slotCustomizationReorderAssignToggleAndJsonRoundTripWork() {
-        val initial = RumiToolkitPreferences.defaultSlots()
-        val swapped = RumiToolkitPreferences.assignSlot(initial, 4, RumiToolkitPreferences.ACTION_RUMI_PLAY)
-        assertEquals("rumi_play", swapped[4].actionId)
+    fun fixedPanelSlotsRoundTripAndLegacyToolkitConfigMigratesToNewActions() {
+        val defaults = RumiToolkitPreferences.defaultSlots()
+        val json = RumiToolkitPreferences.serializeSlotsJson(defaults)
+        assertEquals(defaults, RumiToolkitPreferences.parseSlotsJson(json))
+        assertEquals(defaults, RumiToolkitPreferences.parseSlotsJson("not-json"))
+        val old = """[{"actionId":"screenshot","enabled":true},{"actionId":"quick_note","enabled":true},{"actionId":"flashlight","enabled":true}]"""
+        assertEquals(defaults, RumiToolkitPreferences.parseSlotsJson(old))
+    }
 
-        val moved = RumiToolkitPreferences.reorderSlots(swapped, 4, 0)
-        assertEquals("rumi_play", moved[0].actionId)
-
-        val toggled = RumiToolkitPreferences.setSlotEnabled(moved, 2, false)
-        assertFalse(toggled[2].enabled)
-
-        val json = RumiToolkitPreferences.serializeSlotsJson(toggled)
-        val restored = RumiToolkitPreferences.parseSlotsJson(json)
-        assertEquals(toggled, restored)
-
-        // Malformed JSON safely restores defaults
-        assertEquals(initial, RumiToolkitPreferences.parseSlotsJson("not-json"))
+    @Test
+    fun quickActionOnlyAcceptsKnownLauncherRoutes() {
+        assertTrue(RumiToolkitPreferences.isValidQuickActionApp("notes"))
+        assertTrue(RumiToolkitPreferences.isValidQuickActionApp("shytlyf"))
+        assertTrue(RumiToolkitPreferences.isValidQuickActionApp("claudeRumi"))
+        assertFalse(RumiToolkitPreferences.isValidQuickActionApp("com.example.unknown"))
+        assertFalse(RumiToolkitPreferences.isValidQuickActionApp(""))
     }
 
     @Test

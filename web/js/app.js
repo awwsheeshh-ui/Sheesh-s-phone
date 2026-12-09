@@ -423,7 +423,7 @@
       const profList=document.getElementById('rumiProfileList');
       if(profList)profList.innerHTML='<small>App personality profiles are configurable in the Android APK build.</small>';
       const tkList=document.getElementById('rumiToolkitSlotList');
-      if(tkList)tkList.innerHTML='<small>Long-press quick actions (Screenshot, Quick Note, Lock, Back, Flashlight, Media) are active in the Android APK build.</small>';
+      if(tkList)tkList.innerHTML='<small>The six-action Orbi panel and its app shortcut are available in the Android APK build.</small>';
       return;
     }
     const st=await rumiApi.getStatus();
@@ -605,50 +605,52 @@
       });
     }
 
-    // Radial Toolkit Slot Configuration (Phase 7)
-    const tkList=document.getElementById('rumiToolkitSlotList');
-    const tkRestoreBtn=document.getElementById('rumiToolkitRestoreBtn');
-    if(tkList&&rumiApi.getToolkitConfig){
-      const tkCfg=st.toolkit&&Array.isArray(st.toolkit.slots)?st.toolkit:await rumiApi.getToolkitConfig();
-      const slots=Array.isArray(tkCfg?.slots)?tkCfg.slots:[];
-      const catalog=Array.isArray(tkCfg?.catalog)?tkCfg.catalog:[];
-      tkList.innerHTML='';
-      slots.forEach((slot,idx)=>{
-        const row=document.createElement('div');row.className='rumi-toolkit-slot-row';
-        const idxEl=document.createElement('span');idxEl.className='rumi-toolkit-slot-idx';idxEl.textContent=String(idx+1);
-        const sel=document.createElement('select');
-        catalog.forEach(item=>{
-          const opt=document.createElement('option');opt.value=item.id;opt.textContent=item.label+(item.description?' — '+item.description:'');sel.appendChild(opt);
+    // Orbie's fixed six-action panel + configurable sixth action.
+    const quickToggle=document.getElementById('rumiQuickActionEnabled');
+    const quickApp=document.getElementById('rumiQuickActionApp');
+    const quickStatus=document.getElementById('rumiQuickActionStatus');
+    const restoreQuick=document.getElementById('rumiToolkitRestoreBtn');
+    if(rumiApi.getToolkitConfig){
+      const tkCfg=st.toolkit&&Array.isArray(st.toolkit.quickActionApps)?st.toolkit:await rumiApi.getToolkitConfig();
+      const apps=Array.isArray(tkCfg?.quickActionApps)?tkCfg.quickActionApps:[];
+      const enabled=tkCfg?.quickActionEnabled!==false;
+      const appId=String(tkCfg?.quickActionApp||'gallery');
+      if(quickToggle){
+        quickToggle.disabled=false;
+        quickToggle.classList.toggle('is-on',enabled);
+        quickToggle.setAttribute('aria-checked',String(enabled));
+        quickToggle.onclick=async()=>{
+          const result=await rumiApi.saveQuickActionConfig(!enabled,appId);
+          if(result?.ok!==false)renderRumiNativeSettings();
+          else if(quickStatus)quickStatus.textContent='Could not update the Quick action setting.';
+        };
+      }
+      if(quickApp){
+        quickApp.disabled=false;
+        quickApp.innerHTML='';
+        [['phone',"Sheesh's Phone"],['device','Installed apps']].forEach(([source,label])=>{
+          const group=document.createElement('optgroup');group.label=label;
+          apps.filter(item=>(item.source||'phone')===source).forEach(item=>{
+            const option=document.createElement('option');
+            option.value=item.id;option.textContent=item.label;
+            group.appendChild(option);
+          });
+          if(group.children.length)quickApp.appendChild(group);
         });
-        sel.value=slot.actionId;
-        sel.onchange=async()=>{
-          const next=slots.map((s,i)=>i===idx?{...s,actionId:sel.value}:s);
-          await rumiApi.saveToolkitSlots(next);renderRumiNativeSettings();
+        quickApp.value=apps.some(item=>item.id===appId)?appId:'gallery';
+        quickApp.onchange=async()=>{
+          const result=await rumiApi.saveQuickActionConfig(enabled,quickApp.value);
+          if(quickStatus)quickStatus.textContent=result?.ok===false?'Could not save this app shortcut.':'Quick action saved — your Orbie will open '+(apps.find(item=>item.id===quickApp.value)?.label||quickApp.value)+'.';
         };
-        const upBtn=document.createElement('button');upBtn.type='button';upBtn.className='rumi-toolkit-move';upBtn.textContent='↑';upBtn.disabled=idx===0;
-        upBtn.onclick=async()=>{
-          if(idx<=0)return;
-          const copy=[...slots];const [moved]=copy.splice(idx,1);copy.splice(idx-1,0,moved);
-          await rumiApi.saveToolkitSlots(copy);renderRumiNativeSettings();
+      }
+      if(quickStatus)quickStatus.textContent=enabled?'Quick action is on. Choose the app it should launch.':'Quick action is off. The tile stays visible but disabled.';
+      if(restoreQuick){
+        restoreQuick.disabled=false;
+        restoreQuick.onclick=async()=>{
+          await rumiApi.restoreToolkitDefaults();
+          await rumiApi.saveQuickActionConfig(true,'gallery');
+          renderRumiNativeSettings();
         };
-        const dnBtn=document.createElement('button');dnBtn.type='button';dnBtn.className='rumi-toolkit-move';dnBtn.textContent='↓';dnBtn.disabled=idx===slots.length-1;
-        dnBtn.onclick=async()=>{
-          if(idx>=slots.length-1)return;
-          const copy=[...slots];const [moved]=copy.splice(idx,1);copy.splice(idx+1,0,moved);
-          await rumiApi.saveToolkitSlots(copy);renderRumiNativeSettings();
-        };
-        const enBtn=document.createElement('button');enBtn.type='button';enBtn.className='settings-toggle'+(slot.enabled!==false?' is-on':'');
-        enBtn.setAttribute('role','switch');enBtn.setAttribute('aria-checked',String(slot.enabled!==false));enBtn.innerHTML='<span></span>';
-        enBtn.onclick=async()=>{
-          const next=slots.map((s,i)=>i===idx?{...s,enabled:s.enabled===false}:s);
-          await rumiApi.saveToolkitSlots(next);renderRumiNativeSettings();
-        };
-        row.append(idxEl,sel,upBtn,dnBtn,enBtn);
-        tkList.appendChild(row);
-      });
-      if(tkRestoreBtn){
-        tkRestoreBtn.disabled=false;
-        tkRestoreBtn.onclick=async()=>{await rumiApi.restoreToolkitDefaults();renderRumiNativeSettings()};
       }
     }
   }
@@ -1266,6 +1268,10 @@
     try { tg?.BackButton?.show(); } catch (_) {}
   }
   window.ShytphoneOpenApp = openApp;
+  window.ShytphoneOpenAppRoute = (name, section) => {
+    if (name === 'shytlyf' && section === 'todo') lyfTab = 'todo';
+    openApp(name);
+  };
   function closeApp() {
     try { window.SheeshLyf?.close(); } catch (_) {}
     try { window.SheeshLyf2?.close(); } catch (_) {}

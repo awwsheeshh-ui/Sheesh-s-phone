@@ -111,3 +111,43 @@ class RumiGestureMapUnitTest {
         assertFalse(source("RumiPlugin.kt").contains("openInteractionPanel"))
     }
 }
+
+class OrbiInteractionPanelUnitTest {
+    private fun source(name: String): String =
+        File("src/main/java/com/awwsheeshh/sheeshsphone/$name").readText()
+
+    @Test
+    fun `panel is a fixed three by two grid and follows the active mascot theme`() {
+        val controller = source("RumiToolkitController.kt")
+        val start = controller.indexOf("private fun renderInteractionPanel")
+        val end = controller.indexOf("private fun buildMainItems", start)
+        assertTrue("panel renderer exists", start >= 0 && end > start)
+        val renderer = controller.substring(start, end)
+        assertTrue(renderer.contains("items.chunked(3)"))
+        assertTrue(renderer.contains("MascotPrefs.get(context)"))
+        assertFalse(renderer.contains("RumiRadialLayout.computeLayout"))
+        assertTrue(controller.contains("ACTION_SCREENSHOT"))
+        assertTrue(controller.contains("ACTION_TODO"))
+        assertTrue(controller.contains("ACTION_HIDE"))
+        assertTrue(controller.contains("ACTION_PAT"))
+        assertTrue(controller.contains("ACTION_NOTE"))
+        assertTrue(controller.contains("ACTION_QUICK_ACTION"))
+        listOf("\"camera\" ->", "\"todo\" ->", "\"hide\" ->", "\"pat\" ->", "\"note\" ->", "\"quick\" ->").forEach { icon ->
+            assertTrue("missing vector icon $icon", controller.contains(icon))
+        }
+        val service = source("RumiFloatingService.kt")
+        assertTrue(service.contains("\"screenshot\" ->"))
+        assertTrue(service.contains("setTemporaryMood(\"embarrassed\", 3000L)"))
+        assertTrue(service.contains("Click! 📸"))
+        assertTrue(service.contains("ACTION_TOGGLE_HIDE"))
+        val mainActivity = source("MainActivity.kt")
+        assertTrue(mainActivity.contains("open_app_route"))
+        val webApp = File("src/main/assets/public/js/app.js").takeIf { it.exists() }
+            ?: File("../web/js/app.js")
+        if (webApp.exists()) {
+            val appSource = webApp.readText()
+            assertTrue(appSource.contains("window.ShytphoneOpenAppRoute"))
+            assertTrue(appSource.contains("lyfTab = 'todo'"))
+        }
+    }
+}

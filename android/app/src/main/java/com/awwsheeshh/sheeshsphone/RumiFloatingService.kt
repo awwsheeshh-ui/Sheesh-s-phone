@@ -1396,12 +1396,13 @@ class RumiFloatingService : Service() {
      * everywhere and the three call sites cannot drift apart.
      */
     private fun performHomeAction(action: String) {
-        // Study Mode keeps Rumi calm: affection actions are ignored while it is
+        // Study Mode keeps Rumi calm: autonomous actions are ignored while it is
         // on, exactly as the native home-action intent behaved before this was
         // shared with the interaction panel.
-        if (RumiPrefs.isStudyMode(this)) return
+        if (RumiPrefs.isStudyMode(this) && action != "pet" && action != "screenshot") return
         if (isGrey) {
             when (action) {
+                "screenshot" -> { setTemporaryMood("surprised", 2400L); greyView?.showTransient(GreyExpression.SURPRISED, 2400L); showBubble("Click! 📸", 2000L) }
                 "pet" -> if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("embarrassed", 3000L); showBubble(GreyVoice.line("pet")) }
                 "feed" -> { setTemporaryMood("eating", 4200L); showBubble(GreyVoice.line("feed"), 3000L) }
                 "hug" -> { setTemporaryMood("love", 3400L); showBubble(GreyVoice.line("hug"), 2800L) }
@@ -1414,7 +1415,8 @@ class RumiFloatingService : Service() {
         if (isBlue) {
             // BLUE's own reactions: he is startled, blushes, bounces — he does not purr.
             when (action) {
-                "pet" -> if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("embarrassed", 3000L); blueView?.playPreset("wobble"); showBubble(BlueVoice.pet()) }
+                "screenshot" -> { setTemporaryMood("surprised", 2400L); blueView?.playPreset("boing"); showBubble("Click! 📸", 2000L) }
+                "pet" -> { if (RumiPrefs.isSleeping(this)) wakeRumi(); setTemporaryMood("embarrassed", 3000L); blueView?.playPreset("wobble"); showBubble(BlueVoice.pet()) }
                 "feed" -> { setTemporaryMood("eating", 4200L); showBubble(BlueVoice.feed(), 3000L) }
                 "hug" -> { setTemporaryMood("love", 3400L); blueView?.playPreset("boing"); showBubble(BlueVoice.hug(), 2800L) }
                 "play" -> { setTemporaryMood("excited", 5200L); blueView?.playPreset("bounce"); showBubble(BlueVoice.play(), 2400L) }
@@ -1424,7 +1426,8 @@ class RumiFloatingService : Service() {
             return
         }
         when (action) {
-            "pet" -> if (RumiPrefs.isSleeping(this)) wakeRumi() else { setTemporaryMood("love", 2800L); showBubble("Prrrr~ that tickles! ♡") }
+            "screenshot" -> { animationController?.applyManualReaction("happy", "camera", 2800L, "Snap! Saved screenshot ♪"); showBubble("Click! 📸", 2000L) }
+            "pet" -> { if (RumiPrefs.isSleeping(this)) wakeRumi(); setTemporaryMood("embarrassed", 3000L); showBubble("Aww… that feels nice! ♡") }
             "feed" -> { setTemporaryMood("eating", 4200L); showBubble("Nom nom nom! Thank you! 🍓", 3000L) }
             "hug" -> { setTemporaryMood("love", 3400L); showBubble("Squeeeze~ you're my favourite human ♡", 2800L) }
             "play" -> if (!RumiPrefs.isStudyMode(this)) { setTemporaryMood("dance", 5200L); showBubble("Wheee! Let's play!", 2400L) }
