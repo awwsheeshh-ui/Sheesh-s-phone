@@ -43,8 +43,15 @@ object RumiToolkitPreferences {
     private const val PREFS_NAME = "rumi_overlay_prefs"
     private const val KEY_TOOLKIT_SLOTS = "toolkit_slots_v1"
     private const val KEY_OPEN_GESTURE = "toolkit_open_gesture"
+    private const val KEY_QUICK_ACTION_ENABLED = "quick_action_enabled"
+    private const val KEY_QUICK_ACTION_APP = "quick_action_app"
 
     const val ACTION_SCREENSHOT = "screenshot"
+    const val ACTION_TODO = "todo"
+    const val ACTION_HIDE = "hide"
+    const val ACTION_PAT = "pat"
+    const val ACTION_NOTE = "note"
+    const val ACTION_QUICK_ACTION = "quick_action"
     const val ACTION_QUICK_NOTE = "quick_note"
     const val ACTION_LOCK_PHONE = "lock_phone"
     const val ACTION_BACK = "back"
@@ -62,29 +69,48 @@ object RumiToolkitPreferences {
     const val ACTION_OPEN_CAMERA = "open_camera"
 
     val ACTION_CATALOG: List<RumiToolkitActionDef> = listOf(
-        RumiToolkitActionDef(ACTION_SCREENSHOT, "Screenshot", "camera", "#7EB8F7", false, true, "Capture screen with Android MediaProjection consent"),
-        RumiToolkitActionDef(ACTION_QUICK_NOTE, "Quick Note", "note", "#FFD77F", false, true, "Floating note saved locally in Sheesh's Phone"),
-        RumiToolkitActionDef(ACTION_LOCK_PHONE, "Lock", "lock", "#E889B0", false, true, "Lock device screen (Device Admin or Accessibility)"),
-        RumiToolkitActionDef(ACTION_BACK, "Back", "back", "#C7B8F3", false, true, "Perform Android Back (requires optional Accessibility)"),
-        RumiToolkitActionDef(ACTION_FLASHLIGHT, "Flashlight", "flashlight", "#FFE08A", false, true, "Toggle rear camera torch"),
-        RumiToolkitActionDef(ACTION_MEDIA, "Media", "music", "#8FD4A8", true, true, "Open media controls submenu"),
-        RumiToolkitActionDef(ACTION_RUMI_PLAY, "Rumi Play", "play", "#F47D9C", false, false, "Playful random Rumi animation and reaction"),
-        RumiToolkitActionDef(ACTION_HOME, "Home", "home", "#9BE3D6", false, false, "Return to Android home screen"),
-        RumiToolkitActionDef(ACTION_TIMER, "Timer", "timer", "#F5B88E", false, false, "Open Clock / Timers"),
-        RumiToolkitActionDef(ACTION_CLIPBOARD, "Clipboard", "clipboard", "#B6C9F0", false, false, "View or clear current clipboard text"),
-        RumiToolkitActionDef(ACTION_VOLUME, "Volume", "volume", "#A9E0B8", true, false, "Open radial media volume controls"),
-        RumiToolkitActionDef(ACTION_OPEN_APP, "Sheesh App", "app", "#D5C6FF", false, false, "Open Sheesh's Phone launcher"),
-        RumiToolkitActionDef(ACTION_CONNECTIVITY, "Network", "wifi", "#86D4F5", false, false, "Open Wi-Fi & internet quick panel"),
-        RumiToolkitActionDef(ACTION_OPEN_CAMERA, "Camera", "open_camera", "#F7A5AA", false, false, "Launch system camera app")
+        RumiToolkitActionDef(ACTION_SCREENSHOT, "Screenshot", "camera", "#F2B96F", false, true, "Capture the current screen and show the Orbi camera reaction"),
+        RumiToolkitActionDef(ACTION_TODO, "To-do", "todo", "#80D1B1", false, true, "Open To-do inside Shyt Lyf"),
+        RumiToolkitActionDef(ACTION_HIDE, "Hide", "hide", "#A8B5D8", false, true, "Hide the floating Orbi"),
+        RumiToolkitActionDef(ACTION_PAT, "Pat", "pat", "#F08DB4", false, true, "Give the selected Orbi a pat"),
+        RumiToolkitActionDef(ACTION_NOTE, "Note", "note", "#B9A5F4", false, true, "Open Notes in Sheesh's Phone"),
+        RumiToolkitActionDef(ACTION_QUICK_ACTION, "Quick action", "quick", "#F1D16F", false, true, "Launch the app selected in Orbies settings")
     )
 
+    /** All launchable app routes exposed by the Sheesh's Phone launcher. */
+    val QUICK_ACTION_APPS: List<Pair<String, String>> = listOf(
+        "gallery" to "Gallery",
+        "music" to "Music",
+        "musicV2" to "Music v2",
+        "appstore" to "Store",
+        "toolbox" to "Toolbox",
+        "notes" to "Notes",
+        "journal" to "Journal",
+        "sheeshLyf" to "Sheesh's Lyf",
+        "sheeshLyf2" to "Sheesh's Lyf 2",
+        "widgets" to "Widgets",
+        "calculator" to "Calculator",
+        "clock" to "Clock",
+        "todo" to "To-do",
+        "shytlyf" to "Shyt Lyf",
+        "settings" to "Settings",
+        "rumiHome" to "Orbies",
+        "goals" to "Goals",
+        "refocus" to "Re-Focus",
+        "records" to "Records",
+        "browser" to "Browser",
+        "rumiDaily" to "Daily check-in",
+        "rumiAi" to "Rumi AI",
+        "geminiRumi" to "Gemini Rumi",
+        "claudeRumi" to "Claude Rumi"
+    )
     val DEFAULT_SLOT_IDS: List<String> = listOf(
         ACTION_SCREENSHOT,
-        ACTION_QUICK_NOTE,
-        ACTION_LOCK_PHONE,
-        ACTION_BACK,
-        ACTION_FLASHLIGHT,
-        ACTION_MEDIA
+        ACTION_TODO,
+        ACTION_HIDE,
+        ACTION_PAT,
+        ACTION_NOTE,
+        ACTION_QUICK_ACTION
     )
 
     fun defaultSlots(): List<RumiToolkitSlotConfig> =
@@ -145,8 +171,17 @@ object RumiToolkitPreferences {
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun getSlots(ctx: Context): List<RumiToolkitSlotConfig> =
-        parseSlotsJson(prefs(ctx).getString(KEY_TOOLKIT_SLOTS, null))
+    fun getSlots(ctx: Context): List<RumiToolkitSlotConfig> {
+        val stored = parseSlotsJson(prefs(ctx).getString(KEY_TOOLKIT_SLOTS, null))
+        val required = DEFAULT_SLOT_IDS.toSet()
+        val valid = stored.size == DEFAULT_SLOT_IDS.size && stored.map { it.actionId }.toSet() == required
+        if (!valid) {
+            val defaults = defaultSlots()
+            saveSlots(ctx, defaults)
+            return defaults
+        }
+        return DEFAULT_SLOT_IDS.map { id -> stored.first { it.actionId == id } }
+    }
 
     fun getActiveSlots(ctx: Context): List<RumiToolkitSlotConfig> {
         val all = getSlots(ctx).filter { it.enabled && isKnownAction(it.actionId) }
@@ -157,6 +192,23 @@ object RumiToolkitPreferences {
         val sanitized = slots.filter { isKnownAction(it.actionId) }
         val toSave = if (sanitized.isEmpty()) defaultSlots() else sanitized
         prefs(ctx).edit().putString(KEY_TOOLKIT_SLOTS, serializeSlotsJson(toSave)).apply()
+    }
+
+    fun isQuickActionEnabled(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_QUICK_ACTION_ENABLED, true)
+
+    fun getQuickActionApp(ctx: Context): String {
+        val stored = prefs(ctx).getString(KEY_QUICK_ACTION_APP, "gallery") ?: "gallery"
+        return if (QUICK_ACTION_APPS.any { it.first == stored }) stored else "gallery"
+    }
+
+    fun saveQuickActionConfig(ctx: Context, enabled: Boolean, appId: String): Boolean {
+        if (QUICK_ACTION_APPS.none { it.first == appId }) return false
+        prefs(ctx).edit()
+            .putBoolean(KEY_QUICK_ACTION_ENABLED, enabled)
+            .putString(KEY_QUICK_ACTION_APP, appId)
+            .apply()
+        return true
     }
 
     fun restoreDefaults(ctx: Context): List<RumiToolkitSlotConfig> {
@@ -198,5 +250,10 @@ object RumiToolkitPreferences {
             .put("openGesture", getOpenGesture(ctx))
             .put("slots", slotsArr)
             .put("catalog", catalogArr)
+            .put("quickActionEnabled", isQuickActionEnabled(ctx))
+            .put("quickActionApp", getQuickActionApp(ctx))
+            .put("quickActionApps", JSONArray().apply {
+                QUICK_ACTION_APPS.forEach { (id, label) -> put(JSONObject().put("id", id).put("label", label)) }
+            })
     }
 }
