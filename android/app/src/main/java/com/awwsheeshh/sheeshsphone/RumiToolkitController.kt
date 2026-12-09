@@ -687,10 +687,10 @@ class RumiToolkitController(
         val tileFillAlpha = when (mascot) { Mascot.RUMI -> 22; Mascot.BLUE -> 30; Mascot.GREY -> 34 }
         val tileStrokeAlpha = when (mascot) { Mascot.RUMI -> 48; Mascot.BLUE -> 78; Mascot.GREY -> 88 }
         val actionAccents = when (mascot) {
-            Mascot.RUMI -> intArrayOf("#F2B96F", "#79D0B4", "#A7B4E4", "#F29ABC", "#BBA5F4", "#E8CB78")
-            Mascot.BLUE -> intArrayOf("#F2C77D", "#70D6D9", "#83A9E7", "#9ECBF8", "#A3B9F3", "#78D9E2")
-            Mascot.GREY -> intArrayOf("#E0C58F", "#A5D5C8", "#B8C2D0", "#D1A6B9", "#C0C8D6", "#D8DCE5")
-        }.map(Color::parseColor)
+            Mascot.RUMI -> listOf("#F2B96F", "#79D0B4", "#A7B4E4", "#F29ABC", "#BBA5F4", "#E8CB78")
+            Mascot.BLUE -> listOf("#F2C77D", "#70D6D9", "#83A9E7", "#9ECBF8", "#A3B9F3", "#78D9E2")
+            Mascot.GREY -> listOf("#E0C58F", "#A5D5C8", "#B8C2D0", "#D1A6B9", "#C0C8D6", "#D8DCE5")
+        }.map { Color.parseColor(it) }
         val headingText = when (mascot) {
             Mascot.RUMI -> "RUMI  ·  SOFT BLOOM"
             Mascot.BLUE -> "BLUE  ·  COOL CURRENT"
