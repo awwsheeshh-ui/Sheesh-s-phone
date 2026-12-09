@@ -76,7 +76,6 @@ class SheeshBackupEngineUnitTest {
             .put("app_profiles", JSONArray())
         var rumiToolkit = JSONObject().put("open_gesture", "double_tap").put("slots", JSONArray().put(JSONObject().put("actionId", "quick_note").put("enabled", true)))
         var rumiDailyReports = JSONObject().put("version", 1).put("snapshots", JSONObject()).put("reports", JSONObject())
-        var rumiAiDiagnostics = JSONObject().put("version", RumiAiReportStore.SCHEMA_VERSION)
 
         fun copyStateFrom(other: InMemoryBackupGateway) {
             snapshots.clear(); snapshots.putAll(other.snapshots)
@@ -89,7 +88,6 @@ class SheeshBackupEngineUnitTest {
             rumiCustom = JSONObject(other.rumiCustom.toString())
             rumiToolkit = JSONObject(other.rumiToolkit.toString())
             rumiDailyReports = JSONObject(other.rumiDailyReports.toString())
-            rumiAiDiagnostics = JSONObject(other.rumiAiDiagnostics.toString())
         }
 
         fun cloneGateway(): InMemoryBackupGateway = InMemoryBackupGateway().also { it.copyStateFrom(this) }
@@ -131,14 +129,6 @@ class SheeshBackupEngineUnitTest {
         override fun importRumiToolkitJson(obj: JSONObject) { rumiToolkit = JSONObject(obj.toString()) }
         override fun exportRumiDailyReportsJson(scope: String) = JSONObject(rumiDailyReports.toString())
         override fun importRumiDailyReportsJson(scope: String, obj: JSONObject): Boolean { rumiDailyReports = JSONObject(obj.toString()); return true }
-        override fun exportRumiAiDiagnosticsJson(scope: String) = JSONObject(rumiAiDiagnostics.toString())
-        override fun importRumiAiDiagnosticsJson(scope: String, obj: JSONObject): Boolean {
-            // Mirrors RumiAiReportStore.importBackup: reject a payload this build
-            // cannot understand instead of storing nonsense.
-            if (!RumiAiReportStore.isValidPayload(obj)) return false
-            rumiAiDiagnostics = JSONObject(obj.toString())
-            return true
-        }
     }
 
     private class InMemoryMetaStore : BackupMetadataStore {
@@ -265,7 +255,6 @@ class SheeshBackupEngineUnitTest {
         h.gateway.putSnapshot(scope, "todos", """[{"id":"t1","title":"Buy milk","done":false}]""", 2)
         h.gateway.putSnapshot(scope, "goals", """{"goals":[{"id":"g1","title":"Ship Backup Engine"}],"tasks":[]}""", 1)
         h.gateway.putSnapshot(scope, "claude_journal", """[{"id":"j1","body":"Great day"}]""", 4)
-        h.gateway.putSnapshot(scope, "claude_journal2", """[{"id":"b2","kind":"book","title":"2027","coverText":"2027","daily":true,"startDay":"2026-12-07"}]""", 2)
         h.gateway.putSnapshot(scope, "sheeshlyf2", """{"plans":[{"id":"p1","title":"2026"}]}""", 1)
         h.gateway.putSnapshot(scope, "music_playlists", """[{"id":"pl1","name":"Focus"}]""", 1)
         h.gateway.putSnapshot(scope, "preferences", """{"shytphone-launcher-layout-v3":"{}"}""", 1)
@@ -316,24 +305,10 @@ class SheeshBackupEngineUnitTest {
             .put("snapshots", JSONObject().put("2026-12-06", JSONObject().put("capturedAt", 1_796_585_000_000L).put("sources", JSONObject().put("todo", JSONObject().put("available", true)))))
             .put("reports", JSONObject().put("2026-12-06", JSONObject().put("status", "ready").put("reportId", "rumi-report:test:2026-12-06").put("content", "Pending report")))
 
-        // A complete local-AI acceptance report, as the on-device gate writes it.
-        h.gateway.rumiAiDiagnostics = JSONObject().put("version", RumiAiReportStore.SCHEMA_VERSION)
-            .put("saved_at", 1_796_585_000_000L)
-            .put("report", RumiAiReportStore.normalizeForSave(
-                JSONObject().put("passed", true)
-                    .put("device", JSONObject().put("model", "CPH2757").put("socModel", "SM8750"))
-                    .put("phases", JSONArray()
-                        .put(JSONObject().put("name", "verify_checksum").put("ok", true))
-                        .put(JSONObject().put("name", "initialize_engine").put("ok", true))
-                        .put(JSONObject().put("name", "conversation").put("ok", true))
-                        .put(JSONObject().put("name", "tool_call").put("ok", true))
-                        .put(JSONObject().put("name", "release_resources").put("ok", true)))
-            )!!)
-
         val createRes = h.engine.createBackup(BackupCreateOptions(description = "Full test", backupType = BackupType.FULL))
         assertTrue(createRes.success)
         val backupId = createRes.manifest!!.backupId
-        assertEquals(17, createRes.manifest!!.modules.size)
+        assertEquals(14, createRes.manifest!!.modules.size)
         assertEquals(2, createRes.manifest!!.files.size)
 
         // SAF export + import stream round-trip
@@ -349,7 +324,6 @@ class SheeshBackupEngineUnitTest {
         h.gateway.omnitrixSec = null
         h.gateway.notePin = null
         h.gateway.rumiDailyReports = JSONObject().put("version", 1).put("snapshots", JSONObject()).put("reports", JSONObject())
-        h.gateway.rumiAiDiagnostics = JSONObject().put("version", RumiAiReportStore.SCHEMA_VERSION)
 
         val importedDesc = h.localProvider.importFromStream(ByteArrayInputStream(exportedBytes.toByteArray()), "portable.sheeshbackup")
         assertEquals(backupId, importedDesc.backupId)
@@ -371,10 +345,6 @@ class SheeshBackupEngineUnitTest {
         assertEquals("Cozy", restoredHome.optJSONArray("outfits")?.optJSONObject(0)?.optString("name"))
         assertEquals("Pending report", h.gateway.rumiDailyReports.optJSONObject("reports")?.optJSONObject("2026-12-06")?.optString("content"))
         assertEquals(1, h.gateway.rumiDailyReports.optJSONObject("snapshots")?.length())
-        val restoredAi = h.gateway.rumiAiDiagnostics.optJSONObject("report")
-        assertEquals("CPH2757", restoredAi?.optJSONObject("device")?.optString("model"))
-        assertEquals(5, restoredAi?.optJSONArray("phases")?.length())
-        assertTrue("The acceptance verdict must survive the round trip.", restoredAi?.optBoolean("passed") == true)
         assertEquals("""{"theme":"light"}""", h.gateway.kv["shytphone:user:1:shytphone-phone-ui-v1"])
         assertEquals(1, h.gateway.listMedia("gallery").size)
         assertTrue(File(h.gateway.listMedia("gallery").first().filePath).exists())
@@ -731,4 +701,3 @@ class SheeshBackupEngineUnitTest {
         assertFalse(h2.engine.driveProvider!!.isAvailable())
     }
 }
-

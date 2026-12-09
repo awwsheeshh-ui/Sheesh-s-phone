@@ -50,7 +50,7 @@ class RumiReminderSchedulerUnitTest {
         assertNotEquals(one, RumiReminderScheduler.uniqueName("other", "todo:42", 1))
     }
 
-    @Test fun workerRejectsCompletedStaleAndPausedItemsWithoutNotificationPermission() {
+    @Test fun workerRejectsCompletedStalePausedAndPermissionDeniedItems() {
         val item = JSONObject().put("generation", 4).put("completed", false).put("done", false)
         val policy = JSONObject().put("paused", false).put("notificationsEnabled", true)
         assertTrue(RumiReminderScheduler.shouldDeliver(item, 4, policy))
@@ -58,7 +58,7 @@ class RumiReminderSchedulerUnitTest {
         assertFalse(RumiReminderScheduler.shouldDeliver(JSONObject(item.toString()).put("completed", true), 4, policy))
         assertFalse(RumiReminderScheduler.shouldDeliver(JSONObject(item.toString()).put("done", true), 4, policy))
         assertFalse(RumiReminderScheduler.shouldDeliver(item, 4, JSONObject(policy.toString()).put("paused", true)))
-        assertTrue(RumiReminderScheduler.shouldDeliver(item, 4, JSONObject(policy.toString()).put("notificationsEnabled", false)))
+        assertFalse(RumiReminderScheduler.shouldDeliver(item, 4, JSONObject(policy.toString()).put("notificationsEnabled", false)))
     }
 
     @Test fun accountabilityEscalatesButStopsAtConfiguredCap() {
@@ -69,7 +69,7 @@ class RumiReminderSchedulerUnitTest {
         assertNull(RumiReminderScheduler.nextAccountabilityLevel(1, 1))
     }
 
-    @Test fun bubbleReminderPlansAreNetworkIndependentAndAccountNamesAreOpaque() {
+    @Test fun notificationPlansAreNetworkIndependentAndAccountNamesAreOpaque() {
         val accountHash = RumiReminderScheduler.stableHash("12345")
         assertEquals(24, accountHash.length)
         assertFalse(accountHash.contains("12345"))

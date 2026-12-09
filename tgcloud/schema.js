@@ -50,14 +50,6 @@ export const userClaudeJournal = table('user_claude_journal', {
   updatedAt: integer('updated_at').notNull().default(sql`(unixepoch())`),
 });
 
-// Journal 2 is a separate app from Journal and Claude Journal. It keeps its own
-// snapshot so none of them can overwrite another's pages.
-export const userClaudeJournal2 = table('user_claude_journal2', {
-  userId: integer('user_id').primaryKey(),
-  entries: json('entries').notNull(),
-  updatedAt: integer('updated_at').notNull().default(sql`(unixepoch())`),
-});
-
 // Sheesh's Lyf 2 is a separate app from Sheesh's Lyf and Shyt Lyf.
 export const userSheeshLyf2 = table('user_sheesh_lyf2', {
   userId: integer('user_id').primaryKey(),
@@ -310,4 +302,3 @@ export const appAccessVisits = table('app_access_visits', {
   lastName: text('last_name'),
   username: text('username'),
 });
-

@@ -16,13 +16,9 @@ class SheeshDatabaseHelper private constructor(context: Context) :
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
         db.enableWriteAheadLogging()
-        // Deleted Rumi memories must actually be overwritten inside the database pages, not just unlinked.
-        runCatching { db.rawQuery("PRAGMA secure_delete = ON", null).use { it.moveToFirst() } }
     }
 
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL(RumiSchema.CREATE_DOCS)
-        db.execSQL(RumiSchema.CREATE_INDEX)
         db.execSQL(
             """
             CREATE TABLE IF NOT EXISTS kv_store (
@@ -171,32 +167,6 @@ class SheeshDatabaseHelper private constructor(context: Context) :
         if (!hasColumn(db, "note_pin_settings", "locked_until")) {
             db.execSQL("ALTER TABLE note_pin_settings ADD COLUMN locked_until INTEGER NOT NULL DEFAULT 0")
         }
-    }
-
-    /** Rumi document collections (backed-up partition only). See [RumiCollections]. */
-    fun loadDocs(collection: String): String {
-        require(collection in RumiCollections.DB_BACKED) { "not a database-backed collection" }
-        val rows = ArrayList<String>()
-        readableDatabase.rawQuery("SELECT json FROM rumi_docs WHERE collection = ? ORDER BY updated_at DESC", arrayOf(collection)).use { c -> while (c.moveToNext()) rows.add(c.getString(0)) }
-        return RumiSchema.fromRows(collection, rows)
-    }
-
-    /** Replaces the collection atomically; rows that are no longer present are DELETEd (and overwritten by secure_delete). */
-    fun replaceDocs(collection: String, json: String) {
-        require(collection in RumiCollections.DB_BACKED) { "not a database-backed collection" }
-        val rows = RumiSchema.toRows(collection, json)
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            db.delete("rumi_docs", "collection = ?", arrayOf(collection))
-            val now = System.currentTimeMillis()
-            rows.forEachIndexed { i, (id, doc) ->
-                val cv = ContentValues()
-                cv.put("collection", collection); cv.put("id", id); cv.put("json", doc); cv.put("updated_at", now - i)
-                db.insertWithOnConflict("rumi_docs", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
-            }
-            db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
     }
 
     fun getAllKvJson(scope: String): String {
@@ -937,7 +907,7 @@ class SheeshDatabaseHelper private constructor(context: Context) :
 
     companion object {
         private const val DB_NAME = "sheesh_phone.db"
-        private const val DB_VERSION = 4
+        private const val DB_VERSION = 3
 
         @Volatile
         private var instance: SheeshDatabaseHelper? = null

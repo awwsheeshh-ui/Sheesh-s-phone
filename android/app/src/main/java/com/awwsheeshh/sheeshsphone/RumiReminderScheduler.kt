@@ -1,11 +1,13 @@
 package com.awwsheeshh.sheeshsphone
 
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
@@ -14,7 +16,9 @@ import androidx.work.WorkManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
+import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -46,7 +50,7 @@ internal object RumiReminderScheduler {
     fun shouldDeliver(item: JSONObject, expectedGeneration: Int, policy: JSONObject): Boolean =
         item.optInt("generation", 0) == expectedGeneration &&
             !item.optBoolean("completed", false) && !item.optBoolean("done", false) &&
-            !policy.optBoolean("paused", false)
+            !policy.optBoolean("paused", false) && policy.optBoolean("notificationsEnabled", true)
 
     fun nextAccountabilityLevel(delivered: Int, maximum: Int): Int? {
         val cap = maximum.coerceIn(1, 4)
@@ -172,23 +176,18 @@ internal object RumiReminderScheduler {
         }
     }
 
-    /**
-     * Applies a reminder action. Returns false when there was nothing to act on
-     * (unknown reminder, stale generation, or a non-snoozable kind), so a caller
-     * drawing a button can tell the user the tap did not do what it said.
-     */
-    internal fun handleAction(context: Context, accountHash: String, reminderId: String, generation: Int, action: String): Boolean {
+    internal fun handleAction(context: Context, accountHash: String, reminderId: String, generation: Int, action: String) {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val prefix = "$PREF_PREFIX$accountHash:"
         val schedules = parseObject(prefs.getString(prefix + "schedules", null))
-        val item = schedules.optJSONObject(reminderId) ?: return false
-        if (item.optInt("generation", 0) != generation) return false
+        val item = schedules.optJSONObject(reminderId) ?: return
+        if (item.optInt("generation", 0) != generation) return
         val id = notificationId(accountHash, reminderId)
         runCatching { NotificationManagerCompat.from(app).cancel(id) }
         when (action) {
             RumiReminderActionReceiver.ACTION_SNOOZE -> {
-                if (item.optString("kind") != "task") return false
+                if (item.optString("kind") != "task") return
                 val at = System.currentTimeMillis() + 30 * 60_000L
                 enqueueAt(app, accountHash, item, at)
             }
@@ -206,7 +205,6 @@ internal object RumiReminderScheduler {
                 }
             }
         }
-        return true
     }
 
     internal fun runReminder(context: Context, accountHash: String, reminderId: String, generation: Int): Boolean {
@@ -218,6 +216,7 @@ internal object RumiReminderScheduler {
         val item = schedules.optJSONObject(reminderId) ?: return false
         if (!shouldDeliver(item, generation, policy)) return false
         if (!integrationAllows(policy, item.optString("kind"))) return false
+        if (!notificationsAllowed(app)) return false
         val zone = if (item.optBoolean("useDeviceZone", false)) ZoneId.systemDefault() else runCatching { ZoneId.of(item.optString("timeZone")) }.getOrDefault(ZoneId.systemDefault())
         val now = ZonedDateTime.now(zone)
         val quiet = quietUntil(now, policy.optBoolean("quietEnabled", true), policy.optInt("quietStart", 23), policy.optInt("quietEnd", 6))
@@ -240,22 +239,8 @@ internal object RumiReminderScheduler {
             return false
         }
         val level = nextLevel ?: return false
-        // Alarm and WorkManager can both fire for the same generation: only the first claim delivers.
-        if (item.optBoolean("exact", false) && !RumiExactAlarms.claimDelivery(app, accountHash, reminderId, generation)) return false
-        val body = item.optString("body", "I’m here when you’re ready.").take(300)
-        val message = if (level > 1) "$body · gentle check-in $level" else body
-        // The bubble is the only surface this reminder gets, so it carries the
-        // same actions the notification would: snooze through the shared
-        // receiver path, dismiss, or open the list it came from.
-        val actions = JSONArray().apply {
-            if (item.optString("kind") == "task") {
-                put(JSONObject().put("id", "snooze_reminder").put("label", "Snooze 30 min")
-                    .put("accountHash", accountHash).put("reminderId", reminderId).put("generation", generation))
-            }
-            put(JSONObject().put("id", "dismiss").put("label", "Dismiss"))
-            put(JSONObject().put("id", "open_tasks").put("label", "Open tasks"))
-        }
-        deliverBubble(app, prefs, message, actions.toString())
+        val notificationId = notificationId(accountHash, reminderId)
+        postNotification(app, accountHash, item, notificationId, level)
         prefs.edit().putInt(dedupeKey, level).apply()
         if (item.optBoolean("repeatDaily", false)) {
             enqueueNextDay(app, accountHash, reminderId, item)
@@ -294,8 +279,6 @@ internal object RumiReminderScheduler {
             .addTag(TAG)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, request)
-        // User-set, explicit-time reminders also get an alarm. WorkManager stays as the fallback; delivery is claimed once.
-        if (item.optBoolean("exact", false)) RumiExactAlarms.arm(context, account, item)
     }
 
     private fun enqueueAt(context: Context, account: String, item: JSONObject, at: Long) {
@@ -330,46 +313,46 @@ internal object RumiReminderScheduler {
     private fun cancelWork(context: Context, account: String, item: JSONObject) {
         val manager = WorkManager.getInstance(context)
         manager.cancelUniqueWork(uniqueName(account, item.optString("id"), item.optInt("generation", 1)))
-        RumiExactAlarms.cancel(context, account, item)
     }
 
-    /** Deliver reminders through Rumi's floating speech bubble, never the notification shade. */
-    /**
-     * Entry point for native background nudges: same bubble, same queue, same
-     * "delivered is not acked" ledger as everything else Rumi says out loud.
-     */
-    internal fun deliverNudge(context: Context, message: String, actionsJson: String) {
-        val app = context.applicationContext
-        deliverBubble(app, app.getSharedPreferences(PREFS, Context.MODE_PRIVATE), message, actionsJson)
-    }
-
-    private fun deliverBubble(context: Context, prefs: android.content.SharedPreferences, message: String, actionsJson: String = "[]") {
-        val clean = message.take(300)
-        val intent = Intent(context, RumiFloatingService::class.java).apply {
-            action = RumiFloatingService.ACTION_DAILY_REMINDER
-            putExtra(RumiFloatingService.EXTRA_DAILY_MESSAGE, clean)
-            putExtra(RumiFloatingService.EXTRA_ACTIONS, actionsJson)
+    private fun postNotification(context: Context, accountHash: String, item: JSONObject, id: Int, level: Int) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL) == null) {
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Rumi reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Local reminders from Rumi Daily"
+            })
         }
-        val delivered = if (RumiFloatingService.isRunning && !RumiPrefs.isHidden(context)) {
-            runCatching { context.startService(intent) }.isSuccess
-        } else false
-        if (!delivered) {
-            val queue = runCatching { JSONArray(prefs.getString("pending_bubble_messages", "[]")) }.getOrDefault(JSONArray())
-            queue.put(clean)
-            while (queue.length() > 5) queue.remove(0)
-            prefs.edit().putString("pending_bubble_messages", queue.toString()).apply()
+        val route = item.optString("route", if (item.optString("kind") == "task") "todo" else "rumi-daily")
+        val intent = Intent(context, MainActivity::class.java).apply {
+            action = "${context.packageName}.OPEN_RUMI_DAILY"
+            putExtra("open_rumi_daily", true)
+            putExtra("rumi_route", route)
+            putExtra("rumi_reminder_id", item.optString("id"))
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
-    }
-
-    internal fun consumePendingBubble(context: Context): String? {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val queue = runCatching { JSONArray(prefs.getString("pending_bubble_messages", "[]")) }.getOrDefault(JSONArray())
-        if (queue.length() == 0) return null
-        val message = queue.optString(0).takeIf { it.isNotBlank() } ?: return null
-        val remaining = JSONArray()
-        for (i in 1 until queue.length()) remaining.put(queue.optString(i))
-        prefs.edit().putString("pending_bubble_messages", remaining.toString()).apply()
-        return message
+        val pending = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val suffix = if (level > 1) " · check-in $level" else ""
+        val title = item.optString("title", "Rumi Daily").take(100) + suffix
+        val body = item.optString("body", "I’m here when you’re ready.").take(300)
+        val notification = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title).setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(true).setContentIntent(pending).setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        if (item.optString("kind") == "task") {
+            notification.addAction(android.R.drawable.ic_lock_idle_alarm, "Snooze 30 min", actionPending(context, accountHash, item, RumiReminderActionReceiver.ACTION_SNOOZE, id xor 0x10000000))
+        }
+        notification.addAction(android.R.drawable.ic_menu_close_clear_cancel, "Dismiss today", actionPending(context, accountHash, item, RumiReminderActionReceiver.ACTION_DISMISS, id xor 0x20000000))
+        runCatching { NotificationManagerCompat.from(context).notify(id, notification.build()) }
+        // If the system-wide companion is already running, let her speak the reminder too.
+        // The Android notification remains the reliable fallback when the overlay is stopped/hidden.
+        if (item.optString("kind") == "checkin" && RumiFloatingService.isRunning) {
+            val companionIntent = Intent(context, RumiFloatingService::class.java).apply {
+                action = RumiFloatingService.ACTION_DAILY_REMINDER
+                putExtra(RumiFloatingService.EXTRA_DAILY_MESSAGE, body)
+            }
+            runCatching { context.startService(companionIntent) }
+        }
     }
 
     private fun actionPending(context: Context, account: String, item: JSONObject, action: String, requestCode: Int): PendingIntent {

@@ -10,7 +10,6 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 
 /**
@@ -64,18 +63,7 @@ class RefocusAccessibilityService : AccessibilityService() {
         override fun run() {
             val pkg = lastPkg
             val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-            if (pm?.isInteractive != false) {
-                val now = System.currentTimeMillis()
-                if (pkg != null) {
-                    enforce(pkg)
-                    RefocusEngine.limitWarning(this@RefocusAccessibilityService, pkg, now)?.let {
-                        Toast.makeText(this@RefocusAccessibilityService, "$it min left on ${appLabel(pkg)}", Toast.LENGTH_LONG).show()
-                    }
-                }
-                RefocusEngine.dueReminder(this@RefocusAccessibilityService, now)?.let { (name, poster) ->
-                    try { startActivity(RefocusReminderActivity.intentFor(this@RefocusAccessibilityService, name, poster)) } catch (_: Exception) {}
-                }
-            }
+            if (pkg != null && pm?.isInteractive != false) enforce(pkg)
             handler.postDelayed(this, TICK_MS)
         }
     }
@@ -118,7 +106,7 @@ class RefocusAccessibilityService : AccessibilityService() {
     // ---- app blocking ---------------------------------------------------------
 
     private fun enforce(pkg: String) {
-        val decision = RefocusEngine.evaluate(this, pkg) ?: guardWindows() ?: return
+        val decision = RefocusEngine.evaluate(this, pkg) ?: return
         val now = System.currentTimeMillis()
         if (pkg == lastBlockPkg && now - lastBlockAt < 1200L) return
         lastBlockPkg = pkg
@@ -136,26 +124,6 @@ class RefocusAccessibilityService : AccessibilityService() {
         }, 150L)
     }
 
-    private fun appLabel(pkg: String): String = try {
-        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
-    } catch (_: Exception) { pkg }
-
-    /** Strict protection: a blocked app showing in a split-screen or floating window. */
-    private fun guardWindows(): RefocusDecision? {
-        if (!RefocusEngine.flags(this).windowGuard) return null
-        return try {
-            for (w in windows) {
-                if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
-                val p = w.root?.packageName?.toString() ?: continue
-                val d = RefocusEngine.evaluate(this, p)
-                if (d != null && d.kind != "home") return d
-            }
-            null
-        } catch (_: Exception) {
-            null
-        }
-    }
-
     // ---- Shorts / Reels / websites (best effort) ------------------------------
 
     private fun inspect(pkg: String) {
@@ -164,14 +132,14 @@ class RefocusAccessibilityService : AccessibilityService() {
         val flags = RefocusEngine.flags(this)
         val isYt = pkg == RefocusEngine.YOUTUBE && flags.youtubeShorts
         val isIg = pkg == RefocusEngine.INSTAGRAM && flags.instagramReels
-        val isBrowser = BROWSER_URL_BARS.containsKey(pkg) && (flags.sites.isNotEmpty() || flags.adult || flags.studySites != null)
+        val isBrowser = flags.sites.isNotEmpty() && BROWSER_URL_BARS.containsKey(pkg)
         if (!isYt && !isIg && !isBrowser) return
         lastInspectAt = now
         val root = rootInActiveWindow ?: return
         when {
-            isYt -> handleShorts(root, pkg, YT_SHORTS_IDS, flags.ytFirst, "Shorts")
-            isIg -> handleShorts(root, pkg, IG_REELS_IDS, flags.igFirst, "Reels")
-            isBrowser -> handleUrl(root, pkg, flags)
+            isYt -> handleShorts(root, pkg, YT_SHORTS_IDS, flags.allowFirst, "Shorts")
+            isIg -> handleShorts(root, pkg, IG_REELS_IDS, flags.allowFirst, "Reels")
+            isBrowser -> handleUrl(root, pkg, flags.sites)
         }
     }
 
@@ -205,18 +173,11 @@ class RefocusAccessibilityService : AccessibilityService() {
         }
     }
 
-    private val ADULT_WORDS = listOf("porn", "xxx", "xvideos", "xnxx", "xhamster", "redtube", "youporn", "brazzers", "onlyfans", "hentai", "nsfw")
-
-    private fun handleUrl(root: AccessibilityNodeInfo, pkg: String, flags: RefocusFlags) {
+    private fun handleUrl(root: AccessibilityNodeInfo, pkg: String, sites: List<String>) {
         val id = BROWSER_URL_BARS[pkg] ?: return
         val node = root.findAccessibilityNodeInfosByViewId(id)?.firstOrNull() ?: return
-        val url = node.text?.toString()?.trim()?.lowercase() ?: return
-        // Empty text or text with spaces is the hint / a search query, not an address.
-        if (url.isEmpty() || url.contains(' ')) return
-        val blocked = flags.sites.any { url.contains(it) } ||
-            (flags.adult && ADULT_WORDS.any { url.contains(it) }) ||
-            (flags.studySites != null && url.contains('.') && flags.studySites.none { url.contains(it) })
-        if (blocked) {
+        val url = node.text?.toString()?.lowercase() ?: return
+        if (sites.any { url.contains(it) }) {
             performGlobalAction(GLOBAL_ACTION_HOME)
             Toast.makeText(this, "Website blocked by Re-Focus", Toast.LENGTH_SHORT).show()
         }

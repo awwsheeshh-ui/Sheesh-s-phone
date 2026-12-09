@@ -607,24 +607,6 @@ window.ShytphoneClaudeJournalCore = core;
 window.ShytphoneClaudeJournal = {
   open() { if (!J.loaded) load(); else { syncButtons(); render(); } },
   close: leave, back,
-  /** Rumi-authored note written on the user's explicit request ("journal: ..."). Idempotent per requestId. */
-  createRumiNote(content, metadata = {}) {
-    const text = String(content || '').trim().slice(0, 4000), requestId = String(metadata?.requestId || '').slice(0, 100);
-    if (!text || !requestId) return {ok:false, retryable:false, error:'invalid_note'};
-    if (!J.loaded) { load(); return {ok:false, retryable:true, error:'journal_loading'}; }
-    const id = 'rumi-note:' + requestId, bookId = 'rumi-notes-book', date = new Date().toISOString().slice(0, 10);
-    if (J.entries.some(entry => entry.id === id)) return {ok:true, created:false, id};
-    if (!J.entries.some(entry => entry.id === bookId)) J.entries.push({id:bookId, kind:'book', title:'Notes from Rumi chat', content:'', date, cover:4, category:'Personal'});
-    J.entries.push({id, kind:'page', bookId, title:'Journal note', content:text, date, updatedAt:Date.now(), order:J.entries.filter(entry => entry.bookId === bookId).length, page:{style:defaultStyle(), objects:[{id:'rumi-note-text', type:'text', text, x:70, y:70, w:760, size:22, color:'#222', ...textBox(text, 22, 760, {})}]}});
-    persist(); syncButtons();
-    return {ok:true, created:true, id};
-  },
-  removeRumiNote(requestId) {
-    const id = 'rumi-note:' + String(requestId || '');
-    if (!J.loaded || !J.entries.some(entry => entry.id === id)) return {ok:false, error:'not_found'};
-    J.entries = J.entries.filter(entry => entry.id !== id); persist(); syncButtons();
-    return {ok:true};
-  },
   createRumiReport(reportDate, content, metadata = {}) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(reportDate||'')) || !String(content||'').trim()) return {ok:false, retryable:false, error:'invalid_report'};
     if (!J.loaded) { load(); return {ok:false, retryable:true, error:'journal_loading'}; }

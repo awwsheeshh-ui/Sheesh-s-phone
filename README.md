@@ -13,7 +13,6 @@
   - **Music & Music v2**: Dual music players with chunked local audio streaming, playlists, sleep timer, playback speed, equalizer UI, and MediaSession lock-screen controls. Import audio files or folders directly from Android storage via Storage Access Framework (SAF).
   - **Gallery**: Private photo grid with SAF multi-image import, full-screen viewer, and multi-select delete.
   - **Omnitrix Lock Screen**: Optional interactive Ben 10 Omnitrix dial lock screen with local salted PBKDF2 PIN verification and rate limiting.
-  - **BLUE and GREY floating mascots**: selectable jelly companions in Rumi's Home; see [`docs/BLUE_MASCOT.md`](docs/BLUE_MASCOT.md).
   - **Rumi Companion, Calculator, Clock & Browser**: Full floating companion pet, offline utilities, and connectivity-aware web browser.
 - **Native Android Persistence**:
   - Backed by SQLite (`sheesh_phone.db`), app-private media directories (`filesDir/media/{gallery,music,journal}`), Android Storage Access Framework (SAF) file/folder pickers, the modular **Sheesh Backup Engine** (versioned `.sheeshbackup` archives, AES-256-GCM encryption, incremental chains, WorkManager auto-backups, optional Google Drive `appDataFolder` sync), native haptics, status bar theming, and hardware back button routing.
@@ -41,4 +40,3 @@ For full technical audit, backup system guides, and Android build/install instru
 - [`docs/BACKUP_RESTORE_GUIDE.md`](docs/BACKUP_RESTORE_GUIDE.md)
 - [`docs/GOOGLE_DRIVE_SETUP.md`](docs/GOOGLE_DRIVE_SETUP.md)
 - [`docs/BACKUP_MIGRATIONS.md`](docs/BACKUP_MIGRATIONS.md)
-- [`docs/RUMI_LOCAL_AI.md`](docs/RUMI_LOCAL_AI.md) — on-device LiteRT-LM inference: pinned artifact, module isolation, and the acceptance gate

@@ -75,12 +75,6 @@ jobs:
               ERR_MSG=$(tail -n 30 /tmp/gradle-debug.log | tr '\n' ' ' | cut -c1-1200)
             fi
             echo "::error::Debug Gradle build failed: $ERR_MSG"
-
-            # The summary above is length-capped, which hides exactly the detail
-            # needed to fix a failure. Emit focused annotations instead: full
-            # compiler-error lines (with the jar path a version conflict names),
-            # the failing tasks, and the exception behind each failed unit test.
-            node ../scripts/report-android-failures.mjs /tmp/gradle-debug.log || true
             exit $rc
           fi
 
