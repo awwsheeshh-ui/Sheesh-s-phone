@@ -3,7 +3,6 @@ package com.awwsheeshh.sheeshsphone
 import android.content.Context
 import android.graphics.Color
 import android.view.View
-import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -17,15 +16,6 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
     private val fallback = RumiOverlayView(context)
     private val web = WebView(context)
     private var loaded = false
-    private var webDestroyed = false
-
-    /** True once the WebView render process has died: the window would keep
-     *  showing Rumi's last frame forever unless the service rebuilds it. */
-    override var rendererGone: Boolean = false
-        private set
-
-    /** Invoked on the main thread when the render process dies. */
-    var onRendererGone: (() -> Unit)? = null
     private var wardrobe = JSONObject()
     private var currentExpression = "idle"
     private var currentProp = "none"
@@ -72,23 +62,6 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
                 web.alpha = 1f
                 renderState()
             }
-
-            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
-                // Returning false here would kill the whole app. Mark the
-                // renderer dead, hand the screen back to the Canvas fallback
-                // so Rumi keeps breathing, and ask the service to rebuild the
-                // overlay through its bounded recovery path.
-                rendererGone = true
-                webDestroyed = true
-                loaded = false
-                fallback.visibility = View.VISIBLE
-                fallback.startAnimation()
-                post {
-                    runCatching { view?.destroy() }
-                    onRendererGone?.invoke()
-                }
-                return true
-            }
         }
         web.alpha = 0f
         addView(web, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -96,13 +69,7 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
     }
 
     override fun setWardrobeProfile(profile: JSONObject?) {
-        // A null profile means "unknown" (e.g. the account is still resolving):
-        // keep the last known wardrobe so expressions, animations and service
-        // restarts can never accidentally strip Rumi's outfit. An explicit empty
-        // object still clears the wardrobe, which is how "remove accessories"
-        // is represented in the saved Home profile.
-        if (profile == null) return
-        wardrobe = profile
+        wardrobe = profile ?: JSONObject()
         fallback.setWardrobeProfile(wardrobe)
         renderState()
     }
@@ -114,16 +81,16 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
 
     override fun stopAnimation() {
         fallback.stopAnimation()
-        if (loaded && !webDestroyed) web.evaluateJavascript("document.documentElement.classList.add('is-paused')", null)
+        if (loaded) web.evaluateJavascript("document.documentElement.classList.add('is-paused')", null)
     }
 
     override fun bounceOnImpact() {
         fallback.bounceOnImpact()
-        if (loaded && !webDestroyed) web.evaluateJavascript("window.rumiOverlayImpact&&window.rumiOverlayImpact()", null)
+        if (loaded) web.evaluateJavascript("window.rumiOverlayImpact&&window.rumiOverlayImpact()", null)
     }
 
     private fun renderState() {
-        if (!loaded || webDestroyed) return
+        if (!loaded) return
         val state = JSONObject()
             .put("expression", currentExpression)
             .put("prop", currentProp)
@@ -134,28 +101,8 @@ class RumiSharedOverlayView(context: Context) : FrameLayout(context), RumiCharac
         web.evaluateJavascript("document.documentElement.classList.remove('is-paused');window.setRumiOverlayState&&window.setRumiOverlayState($state)", null)
     }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        // Resume the renderer whenever the window comes back (toolkit
-        // expansion, recovery re-attach) so Rumi never stays frozen.
-        if (!webDestroyed) runCatching { web.onResume() }
-    }
-
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        // Only pause the renderer here. The WebView is destroyed in release()
-        // when the service permanently discards this view, so a transient
-        // detach (window re-attach, toolkit expansion) can never leave a
-        // destroyed WebView behind that renders blank and ignores state.
-        if (!webDestroyed) {
-            runCatching { web.onPause() }
-        }
-    }
-
-    /** Permanently release the WebView. Called by the service on teardown. */
-    fun release() {
-        if (webDestroyed) return
-        webDestroyed = true
-        runCatching { web.stopLoading(); web.onPause(); web.destroy() }
+        runCatching { web.stopLoading(); web.destroy() }
     }
 }

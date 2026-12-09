@@ -286,10 +286,3 @@
 #goalsView .lg-subtask-edit[hidden]{display:none}
 #goalsView .lg-subtask-edit input{flex:1;min-width:0;padding:8px;border:1px solid #62577d;border-radius:8px;background:#211e29;color:#fff;font:inherit;font-size:13px}
 #goalsView .lg-subtask-edit button{padding:8px;border-radius:8px;background:#373047;color:#eee;font-size:11px}
-
-
-/* Milestone composer: keep the two actions distinct and prevent the Save button from collapsing into Add more. */
-#goalsView .lg-milestone-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;width:100%;margin-top:14px;flex-wrap:nowrap}
-#goalsView .lg-milestone-actions button{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:88px;min-height:42px;padding:10px 16px;border:1px solid #51496a;border-radius:11px;background:#292535;color:#e9e3f7;font:inherit;font-size:13px;font-weight:650;white-space:nowrap;line-height:1.2}
-#goalsView .lg-milestone-actions button[type=submit]{min-width:76px;background:#7865df;border-color:#7865df;color:#fff}
-#goalsView .lg-milestone-actions button:active{transform:scale(.97)}

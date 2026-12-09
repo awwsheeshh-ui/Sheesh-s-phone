@@ -277,12 +277,12 @@ test('Rumi daily companion opens from the existing floating service and confirms
   assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
 });
 
-test('native reminder reconciliation delivers bubble reminders without notification permission', async () => {
+test('native reminder reconciliation includes pending source items and cancels after permission loss', async () => {
   const { dom, window, errors } = boot();
-  let latest = null;
+  let permission = true, latest = null;
   window.SheeshPlatform = {
     isNativeAndroid: true,
-    getRumiReminderStatus: async () => ({supported:true,notificationsEnabled:false}),
+    getRumiReminderStatus: async () => ({supported:true,notificationsEnabled:permission}),
     syncRumiReminders: async (accountId, reminders, policy) => { latest={accountId,reminders,policy};return {ok:true}; },
   };
   const tomorrow = new Date(Date.now()+86400000).toISOString().slice(0,10);
@@ -297,8 +297,9 @@ test('native reminder reconciliation delivers bubble reminders without notificat
   assert.ok(latest.reminders.some(x=>x.id==='task:active'&&x.route==='todo'));
   assert.ok(!latest.reminders.some(x=>x.id==='task:done'));
   assert.equal(latest.policy.integrations.todoReminders,true);
-  assert.ok(latest.reminders.length > 0,'bubble reminders do not depend on Android notification permission');
-  assert.equal(Object.hasOwn(latest.policy,'notificationsEnabled'),false,'notification permission is not part of Rumi reminder policy');
+  permission=false;
+  await window.RumiIntegration.reconcileNativeReminders();
+  assert.equal(latest.reminders.length,0,'permission loss cancels queued native reminders');
   assert.equal(errors.length,0,errors.map(e=>e.message).join('; '));
   dom.window.close();
 });

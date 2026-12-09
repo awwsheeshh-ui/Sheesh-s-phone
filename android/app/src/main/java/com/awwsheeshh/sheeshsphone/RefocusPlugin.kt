@@ -90,22 +90,6 @@ class RefocusPlugin : Plugin() {
     }
 
     @PluginMethod
-    fun launchApp(call: PluginCall) {
-        val pkg = call.getString("pkg")
-        val intent = if (pkg.isNullOrEmpty()) null else context.packageManager.getLaunchIntentForPackage(pkg)
-        if (intent == null) {
-            call.reject("App not found")
-            return
-        }
-        try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            call.resolve(JSObject().put("opened", true))
-        } catch (e: Exception) {
-            call.reject("Could not open app: ${e.message}")
-        }
-    }
-
-    @PluginMethod
     fun setConfig(call: PluginCall) {
         val cfg = call.getObject("config")
         if (cfg == null) {

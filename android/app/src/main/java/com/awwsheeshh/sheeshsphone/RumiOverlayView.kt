@@ -48,13 +48,7 @@ class RumiOverlayView(context: Context) : View(context), RumiCharacterView {
         }
 
     private var wardrobeProfile: JSONObject = JSONObject()
-    override fun setWardrobeProfile(profile: JSONObject?) {
-        // Null means "unknown" (account still resolving): keep the last known
-        // wardrobe so Rumi's appearance stays deterministic across restarts.
-        if (profile == null) return
-        wardrobeProfile = profile
-        invalidate()
-    }
+    override fun setWardrobeProfile(profile: JSONObject?) { wardrobeProfile = profile ?: JSONObject(); invalidate() }
 
     override var studyMode: Boolean = false
         set(value) { field = value; if (value) { expression = "focused"; prop = "graduation_cap"; pose = "sit" }; invalidate() }

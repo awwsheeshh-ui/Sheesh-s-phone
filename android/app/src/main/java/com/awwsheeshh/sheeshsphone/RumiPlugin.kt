@@ -18,7 +18,6 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
-import com.awwsheeshh.sheeshsphone.grey.GreyExpression
 
 @CapacitorPlugin(
     name = "RumiOverlay",
@@ -95,7 +94,6 @@ class RumiPlugin : Plugin() {
             .put("opacity", RumiPrefs.getOpacity(context).toDouble())
             .put("speechBubbles", RumiPrefs.isSpeechBubbles(context))
             .put("mood", RumiPrefs.getMood(context))
-            .put("mascot", MascotPrefs.get(context).id)
             .put("sleeping", RumiPrefs.isSleeping(context))
             .put("contextState", ctxJson.optString("state", "IDLE"))
             .put("contextProp", ctxJson.optString("prop", "none"))
@@ -110,37 +108,6 @@ class RumiPlugin : Plugin() {
     @PluginMethod
     fun getStatus(call: PluginCall) {
         call.resolve(buildStatusObject())
-    }
-
-    /** The persisted floating mascot and the choices Rumi Home may offer. */
-    @PluginMethod
-    fun getMascot(call: PluginCall) {
-        call.resolve(
-            JSObject()
-                .put("mascot", MascotPrefs.get(context).id)
-                .put("available", org.json.JSONArray(Mascot.values().map { it.id }))
-        )
-    }
-
-    /**
-     * Switch the single active mascot. The selection is persisted first; a running overlay is then
-     * asked to rebuild itself (the service tears the old window down before attaching the new
-     * one), so only one mascot can ever be on screen.
-     */
-    @PluginMethod
-    fun setMascot(call: PluginCall) {
-        val raw = call.getString("mascot")
-        if (!Mascot.isValid(raw)) {
-            call.reject("Unknown mascot")
-            return
-        }
-        val changed = MascotPrefs.set(context, Mascot.fromId(raw))
-        if (changed && RumiFloatingService.isRunning) {
-            context.startService(Intent(context, RumiFloatingService::class.java).apply {
-                action = RumiFloatingService.ACTION_MASCOT_CHANGED
-            })
-        }
-        call.resolve(buildStatusObject().put("ok", true).put("changed", changed))
     }
 
     @PluginMethod
@@ -243,7 +210,6 @@ class RumiPlugin : Plugin() {
         call.getBoolean("contextAwarenessEnabled")?.let { RumiPreferences.setContextAwarenessEnabled(context, it) }
         call.getString("animationIntensity")?.let { RumiPreferences.setAnimationIntensity(context, it) }
         call.getBoolean("globalQuietMode")?.let { RumiPreferences.setGlobalQuietMode(context, it) }
-        call.getBoolean("randomBehaviour")?.let { RumiPreferences.setRandomBehaviourEnabled(context, it) }
         call.getBoolean("batteryFriendlyMode")?.let { RumiPreferences.setBatteryFriendlyMode(context, it) }
         call.getInt("quietStartHour")?.let { RumiPreferences.setQuietStartHour(context, it) }
         call.getInt("quietEndHour")?.let { RumiPreferences.setQuietEndHour(context, it) }
@@ -474,92 +440,21 @@ class RumiPlugin : Plugin() {
         call.resolve(JSObject().put("ok", true))
     }
 
-    /**
-     * Ask the single floating companion to show a mood and/or a speech bubble.
-     * The web layer used to animate its own in-app Rumi for this; now it drives
-     * the canonical overlay instead, so reactions are never duplicated.
-     */
     @PluginMethod
-    fun react(call: PluginCall) {
-        val mood = call.getString("mood")?.takeIf {
-            it in RumiFloatingService.REACTABLE_MOODS ||
-                (MascotPrefs.get(context) == Mascot.BLUE && com.awwsheeshh.sheeshsphone.blue.BlueExpressions.has(it)) ||
-                (MascotPrefs.get(context) == Mascot.GREY && GreyExpression.fromId(it) != null)
-        }
-        val message = call.getString("message")?.trim()?.take(220).orEmpty()
-        val durationMs = (call.getInt("durationMs") ?: 2800).toLong().coerceIn(600L, 8000L)
-        if (mood == null && message.isBlank()) {
-            call.reject("mood or message is required")
+    fun openInteractionPanel(call: PluginCall) {
+        if (!canDrawOverlays()) {
+            call.resolve(buildStatusObject().put("ok", false).put("needsOverlayPermission", true))
             return
         }
-        if (!RumiFloatingService.isRunning) {
-            if (!canDrawOverlays()) {
-                call.resolve(JSObject().put("ok", false).put("needsOverlayPermission", true))
-                return
-            }
-            ContextCompat.startForegroundService(context, Intent(context, RumiFloatingService::class.java).apply {
-                action = RumiFloatingService.ACTION_START
-            })
-        }
         val intent = Intent(context, RumiFloatingService::class.java).apply {
-            action = RumiFloatingService.ACTION_REACT
-            if (mood != null) putExtra(RumiFloatingService.EXTRA_REACT_MOOD, mood)
-            if (message.isNotBlank()) putExtra(RumiFloatingService.EXTRA_REACT_MESSAGE, message)
-            putExtra(RumiFloatingService.EXTRA_REACT_DURATION, durationMs)
-            // Quick actions travel with the bubble; the service drops any id it
-            // does not know, so a crafted payload cannot invent a button effect.
-            call.getArray("actions")?.let { arr ->
-                val out = org.json.JSONArray()
-                for (i in 0 until minOf(arr.length(), 3)) {
-                    val o = arr.optJSONObject(i) ?: continue
-                    val id = o.optString("id")
-                    if (id !in RumiFloatingService.ALLOWED_BUBBLE_ACTIONS) continue
-                    out.put(org.json.JSONObject().put("id", id).put("label", o.optString("label", id).take(24)))
-                }
-                if (out.length() > 0) putExtra(RumiFloatingService.EXTRA_ACTIONS, out.toString())
-            }
-        }
-        val deliver = {
-            try {
-                context.startService(intent)
-                call.resolve(JSObject().put("ok", true))
-            } catch (e: Exception) {
-                call.reject("Could not reach the floating companion: ${e.message}")
-            }
+            action = RumiFloatingService.ACTION_OPEN_PANEL
         }
         if (RumiFloatingService.isRunning) {
-            deliver()
+            context.startService(intent)
         } else {
-            // The service is still starting up: deliver once it has attached.
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ deliver() }, 600L)
+            ContextCompat.startForegroundService(context, intent)
         }
-    }
-
-    /**
-     * Add a Rumi shortcut to the launcher using Android's own pinned-shortcut
-     * API ([ShortcutManagerCompat]). The shortcut only launches MainActivity
-     * with a route extra, so it can never start a second floating companion.
-     */
-    @PluginMethod
-    fun createHomeShortcut(call: PluginCall) {
-        val page = call.getString("page")?.takeIf { it in RumiShortcut.PAGES } ?: RumiShortcut.PAGE_HOME
-        val result = RumiShortcut.requestPin(context, page)
-        call.resolve(JSObject()
-            .put("ok", result.ok)
-            .put("supported", result.supported)
-            .put("requested", result.requested)
-            .put("page", page)
-            .put("reason", result.reason))
-    }
-
-    /** Whether the launcher supports pinning shortcuts on this device. */
-    @PluginMethod
-    fun getShortcutSupport(call: PluginCall) {
-        val pages = JSArray()
-        RumiShortcut.PAGES.forEach { pages.put(it) }
-        call.resolve(JSObject()
-            .put("supported", RumiShortcut.isSupported(context))
-            .put("pages", pages))
+        call.resolve(buildStatusObject().put("ok", true))
     }
 
     @PluginMethod
@@ -575,35 +470,6 @@ class RumiPlugin : Plugin() {
         }
         val parsed = RumiToolkitPreferences.parseSlotsJson(rawArr.toString())
         RumiToolkitPreferences.saveSlots(context, parsed)
-        if (RumiFloatingService.isRunning) {
-            context.startService(Intent(context, RumiFloatingService::class.java).apply {
-                action = RumiFloatingService.ACTION_REFRESH
-            })
-        }
-        call.resolve(buildStatusObject().put("ok", true))
-    }
-
-
-    @PluginMethod
-    fun getQuickActionApps(call: PluginCall) {
-        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = context.packageManager.queryIntentActivities(launcher, 0)
-            .filter { it.activityInfo.packageName != context.packageName }
-            .distinctBy { it.activityInfo.packageName }
-            .sortedBy { it.loadLabel(context.packageManager).toString().lowercase() }
-        val arr = JSArray()
-        apps.forEach { info ->
-            arr.put(JSObject()
-                .put("packageName", info.activityInfo.packageName)
-                .put("label", info.loadLabel(context.packageManager).toString()))
-        }
-        call.resolve(JSObject().put("apps", arr))
-    }
-
-    @PluginMethod
-    fun saveQuickActionSettings(call: PluginCall) {
-        call.getBoolean("enabled")?.let { RumiToolkitPreferences.setQuickActionEnabled(context, it) }
-        call.getString("packageName")?.let { RumiToolkitPreferences.setQuickActionPackage(context, it) }
         if (RumiFloatingService.isRunning) {
             context.startService(Intent(context, RumiFloatingService::class.java).apply {
                 action = RumiFloatingService.ACTION_REFRESH

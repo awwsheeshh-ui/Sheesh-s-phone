@@ -43,8 +43,6 @@ object RumiToolkitPreferences {
     private const val PREFS_NAME = "rumi_overlay_prefs"
     private const val KEY_TOOLKIT_SLOTS = "toolkit_slots_v1"
     private const val KEY_OPEN_GESTURE = "toolkit_open_gesture"
-    private const val KEY_QUICK_ACTION_ENABLED = "quick_action_enabled"
-    private const val KEY_QUICK_ACTION_PACKAGE = "quick_action_package"
 
     const val ACTION_SCREENSHOT = "screenshot"
     const val ACTION_QUICK_NOTE = "quick_note"
@@ -62,23 +60,31 @@ object RumiToolkitPreferences {
     const val ACTION_OPEN_APP = "open_app"
     const val ACTION_CONNECTIVITY = "connectivity"
     const val ACTION_OPEN_CAMERA = "open_camera"
-    const val ACTION_TODO = "todo"
-    const val ACTION_HIDE = "hide"
-    const val ACTION_PAT = "pat"
-    const val ACTION_NOTE = "note"
-    const val ACTION_QUICK = "quick"
 
     val ACTION_CATALOG: List<RumiToolkitActionDef> = listOf(
-        RumiToolkitActionDef(ACTION_SCREENSHOT, "Screenshot", "camera", "#F3B96F", false, true, "Capture the current screen"),
-        RumiToolkitActionDef(ACTION_TODO, "To-do", "todo", "#75CDB0", false, true, "Open Shyt Lyf To-do"),
-        RumiToolkitActionDef(ACTION_HIDE, "Hide", "hide", "#9DA9D8", false, true, "Hide the floating Orbie"),
-        RumiToolkitActionDef(ACTION_PAT, "Pat", "pat", "#F28FB5", false, true, "Give your Orbie a gentle pat"),
-        RumiToolkitActionDef(ACTION_NOTE, "Note", "note", "#B9A1F1", false, true, "Open Notes in Sheesh's Phone"),
-        RumiToolkitActionDef(ACTION_QUICK, "Quick action", "quick", "#E8C76E", false, true, "Launch your chosen app")
+        RumiToolkitActionDef(ACTION_SCREENSHOT, "Screenshot", "camera", "#7EB8F7", false, true, "Capture screen with Android MediaProjection consent"),
+        RumiToolkitActionDef(ACTION_QUICK_NOTE, "Quick Note", "note", "#FFD77F", false, true, "Floating note saved locally in Sheesh's Phone"),
+        RumiToolkitActionDef(ACTION_LOCK_PHONE, "Lock", "lock", "#E889B0", false, true, "Lock device screen (Device Admin or Accessibility)"),
+        RumiToolkitActionDef(ACTION_BACK, "Back", "back", "#C7B8F3", false, true, "Perform Android Back (requires optional Accessibility)"),
+        RumiToolkitActionDef(ACTION_FLASHLIGHT, "Flashlight", "flashlight", "#FFE08A", false, true, "Toggle rear camera torch"),
+        RumiToolkitActionDef(ACTION_MEDIA, "Media", "music", "#8FD4A8", true, true, "Open media controls submenu"),
+        RumiToolkitActionDef(ACTION_RUMI_PLAY, "Rumi Play", "play", "#F47D9C", false, false, "Playful random Rumi animation and reaction"),
+        RumiToolkitActionDef(ACTION_HOME, "Home", "home", "#9BE3D6", false, false, "Return to Android home screen"),
+        RumiToolkitActionDef(ACTION_TIMER, "Timer", "timer", "#F5B88E", false, false, "Open Clock / Timers"),
+        RumiToolkitActionDef(ACTION_CLIPBOARD, "Clipboard", "clipboard", "#B6C9F0", false, false, "View or clear current clipboard text"),
+        RumiToolkitActionDef(ACTION_VOLUME, "Volume", "volume", "#A9E0B8", true, false, "Open radial media volume controls"),
+        RumiToolkitActionDef(ACTION_OPEN_APP, "Sheesh App", "app", "#D5C6FF", false, false, "Open Sheesh's Phone launcher"),
+        RumiToolkitActionDef(ACTION_CONNECTIVITY, "Network", "wifi", "#86D4F5", false, false, "Open Wi-Fi & internet quick panel"),
+        RumiToolkitActionDef(ACTION_OPEN_CAMERA, "Camera", "open_camera", "#F7A5AA", false, false, "Launch system camera app")
     )
 
     val DEFAULT_SLOT_IDS: List<String> = listOf(
-        ACTION_SCREENSHOT, ACTION_TODO, ACTION_HIDE, ACTION_PAT, ACTION_NOTE, ACTION_QUICK
+        ACTION_SCREENSHOT,
+        ACTION_QUICK_NOTE,
+        ACTION_LOCK_PHONE,
+        ACTION_BACK,
+        ACTION_FLASHLIGHT,
+        ACTION_MEDIA
     )
 
     fun defaultSlots(): List<RumiToolkitSlotConfig> =
@@ -139,20 +145,6 @@ object RumiToolkitPreferences {
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun isQuickActionEnabled(ctx: Context): Boolean =
-        prefs(ctx).getBoolean(KEY_QUICK_ACTION_ENABLED, true)
-
-    fun setQuickActionEnabled(ctx: Context, enabled: Boolean) {
-        prefs(ctx).edit().putBoolean(KEY_QUICK_ACTION_ENABLED, enabled).apply()
-    }
-
-    fun getQuickActionPackage(ctx: Context): String =
-        prefs(ctx).getString(KEY_QUICK_ACTION_PACKAGE, "")?.trim().orEmpty()
-
-    fun setQuickActionPackage(ctx: Context, packageName: String) {
-        prefs(ctx).edit().putString(KEY_QUICK_ACTION_PACKAGE, packageName.trim()).apply()
-    }
-
     fun getSlots(ctx: Context): List<RumiToolkitSlotConfig> =
         parseSlotsJson(prefs(ctx).getString(KEY_TOOLKIT_SLOTS, null))
 
@@ -173,17 +165,12 @@ object RumiToolkitPreferences {
         return defs
     }
 
-    const val GESTURE_LONG_PRESS = "long_press"
-    const val GESTURE_DOUBLE_TAP = "double_tap"
-
-    /** The quick-action ring is available only by long press; legacy double-tap
-     *  settings are intentionally normalized to this gesture. */
-    fun getOpenGesture(ctx: Context): String {
-        return GESTURE_LONG_PRESS
-    }
+    fun getOpenGesture(ctx: Context): String =
+        prefs(ctx).getString(KEY_OPEN_GESTURE, "double_tap") ?: "double_tap"
 
     fun setOpenGesture(ctx: Context, gesture: String) {
-        prefs(ctx).edit().putString(KEY_OPEN_GESTURE, GESTURE_LONG_PRESS).apply()
+        val clean = if (gesture == "double_tap") gesture else "double_tap"
+        prefs(ctx).edit().putString(KEY_OPEN_GESTURE, clean).apply()
     }
 
     fun toToolkitConfigJson(ctx: Context): JSONObject {
@@ -204,8 +191,6 @@ object RumiToolkitPreferences {
         }
         return JSONObject()
             .put("openGesture", getOpenGesture(ctx))
-            .put("quickActionEnabled", isQuickActionEnabled(ctx))
-            .put("quickActionPackage", getQuickActionPackage(ctx))
             .put("slots", slotsArr)
             .put("catalog", catalogArr)
     }

@@ -14,7 +14,4 @@ interface RumiCharacterView {
     fun startAnimation()
     fun stopAnimation()
     fun bounceOnImpact()
-
-    /** True when the renderer died and the window must be rebuilt. Only Rumi's WebView renderer can die. */
-    val rendererGone: Boolean get() = false
 }
