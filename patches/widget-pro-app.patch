@@ -1,0 +1,5 @@
+--- a/web/js/app.js
++++ b/web/js/app.js
+@@ openApp function:
+     if (name === 'widgets') { widgetsView?.classList.remove('hidden'); window.ShytphoneWidgets?.open(); }
++    if (name === 'widgetPro' || name === 'widget-pro') { window.ShytphoneWidgetPro?.open(); return; }
