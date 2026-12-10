@@ -433,7 +433,7 @@
       <button class="gallery-icon-btn" id="galleryMenuToggle" aria-label="Gallery options">⋮</button>
     </header>
     <div class="gallery-search-wrap hidden" id="gallerySearchWrap"><input id="gallerySearch" type="search" placeholder="Search photos, videos and albums"><button id="gallerySearchClose" type="button">×</button></div>
-    <div class="gallery-tabs" role="tablist" aria-label="Gallery sections"><button type="button" class="active" data-gallery-tab="photos" role="tab" aria-selected="true">Photos</button><button type="button" data-gallery-tab="albums" role="tab" aria-selected="false">Albums</button></div>
+    
     <div class="gallery-menu hidden" id="galleryMenu" role="menu">
       <button type="button" data-gallery-menu="view">View mode <span id="galleryViewModeLabel">Grid</span></button>
       <button type="button" data-gallery-menu="sort">Sort by <span id="gallerySortLabel">Newest</span></button>
@@ -449,6 +449,7 @@
     <div class="gallery-albums hidden" id="galleryAlbums"></div>
     <button type="button" class="hidden" id="galleryMore">Load more</button>
     <div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Import photos and videos from your device storage.</p><button type="button" class="gallery-import-btn" id="galleryImportEmpty">Import media</button></div>
+    <div class="gallery-bottom-bar"><div class="gallery-tabs" role="tablist" aria-label="Gallery sections"><button type="button" class="active" data-gallery-tab="photos" role="tab" aria-selected="true">Photos</button><button type="button" data-gallery-tab="albums" role="tab" aria-selected="false">Albums</button></div><button type="button" id="galleryBottomAdd" aria-label="Add photos or create album">＋</button></div>
     <div class="gallery-viewer hidden" id="galleryViewer">
       <header class="gallery-viewer-header"><button id="galleryViewerClose" aria-label="Close">×</button><div><strong id="galleryViewerTitle">Photo</strong><small id="galleryViewerDate"></small></div><button id="galleryViewerMore" aria-label="More options">⋮</button></header>
       <img id="galleryViewerImage" alt="Gallery image"><video id="galleryViewerVideo" controls playsinline preload="metadata" hidden></video>
