@@ -325,3 +325,29 @@
 #goalsView .lg-floating-add{display:grid;place-items:center;width:56px;height:56px;flex:0 0 56px;border:0;border-radius:50%;background:#6652e8;color:#fff;font-size:34px;line-height:1;box-shadow:0 5px 16px #6652e855}
 #goalsView .lg-floating-add:active{transform:scale(.95)}
 @media(max-width:380px){#goalsView .lg-floating-add{width:50px;height:50px;flex-basis:50px}}
+
+
+/* Goal progress history */
+#goalsView .lg-progress-history{overflow:hidden}
+#goalsView .lg-chart-delta{padding:6px 10px;border-radius:999px;background:#ffffff0b;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+#goalsView .lg-chart-delta.positive{color:#86d9b2}
+#goalsView .lg-chart-delta.negative{color:#f39b9f}
+#goalsView .lg-chart-ranges{display:flex;gap:5px;margin:4px 0 12px;padding:4px;width:max-content;border:1px solid #ffffff12;border-radius:999px;background:#ffffff05}
+#goalsView .lg-chart-ranges button{min-width:43px;padding:7px 10px;border:0;border-radius:999px;background:transparent;color:#aaa3b5;font-size:11px;font-weight:650}
+#goalsView .lg-chart-ranges button.active{background:#6652e8;color:#fff}
+#goalsView .lg-chart-wrap{padding:6px 0 0}
+#goalsView .lg-progress-chart{display:block;width:100%;height:148px;overflow:visible}
+#goalsView .lg-chart-grid{fill:none;stroke:#ffffff18;stroke-width:.65;stroke-dasharray:2 2}
+#goalsView .lg-chart-line{fill:none;stroke:#a99aff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#goalsView .lg-chart-point{fill:#d5ceff;stroke:#6652e8;stroke-width:1.4;vector-effect:non-scaling-stroke}
+#goalsView .lg-chart-labels{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#898294;font-size:10px}
+#goalsView .lg-chart-labels strong{color:#c9c0e9;font-size:11px}
+#goalsView .lg-chart-empty{min-height:118px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;color:#9c95aa}
+#goalsView .lg-chart-empty>span{font-size:25px;color:#8878df}
+#goalsView .lg-chart-empty b{font-size:12px;color:#ddd7e9}
+#goalsView .lg-chart-empty small{max-width:245px;font-size:10px;line-height:1.5}
+#goalsView .lg-detail-hero .lg-cover-wrap{height:clamp(205px,32vh,285px);border-radius:0 0 20px 20px}
+#goalsView .lg-detail-hero .lg-cover-wrap .lg-detail-cover{object-position:center 45%}
+#goalsView .lg-detail-hero .lg-hero-info{padding:17px 18px 2px}
+#goalsView .lg-detail-hero .lg-hero-info h2{margin:5px 0 10px;font-size:27px;letter-spacing:-.04em}
+#goalsView .lg-detail-hero .lg-hero-meta>span{border-style:solid;border-color:#ffffff12;background:#ffffff07}
