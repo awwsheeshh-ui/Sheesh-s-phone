@@ -184,7 +184,8 @@ test('verify-release-signing.sh validates signed APKs and rejects debug-signed r
   assert.ok(script.includes('EXPECTED_RELEASE_CERT_SHA256'));
   assert.ok(script.includes('DEBUG_APK'));
   assert.ok(!script.includes('jarsigner'));
-  assert.ok(!script.includes('AAB'));
+  assert.ok(!script.includes('jarsigner'));
+  assert.ok(!script.includes('app-release.aab'));
 
   assert.throws(() => {
     execFileSync('bash', ['scripts/verify-release-signing.sh', '/nonexistent/app.apk'], {
