@@ -1321,7 +1321,6 @@
   const storeFilters=['All','Productivity','Personal','Utilities','Installed'];
   const storeFeaturedRoutes=['shytlyf','sheeshLyf','journal','goals'];
   let storeFilter='All',storeQuery='',storeSelected=null,storeToastTimer=0;
-  const SHYTSTORE_MANIFEST_URL='https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/manifest.json';
   let remoteStoreApps=[],storeRefreshing=false,storeLastRefresh=0;
   const storeTone=a=>'--a:'+a.tone[0]+';--b:'+a.tone[1];
   function storeApps(){return (window.ShytphoneLauncher?.apps?.()||[]).filter(a=>a.route!=='appstore').map(a=>({...storeFallback,...a,...(storeCatalog[a.route]||{})})).concat(remoteStoreApps)}
@@ -1344,9 +1343,10 @@
     const refreshButton=document.getElementById('storeRefresh');
     if(refreshButton){refreshButton.disabled=true;refreshButton.classList.add('is-refreshing')}
     try{
-      const response=await fetch(SHYTSTORE_MANIFEST_URL,{cache:'no-store',headers:{'Accept':'application/json'}});
-      if(!response.ok)throw new Error('Repository returned HTTP '+response.status);
-      const manifest=await response.json();
+      const nativeStore=window.Capacitor?.Plugins?.Shytstore;
+      if(!nativeStore?.refreshCatalog)throw new Error('Native Shytstore catalog service is unavailable in this build.');
+      const catalogResult=await nativeStore.refreshCatalog();
+      const manifest=catalogResult?.manifest;
       if(manifest?.schemaVersion!==1||!Array.isArray(manifest.apps))throw new Error('The Shytstore catalog format is invalid.');
       const mapped=[];
       for(const app of manifest.apps){
@@ -1363,7 +1363,6 @@
           apkUrl:target.apkUrl||'',sha256:(target.sha256||'').toLowerCase(),installed:false,installedVersionCode:0
         });
       }
-      const nativeStore=window.Capacitor?.Plugins?.Shytstore;
       if(nativeStore?.getInstalledState){
         await Promise.all(mapped.map(async app=>{
           if(!app.packageName)return;

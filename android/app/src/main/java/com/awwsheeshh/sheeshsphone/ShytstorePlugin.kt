@@ -13,6 +13,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import java.io.File
 import java.io.FileOutputStream
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -24,6 +25,37 @@ import java.util.concurrent.Executors
 class ShytstorePlugin : Plugin() {
     private val executor = Executors.newSingleThreadExecutor()
     private val maxApkBytes = 250L * 1024L * 1024L
+
+    @PluginMethod
+    fun refreshCatalog(call: PluginCall) {
+        executor.execute {
+            var connection: HttpURLConnection? = null
+            try {
+                val catalogUrl = URL("https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/manifest.json")
+                if (catalogUrl.protocol != "https" || catalogUrl.host != "raw.githubusercontent.com") {
+                    throw SecurityException("Shytstore catalog must come from the configured GitHub repository.")
+                }
+                connection = (catalogUrl.openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    connectTimeout = 15_000
+                    readTimeout = 20_000
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("Cache-Control", "no-cache")
+                    setRequestProperty("User-Agent", "Shytstore/1.0")
+                }
+                if (connection!!.responseCode != 200) throw IllegalStateException("Could not refresh Shytstore catalog (HTTP ${connection!!.responseCode}).")
+                val body = connection!!.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                if (body.toByteArray(Charsets.UTF_8).size > 1_048_576) throw SecurityException("Shytstore catalog exceeds the allowed size.")
+                val manifest = JSONObject(body)
+                if (manifest.optInt("schemaVersion", -1) != 1 || manifest.optJSONArray("apps") == null) {
+                    throw SecurityException("Shytstore catalog format is invalid.")
+                }
+                activity.runOnUiThread { call.resolve(JSObject().put("manifest", manifest)) }
+            } catch (e: Exception) {
+                activity.runOnUiThread { call.reject(e.message ?: "Could not refresh Shytstore.") }
+            } finally { connection?.disconnect() }
+        }
+    }
 
     @PluginMethod
     fun getInstalledState(call: PluginCall) {
