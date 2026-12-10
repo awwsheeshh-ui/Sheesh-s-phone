@@ -37,7 +37,7 @@
     for (let i = core.grids.length - 1; i > 0; i--) {
       const g = core.grids[i], sec = core.pages[i];
       if (sec.dataset.auto !== '1' || shown(g).length || g.querySelector('.launcher-placeholder')) continue;
-      [...g.children].forEach(c => core.grids[0].appendChild(c));      // keep hidden apps reachable
+      [...g.children].forEach(c => core.grids[i-1].appendChild(c));  // preserve order on the preceding page
       sec.remove(); core.pages.splice(i, 1); core.grids.splice(i, 1);
     }
     if (core.getPage() >= core.grids.length) core.setPage(core.grids.length - 1);
