@@ -71,6 +71,7 @@
   const rumiHomeView = document.getElementById('rumiHomeView');
   const goalsView = document.getElementById('goalsView');
   const refocusView = document.getElementById('refocusView');
+  const refocusProView = document.getElementById('refocusProView');
   const recordsView = document.getElementById('recordsView');
   const browserView = document.getElementById('browserView');
   const noteEditor = document.getElementById('noteEditor');
@@ -1289,6 +1290,7 @@
     records:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
     goals:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
     refocus:'<path d="M7 3h10M7 21h10"/><path d="M8 3c0 5 4 6 4 9s-4 4-4 9M16 3c0 5-4 6-4 9s4 4 4 9"/>',
+    refocusPro:'<path d="M7 3h10M7 21h10"/><path d="M8 3c0 5 4 6 4 9s-4 4-4 9M16 3c0 5-4 6-4 9s4 4 4 9"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
     shytlyf:'<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>',
     fallback:'<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>'
   };
@@ -1311,6 +1313,7 @@
     clock:{category:'Utilities',tone:['#f4ca83','#cb785d'],tagline:'Keep an eye on the time.',description:'Check the time with a clean clock screen and choose the home clock style in Widgets.',highlights:['A clean, glanceable clock screen','Pick the home clock style in Widgets','Time at a glance']},
     records:{category:'Productivity',tone:['#a8e0c5','#478f79'],tagline:'See the progress behind your days.',description:'Record personal metrics, build custom fields and view changes over time.',highlights:['Record personal metrics','Build your own custom fields','See changes over time']},
     refocus:{category:'Productivity',tone:['#a6ea6f','#2f7d3a'],badge:'Deep work',tagline:'Block distractions and build a focus streak.',description:'Run focus timers, schedule automatic blocking, set app limits and see where your screen time goes. Needs a few Android permissions to block apps.',highlights:['Timer, stopwatch and Pomodoro sessions','Schedules, app limits and Shorts blocking','Screen time stats and a stamp book']},
+    refocusPro:{category:'Productivity',tone:['#a6ea6f','#4d8a2c'],badge:'Deep work pro',tagline:'Plan deep-work blocks and see the score behind them.',description:'The companion to Re-Focus: run multi-round deep-work blocks, log distractions as they happen, and keep the intention and reflection for every round. Re-Focus keeps its own timers, schedules and blocking — Pro never replaces it.',highlights:['Classic, deep, ultra and sprint block presets','Distraction log and a score for each round','14-day progress chart, streak and daily goal']},
     goals:{category:'Productivity',tone:['#c9b8ff','#7958cb'],badge:'Stay on track',tagline:'Turn what matters into steady progress.',description:'Set meaningful goals, connect tasks and habits, and keep your next steps visible.',highlights:['Set meaningful goals','Connect tasks and habits','Keep your next steps visible']},
     shytlyf:{category:'Personal',tone:['#9ee7d8','#378f83'],badge:"Editor's pick",tagline:'Your personal space for the whole journey.',description:'Bring habits, plans, goals, journaling and activity into one thoughtful daily space.',highlights:['Habits, plans and goals together','Journaling in the same space','Your daily activity at a glance']}
   };
@@ -1433,7 +1436,7 @@
     window.ShytphoneActiveApp = name;
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, galleryProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
+    [galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
     // subscribed behind another view it became a second executor for tool calls
     // the chat was already answering, and two tool-result turns desynced the
     // conversation. Leaving any view drops it; the hub re-opens it per page.
@@ -1463,6 +1466,7 @@
     if (name === 'rumiHome') { rumiHomeView?.classList.remove('hidden'); window.RumiHome?.open?.(); renderRumiNativeSettings(); }
     if (name === 'goals') { goalsView?.classList.remove('hidden'); window.ShytphoneGoals?.open(); }
     if (name === 'refocus') { refocusView?.classList.remove('hidden'); window.ShytphoneRefocus?.open(); }
+    if (name === 'refocusPro') { refocusProView?.classList.remove('hidden'); window.RefocusPro?.open(); }
     if (name === 'records') { recordsView?.classList.remove('hidden'); window.ShytphoneRecords?.open(); }
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
     if (name === 'rumiDaily') { rumiDailyView?.classList.remove('hidden'); window.RumiIntegration?.openView?.(); }
@@ -1494,12 +1498,13 @@
     try { window.ShytphoneJournal2?.close(); } catch (_) {}
     try { window.ShytphoneRecords?.close?.(); } catch (_) {}
     try { window.ShytphoneRefocus?.close?.(); } catch (_) {}
+    try { window.RefocusPro?.close?.(); } catch (_) {}
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();
     closeSecretPinModal();
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, galleryProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));    try { window.RumiAi?.close?.(); } catch (_) {}
+    [galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));    try { window.RumiAi?.close?.(); } catch (_) {}
     try { window.ClaudeRumiApp?.close?.(); } catch (_) {}
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
@@ -1533,8 +1538,9 @@
     if (!taskEditor?.classList.contains('hidden')) { try{saveCurrentTask()}catch(_){} closeTaskEditor(); return true; }
     if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden');currentNoteId=null;formatToolbar?.classList.remove('open');return true; }
     if (refocusView && !refocusView.classList.contains('hidden') && window.ShytphoneRefocus?.back?.()) return true;
+    if (refocusProView && !refocusProView.classList.contains('hidden') && window.RefocusPro?.back?.()) return true;
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, galleryProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].some(v=>v&&!v.classList.contains('hidden'));    if(!anyOpen)return false;
+    const anyOpen=[galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].some(v=>v&&!v.classList.contains('hidden'));    if(!anyOpen)return false;
     closeApp();
     return true;
   }
