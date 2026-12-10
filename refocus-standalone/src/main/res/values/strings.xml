@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="app_name">Re-Focus</string>
+<string name="refocus_accessibility_description">Re-Focus uses Accessibility only to identify the foreground app and enforce the app blocks you configure. When enabled, it can inspect the visible Shorts/Reels player or browser address bar for the specific blocking features you choose. It does not read passwords, messages or typed text.</string>
+<string name="refocus_device_admin_description">Optional uninstall protection. Android requires you to deactivate this administrator permission before uninstalling Re-Focus.</string>
+</resources>
