@@ -80,6 +80,7 @@ function build() {
   q('[data-file]').addEventListener('change', e => readImage(e.target, addImage));
   q('[data-scan]').addEventListener('change', e => readImage(e.target, scanned));
   paint();
+  observeCanvas();
 }
 function paint() {
   if (J.screen !== 'editor' || !q('.jr-stage')) return;
@@ -117,11 +118,21 @@ const refit = () => {
   fitFrame = requestAnimationFrame(() => { fitFrame = 0; fit(); });
 };
 window.addEventListener('resize', refit);
-if (typeof ResizeObserver === 'function') {
-  const area = q('.jr-canvas');
-  if (area) new ResizeObserver(refit).observe(area);
-}
 window.addEventListener('shytphone-shell-resize', refit);
+
+/* The canvas only exists after build() paints the editor, so the observer is
+   attached there (and the old one disconnected when the canvas is replaced). */
+let fitObserver = null, fitTarget = null;
+function observeCanvas() {
+  if (typeof ResizeObserver !== 'function') return;
+  const area = q('.jr-canvas');
+  if (fitObserver && fitTarget === area) return;
+  if (fitObserver) { try { fitObserver.disconnect(); } catch (_) {} fitObserver = null; fitTarget = null; }
+  if (!area) return;
+  fitObserver = new ResizeObserver(() => refit());
+  fitTarget = area;
+  fitObserver.observe(area);
+}
 
 const tool = (a, ic, label, extra = '') => `<button type="button" class="jr-tool ${extra}" data-a="${a}">${icon(ic)}<span>${label}</span></button>`;
 function toolbar() {
@@ -350,11 +361,31 @@ function startText(o, p) {
   const input = document.createElement('textarea'); input.className = 'jr-textinput'; input.value = E.textBox.text; input.maxLength = 20000; input.setAttribute('aria-label', 'Page text');
   input.addEventListener('input', () => { E.textBox.text = input.value; placeText(); });
   q('.jr-stage').appendChild(input); paint(); input.focus();
-  // With the keyboard up the canvas is short: keep the caret above it instead
-  // of letting the box sit under the keyboard with a blank screen behind.
-  const revealCaret = () => { try { input.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (_) {} };
+  // With the keyboard up the canvas is short. Centre the box only when it
+  // actually fits; otherwise scroll just far enough to show the caret line, so
+  // typing never hides the text behind the keyboard.
+  const revealCaret = () => {
+    const area = q('.jr-canvas'); if (!area || !input.isConnected) return;
+    const box = input.getBoundingClientRect(), view = area.getBoundingClientRect();
+    if (!view.height) return;
+    const style = getComputedStyle(input);
+    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.3 || 18;
+    const fits = box.height <= view.height - 8;
+    if (fits) {
+      const top = box.top - view.top, bottom = box.bottom - view.top;
+      if (top >= 4 && bottom <= view.height - 4) return;          // already visible
+      const goal = Math.max(0, Math.min(bottom - view.height + 12, top - 12));
+      area.scrollTop += goal;
+      return;
+    }
+    // Taller than the visible area: put the caret line in the middle of it.
+    const caretLineTop = box.top + Math.max(0, input.scrollTop);
+    const offset = caretLineTop - view.top;
+    area.scrollTop += offset - (view.height / 2 - line / 2);
+  };
   setTimeout(revealCaret, 260);
   input.addEventListener('focus', revealCaret, { once: true });
+  input.addEventListener('input', () => { clearTimeout(revealCaret.timer); revealCaret.timer = setTimeout(revealCaret, 120); });
 }
 function placeText() {
   const input = q('.jr-textinput'), t = E.textBox; if (!input || !t) return;

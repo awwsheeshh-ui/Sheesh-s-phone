@@ -39,21 +39,44 @@
   const removedHomeItems=new Set(read(REMOVED_KEY,[]));
   grids.forEach(g=>[...g.children].forEach(el=>{if(el.classList.contains('app-icon')&&removedHomeItems.has(itemId(el))){el.hidden=true;el.style.display='none';el.setAttribute('aria-hidden','true')}}));
   const saveLayout=()=>write(LAYOUT_KEY,grids.map(g=>[...g.children].map(itemId)));
+  /* A page overflows only when the grid is genuinely taller than the page's
+     content box. Measuring the page's own scrollHeight counted its padding, so
+     every page looked "overfull" and startup moved apps off page 0 each boot. */
+  const MOVABLE_SELECTOR='.app-icon,.launcher-folder,.home-todo-widget,.home-countdown-widget,.home-clock-widget';
+  function keyboardShrunk(){
+    return document.documentElement.dataset.shytKeyboard==='1';
+  }
+  function movableItem(el){
+    return !!el && el.matches(MOVABLE_SELECTOR) && el.parentElement
+      && el.parentElement.classList.contains('app-grid')
+      && !el.hidden && el.style.display!=='none'
+      && !el.classList.contains('in-folder')
+      && !el.classList.contains('launcher-placeholder');
+  }
   function pageOverflows(grid){
     const page=grid?.closest('.page');
-    return !!page && page.scrollHeight > page.clientHeight + 2;
+    if(!page)return false;
+    const styles=getComputedStyle(page);
+    const inner=(page.clientHeight||0)-(parseFloat(styles.paddingTop)||0)-(parseFloat(styles.paddingBottom)||0);
+    // Hidden pages and a keyboard-shrunk viewport report tiny boxes; treating
+    // those as overflow is what persisted a reduced-height layout.
+    if(inner<=0||page.clientHeight<120)return false;
+    const measured=grid.scrollHeight||Math.ceil(grid.getBoundingClientRect().height)||0;
+    return measured>inner+4;
   }
   function rebalanceOverflowPages(){
+    if(keyboardShrunk())return 0;
     let moved=0;
     for(let i=0;i<grids.length&&moved<500;i++){
       const grid=grids[i];
       while(pageOverflows(grid)&&moved<500){
-        const candidate=[...grid.children].reverse().find(el=>
-          el.classList.contains('app-icon')&&!el.hidden&&!el.classList.contains('in-folder')&&!el.classList.contains('launcher-folder')
-        );
+        // Widgets and folder tiles overflow too — they used to be skipped, so a
+        // page full of widgets could never be relieved.
+        const candidate=[...grid.children].reverse().find(movableItem);
         if(!candidate)break;
         if(i===grids.length-1&&!window.ShytphoneLauncherEdit?.addPage())break;
-        grids[i+1].appendChild(candidate);
+        // Insert in front so transferred items keep their original order.
+        grids[i+1].insertBefore(candidate,grids[i+1].firstChild||null);
         moved++;
       }
     }
@@ -418,6 +441,7 @@
   })();
   window.ShytphoneLauncher={
   apps:()=>[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].map(el=>({id:itemId(el),route:el.dataset.open,title:el.querySelector('b')?.textContent||el.dataset.open,installed:!uninstalledApps.has(itemId(el)),onHome:!el.hidden&&!uninstalledApps.has(itemId(el)),protected:isProtected(el)})),
+    rebalance(){return rebalanceOverflowPages()},
     install(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el)return false;uninstalledApps.delete(id);el.hidden=false;el.style.display='';el.removeAttribute('aria-hidden');el.classList.remove('in-folder');removedHomeItems.delete(id);write(UNINSTALLED_KEY,[...uninstalledApps]);write(REMOVED_KEY,[...removedHomeItems]);placeOnLastPage(el);rebalanceOverflowPages();setPage(grids.length-1);return true},
     remove(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el||isProtected(el))return false;el.hidden=true;el.style.display='none';removedHomeItems.add(id);write(REMOVED_KEY,[...removedHomeItems]);saveLayout();return true},
     uninstall(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el||isProtected(el))return false;el.hidden=true;el.style.display='none';removedHomeItems.add(id);uninstalledApps.add(id);write(REMOVED_KEY,[...removedHomeItems]);write(UNINSTALLED_KEY,[...uninstalledApps]);saveLayout();return true}
@@ -567,6 +591,7 @@
      restored, so folders and extra pages exist when their ids are resolved. */
   const launcherEditCore={grids,pages,read,write,saveLayout,setPage,
     getPage:()=>activePage,itemId,closeItemMenu,
+    rebalance:()=>rebalanceOverflowPages(),
     openManager:(t,el)=>openManager(t,el),LAYOUT_KEY};
   window.ShytphoneLauncherEdit?.init(launcherEditCore);
   restoreLayout();
@@ -581,6 +606,7 @@
     countdown(){const w=ensureCountdown();if(!w.isConnected)placeOnLastPage(w);rebalanceOverflowPages();return w},
     clock(){const w=ensureClock();if(!w.isConnected)placeOnLastPage(w);rebalanceOverflowPages();return w},
     present(id){return !!document.getElementById(id)?.isConnected},
+    rebalance(){return rebalanceOverflowPages()},
     refresh(){styleTodo();const c=document.getElementById('homeCountdownWidget');if(c)updateCountdown(c);window.ShytphoneHomeTodo?.render?.()}
   };
   /* Widget Pro edits the same storage keys; re-apply them live so a picked
@@ -596,6 +622,21 @@
   window.ShytphoneLauncherEdit?.ready();
   // Split overfull home pages into fixed, non-scrolling pages after every
   // restored app/widget has returned to its saved position.
-  requestAnimationFrame(()=>{rebalanceOverflowPages();});
-  window.addEventListener('resize',()=>requestAnimationFrame(()=>rebalanceOverflowPages()),{passive:true});
+  /* Measure once the layout has actually settled (styles applied, fonts ready)
+     instead of on the first frame, and never while the keyboard has the viewport
+     shortened. A page that already fits is left exactly as the user left it. */
+  function settleRebalance(){
+    const run=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>rebalanceOverflowPages()));
+    if(document.fonts?.ready)document.fonts.ready.then(run).catch(run); else run();
+  }
+  settleRebalance();
+  let rebalanceTimer=0,lastViewportW=window.innerWidth,lastViewportH=window.innerHeight;
+  window.addEventListener('resize',()=>{
+    const w=window.innerWidth,h=window.innerHeight;
+    const heightShrank=h<lastViewportH-60;
+    lastViewportW=w;lastViewportH=h;
+    clearTimeout(rebalanceTimer);
+    if(keyboardShrunk()||heightShrank)return;   // keyboard, not a real layout change
+    rebalanceTimer=setTimeout(()=>{rebalanceOverflowPages();},200);
+  },{passive:true});
 })();

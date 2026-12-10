@@ -34,11 +34,14 @@
 
   function paint() {
     var h = viewportHeight();
+    var typing = activeIsEditable();
     if (h > 0) {
-      if (!activeIsEditable()) lastHeight = Math.max(lastHeight, h);
+      if (!typing) lastHeight = Math.max(lastHeight, h);
       root.style.setProperty('--shyt-vh', h + 'px');
     }
-    root.style.setProperty('--shyt-keyboard', activeIsEditable() ? '1' : '0');
+    root.style.setProperty('--shyt-keyboard', typing ? '1' : '0');
+    // The launcher reads this to avoid persisting a keyboard-height layout.
+    root.dataset.shytKeyboard = typing ? '1' : '0';
   }
 
   /* Drop the inline heights a keyboard resize can leave on the shell. */
@@ -54,16 +57,24 @@
     document.body.style.removeProperty('--kb-height');
   }
 
+  var selfDispatch = false;   // true while we dispatch our own resize event
+  var lastApplied = 0;
+
   function refresh(force) {
     var height = viewportHeight();
     var stuck = lastHeight > 0 && height > 0 && lastHeight - height > 80;
     if (force || stuck || !activeIsEditable()) clearShellHeight();
     paint();
+    lastApplied = height;
     // One reflow pass is what makes the WebView measure again after the
-    // keyboard layer has finished moving its window.
+    // keyboard layer has finished moving its window. The flag keeps that pass
+    // from being read back as a fresh resize and scheduling itself forever.
     requestAnimationFrame(function () {
       paint();
+      if (selfDispatch) return;
+      selfDispatch = true;
       try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+      finally { selfDispatch = false; }
     });
     return height;
   }
@@ -73,7 +84,18 @@
     schedule.timer = setTimeout(function () { refresh(false); }, delay == null ? 120 : delay);
   }
 
-  window.addEventListener('resize', function () { paint(); if (!activeIsEditable()) schedule(80); }, { passive: true });
+  /* A resize we caused ourselves, or one that did not change the height, needs
+     no recovery pass — otherwise the shell recalcs the layout while idle. */
+  function onResize() {
+    if (selfDispatch) return;
+    paint();
+    var height = viewportHeight();
+    if (activeIsEditable() || typeof lastApplied !== 'number') return;
+    if (Math.abs(height - lastApplied) < 2 && lastHeight - height <= 80) return;
+    schedule(80);
+  }
+
+  window.addEventListener('resize', onResize, { passive: true });
   window.addEventListener('orientationchange', function () { lastHeight = 0; schedule(220); }, { passive: true });
   document.addEventListener('focusin', function () { paint(); }, true);
   document.addEventListener('focusout', function () { schedule(180); }, true);
