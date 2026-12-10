@@ -88,6 +88,13 @@ jobs:
           test -n "$APK"
           AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           "$AAPT" dump badging "$APK" | grep -q "package: name='com.awwsheeshh.refocus'"
+      - name: Verify signed release APK
+        if: env.REFOCUS_RELEASE_BUILT == 'true'
+        run: |
+          APK="$(find refocus-standalone/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          test -n "$APK"
+          APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
       - name: Prepare standalone APK artifact
         run: |
           APK="$(find refocus-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
