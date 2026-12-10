@@ -1,0 +1,6 @@
+{
+  "appId": "com.awwsheeshh.refocus",
+  "appName": "Re-Focus",
+  "webDir": "public",
+  "bundledWebRuntime": false
+}
