@@ -57,7 +57,7 @@ Hardcoded `versionCode = 1` / `versionName = "1.0.0"` has been replaced by deter
 
 ## Permanent Release Signing Policy
 
-**Release builds (`assembleRelease`, `bundleRelease`) NEVER fall back to the Android debug certificate.**
+**Release builds (`assembleRelease`) NEVER fall back to the Android debug certificate.**
 
 If any of the four required signing variables (`SHEESH_KEYSTORE_PATH`, `SHEESH_KEYSTORE_PASSWORD`, `SHEESH_KEY_ALIAS`, `SHEESH_KEY_PASSWORD`) is missing or the keystore file does not exist, `android/app/build.gradle` immediately fails the release task with a clear error. Debug builds (`assembleDebug`, `testDebugUnitTest`) remain unaffected.
 
@@ -87,18 +87,19 @@ Certificate SHA-256 fingerprints are **public verification metadata** (not secre
    ```
 2. Add a GitHub Actions **Repository Variable** (Settings → Secrets and variables → Actions → **Variables**) named:
    - `EXPECTED_RELEASE_CERT_SHA256` = `<64-hex-char SHA-256 fingerprint, colons optional>`
-3. Every CI release build will compare both the Release APK and Release AAB certificate fingerprints against `EXPECTED_RELEASE_CERT_SHA256` and fail if they do not match.
+3. Every CI release build compares the signed Release APK certificate fingerprint against `EXPECTED_RELEASE_CERT_SHA256` and fails if it does not match.
 
 ---
 
-## Verifying Release APK & AAB Signing
+## Verifying the Release APK
 
-CI automatically runs `scripts/verify-release-signing.sh <release-apk> <release-aab> [debug-apk]`, which:
-1. Runs `apksigner verify --verbose --print-certs` on `app-release.apk` and confirms it is valid and **not** signed with `CN=Android Debug` or the debug APK's certificate.
-2. Runs `jarsigner -verify -verbose -certs` (avoiding `-strict`, which treats self-signed Android release certificates as fatal errors, while explicitly rejecting unsigned jars, unsigned/unverifiable entries, tampered digests, and expired/weak certificates) and `keytool -printcert -jarfile` on `app-release.aab` to confirm valid bundle signing and matching non-debug SHA-256 certificate.
-3. Prints the public SHA-256 certificate fingerprint and verifies it against `EXPECTED_RELEASE_CERT_SHA256` when configured.
+CI runs `scripts/verify-release-signing.sh <release-apk> [debug-apk]`, which:
 
-You can also run it locally after building a signed release:
+1. Runs `apksigner verify --verbose --print-certs` on `app-release.apk`.
+2. Rejects an APK signed with `CN=Android Debug` or with the same certificate as the local debug APK.
+3. Prints the public SHA-256 signing-certificate fingerprint and checks it against `EXPECTED_RELEASE_CERT_SHA256` when configured.
+
+Run it locally after building a signed release:
 
 ```bash
 export SHEESH_KEYSTORE_PATH=/absolute/path/to/sheesh-release.jks
@@ -106,27 +107,26 @@ export SHEESH_KEYSTORE_PASSWORD=...
 export SHEESH_KEY_ALIAS=sheeshsphone
 export SHEESH_KEY_PASSWORD=...
 
-cd android && ./gradlew assembleRelease bundleRelease
+cd android && ./gradlew assembleRelease
 cd ..
 EXPECTED_RELEASE_CERT_SHA256=<optional-sha256> ./scripts/verify-release-signing.sh \
   android/app/build/outputs/apk/release/app-release.apk \
-  android/app/build/outputs/bundle/release/app-release.aab
+  android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 ---
 
 ## GitHub Actions CI/CD Flow (`.github/workflows/build-android.yml`)
 
-1. **`verify-and-build-debug`** (runs on all pushes, PRs, and dispatches — zero secrets required):
+1. **`verify-and-build`** (runs on pushes, pull requests, and manual dispatch):
    - Runs `npm run check` and `npm test`.
    - Syncs Capacitor Android (`npx cap sync android`).
-   - Resolves monotonic version (`scripts/resolve-android-version.mjs`).
-   - Runs `./gradlew testDebugUnitTest assembleDebug`.
-   - Runs a negative safety check confirming `./gradlew assembleRelease` fails cleanly when signing credentials are absent.
-   - Uploads `sheeshs-phone-debug-apk`.
-2. **`build-and-publish-release`** (runs on `main` pushes or `workflow_dispatch`):
-   - Validates all 4 signing secrets are present (fails immediately if any are missing).
-   - Decodes keystore into `${{ runner.temp }}/sheesh-release.jks` (`chmod 600`) and always removes it (`if: always()`).
-   - Builds `assembleRelease` and `bundleRelease`.
-   - Verifies both APK and AAB signatures via `scripts/verify-release-signing.sh`.
-   - Uploads `sheeshs-phone-release-apk`, `sheeshs-phone-release-aab`, and publishes the GitHub Release only if verification succeeds.
+   - Resolves the monotonic Android version.
+   - Runs `./gradlew testDebugUnitTest assembleDebug` for CI verification only. The debug APK is never uploaded or released.
+   - Confirms `assembleRelease` refuses to run without permanent signing credentials.
+2. **Signed APK publication** (only on `main` pushes or a manual release dispatch):
+   - Validates the four permanent signing secrets.
+   - Decodes the keystore into the runner temp directory and always removes it.
+   - Builds `assembleRelease` only (no AAB task).
+   - Verifies the APK signature and compares it against the debug certificate and optional permanent certificate pin.
+   - Publishes one installable `sheeshs-phone-release.apk`, plus updater metadata, checksum and changelog. No AAB or debug APK is attached to releases.
