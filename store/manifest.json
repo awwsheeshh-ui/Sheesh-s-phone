@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-10T00:00:00Z",
+  "generatedAt": "2026-12-10T19:02:42Z",
   "apps": [
     {
       "id": "re-focus",
@@ -17,13 +17,13 @@
           "packageUrl": null
         },
         "android": {
-          "available": false,
-          "status": "building",
+          "available": true,
+          "status": "available",
           "packageName": "com.awwsheeshh.refocus",
           "versionCode": 1,
           "minSdk": 24,
-          "apkUrl": null,
-          "sha256": null
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/re-focus-v1.0.0/re-focus-android-v1.0.0.apk",
+          "sha256": "70639eaf832bb1805729da0600d496f412638ecbc86c2b62835d94ec59a19e01"
         }
       }
     }
