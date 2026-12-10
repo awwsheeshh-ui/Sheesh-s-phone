@@ -68,7 +68,7 @@ class RefocusPlugin : Plugin() {
                 .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, RefocusDeviceAdminReceiver.componentName(context))
                 .putExtra(
                     DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                    "Stops Re-Focus (Re-Focus) from being uninstalled while you are focusing."
+                    "Prevents Re-Focus from being uninstalled until you deactivate this optional administrator permission."
                 )
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(i)
@@ -124,7 +124,7 @@ class RefocusPlugin : Plugin() {
             call.reject("start and end are required")
             return
         }
-        if (!RumiAppActivityMonitor.hasUsageAccess(context)) {
+        if (!RefocusUsageAccess.hasUsageAccess(context)) {
             call.resolve(JSObject().put("granted", false).put("days", JSArray()))
             return
         }
