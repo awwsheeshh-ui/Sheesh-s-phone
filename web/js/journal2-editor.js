@@ -100,12 +100,28 @@ function paint() {
 function fit() {
   const area = q('.jr-canvas'), stage = q('.jr-stage'); if (!area) return;
   const [w, h] = dims();
-  const aw = (area.clientWidth || 376) - 20, ah = (area.clientHeight || 660) - 20;
-  E.scale = Math.max(.05, Math.min(aw / w, ah / h)) * E.zoom;
+  // A keyboard resize (or a flex relayout while the page is still measuring)
+  // can report a box this small for one frame. Scaling to it collapsed the
+  // page to a sliver and the editor looked blank, so keep the last good fit
+  // until the canvas has a real size again.
+  const aw = (area.clientWidth || 0) - 20, ah = (area.clientHeight || 0) - 20;
+  if (aw < 60 || ah < 60) return;
+  E.scale = Math.max(.2, Math.min(aw / w, ah / h)) * (E.zoom || 1);
   stage.style.width = w * E.scale + 'px'; stage.style.height = h * E.scale + 'px';
   paintDraw(); paintSelection(); placeText();
 }
-window.addEventListener('resize', () => { if (J.screen === 'editor' && q('.jr-stage')) fit(); });
+let fitFrame = 0;
+const refit = () => {
+  if (J.screen !== 'editor' || !q('.jr-stage')) return;
+  if (fitFrame) return;
+  fitFrame = requestAnimationFrame(() => { fitFrame = 0; fit(); });
+};
+window.addEventListener('resize', refit);
+if (typeof ResizeObserver === 'function') {
+  const area = q('.jr-canvas');
+  if (area) new ResizeObserver(refit).observe(area);
+}
+window.addEventListener('shytphone-shell-resize', refit);
 
 const tool = (a, ic, label, extra = '') => `<button type="button" class="jr-tool ${extra}" data-a="${a}">${icon(ic)}<span>${label}</span></button>`;
 function toolbar() {
@@ -334,6 +350,11 @@ function startText(o, p) {
   const input = document.createElement('textarea'); input.className = 'jr-textinput'; input.value = E.textBox.text; input.maxLength = 20000; input.setAttribute('aria-label', 'Page text');
   input.addEventListener('input', () => { E.textBox.text = input.value; placeText(); });
   q('.jr-stage').appendChild(input); paint(); input.focus();
+  // With the keyboard up the canvas is short: keep the caret above it instead
+  // of letting the box sit under the keyboard with a blank screen behind.
+  const revealCaret = () => { try { input.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (_) {} };
+  setTimeout(revealCaret, 260);
+  input.addEventListener('focus', revealCaret, { once: true });
 }
 function placeText() {
   const input = q('.jr-textinput'), t = E.textBox; if (!input || !t) return;

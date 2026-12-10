@@ -39,6 +39,39 @@
   const removedHomeItems=new Set(read(REMOVED_KEY,[]));
   grids.forEach(g=>[...g.children].forEach(el=>{if(el.classList.contains('app-icon')&&removedHomeItems.has(itemId(el))){el.hidden=true;el.style.display='none';el.setAttribute('aria-hidden','true')}}));
   const saveLayout=()=>write(LAYOUT_KEY,grids.map(g=>[...g.children].map(itemId)));
+  function pageOverflows(grid){
+    const page=grid?.closest('.page');
+    return !!page && page.scrollHeight > page.clientHeight + 2;
+  }
+  function rebalanceOverflowPages(){
+    let moved=0;
+    for(let i=0;i<grids.length&&moved<500;i++){
+      const grid=grids[i];
+      while(pageOverflows(grid)&&moved<500){
+        const candidate=[...grid.children].reverse().find(el=>
+          el.classList.contains('app-icon')&&!el.hidden&&!el.classList.contains('in-folder')&&!el.classList.contains('launcher-folder')
+        );
+        if(!candidate)break;
+        if(i===grids.length-1&&!window.ShytphoneLauncherEdit?.addPage())break;
+        grids[i+1].appendChild(candidate);
+        moved++;
+      }
+    }
+    if(moved)saveLayout();
+    return moved;
+  }
+  function placeOnLastPage(item){
+    let grid=grids[grids.length-1];
+    grid.appendChild(item);
+    if(pageOverflows(grid)){
+      if(window.ShytphoneLauncherEdit?.addPage()){
+        grid=grids[grids.length-1];
+        grid.appendChild(item);
+      }else rebalanceOverflowPages();
+    }
+    saveLayout();
+    return grid;
+  }
   function restoreLayout(){const saved=read(LAYOUT_KEY,null);if(!Array.isArray(saved))return;const items=[...document.querySelectorAll('.app-grid > *')];saved.forEach((ids,i)=>{if(!grids[i]||!Array.isArray(ids))return;ids.forEach(id=>{let el=items.find(x=>itemId(x)===id);if(!el&&typeof id==='string'&&id.includes('-')){const legacyApp=items.find(x=>x.dataset.open&&id.startsWith(x.dataset.open+'-'));if(legacyApp)el=legacyApp}if(el)grids[i].appendChild(el)})});const current=JSON.stringify(grids.map(g=>[...g.children].map(itemId)));if(current!==JSON.stringify(saved))saveLayout()}
   function hexRgba(hex,a){const h=String(hex||'#e889b0').replace('#','');const n=parseInt(h.length===3?h.split('').map(c=>c+c).join(''):h,16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'}
   function styleTodo(){if(!todo)return;const sizes={small:112,medium:172,large:238};let h=sizes[todoStyle.size]||sizes.medium;const layout=todoStyle.layout||'standard';if(layout==='sticky-portrait')h=Math.max(h,230);if(layout==='sticky-landscape')h=Math.min(h,145);todo.dataset.widgetSize=todoStyle.size||'medium';todo.dataset.layout=layout;todo.style.background=hexRgba(todoStyle.bg,todoStyle.alpha);todo.style.opacity='1';todo.style.height=h+'px';todo.style.minHeight=h+'px';todo.style.maxHeight=h+'px';todo.style.borderRadius=(layout==='sticky-portrait'||layout==='sticky-landscape')?'5px':todoStyle.radius+'px';todo.style.gridColumn=layout==='sticky-landscape'?'span 4':'span 4';todo.style.position='relative';todo.style.left='';todo.style.top='';
@@ -366,11 +399,28 @@
   }
   const UNINSTALLED_KEY='shytphone-uninstalled-apps-v1';
   const uninstalledApps=new Set(read(UNINSTALLED_KEY,[]));
+  /* Shyt Lyf and the store itself are core apps. A stale "removed" or
+     "uninstalled" entry used to keep Shyt Lyf off the home screen with no way
+     back, which is exactly how it went missing. */
+  const PROTECTED_ROUTES=new Set(['appstore','shytlyf']);
+  const isProtected=el=>!!el&&PROTECTED_ROUTES.has(el.dataset.open);
+  (function restoreProtectedApps(){
+    let removedDirty=false, uninstalledDirty=false;
+    document.querySelectorAll('.app-grid>.app-icon[data-open]').forEach(el=>{
+      if(!isProtected(el))return;
+      const id=itemId(el);
+      if(removedHomeItems.delete(id))removedDirty=true;
+      if(uninstalledApps.delete(id))uninstalledDirty=true;
+      el.hidden=false;el.style.display='';el.removeAttribute('aria-hidden');
+    });
+    if(removedDirty)write(REMOVED_KEY,[...removedHomeItems]);
+    if(uninstalledDirty)write(UNINSTALLED_KEY,[...uninstalledApps]);
+  })();
   window.ShytphoneLauncher={
-  apps:()=>[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].map(el=>({id:itemId(el),route:el.dataset.open,title:el.querySelector('b')?.textContent||el.dataset.open,installed:!uninstalledApps.has(itemId(el)),onHome:!el.hidden&&!uninstalledApps.has(itemId(el)),protected:el.dataset.open==='appstore'})),
-    install(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el)return false;uninstalledApps.delete(id);el.hidden=false;el.style.display='';el.removeAttribute('aria-hidden');removedHomeItems.delete(id);write(UNINSTALLED_KEY,[...uninstalledApps]);write(REMOVED_KEY,[...removedHomeItems]);saveLayout();return true},
-    remove(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el||el.dataset.open==='appstore')return false;el.hidden=true;el.style.display='none';removedHomeItems.add(id);write(REMOVED_KEY,[...removedHomeItems]);saveLayout();return true},
-    uninstall(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el||el.dataset.open==='appstore')return false;el.hidden=true;el.style.display='none';removedHomeItems.add(id);uninstalledApps.add(id);write(REMOVED_KEY,[...removedHomeItems]);write(UNINSTALLED_KEY,[...uninstalledApps]);saveLayout();return true}
+  apps:()=>[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].map(el=>({id:itemId(el),route:el.dataset.open,title:el.querySelector('b')?.textContent||el.dataset.open,installed:!uninstalledApps.has(itemId(el)),onHome:!el.hidden&&!uninstalledApps.has(itemId(el)),protected:isProtected(el)})),
+    install(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el)return false;uninstalledApps.delete(id);el.hidden=false;el.style.display='';el.removeAttribute('aria-hidden');el.classList.remove('in-folder');removedHomeItems.delete(id);write(UNINSTALLED_KEY,[...uninstalledApps]);write(REMOVED_KEY,[...removedHomeItems]);placeOnLastPage(el);rebalanceOverflowPages();setPage(grids.length-1);return true},
+    remove(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el||isProtected(el))return false;el.hidden=true;el.style.display='none';removedHomeItems.add(id);write(REMOVED_KEY,[...removedHomeItems]);saveLayout();return true},
+    uninstall(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el||isProtected(el))return false;el.hidden=true;el.style.display='none';removedHomeItems.add(id);uninstalledApps.add(id);write(REMOVED_KEY,[...removedHomeItems]);write(UNINSTALLED_KEY,[...uninstalledApps]);saveLayout();return true}
   };
   function beginDrag(item,e){
     const rect=item.getBoundingClientRect(), sourceGrid=item.parentElement;
@@ -527,9 +577,9 @@
   /* Widget Pro and the widget manager need to put a widget back on the home grid,
      not only restyle one that happens to exist. */
   window.ShytphoneHomeWidgets={
-    todo(){const w=ensureTodo();if(!w.isConnected)grids[0].appendChild(w);styleTodo();saveLayout();window.ShytphoneHomeTodo?.render?.();return w},
-    countdown(){const w=ensureCountdown();if(!w.isConnected)grids[0].appendChild(w);saveLayout();return w},
-    clock(){const w=ensureClock();if(!w.isConnected)grids[0].appendChild(w);saveLayout();return w},
+    todo(){const w=ensureTodo();if(!w.isConnected)placeOnLastPage(w);styleTodo();rebalanceOverflowPages();window.ShytphoneHomeTodo?.render?.();return w},
+    countdown(){const w=ensureCountdown();if(!w.isConnected)placeOnLastPage(w);rebalanceOverflowPages();return w},
+    clock(){const w=ensureClock();if(!w.isConnected)placeOnLastPage(w);rebalanceOverflowPages();return w},
     present(id){return !!document.getElementById(id)?.isConnected},
     refresh(){styleTodo();const c=document.getElementById('homeCountdownWidget');if(c)updateCountdown(c);window.ShytphoneHomeTodo?.render?.()}
   };
@@ -544,4 +594,8 @@
   // Folders, page dots and tap behaviour from edit mode come last, once every
   // widget above has been re-created and moved back into its saved page.
   window.ShytphoneLauncherEdit?.ready();
+  // Split overfull home pages into fixed, non-scrolling pages after every
+  // restored app/widget has returned to its saved position.
+  requestAnimationFrame(()=>{rebalanceOverflowPages();});
+  window.addEventListener('resize',()=>requestAnimationFrame(()=>rebalanceOverflowPages()),{passive:true});
 })();

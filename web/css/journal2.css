@@ -56,3 +56,13 @@
 #journal2View .jr-markpos button.on{background:var(--jr-pink)}
 #journal2View .jr-markpos button.on:after{background:var(--jr-rose)}
 #journal2View .jr-sw.sel{outline:3px solid var(--jr-rose);outline-offset:2px}
+
+/* The editor fills the app view even when the keyboard has just resized it:
+   the paper scrolls, the pager and tool trays stay pinned to the bottom edge. */
+#journal2View>.jr-main{flex:1 1 auto;min-height:0;height:100%}
+#journal2View .jr-screen.jr-editor{flex:1 1 auto;min-height:0}
+#journal2View .jr-canvas{flex:1 1 auto;min-height:0;overscroll-behavior:contain}
+#journal2View .jr-pager{flex:none;margin-top:auto}
+#journal2View .jr-context,#journal2View .jr-tools{flex:none}
+#journal2View .jr-tools{z-index:6;background:#fff}
+#journal2View .jr-textinput{min-height:1.4em}
