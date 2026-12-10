@@ -246,12 +246,20 @@
     });
   }
   async function galleryPinHash(pin,salt){const data=new TextEncoder().encode(salt+':'+pin);const digest=await crypto.subtle.digest('SHA-256',data);return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('')}
-  function openGalleryTrashLock(){const lock=document.getElementById('galleryTrashLock');document.getElementById('galleryTrashPin').value='';document.getElementById('galleryTrashLockError').textContent=galleryMeta.trashPinHash?'':'First visit: create a PIN to protect Recently deleted.';document.getElementById('galleryTrashUnlock').textContent=galleryMeta.trashPinHash?'Unlock':'Set PIN';lock?.classList.remove('hidden')}
+  function openGalleryTrashLock(){
+    const lock=document.getElementById('galleryTrashLock'),pin=document.getElementById('galleryTrashPin'),confirmPin=document.getElementById('galleryTrashPinConfirm'),first=!galleryMeta.trashPinHash;
+    pin.value='';confirmPin.value='';confirmPin.hidden=!first;pin.placeholder=first?'Create a 4–8 digit PIN':'Enter your Gallery PIN';
+    document.getElementById('galleryTrashLockError').textContent=first?'Create a PIN to lock this view on this device.':'Enter your PIN to open Recently deleted.';
+    document.getElementById('galleryTrashUnlock').textContent=first?'Set PIN':'Unlock';lock?.classList.remove('hidden');pin.focus();
+  }
   document.getElementById('galleryTrashUnlock')?.addEventListener('click',async()=>{
-    const pin=document.getElementById('galleryTrashPin').value.trim(),error=document.getElementById('galleryTrashLockError');
-    if(!/^\d{4,8}$/.test(pin)){error.textContent='Use a 4–8 digit PIN.';return}
-    if(!galleryMeta.trashPinHash){const confirmPin=prompt('Confirm your new Gallery PIN');if(confirmPin!==pin){error.textContent='PINs did not match.';return}galleryMeta.trashPinSalt=Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join('');galleryMeta.trashPinHash=await galleryPinHash(pin,galleryMeta.trashPinSalt);saveGalleryMeta()}
-    else if(await galleryPinHash(pin,galleryMeta.trashPinSalt)!==galleryMeta.trashPinHash){error.textContent='Incorrect PIN.';return}
+    const pin=document.getElementById('galleryTrashPin').value.trim(),confirmPin=document.getElementById('galleryTrashPinConfirm').value.trim(),error=document.getElementById('galleryTrashLockError');
+    if(!/^\\d{4,8}$/.test(pin)){error.textContent='Use a 4–8 digit PIN.';return}
+    if(!galleryMeta.trashPinHash){
+      if(confirmPin!==pin){error.textContent='PINs do not match.';return}
+      galleryMeta.trashPinSalt=Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join('');
+      galleryMeta.trashPinHash=await galleryPinHash(pin,galleryMeta.trashPinSalt);saveGalleryMeta();
+    }else if(await galleryPinHash(pin,galleryMeta.trashPinSalt)!==galleryMeta.trashPinHash){error.textContent='Incorrect PIN.';return}
     document.getElementById('galleryTrashLock').classList.add('hidden');galleryMeta.albumId='__trash__';galleryMeta.tab='photos';gallerySelection.clear();renderGallery();
   });
   document.getElementById('galleryTrashCancel')?.addEventListener('click',()=>document.getElementById('galleryTrashLock').classList.add('hidden'));
