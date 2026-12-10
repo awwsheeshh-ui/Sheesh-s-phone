@@ -68,6 +68,20 @@ jobs:
           chmod +x gradlew
           ./gradlew testDebugUnitTest assembleDebug --no-daemon
 
+      - name: Verify release build refuses missing signing credentials
+        run: |
+          cd android
+          set +e
+          env -u SHEESH_KEYSTORE_PATH -u SHEESH_KEYSTORE_PASSWORD -u SHEESH_KEY_ALIAS -u SHEESH_KEY_PASSWORD ./gradlew assembleRelease --no-daemon > /tmp/unsigned-release-check.log 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ] || ! grep -q "Release build refused" /tmp/unsigned-release-check.log; then
+            cat /tmp/unsigned-release-check.log
+            echo "::error::Release signing guard did not refuse missing credentials."
+            exit 1
+          fi
+          echo "Verified: release builds refuse missing permanent signing credentials."
+
       - name: Validate required release signing secrets
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_release == true))
         env:
@@ -151,7 +165,7 @@ jobs:
           retention-days: 14
 
       - name: Publish single-APK GitHub Release
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_release == true))
+        if: success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_release == true))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
