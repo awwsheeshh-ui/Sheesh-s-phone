@@ -35,6 +35,8 @@ jobs:
       - name: Install dependencies and sync Capacitor
         run: |
           npm ci
+          npm run check
+          npm test
           npx cap sync android
       - name: Build standalone APK
         env:
@@ -51,7 +53,7 @@ jobs:
             export SHEESH_KEYSTORE_PATH="$RUNNER_TEMP/sheesh-release.jks"
             ./gradlew :refocus-standalone:assembleRelease
           else
-            ./gradlew :refocus-standalone:assembleDebug
+            ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleDebug
           fi
       - name: Verify standalone package identity
         run: |
