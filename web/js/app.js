@@ -1318,7 +1318,7 @@
     shytlyf:{category:'Personal',tone:['#9ee7d8','#378f83'],badge:"Editor's pick",tagline:'Your personal space for the whole journey.',description:'Bring habits, plans, goals, journaling and activity into one thoughtful daily space.',highlights:['Habits, plans and goals together','Journaling in the same space','Your daily activity at a glance']}
   };
   const storeFallback={category:'Utilities',tone:['#9ee7d8','#378f83'],tagline:'A Shytphone app.',description:'A built-in experience, made for Shytphone.',highlights:['Built for Shytphone']};
-  const storeFilters=['All','Productivity','Personal','Utilities','Installed'];
+  const storeFilters=['All','Games','Productivity','Personal','Utilities','Installed'];
   const storeFeaturedRoutes=['shytlyf','sheeshLyf','journal','goals'];
   let storeFilter='All',storeQuery='',storeSelected=null,storeToastTimer=0;
   let remoteStoreApps=[],storeRefreshing=false,storeLastRefresh=0;
