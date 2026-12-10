@@ -58,6 +58,11 @@ test('Standalone Re-Focus update increments version and updates its ShytStore li
   assert.match(refocusWorkflow, /re-focus-android-v1\.0\.2\.apk/);
   assert.match(refocusWorkflow, /versionCode=3/);
   assert.match(refocusWorkflow, /android-emulator-runner@v2/);
-  assert.match(refocusWorkflow, /adb install -r/);
+  // The install/launch chain moved into a checked-in script because the
+  // emulator action executes its `script:` input one line at a time.
+  assert.match(refocusWorkflow, /script: bash \.github\/scripts\/refocus-android-install-validate\.sh/);
   assert.match(refocusWorkflow, /api-level: 36/);
+  const validateScript = readFileSync('.github/scripts/refocus-android-install-validate.sh', 'utf8');
+  assert.match(validateScript, /install -r -t/);
+  assert.match(validateScript, /am start -W/);
 });
