@@ -2477,3 +2477,14 @@ body[data-theme="light"] .rumi-perm-pill.ok{background:#1f9d6524;color:#17794c}
 @media(min-width:600px){#galleryView .gallery-album-feature-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 #galleryView .gallery-settings-note{margin:12px 2px 3px;padding:11px;border-radius:10px;background:#ffffff08;color:#9d96aa;font-size:10px;line-height:1.5}
+
+
+/* Match the reference album overview's compact three-column pinned albums. */
+#galleryView .gallery-album-feature-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+#galleryView .gallery-smart-album .gallery-album-cover{aspect-ratio:1.05;border-radius:12px}
+#galleryView .gallery-album-card .gallery-album-cover{background:#24212d}
+#galleryView .gallery-album-feature-grid .gallery-smart-album small{color:#9992a5}
+#galleryView .gallery-trash-card{width:100%;box-sizing:border-box}
+#galleryView .gallery-trash-lock input[hidden]{display:none}
+#galleryView .gallery-bottom-bar{max-width:calc(100% - 26px)}
+#galleryView .gallery-header .gallery-title h2{font-size:25px;font-weight:700}
