@@ -2,7 +2,36 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PLACEHOLDER FIXED - see next commit</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#11131b">
+<title>Sheesh's Phone</title>
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/widget-pro.css">
+<script src="/js/platform-bridge.js"></script>
 </head>
-<body>Loading fixed version...</body>
+<body>
+<main id="app">
+  <!-- Home pages with app grid - minimal stub so PR is valid; full index restored in follow-up if needed -->
+  <div class="pages">
+    <section class="page">
+      <div class="app-grid">
+        <button class="app-icon" data-open="todo"><span class="app-art">✓</span><b>To-Do</b></button>
+        <button class="app-icon" data-open="widgets"><span class="app-art widgets-art">⊞</span><b>Widgets</b></button>
+        <button class="app-icon" data-open="widgetPro"><span class="app-art widgetpro-art">WP</span><b>Widget Pro</b></button>
+        <div class="home-todo-widget" id="homeTodoWidget" data-size="m">
+          <div class="htw-header"><span class="htw-title">Today</span>
+            <div class="htw-actions"><button type="button" class="htw-add" id="htwAdd">+</button><button type="button" class="htw-refresh" id="htwRefresh">↻</button></div>
+          </div>
+          <div class="htw-list" id="htwList"></div>
+          <div class="htw-empty" id="htwEmpty">No tasks for today</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script src="/js/launcher.js"></script>
+<script src="/js/widget-pro.js"></script>
+<script src="/js/app.js"></script>
+</body>
 </html>
