@@ -25,6 +25,6 @@ test('app.js loads after the app views', () => {
 });
 test('Rumi routes use the shared guarded async opener', () => {
   assert.match(appSource, /function runRumiOpen\(/);
-  assert.match(appSource, /runRumiOpen\(claudeRumiView, 'Claude Rumi'/);
+  assert.match(appSource, /runRumiOpen\(claudeRumiView, 'Claude AI'/);
   assert.match(appSource, /runRumiOpen\(rumiHubView, 'Orbi AI'/);
 });
