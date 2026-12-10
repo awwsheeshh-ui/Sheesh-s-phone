@@ -38,16 +38,16 @@ jobs:
           npx cap sync android
       - name: Build standalone APK
         env:
-          SHEESH_KEYSTORE_BASE64: ${{ secrets.SHEESH_KEYSTORE_BASE64 }}
-          SHEESH_KEYSTORE_PASSWORD: ${{ secrets.SHEESH_KEYSTORE_PASSWORD }}
-          SHEESH_KEY_ALIAS: ${{ secrets.SHEESH_KEY_ALIAS }}
-          SHEESH_KEY_PASSWORD: ${{ secrets.SHEESH_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SHEESH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SHEESH_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SHEESH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
           if [ "${{ github.event_name == 'workflow_dispatch' && inputs.release }}" = "true" ]; then
-            test -n "$SHEESH_KEYSTORE_BASE64" || { echo "::error::Missing SHEESH_KEYSTORE_BASE64"; exit 1; }
-            echo "$SHEESH_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/sheesh-release.jks"
+            test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Missing ANDROID_KEYSTORE_BASE64"; exit 1; }
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/sheesh-release.jks"
             export SHEESH_KEYSTORE_PATH="$RUNNER_TEMP/sheesh-release.jks"
             ./gradlew :refocus-standalone:assembleRelease
           else
@@ -55,13 +55,13 @@ jobs:
           fi
       - name: Verify standalone package identity
         run: |
-          APK="$(find android/refocus-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
+          APK="$(find refocus-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
           test -n "$APK"
           AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           "$AAPT" dump badging "$APK" | grep -q "package: name='com.awwsheeshh.refocus'"
       - name: Prepare standalone APK artifact
         run: |
-          APK="$(find android/refocus-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
+          APK="$(find refocus-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
           test -n "$APK"
           cp "$APK" "$RUNNER_TEMP/re-focus-android-v1.0.0.apk"
           echo "REFOCUS_APK=$RUNNER_TEMP/re-focus-android-v1.0.0.apk" >> "$GITHUB_ENV"
