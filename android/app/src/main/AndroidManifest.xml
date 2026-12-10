@@ -199,16 +199,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Rumi 2.0 independent services and receivers -->
-        <service
-            android:name=".rumi2.Rumi2BubbleService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Rumi 2.0 user-enabled floating AI companion bubble" />
-        </service>
+        <!-- Legacy Gemini-created alarms remain scheduled and are still backed up. -->
         <activity
             android:name=".rumi2.Rumi2AlarmActivity"
             android:exported="false"

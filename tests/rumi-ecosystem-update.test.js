@@ -53,10 +53,10 @@ test('Unified Rumi Companion: independent state per Rumi while driving one origi
   const eco = win.RumiEcosystem;
   const cOrig = eco.companion.forRumi('original');
   const cClaude = eco.companion.forRumi('claude');
-  const cGemini = eco.companion.forRumi('gemini');
+  const cGemini = eco.companion.forRumi('original');
 
   await cClaude.react('happy', 'Claude says hi');
-  await cGemini.react('curious', 'Gemini is thinking');
+  await cGemini.react('curious', 'Orbi is thinking');
   cOrig.updateSettings({ bubbles: false });
 
   assert.equal(cClaude.getState().mood, 'happy');
@@ -122,8 +122,8 @@ test('Claude Rumi: ModelRegistry discovers remote Anthropic & local Rumi2 models
   assert.equal(nat.info().installed, true);
 });
 
-test('Original App Integration & Duplicate Removal: Claude Rumi & Gemini Rumi create real tasks in ShytphoneTodos and have no Plan/Life Hub tabs', async () => {
-  const dom = new JSDOM('<!doctype html><html><body><section id="claudeRumiView"></section><section id="rumi2View"></section></body></html>', {
+test('Claude Rumi remains integrated with ShytphoneTodos and has no Plan tab', async () => {
+  const dom = new JSDOM('<!doctype html><html><body><section id="claudeRumiView"></section></body></html>', {
     url: 'https://sheesh.local/',
     runScripts: 'outside-only'
   });
@@ -171,28 +171,7 @@ test('Original App Integration & Duplicate Removal: Claude Rumi & Gemini Rumi cr
   assert.equal(claudeRoot.querySelector('[data-r2-tab="plan"]'), null, 'Claude Plan tab removed');
   claudeUi.destroy();
 
-  // 2. Gemini Rumi creates task directly in ShytphoneTodos and has no Life Hub tab
-  for (const rel of [
-    'web/js/rumi2/rumi2-memory.js',
-    'web/js/rumi2/rumi2-nlu.js',
-    'web/js/rumi2/rumi2-host-adapters.js',
-    'web/js/rumi2/rumi2-tools.js',
-    'web/js/rumi2/rumi2-proactive.js',
-    'web/js/rumi2/rumi2-brain.js',
-    'web/js/rumi2/rumi2-app.js'
-  ]) {
-    loadScript(dom, rel);
-  }
-  const gApp = win.Rumi2App.createRumi2App({ doc: win.document, win });
-  gApp.open();
-  assert.equal(win.document.querySelector('[data-rumi2-tab="life"]'), null, 'Gemini Life Hub tab removed');
-  await gApp.sendChat('Add a physics study task for tomorrow');
-  assert.equal(todos.length, 2, 'Gemini Rumi created real task in ShytphoneTodos');
-
-  // Verify Gemini Rumi journal adapter works with real ShytphoneClaudeJournal.createRumiNote
-  const jRes = gApp.adapters.journal.append({ text: 'Studied physics' }, 'req_1');
-  assert.equal(jRes.ok, true);
-  await new Promise(r => setTimeout(r, 20));
+  assert.equal(todos.length, 1, 'Claude Rumi created a real task in ShytphoneTodos');
   dom.window.close();
 });
 
@@ -211,10 +190,7 @@ test('Inter-Rumi Connectivity: fault isolation and privacy boundaries', async ()
     label: 'Claude Rumi',
     onMessage: async () => { throw new Error('simulated claude failure'); }
   });
-  eco.register('gemini', {
-    label: 'Gemini Rumi',
-    onMessage: async msg => ({ received: msg })
-  });
+  eco.register('orbi', { label: 'Orbi AI', onMessage: async msg => ({ received: msg }) });
 
   // Fault isolation: failing peer returns safe error and does not affect others
   const failRes = await eco.sendToPeer('original', 'claude', { topic: 'study' });
@@ -222,7 +198,7 @@ test('Inter-Rumi Connectivity: fault isolation and privacy boundaries', async ()
   assert.equal(failRes.reason, 'peer_error');
 
   // Privacy boundary: private memories and credentials are stripped before delivery
-  const okRes = await eco.sendToPeer('original', 'gemini', {
+  const okRes = await eco.sendToPeer('claude', 'orbi', {
     topic: 'study',
     summary: 'User has physics exam tomorrow',
     memories: [
@@ -235,14 +211,14 @@ test('Inter-Rumi Connectivity: fault isolation and privacy boundaries', async ()
   assert.deepEqual(okRes.payload.memories, ['Studies best at night']);
 
   // Disabling peer exchange blocks sharing
-  eco.setSharingPolicy('gemini', { allowPeerExchange: false });
-  const blocked = await eco.sendToPeer('original', 'gemini', { topic: 'study' });
+  eco.setSharingPolicy('orbi', { allowPeerExchange: false });
+  const blocked = await eco.sendToPeer('claude', 'orbi', { topic: 'study' });
   assert.equal(blocked.ok, false);
   assert.equal(blocked.reason, 'sharing_disabled');
 });
 
-test('UI/UX Overhaul: all three Rumi CSS stylesheets support light & dark themes', () => {
-  for (const cssFile of ['web/css/claude-rumi.css', 'web/css/rumi2.css', 'web/css/rumi-chat.css']) {
+test('UI/UX: Claude Rumi and Orbi AI styles support light & dark themes', () => {
+  for (const cssFile of ['web/css/claude-rumi.css', 'web/css/orbi-ai.css', 'web/css/rumi-chat.css']) {
     const css = fs.readFileSync(path.join(ROOT, cssFile), 'utf8');
     assert.match(css, /body\[data-theme="light"\]/, `${cssFile} supports light theme`);
   }

@@ -22,8 +22,8 @@
 <link rel="stylesheet" href="/css/blue.css">
 <link rel="stylesheet" href="/css/rumi-daily.css">
 <link rel="stylesheet" href="/css/rumi-ai.css">
+<link rel="stylesheet" href="/css/orbi-ai.css">
 <link rel="stylesheet" href="/css/rumi-chat.css">
-<link rel="stylesheet" href="/css/rumi2.css">
 <link rel="stylesheet" href="/css/claude-rumi.css">
 <link rel="stylesheet" href="/css/toolbox.css">
 <script src="/js/platform-bridge.js"></script>
@@ -63,12 +63,9 @@
             <span class="app-art notes-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M11 6h19l8 8v26a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill="#fff"/><path d="M30 6v8h8z" fill="#00000030"/><path d="M15 22h18M15 28h18M15 34h11" stroke="#00000030" stroke-width="2.4" stroke-linecap="round"/></svg></span><b>Notes</b>
           </button>
           <button class="app-icon" data-open="appstore" data-launcher-id="appstore"><span class="app-art store-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 18h32l-3 23H11L8 18Z"/><path d="M17 18a7 7 0 0 1 14 0M18 27h12M24 22v10"/></svg></span><b>Shyt Store</b></button>
-          <button class="app-icon rumi-ai-app-icon" data-open="rumiAiHub"><span class="app-art rumi-ai-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" aria-hidden="true"><rect x="8" y="10" width="32" height="24" rx="8" fill="#e7dfff" stroke="#6b4fa8" stroke-width="2"/><path d="M18 34l-3 6 8-6" fill="#e7dfff" stroke="#6b4fa8" stroke-width="2" stroke-linejoin="round"/><circle cx="18" cy="22" r="2.4" fill="#6b4fa8"/><circle cx="24" cy="22" r="2.4" fill="#6b4fa8"/><circle cx="30" cy="22" r="2.4" fill="#6b4fa8"/><path d="M24 10V6m-6 5l-2-3m14 3l2-3" stroke="#9a7fd1" stroke-width="2" stroke-linecap="round"/></svg></span><b>Rumi AI</b></button>
+          <button class="app-icon rumi-ai-app-icon" data-open="orbiAi"><span class="app-art rumi-ai-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="17" fill="#e7dfff" stroke="#6b4fa8" stroke-width="2"/><path d="M11 20c4-8 20-10 27-1M12 29c7 8 17 9 25 1" stroke="#9a7fd1" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="23" r="2" fill="#6b4fa8"/><circle cx="30" cy="23" r="2" fill="#6b4fa8"/><path d="M21 30q3 3 6 0" stroke="#6b4fa8" stroke-width="1.8" stroke-linecap="round"/></svg></span><b>Orbi AI</b></button>
           <button class="app-icon claude-rumi-app-icon" data-open="claudeRumi" aria-label="Open Claude Rumi">
             <span class="app-art claude-rumi-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><circle cx="24" cy="24" r="17" fill="#f4b942"/><path d="M15 28c3 4 15 4 18 0M17 20h.1M31 20h.1" stroke="#47320b" stroke-width="2.6" stroke-linecap="round"/></svg></span><b>Claude Rumi</b>
-          </button>
-          <button class="app-icon gemini-rumi-app-icon" data-open="geminiRumi" aria-label="Open Gemini Rumi">
-            <span class="app-art gemini-rumi-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M24 5l3.5 12.5L40 21l-12.5 3.5L24 37l-3.5-12.5L8 21l12.5-3.5z" fill="#fff"/><path d="M36 31l1.6 5.4L43 38l-5.4 1.6L36 45l-1.6-5.4L29 38l5.4-1.6z" fill="#d8e7ff"/></svg></span><b>Gemini Rumi</b>
           </button>
           <button class="app-icon rumi-home-app-icon" data-open="rumiHome" aria-label="Open Orbies"><span class="app-art rumi-home-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" aria-hidden="true"><path d="M9 19 11 8q.5-3 3-1l8 6q2-.7 4 0l8-6q2.5-2 3 1l2 11q3 4 2 10-2 12-17 12T7 29q-1-6 2-10Z" fill="#ffd9e8" stroke="#a65e82" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10 14 19l6-5M36 10l-2 9-6-5" fill="#f4a9c8" stroke="#a65e82" stroke-width="1.2" stroke-linejoin="round"/><ellipse cx="18" cy="25" rx="2" ry="2.8" fill="#493247"/><ellipse cx="30" cy="25" rx="2" ry="2.8" fill="#493247"/><path d="M22 30q2 2 4 0" stroke="#a65e82" stroke-width="1.5" stroke-linecap="round"/><circle cx="13" cy="29" r="2.5" fill="#f39ab9" opacity=".8"/><circle cx="35" cy="29" r="2.5" fill="#f39ab9" opacity=".8"/><path d="m7 14-3-2m37 2 3-2" stroke="#f4c1d6" stroke-width="2" stroke-linecap="round"/></svg></span><b>Orbies</b></button>
           <button class="app-icon" data-open="toolbox" aria-label="Open Toolbox">
@@ -580,7 +577,7 @@
       </nav>
 
       <section class="rh-panel" role="tabpanel" aria-label="Home" data-rh-panel="home">
-        <div class="rh-welcome"><span class="rh-eyebrow" id="rhTodLabel">WELCOME HOME</span><h1 id="rhGreeting">Meet your Orbies 💙</h1><p id="rhSubGreeting">Your little crew, all in one cozy corner.</p><button type="button" class="rc-entry" data-open-rumi-chat>💬 Chat with Rumi · Memory · Nudges</button></div>
+        <div class="rh-welcome"><span class="rh-eyebrow" id="rhTodLabel">WELCOME HOME</span><h1 id="rhGreeting">Meet your Orbies 💙</h1><p id="rhSubGreeting">Your little crew, all in one cozy corner.</p><button type="button" class="rc-entry" data-open-rumi-chat>💬 Orbi AI · Chat, memory & nudges</button></div>
 
         <div class="rh-hero-card" id="rhScene" data-tod="day" data-sleeping="false">
           <div class="rh-sky" aria-hidden="true"><span class="rh-orb"></span><span class="rh-star rh-star-1"></span><span class="rh-star rh-star-2"></span><span class="rh-star rh-star-3"></span><span class="rh-cloud rh-cloud-1"></span><span class="rh-cloud rh-cloud-2"></span></div>
@@ -700,12 +697,12 @@
       </div>
       </div>
       <div class="rh-subpanel hidden" role="tabpanel" hidden aria-hidden="true" id="rhSubpanelAi" aria-label="Local AI" data-rh-subpanel="ai">
-      <h3 class="sc-settings-title">Rumi Local AI (on-device)</h3>
+      <h3 class="sc-settings-title">Local Models (on-device)</h3>
       <section class="sc-settings-card" id="rumiAiCard">
         <div><strong>Local AI diagnostics</strong><small id="rumiAiStatus">Runs entirely on this phone — no cloud, no network. Check what is installed, download the model and run the acceptance test.</small></div>
         <div class="sc-btn-row">
           <button type="button" id="rumiAiOpenBtn">Open diagnostics</button>
-          <button type="button" data-open-rumi-chat>Chat, memory &amp; nudges</button>
+          <button type="button" data-open-rumi-chat>Orbi AI settings and chat</button>
           <button type="button" id="rumiAiGateBtn">Run acceptance test</button>
         </div>
         <p class="settings-note" id="rumiAiNote">Not verified yet: a passing build is not proof that on-device inference works. The acceptance gate must report PASSED on this device first.</p>
@@ -1105,22 +1102,24 @@
       <footer class="sim-shade-footer">Shytphone · Simulated notification shade</footer>
     </div>
   </section>
-<section class="app-view hidden" id="rumiHubView" aria-label="Rumi AI">
+<section class="app-view hidden" id="rumiHubView" aria-label="Orbi AI">
     <div class="rh-hub">
       <header class="rh-hub-head">
         <button type="button" class="back-btn" data-hub-back aria-label="Back">←</button>
-        <strong>Rumi AI</strong>
-        <small id="hubHint">on-device only</small>
+        <strong>Orbi AI</strong>
+        <small id="hubHint">local or cloud · your model</small>
       </header>
-      <nav class="rh-hub-nav" aria-label="Rumi AI pages">
+      <nav class="rh-hub-nav" aria-label="Orbi AI pages">
         <button type="button" data-hub-page="chat">Chat</button>
         <button type="button" data-hub-page="memory">Memory</button>
         <button type="button" data-hub-page="nudges">Nudges</button>
-        <button type="button" data-hub-page="model">Model &amp; gate</button>
+        <button type="button" data-hub-page="providers">AI Settings</button>
+        <button type="button" data-hub-page="model">Local Models</button>
       </nav>
       <div class="rh-hub-body">
-        <div class="rh-hub-pane" id="hubChatWrap"><section id="rumiChatView" aria-label="Chat with Rumi"></section></div>
-        <div class="rh-hub-pane hidden" id="hubAiWrap"><section id="rumiAiView" aria-label="Rumi Local AI"></section></div>
+        <div class="rh-hub-pane" id="hubChatWrap"><section id="rumiChatView" aria-label="Chat with Orbi"></section></div>
+        <div class="rh-hub-pane hidden" id="hubAiWrap"><section id="rumiAiView" aria-label="Local Models"></section></div>
+        <div class="rh-hub-pane hidden" id="hubProvidersWrap"><section id="orbiProvidersView" aria-label="Orbi AI Providers"></section></div>
       </div>
     </div>
   </section>
@@ -1128,7 +1127,6 @@
   <section class="app-view hidden" id="sheeshLyfView" aria-label="Sheesh's Lyf"></section>
   <section class="app-view hidden" id="sheeshLyf2View" aria-label="Sheesh's Lyf 2"></section>
   <section class="app-view hidden" id="claudeRumiView" aria-label="Claude Rumi"></section>
-  <section class="app-view hidden" id="rumi2View" aria-label="Gemini Rumi"></section>
 </main>
 <script src="/js/launcher-edit.js"></script>
 <script src="/js/launcher.js"></script>
@@ -1171,16 +1169,11 @@
 <script src="/js/rumi-actions.js"></script>
 <script src="/js/rumi-outbox.js"></script>
 <script src="/js/rumi-policy.js"></script>
+<script src="/js/orbi/provider-core.js"></script>
+<script src="/js/orbi/provider-settings.js"></script>
 <script src="/js/rumi-chat.js"></script>
 <script src="/js/rumi-chat-ui.js"></script>
 <script src="/js/rumi-ai-hub.js"></script>
-<script src="/js/rumi2/rumi2-memory.js"></script>
-<script src="/js/rumi2/rumi2-nlu.js"></script>
-<script src="/js/rumi2/rumi2-host-adapters.js"></script>
-<script src="/js/rumi2/rumi2-tools.js"></script>
-<script src="/js/rumi2/rumi2-proactive.js"></script>
-<script src="/js/rumi2/rumi2-brain.js"></script>
-<script src="/js/rumi2/rumi2-app.js"></script>
 <script type="module" src="/js/claude-rumi/boot.js"></script>
 <script src="/js/gallery-pro.js"></script>
 </body>

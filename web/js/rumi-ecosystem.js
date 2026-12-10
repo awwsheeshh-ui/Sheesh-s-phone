@@ -1,7 +1,6 @@
 /* Rumi Ecosystem — Shared Integration Layer
  *
- * Connects all three independent Rumi AI implementations (Original Rumi, Claude Rumi,
- * Gemini Rumi) to:
+ * Connects Orbi AI and Claude Rumi to:
  *   1. Sheesh's Phone's ORIGINAL system apps (To-do, Goals, Habits, Journal, Reminders)
  *   2. Sheesh's Phone's ORIGINAL floating Rumi mascot & companion (one mascot, independent state per Rumi)
  *   3. Controlled inter-Rumi connectivity with strict privacy boundaries & failure isolation
@@ -9,7 +8,7 @@
 (function (root) {
   'use strict';
 
-  const RUMI_IDS = ['original', 'claude', 'gemini'];
+  const RUMI_IDS = ['original', 'claude'];
   const STORAGE_PREFIX = 'rumi-ecosystem:v1:';
   const CREDENTIAL_RE = /\b(password|passwd|pin|passcode|otp|cvv|secret\s*key|api\s*key|token|bearer)\b/i;
 
