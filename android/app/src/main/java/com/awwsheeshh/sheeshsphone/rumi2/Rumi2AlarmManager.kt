@@ -294,9 +294,6 @@ class Rumi2AlarmReceiver : BroadcastReceiver() {
             db.upsertAlarm(alarm)
         }
 
-        // Notify floating bubble if active
-        Rumi2BubbleService.postNudgeIfRunning(context, label, kind)
-
         val snoozePi = PendingIntent.getBroadcast(
             context, ("snooze_$alarmId").hashCode(),
             Intent(context, Rumi2AlarmReceiver::class.java).setAction(Rumi2AlarmManager.ACTION_SNOOZE).putExtra("alarm_id", alarmId),
@@ -454,6 +451,5 @@ class Rumi2BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         if (context == null || intent == null) return
         Rumi2AlarmManager.rearmAll(context)
-        Rumi2ProactiveWorker.ensureScheduled(context)
     }
 }

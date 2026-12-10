@@ -9,21 +9,21 @@ function loadHomeDom() {
   return dom;
 }
 
-test('Three Rumis: distinct home-screen icons, views, and namespaces exist in index.html', () => {
+test('Orbi AI replaces Gemini Rumi while Claude remains in index.html', () => {
   const dom = loadHomeDom();
   const d = dom.window.document;
 
-  const rumi1Icon = d.querySelector('.app-grid > .app-icon[data-open="rumiAiHub"]');
+  const rumi1Icon = d.querySelector('.app-grid > .app-icon[data-open="orbiAi"]');
   const claudeIcon = d.querySelector('.app-grid > .app-icon[data-open="claudeRumi"]');
   const geminiIcon = d.querySelector('.app-grid > .app-icon[data-open="geminiRumi"]');
 
-  assert.ok(rumi1Icon, 'Rumi AI icon exists');
+  assert.ok(rumi1Icon, 'Orbi AI icon exists');
   assert.ok(claudeIcon, 'Claude Rumi icon exists');
-  assert.ok(geminiIcon, 'Gemini Rumi icon exists');
+  assert.equal(geminiIcon, null, 'superseded Gemini Rumi icon removed');
 
-  assert.ok(d.getElementById('rumiHubView'), 'Rumi AI view exists');
+  assert.ok(d.getElementById('rumiHubView'), 'Orbi AI view exists');
   assert.ok(d.getElementById('claudeRumiView'), 'Claude Rumi view exists');
-  assert.ok(d.getElementById('rumi2View'), 'Gemini Rumi view exists');
+  assert.equal(d.getElementById('rumi2View'), null, 'superseded Gemini Rumi view removed');
 });
 
 test('Three Rumis: Claude Rumi boot.js uses NativeRuntime when plugin is present, not NullRuntime', () => {

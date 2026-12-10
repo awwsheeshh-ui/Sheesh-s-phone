@@ -94,6 +94,7 @@ class Rumi2Controller private constructor(context: Context) {
             .put("selectedProfile", profile.toJson())
             .put("catalog", Rumi2ModelCatalog.toJsonArray())
             .put("installed", store.isInstalled(profile))
+            .put("installedProfileIds", JSONArray(Rumi2ModelCatalog.PROFILES.filter { store.isInstalled(it) }.map { it.id }))
             .put("downloading", downloading.get())
             .put("loaded", runtime.isInitialized())
             .put("busy", runtime.isBusy())

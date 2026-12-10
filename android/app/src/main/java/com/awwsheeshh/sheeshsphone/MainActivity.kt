@@ -12,6 +12,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(SheeshMediaPlugin::class.java)
         registerPlugin(ToolboxPlugin::class.java)
         registerPlugin(SheeshNativePlugin::class.java)
+        registerPlugin(OrbiSecretsPlugin::class.java)
         registerPlugin(RumiPlugin::class.java)
         registerPlugin(RefocusPlugin::class.java)
         registerPlugin(RumiDailyPlugin::class.java)
@@ -24,6 +25,8 @@ class MainActivity : BridgeActivity() {
         runCatching { registerPlugin(RumiAiPlugin::class.java) }
         runCatching { registerPlugin(com.awwsheeshh.sheeshsphone.rumi2.Rumi2Plugin::class.java) }
         super.onCreate(savedInstanceState)
+        // Retire the old Gemini Rumi periodic worker on upgraded installs.
+        runCatching { com.awwsheeshh.sheeshsphone.rumi2.Rumi2ProactiveWorker.cancelScheduled(this) }
         RumiPreferences.clearActiveHomeAccount(this)
 
         val webView = bridge?.webView ?: return

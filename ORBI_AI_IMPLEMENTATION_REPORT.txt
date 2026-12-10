@@ -1,0 +1,51 @@
+ORBI AI IMPLEMENTATION REPORT
+Repository: awwsheeshh-ui/Sheesh-s-phone
+Base commit: 6c8f0e6606d487c8b3390ca15f3cab6ac15da944
+Branch: feat/orbi-ai-unified
+PR: #61 — https://github.com/awwsheeshh-ui/Sheesh-s-phone/pull/61 (draft)
+
+ARCHITECTURE AND IMPLEMENTATION
+Orbi is registered as the single launcher AI app and uses the existing Rumi chat, persistent conversation store, long-term memory, deterministic intent/action engine, local LiteRT-LM runtime, and Nudger path. This avoids creating duplicate stores or another floating companion. Provider selection is shared with that chat, so switching model retains the same conversation and memory. Local inference remains the default and failure does not select a different provider automatically.
+
+Cloud routing currently supports OpenAI, Anthropic, Google Gemini, xAI, DeepSeek, and generic OpenAI-compatible HTTPS endpoints. Streaming text uses provider-specific SSE handling. Provider selection/model IDs/endpoints are browser-persisted; API secrets are held in a dedicated Android Capacitor plugin, encrypted with AES-GCM under a non-exportable Android Keystore key and stored in noBackupFilesDir. The provider adapters are text-only; this implementation does not invoke model tools or send image attachments to cloud providers. Model discovery is implemented where the provider exposes a compatible endpoint; Anthropic/custom provider discovery is not guaranteed.
+
+MIGRATION FROM EXISTING AI APPS
+- Original Rumi AI: retained as Orbi's reusable foundation: chat/history persistence, memory management, validated app action engine, undo/confirmation mechanisms, local LiteRT-LM flow, context snapshots, Nudger policy/scheduler, and floating companion integration. UI labels/registration now identify the unified app as Orbi AI.
+- Gemini Rumi: removed its separate screen, scripts, stylesheet, duplicate bubble service and proactive worker. A one-time, non-destructive import moves legacy Gemini chat messages and non-credential memories into the shared Orbi collections when the legacy native export is available. Existing source data is not erased. The retired Gemini local profile catalog is not advertised as new models.
+- Claude Rumi: UI, app registration, core implementation, storage, and runtime were left intact. Shared rumi2-ai native module/plugin remains registered because Claude uses its local-model registry/runtime.
+
+NEW OR IMPROVED
+- Added provider/model selector in the existing chat composer and an AI Settings page for credentials/model IDs/custom compatible endpoint.
+- Added secure native secret vault, provider streaming adapters, model listing/discovery hooks, readable failure messages, stop-generation handling, and no silent model fallback.
+- Added cloud/local source labels, simple escaped Markdown/code rendering, provider failure history retention, and legacy Gemini data migration.
+- Removed the duplicate Gemini companion and scheduled proactive worker while retaining the single existing floating Orbie behavior.
+- Updated app registration/navigation and related tests for Orbi + Claude.
+
+LOCAL MODELS AND DEVICE COMPATIBILITY
+No additional local model is advertised by this change. The existing Rumi local catalogue/runtime remains the source of truth; Gemini's separate catalogue is removed rather than merged as unverified duplicate entries. Repository documentation records the Gemma 4 E2B LiteRT-LM artifact (2.59 GB) as having passed an OPPO CPH2757 / SM7550 acceptance gate on 2026-12-08. That is pre-existing repository evidence, not a device test of this branch. Installing/unloading/deleting/reinstalling local models remains whatever the existing local-model manager supports; no new model-management runtime was verified here.
+
+FILES
+Added: android/app/src/main/java/com/awwsheeshh/sheeshsphone/OrbiSecretStore.kt; android/app/src/main/java/com/awwsheeshh/sheeshsphone/OrbiSecretsPlugin.kt; web/js/orbi/provider-core.js; web/js/orbi/provider-settings.js; web/css/orbi-ai.css; tests/orbi-provider.test.js.
+Modified: Android manifest/MainActivity and Rumi companion export bridge; Gemini worker/alarm/plugin cleanup; web/index.html, app.js, platform-bridge.js, Rumi chat/chat UI/hub/daily/ecosystem; affected navigation and compatibility tests.
+Removed: Gemini Rumi web screen/modules and stylesheet, duplicate Gemini bubble service, obsolete Gemini-only test file.
+Claude files were not modified.
+
+TESTS AND ACTUAL RESULTS
+- npm ci: completed using the repository lockfile.
+- npm run check: passed (JavaScript syntax check across configured app/server JS directories).
+- Focused AI/navigation suite: 89 passed, 0 failed (provider tests, chat UI/history/memory/Nudger/hub, Claude/Gemini migration-related integration, local AI static checks, and browser smoke tests).
+- Full npm test: started but was interrupted after unusually long execution; it had exposed stale Gemini-only tests which were then removed or updated. A complete post-update full-suite run was not completed. Do not treat the focused suite as the whole repository suite.
+- Android compile (:app:compileDebugKotlin): not run; Gradle could not find Java/JAVA_HOME in this environment.
+- Real cloud requests with configured production credentials: not tested.
+- OPPO CPH2757 local inference on this branch: not tested. Only the prior acceptance record in repository documentation is available.
+- Keystore behavior, downloads/model lifecycle, app actions on a real installation, migrations on upgraded device data, and offline floating behavior: code-level only, not verified on physical device in this run.
+
+KNOWN LIMITATIONS / REMAINING WORK
+- Cloud providers currently handle text streaming only: no provider tool calls, image input, or structured-output negotiation/capability-driven attachment UI.
+- This does not implement all requested chat management affordances (conversation search/rename/delete, edit-and-resend, regenerate, and full history UX).
+- The existing local model screen/catalogue is reused; no new compatibility catalogue entries were independently validated and no real-device lifecycle run was performed.
+- Device action permissions, context collection, memory controls, deterministic Nudger and floating companion behavior rely on existing Rumi components; this branch did not complete end-to-end physical-device acceptance for every action class.
+- Full repository tests and Android compilation remain outstanding.
+
+PULL REQUEST
+The PR is open as a draft and has not been merged.

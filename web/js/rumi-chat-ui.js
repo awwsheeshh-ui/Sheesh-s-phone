@@ -12,6 +12,7 @@
   const uid0 = Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id) || 0;
   const LS = (uid0 > 0 ? 'shytphone:user:' + uid0 + ':' : 'shytphone:guest:') + 'rumi-companion-v1:';
   const platform = () => window.SheeshPlatform, companion = () => platform()?.rumiCompanion;
+  const providers = window.OrbiProviderCore?.create?.({ win: window });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /** Native persistence when the Android plugin exists; otherwise browser storage, and we say so. */
@@ -51,7 +52,7 @@
   const live = () => { adapters.todos = window.ShytphoneTodos; adapters.goals = window.ShytphoneGoals; adapters.habits = window.SheeshCore; adapters.journal = window.ShytphoneClaudeJournal; };
   const actions = A.createActionEngine({ adapters, persistence });
   const outbox = O.createOutbox({ persistence });
-  const chat = C.createChat({ memory, actions, intents: I, ai: platform()?.rumiAi, persistence, getProfile: () => window.RumiHome?.getProfile?.() || {}, onChange: () => { if (tab === 'chat') renderMessages(); } });
+  const chat = C.createChat({ memory, actions, intents: I, ai: platform()?.rumiAi, providers, persistence, getProfile: () => window.RumiHome?.getProfile?.() || {}, onChange: () => { if (tab === 'chat') renderMessages(); } });
 
   try {
     window.RumiEcosystem?.register?.('original', {
@@ -63,6 +64,20 @@
   let tab = 'chat', ready = null, health = null, memQuery = '';
   const ensure = () => ready || (ready = (async () => {
     live(); await memory.init(); await chat.load();
+    try {
+      const marker = 'sheeshphone:orbi:gemini-migration:v1';
+      if (localStorage.getItem(marker) !== 'done') {
+        const old = await companion()?.exportLegacyOrbiData?.();
+        if (old?.ok) {
+          for (const item of (Array.isArray(old.memories) ? old.memories : [])) {
+            const category = ['preference', 'fact', 'goal', 'habit', 'instruction', 'other'].includes(item.category) ? item.category : 'other';
+            await memory.remember(item.content, { source: 'manual', category, pinned: !!item.pinned, private: item.privacy === 'private' });
+          }
+          await chat.importLegacy(old.messages || []);
+          localStorage.setItem(marker, 'done');
+        }
+      }
+    } catch (_) { /* Keep app data available; retry this non-destructive import next launch. */ }
     const ps = await persistence.load('policy'); policySettings = P.cleanSettings(ps);
     const st = await persistence.load('policystate'); if (st && typeof st === 'object') policyState = { ...policyState, ...st, samples: Array.isArray(st.samples) ? st.samples.slice(-6) : [] };
     try { await chat.migrateDaily(daily()?.getState?.().messages); } catch (_) {}
@@ -148,10 +163,20 @@
   }
   function renderHead() {
     const pill = host.querySelector('#rcPill'); if (!pill || !health) return;
+    const selected = providers?.selected?.();
+    if (selected && selected.provider !== 'local') {
+      pill.textContent = `Cloud · ${selected.label}`; pill.className = 'rc-pill ok'; pill.title = `Responses use ${selected.model || 'the configured model'} through ${selected.label}.`; return;
+    }
     pill.textContent = health.label; pill.className = 'rc-pill ' + (health.usable ? 'ok' : 'bad'); pill.title = health.detail;
   }
 
   // ------------------------------------------------------------------ chat
+  function markdownSafe(value) {
+    let s = esc(value);
+    s = s.replace(/```([\w+-]*)\n([\s\S]*?)```/g, (_m, lang, code) => `<pre><code${lang ? ` data-lang="${esc(lang)}"` : ''}>${code.replace(/\n$/, '')}</code></pre>`);
+    s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    return s.replace(/\n/g, '<br>');
+  }
   function msgHtml(m) {
     const t = m.meta?.type, pend = t === 'confirm' && actions.pendingList().some(p => p.actionId === m.meta.actionId);
     const prov = m.meta?.provided?.length ? `<small>${esc(m.meta.providedLabel)}: ${m.meta.provided.map(p => esc(p.text)).join(' · ')}</small>` : '';
@@ -160,10 +185,12 @@
     const btns = pend ? `<div class="rc-row"><button class="rc-btn primary" data-rc-confirm="${esc(m.meta.actionId)}">Confirm</button><button class="rc-btn" data-rc-cancel="${esc(m.meta.actionId)}">Cancel</button></div>`
       : m.meta?.undoable && actions.lastUndoable()?.actionId === m.meta.actionId ? `<div class="rc-row"><button class="rc-btn" data-rc-undo="${esc(m.meta.actionId)}">Undo</button></div>`
       : m.meta?.action ? `<div class="rc-row"><button class="rc-btn" data-rc-ui="${esc(m.meta.action.id)}">${esc(m.meta.action.label)}</button></div>` : '';
-    return `<div class="rc-msg ${m.role === 'user' ? 'user' : ''}">${esc(m.text)}${tools}${prov}${note}${btns}</div>`;
+    const source = m.meta?.source === 'cloud' ? `<small class="orbi-msg-source">Cloud · ${esc(providers?.PROVIDERS?.[m.meta.provider]?.label || m.meta.provider)} · ${esc(m.meta.model)}</small>` : '';
+    return `<div class="rc-msg ${m.role === 'user' ? 'user' : ''}">${markdownSafe(m.text)}${source}${tools}${prov}${note}${btns}</div>`;
   }
   function renderMessages() {
     const el = host.querySelector('#rcMsgs'); if (!el) return;
+    const stop = host.querySelector('#orbiStop'); if (stop) stop.hidden = !chat.isBusy();
     const hist = chat.history().slice(-60);
     el.innerHTML = hist.length ? hist.map(msgHtml).join('') : '<div class="rc-hint">Say “remember that …”, “add task …”, “remind me to … at 6 pm”, or just talk. Risky changes ask first and can be undone.</div>';
     el.querySelectorAll('[data-rc-confirm]').forEach(b => b.onclick = async () => { await chat.confirm(b.dataset.rcConfirm); renderMessages(); });
@@ -176,9 +203,16 @@
   function renderChat() {
     host.querySelector('#rcBody').innerHTML = '<div class="rc-app-strip" aria-label="Original Sheesh\'s Phone apps"><button type="button" class="rc-app-pill" data-rc-app="todo">✓ To-do</button><button type="button" class="rc-app-pill" data-rc-app="goals">◎ Goals</button><button type="button" class="rc-app-pill" data-rc-app="claudeJournal">📔 Journal</button><button type="button" class="rc-app-pill" data-rc-app="sheeshLyf2">🌱 Habits</button></div><div class="rc-msgs" id="rcMsgs"></div>';
     host.querySelectorAll('[data-rc-app]').forEach(b => b.onclick = () => { window.RumiEcosystem?.apps?.open?.(b.dataset.rcApp) || window.ShytphoneOpenApp?.(b.dataset.rcApp); });
-    host.querySelector('#rcFoot').innerHTML = '<div class="rc-compose"><textarea id="rcInput" rows="2" maxlength="1000" placeholder="Message Rumi…"></textarea><button type="button" class="rc-btn primary" id="rcSend">Send</button></div>';
+    const config = providers?.configurations?.() || {}, current = providers?.selected?.() || { provider: 'local' };
+    host.querySelector('#rcFoot').innerHTML = `<div class="orbi-model-row"><label for="orbiModelSelect">Model</label><select id="orbiModelSelect"><option value="local" ${current.provider === 'local' ? 'selected' : ''}>On-device · LiteRT-LM</option>${Object.entries(providers?.PROVIDERS || {}).map(([id, p]) => `<option value="${id}" ${current.provider === id ? 'selected' : ''} ${config[id]?.model ? '' : 'disabled'}>${esc(p.label)} · ${esc(config[id]?.model || 'configure in AI Settings')}</option>`).join('')}</select><button type="button" class="rc-btn" id="orbiSettingsBtn">Settings</button></div><small class="orbi-source">${current.provider === 'local' ? 'Runs on this device' : `Cloud provider · ${esc(current.model || 'model not set')}`}</small><div class="rc-compose"><textarea id="rcInput" rows="2" maxlength="1000" placeholder="Message an Orbie…"></textarea><button type="button" class="rc-btn primary" id="rcSend">Send</button><button type="button" class="rc-btn" id="orbiStop" hidden>Stop</button></div>`;
+    host.querySelector('#orbiModelSelect').onchange = e => {
+      try { const id = e.target.value, cfg = config[id] || {}; providers?.choose(id, cfg.model, cfg.baseUrl); renderChat(); renderHead(); }
+      catch (err) { window.alert?.(err.message || 'Could not switch models.'); }
+    };
+    host.querySelector('#orbiSettingsBtn').onclick = () => window.RumiAiHub?.show?.('providers');
     const input = host.querySelector('#rcInput'), send = async () => { const v = input.value.trim(); if (!v) return; input.value = ''; const p = chat.send(v); renderMessages(); await p; renderMessages(); refreshHealth(); syncContext(); };
     host.querySelector('#rcSend').onclick = send; input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+    host.querySelector('#orbiStop').onclick = () => { chat.cancelGeneration(); };
     renderMessages();
   }
 
@@ -292,7 +326,7 @@
     tab = String(next);
     if (ready) render();
   }
-  document.addEventListener('click', e => { if (e.target.closest?.('[data-open-rumi-chat]')) { e.preventDefault(); window.ShytphoneOpenApp ? window.ShytphoneOpenApp('rumiChat') : open(); } });
+  document.addEventListener('click', e => { if (e.target.closest?.('[data-open-rumi-chat]')) { e.preventDefault(); window.ShytphoneOpenApp ? window.ShytphoneOpenApp('orbiAi') : open(); } });
   ensure().then(() => { if (!timer) timer = setInterval(tick, 60000); });
   window.RumiChatUI = { open, tick, memory, chat, outbox, actions, pumpOutbox , setTab };
 })();

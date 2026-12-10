@@ -487,10 +487,10 @@ test('the diagnostics screen is reachable and states honestly whether the gate p
   // names must still land where they used to, or every existing entry point
   // (home button, settings card, chat back) would silently strand the operator.
   assert.ok(
-    appJs.includes("if (name === 'rumiAi' || name === 'rumiChat' || name === 'rumiAiHub')"),
-    'openApp routes every old name into the hub'
+    appJs.includes("if (name === 'orbiAi')"),
+    'openApp routes Orbi into the hub'
   );
-  assert.ok(appJs.includes("page: name === 'rumiAi' ? 'model' : 'chat'"), 'and picks the page the caller meant');
+  assert.ok(appJs.includes("window.RumiAiHub?.open?.({ page: 'chat' })"), 'and opens Orbi directly in chat');
   assert.ok(indexHtml.includes('id="rumiHubView"'), 'the hub view exists');
   assert.ok(
     indexHtml.indexOf('id="rumiChatView"') > indexHtml.indexOf('id="rumiHubView"')

@@ -528,25 +528,25 @@ test('real DOM: Rumi AI is its own app on the home grid and opens the hub view',
   // asserted on the REAL index.html, clicked like a user would.
   const {window}=makeApp();
   const d=window.document;
-  const icon=d.querySelector('.app-grid>.app-icon[data-open="rumiAiHub"]');
+  const icon=d.querySelector('.app-grid>.app-icon[data-open="orbiAi"]');
   assert.ok(icon,'the home grid carries a Rumi AI app icon');
-  assert.equal(icon.querySelector('b')?.textContent,'Rumi AI');
+  assert.equal(icon.querySelector('b')?.textContent,'Orbi AI');
   assert.equal(icon.hidden,false,'and it is on the home screen by default');
   const hub=d.getElementById('rumiHubView');
   assert.ok(hub,'the hub view exists in the real home screen');
   assert.ok(hub.classList.contains('hidden'));
   icon.click();
   assert.equal(hub.classList.contains('hidden'),false,'tapping the icon opens the hub');
-  const entry=window.ShytphoneLauncher.apps().find(a=>a.route==='rumiAiHub');
+  const entry=window.ShytphoneLauncher.apps().find(a=>a.route==='orbiAi');
   assert.ok(entry,'the launcher/store lists it like any other app');
-  assert.equal(entry.title,'Rumi AI');
+  assert.equal(entry.title,'Orbi AI');
   assert.equal(entry.installed,true);
 });
 
 test('real DOM: Rumi AI closes on SheeshNavigateBack (hardware/nav back button)',()=>{
   const {window}=makeApp();
   const d=window.document;
-  d.querySelector('.app-grid>.app-icon[data-open="rumiAiHub"]').click();
+  d.querySelector('.app-grid>.app-icon[data-open="orbiAi"]').click();
   const hub=d.getElementById('rumiHubView');
   assert.equal(hub.classList.contains('hidden'),false);
   const handled=window.SheeshNavigateBack();
@@ -554,25 +554,20 @@ test('real DOM: Rumi AI closes on SheeshNavigateBack (hardware/nav back button)'
   assert.equal(hub.classList.contains('hidden'),true,'Rumi AI must be hidden after back');
 });
 
-test('real DOM: Claude Rumi and Gemini Rumi are independent apps on the home grid',()=>{
+test('real DOM: Orbi AI replaces Gemini Rumi and Claude AI remains available',()=>{
   const {window}=makeApp();
   const d=window.document;
 
   const claudeIcon=d.querySelector('.app-grid>.app-icon[data-open="claudeRumi"]');
-  const geminiIcon=d.querySelector('.app-grid>.app-icon[data-open="geminiRumi"]');
-  assert.ok(claudeIcon&&geminiIcon,'both icons exist on the home grid');
-  assert.equal(claudeIcon.querySelector('b')?.textContent,'Claude Rumi');
-  assert.equal(geminiIcon.querySelector('b')?.textContent,'Gemini Rumi');
+  const orbiIcon=d.querySelector('.app-grid>.app-icon[data-open="orbiAi"]');
+  assert.ok(claudeIcon&&orbiIcon,'both icons exist on the home grid');
+  assert.equal(claudeIcon.querySelector('b')?.textContent,'Claude AI');
+  assert.equal(orbiIcon.querySelector('b')?.textContent,'Orbi AI');
 
   claudeIcon.click();
   assert.equal(d.getElementById('claudeRumiView').classList.contains('hidden'),false);
-  assert.equal(d.getElementById('rumi2View').classList.contains('hidden'),true);
   assert.equal(window.SheeshNavigateBack(),true);
   assert.equal(d.getElementById('claudeRumiView').classList.contains('hidden'),true);
-
-  geminiIcon.click();
-  assert.equal(d.getElementById('rumi2View').classList.contains('hidden'),false);
-  assert.equal(d.getElementById('claudeRumiView').classList.contains('hidden'),true);
-  assert.equal(window.SheeshNavigateBack(),true);
-  assert.equal(d.getElementById('rumi2View').classList.contains('hidden'),true);
+  orbiIcon.click();
+  assert.equal(d.getElementById('rumiHubView').classList.contains('hidden'),false);
 });

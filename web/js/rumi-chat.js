@@ -103,7 +103,7 @@
     return 'The model pulled this data but wrote no reply, so here it is, unparaphrased:\n' + out.join('\n');
   }
 
-  function createChat({ memory, actions, intents, ai = null, persistence = null, getProfile = () => ({}), now = () => Date.now(), uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7), onChange = () => {} } = {}) {
+  function createChat({ memory, actions, intents, ai = null, providers = null, persistence = null, getProfile = () => ({}), now = () => Date.now(), uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7), onChange = () => {} } = {}) {
     let messages = [], meta = { migratedDaily: false, summary: '', providedEver: [] }, loaded = false, busy = null, chain = Promise.resolve();
     // Session summary and the set of memories ever handed to the model live in
     // the persisted chatmeta: the summary restores conversational context after
@@ -157,6 +157,22 @@
       });
     }
 
+    /** Idempotent import of the retired Gemini Rumi chat history. */
+    function importLegacy(messagesToImport) {
+      return serial(async () => {
+        await load(); const have = new Set(messages.map(m => m.id)); let added = 0;
+        for (const old of Array.isArray(messagesToImport) ? messagesToImport : []) {
+          const text = String(old?.text || '').trim(); if (!text) continue;
+          const id = 'gemini:' + String(old.id || old.createdAt || added).slice(0, 96);
+          if (have.has(id)) continue;
+          messages.push({ id, role: old.role === 'user' ? 'user' : 'rumi', text: text.slice(0, 4000), at: Number(old.createdAt) || now(), meta: { type: 'migrated_gemini' } });
+          have.add(id); added++;
+        }
+        messages.sort((a, b) => a.at - b.at); messages = messages.slice(-MAX_MESSAGES); await save();
+        return { ok: true, added };
+      });
+    }
+
     async function aiStatus() { try { return ai?.getStatus ? await ai.getStatus() : null; } catch (_) { return null; } }
 
     /** The report this device produced, or null. Persisted, so it survives restarts. */
@@ -169,6 +185,25 @@
 
     /** Plain conversation with the model. Streams into one Rumi message. */
     async function converse(userText, rumiMsg) {
+      const selected = providers?.selected?.();
+      if (selected && selected.provider !== 'local') {
+        const recalled = memory ? memory.retrieve(userText) : { items: [], label: '' };
+        const contextApp = String(window.ShytphonePreviousApp || window.ShytphoneActiveApp || 'home');
+        const contextLabels = { todo: 'To-do', goals: 'Goals', sheeshLyf2: 'Habits', journal: 'Journal', rumiHome: 'Orbies', home: 'Home' };
+        const turn = composeTurn({ userText, memories: recalled.items, profile: getProfile() || {}, now: new Date(now()), sessionSummary: summary, contextSummary: `Recently active app: ${contextLabels[contextApp] || contextApp}.` });
+        const previous = messages.filter(m => m.id !== rumiMsg.id).slice(0, -1).slice(-40).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+        rumiMsg.text = ''; rumiMsg.meta = { type: 'ai', streaming: true, source: 'cloud', provider: selected.provider, model: selected.model, provided: turn.provided, providedLabel: turn.provided.length ? turn.label : '' };
+        try {
+          const response = await providers.request({ provider: selected.provider, model: selected.model, messages: [{ role: 'system', content: turn.text.slice(0, Math.max(0, turn.text.length - userText.length)).trim() }, ...previous, { role: 'user', content: userText }], onToken: (_token, full) => { rumiMsg.text = full; try { onChange(rumiMsg); } catch (_) {} } });
+          rumiMsg.text = response.text; rumiMsg.meta.streaming = false; rumiMsg.meta.source = 'cloud';
+          await updateSummary(userText, rumiMsg.text);
+        } catch (error) {
+          rumiMsg.meta.streaming = false;
+          if (error?.name === 'AbortError') { rumiMsg.meta.cancelled = true; rumiMsg.text = rumiMsg.text || 'Generation stopped.'; }
+          else { rumiMsg.meta.type = 'ai_error'; rumiMsg.meta.error = 'provider'; rumiMsg.text = `${error?.message || 'The selected provider failed.'} Your conversation is still saved. Retry or choose another model in the chat selector.`; }
+        }
+        return;
+      }
       let status = await aiStatus();
       let health = modelHealth(status, await aiReport());
       // An engine that is merely idle or released is not a dead end. The model
@@ -196,6 +231,11 @@
         return;
       }
       let contextSummary = '';
+      try {
+        const active = String(window.ShytphonePreviousApp || '');
+        const labels = { todo: 'To-do', goals: 'Goals', sheeshLyf2: 'Habits', journal: 'Journal', rumiHome: 'Orbies' };
+        if (labels[active]) contextSummary = `Recently active app: ${labels[active]}.`;
+      } catch (_) {}
       try {
         const eco = typeof window !== 'undefined' ? window.RumiEcosystem : null;
         if (eco?.apps?.todos?.available?.()) {
@@ -325,7 +365,7 @@
     async function confirm(actionId) { const r = await actions.confirm(actionId); const m = add('rumi', r.message, { meta: { type: r.status === 'done' ? 'action' : 'error', actionId: r.actionId, undoable: !!r.undoable } }); await save(); return { ...r, message: m }; }
     async function cancel(actionId) { const r = await actions.cancel(actionId); const m = add('rumi', r.message, { meta: { type: 'info' } }); await save(); return { ...r, message: m }; }
     async function undo(actionId) { const r = await actions.undo(actionId); const m = add('rumi', r.message, { meta: { type: r.status === 'done' ? 'action' : 'error' } }); await save(); return { ...r, message: m }; }
-    async function cancelGeneration() { try { await ai?.cancel?.(); } catch (_) {} }
+    async function cancelGeneration() { try { providers?.cancel?.(); } catch (_) {} try { await ai?.cancel?.(); } catch (_) {} }
     async function clearHistory() { return serial(async () => {
       await load(); messages = []; summary = ''; providedEver = [];
       await save(); await saveMeta();
@@ -351,7 +391,7 @@
       return saveMeta();
     }
 
-    return { load, send, confirm, cancel, undo, cancelGeneration, clearHistory, migrateDaily, history: () => messages.map(m => ({ ...m })), isBusy: () => !!busy, status: aiStatus, modelHealth, wasProvided, forgetProvided, updateSummary, summary: () => summary };
+    return { load, send, confirm, cancel, undo, cancelGeneration, clearHistory, migrateDaily, importLegacy, history: () => messages.map(m => ({ ...m })), isBusy: () => !!busy, status: aiStatus, modelHealth, wasProvided, forgetProvided, updateSummary, summary: () => summary };
   }
 
   const api = { composeTurn, modelHealth, createChat, MAX_CONTEXT_CHARS };
