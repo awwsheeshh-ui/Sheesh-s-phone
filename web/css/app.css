@@ -2456,3 +2456,22 @@ body[data-theme="light"] .rumi-perm-pill.ok{background:#1f9d6524;color:#17794c}
 #galleryView .gallery-selection-bar button{white-space:nowrap}
 #galleryView .gallery-item{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 @media(max-width:360px){#galleryView .gallery-bottom-bar .gallery-tabs button{min-width:78px;padding-inline:12px}}
+
+
+#galleryView .gallery-albums{display:block;padding:5px 15px calc(env(safe-area-inset-bottom) + 35px)}
+#galleryView .gallery-album-section-title{display:flex;align-items:center;justify-content:space-between;margin:13px 1px 10px;color:#f0edf6;font-size:13px;font-weight:750}
+#galleryView .gallery-album-section-title button{padding:7px 11px;border:1px solid #ffffff18;border-radius:18px;background:#ffffff0b;color:#c9bbff;font-size:10px}
+#galleryView .gallery-album-feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+#galleryView .gallery-smart-album{display:flex;flex-direction:column;gap:5px;padding:0;border:0;background:transparent;color:#f2eef8;text-align:left}
+#galleryView .gallery-smart-album .gallery-album-cover{aspect-ratio:1.55}
+#galleryView .gallery-smart-album strong{font-size:12px}
+#galleryView .gallery-smart-album small{font-size:10px;color:#8f899c}
+#galleryView .gallery-media-type-list{display:grid;gap:2px;padding:4px 0;border-radius:14px;background:#1c1a22}
+#galleryView .gallery-media-type-list>button{display:flex;align-items:center;gap:12px;padding:12px;border:0;border-bottom:1px solid #ffffff0b;background:transparent;color:#c9baff;text-align:left;font-size:17px}
+#galleryView .gallery-media-type-list>button:last-child{border-bottom:0}
+#galleryView .gallery-media-type-list>button span{display:grid;flex:1;gap:3px;color:#eeeaf4}
+#galleryView .gallery-media-type-list>button b{font-size:11px}
+#galleryView .gallery-media-type-list>button small{color:#8f899c;font-size:9px}
+#galleryView .gallery-media-type-list>button i{color:#8f899c;font-style:normal}
+#galleryView .gallery-media-type-list .gallery-lock-small{color:#bcaeff}
+@media(min-width:600px){#galleryView .gallery-album-feature-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
