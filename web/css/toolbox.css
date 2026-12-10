@@ -45,3 +45,18 @@
 body[data-theme="light"] .toolbox-tile{background:linear-gradient(145deg,#fff,#f0eff8);border-color:#2222;box-shadow:0 12px 28px #25243b0b}
 body[data-theme="light"] .tb-card{border-color:#2222}
 body[data-theme="light"] .tb-select,body[data-theme="light"] .tb-fields input{background:#fff;color:#20212a;border-color:#2222}
+
+/* The active tool is a true page, not a second panel below the tool catalogue. */
+#toolboxHome.hidden{display:none!important}
+#toolboxView{position:relative;isolation:isolate}
+#toolboxWork{
+  position:absolute;
+  inset:0;
+  z-index:4;
+  height:auto;
+  min-height:0;
+  overflow-y:auto;
+  background:var(--bg);
+  padding:calc(18px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));
+}
+#toolboxWork.hidden{display:none!important}
