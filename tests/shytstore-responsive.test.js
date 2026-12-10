@@ -44,7 +44,7 @@ test('Re-Focus is available inside Sheesh’s Phone and as a standalone Android 
   const app = storeManifest.apps.find(x => x.id === 're-focus');
   assert.equal(app.platforms.internal.available, true);
   assert.equal(app.platforms.android.available, true);
-  assert.equal(app.platforms.android.versionCode, 3);
+  assert.equal(app.platforms.android.versionCode, 2);
 });
 
 test('Sheesh’s Phone release workflow publishes only the signed APK', () => {
