@@ -97,6 +97,8 @@ class ShytstorePlugin : Plugin() {
         try {
             repeat(6) {
                 if (current.protocol != "https") throw SecurityException("Shytstore only accepts HTTPS downloads.")
+                val allowedHosts = setOf("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com", "github-releases.githubusercontent.com")
+                if (current.host.lowercase() !in allowedHosts) throw SecurityException("APK downloads must come from the official GitHub release host.")
                 connection = (current.openConnection() as HttpURLConnection).apply {
                     instanceFollowRedirects = false
                     connectTimeout = 20_000
@@ -127,7 +129,7 @@ class ShytstorePlugin : Plugin() {
                             }
                         }
                     }
-                    val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                    val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
                     if (!actual.equals(expectedSha, ignoreCase = true)) {
                         destination.delete()
                         throw SecurityException("APK SHA-256 verification failed. The file was rejected.")
