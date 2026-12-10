@@ -2,5 +2,12 @@
   "appId": "com.awwsheeshh.refocus",
   "appName": "Re-Focus",
   "webDir": "public",
-  "bundledWebRuntime": false
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
 }
