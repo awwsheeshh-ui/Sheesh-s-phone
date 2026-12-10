@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-10T19:02:42Z",
+  "generatedAt": "2026-12-10T20:22:01.269Z",
   "apps": [
     {
       "id": "re-focus",
@@ -12,8 +12,8 @@
       "screenshots": [],
       "platforms": {
         "internal": {
-          "available": false,
-          "status": "unavailable",
+          "available": true,
+          "status": "available",
           "packageUrl": null
         },
         "android": {

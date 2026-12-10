@@ -145,63 +145,56 @@ test('GitHub Actions workflow enforces main-only release publishing, secret chec
   );
   assert.ok(wf.includes("if: success() && github.ref == 'refs/heads/main'"), 'Publish step must require success() and refs/heads/main');
   assert.match(wf, /permissions:\n  contents: read/, 'Workflow default permissions must be read-only');
-  assert.match(wf, /build-and-publish-release:[\s\S]*?permissions:\n      contents: write/, 'Only release publishing may get contents:write');
-  assert.ok(!wf.slice(0, wf.indexOf('jobs:')).includes('contents: write'), 'Debug and PR jobs must not receive write permissions');
+  assert.match(wf, /build-and-publish-release:\n[\s\S]*?permissions:\n      contents: write/, 'APK build job gets release permission only at job scope');
+  assert.ok(!wf.slice(0, wf.indexOf('jobs:')).includes('contents: write'), 'Workflow default permissions must remain read-only');
 
-  // Keystore cleanup (if: always()) must run right after Gradle build, and verification must precede upload and publish
-  const buildIdx = wf.indexOf('Build signed Release APK and Release AAB');
-  const cleanupIdx = wf.indexOf('Clean up temporary release keystore immediately after Gradle build');
-  const verifyIdx = wf.indexOf('Verify Release APK & AAB signing certificates');
-  const uploadApkIdx = wf.indexOf('Upload Release APK');
-  const uploadAabIdx = wf.indexOf('Upload Release AAB');
-  const metadataIdx = wf.indexOf('Prepare complete release metadata and checksum');
-  const publishIdx = wf.indexOf('Publish complete stable GitHub Release on main');
+  // Keystore cleanup follows the signed APK build; signature verification precedes metadata, upload and publish.
+  const buildIdx = wf.indexOf('Build signed Release APK only');
+  const cleanupIdx = wf.indexOf('Remove temporary release keystore');
+  const verifyIdx = wf.indexOf('Verify signed Release APK and reject debug signing');
+  const metadataIdx = wf.indexOf('Prepare APK release metadata and checksum');
+  const uploadIdx = wf.indexOf('Upload signed release APK artifact');
+  const publishIdx = wf.indexOf('Publish single-APK GitHub Release');
 
-  assert.ok(buildIdx > 0 && cleanupIdx > buildIdx, 'Cleanup must immediately follow Gradle build');
-  assert.ok(verifyIdx > cleanupIdx, 'Verification must run after cleanup');
-  assert.ok(uploadApkIdx > verifyIdx && uploadAabIdx > verifyIdx, 'Release artifacts must not upload before verification');
-  assert.ok(metadataIdx > uploadAabIdx, 'Metadata/checksum must be generated after signed assets have been verified');
-  assert.ok(publishIdx > metadataIdx, 'GitHub Release must not publish before verification, checksum, metadata, and upload');
-  assert.ok(wf.includes('--draft') && wf.includes('--draft=false'), 'Release assets must all be staged before publication');
+  assert.ok(buildIdx > 0 && cleanupIdx > buildIdx, 'Cleanup must follow the Gradle release build');
+  assert.ok(verifyIdx > cleanupIdx, 'Verification must run after keystore cleanup');
+  assert.ok(metadataIdx > verifyIdx, 'Metadata/checksum must be generated after signature verification');
+  assert.ok(uploadIdx > metadataIdx && publishIdx > uploadIdx, 'Only the verified APK may be uploaded and published');
+  assert.ok(wf.includes('--draft') && wf.includes('--draft=false'), 'Release must be staged before publication');
   assert.ok(wf.includes('if: always()'));
   assert.ok(wf.includes('rm -f "${{ runner.temp }}/sheesh-release.jks"'));
-
-  // Must run negative release test and throwaway keystore verification self-test in debug job
-  assert.ok(wf.includes('Verify release build fails cleanly when signing secrets are missing'));
-  assert.ok(wf.includes('Test verify-release-signing.sh with throwaway self-signed keystore'));
+  assert.ok(wf.includes('Verify release build refuses missing signing credentials'));
   assert.ok(wf.includes('scripts/verify-release-signing.sh'));
+  assert.ok(!wf.includes('bundleRelease'));
+  assert.ok(!wf.includes('sheeshs-phone-debug.apk'));
+  assert.ok(!wf.includes('sheeshs-phone-release.aab'));
   assert.ok(wf.includes('EXPECTED_RELEASE_CERT_SHA256'));
   assert.ok(wf.includes('B9:22:FD:B3:7A:CD:3E:75:EA:00:9A:09:54:A7:E0:A1:BB:86:7F:5E:6C:61:E7:C3:F4:3F:43:30:A8:C0:45:1E'), 'Release signatures must be checked against the permanent updater certificate pin');
   assert.ok(wf.includes('fetch-depth: 0'));
   assert.ok(wf.includes('fetch-tags: true'));
 });
 
-test('verify-release-signing.sh handles self-signed Android AABs safely while rejecting tampered, unsigned, or debug artifacts', () => {
+test('verify-release-signing.sh validates signed APKs and rejects debug-signed releases', () => {
   const script = read('scripts/verify-release-signing.sh');
   assert.ok(script.includes('apksigner'));
-  assert.ok(script.includes('Signer[^:]*:*[[:space:]]*certificate DN:'));
-  assert.ok(script.includes('Signer[^:]*:*[[:space:]]*certificate SHA-256 digest:'));
-  assert.ok(script.includes('jarsigner -verify -verbose -certs'));
-  assert.ok(!script.includes('jarsigner -verify -strict'), 'Must not pass -strict to jarsigner on self-signed Android AABs');
-  assert.ok(script.includes('jarsigner -verify -verbose -certs'));
-  assert.ok(script.includes('successful exit status above is the integrity check'));
-  assert.ok(!script.includes('grep -qi "jar verified\\\\."'), 'Must not depend on JDK-specific success wording');
-  assert.ok(script.includes('jar is unsigned|unsigned entries|cannot be verified'));
-  assert.ok(script.includes('has expired|is not yet valid|disabled algorithm'));
-  assert.ok(script.includes('keytool -printcert -jarfile'));
+  assert.ok(script.includes('verify --verbose --print-certs'));
+  assert.ok(script.includes('certificate DN:'));
+  assert.ok(script.includes('certificate SHA-256 digest:'));
   assert.ok(script.includes('CN=Android Debug'));
   assert.ok(script.includes('EXPECTED_RELEASE_CERT_SHA256'));
+  assert.ok(script.includes('DEBUG_APK'));
+  assert.ok(!script.includes('jarsigner'));
+  assert.ok(!script.includes('app-release.aab'));
 
-  // Fails safely with exit code != 0 when given nonexistent APK/AAB paths
   assert.throws(() => {
-    execFileSync('bash', ['scripts/verify-release-signing.sh', '/nonexistent/app.apk', '/nonexistent/app.aab'], {
+    execFileSync('bash', ['scripts/verify-release-signing.sh', '/nonexistent/app.apk'], {
       cwd: ROOT,
       stdio: 'pipe'
     });
   });
 });
 
-test('ANDROID_BUILD.md documents secrets, versioning, verification, fingerprint config, and keystore loss warning', () => {
+test('ANDROID_BUILD.md documents APK-only secrets, versioning, verification, fingerprint config, and keystore loss warning', () => {
   const doc = read('docs/ANDROID_BUILD.md');
   for (const required of [
     'ANDROID_KEYSTORE_BASE64',
@@ -214,7 +207,7 @@ test('ANDROID_BUILD.md documents secrets, versioning, verification, fingerprint 
     '2100000000',
     'verify-release-signing.sh',
     'apksigner',
-    'jarsigner -verify -verbose -certs'
+    'No AAB or debug APK'
   ]) {
     assert.ok(doc.includes(required), `docs/ANDROID_BUILD.md missing documentation for "${required}"`);
   }

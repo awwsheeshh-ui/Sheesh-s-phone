@@ -2521,3 +2521,100 @@ body[data-theme="light"] .rumi-perm-pill.ok{background:#1f9d6524;color:#17794c}
 #updateDetailsDialog .ud-card{
   max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 34px)!important;
 }
+
+
+/* ShytStore — Play Store-inspired dark storefront and fixed viewport layout. */
+.device{width:100%;max-width:100%;min-width:0}
+#appStoreView{
+  --st-bg:#101010;--st-surface:#1b1b1b;--st-surface-2:#292929;--st-line:#ffffff12;
+  --st-text:#f4f4f4;--st-muted:#b8b8b8;--st-faint:#8c8c8c;
+  --st-accent:#a8c7fa;--st-accent-2:#8ab4f8;--st-accent-soft:#a8c7fa24;--st-accent-text:#d5e3ff;
+  background:#101010!important;color:var(--st-text)!important;
+}
+body[data-theme="light"] #appStoreView{--st-bg:#101010;--st-surface:#1b1b1b;--st-surface-2:#292929;--st-line:#ffffff12;--st-text:#f4f4f4;--st-muted:#b8b8b8;--st-faint:#8c8c8c;--st-accent:#a8c7fa;--st-accent-2:#8ab4f8;--st-accent-soft:#a8c7fa24;--st-accent-text:#d5e3ff;background:#101010!important}
+#appStoreView .store-scroll{padding:calc(env(safe-area-inset-top) + 16px) 20px calc(88px + env(safe-area-inset-bottom))}
+#appStoreView .store-inner{max-width:980px}
+#appStoreView .store-header{align-items:center;padding:4px 0 18px}
+#appStoreView .store-header .eyebrow{color:#a8c7fa;letter-spacing:1.5px}
+#appStoreView .store-header h1{font-size:30px;letter-spacing:-.8px}
+#appStoreView .store-header p.store-subtitle{color:#b8b8b8;font-size:13px}
+#appStoreView .store-close{background:#202020!important;border-color:#ffffff12!important;color:#e5e5e5!important}
+#appStoreView .store-search-wrap{height:48px;border:1px solid #ffffff12;border-radius:28px;background:#242424;padding-left:18px}
+#appStoreView .store-search-wrap:focus-within{border-color:#a8c7fa;box-shadow:0 0 0 2px #a8c7fa22}
+#appStoreView .store-categories{padding-top:16px;margin-top:0}
+#appStoreView .store-categories button{height:42px;padding-inline:16px;border:0!important;border-radius:24px;background:#242424!important;color:#ededed!important;font-size:14px;font-weight:600}
+#appStoreView .store-categories button i{display:none}
+#appStoreView .store-categories button.active{background:#a8c7fa!important;color:#14243b!important;box-shadow:none}
+#appStoreView .store-featured{gap:14px;margin-top:18px;padding-bottom:10px}
+#appStoreView .store-feature{flex-basis:min(82%,520px);height:auto;aspect-ratio:16/8.2;min-height:176px;border-radius:22px;padding:18px;background:linear-gradient(145deg,var(--a),var(--b));box-shadow:none}
+#appStoreView .store-feature::before{background:linear-gradient(180deg,#0000 25%,#000b 100%)}
+#appStoreView .store-feature-art{width:48%;height:90%;right:0;top:0;opacity:.3}
+#appStoreView .store-feature-badge{background:#0008;letter-spacing:1px}
+#appStoreView .store-feature strong{font-size:clamp(19px,4vw,27px)}
+#appStoreView .store-feature em{font-size:13px;max-width:80%}
+#appStoreView .store-list-head{margin:24px 2px 8px;align-items:center}
+#appStoreView .store-list-head h2{font-size:21px;letter-spacing:-.3px}
+#appStoreView .store-list-head span{font-size:12px}
+#appStoreView .store-group{margin-bottom:10px}
+#appStoreView .store-group-head{margin:17px 3px 8px;color:#b8b8b8;font-size:12px;letter-spacing:0;text-transform:none}
+#appStoreView .store-group-body{border:0;border-radius:0;background:transparent;overflow:visible}
+#appStoreView .store-app-row{min-height:86px;gap:12px;padding:13px 2px;border-bottom:1px solid #ffffff12}
+#appStoreView .store-app-row+.store-app-row{border-top:0}
+#appStoreView .store-app-main{gap:14px}
+#appStoreView .store-app-icon{width:62px;height:62px;border-radius:17px;box-shadow:none}
+#appStoreView .store-app-icon svg{width:31px;height:31px}
+#appStoreView .store-app-copy strong{font-size:15.5px}
+#appStoreView .store-app-copy small{font-size:12.5px;color:#b8b8b8}
+#appStoreView .store-app-copy em{font-size:11.5px;color:#a4a4a4}
+#appStoreView .store-app-action{height:38px;min-width:84px;border-radius:24px;background:#a8c7fa!important;color:#14243b!important;box-shadow:none;font-size:13px}
+#appStoreView .store-app-action.installed{background:#2a3444!important;color:#c5d8f7!important}
+#appStoreView .store-detail{
+  position:absolute!important;inset:0!important;z-index:12!important;display:block!important;
+  overflow-y:auto!important;opacity:1!important;visibility:visible!important;
+  background:#101010!important;background-image:none!important;color:#f4f4f4!important;
+  isolation:isolate;
+}
+#appStoreView .store-detail.hidden{display:none!important}
+#appStoreView.is-detail .store-scroll,#appStoreView.is-detail .store-bottom-nav{visibility:hidden;pointer-events:none}
+#appStoreView .store-detail-top{position:sticky;top:0;padding:calc(env(safe-area-inset-top) + 10px) 18px 12px;background:#101010!important;color:#bdbdbd;backdrop-filter:none}
+#appStoreView .store-detail-top button{background:#222!important;border-color:#ffffff14!important;color:#f4f4f4!important}
+#appStoreView .store-detail-body{max-width:760px;padding:12px 22px calc(46px + env(safe-area-inset-bottom));background:#101010!important}
+#appStoreView .store-hero{align-items:flex-start;text-align:left}
+#appStoreView .store-detail-icon{width:92px;height:92px;border-radius:25px}
+#appStoreView .store-category-label{margin-top:20px;color:#a8c7fa;letter-spacing:1.5px}
+#appStoreView .store-detail h2{font-size:30px;letter-spacing:-.7px}
+#appStoreView .store-detail-tagline{max-width:520px;color:#c5c5c5;font-size:15px}
+#appStoreView .store-status{background:#202020;border-color:#ffffff12;color:#d0d0d0}
+#appStoreView .store-detail-actions{display:grid;grid-template-columns:1fr;gap:11px;margin-top:22px}
+#appStoreView .store-primary,#appStoreView .store-secondary{width:100%;min-height:50px;padding:0 18px;border-radius:28px;text-align:center!important;font-size:14px;font-weight:750}
+#appStoreView .store-primary{background:#a8c7fa!important;color:#14243b!important;box-shadow:none}
+#appStoreView .store-secondary{background:#29313d!important;color:#d6e4fa!important;border:1px solid #a8c7fa33!important}
+#appStoreView .store-primary:disabled,#appStoreView .store-secondary:disabled{opacity:.55}
+#appStoreView .store-detail-section{margin-top:28px}
+#appStoreView .store-detail-section>h3{color:#c8c8c8;font-size:12px;letter-spacing:1px}
+#appStoreView .store-detail-description{color:#ededed;opacity:.9}
+#appStoreView .store-card{background:#1b1b1b;border-color:#ffffff12;border-radius:16px}
+#appStoreView .store-highlights li{font-size:13.5px}
+#appStoreView .store-bottom-nav{position:absolute;z-index:6;left:0;right:0;bottom:0;display:flex;justify-content:space-around;align-items:center;gap:4px;padding:8px 10px calc(env(safe-area-inset-bottom) + 6px);background:#1c1c1c;border-top:1px solid #ffffff0d}
+#appStoreView .store-bottom-nav button{display:flex!important;flex:1;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;border-radius:22px;color:#bdbdbd!important;font-size:11px}
+#appStoreView .store-bottom-nav button>span{font-size:20px;line-height:1}
+#appStoreView .store-bottom-nav button.active{color:#a8c7fa!important;background:#123052}
+#appStoreView .store-bottom-nav button b{font-weight:600}
+#appStoreView .store-toast{bottom:calc(78px + env(safe-area-inset-bottom));background:#303030;border-color:#ffffff1a}
+@media(min-width:600px){
+  .device{max-width:100%;width:100%}
+  .page{padding-left:clamp(24px,4vw,56px);padding-right:clamp(24px,4vw,56px)}
+  .app-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:20px 14px}
+  #appStoreView .store-feature{flex-basis:min(48%,520px)}
+  #appStoreView .store-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+  #appStoreView .store-group{min-width:0}
+  #appStoreView .store-detail-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.8fr);column-gap:36px;align-items:start}
+  #appStoreView .store-hero{grid-column:1;grid-row:1}
+  #appStoreView .store-detail-actions{grid-column:2;grid-row:1;align-self:center}
+  #appStoreView .store-detail-section,#appStoreView .store-detail-body>.store-detail-section{grid-column:1/-1}
+}
+@media(orientation:landscape) and (min-width:600px){
+  .device{max-width:100%;width:100%}
+  #appStoreView .store-scroll{padding-top:12px}
+  #appStoreView .store-feature{flex-basis:min(44%,520px);aspect-ratio:16/7.5}
+}

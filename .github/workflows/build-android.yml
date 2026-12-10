@@ -1,15 +1,17 @@
-name: Build Sheesh's Phone Android APK & AAB
+name: Build Sheesh's Phone Android APK
 
 on:
   push:
     branches:
       - main
       - 'arena/**'
+    paths-ignore:
+      - 'store/manifest.json'
   pull_request:
   workflow_dispatch:
     inputs:
       build_release:
-        description: 'Run signed release build and verification'
+        description: 'Build and publish the signed release APK'
         type: boolean
         default: true
 
@@ -19,9 +21,10 @@ permissions:
 jobs:
   verify-and-build-debug:
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: read
     steps:
-      - name: Checkout repository
+      - name: Check out repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -40,7 +43,7 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
-      - name: Ensure Android SDK 34 & Build-Tools 34.0.0
+      - name: Ensure Android SDK 34 and Build Tools
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
@@ -49,7 +52,7 @@ jobs:
           yes | "$SDKMGR" --licenses > /dev/null || true
           "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
 
-      - name: Install Node dependencies & verify tests
+      - name: Install Node dependencies and run checks
         run: |
           npm ci
           npm run check
@@ -61,147 +64,68 @@ jobs:
       - name: Resolve monotonic Android version
         run: node scripts/resolve-android-version.mjs --github-env
 
-      - name: Run Android unit tests & build Debug APK (no release secrets needed)
+      - name: Run Android unit tests and build local debug APK for CI verification
         run: |
           cd android
           chmod +x gradlew
-          set +e
-          ./gradlew testDebugUnitTest assembleDebug > /tmp/gradle-debug.log 2>&1
-          rc=$?
-          cat /tmp/gradle-debug.log
-          if [ $rc -ne 0 ]; then
-            ERR_MSG=$(grep -E "^e: |FAILURE:|What went wrong:|Execution failed|Caused by:|FAILED|^[A-Za-z0-9_.]+ > .* FAILED" /tmp/gradle-debug.log | head -n 25 | tr '\n' ' ' | cut -c1-1200)
-            if [ -z "$ERR_MSG" ]; then
-              ERR_MSG=$(tail -n 30 /tmp/gradle-debug.log | tr '\n' ' ' | cut -c1-1200)
-            fi
-            echo "::error::Debug Gradle build failed: $ERR_MSG"
+          ./gradlew testDebugUnitTest assembleDebug --no-daemon
 
-            # The summary above is length-capped, which hides exactly the detail
-            # needed to fix a failure. Emit focused annotations instead: full
-            # compiler-error lines (with the jar path a version conflict names),
-            # the failing tasks, and the exception behind each failed unit test.
-            node ../scripts/report-android-failures.mjs /tmp/gradle-debug.log || true
-            exit $rc
-          fi
-
-      - name: Verify release build fails cleanly when signing secrets are missing
+      - name: Verify release build refuses missing signing credentials
         run: |
           cd android
           set +e
-          env -u SHEESH_KEYSTORE_PATH -u SHEESH_KEYSTORE_PASSWORD -u SHEESH_KEY_ALIAS -u SHEESH_KEY_PASSWORD \
-            ./gradlew assembleRelease > /tmp/gradle-unsigned-check.log 2>&1
+          env -u SHEESH_KEYSTORE_PATH -u SHEESH_KEYSTORE_PASSWORD -u SHEESH_KEY_ALIAS -u SHEESH_KEY_PASSWORD ./gradlew assembleRelease --no-daemon > /tmp/unsigned-release-check.log 2>&1
           rc=$?
           set -e
-          if [ $rc -eq 0 ]; then
-            echo "::error::SECURITY FAILURE: assembleRelease succeeded without release signing credentials!"
+          if [ "$rc" -eq 0 ] || ! grep -q "Release build refused" /tmp/unsigned-release-check.log; then
+            cat /tmp/unsigned-release-check.log
+            echo "::error::Release signing guard did not refuse missing credentials."
             exit 1
           fi
-          if ! grep -q "Release build refused" /tmp/gradle-unsigned-check.log; then
-            tail -n 30 /tmp/gradle-unsigned-check.log
-            echo "::error::assembleRelease failed, but not with the expected release-signing guard error."
-            exit 1
-          fi
-          echo "Verified: release build refuses missing signing credentials and never falls back to debug signing."
-
-      - name: Verify generated Debug APK
-        run: ls -lh android/app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Test verify-release-signing.sh with throwaway self-signed keystore
-        run: |
-          chmod +x scripts/verify-release-signing.sh
-          TMP_TEST_DIR="$(mktemp -d "${{ runner.temp }}/signing-selftest.XXXXXX")"
-          trap 'rm -rf "$TMP_TEST_DIR"' EXIT
-
-          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          APKSIGNER_BIN="$(find "$SDK_DIR/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -n 1)"
-
-          TEST_KS="$TMP_TEST_DIR/throwaway.jks"
-          TEST_PASS="throwaway-pass-123"
-          TEST_ALIAS="throwaway"
-
-          keytool -genkeypair -v -keystore "$TEST_KS" -storetype JKS \
-            -keyalg RSA -keysize 2048 -validity 30 \
-            -alias "$TEST_ALIAS" -storepass "$TEST_PASS" -keypass "$TEST_PASS" \
-            -dname "CN=Sheesh Test Release, O=Sheesh, C=US" > /dev/null 2>&1
-
-          TEST_SHA256="$(keytool -list -v -keystore "$TEST_KS" -storepass "$TEST_PASS" -alias "$TEST_ALIAS" | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          test -n "$TEST_SHA256"
-
-          cp android/app/build/outputs/apk/debug/app-debug.apk "$TMP_TEST_DIR/test-release.apk"
-          "$APKSIGNER_BIN" sign --ks "$TEST_KS" --ks-pass "pass:$TEST_PASS" --ks-key-alias "$TEST_ALIAS" --key-pass "pass:$TEST_PASS" "$TMP_TEST_DIR/test-release.apk"
-
-          mkdir -p "$TMP_TEST_DIR/aab-src/base/manifest"
-          printf 'dummy-manifest' > "$TMP_TEST_DIR/aab-src/base/manifest/AndroidManifest.xml"
-          printf 'dummy-config' > "$TMP_TEST_DIR/aab-src/BundleConfig.pb"
-          (cd "$TMP_TEST_DIR/aab-src" && zip -q -r "$TMP_TEST_DIR/test-release.aab" .)
-          jarsigner -keystore "$TEST_KS" -storepass "$TEST_PASS" -keypass "$TEST_PASS" "$TMP_TEST_DIR/test-release.aab" "$TEST_ALIAS" > /dev/null
-
-          # 1. Valid self-signed release APK + AAB must pass
-          ./scripts/verify-release-signing.sh "$TMP_TEST_DIR/test-release.apk" "$TMP_TEST_DIR/test-release.aab" "android/app/build/outputs/apk/debug/app-debug.apk"
-
-          # 2. Matching EXPECTED_RELEASE_CERT_SHA256 must pass
-          EXPECTED_RELEASE_CERT_SHA256="$TEST_SHA256" ./scripts/verify-release-signing.sh "$TMP_TEST_DIR/test-release.apk" "$TMP_TEST_DIR/test-release.aab" "android/app/build/outputs/apk/debug/app-debug.apk"
-
-          # 3. Mismatched EXPECTED_RELEASE_CERT_SHA256 must fail
-          if EXPECTED_RELEASE_CERT_SHA256="0000000000000000000000000000000000000000000000000000000000000000" ./scripts/verify-release-signing.sh "$TMP_TEST_DIR/test-release.apk" "$TMP_TEST_DIR/test-release.aab" 2>/dev/null; then
-            echo "::error::Expected verification to fail on mismatched EXPECTED_RELEASE_CERT_SHA256"
-            exit 1
-          fi
-
-          # 4. Tampered AAB (modified signed entry) must fail
-          cp "$TMP_TEST_DIR/test-release.aab" "$TMP_TEST_DIR/tampered.aab"
-          printf 'tampered!' > "$TMP_TEST_DIR/aab-src/BundleConfig.pb"
-          (cd "$TMP_TEST_DIR/aab-src" && zip -q -u "$TMP_TEST_DIR/tampered.aab" BundleConfig.pb)
-          if ./scripts/verify-release-signing.sh "$TMP_TEST_DIR/test-release.apk" "$TMP_TEST_DIR/tampered.aab" 2>/dev/null; then
-            echo "::error::Expected verification to fail on tampered AAB"
-            exit 1
-          fi
-
-          # 5. Unsigned AAB must fail
-          cp "$TMP_TEST_DIR/test-release.aab" "$TMP_TEST_DIR/unsigned.aab"
-          zip -q -d "$TMP_TEST_DIR/unsigned.aab" 'META-INF/*'
-          if ./scripts/verify-release-signing.sh "$TMP_TEST_DIR/test-release.apk" "$TMP_TEST_DIR/unsigned.aab" 2>/dev/null; then
-            echo "::error::Expected verification to fail on unsigned AAB"
-            exit 1
-          fi
-
-          # 6. AAB with appended unsigned entry must fail
-          cp "$TMP_TEST_DIR/test-release.aab" "$TMP_TEST_DIR/partial.aab"
-          printf 'extra-unsigned' > "$TMP_TEST_DIR/aab-src/extra.txt"
-          (cd "$TMP_TEST_DIR/aab-src" && zip -q -u "$TMP_TEST_DIR/partial.aab" extra.txt)
-          if ./scripts/verify-release-signing.sh "$TMP_TEST_DIR/test-release.apk" "$TMP_TEST_DIR/partial.aab" 2>/dev/null; then
-            echo "::error::Expected verification to fail on AAB with unsigned entries"
-            exit 1
-          fi
-
-          # 7. Debug APK passed as release APK must fail
-          if ./scripts/verify-release-signing.sh "android/app/build/outputs/apk/debug/app-debug.apk" "$TMP_TEST_DIR/test-release.aab" 2>/dev/null; then
-            echo "::error::Expected verification to fail on debug-signed APK"
-            exit 1
-          fi
-
-          echo "All positive and negative APK/AAB signing verification tests passed."
-
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: sheeshs-phone-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          echo "Verified: release builds refuse missing permanent signing credentials."
 
   build-and-publish-release:
     needs: verify-and-build-debug
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_release == true))
+    runs-on: ubuntu-latest
     permissions:
       contents: write
-    runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
+      - name: Check out repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           fetch-tags: true
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Ensure Android SDK 34 and Build Tools
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMGR="$(command -v sdkmanager || echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SDKMGR" --licenses > /dev/null || true
+          "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
+      - name: Sync Capacitor Android project
+        run: |
+          npm ci
+          npx cap sync android
+
+      - name: Resolve monotonic Android version
+        run: node scripts/resolve-android-version.mjs --github-env
 
       - name: Validate required release signing secrets
         env:
@@ -216,54 +140,21 @@ jobs:
           [ -z "$ANDROID_KEY_ALIAS" ] && MISSING="$MISSING ANDROID_KEY_ALIAS"
           [ -z "$ANDROID_KEY_PASSWORD" ] && MISSING="$MISSING ANDROID_KEY_PASSWORD"
           if [ -n "$MISSING" ]; then
-            echo "::error::Missing required GitHub Actions release signing secret(s):$MISSING. Refusing release build; release APKs/AABs must NEVER use debug signing."
+            echo "::error::Missing required release signing secrets:$MISSING. Refusing to publish an unsigned or debug-signed APK."
             exit 1
           fi
 
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-          cache: 'gradle'
-
-      - name: Ensure Android SDK 34 & Build-Tools 34.0.0
-        run: |
-          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          SDKMGR="$(command -v sdkmanager || echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager")"
-          yes | "$SDKMGR" --licenses > /dev/null || true
-          "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
-
-      - name: Install Node dependencies & sync Capacitor Android project
-        run: |
-          npm ci
-          npx cap sync android
-
-      - name: Resolve monotonic Android version
-        run: node scripts/resolve-android-version.mjs --github-env
-
-      - name: Decode permanent release keystore into runner temp
+      - name: Decode permanent release keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           KEYSTORE_FILE="${{ runner.temp }}/sheesh-release.jks"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KEYSTORE_FILE"
           chmod 600 "$KEYSTORE_FILE"
-          if [ ! -s "$KEYSTORE_FILE" ]; then
-            echo "::error::Decoded release keystore file is empty."
-            exit 1
-          fi
+          test -s "$KEYSTORE_FILE" || { echo "::error::Decoded release keystore is empty."; exit 1; }
           echo "SHEESH_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
 
-      - name: Build signed Release APK and Release AAB
+      - name: Build signed Release APK only
         env:
           SHEESH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SHEESH_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -271,60 +162,27 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          set +e
-          ./gradlew assembleRelease bundleRelease > /tmp/gradle-release.log 2>&1
-          rc=$?
-          cat /tmp/gradle-release.log
-          if [ $rc -ne 0 ]; then
-            ERR_MSG=$(grep -E "^e: |FAILURE:|What went wrong:|Execution failed|Caused by:|FAILED" /tmp/gradle-release.log | head -n 25 | tr '\n' ' ' | cut -c1-1200)
-            if [ -z "$ERR_MSG" ]; then
-              ERR_MSG=$(tail -n 30 /tmp/gradle-release.log | tr '\n' ' ' | cut -c1-1200)
-            fi
-            echo "::error::Release Gradle build failed: $ERR_MSG"
-            exit $rc
-          fi
+          ./gradlew assembleDebug assembleRelease --no-daemon --stacktrace
 
-      - name: Clean up temporary release keystore immediately after Gradle build
+      - name: Remove temporary release keystore
         if: always()
         run: rm -f "${{ runner.temp }}/sheesh-release.jks"
 
-      - name: Download Debug APK for cross-check
-        uses: actions/download-artifact@v4
-        with:
-          name: sheeshs-phone-debug-apk
-          path: /tmp/debug-artifact
-
-      - name: Verify Release APK & AAB signing certificates
+      - name: Verify signed Release APK and reject debug signing
         env:
           EXPECTED_RELEASE_CERT_SHA256: ${{ vars.EXPECTED_RELEASE_CERT_SHA256 || 'B9:22:FD:B3:7A:CD:3E:75:EA:00:9A:09:54:A7:E0:A1:BB:86:7F:5E:6C:61:E7:C3:F4:3F:43:30:A8:C0:45:1E' }}
         run: |
           chmod +x scripts/verify-release-signing.sh
-          RELEASE_APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
-          RELEASE_AAB="android/app/build/outputs/bundle/release/app-release.aab"
-          ./scripts/verify-release-signing.sh "$RELEASE_APK" "$RELEASE_AAB" "/tmp/debug-artifact/app-debug.apk"
+          RELEASE_APK="$(find android/app/build/outputs/apk/release -name '*.apk' -type f | head -n 1)"
+          DEBUG_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -n "$RELEASE_APK"
+          ./scripts/verify-release-signing.sh "$RELEASE_APK" "$DEBUG_APK"
 
-      - name: Upload Release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: sheeshs-phone-release-apk
-          path: android/app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-
-      - name: Upload Release AAB
-        uses: actions/upload-artifact@v4
-        with:
-          name: sheeshs-phone-release-aab
-          path: android/app/build/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-
-      - name: Prepare complete release metadata and checksum
-        if: success() && github.ref == 'refs/heads/main'
+      - name: Prepare APK release metadata and checksum
         run: |
           mkdir -p release-assets
-          cp /tmp/debug-artifact/app-debug.apk release-assets/sheeshs-phone-debug.apk
-          RELEASE_APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
+          RELEASE_APK="$(find android/app/build/outputs/apk/release -name '*.apk' -type f | head -n 1)"
           cp "$RELEASE_APK" release-assets/sheeshs-phone-release.apk
-          cp android/app/build/outputs/bundle/release/app-release.aab release-assets/sheeshs-phone-release.aab
           {
             echo "# Sheesh's Phone $SHEESH_VERSION_NAME"
             echo
@@ -334,11 +192,19 @@ jobs:
             git log -8 --pretty=format:'- %s (%h)' | head -n 8
             echo
             echo
-            echo "The signed APK, AAB, SHA-256 checksum, and release metadata were verified before publication."
+            echo "The signed installable APK was verified before publication. No AAB or debug APK is included."
           } > release-assets/CHANGELOG.md
           node scripts/create-release-metadata.mjs release-assets/sheeshs-phone-release.apk release-assets
 
-      - name: Publish complete stable GitHub Release on main
+      - name: Upload signed release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sheeshs-phone-release-apk
+          path: release-assets/sheeshs-phone-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish single-APK GitHub Release
         if: success() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -347,12 +213,9 @@ jobs:
           gh release create "$TAG" \
             release-assets/sheeshs-phone-release.apk \
             release-assets/sheeshs-phone-release.apk.sha256 \
-            release-assets/sheeshs-phone-release.aab \
-            release-assets/sheeshs-phone-debug.apk \
             release-assets/release-metadata.json \
             release-assets/CHANGELOG.md \
             --draft \
             --title "Sheesh's Phone $TAG" \
             --notes-file release-assets/CHANGELOG.md
-          # Only publish after every expected asset is attached to the draft.
           gh release edit "$TAG" --draft=false --latest

@@ -1318,7 +1318,7 @@
     shytlyf:{category:'Personal',tone:['#9ee7d8','#378f83'],badge:"Editor's pick",tagline:'Your personal space for the whole journey.',description:'Bring habits, plans, goals, journaling and activity into one thoughtful daily space.',highlights:['Habits, plans and goals together','Journaling in the same space','Your daily activity at a glance']}
   };
   const storeFallback={category:'Utilities',tone:['#9ee7d8','#378f83'],tagline:'A Shytphone app.',description:'A built-in experience, made for Shytphone.',highlights:['Built for Shytphone']};
-  const storeFilters=['All','Productivity','Personal','Utilities','Installed'];
+  const storeFilters=['All','Games','Productivity','Personal','Utilities','Installed'];
   const storeFeaturedRoutes=['shytlyf','sheeshLyf','journal','goals'];
   let storeFilter='All',storeQuery='',storeSelected=null,storeToastTimer=0;
   let remoteStoreApps=[],storeRefreshing=false,storeLastRefresh=0;
@@ -1354,8 +1354,9 @@
         if(!app?.id||!app.name||!target)continue;
         const available=target.available===true&&target.status==='available'&&!!target.apkUrl&&/^[a-f0-9]{64}$/i.test(target.sha256||'');
         mapped.push({
-          id:'remote:'+app.id,route:'refocus',title:app.name+(target.packageName==='com.awwsheeshh.refocus'?' — Android':''),category:app.category||'Utilities',
+          id:'remote:'+app.id,route:'refocus',title:app.name,category:app.category||'Utilities',
           tone:['#a6ea6f','#2f7d3a'],badge:available?'Android app':'Android edition',
+          internalAvailable:app.platforms?.internal?.available===true,
           tagline:'Standalone Android app · v'+(app.version||''),
           description:app.description||'Install this app independently on Android.',
           highlights:['Installs as a separate Android application','Independent app data and update lifecycle','Does not require Sheesh’s Phone to run'],
@@ -1390,13 +1391,16 @@
   }
   function storeDetailHtml(a){
     const [status,off]=storeStatus(a);
-    const manage=a.external?`<div class="store-detail-section"><h3>Installation</h3><div class="store-card store-detail-facts"><div><strong>Destination</strong><span>Android · standalone APK</span></div><div><strong>Version</strong><span>${escapeHtml(a.version||'Not published')}</span></div><div><strong>Package</strong><span>${escapeHtml(a.packageName||'Pending')}</span></div></div></div>`:a.installed?`<div class="store-detail-section"><h3>Manage</h3><div class="store-card store-manage">${a.onHome?`<button type="button" class="store-remove" data-store-remove="${a.id}">Remove from home screen</button>`:''}<button type="button" class="store-uninstall" data-store-uninstall="${a.id}">Uninstall app</button></div></div>`:'';
+    const manage=a.external?`<div class="store-detail-section"><h3>Installation</h3><div class="store-card store-detail-facts"><div><strong>Android version</strong><span>${escapeHtml(a.version||'Not published')}</span></div><div><strong>Package</strong><span>${escapeHtml(a.packageName||'Pending')}</span></div><div><strong>Install source</strong><span>Verified APK from the official Sheesh’s Phone repository</span></div></div></div>`:a.installed?`<div class="store-detail-section"><h3>Manage</h3><div class="store-card store-manage">${a.onHome?`<button type="button" class="store-remove" data-store-remove="${a.id}">Remove from home screen</button>`:''}<button type="button" class="store-uninstall" data-store-uninstall="${a.id}">Uninstall app</button></div></div>`:'';
+    const actions=a.external
+      ?`<button type="button" class="store-primary store-primary-internal" data-store-internal="${a.route}" ${a.internalAvailable?'':'disabled'}>Install in Sheesh’s phone</button><button type="button" class="store-secondary store-primary-android" data-store-action="${a.id}" ${!a.available||(a.installed&&a.installedVersionCode>=a.versionCode)?'disabled':''}>${!a.available?'Coming soon':a.installed&&a.installedVersionCode>=a.versionCode?'Installed':a.installed?'Update on Android':'Install in your phone (Android)'}</button>`
+      :`<button type="button" class="store-primary" data-store-action="${a.id}">${a.installed?(a.onHome?'Open app':'Add to home screen'):'Install in Sheesh’s phone'}</button>`;
     return `<header class="store-detail-top"><button type="button" data-store-back aria-label="Back to store">‹</button><span>APP DETAILS</span><button type="button" data-store-back aria-label="Close details">×</button></header>`+
-    `<div class="store-detail-body" style="${storeTone(a)}"><div class="store-hero"><span class="store-detail-icon">${storeIcon(a.route)}</span><span class="store-category-label">${a.category} · ${a.external?'ANDROID':'SHYTPHONE'}</span><h2>${escapeHtml(a.title)}</h2><p class="store-detail-tagline">${escapeHtml(a.tagline)}</p><span class="store-status"><i class="store-dot ${off}"></i>${status}</span></div>`+
-    `<div class="store-detail-actions"><button type="button" class="store-primary" data-store-action="${a.id}" ${a.external&&(!a.available||(a.installed&&a.installedVersionCode>=a.versionCode))?'disabled':''}>${a.external?storeActionLabel(a):a.installed?(a.onHome?'Open app':'Add to home screen'):'Reinstall app'}</button></div>`+
+    `<div class="store-detail-body" style="${storeTone(a)}"><div class="store-hero"><span class="store-detail-icon">${storeIcon(a.route)}</span><span class="store-category-label">${escapeHtml(a.category)} · ${a.external?'ANDROID':'SHYTPHONE'}</span><h2>${escapeHtml(a.title)}</h2><p class="store-detail-tagline">${escapeHtml(a.tagline)}</p><span class="store-status"><i class="store-dot ${off}"></i>${status}</span></div>`+
+    `<div class="store-detail-actions">${actions}</div>`+
     `<div class="store-detail-section"><h3>About</h3><p class="store-detail-description">${escapeHtml(a.description)}</p></div>`+
     `<div class="store-detail-section"><h3>Highlights</h3><ul class="store-card store-highlights">${a.highlights.map(h=>'<li>'+escapeHtml(h)+'</li>').join('')}</ul></div>`+
-    `<div class="store-detail-section"><h3>Good to know</h3><div class="store-card store-detail-facts"><div><strong>${a.external?'Standalone Android app':'Built in'}</strong><span>${a.external?'Runs independently of Sheesh’s Phone':'Designed for Shytphone'}</span></div><div><strong>Private by design</strong><span>${a.external?'Uses its own Android app storage':'No external app install required'}</span></div><div><strong>Separate lifecycle</strong><span>${a.external?'Install and update without updating Sheesh’s Phone':'Managed by the phone launcher'}</span></div></div></div>`+
+    `<div class="store-detail-section"><h3>Good to know</h3><div class="store-card store-detail-facts"><div><strong>${a.external?'Standalone Android app':'Built in'}</strong><span>${a.external?'Runs independently of Sheesh’s Phone':'Designed for Sheesh’s Phone'}</span></div><div><strong>Private by design</strong><span>${a.external?'Uses its own Android app storage':'Uses the phone app’s local storage'}</span></div><div><strong>Separate lifecycle</strong><span>${a.external?'Install and update without updating Sheesh’s Phone':'Managed by the phone launcher'}</span></div></div></div>`+
     manage+`</div>`;
   }
   function renderStore(){
@@ -1407,6 +1411,7 @@
     const apps=storeApps(),q=storeQuery.trim().toLowerCase();
     const inFilter=(a,c)=>c==='All'||(c==='Installed'?a.installed:a.category===c);
     cats.innerHTML=storeFilters.map(c=>`<button type="button" data-store-category="${c}" class="${storeFilter===c?'active':''}" aria-pressed="${storeFilter===c}">${c}<i>${apps.filter(a=>inFilter(a,c)).length}</i></button>`).join('');
+    appStoreView.querySelectorAll('[data-store-nav]').forEach(button=>button.classList.toggle('active',button.dataset.storeNav===(storeFilter==='Installed'?'you':storeFilter==='Games'?'games':'apps')));
     const found=apps.filter(a=>inFilter(a,storeFilter)&&(!q||(a.title+' '+a.category+' '+a.tagline+' '+a.description).toLowerCase().includes(q)));
     const localApps=apps.filter(a=>!a.external),onHome=localApps.filter(a=>a.onHome).length,sub=el('storeSubtitle');
     if(sub)sub.textContent=localApps.length?onHome+' of '+localApps.length+' built-in apps on your home screen':'Browse standalone Android apps and built-in experiences.';
@@ -1435,6 +1440,12 @@
     if(remove){const a=find(remove.dataset.storeRemove);window.ShytphoneLauncher?.remove(remove.dataset.storeRemove);renderStore();storeToast((a?a.title:'App')+' removed from home screen');return}
     const uninstall=t.closest('[data-store-uninstall]');
     if(uninstall){const a=find(uninstall.dataset.storeUninstall);if(confirm('Uninstall this app from Shytphone? Its saved data will be kept. You can install it again from Shyt Store.')){window.ShytphoneLauncher?.uninstall(uninstall.dataset.storeUninstall);renderStore();storeToast((a?a.title:'App')+' uninstalled')}return}
+    const internal=t.closest('[data-store-internal]');
+    if(internal){
+      const route=internal.dataset.storeInternal;
+      if(!route||!window.ShytphoneLauncher?.install(route)){storeToast('This app is not available inside Sheesh’s Phone yet.');return}
+      storeSelected=null;renderStore();closeApp();openApp(route);return;
+    }
     const action=t.closest('[data-store-action]');
     if(action){const a=find(action.dataset.storeAction);if(!a)return;
       if(a.external){
@@ -1450,6 +1461,13 @@
         return;
       }
       if(!a.installed||!a.onHome){window.ShytphoneLauncher?.install(a.id);renderStore();storeToast(a.title+' added to home screen')}else{storeSelected=null;renderStore();closeApp();openApp(a.route)}return}
+    const nav=t.closest('[data-store-nav]');
+    if(nav){
+      if(nav.dataset.storeNav==='search'){const input=document.getElementById('storeSearch');input?.focus();return}
+      storeFilter=nav.dataset.storeNav==='you'?'Installed':nav.dataset.storeNav==='games'?'Games':'All';
+      storeQuery='';const input=document.getElementById('storeSearch');if(input)input.value='';
+      renderStore();return;
+    }
     const category=t.closest('[data-store-category]');if(category){storeFilter=category.dataset.storeCategory;renderStore();return}
     if(t.closest('#storeSearchClear')){storeQuery='';const s=document.getElementById('storeSearch');if(s){s.value='';s.focus()}renderStore();return}
     const item=t.closest('[data-store-detail]');if(item){storeSelected=item.dataset.storeDetail;renderStore();const d=document.getElementById('storeDetail');if(d)d.scrollTop=0}
