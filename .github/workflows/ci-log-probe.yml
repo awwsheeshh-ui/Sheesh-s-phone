@@ -1,0 +1,49 @@
+name: CI log probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Workflow run id whose logs should be copied out'
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copy the run log into an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u
+          mkdir -p out
+          gh run view "$RUN_ID" --log > out/full.log 2> out/full.err || true
+          gh run view "$RUN_ID" --log-failed > out/failed.log 2>> out/full.err || true
+          wc -c out/full.log out/failed.log || true
+          # Keep the emulator/install step verbatim, it is the one that fails.
+          grep -F 'Install APK with Android Package Manager (Android 16)' out/full.log > out/install-step.log || true
+          tail -n 400 out/full.log > out/tail.log || true
+          cat out/full.err >> out/tail.log || true
+          cat out/install-step.log out/tail.log > out/report.log
+          wc -c out/report.log
+          ISSUE=$(gh api -X POST "repos/$REPO/issues" \
+            -f title="CI log probe $RUN_ID (temporary)" \
+            -f body="Temporary log dump for run $RUN_ID. Safe to delete." \
+            --jq .number)
+          echo "issue=$ISSUE"
+          split -b 55000 -d -a 3 out/report.log out/chunk.
+          i=0
+          for f in out/chunk.*; do
+            i=$((i+1))
+            gh api -X POST "repos/$REPO/issues/$ISSUE/comments" \
+              -f body="$(printf 'chunk %s\n```\n' "$i"; cat "$f"; printf '\n```\n')" > /dev/null
+          done
+          echo "posting $i chunks to issue $ISSUE"
