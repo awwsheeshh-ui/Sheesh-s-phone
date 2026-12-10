@@ -73,6 +73,16 @@
         // Surface the endpoint's reason (code stays stable; message is for logs).
         reply({ ok: false, code: error.code || 'PIN_VERIFY_FAILED', message: String(error.message || '') });
       }
+    } else if (data.type === 'omnitrix:haptic') {
+      // The lock screen runs in an iframe; the app shell plays its vibrations.
+      const pat = Array.isArray(data.pattern) ? data.pattern.slice(0, 12).map(n => Math.max(0, Math.min(400, Number(n) || 0))) : [];
+      if (pat.length) {
+        const H = window.Capacitor?.Plugins?.Haptics;
+        try {
+          if (H?.vibrate) { let t = 0; pat.forEach((ms, i) => { if (i % 2 === 0 && ms) setTimeout(() => H.vibrate({ duration: ms }), t); t += ms; }); }
+          else navigator.vibrate?.(pat);
+        } catch (_) {}
+      }
     } else if (data.type === 'omnitrix:unlocked') {
       document.body.classList.add('access-ready');
       closeGate();

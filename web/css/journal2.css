@@ -1,7 +1,6 @@
 /* Journal 2: same paper studio as Journal, scoped to #journal2View.
    Shared .jr-* rules in journal.css apply here too; only the rules that are
    scoped to the original view id are repeated for this one. */
-   Scoped to #journal2View so it can coexist with Notebook Studio. */
 #journal2View{--jr-pink:#ffc1ca;--jr-rose:#f2798f;--jr-paper:#f9f8f6;--jr-seg:#efeded;--jr-canvas:#efede9;--jr-blue:#2e8bf0;--jr-ink:#1f1d20;--jr-soft:#8c878b;--jr-nav:calc(62px + env(safe-area-inset-bottom));background:var(--jr-paper);color:var(--jr-ink);padding:env(safe-area-inset-top) 0 var(--jr-nav);user-select:none;-webkit-user-select:none}
 #journal2View input,#journal2View textarea,#journal2View select{font:inherit;color:var(--jr-ink);user-select:text;-webkit-user-select:text}
 #journal2View button{-webkit-touch-callout:none}
