@@ -1387,7 +1387,7 @@
   }
   function storeRow(a){
     const [status,off]=storeStatus(a);
-    return `<article class="store-app-row"><button type="button" class="store-app-main" data-store-detail="${a.id}"><span class="store-app-icon" style="${storeTone(a)}">${storeIcon(a.route)}</span><span class="store-app-copy"><strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.tagline)}</small><em><i class="store-dot ${off}"></i>${status}</em></span></button><button type="button" class="store-app-action ${(a.installed&&a.onHome)||a.external&&a.installed?'installed':''}" data-store-action="${a.id}" ${a.external&&!a.available?'disabled':''}>${storeActionLabel(a)}</button></article>`;
+    return `<article class="store-app-row"><button type="button" class="store-app-main" data-store-detail="${a.id}"><span class="store-app-icon" style="${storeTone(a)}">${storeIcon(a.route)}</span><span class="store-app-copy"><strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.tagline)}</small><em><i class="store-dot ${off}"></i>${status}</em></span></button><button type="button" class="store-app-action ${(a.installed&&a.onHome)||a.external&&a.installed?'installed':''}" data-store-action="${a.id}" ${a.external&&(!a.available||(a.installed&&a.installedVersionCode>=a.versionCode))?'disabled':''}>${storeActionLabel(a)}</button></article>`;
   }
   function storeDetailHtml(a){
     const [status,off]=storeStatus(a);
@@ -1409,8 +1409,8 @@
     const inFilter=(a,c)=>c==='All'||(c==='Installed'?a.installed:a.category===c);
     cats.innerHTML=storeFilters.map(c=>`<button type="button" data-store-category="${c}" class="${storeFilter===c?'active':''}" aria-pressed="${storeFilter===c}">${c}<i>${apps.filter(a=>inFilter(a,c)).length}</i></button>`).join('');
     const found=apps.filter(a=>inFilter(a,storeFilter)&&(!q||(a.title+' '+a.category+' '+a.tagline+' '+a.description).toLowerCase().includes(q)));
-    const onHome=apps.filter(a=>a.onHome).length,sub=el('storeSubtitle');
-    if(sub)sub.textContent=apps.length?onHome+' of '+apps.length+' apps on your home screen':'Only the apps that live in Shytphone.';
+    const localApps=apps.filter(a=>!a.external),onHome=localApps.filter(a=>a.onHome).length,sub=el('storeSubtitle');
+    if(sub)sub.textContent=localApps.length?onHome+' of '+localApps.length+' built-in apps on your home screen':'Browse standalone Android apps and built-in experiences.';
     const clear=el('storeSearchClear');if(clear)clear.hidden=!storeQuery;
     const picks=q||storeFilter!=='All'?[]:storeFeaturedRoutes.map(r=>apps.find(a=>a.route===r)).filter(Boolean);
     featured.innerHTML=picks.map(a=>`<button type="button" class="store-feature" style="${storeTone(a)}" data-store-detail="${a.id}"><span class="store-feature-art">${storeIcon(a.route)}</span><span class="store-feature-badge">${escapeHtml(a.badge||'Featured')}</span><strong>${escapeHtml(a.title)}</strong><em>${escapeHtml(a.tagline)}</em></button>`).join('');
