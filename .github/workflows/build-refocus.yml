@@ -81,7 +81,7 @@ jobs:
               echo "REFOCUS_RELEASE_BUILT=true" >> "$GITHUB_ENV"
             fi
           else
-            ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleDebug
+            ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleDebug -PREFOCUS_VERSION_CODE=3 -PREFOCUS_VERSION_NAME=1.0.2
             echo "REFOCUS_RELEASE_BUILT=false" >> "$GITHUB_ENV"
           fi
       - name: Verify standalone package identity
@@ -123,19 +123,19 @@ jobs:
           APK="$(find refocus-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
           test -n "$APK"
           cp "$APK" "$RUNNER_TEMP/re-focus-android-v1.0.2.apk"
-          echo "REFOCUS_APK=$RUNNER_TEMP/re-focus-android-v1.0.1.apk" >> "$GITHUB_ENV"
+          echo "REFOCUS_APK=$RUNNER_TEMP/re-focus-android-v1.0.2.apk" >> "$GITHUB_ENV"
           echo "REFOCUS_SHA256=$(sha256sum "$APK" | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: re-focus-android-apk
-          path: ${{ runner.temp }}/re-focus-android-v1.0.1.apk
+          path: ${{ runner.temp }}/re-focus-android-v1.0.2.apk
           if-no-files-found: error
           retention-days: 14
       - name: Publish signed APK and activate Shytstore listing
         if: env.REFOCUS_RELEASE_BUILT == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          APK_PATH: ${{ runner.temp }}/re-focus-android-v1.0.1.apk
+          APK_PATH: ${{ runner.temp }}/re-focus-android-v1.0.2.apk
           APK_SHA256: ${{ env.REFOCUS_SHA256 }}
         run: |
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
@@ -148,7 +148,7 @@ jobs:
           else
             gh release create "$TAG" "$APK_PATH" --title "Re-Focus 1.0.2" --notes "Standalone Android release of Re-Focus. This app installs independently of Sheesh's Phone."
           fi
-          APK_URL="https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/$TAG/re-focus-android-v1.0.1.apk"
+          APK_URL="https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/$TAG/re-focus-android-v1.0.2.apk"
           MANIFEST_SHA="$(gh api repos/awwsheeshh-ui/Sheesh-s-phone/contents/store/manifest.json --jq .sha)"
           jq --arg url "$APK_URL" --arg sha "$APK_SHA256" --arg generated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
             .generatedAt=$generated |
