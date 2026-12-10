@@ -6,6 +6,8 @@ project(':rumi-ai').projectDir = new File('../rumi-ai')
 // Shared LiteRT-LM runtime also used by the untouched Claude Rumi model registry.
 include ':rumi2-ai'
 project(':rumi2-ai').projectDir = new File('../rumi2-ai')
+include ':refocus-standalone'
+project(':refocus-standalone').projectDir = new File('../refocus-standalone')
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 
