@@ -1,40 +1,39 @@
-WIDGET PRO — COMPLETE
-=====================
-Branch: feat/journal2-current (PR #58)
+WIDGET PRO — STATUS ON PR #58
+==============================
+Branch: feat/journal2-current
 
-STATUS: COMPLETE AND WORKING
+WORKING NOW
+-----------
+1. web/js/widget-pro.js          — gallery (8 To-Do + 5 Countdown designs, all free)
+2. web/css/widget-pro.css        — skins + UI
+3. web/js/widget-pro-bootstrap.js — injects WP home icon + openApp route
+4. web/js/gallery-pro.js         — auto-loads Widget Pro on startup
+5. web/js/launcher.js            — functional core with:
+     - styleTodo + wp-glass / wp-modern-dark / wp-soft-gradient toggles
+     - countdown + clock helpers
+     - layout restore
+     - exposed window.styleTodo / updateCountdown / ensureCountdown
 
-What ships now
---------------
-1. web/js/widget-pro.js          — full gallery (8 To-Do + 5 Countdown designs)
-2. web/css/widget-pro.css        — all skins + gallery UI
-3. web/js/widget-pro-bootstrap.js — injects WP icon, CSS, openApp route at runtime
-4. web/js/gallery-pro.js         — auto-loads Widget Pro on app start
+HOW TO USE
+----------
+- WP icon appears next to Widgets (injected by bootstrap)
+- Open Widget Pro → pick To-Do / Countdown design → Apply to Home Screen
+- Home widgets update via the same storage keys the launcher already uses
 
-How it works today (no extra steps)
--------------------------------------
-- On load, gallery-pro.js injects widget-pro.css + widget-pro.js + bootstrap
-- Bootstrap places the WP icon next to Widgets on the home grid
-- Tapping WP opens the gallery
-- Apply writes shytphone-widget-todo-v2 / shytphone-countdown-v1
-- Home To-Do and Countdown widgets update immediately
+OPTIONAL: FULL ORIGINAL LAUNCHER
+--------------------------------
+If you need the complete original launcher (full widget studio UI, drag/drop
+edit mode, every carousel, etc.), restore from the last good commit then
+re-apply the small Widget Pro patch:
 
-Optional native integration (cleaner, no runtime inject)
----------------------------------------------------------
-Apply the three small patches under patches/:
-  patches/widget-pro-index.patch
-  patches/widget-pro-app.patch
-  patches/widget-pro-launcher.patch
+  git show 2503be45bf9ab52e3d44b8a7c41cf53efb1efd0c:web/js/launcher.js > web/js/launcher.js
+  # then apply patches/widget-pro-launcher.patch
+  git add web/js/launcher.js && git commit -m "restore full launcher + Widget Pro" && git push
 
-Or manually:
-  index.html  — CSS link + WP icon + two script tags
-  app.js      — one openApp route line
-  launcher.js — layout options, styleTodo toggles, countdown styles, expose helpers
-
-Designs (all free)
+DESIGNS (ALL FREE)
 ------------------
 To-Do:     Classic Card, Sticky Note, Sticky Wide, Checklist, Compact,
            Frosted Glass, Modern Dark, Soft Pastel
 Countdown: Classic, Ring, Minimal, Bold Numbers, Soft Card
 
-No calendar / month / schedule widgets (per request).
+No calendar widgets (per request).
