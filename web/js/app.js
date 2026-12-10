@@ -1490,6 +1490,7 @@
   };
   window.ShytphoneOpenApp = openApp;
   function closeApp() {
+    if(galleryMeta.albumId==='__trash__'){galleryMeta.albumId='all';saveGalleryMeta()}gallerySelection.clear();document.getElementById('galleryTrashLock')?.classList.add('hidden');document.getElementById('gallerySheetBackdrop')?.classList.add('hidden');
     try { window.SheeshLyf?.close(); } catch (_) {}
     try { window.SheeshLyf2?.close(); } catch (_) {}
     try { window.ShytphoneClaudeJournal?.close(); } catch (_) {}
