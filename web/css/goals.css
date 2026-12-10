@@ -351,3 +351,18 @@
 #goalsView .lg-detail-hero .lg-hero-info{padding:17px 18px 2px}
 #goalsView .lg-detail-hero .lg-hero-info h2{margin:5px 0 10px;font-size:27px;letter-spacing:-.04em}
 #goalsView .lg-detail-hero .lg-hero-meta>span{border-style:solid;border-color:#ffffff12;background:#ffffff07}
+
+
+/* Life-area selection sheet */
+#goalsView .lg-area-picker-backdrop{position:absolute;inset:0;z-index:60;display:flex;align-items:flex-end;padding:12px;background:#05040ab8;backdrop-filter:blur(8px)}
+#goalsView .lg-area-picker{width:100%;max-height:78%;overflow:auto;padding:17px;border:1px solid #ffffff20;border-radius:24px;background:#211f29;box-shadow:0 18px 48px #000b}
+#goalsView .lg-area-picker header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#goalsView .lg-area-picker header small{color:#a69bbf;font-size:9px;letter-spacing:.14em}
+#goalsView .lg-area-picker h3{margin-top:4px;font-size:19px}
+#goalsView .lg-area-picker header button{width:34px;height:34px;border:0;border-radius:50%;background:#ffffff12;color:#eee;font-size:23px}
+#goalsView .lg-area-picker-list{display:grid;gap:7px}
+#goalsView .lg-area-picker-list button{display:flex;align-items:center;gap:12px;min-height:54px;padding:9px 12px;border:1px solid #ffffff0d;border-radius:14px;background:#ffffff06;color:#eee;text-align:left}
+#goalsView .lg-area-picker-list button.selected{border-color:#8e7cf4;background:#7664ed20}
+#goalsView .lg-area-picker-list button>span:first-child{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#ffffff0c;color:#b9aaff}
+#goalsView .lg-area-picker-list button b{flex:1;font-size:13px;font-weight:550}
+#goalsView .lg-area-picker-list .check{color:#a99aff;font-size:18px}
