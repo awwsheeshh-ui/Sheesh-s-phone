@@ -12,15 +12,18 @@ afterEach(() => { for (const dom of activeDoms) { dom.window.close(); activeDoms
 
 const read = file => readFileSync(file, 'utf8');
 
-test('the branch brought no junk files and only one Gallery', () => {
-  for (const junk of ['WIDGET_PRO_COMPLETE.txt', 'patches', 'web/js/launcher-full.js', 'web/js/gallery-pro-app.js', 'web/css/gallery-pro-app.css']) {
+test('the branch brought no junk files and both Gallery apps are back', () => {
+  for (const junk of ['WIDGET_PRO_COMPLETE.txt', 'patches', 'web/js/launcher-full.js']) {
     assert.equal(existsSync(junk), false, `${junk} should not be shipped`);
   }
   const html = read('web/index.html');
-  assert.equal(html.includes('galleryProView'), false, 'the duplicate Gallery Pro app is gone');
-  assert.equal(html.includes('data-open="galleryPro"'), false, 'and so is its home-screen icon');
-  assert.ok(html.includes('id="galleryView"'), 'the single, refreshed Gallery stays');
-  assert.ok(html.includes('/js/widget-pro.js') === false, 'Widget Pro is lazy-loaded, not an extra script tag');
+  assert.ok(html.includes('id="galleryView"'), 'the refreshed Gallery stays');
+  assert.ok(html.includes('id="galleryProView"'), 'Gallery Pro is restored alongside it');
+  assert.equal(html.split('data-open="galleryPro"').length - 1, 1, 'Gallery Pro has its own tile');
+  assert.ok(html.includes('/js/gallery-pro-app.js') && html.includes('/css/gallery-pro-app.css'));
+  const app = read('web/js/app.js');
+  assert.ok(app.includes("name === 'galleryPro'"), 'app.js routes to Gallery Pro');
+  assert.ok(app.includes('GalleryProApp?.back()'), 'and back leaves Gallery Pro before closing it');
   assert.match(read('web/js/gallery-pro.js'), /inject\('\/js\/widget-pro\.js'/, 'the media bridge loads Widget Pro on demand');
 });
 
@@ -37,7 +40,7 @@ test('the launcher keeps its widget studio and clock faces instead of the cut-do
   assert.ok(!launcher.includes("\\\\'"), 'no over-escaped quotes left behind');
 });
 
-test('Widget Pro opens from its launcher icon and can be left again', async () => {
+function makeLauncher({ readyMs = 500 } = {}) {
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', err => errors.push(err));
@@ -46,6 +49,16 @@ test('Widget Pro opens from its launcher icon and can be left again', async () =
   activeDoms.add(dom);
   const closeWindow = window.close.bind(window);
   window.close = () => { activeDoms.delete(dom); closeWindow(); };
+  const calls = { saveState: [], pin: [] };
+  window.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      SheeshWidgets: {
+        async saveState(payload) { calls.saveState.push(payload); return { ok: true }; },
+        async pin(payload) { calls.pin.push(payload); return { requested: true, supported: true }; }
+      }
+    }
+  };
   window.Telegram = {
     WebApp: {
       initDataUnsafe: { user: { id: 123 } }, ready() {}, expand() {},
@@ -55,12 +68,17 @@ test('Widget Pro opens from its launcher icon and can be left again', async () =
   };
   window.confirm = () => true; window.alert = () => {};
   window.HTMLElement.prototype.scrollIntoView = function () {};
-  for (const file of ['launcher', 'app', 'widget-pro', 'widget-pro-bootstrap']) window.eval(read(`web/js/${file}.js`));
+  for (const file of ['launcher-edit', 'launcher', 'app', 'widget-pro', 'widget-pro-bootstrap']) window.eval(read(`web/js/${file}.js`));
+  return { dom, window, errors, calls, ready: () => new Promise(resolve => setTimeout(resolve, readyMs)) };
+}
+
+test('Widget Pro opens from its launcher icon and can be left again', async () => {
+  const { dom, window, errors, ready } = makeLauncher();
   const d = window.document;
 
   // The bootstrap retries after app.js finishes loading (readyState is still
   // "loading" while a jsdom page is parsed), so give it one retry tick.
-  await new Promise(resolve => setTimeout(resolve, 500));
+  await ready();
   const icon = d.querySelector('[data-open="widgetPro"]');
   assert.ok(icon, 'the bootstrap added a Widget Pro icon to the home grid');
   icon.click();
@@ -72,4 +90,67 @@ test('Widget Pro opens from its launcher icon and can be left again', async () =
   assert.equal(view.classList.contains('hidden'), true);
   assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
   dom.window.close();
+});
+
+test('two apps dropped together become one folder', async () => {
+  const { window, dom } = makeLauncher({ readyMs: 20 });
+  const d = window.document;
+  const icons = [...d.querySelectorAll('.app-grid > .app-icon')].slice(0, 2);
+  const [first, second] = icons;
+  assert.ok(window.ShytphoneLauncherEdit.groupApps(second, first), 'grouping succeeds');
+
+  const folder = d.querySelector('.launcher-folder');
+  assert.ok(folder, 'a folder tile appears on the grid');
+  assert.equal(folder.dataset.launcherId.startsWith('folder-'), true);
+  assert.ok(first.classList.contains('in-folder') && second.classList.contains('in-folder'), 'both apps move inside');
+  const stored = JSON.parse(window.localStorage.getItem(Object.keys(window.localStorage).find(k => k.endsWith('shytphone-launcher-folders-v1'))));
+  const entry = Object.values(stored)[0];
+  assert.equal(entry.members.length, 2, 'the folder remembers both apps');
+  dom.window.close();
+});
+
+test('Widget Pro puts the widget back on the home screen and reports it honestly', async () => {
+  const { window, dom, calls } = makeLauncher();
+  const d = window.document;
+  window.ShytphoneWidgetPro.open();
+  d.getElementById('homeTodoWidget').remove();          // the state the user hit          // the state the user hit
+  d.querySelector('#wpApply').click();
+
+  assert.ok(d.getElementById('homeTodoWidget'), 'the widget is restored instead of only restyled');
+  assert.match(d.querySelector('.wp-footer-status').textContent, /added to your home screen/i);
+  assert.equal(d.querySelector('#wpApply').textContent, 'Added ✓');
+  assert.ok(calls.saveState.length >= 1, 'the native widget gets the new state');
+  const pushed = JSON.parse(calls.saveState[calls.saveState.length - 1].data);
+  assert.equal(Array.isArray(pushed.items), true);
+  assert.ok(pushed.color, 'the design colour travels with it');
+  dom.window.close();
+});
+
+test('Widget Pro can pin the widget to the real Android home screen', async () => {
+  const { window, dom, calls } = makeLauncher();
+  const d = window.document;
+  window.ShytphoneWidgetPro.open();
+  d.querySelector('#wpPin').click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(calls.pin.length, 1, 'the pin request reaches the native plugin');
+  assert.match(d.querySelector('.wp-footer-status').textContent, /home screen/i);
+  dom.window.close();
+});
+
+test('the Android side ships a real home-screen AppWidget', () => {
+  const provider = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/TodoWidgetProvider.kt');
+  assert.match(provider, /class TodoWidgetProvider : AppWidgetProvider\(\)/);
+  assert.match(provider, /RemoteViews/);
+  const plugin = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshWidgetPlugin.kt');
+  assert.match(plugin, /@CapacitorPlugin\(name = "SheeshWidgets"\)/);
+  assert.match(plugin, /requestPinAppWidget/);
+  assert.match(plugin, /fun saveState/);
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  assert.match(manifest, /android:name="\.TodoWidgetProvider"[\s\S]{0,400}APPWIDGET_UPDATE/);
+  assert.match(manifest, /android:resource="@xml\/widget_todo_info"/);
+  const activity = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/MainActivity.kt');
+  assert.ok(activity.includes('registerPlugin(SheeshWidgetPlugin::class.java)'));
+  assert.ok(existsSync('android/app/src/main/res/layout/widget_todo.xml'));
+  assert.ok(existsSync('android/app/src/main/res/xml/widget_todo_info.xml'));
+  assert.match(read('android/app/src/main/res/xml/widget_todo_info.xml'), /android:widgetCategory="home_screen"/);
 });

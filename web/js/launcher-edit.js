@@ -86,6 +86,30 @@
     drawFolder(el); clearSelection(); save(); renderStrip(); hap('medium');
     openFolder(el, true);
   }
+  // Dropping one app onto another groups them (the panel's "Create folder" does the same
+  // for a multi-selection). Kept next to createFolder so both paths share the storage keys.
+  function groupApps(source, target) {
+    if (!source || !target || source === target) return false;
+    if (!isApp(source) || !isApp(target)) return false;
+    if (isFolder(target)) return addToFolder(target, source);
+    if (isFolder(source) || isFolder(target)) return false;
+    const id = 'folder-' + Date.now().toString(36);
+    folders[id] = {name: 'Folder', members: [idOf(target), idOf(source)], pattern: 0, size: '1'};
+    const el = makeFolderEl(id, folders[id]);
+    (target.closest('.app-grid') || core.grids[0]).insertBefore(el, target);
+    target.classList.add('in-folder'); source.classList.add('in-folder');
+    drawFolder(el); save(); renderDots(); if (editing) renderStrip(); hap('medium');
+    if (editing) openFolder(el, true);          // name it straight away
+    return true;
+  }
+  function addToFolder(folderEl, item) {
+    const id = idOf(folderEl), f = folders[id];
+    if (!f || !isApp(item)) return false;
+    if (f.members.includes(idOf(item))) return false;
+    f.members.push(idOf(item)); item.classList.add('in-folder');
+    drawFolder(folderEl); save(); if (editing) renderStrip(); hap('light');
+    return true;
+  }
   function ungroup(el) {
     const id = idOf(el), f = folders[id]; if (!f) return;
     let ref = el;
@@ -315,7 +339,7 @@
       });
       wire(); renderDots();
     },
-    addPage, trim, dropTarget, dropOn, afterMove, decorateMenu, menu,
+    addPage, trim, dropTarget, dropOn, afterMove, decorateMenu, menu, groupApps, addToFolder,
     back() { if (popup) { closePopup(); return true; } if (menuEl) { closeMenu(); return true; } if (editing) { exitEdit(); return true; } return false; },
     isEditing: () => editing,
     enter: enterEdit, exit: exitEdit

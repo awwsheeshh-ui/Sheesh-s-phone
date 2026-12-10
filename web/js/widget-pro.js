@@ -62,6 +62,60 @@
   let todoStyle = read(TODO_STYLE_KEY, DEFAULT_TODO);
   let countdown = read(COUNTDOWN_KEY, DEFAULT_COUNTDOWN);
 
+  /* The native widget can't read WebView storage, so the state is pushed to the
+     Android side (SharedPreferences) whenever a design is applied. */
+  function todayTasks() {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(scopedKey('shytphone-todos-v1')) || '[]'); } catch (_) {}
+    if (!Array.isArray(list)) list = [];
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const keep = t => {
+      if (!t || t.completed) return false;
+      if (!t.due) return true;
+      const due = new Date(String(t.due).length <= 10 ? t.due + 'T00:00' : t.due);
+      return Number.isNaN(due.getTime()) ? true : due.getTime() <= today.getTime() + 86400000;
+    };
+    return list.filter(keep).slice(0, 5).map(t => ({ title: String(t.title || 'Task'), done: !!t.completed }));
+  }
+  function widgetState() {
+    return {
+      title: 'Today',
+      color: todoStyle.bg || '#e889b0',
+      layout: todoStyle.layout || 'standard',
+      items: todayTasks()
+    };
+  }
+  function pushNativeWidgetState() {
+    const plugin = window.Capacitor?.Plugins?.SheeshWidgets;
+    if (!plugin?.saveState) return Promise.resolve(null);
+    return Promise.resolve(plugin.saveState({ data: JSON.stringify(widgetState()) })).catch(() => null);
+  }
+  function setFooterStatus(text) {
+    const el = document.querySelector('#widgetProView .wp-footer-status') || (() => {
+      const host = document.querySelector('#widgetProView .wp-footer');
+      if (!host) return null;
+      const node = document.createElement('p');
+      node.className = 'wp-footer-status';
+      node.setAttribute('role', 'status');
+      host.appendChild(node);
+      return node;
+    })();
+    if (el) el.textContent = text || '';
+  }
+  async function pinToAndroidHome() {
+    const plugin = window.Capacitor?.Plugins?.SheeshWidgets;
+    if (!plugin?.pin) { setFooterStatus('Open Sheesh’s Phone on Android to pin this widget.'); return; }
+    await pushNativeWidgetState();
+    try {
+      const res = await plugin.pin({ type: 'todo' });
+      if (res?.requested) setFooterStatus('Look at your home screen to place the widget.');
+      else if (res?.supported === false) setFooterStatus('This launcher can’t pin widgets. Long-press your home screen → Widgets → Sheesh’s Phone.');
+      else setFooterStatus('Your launcher didn’t show the pin dialog. Add it from your home screen’s widget list.');
+    } catch (_) {
+      setFooterStatus('Could not pin the widget. Add it from your home screen’s widget list.');
+    }
+  }
+
   function applyTodoToHome() {
     write(TODO_STYLE_KEY, todoStyle);
     window.dispatchEvent(new CustomEvent('shytphone-widget-style-changed', { detail: { type: 'todo', style: todoStyle } }));
@@ -105,6 +159,8 @@
       </div>
       <div class="wp-footer">
         <button class="wp-apply" id="wpApply">Apply to Home Screen</button>
+        <button class="wp-pin" id="wpPin" type="button">Add to Android home screen</button>
+        <p class="wp-footer-status" role="status" aria-live="polite"></p>
       </div>
     `;
 
@@ -127,9 +183,15 @@
     renderTodoControls(root);
     renderCountdownControls(root);
 
+    root.querySelector('#wpPin')?.addEventListener('click', () => { pinToAndroidHome(); });
     root.querySelector('#wpApply')?.addEventListener('click', () => {
+      // A widget that was removed from the home grid stays removed unless we
+      // explicitly put it back — that is what "applied but I see nothing" was.
+      const wasMissing = !document.getElementById('homeTodoWidget');
+      try { window.ShytphoneHomeWidgets?.todo?.(); } catch (_) {}
       applyTodoToHome();
       applyCountdownToHome();
+      pushNativeWidgetState();
       try {
         const todoEl = document.getElementById('homeTodoWidget');
         if (todoEl) {
@@ -160,9 +222,10 @@
       } catch (_) {}
 
       const btn = root.querySelector('#wpApply');
+      setFooterStatus(wasMissing ? 'Widget added to your home screen.' : 'Saved to your home screen widget.');
       if (btn) {
         const old = btn.textContent;
-        btn.textContent = 'Applied ✓';
+        btn.textContent = wasMissing ? 'Added ✓' : 'Applied ✓';
         btn.disabled = true;
         setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 1400);
       }

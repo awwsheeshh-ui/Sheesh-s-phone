@@ -10,4 +10,7 @@
     <string name="rumi_device_admin_description">Optional Device Administrator permission used only when you tap Lock Phone in Rumi\'s Radial Toolkit.</string>
     <!-- Optional Google Cloud OAuth 2.0 Web/Android Client ID for Google Drive appDataFolder backup. Leave empty to use offline local backups only. -->
     <string name="sheesh_google_drive_client_id"></string>
+    <string name="widget_todo_title">Today</string>
+    <string name="widget_todo_empty">No tasks for today</string>
+    <string name="widget_todo_description">Your Sheesh\'s Phone To-Do list on the home screen.</string>
 </resources>

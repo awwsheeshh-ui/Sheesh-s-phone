@@ -46,6 +46,7 @@
   const pages = document.getElementById('pages');
   const viewport = document.getElementById('viewport');
   const galleryView = document.getElementById('galleryView');
+  const galleryProView = document.getElementById('galleryProView');
   const musicView = document.getElementById('musicView');
   const musicV2View = document.getElementById('v2_musicView');
   const appStoreView = document.getElementById('appStoreView');
@@ -1272,6 +1273,7 @@
      ------------------------------------------------------------------ */
   const storeIcons={
     gallery:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
+    galleryPro:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
     journal:'<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19l-4 1z"/><path d="m14 7 3 3"/>',
     journal2:'<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19l-4 1z"/><path d="m14 7 3 3"/><path d="M16 16h4l-4 4h4"/>',
     sheeshLyf:'<path d="M12 21v-9"/><path d="M12 13c0-4-3-6-7-6 0 4 3 6 7 6z"/><path d="M12 11c0-3 2-5 6-5 0 3-2 5-6 5z"/>',
@@ -1295,6 +1297,7 @@
   const storeCatalog={
     gallery:{category:'Personal',tone:['#70d7c0','#278c91'],tagline:'A private home for your photos.',description:'Keep your personal photos together, browse them in a calm grid, and sync your gallery with your Shytphone bot.',highlights:['Calm, browsable photo grid','Syncs with your Shytphone bot','All your photos in one place']},
     journal2:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'New',tagline:'A journal you flip through day by day.',description:'Covers with your own text, a default page for every journal, and pages that open on this week\'s Monday with a real page turn.',highlights:['Cover designs with custom text','One default page for every new day','Page number and day on every page']},
+    galleryPro:{category:'Personal',tone:['#2dd4bf','#0f172a'],badge:'Alt',tagline:'Photos and albums, dark and clean.',description:'Date-grouped photos, albums, favourites and a simple editor over the same shared Gallery media.',highlights:['Dense four-column photo grid','Albums and favourites','Same private media as Gallery']},
     journal:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'Creative',tagline:'Paper, stickers and your own pages.',description:'Design journal pages with paper styles, templates, stickers, shapes, drawing, text and photos.',highlights:['Paper styles and page templates','Stickers, shapes and drawing','Add text and photos to any page']},
     sheeshLyf:{category:'Personal',tone:['#6a63d8','#ff9e7a'],badge:'Featured',tagline:'Grow your days like a garden.',description:'Plan your day under a live sky, grow habits as plants, break goals into steps, focus until sunset and keep a mood diary.',highlights:['A live sky that follows your day','Habits that grow as plants','Focus until sunset and a mood diary']},
     sheeshLyf2:{category:'Personal',tone:['#0d7c7a','#17a3a0'],tagline:'Tasks, habits, goals and plans in one place.',description:'A planner where tasks, habits, goals and plans link together. Plans can have subpages, and tags work across everything.',highlights:['Today brings tasks, habits and goals together','Plans with subpages, like a bucket list','Tags across everything']},
@@ -1429,7 +1432,7 @@
   function openApp(name) {
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, galleryProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView].forEach(v => v && v.classList.add('hidden'));
     // The diagnostics screen keeps a native event subscription while open. Left
     // subscribed behind another view it became a second executor for tool calls
     // the chat was already answering, and two tool-result turns desynced the
@@ -1438,6 +1441,7 @@
     if (name === 'appstore') { appStoreView?.classList.remove('hidden'); renderStore(); }
     if (name === 'toolbox') { toolboxView?.classList.remove('hidden'); window.ToolboxApp?.open?.(); }
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
+    if (name === 'galleryPro') { galleryProView?.classList.remove('hidden'); window.GalleryProApp?.open?.(); }
     if (name === 'music') { musicView?.classList.remove('hidden'); window.ShytphoneMusic?.open(); }
     if (name === 'musicV2') { musicV2View?.classList.remove('hidden'); window.ShytphoneMusicV2?.open(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
@@ -1505,7 +1509,7 @@
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, galleryProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { window.RumiAi?.close?.(); } catch (_) {}
     try { window.ClaudeRumiApp?.close?.(); } catch (_) {}
     try { tg?.BackButton?.hide(); } catch (_) {}
@@ -1517,6 +1521,7 @@
     if (window.ShytphoneLauncherEdit?.back()) return true;
     const widgetProView=document.getElementById('widgetProView');
     if(widgetProView&&!widgetProView.classList.contains('hidden')){widgetProView.classList.add('hidden');return true}
+    if (galleryProView && !galleryProView.classList.contains('hidden') && window.GalleryProApp?.back()) return true;
     const pinModal=document.getElementById('secretPinModal');
     if(pinModal&&!pinModal.classList.contains('hidden')){closeSecretPinModal();return true}
     const accessModal=document.getElementById('accessManagerView');
@@ -1540,7 +1545,7 @@
     if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden');currentNoteId=null;formatToolbar?.classList.remove('open');return true; }
     if (refocusView && !refocusView.classList.contains('hidden') && window.ShytphoneRefocus?.back?.()) return true;
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, rumi2View].some(v=>v&&!v.classList.contains('hidden'));
+    const anyOpen=[galleryView, galleryProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, rumi2View].some(v=>v&&!v.classList.contains('hidden'));
     if(!anyOpen)return false;
     closeApp();
     return true;
@@ -2773,6 +2778,19 @@
   function getTodayTasks() {
     return todos.filter(t => canEdit48h(t) && !t.completed && (!t.due || isToday(t.due) || isPast(t.due))).slice(0, 8);
   }
+  /* Mirror today's tasks into the real Android home-screen widget. The native
+     side can't read WebView storage, so each render pushes a small snapshot. */
+  function syncNativeTodoWidget() {
+    const plugin = window.Capacitor?.Plugins?.SheeshWidgets;
+    if (!plugin?.saveState) return;
+    let color = '#e889b0';
+    try {
+      const style = JSON.parse(scopedStorage.getItem('shytphone-widget-todo-v2') || '{}');
+      if (style && typeof style.bg === 'string') color = style.bg;
+    } catch (_) {}
+    const items = getTodayTasks().slice(0, 5).map(t => ({ title: String(t.title || 'Task'), done: !!t.completed }));
+    try { plugin.saveState({ data: JSON.stringify({ title: 'Today', color, items }) }).catch(() => {}); } catch (_) {}
+  }
   function renderHomeWidget() {
     const htwList = document.getElementById('htwList');
     const htwEmpty = document.getElementById('htwEmpty');
@@ -2802,11 +2820,18 @@
         openApp('todo'); openTaskEditor(el.dataset.id);
       });
     });
+    syncNativeTodoWidget();
   }
-  document.getElementById('htwAdd')?.addEventListener('click', e => {
-    e.stopPropagation(); openApp('todo'); openTaskEditor(null, { due: todayStr() });
-  });
-  document.getElementById('htwRefresh')?.addEventListener('click', e => { e.stopPropagation(); renderHomeWidget(); });
+  /* The widget can be removed and re-created (Widget Pro / the widget manager), so
+     its controls are bound through a function that can run again. */
+  function bindHomeWidgetControls(){
+    const add=document.getElementById('htwAdd');
+    if(add)add.onclick=e=>{e.stopPropagation();openApp('todo');openTaskEditor(null,{due:todayStr()})};
+    const refresh=document.getElementById('htwRefresh');
+    if(refresh)refresh.onclick=e=>{e.stopPropagation();renderHomeWidget()};
+  }
+  bindHomeWidgetControls();
+  window.ShytphoneHomeTodo={render(){bindHomeWidgetControls();renderHomeWidget()}};
 
   // Journal is implemented by the dedicated Notebook Studio module.
 
