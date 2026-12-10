@@ -8,8 +8,8 @@ android {
         applicationId "com.awwsheeshh.refocus"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode (project.findProperty('REFOCUS_VERSION_CODE')?.toString()?.toInteger() ?: 2)
-        versionName (project.findProperty('REFOCUS_VERSION_NAME')?.toString() ?: '1.0.1')
+        versionCode (project.findProperty('REFOCUS_VERSION_CODE')?.toString()?.toInteger() ?: 3)
+        versionName (project.findProperty('REFOCUS_VERSION_NAME')?.toString() ?: '1.0.2')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
