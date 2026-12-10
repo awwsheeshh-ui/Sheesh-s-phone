@@ -2475,3 +2475,5 @@ body[data-theme="light"] .rumi-perm-pill.ok{background:#1f9d6524;color:#17794c}
 #galleryView .gallery-media-type-list>button i{color:#8f899c;font-style:normal}
 #galleryView .gallery-media-type-list .gallery-lock-small{color:#bcaeff}
 @media(min-width:600px){#galleryView .gallery-album-feature-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+#galleryView .gallery-settings-note{margin:12px 2px 3px;padding:11px;border-radius:10px;background:#ffffff08;color:#9d96aa;font-size:10px;line-height:1.5}
