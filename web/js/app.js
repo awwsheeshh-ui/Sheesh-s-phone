@@ -184,7 +184,7 @@
     document.getElementById('gallerySubnav')?.classList.toggle('hidden',isAlbums||isTrash);
     strip?.classList.toggle('hidden',isAlbums||isTrash||galleryMeta.albumId!=='all');
     grid.classList.toggle('list-mode',galleryMeta.viewMode==='list');grid.classList.toggle('compact-mode',galleryMeta.viewMode==='compact');
-    document.getElementById('galleryViewModeLabel').textContent=galleryMeta.viewMode==='list'?'List':galleryMeta.viewMode==='compact'?'Compact':'Grid';const galleryHeading=document.getElementById('galleryHeaderTitle');if(galleryHeading)galleryHeading.textContent=isAlbums?'Albums':galleryMeta.albumId==='all'?'Photos':galleryMeta.albumId==='__trash__'?'Recently deleted':(galleryMeta.albums.find(a=>a.id===galleryMeta.albumId)?.name||'Photos');
+    document.getElementById('galleryViewModeLabel').textContent=galleryMeta.viewMode==='list'?'List':galleryMeta.viewMode==='compact'?'Compact':'Grid';const galleryHeading=document.getElementById('galleryHeaderTitle'),smartTitles={'__camera__':'Camera','__videos__':'Videos','__screenshots__':'Screenshots','__recent__':'Recent','__favourites__':'Favourites','__motion__':'Motion Photo','__portrait__':'Portrait','__slowmo__':'Slow motion'};if(galleryHeading)galleryHeading.textContent=isAlbums?'Albums':galleryMeta.albumId==='all'?'Photos':galleryMeta.albumId==='__trash__'?'Recently deleted':(galleryMeta.albums.find(a=>a.id===galleryMeta.albumId)?.name||smartTitles[galleryMeta.albumId]||'Photos');
     document.getElementById('gallerySortLabel').textContent=({newest:'Newest',oldest:'Oldest',name:'Name'})[galleryMeta.sort]||'Newest';
     grid.classList.toggle('hidden',isAlbums);
     albums?.classList.toggle('hidden',!isAlbums);
