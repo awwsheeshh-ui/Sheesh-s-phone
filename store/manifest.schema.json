@@ -125,7 +125,6 @@
     },
     "target": {
       "type": "object",
-      "additionalProperties": false,
       "required": [
         "available",
         "status"
