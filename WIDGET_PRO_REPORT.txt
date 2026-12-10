@@ -1,0 +1,81 @@
+WIDGET PRO — IMPLEMENTATION REPORT
+==================================
+Repository: github.com/awwsheeshh-ui/Sheesh-s-phone
+Branch: feature/widget-pro
+Date: 2026-12-10
+
+WHAT WAS DELIVERED
+------------------
+1. New mini-app "Widget Pro" (web/js/widget-pro.js + web/css/widget-pro.css)
+   - Gallery of 8 free To-Do designs:
+       Classic Card, Sticky Note, Sticky Wide, Checklist Paper,
+       Compact List, Frosted Glass, Modern Dark, Soft Pastel
+   - Controls: colour, opacity, size, corner radius
+   - Gallery of 5 free Countdown designs:
+       Classic, Ring, Minimal, Bold Numbers, Soft Card
+   - Controls: title, target date, accent colour, size
+   - "Apply to Home Screen" writes the same storage keys used by launcher.js
+     (shytphone-widget-todo-v2 and shytphone-countdown-v1) and updates the
+     live home widgets.
+
+2. All designs are free (no PRO locks).
+
+INTEGRATION PATCHES (apply on top of main)
+-----------------------------------------
+A) web/index.html
+   1. After the toolbox.css link, add:
+      <link rel="stylesheet" href="/css/widget-pro.css">
+
+   2. After the Widgets app-icon button, add:
+      <button class="app-icon" data-open="widgetPro"><span class="app-art widgetpro-art">WP</span><b>Widget Pro</b></button>
+
+   3. After launcher.js script tag, add:
+      <script src="/js/widget-pro.js"></script>
+
+B) web/js/app.js  (inside openApp)
+   After the widgets branch, add:
+      if (name === 'widgetPro' || name === 'widget-pro') { window.ShytphoneWidgetPro?.open(); return; }
+
+C) web/js/launcher.js  (optional but recommended)
+   - In the To-Do layout <select>, add options:
+       <option value="glass">Frosted glass</option>
+       <option value="modern-dark">Modern dark</option>
+       <option value="soft-gradient">Soft pastel</option>
+   - At the end of styleTodo(), add:
+       todo.classList.toggle('wp-glass', layout==='glass');
+       todo.classList.toggle('wp-modern-dark', layout==='modern-dark');
+       todo.classList.toggle('wp-soft-gradient', layout==='soft-gradient');
+   - In the countdown carousel, add buttons for bold and soft (or rely on Widget Pro).
+   - Optionally expose:
+       window.styleTodo = styleTodo;
+       window.updateCountdown = updateCountdown;
+
+HOW TO USE
+----------
+1. Open Widget Pro from the home grid (WP icon).
+2. Choose a To-Do design and/or Countdown design.
+3. Tune colour / opacity / size (and countdown title/date).
+4. Tap "Apply to Home Screen".
+5. The existing home To-Do and Countdown widgets update immediately.
+
+NOTES
+-----
+- Native Android App Widgets (system home-screen picker) were intentionally
+  left for a follow-up; this deliverable focuses on the in-app home widgets
+  and the Widget Pro gallery as requested.
+- Existing To-Do data and Countdown data are reused; nothing is duplicated.
+- The new CSS classes (wp-glass, wp-modern-dark, wp-soft-gradient and the
+  countdown data-style variants) live in widget-pro.css so they do not
+  collide with the rest of the launcher styles.
+
+FILES ADDED
+-----------
+  web/js/widget-pro.js
+  web/css/widget-pro.css
+  WIDGET_PRO_REPORT.txt
+
+STATUS
+------
+  New files are complete and on the branch.
+  Please apply the three small integration patches above (or merge this
+  branch and apply them) so the icon appears and the scripts load.
