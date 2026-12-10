@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Re-Focus</string>
+    <string name="title_activity_main">Re-Focus</string>
+    <string name="package_name">com.awwsheeshh.refocus</string>
+    <string name="custom_url_scheme">com.awwsheeshh.refocus</string>
+    <string name="refocus_accessibility_description">Re-Focus uses this to notice which app is open so it can block the apps you chose during focus sessions, schedules and daily limits. It never reads typed text, passwords or messages.</string>
+    <string name="refocus_device_admin_description">Optional. Re-Focus uninstall protection: Android will not let this app be uninstalled until you turn this permission off.</string>
+</resources>
