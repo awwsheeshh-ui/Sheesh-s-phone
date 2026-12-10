@@ -208,6 +208,17 @@
     host.replaceChildren(clone);
   }
   window.ShytphoneWidgets={open:()=>openManager()};
+  function ensureTodo(){
+    let w=document.getElementById('homeTodoWidget');
+    if(w)return w;
+    w=document.createElement('div');
+    w.id='homeTodoWidget';
+    w.className='home-todo-widget';
+    w.dataset.launcherId='widget-todo';
+    w.dataset.size='m';
+    w.innerHTML='<div class="htw-header"><span class="htw-title">Today</span><div class="htw-actions"><button type="button" class="htw-add" id="htwAdd" aria-label="Add task">+</button><button type="button" class="htw-refresh" id="htwRefresh" aria-label="Refresh">↻</button></div></div><div class="htw-list" id="htwList"></div><div class="htw-empty" id="htwEmpty">No tasks for today</div><div class="htw-resize" id="htwResize" title="Resize"></div>';
+    return w;
+  }
   function ensureCountdown(){
     let w=document.getElementById('homeCountdownWidget');
     if(w){updateCountdown(w);applyPresetSize(w,countdown.size||'medium');return w;}
@@ -407,10 +418,30 @@
     }
     if(before)grid.insertBefore(drag.placeholder,before);else grid.appendChild(drag.placeholder);
   }
+  function iconUnderPointer(d){
+    if(!d||typeof d.lastX!=='number')return null;
+    if(typeof document.elementsFromPoint!=='function')return null;
+    const stack=document.elementsFromPoint(d.lastX,d.lastY)||[];
+    const live=stack.find(el=>!el.closest?.('.launcher-ghost,.launcher-placeholder')&&!el.classList?.contains('launcher-ghost')&&!el.classList?.contains('launcher-placeholder'));
+    const icon=live?.closest?.('.app-grid>.app-icon');
+    return icon&&icon!==d.item&&!icon.classList.contains('launcher-source-hidden')?icon:null;
+  }
   function finishDrag(cancel=false){
     if(!drag)return;
     if(drag.pending){drag=null;clearTimeout(pressTimer);return}
     const d=drag;
+    // Dropping an icon onto another icon groups them into a folder.
+    if(!cancel&&d.moved){
+      const under=iconUnderPointer(d);
+      if(under&&under!==d.item){
+        const grouped=window.ShytphoneLauncherEdit?.groupApps?.(d.item,under)||window.ShytphoneLauncherEdit?.addToFolder?.(under,d.item);
+        if(grouped){
+          d.placeholder.remove();d.ghost.remove();d.item.classList.remove('launcher-source-hidden');
+          suppressClickUntil=Date.now()+650;drag=null;window.__shytphoneDragging=false;window.__launcherSuppressSwipeUntil=Date.now()+500;
+          return;
+        }
+      }
+    }
     const editPageTarget=window.ShytphoneLauncherEdit?.dropTarget?.();
     if(!cancel&&editPageTarget!==null&&editPageTarget!==undefined){
       d.placeholder.remove();d.ghost.remove();d.item.classList.remove('launcher-source-hidden');
@@ -458,6 +489,7 @@
     },430);
   },{passive:true});
   document.addEventListener('pointermove',e=>{
+    if(drag){drag.lastX=e.clientX;drag.lastY=e.clientY}
     if(drag?.pending){
       if(Math.hypot(e.clientX-drag.pending.x,e.clientY-drag.pending.y)>18){clearTimeout(pressTimer);drag=null}
       return;
@@ -492,6 +524,15 @@
   if(read(LAYOUT_KEY,null)?.flat().includes('widget-clock')){const w=ensureClock();const saved=read(LAYOUT_KEY,[]);saved.forEach((ids,i)=>{if(ids.includes('widget-clock'))grids[i].appendChild(w)})}
   setInterval(()=>{const w=document.getElementById('homeCountdownWidget');if(w)updateCountdown(w)},30000);
   setInterval(()=>updateClock(),1000); updateClock();
+  /* Widget Pro and the widget manager need to put a widget back on the home grid,
+     not only restyle one that happens to exist. */
+  window.ShytphoneHomeWidgets={
+    todo(){const w=ensureTodo();if(!w.isConnected)grids[0].appendChild(w);styleTodo();saveLayout();window.ShytphoneHomeTodo?.render?.();return w},
+    countdown(){const w=ensureCountdown();if(!w.isConnected)grids[0].appendChild(w);saveLayout();return w},
+    clock(){const w=ensureClock();if(!w.isConnected)grids[0].appendChild(w);saveLayout();return w},
+    present(id){return !!document.getElementById(id)?.isConnected},
+    refresh(){styleTodo();const c=document.getElementById('homeCountdownWidget');if(c)updateCountdown(c);window.ShytphoneHomeTodo?.render?.()}
+  };
   /* Widget Pro edits the same storage keys; re-apply them live so a picked
      design is visible on the home screen without restarting the app. */
   window.addEventListener('shytphone-widget-style-changed',event=>{

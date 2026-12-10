@@ -347,3 +347,26 @@
   font-size: 18px;
   font-weight: 800;
 }
+
+.wp-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+.wp-pin {
+  min-height: 46px;
+  border-radius: 16px;
+  border: 1px solid #ffffff2e;
+  background: #ffffff12;
+  color: #f2eefb;
+  font-weight: 650;
+}
+.wp-pin:active { transform: scale(.98); }
+.wp-footer-status {
+  margin: 0;
+  min-height: 16px;
+  color: #a8e6cf;
+  font-size: 12px;
+  line-height: 1.35;
+}

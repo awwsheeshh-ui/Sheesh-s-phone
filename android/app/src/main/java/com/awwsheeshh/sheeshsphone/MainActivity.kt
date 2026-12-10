@@ -18,6 +18,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(RumiCompanionPlugin::class.java)
         registerPlugin(UpdatePlugin::class.java)
         registerPlugin(SheeshBackupPlugin::class.java)
+        registerPlugin(SheeshWidgetPlugin::class.java)
         // Rumi's on-device LiteRT-LM runtime. Registered last so a failure to
         // load the AI module can never stop the rest of the app's plugins.
         runCatching { registerPlugin(RumiAiPlugin::class.java) }

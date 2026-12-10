@@ -7,6 +7,7 @@
 <title>Sheesh's Phone</title>
 <link rel="stylesheet" href="/css/fonts.css">
 <link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/gallery-pro-app.css">
 <link rel="stylesheet" href="/css/shyt-lyf-redesign.css">
 <link rel="stylesheet" href="/css/journal.css">
 <link rel="stylesheet" href="/css/journal2.css">
@@ -52,6 +53,7 @@
           <button class="app-icon" data-open="gallery">
             <span class="app-art gallery-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="7" fill="#fff"/><path d="M5 31l11-10 8 7 6-5 13 10v4a7 7 0 0 1-7 7H12a7 7 0 0 1-7-7z" fill="#00000030"/><circle cx="32" cy="18" r="4" fill="#fff" stroke="#00000030" stroke-width="1.2"/></svg></span><b>Gallery</b>
           </button>
+          <button class="app-icon" data-open="galleryPro" aria-label="Open Gallery Pro"><span class="app-art gallery-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="6" y="9" width="36" height="30" rx="7"/><path d="m9 34 10-11 8 8 5-5 8 8"/><circle cx="31" cy="18" r="3"/></svg></span><b>Gallery Pro</b></button>
           <button class="app-icon" data-open="music">
             <span class="app-art music-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M19 34.5V11.2c0-1 .7-1.7 1.7-1.9l16-3.2c1.2-.2 2.3.6 2.3 1.8V29" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="13.5" cy="35" rx="6.5" ry="5.2" fill="#fff"/><ellipse cx="34" cy="31" rx="6.5" ry="5.2" fill="#fff"/></svg></span><b>Music</b>
           </button>
@@ -426,6 +428,17 @@
     </div>
   </section>
 
+  <section class="app-view hidden" id="galleryProView" aria-label="Gallery Pro">
+    <div class="gp-shell">
+      <header class="gp-bar"><button type="button" data-close aria-label="Close Gallery Pro">←</button><h2 id="gpTitle">Photos</h2><button type="button" id="gpSelect">Select</button><button type="button" id="gpAdd" aria-label="Import">＋</button></header>
+      <div class="gp-bar"><input id="gpSearch" type="search" placeholder="Search name or date" aria-label="Search"><select id="gpFilter" aria-label="Filter"><option value="all">All</option><option value="photo">Photos</option><option value="video">Videos</option><option value="shots">Screenshots</option><option value="fav">Favourites</option></select></div>
+      <div id="gpStatus" role="status"></div><div id="gpBody"></div>
+      <nav class="gp-bar" id="gpNav"><button type="button" data-gp-tab="photos">Photos</button><button type="button" data-gp-tab="albums">Albums</button></nav>
+      <div class="gp-bar hidden" id="gpActions"><button type="button" id="gpShare">Share</button><button type="button" id="gpFavSelected">Favourite</button><button type="button" id="gpDelete">Delete</button></div>
+    </div>
+    <div class="gp-over hidden" id="gpViewer"><div class="gp-bar"><button type="button" id="gpClose" aria-label="Back">←</button><h2 id="gpDate" style="font-size:14px"></h2></div><div id="gpStage"></div><div id="gpInfo" class="hidden"></div><div class="gp-bar"><button type="button" id="gpViewShare">Share</button><button type="button" id="gpFav" aria-label="Favourite">♡</button><button type="button" id="gpEdit">Edit</button><button type="button" id="gpTrash">Delete</button><button type="button" id="gpInfoButton" aria-label="Info">ⓘ</button></div></div>
+    <div class="gp-over hidden" id="gpEditor"><canvas id="gpCanvas"></canvas><div class="gp-bar"><button type="button" id="gpEditCancel">Cancel</button><button type="button" id="gpRotate">Rotate</button><button type="button" id="gpMono">B&amp;W</button><button type="button" id="gpSave">Save copy</button></div></div>
+  </section>
   <section class="app-view hidden" id="galleryView">
     <header class="gallery-header">
       <button class="back-btn" data-close aria-label="Back">←</button>
@@ -1183,6 +1196,7 @@
 <script src="/js/rumi2/rumi2-app.js"></script>
 <script type="module" src="/js/claude-rumi/boot.js"></script>
 <script src="/js/gallery-pro.js"></script>
+<script src="/js/gallery-pro-app.js"></script>
 </body>
 </html>
 
