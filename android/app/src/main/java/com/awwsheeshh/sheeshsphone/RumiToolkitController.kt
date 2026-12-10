@@ -32,6 +32,8 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
@@ -149,8 +151,12 @@ class RumiToolkitController(
     /** Capture a still screenshot through the explicitly enabled AccessibilityService. */
     fun requestScreenshotCapture() {
         rumiAnimController()?.setToolkitOverride("happy", "camera", "float", "Say cheese! ♡")
-        // Hide the companion overlay before taking the still so Rumi is not captured over the user's screen.
-        onSetOverlayHiddenForCapture(true)
+        val camera = showCameraProp()
+        // Let the camera animation play, then hide the overlay so it is not in the still.
+        handler.postDelayed({
+            camera?.let { (it.parent as? ViewGroup)?.removeView(it) }
+            onSetOverlayHiddenForCapture(true)
+        }, 850L)
         handler.postDelayed({
             val started = RumiTypingAccessibilityService.requestScreenshot(context) { bitmap ->
                 if (bitmap == null) {
@@ -177,7 +183,58 @@ class RumiToolkitController(
                     context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (_: Exception) {}
             }
-        }, 450L)
+        }, 1050L)
+    }
+
+    /** Each Orbie raises its own camera with its own motion. */
+    private fun showCameraProp(): View? {
+        val wrap = getRumiAnchorWrap() as? ViewGroup ?: return null
+        val mascot = MascotPrefs.get(context)
+        val camera = CameraPropView(context, mascot)
+        val width = (wrap.width.takeIf { it > 0 } ?: dp(88)) * 6 / 10
+        wrap.addView(camera, FrameLayout.LayoutParams(width, width * 3 / 4, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        when (mascot) {
+            Mascot.RUMI -> {
+                camera.scaleX = 0f
+                camera.scaleY = 0f
+                camera.animate().scaleX(1f).scaleY(1f).rotationBy(360f)
+                    .setInterpolator(OvershootInterpolator()).setDuration(420L).start()
+            }
+            Mascot.BLUE -> {
+                camera.scaleX = 1.5f
+                camera.scaleY = .3f
+                camera.animate().scaleX(1f).scaleY(1f)
+                    .setInterpolator(OvershootInterpolator(4f)).setDuration(500L).start()
+            }
+            Mascot.GREY -> {
+                camera.translationY = width * .7f
+                camera.alpha = 0f
+                camera.animate().translationY(0f).alpha(1f).setDuration(320L).start()
+            }
+        }
+        handler.postDelayed({ camera.flash() }, 650L)
+        return camera
+    }
+
+    private class CameraPropView(context: Context, private val mascot: Mascot) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var flashing = false
+        fun flash() { flashing = true; invalidate() }
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val body = Color.parseColor(when (mascot) { Mascot.RUMI -> "#F4A8C4"; Mascot.BLUE -> "#668FCE"; Mascot.GREY -> "#929EAF" })
+            val corner = h * when (mascot) { Mascot.RUMI -> .3f; Mascot.BLUE -> .45f; Mascot.GREY -> .08f }
+            paint.color = body
+            canvas.drawRoundRect(RectF(w * .18f, h * .08f, w * .48f, h * .4f), h * .08f, h * .08f, paint)
+            canvas.drawRoundRect(RectF(0f, h * .22f, w, h), corner, corner, paint)
+            paint.color = Color.parseColor("#241D35")
+            canvas.drawCircle(w * .5f, h * .61f, h * .27f, paint)
+            paint.color = Color.parseColor("#D4F1F6")
+            canvas.drawCircle(w * .5f, h * .61f, h * .15f, paint)
+            paint.color = if (flashing) Color.WHITE else Color.parseColor("#F2C77D")
+            canvas.drawCircle(w * .82f, h * .38f, h * if (flashing) .22f else .07f, paint)
+        }
     }
 
     fun openMainToolkit() {
@@ -229,10 +286,18 @@ class RumiToolkitController(
             val finalX = if (anchorDraggedDuringOpen) hubCenterX + rootScreenLeft else null
             val finalY = if (anchorDraggedDuringOpen) hubCenterY + rootScreenTop else null
             isExpandedWindow = false
+            getRootContainer()?.let { root -> getOverlayParams()?.let { hideForResize(root, it) } }
             onRestoreCompactOverlay(finalX, finalY, anchorDraggedDuringOpen)
         }
 
-        if (animated && bubbleViews.isNotEmpty() && currentMode != Mode.MAIN) {
+        val panel = bubbleViews.firstOrNull()
+        if (animated && panel != null && currentMode == Mode.MAIN) {
+            if (closing) return
+            closing = true
+            panel.animate().alpha(0f).scaleX(.85f).scaleY(.85f).setDuration(130L).withEndAction {
+                if (closing) { closing = false; finalizeClose() }
+            }.start()
+        } else if (animated && bubbleViews.isNotEmpty() && currentMode != Mode.MAIN) {
             currentMode = Mode.CLOSED
             animController.animateBubblesClose(
                 bubbles = bubbleViews.toList(),
@@ -248,7 +313,19 @@ class RumiToolkitController(
         }
     }
 
+    private var closing = false
+
+    /** Blank the window for two frames while Android moves and resizes it. */
+    private fun hideForResize(root: View, params: WindowManager.LayoutParams) {
+        if (Build.VERSION.SDK_INT >= 34) params.setCanPlayMoveAnimation(false)
+        if (root.alpha == 0f) return
+        val alpha = root.alpha
+        root.alpha = 0f
+        handler.postDelayed({ root.alpha = alpha }, 48L)
+    }
+
     fun forceCloseImmediate() {
+        closing = false
         hideIme()
         removeSubCards()
         clearBubblesOnly()
@@ -305,7 +382,9 @@ class RumiToolkitController(
         hubCenterY = localY
         positionRumiWrapAt(hubCenterX, hubCenterY)
 
-        if (currentMode == Mode.MAIN || currentMode == Mode.MEDIA_SUBMENU || currentMode == Mode.VOLUME_SUBMENU) {
+        if (currentMode == Mode.MAIN) {
+            bubbleViews.firstOrNull()?.let { placePanelBeside(it, rumiWrap) }
+        } else if (currentMode == Mode.MEDIA_SUBMENU || currentMode == Mode.VOLUME_SUBMENU) {
             val bubbleW = dp(66)
             val bubbleH = dp(76)
             val layout = RumiRadialLayout.computeLayout(
@@ -469,6 +548,8 @@ class RumiToolkitController(
     ) {
         ensureToolkitLayer(root)
         val dm = context.resources.displayMetrics
+        hideForResize(root, baseParams)
+        positionRumiWrapAt(preOpenRumiCenterX, preOpenRumiCenterY)
         baseParams.x = 0
         baseParams.y = 0
         baseParams.width = dm.widthPixels
@@ -691,46 +772,28 @@ class RumiToolkitController(
             Mascot.BLUE -> listOf("#F2C77D", "#70D6D9", "#83A9E7", "#9ECBF8", "#A3B9F3", "#78D9E2")
             Mascot.GREY -> listOf("#E0C58F", "#A5D5C8", "#B8C2D0", "#D1A6B9", "#C0C8D6", "#D8DCE5")
         }.map { Color.parseColor(it) }
-        val headingText = when (mascot) {
-            Mascot.RUMI -> "RUMI  ·  SOFT BLOOM"
-            Mascot.BLUE -> "BLUE  ·  COOL CURRENT"
-            Mascot.GREY -> "GREY  ·  SILVER QUIET"
-        }
-        // A touch smaller and tighter than the original tray: the icons inside
-        // sit closer together and the panel no longer feels oversized.
-        val panelWidth = minOf(dp(230), (context.resources.displayMetrics.widthPixels - dp(40)).coerceAtLeast(dp(208)))
-        val panelHeight = dp(106)
+        val panelWidth = dp(112)
+        val panelHeight = dp(128)
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(6), dp(4), dp(6), dp(4))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 panelGradient
             ).apply {
-                cornerRadius = dp(panelRadius).toFloat()
+                val big = dp(panelRadius).toFloat()
+                // BLUE is a lopsided jelly drop; RUMI is soft and round; GREY is crisp.
+                if (mascot == Mascot.BLUE) {
+                    val wide = dp(34).toFloat()
+                    val tight = dp(12).toFloat()
+                    setCornerRadii(floatArrayOf(wide, wide, tight, tight, wide, wide, tight, tight))
+                } else cornerRadius = big
                 setStroke(dp(if (mascot == Mascot.GREY) 2 else 1), Color.argb(150, Color.red(palette[0]), Color.green(palette[0]), Color.blue(palette[0])))
             }
             elevation = dp(18).toFloat()
             clipToPadding = false
             clipChildren = false
         }
-        // The heading used to sit in a 14 dp box with 7 dp of bottom padding, so
-        // ascenders/descenders of the 10 sp label were clipped. Give it real
-        // height, drop the font's extra vertical padding, and keep it on one line.
-        val heading = TextView(context).apply {
-            text = headingText
-            setTextColor(palette[2])
-            textSize = 10f
-            paint.isFakeBoldText = true
-            letterSpacing = if (mascot == Mascot.BLUE) .12f else .1f
-            gravity = Gravity.CENTER_VERTICAL
-            includeFontPadding = false
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(6), 0, dp(3), 0)
-        }
-        panel.addView(heading, LinearLayout.LayoutParams(-1, dp(18)))
-
         val actions = listOf(
             Triple(RumiToolkitPreferences.ACTION_SCREENSHOT, "Screenshot", "camera"),
             Triple(RumiToolkitPreferences.ACTION_TODO, "To-do", "todo"),
@@ -739,36 +802,47 @@ class RumiToolkitController(
             Triple(RumiToolkitPreferences.ACTION_NOTE, "Note", "note"),
             Triple(RumiToolkitPreferences.ACTION_QUICK, "Quick action", "quick")
         ).mapIndexed { index, action -> action to actionAccents[index] }
-        repeat(2) { rowIndex ->
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-            }
-            repeat(3) { columnIndex ->
-                val item = actions[rowIndex * 3 + columnIndex]
+        repeat(3) { rowIndex ->
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            repeat(2) { columnIndex ->
+                val item = actions[rowIndex * 2 + columnIndex]
                 val tile = createRectangularActionTile(item.first.first, item.first.second, item.first.third, item.second, tileRadius, tileFillAlpha, tileStrokeAlpha, mascot)
-                row.addView(tile, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
-                    // Icons sit closer to each other than before (2 dp gutter, no
-                    // trailing margin); the panel is narrower to match.
-                    if (columnIndex > 0) marginStart = dp(2)
-                })
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(40), 1f))
             }
-            panel.addView(row, LinearLayout.LayoutParams(-1, dp(38)))
+            panel.addView(row, LinearLayout.LayoutParams(-1, dp(40)))
         }
 
+        // Make room first if neither side of the Orbie can hold the panel.
         val bounds = computeSafeBounds()
-        val centerX = hubCenterX.coerceIn(bounds.left + panelWidth / 2f, bounds.right - panelWidth / 2f)
-        val below = hubCenterY + maxOf(rumiWrap.height * .5f, dp(42).toFloat()) + dp(12)
-        val top = if (below + panelHeight <= bounds.bottom) below else hubCenterY - maxOf(rumiWrap.height * .5f, dp(42).toFloat()) - panelHeight - dp(12)
-        val lp = FrameLayout.LayoutParams(panelWidth, panelHeight, Gravity.TOP or Gravity.START).apply {
-            leftMargin = (centerX - panelWidth / 2f).roundToInt()
-            topMargin = top.coerceIn(bounds.top, bounds.bottom - panelHeight).roundToInt()
+        val reach = maxOf(rumiWrap.width, dp(72)) * .5f + dp(4) + panelWidth
+        if (hubCenterX + reach > bounds.right && hubCenterX - reach < bounds.left) {
+            hubCenterX = bounds.right - reach
+            animateRumiWrapTo(hubCenterX, hubCenterY)
         }
+        val lp = FrameLayout.LayoutParams(panelWidth, panelHeight, Gravity.TOP or Gravity.START)
         layer.addView(panel, lp)
+        val fromRight = placePanelBeside(panel, rumiWrap)
         panel.alpha = 0f
-        panel.translationY = dp(10).toFloat()
-        panel.animate().alpha(1f).translationY(0f).setDuration(190L).start()
+        panel.pivotX = if (fromRight) 0f else panelWidth.toFloat()
+        panel.pivotY = panelHeight * .5f
+        panel.scaleX = .85f
+        panel.scaleY = .85f
+        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180L).start()
         bubbleViews.add(panel)
+    }
+
+    /** Puts the panel left or right of the Orbie. Returns true when it is on the right. */
+    private fun placePanelBeside(panel: View, rumiWrap: View): Boolean {
+        val lp = panel.layoutParams as? FrameLayout.LayoutParams ?: return true
+        val bounds = computeSafeBounds()
+        val gap = maxOf(rumiWrap.width, dp(72)) * .5f + dp(4)
+        val right = bounds.right - hubCenterX >= hubCenterX - bounds.left
+        val left = if (right) hubCenterX + gap else hubCenterX - gap - lp.width
+        lp.leftMargin = left.roundToInt()
+        lp.topMargin = (hubCenterY - lp.height * .5f)
+            .coerceIn(bounds.top.toFloat(), maxOf(bounds.top.toFloat(), bounds.bottom - lp.height.toFloat())).roundToInt()
+        panel.layoutParams = lp
+        return right
     }
 
     private fun createRectangularActionTile(actionId: String, label: String, iconKey: String, accent: Int, cornerRadius: Int, fillAlpha: Int, strokeAlpha: Int, mascot: Mascot): View {
