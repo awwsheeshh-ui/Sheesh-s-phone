@@ -1469,7 +1469,7 @@
     }
     if (name === 'claudeRumi') {
       claudeRumiView?.classList.remove('hidden');
-      runRumiOpen(claudeRumiView, 'Claude Rumi', () => window.ClaudeRumiApp?.open?.(claudeRumiView), () => !!window.ClaudeRumiApp?.open, 'claude-rumi:ready');
+      runRumiOpen(claudeRumiView, 'Claude AI', () => window.ClaudeRumiApp?.open?.(claudeRumiView), () => !!window.ClaudeRumiApp?.open, 'claude-rumi:ready');
     }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
