@@ -16,6 +16,7 @@ on:
       - 'web/css/refocus.css'
       - 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstorePlugin.kt'
       - '.github/workflows/build-refocus.yml'
+      - '.github/scripts/refocus-android-install-validate.sh'
   workflow_dispatch:
     inputs:
       release:
@@ -101,30 +102,41 @@ jobs:
           APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
       - name: Install APK with Android Package Manager (Android 16)
+        id: refocus_install
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          # GitHub-hosted Linux runners may not expose KVM; explicitly allow
-          # the Android emulator's software CPU translator instead of failing
-          # immediately with "-accel off is not supported".
+          # GitHub-hosted Linux runners do not expose /dev/kvm to this user, so
+          # the emulator falls back to the software CPU translator (TCG). This
+          # is the switch that stops it from abortingt with "-accel off is not
+          # supported" before a device ever appears in adb.
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          # The measured TCG boot on this runner took 824s (13m44s) out of the
+          # previous 900s budget, i.e. roughly one minute of head-room before a
+          # timeout. Startup jitter on these runners needs real margin.
+          emulator-boot-timeout: 1500
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-animations: true
-          script: |
-            APK="$(find refocus-standalone/build/outputs/apk/release -name '*.apk' -type f 2>/dev/null | head -n 1 || true)"
-            if [ -z "$APK" ]; then
-              APK="$(find refocus-standalone/build/outputs/apk/debug -name '*.apk' -type f | head -n 1)"
-            fi
-            test -n "$APK"
-            echo "Installing $APK"
-            adb install -r "$APK"
-            adb shell pm path com.awwsheeshh.refocus
-            adb shell monkey -p com.awwsheeshh.refocus 1
+          # IMPORTANT: this input is executed ONE LINE AT A TIME by the action
+          # (`sh -c "<line>"`), so it must stay a single command. All install,
+          # launch and diagnostic logic lives in the checked-in script; a
+          # multi-line `if ... fi` block here fails with
+          # `Syntax error: end of file unexpected (expecting "fi")` (exit 2)
+          # before adb is ever called.
+          script: bash .github/scripts/refocus-android-install-validate.sh
+      - name: Upload Re-Focus validation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: refocus-android-validation-diagnostics
+          path: refocus-validation-diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Prepare standalone APK artifact
         run: |
           APK="$(find refocus-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
