@@ -425,7 +425,39 @@
       <div class="mx-sheet-body" id="v2_mxSheetBody"></div>
     </div>
   </section>
-  <section class="app-view hidden" id="galleryView"><div class="gallery-header"><button class="back-btn" data-close>←</button><div class="gallery-title"><p class="eyebrow">YOUR STORAGE</p><h2>Gallery</h2></div><button class="gallery-sync" id="galleryImport" aria-label="Import photos and videos" title="Import photos and videos"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="gallery-sync" id="gallerySync" aria-label="Sync gallery"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-3"/></svg></button></div><div class="gallery-status" id="galleryStatus">Your private Gallery · tap + to import photos and videos from your device</div><div class="gallery-selection-bar hidden" id="gallerySelectionBar"><span id="gallerySelectionCount">0 selected</span><button type="button" id="gallerySelectionCancel">Cancel</button><button type="button" id="gallerySelectionDelete">Delete</button></div><div class="gallery-grid" id="galleryGrid"></div><button type="button" class="hidden" id="galleryMore">Load more</button><div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Import photos and videos from your device storage using the + button above. They stay private on your phone.</p><button type="button" class="gallery-import-btn" id="galleryImportEmpty">Import media</button></div><div class="gallery-viewer hidden" id="galleryViewer"><button id="galleryViewerClose" aria-label="Close">×</button><img id="galleryViewerImage" alt="Gallery image"><video id="galleryViewerVideo" controls playsinline preload="metadata" hidden></video><p id="galleryViewerCaption"></p></div></section>
+  <section class="app-view hidden" id="galleryView">
+    <header class="gallery-header">
+      <button class="back-btn" data-close aria-label="Back">←</button>
+      <div class="gallery-title"><p class="eyebrow">YOUR MOMENTS</p><h2>Gallery</h2></div>
+      <button class="gallery-icon-btn" id="gallerySearchToggle" aria-label="Search photos">⌕</button>
+      <button class="gallery-icon-btn" id="galleryMenuToggle" aria-label="Gallery options">⋮</button>
+    </header>
+    <div class="gallery-search-wrap hidden" id="gallerySearchWrap"><input id="gallerySearch" type="search" placeholder="Search photos, videos and albums"><button id="gallerySearchClose" type="button">×</button></div>
+    <div class="gallery-tabs" role="tablist" aria-label="Gallery sections"><button type="button" class="active" data-gallery-tab="photos" role="tab" aria-selected="true">Photos</button><button type="button" data-gallery-tab="albums" role="tab" aria-selected="false">Albums</button></div>
+    <div class="gallery-menu hidden" id="galleryMenu" role="menu">
+      <button type="button" data-gallery-menu="view">View mode <span id="galleryViewModeLabel">Grid</span></button>
+      <button type="button" data-gallery-menu="sort">Sort by <span id="gallerySortLabel">Newest</span></button>
+      <button type="button" data-gallery-menu="filter">Filter media</button>
+      <button type="button" data-gallery-menu="settings">Settings</button>
+      <button type="button" data-gallery-menu="sync">Sync now</button>
+    </div>
+    <div class="gallery-subnav" id="gallerySubnav"><button type="button" class="active" data-gallery-filter="all">All</button><button type="button" data-gallery-filter="videos">Videos</button><button type="button" data-gallery-filter="favourites">Favourites</button><span class="gallery-subnav-spacer"></span><button type="button" id="galleryImport" aria-label="Import media">＋</button><button type="button" id="gallerySync" aria-label="Sync gallery">↻</button></div>
+    <div class="gallery-status" id="galleryStatus" role="status" aria-live="polite">Your private Gallery</div>
+    <div class="gallery-selection-bar hidden" id="gallerySelectionBar"><span id="gallerySelectionCount">0 selected</span><button type="button" id="gallerySelectionShare">Share</button><button type="button" id="gallerySelectionMove">Move</button><button type="button" id="gallerySelectionCopy">Copy</button><button type="button" id="gallerySelectionDelete">Delete</button><button type="button" id="gallerySelectionCancel" aria-label="Cancel selection">×</button></div>
+    <div class="gallery-album-strip hidden" id="galleryAlbumStrip"></div>
+    <div class="gallery-grid" id="galleryGrid"></div>
+    <div class="gallery-albums hidden" id="galleryAlbums"></div>
+    <button type="button" class="hidden" id="galleryMore">Load more</button>
+    <div class="gallery-empty hidden" id="galleryEmpty"><strong>No photos yet</strong><p>Import photos and videos from your device storage.</p><button type="button" class="gallery-import-btn" id="galleryImportEmpty">Import media</button></div>
+    <div class="gallery-viewer hidden" id="galleryViewer">
+      <header class="gallery-viewer-header"><button id="galleryViewerClose" aria-label="Close">×</button><div><strong id="galleryViewerTitle">Photo</strong><small id="galleryViewerDate"></small></div><button id="galleryViewerMore" aria-label="More options">⋮</button></header>
+      <img id="galleryViewerImage" alt="Gallery image"><video id="galleryViewerVideo" controls playsinline preload="metadata" hidden></video>
+      <p id="galleryViewerCaption"></p>
+      <div class="gallery-viewer-actions"><button type="button" id="galleryViewerShare">Share</button><button type="button" id="galleryViewerFavourite">♡</button><button type="button" id="galleryViewerEdit">Edit</button><button type="button" id="galleryViewerDelete">Delete</button></div>
+    </div>
+    <div class="gallery-sheet-backdrop hidden" id="gallerySheetBackdrop"><section class="gallery-sheet" id="gallerySheet" role="dialog" aria-modal="true" aria-labelledby="gallerySheetTitle"><div class="gallery-sheet-grabber"></div><header><h3 id="gallerySheetTitle">Gallery</h3><button type="button" id="gallerySheetClose" aria-label="Close">×</button></header><div id="gallerySheetBody"></div></section></div>
+    <div class="gallery-trash-lock hidden" id="galleryTrashLock"><section><span class="gallery-lock-icon">⌑</span><h3>Recently deleted</h3><p>This album is locked. Enter your Gallery PIN to continue.</p><input id="galleryTrashPin" type="password" inputmode="numeric" maxlength="8" placeholder="Gallery PIN"><button type="button" id="galleryTrashUnlock">Unlock</button><button type="button" id="galleryTrashCancel">Cancel</button><small id="galleryTrashLockError"></small></section></div>
+  </section>
   <section class="app-view hidden" id="settingsView">
     <div class="settings-screen">
       <header class="settings-header"><button class="back-btn" data-close aria-label="Back to launcher">←</button><div><p class="eyebrow">PHONE</p><h2>Settings</h2></div></header>
