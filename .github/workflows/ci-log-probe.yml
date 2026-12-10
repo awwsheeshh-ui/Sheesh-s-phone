@@ -1,6 +1,9 @@
 name: CI log probe
 
 on:
+  push:
+    paths:
+      - '.github/workflows/ci-log-probe.yml'
   workflow_dispatch:
     inputs:
       run_id:
@@ -20,7 +23,7 @@ jobs:
       - name: Copy the run log into an issue
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ inputs.run_id }}
+          RUN_ID: ${{ inputs.run_id || '48647568951' }}
           REPO: ${{ github.repository }}
         run: |
           set -u
