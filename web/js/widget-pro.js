@@ -117,7 +117,8 @@
 
     root.querySelector('[data-wp-close]')?.addEventListener('click', () => {
       root.classList.add('hidden');
-      if (typeof window.closeApp === 'function') window.closeApp();
+      if (typeof window.SheeshCloseApp === 'function') window.SheeshCloseApp();
+      else if (typeof window.closeApp === 'function') window.closeApp();
       else document.querySelectorAll('.app-view').forEach(v => v.classList.add('hidden'));
     });
 

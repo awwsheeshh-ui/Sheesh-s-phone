@@ -26,7 +26,6 @@
 <link rel="stylesheet" href="/css/rumi2.css">
 <link rel="stylesheet" href="/css/claude-rumi.css">
 <link rel="stylesheet" href="/css/toolbox.css">
-<link rel="stylesheet" href="/css/gallery-pro-app.css">
 <script src="/js/platform-bridge.js"></script>
   <style>
     /* Keep the launcher hidden until the access gate confirms an unlocked session. */
@@ -72,7 +71,6 @@
             <span class="app-art gemini-rumi-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M24 5l3.5 12.5L40 21l-12.5 3.5L24 37l-3.5-12.5L8 21l12.5-3.5z" fill="#fff"/><path d="M36 31l1.6 5.4L43 38l-5.4 1.6L36 45l-1.6-5.4L29 38l5.4-1.6z" fill="#d8e7ff"/></svg></span><b>Gemini Rumi</b>
           </button>
           <button class="app-icon rumi-home-app-icon" data-open="rumiHome" aria-label="Open Orbies"><span class="app-art rumi-home-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" aria-hidden="true"><path d="M9 19 11 8q.5-3 3-1l8 6q2-.7 4 0l8-6q2.5-2 3 1l2 11q3 4 2 10-2 12-17 12T7 29q-1-6 2-10Z" fill="#ffd9e8" stroke="#a65e82" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10 14 19l6-5M36 10l-2 9-6-5" fill="#f4a9c8" stroke="#a65e82" stroke-width="1.2" stroke-linejoin="round"/><ellipse cx="18" cy="25" rx="2" ry="2.8" fill="#493247"/><ellipse cx="30" cy="25" rx="2" ry="2.8" fill="#493247"/><path d="M22 30q2 2 4 0" stroke="#a65e82" stroke-width="1.5" stroke-linecap="round"/><circle cx="13" cy="29" r="2.5" fill="#f39ab9" opacity=".8"/><circle cx="35" cy="29" r="2.5" fill="#f39ab9" opacity=".8"/><path d="m7 14-3-2m37 2 3-2" stroke="#f4c1d6" stroke-width="2" stroke-linecap="round"/></svg></span><b>Orbies</b></button>
-          <button class="app-icon" data-open="galleryPro" aria-label="Open Gallery Pro"><span class="app-art gallery-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="6" y="9" width="36" height="30" rx="7"/><path d="m9 34 10-11 8 8 5-5 8 8"/><circle cx="31" cy="18" r="3"/></svg></span><b>Gallery Pro</b></button>
           <button class="app-icon" data-open="toolbox" aria-label="Open Toolbox">
             <span class="app-art toolbox-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="15" width="36" height="27" rx="6"/><path d="M17 15v-4a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v4M6 25h36M20 25v5h8v-5"/></svg></span><b>Toolbox</b>
           </button>
@@ -427,17 +425,7 @@
       <div class="mx-sheet-body" id="v2_mxSheetBody"></div>
     </div>
   </section>
-  <section class="app-view hidden" id="galleryProView" aria-label="Gallery Pro">
-    <div class="gp-shell">
-      <header class="gp-bar"><button type="button" data-close aria-label="Close Gallery Pro">←</button><h2 id="gpTitle">Photos</h2><button type="button" id="gpSelect">Select</button><button type="button" id="gpAdd" aria-label="Import">＋</button></header>
-      <div class="gp-bar"><input id="gpSearch" type="search" placeholder="Search name or date" aria-label="Search"><select id="gpFilter" aria-label="Filter"><option value="all">All</option><option value="photo">Photos</option><option value="video">Videos</option><option value="shots">Screenshots</option><option value="fav">Favourites</option></select></div>
-      <div id="gpStatus" role="status"></div><div id="gpBody"></div>
-      <nav class="gp-bar" id="gpNav"><button type="button" data-gp-tab="photos">Photos</button><button type="button" data-gp-tab="albums">Albums</button></nav>
-      <div class="gp-bar hidden" id="gpActions"><button type="button" id="gpShare">Share</button><button type="button" id="gpFavSelected">Favourite</button><button type="button" id="gpDelete">Delete</button></div>
-    </div>
-    <div class="gp-over hidden" id="gpViewer"><div class="gp-bar"><button type="button" id="gpClose" aria-label="Back">←</button><h2 id="gpDate" style="font-size:14px"></h2></div><div id="gpStage"></div><div id="gpInfo" class="hidden"></div><div class="gp-bar"><button type="button" id="gpViewShare">Share</button><button type="button" id="gpFav" aria-label="Favourite">♡</button><button type="button" id="gpEdit">Edit</button><button type="button" id="gpTrash">Delete</button><button type="button" id="gpInfoButton" aria-label="Info">ⓘ</button></div></div>
-    <div class="gp-over hidden" id="gpEditor"><canvas id="gpCanvas"></canvas><div class="gp-bar"><button type="button" id="gpEditCancel">Cancel</button><button type="button" id="gpRotate">Rotate</button><button type="button" id="gpMono">B&amp;W</button><button type="button" id="gpSave">Save copy</button></div></div>
-  </section>
+
   <section class="app-view hidden" id="galleryView">
     <header class="gallery-header">
       <button class="back-btn" data-close aria-label="Back">←</button>
@@ -1195,7 +1183,6 @@
 <script src="/js/rumi2/rumi2-app.js"></script>
 <script type="module" src="/js/claude-rumi/boot.js"></script>
 <script src="/js/gallery-pro.js"></script>
-<script src="/js/gallery-pro-app.js"></script>
 </body>
 </html>
 

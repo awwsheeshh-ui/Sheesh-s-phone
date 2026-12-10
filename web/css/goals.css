@@ -304,8 +304,12 @@
 #goalsView .lg-goal-menu button:active{background:#ffffff12}
 #goalsView .lg-goal-menu button span{flex:1}
 #goalsView .lg-goal-menu button.danger{color:#ff858e}
-#goalsView .lg-hero-area.lg-area-crumb{display:inline-flex;align-items:center;gap:8px;width:auto;max-width:100%;padding:5px 0;margin:0 0 8px;border:0;background:transparent;color:#aaa4b5;font:500 13px system-ui;text-align:left}
-#goalsView .lg-hero-area.lg-area-crumb:active{color:#c4b7ff}
+#goalsView .lg-area-crumb{display:inline-flex;align-items:center;gap:8px;width:auto;max-width:100%;padding:5px 0;margin:0 0 8px;border:0;background:transparent;color:#aaa4b5;font:500 13px system-ui;text-align:left}
+#goalsView .lg-area-crumb:active{color:#c4b7ff}
+#goalsView .lg-area-crumb .lg-hero-area{color:inherit;font:inherit}
+#goalsView .lg-complete-pill{display:inline-flex;align-items:center;gap:7px;min-height:34px;margin-top:10px;padding:0 14px;border:1px solid #ffffff1f;border-radius:999px;background:#ffffff0b;color:#cfc8dd;font:600 12.5px system-ui}
+#goalsView .lg-complete-pill[aria-pressed=true]{border-color:#7fd0b355;background:#2f6b4533;color:#a8e6cf}
+#goalsView .lg-complete-pill:active{transform:scale(.97)}
 #goalsView .lg-detail-hero h2{letter-spacing:-.035em;line-height:1.08}
 #goalsView .lg-hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 #goalsView .lg-hero-meta>span{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 12px;border:1px dashed #ffffff24;border-radius:999px;background:#ffffff04;color:#b9b3c3;font-size:12px}
