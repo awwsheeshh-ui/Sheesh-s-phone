@@ -2497,3 +2497,22 @@ body[data-theme="light"] .rumi-perm-pill.ok{background:#1f9d6524;color:#17794c}
 #galleryView .gallery-viewer-header{z-index:2}
 #galleryView .gallery-viewer-actions{z-index:2}
 @media(min-width:600px){#galleryView .gallery-grid{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:150px}#galleryView .gallery-grid.compact-mode{grid-template-columns:repeat(8,minmax(0,1fr))}}
+
+/* Fixed launcher pages: never vertically scroll the home screen. */
+.pages>.page{overflow:hidden!important;overscroll-behavior:none}
+.pages>.page>.app-grid{min-height:0;align-content:start}
+#updateDetailsDialog.updater-dialog.ud-dialog{
+  position:fixed!important;
+  inset:0!important;
+  top:50%!important;
+  left:50%!important;
+  right:auto!important;
+  bottom:auto!important;
+  margin:0!important;
+  transform:translate(-50%,-50%)!important;
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px)!important;
+  max-width:calc(100vw - 28px)!important;
+}
+#updateDetailsDialog .ud-card{
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 34px)!important;
+}
