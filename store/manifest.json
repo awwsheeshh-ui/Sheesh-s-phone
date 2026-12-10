@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-10T20:35:34Z",
+  "generatedAt": "2026-12-11T00:00:00Z",
   "apps": [
     {
       "id": "re-focus",
       "name": "Re-Focus",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "category": "Productivity",
       "description": "Standalone focus timer, schedules, app blocking, usage statistics and Stamp Book. Distributed as an independent Android application.",
       "iconUrl": null,
@@ -20,10 +20,10 @@
           "available": true,
           "status": "available",
           "packageName": "com.awwsheeshh.refocus",
-          "versionCode": 2,
+          "versionCode": 3,
           "minSdk": 24,
-          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/re-focus-v1.0.1/re-focus-android-v1.0.1.apk",
-          "sha256": "09d4ec46f0c5dbd3344294218317f18df83c00e58d7860d80a94a4cb3f47407e"
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/re-focus-v1.0.2/re-focus-android-v1.0.2.apk",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
         }
       }
     }
