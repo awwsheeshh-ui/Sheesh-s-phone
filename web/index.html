@@ -428,7 +428,7 @@
   <section class="app-view hidden" id="galleryView">
     <header class="gallery-header">
       <button class="back-btn" data-close aria-label="Back">←</button>
-      <div class="gallery-title"><p class="eyebrow">YOUR MOMENTS</p><h2>Gallery</h2></div>
+      <div class="gallery-title"><p class="eyebrow">YOUR MOMENTS</p><h2 id="galleryHeaderTitle">Photos</h2></div>
       <button class="gallery-icon-btn" id="gallerySearchToggle" aria-label="Search photos">⌕</button>
       <button class="gallery-icon-btn" id="galleryMenuToggle" aria-label="Gallery options">⋮</button>
     </header>
@@ -457,7 +457,7 @@
       <div class="gallery-viewer-actions"><button type="button" id="galleryViewerShare">Share</button><button type="button" id="galleryViewerFavourite">♡</button><button type="button" id="galleryViewerEdit">Edit</button><button type="button" id="galleryViewerDelete">Delete</button></div>
     </div>
     <div class="gallery-sheet-backdrop hidden" id="gallerySheetBackdrop"><section class="gallery-sheet" id="gallerySheet" role="dialog" aria-modal="true" aria-labelledby="gallerySheetTitle"><div class="gallery-sheet-grabber"></div><header><h3 id="gallerySheetTitle">Gallery</h3><button type="button" id="gallerySheetClose" aria-label="Close">×</button></header><div id="gallerySheetBody"></div></section></div>
-    <div class="gallery-trash-lock hidden" id="galleryTrashLock"><section><span class="gallery-lock-icon">⌑</span><h3>Recently deleted</h3><p>This album is locked. Enter your Gallery PIN to continue.</p><input id="galleryTrashPin" type="password" inputmode="numeric" maxlength="8" placeholder="Gallery PIN"><button type="button" id="galleryTrashUnlock">Unlock</button><button type="button" id="galleryTrashCancel">Cancel</button><small id="galleryTrashLockError"></small></section></div>
+    <div class="gallery-trash-lock hidden" id="galleryTrashLock"><section><span class="gallery-lock-icon">⌑</span><h3>Recently deleted</h3><p>This album is locked. Enter your Gallery PIN to continue.</p><input id="galleryTrashPin" type="password" inputmode="numeric" maxlength="8" placeholder="4–8 digit PIN"><input id="galleryTrashPinConfirm" type="password" inputmode="numeric" maxlength="8" placeholder="Confirm PIN" hidden><button type="button" id="galleryTrashUnlock">Unlock</button><button type="button" id="galleryTrashCancel">Cancel</button><small id="galleryTrashLockError"></small></section></div>
   </section>
   <section class="app-view hidden" id="settingsView">
     <div class="settings-screen">
