@@ -48,7 +48,10 @@ body[data-theme="light"] .tb-select,body[data-theme="light"] .tb-fields input{ba
 
 /* The active tool is a true page, not a second panel below the tool catalogue. */
 #toolboxHome.hidden{display:none!important}
-#toolboxView{position:relative;isolation:isolate}
+#toolboxView{isolation:isolate}
+/* #toolboxView is an .app-view: it must stay position:absolute so its inset:0
+   children are sized by the view, not by a stretched relative parent. */
+
 #toolboxWork{
   position:absolute;
   inset:0;

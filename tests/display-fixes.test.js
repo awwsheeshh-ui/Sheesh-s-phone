@@ -56,8 +56,10 @@ test('Journal 2 never collapses the page when the canvas is still measuring', ()
   const editor = read('web/js/journal2-editor.js');
   assert.match(editor, /if \(aw < 60 \|\| ah < 60\) return;/, 'degenerate canvas measurements are ignored');
   assert.match(editor, /Math\.max\(\.2, Math\.min\(aw \/ w, ah \/ h\)\)/, 'the page never scales below a fifth');
-  assert.match(editor, /new ResizeObserver\(refit\)/, 'the canvas box is observed');
-  assert.match(editor, /scrollIntoView\(\{ block: 'center'/, 'the caret is revealed above the keyboard');
+  assert.match(editor, /new ResizeObserver\(\(\) => refit\(\)\)/, 'the canvas box is observed');
+  assert.match(editor, /observeCanvas\(\);/, 'and the observer is attached when the canvas is built');
+  assert.match(editor, /const revealCaret = \(\) => \{/, 'the caret reveal is a real function');
+  assert.match(editor, /area\.scrollTop \+=/, 'it scrolls the canvas to the caret');
   assert.ok(!/E\.scale = Math\.max\(\.05/.test(editor), 'the old 0.05 collapse is gone');
 
   const css = read('web/css/journal2.css');

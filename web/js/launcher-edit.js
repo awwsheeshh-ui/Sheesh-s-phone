@@ -51,10 +51,21 @@
     d.innerHTML = Array.from({length: n}, (_, i) => `<i class="${i === at ? 'on' : ''}"></i>`).join('');
   }
 
+  /* Saving an edit and recovering overflow belong together: a newly enlarged
+     icon or a folder tile can push the page over its height, and the user's
+     order must survive the rescue. */
+  function saveAndRecover() {
+    core.saveLayout();
+    const moved = core.rebalance?.() || 0;
+    if (moved) core.saveLayout();
+    renderDots();
+    return moved;
+  }
+
   // ---------- sizes ----------
   function setSize(el, s) {
     if (s === 'M' || !s) { delete sizes[idOf(el)]; delete el.dataset.size; } else { sizes[idOf(el)] = s; el.dataset.size = s; }
-    core.write(SIZES_KEY, sizes); core.saveLayout();
+    core.write(SIZES_KEY, sizes); saveAndRecover();
   }
 
   // ---------- folders ----------
@@ -211,7 +222,10 @@
     editing = false; clearInterval(window.__leTimer); clearSelection(); closeMenu();
     document.body.classList.remove('launcher-editing');
     document.querySelectorAll('.le-top,.le-panel').forEach(el => { el.classList.add('out'); setTimeout(() => el.remove(), 260); });
-    trim(); core.saveLayout();
+    // Recover overflow from the edited layout *before* scrolling is disabled,
+    // so a page that no longer fits has its items moved instead of clipped.
+    trim();
+    saveAndRecover();
   }
   function onPanel(e) {
     const thumb = e.target.closest('.le-thumb');
@@ -262,7 +276,7 @@
       const s = e.target.closest('[data-s]')?.dataset.s; if (!s) return;
       closeMenu(); if (s === 'x') return;
       items.forEach(el => { if (isFolder(el)) { folders[idOf(el)].size = s === 'L' ? '2' : '1'; drawFolder(el); } else setSize(el, s); });
-      save(); renderStrip(); hap('light');
+      save(); saveAndRecover(); renderStrip(); hap('light');
     });
   }
 
@@ -285,7 +299,7 @@
     if (editing && item && selected.has(item) && selected.size > 1) {
       let ref = item; moveSet(item).filter(el => el !== item).forEach(el => { ref.after(el); ref = el; });
     }
-    trim(); core.saveLayout(); renderDots();
+    trim(); saveAndRecover();
   }
   function decorateMenu(menu, item) {
     if (!isApp(item)) return;
