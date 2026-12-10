@@ -394,3 +394,15 @@
 #goalsView .lg-task-delete{padding:9px 12px;border:1px solid #8c4d5a;border-radius:10px;background:#8c35451a;color:#ff9eaa;font-size:12px;font-weight:700}
 #goalsView .lg-task-editor-top .goals-save{min-width:64px;padding:8px 13px;border:0;border-radius:12px;background:#7564df;color:#fff;font-size:13px;font-weight:750}
 @media(max-width:360px){#goalsView .lg-editor-grid{grid-template-columns:1fr}#goalsView .lg-task-editor-footer{align-items:flex-start;flex-direction:column}}
+
+
+/* Roadmap milestones support due dates and inline edit actions. */
+#goalsView .lg-roadmap-row{display:flex;align-items:center}
+#goalsView .lg-roadmap-row>[data-edit-milestone],#goalsView .lg-roadmap-row>[data-remove-milestone]{width:29px;height:29px;flex:0 0 29px;border:1px solid #ffffff14;border-radius:9px;background:#ffffff08;color:#bdb5cd;font-size:15px;display:grid;place-items:center}
+#goalsView .lg-roadmap-row>[data-remove-milestone]{color:#d18b98}
+#goalsView .lg-roadmap-row.completed .lg-step-copy strong{text-decoration:line-through;color:#9b94a8}
+#goalsView .lg-milestone-composer{display:grid;gap:10px}
+#goalsView .lg-milestone-composer>label{margin-top:4px;color:#aaa2ba;font-size:11px;font-weight:700}
+#goalsView .lg-milestone-composer>input{box-sizing:border-box;width:100%;min-width:0;padding:12px;border:1px solid #494257;border-radius:11px;background:#1c1a23;color:#fff;font:inherit;font-size:14px}
+#goalsView .lg-milestone-composer>input:focus{outline:none;border-color:#9182f2;box-shadow:0 0 0 3px #8c7cf322}
+#goalsView .lg-milestone-composer .lg-milestone-actions{margin-top:8px}
