@@ -554,14 +554,14 @@ test('real DOM: Rumi AI closes on SheeshNavigateBack (hardware/nav back button)'
   assert.equal(hub.classList.contains('hidden'),true,'Rumi AI must be hidden after back');
 });
 
-test('real DOM: Orbi AI replaces Gemini Rumi and Claude Rumi remains available',()=>{
+test('real DOM: Orbi AI replaces Gemini Rumi and Claude AI remains available',()=>{
   const {window}=makeApp();
   const d=window.document;
 
   const claudeIcon=d.querySelector('.app-grid>.app-icon[data-open="claudeRumi"]');
   const orbiIcon=d.querySelector('.app-grid>.app-icon[data-open="orbiAi"]');
   assert.ok(claudeIcon&&orbiIcon,'both icons exist on the home grid');
-  assert.equal(claudeIcon.querySelector('b')?.textContent,'Claude Rumi');
+  assert.equal(claudeIcon.querySelector('b')?.textContent,'Claude AI');
   assert.equal(orbiIcon.querySelector('b')?.textContent,'Orbi AI');
 
   claudeIcon.click();
