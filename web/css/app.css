@@ -1289,7 +1289,12 @@ body[data-theme="light"] #appStoreView{
 .store-header .eyebrow{margin:0 0 6px;color:var(--st-accent);font-size:10px;letter-spacing:2.2px;font-weight:800}
 .store-header h1{margin:0;font-size:34px;line-height:1.05;letter-spacing:-1.4px;font-weight:800}
 .store-header p.store-subtitle{margin:8px 0 0;color:var(--st-muted);font-size:13px}
+.store-header-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .store-close{flex:0 0 auto;width:40px;height:40px;display:grid!important;place-items:center;border:1px solid var(--st-line)!important;border-radius:50%;background:var(--st-surface)!important;color:var(--st-muted)!important;font-size:22px;line-height:1}
+
+@keyframes store-spin{to{transform:rotate(360deg)}}
+.store-refresh.is-refreshing{animation:store-spin .8s linear infinite;pointer-events:none}
+.store-refresh:disabled{opacity:.55}
 
 /* Search */
 .store-search-wrap{height:48px;display:flex;align-items:center;gap:10px;padding:0 6px 0 15px;border:1px solid var(--st-line);border-radius:15px;background:var(--st-surface);transition:border-color .15s,box-shadow .15s}
