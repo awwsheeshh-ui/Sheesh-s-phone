@@ -50,7 +50,10 @@ test('the validation script installs, verifies and launches through the platform
   assert.match(script, /pm path "\$PKG"/, 'verifies the installed package');
   assert.match(script, /dumpsys package "\$PKG"/, 'reads the installed version metadata');
   assert.match(script, /am start -W -n "\$COMPONENT"/, 'launches the real activity');
-  assert.match(script, /Status: ok/, 'requires a successful launch status');
+  assert.match(script, /Status: ok/, 'records the am launch status');
+  assert.match(script, /did not resolve \$COMPONENT/, 'fails when the activity cannot be resolved');
+  assert.match(script, /launch_deadline/, 'waits for the app to come up instead of trusting one status line');
+  assert.match(script, /pid_after/, 'confirms the process survives the first frame');
   assert.match(script, /mResumedActivity/, 'confirms the activity is actually on screen');
   assert.match(script, /FATAL EXCEPTION/, 'a crash after launch fails the run');
   assert.match(script, /sys\.boot_completed/, 'waits for a booted device instead of racing it');
@@ -67,7 +70,8 @@ test('a failed validation cannot report success', () => {
   assert.ok(!/exit 0/.test(failBody), 'fail() never returns success');
   // Every check must funnel through fail().
   assert.match(script, /\[\s*"\$installed" = true\s*\] \|\| fail /, 'install result is enforced');
-  assert.match(script, /grep -q 'Status: ok' \|\| fail /, 'launch status is enforced');
+  assert.match(script, /never became the resumed activity/, 'a launch that never surfaces fails the run');
+  assert.ok(!/Status: ok' \|\| fail/.test(script), 'a slow first frame is not treated as a launch failure');
 });
 
 test('the script is valid bash', () => {

@@ -21,7 +21,7 @@ EXPECTED_VERSION_NAME="${EXPECTED_VERSION_NAME:-1.0.2}"
 SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 BOOT_WAIT_SECONDS="${BOOT_WAIT_SECONDS:-1800}"
 READY_WAIT_SECONDS="${READY_WAIT_SECONDS:-300}"
-LAUNCH_WAIT_SECONDS="${LAUNCH_WAIT_SECONDS:-180}"
+LAUNCH_WAIT_SECONDS="${LAUNCH_WAIT_SECONDS:-300}"
 APK_ROOT="${APK_ROOT:-refocus-standalone/build/outputs/apk}"
 DIAG_DIR="${DIAG_DIR:-$PWD/refocus-validation-diagnostics}"
 ADB="${ADB:-adb}"
@@ -143,10 +143,22 @@ adb_shell am force-stop "$PKG" >/dev/null 2>&1 || true
 log "Launching $COMPONENT with am start -W"
 start_out="$(adb_shell am start -W -n "$COMPONENT")"
 log "$start_out"
-printf '%s\n' "$start_out" | grep -q 'Status: ok' || fail "am start -W did not report Status: ok"
-printf '%s\n' "$start_out" | grep -qE "Activity: $PKG/" || fail "am start -W did not launch $PKG"
+printf '%s\n' "$start_out" | grep -qE "Activity: $PKG/" || fail "am start -W did not resolve $COMPONENT"
 if printf '%s\n' "$start_out" | grep -q '^Error:'; then
   fail "am start reported an error"
+fi
+# `am start -W` waits for the first frame and gives up after its own internal
+# timeout. On a software-emulated device the cold start of a Capacitor app
+# regularly exceeds it (measured: WaitTime 27136ms, Status: timeout) while the
+# app is still coming up, so the status is recorded rather than trusted, and the
+# real launch proof below is the live process plus the resumed activity.
+if printf '%s\n' "$start_out" | grep -q 'Status: ok'; then
+  log "am start -W reported Status: ok"
+  note "- Launch: \`am start -W\` → \`Status: ok\`"
+else
+  am_status="$(printf '%s\n' "$start_out" | grep -m1 'Status:' | sed 's/^ *//')"
+  log "am start -W reported '$am_status'; verifying the app is really running instead"
+  note "- Launch: \`am start -W\` → \`${am_status:-Status: unknown}\` (slow first frame under emulation), confirmed with process and resumed-activity checks"
 fi
 
 launch_deadline=$(( $(date +%s) + LAUNCH_WAIT_SECONDS ))
@@ -172,13 +184,17 @@ while [ "$resumed" = false ]; do
   sleep 3
 done
 
+# Stay alive long enough to catch a crash immediately after the first frame.
+sleep 5
+pid_after="$(adb_shell pidof "$PKG" | tr -d '\r\n' | awk '{print $1}')"
+[ -n "$pid_after" ] || fail "$PKG process died right after launch"
 logcat_out="$("$ADB" -s "$SERIAL" logcat -d -v time 2>&1)"
 printf '%s\n' "$logcat_out" > "$DIAG_DIR/logcat-post-launch.txt"
 if printf '%s\n' "$logcat_out" | grep -q 'FATAL EXCEPTION'; then
-  fail "the app crashed (FATAL EXCEPTION in logcat)"
+  fail "the app crashed after launch (FATAL EXCEPTION in logcat)"
 fi
 
-note "- Launch: \`am start -W\` → \`Status: ok\`, pid $pid, resumed activity \`$PKG/$ACTIVITY\`"
+note "- Running: pid $pid_after, resumed activity \`$PKG/$ACTIVITY\`, no FATAL EXCEPTION in logcat"
 note "- ✅ Installed through Android Package Manager and launched on Android $release (API $api_level)"
 log "Re-Focus Android installation and launch validation passed"
 exit 0
