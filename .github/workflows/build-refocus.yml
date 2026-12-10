@@ -1,0 +1,59 @@
+name: Build standalone Re-Focus Android APK
+on:
+  pull_request:
+    paths:
+      - 'refocus-standalone/**'
+      - 'android/settings.gradle'
+      - 'web/js/refocus.js'
+      - 'web/css/refocus.css'
+      - '.github/workflows/build-refocus.yml'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Build signed release APK (requires release signing secrets)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17', cache: gradle }
+      - name: Install dependencies and sync Capacitor
+        run: |
+          npm ci
+          npx cap sync android
+      - name: Build standalone APK
+        env:
+          SHEESH_KEYSTORE_BASE64: ${{ secrets.SHEESH_KEYSTORE_BASE64 }}
+          SHEESH_KEYSTORE_PASSWORD: ${{ secrets.SHEESH_KEYSTORE_PASSWORD }}
+          SHEESH_KEY_ALIAS: ${{ secrets.SHEESH_KEY_ALIAS }}
+          SHEESH_KEY_PASSWORD: ${{ secrets.SHEESH_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          if [ "${{ github.event_name == 'workflow_dispatch' && inputs.release }}" = "true" ]; then
+            test -n "$SHEESH_KEYSTORE_BASE64" || { echo "::error::Missing SHEESH_KEYSTORE_BASE64"; exit 1; }
+            echo "$SHEESH_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/sheesh-release.jks"
+            export SHEESH_KEYSTORE_PATH="$RUNNER_TEMP/sheesh-release.jks"
+            ./gradlew :refocus-standalone:assembleRelease
+          else
+            ./gradlew :refocus-standalone:assembleDebug
+          fi
+      - name: Verify standalone package identity
+        run: |
+          APK="$(find android/refocus-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
+          test -n "$APK"
+          AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$APK" | grep -q "package: name='com.awwsheeshh.refocus'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: re-focus-android-apk
+          path: android/refocus-standalone/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
