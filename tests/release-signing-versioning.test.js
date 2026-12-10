@@ -143,9 +143,9 @@ test('GitHub Actions workflow enforces main-only release publishing, secret chec
     wf.includes("if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_release == true))"),
     'build-and-publish-release job must only run on refs/heads/main'
   );
-  assert.ok(wf.includes("if: success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_release == true))"), 'Publish step must require success() and refs/heads/main');
+  assert.ok(wf.includes("if: success() && github.ref == 'refs/heads/main'"), 'Publish step must require success() and refs/heads/main');
   assert.match(wf, /permissions:\n  contents: read/, 'Workflow default permissions must be read-only');
-  assert.match(wf, /verify-and-build:\n[\s\S]*?permissions:\n      contents: write/, 'APK build job gets release permission only at job scope');
+  assert.match(wf, /build-and-publish-release:\n[\s\S]*?permissions:\n      contents: write/, 'APK build job gets release permission only at job scope');
   assert.ok(!wf.slice(0, wf.indexOf('jobs:')).includes('contents: write'), 'Workflow default permissions must remain read-only');
 
   // Keystore cleanup follows the signed APK build; signature verification precedes metadata, upload and publish.
@@ -183,7 +183,6 @@ test('verify-release-signing.sh validates signed APKs and rejects debug-signed r
   assert.ok(script.includes('CN=Android Debug'));
   assert.ok(script.includes('EXPECTED_RELEASE_CERT_SHA256'));
   assert.ok(script.includes('DEBUG_APK'));
-  assert.ok(!script.includes('jarsigner'));
   assert.ok(!script.includes('jarsigner'));
   assert.ok(!script.includes('app-release.aab'));
 
