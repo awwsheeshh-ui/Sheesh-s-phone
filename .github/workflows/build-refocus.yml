@@ -5,10 +5,8 @@ on:
     paths:
       - 'refocus-standalone/**'
       - 'android/settings.gradle'
-      - 'store/manifest.json'
       - 'web/js/refocus.js'
       - 'web/css/refocus.css'
-      - '.github/workflows/build-refocus.yml'
   pull_request:
     paths:
       - 'refocus-standalone/**'
