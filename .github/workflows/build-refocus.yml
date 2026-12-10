@@ -7,12 +7,14 @@ on:
       - 'android/settings.gradle'
       - 'web/js/refocus.js'
       - 'web/css/refocus.css'
+      - 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstorePlugin.kt'
   pull_request:
     paths:
       - 'refocus-standalone/**'
       - 'android/settings.gradle'
       - 'web/js/refocus.js'
       - 'web/css/refocus.css'
+      - 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstorePlugin.kt'
       - '.github/workflows/build-refocus.yml'
   workflow_dispatch:
     inputs:
@@ -69,13 +71,13 @@ jobs:
                 exit 1
               fi
               echo "::warning::Release signing secrets are unavailable; building a debug artifact only."
-              ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleDebug
+              ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleDebug -PREFOCUS_VERSION_CODE=3 -PREFOCUS_VERSION_NAME=1.0.2
               echo "REFOCUS_RELEASE_BUILT=false" >> "$GITHUB_ENV"
             else
               printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/sheesh-release.jks"
               test -s "$RUNNER_TEMP/sheesh-release.jks" || { echo "::error::Decoded release keystore is empty"; exit 1; }
               export SHEESH_KEYSTORE_PATH="$RUNNER_TEMP/sheesh-release.jks"
-              ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleRelease
+              ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleRelease -PREFOCUS_VERSION_CODE=3 -PREFOCUS_VERSION_NAME=1.0.2
               echo "REFOCUS_RELEASE_BUILT=true" >> "$GITHUB_ENV"
             fi
           else
@@ -87,7 +89,10 @@ jobs:
           APK="$(find refocus-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
           test -n "$APK"
           AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -n 1)"
-          "$AAPT" dump badging "$APK" | grep -q "package: name='com.awwsheeshh.refocus'"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          echo "$BADGING" | grep -q "package: name='com.awwsheeshh.refocus' versionCode='3' versionName='1.0.2'"
+          echo "$BADGING" | grep -q "sdkVersion:'24'"
+          echo "$BADGING" | grep -q "targetSdkVersion:'34'"
       - name: Verify signed release APK
         if: env.REFOCUS_RELEASE_BUILT == 'true'
         run: |
@@ -95,11 +100,29 @@ jobs:
           test -n "$APK"
           APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
+      - name: Install APK with Android Package Manager (Android 16)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            APK="$(find refocus-standalone/build/outputs/apk/release -name '*.apk' -type f | head -n 1)"
+            if [ -z "$APK" ]; then
+              APK="$(find refocus-standalone/build/outputs/apk/debug -name '*.apk' -type f | head -n 1)"
+            fi
+            test -n "$APK"
+            echo "Installing $APK"
+            adb install -r "$APK"
+            adb shell pm path com.awwsheeshh.refocus
+            adb shell monkey -p com.awwsheeshh.refocus 1
       - name: Prepare standalone APK artifact
         run: |
           APK="$(find refocus-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
           test -n "$APK"
-          cp "$APK" "$RUNNER_TEMP/re-focus-android-v1.0.1.apk"
+          cp "$APK" "$RUNNER_TEMP/re-focus-android-v1.0.2.apk"
           echo "REFOCUS_APK=$RUNNER_TEMP/re-focus-android-v1.0.1.apk" >> "$GITHUB_ENV"
           echo "REFOCUS_SHA256=$(sha256sum "$APK" | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
@@ -119,21 +142,21 @@ jobs:
             echo "::error::Publish from main only, after this PR is merged."
             exit 1
           fi
-          TAG="re-focus-v1.0.1"
+          TAG="re-focus-v1.0.2"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_PATH" --clobber
           else
-            gh release create "$TAG" "$APK_PATH" --title "Re-Focus 1.0.1" --notes "Standalone Android release of Re-Focus. This app installs independently of Sheesh's Phone."
+            gh release create "$TAG" "$APK_PATH" --title "Re-Focus 1.0.2" --notes "Standalone Android release of Re-Focus. This app installs independently of Sheesh's Phone."
           fi
           APK_URL="https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/$TAG/re-focus-android-v1.0.1.apk"
           MANIFEST_SHA="$(gh api repos/awwsheeshh-ui/Sheesh-s-phone/contents/store/manifest.json --jq .sha)"
           jq --arg url "$APK_URL" --arg sha "$APK_SHA256" --arg generated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
             .generatedAt=$generated |
             .apps |= map(if .id=="re-focus" then
-              .version="1.0.1" |
+              .version="1.0.2" |
               .platforms.internal.available=true |
               .platforms.internal.status="available" |
-              .platforms.android.versionCode=2 |
+              .platforms.android.versionCode=3 |
               .platforms.android.available=true |
               .platforms.android.status="available" |
               .platforms.android.apkUrl=$url |
@@ -142,7 +165,7 @@ jobs:
           ' store/manifest.json > "$RUNNER_TEMP/manifest.json"
           CONTENT="$(base64 -w 0 "$RUNNER_TEMP/manifest.json")"
           gh api --method PUT repos/awwsheeshh-ui/Sheesh-s-phone/contents/store/manifest.json \
-            -f message="Publish Re-Focus 1.0.1 in Shytstore" \
+            -f message="Publish Re-Focus 1.0.2 in Shytstore" \
             -f sha="$MANIFEST_SHA" \
             -f content="$CONTENT" >/dev/null
           echo "Published $APK_URL"
