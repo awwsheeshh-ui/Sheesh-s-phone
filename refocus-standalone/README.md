@@ -27,7 +27,7 @@ A signed release uses the same configured release keystore secrets as Sheesh's P
 
 ## Shytstore
 
-The Re-Focus Android catalog entry is the only enabled target. Its APK URL and SHA-256 remain unset until a signed APK has actually been built and attached to a GitHub Release. The in-phone Re-Focus target stays unavailable.
+The Re-Focus Android catalog entry is the only target intended for distribution. Its internal target remains unavailable. Its APK URL and SHA-256 remain unset until a signed APK has actually been built and attached to a GitHub Release. The in-phone Re-Focus target stays unavailable.
 
 ## Permissions
 
