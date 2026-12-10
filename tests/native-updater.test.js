@@ -38,14 +38,18 @@ test('release metadata generator emits the exact runtime schema and APK checksum
   }
 });
 
-test('release workflow stages verified APK, AAB, metadata, checksum and changelog before publishing', () => {
+test('release workflow stages and publishes only the verified signed APK plus updater metadata', () => {
   const workflow = fs.readFileSync(path.join(root, '.github/workflows/build-android.yml'), 'utf8');
-  const verify = workflow.indexOf('Verify Release APK & AAB signing certificates');
-  const metadata = workflow.indexOf('Prepare complete release metadata and checksum');
+  const verify = workflow.indexOf('Verify signed Release APK and reject debug signing');
+  const metadata = workflow.indexOf('Prepare APK release metadata and checksum');
+  const upload = workflow.indexOf('Upload signed release APK artifact');
   const create = workflow.indexOf('gh release create');
   const publish = workflow.indexOf('gh release edit');
-  assert.ok(verify >= 0 && metadata > verify && create > metadata && publish > create);
-  for (const asset of ['sheeshs-phone-release.apk', 'sheeshs-phone-release.apk.sha256', 'sheeshs-phone-release.aab', 'release-metadata.json', 'CHANGELOG.md']) assert.ok(workflow.includes(asset), `Missing release asset ${asset}`);
+  assert.ok(verify >= 0 && metadata > verify && upload > metadata && create > upload && publish > create);
+  for (const asset of ['sheeshs-phone-release.apk', 'sheeshs-phone-release.apk.sha256', 'release-metadata.json', 'CHANGELOG.md']) assert.ok(workflow.includes(asset), `Missing release asset ${asset}`);
+  assert.ok(!workflow.includes('sheeshs-phone-release.aab'));
+  assert.ok(!workflow.includes('sheeshs-phone-debug.apk'));
+  assert.ok(!workflow.includes('bundleRelease'));
   assert.ok(workflow.includes('--draft') && workflow.includes('--draft=false'));
 });
 
