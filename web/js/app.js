@@ -1517,6 +1517,7 @@
   document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => openApp(btn.dataset.open)));
   document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', closeApp));
   function navigateBack() {
+    if (window.ShytphoneLauncherEdit?.back()) return true;
     const pinModal=document.getElementById('secretPinModal');
     if(pinModal&&!pinModal.classList.contains('hidden')){closeSecretPinModal();return true}
     const accessModal=document.getElementById('accessManagerView');
@@ -1557,7 +1558,7 @@
     pageIdx = window.__launcherPageIndex ?? pageIdx;
     const dx = e.changedTouches[0].clientX - startX;
     if (Math.abs(dx) < 50) return;
-    if (dx < 0 && pageIdx < 1) pageIdx++;
+    if (dx < 0 && pageIdx < document.querySelectorAll('.pages > .page').length - 1) pageIdx++;
     if (dx > 0 && pageIdx > 0) pageIdx--;
     window.__launcherPageIndex = pageIdx;
     pages.style.transform = `translateX(-${pageIdx * 100}%)`;

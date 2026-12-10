@@ -328,6 +328,7 @@
   let contextMenu=null;
   function closeItemMenu(){contextMenu?.remove();contextMenu=null}
   function showItemMenu(item){
+    if(window.ShytphoneLauncherEdit?.menu(item))return;
     closeItemMenu();
     const isWidget=item.classList.contains('home-todo-widget')||item.classList.contains('home-countdown-widget')||item.classList.contains('home-clock-widget');
     const type=item.classList.contains('home-todo-widget')?'todo':item.classList.contains('home-countdown-widget')?'countdown':'clock';
@@ -335,6 +336,7 @@
     const title=item.querySelector('b')?.textContent|| (type==='todo'?'To-Do widget':type==='countdown'?'Countdown widget':'Clock widget');
     contextMenu.innerHTML='<div class="launcher-context-menu" role="menu"><div class="launcher-context-title">'+title+'</div>'+(isWidget?'<button data-action="settings">Widget settings</button>':'<button data-action="info">App info</button>')+'<button data-action="remove">Remove from home</button>'+(isWidget?'':'<button data-action="uninstall" class="danger">Uninstall app</button>')+'<button data-action="cancel">Cancel</button></div>';
     document.body.appendChild(contextMenu);
+    window.ShytphoneLauncherEdit?.decorateMenu(contextMenu,item);
     contextMenu.addEventListener('click',e=>{if(e.target===contextMenu){closeItemMenu();return}const action=e.target.closest('[data-action]')?.dataset.action;if(!action)return;closeItemMenu();
       if(action==='settings')openWidgetEditor(type,item);
       if(action==='info')alert((item.querySelector('b')?.textContent||'App')+'\\nShytphone app shortcut');
@@ -380,11 +382,17 @@
     if(viewport){
       const edge=Math.min(42,viewport.width*.12);
       const side=e.clientX<viewport.left+edge?'left':e.clientX>viewport.right-edge?'right':null;
-      if(!side)drag.lastEdge=null;
+      if(!side){drag.lastEdge=null;clearTimeout(drag.edgeTimer)}
       else if(side!==drag.lastEdge){
         drag.lastEdge=side;
+        clearTimeout(drag.edgeReset);drag.edgeReset=setTimeout(()=>{if(drag&&drag.lastEdge===side)drag.lastEdge=null},650);
         if(side==='left'&&activePage>0){activePage--;setPage(activePage);grids[activePage].appendChild(drag.placeholder)}
         else if(side==='right'&&activePage<grids.length-1){activePage++;setPage(activePage);grids[activePage].appendChild(drag.placeholder)}
+        else if(side==='right'&&window.ShytphoneLauncherEdit){
+          // holding an app at the right edge of the last page starts a new page
+          clearTimeout(drag.edgeTimer);
+          drag.edgeTimer=setTimeout(()=>{if(drag&&drag.lastEdge==='right'&&activePage===grids.length-1&&window.ShytphoneLauncherEdit.addPage()){activePage++;setPage(activePage);grids[activePage].appendChild(drag.placeholder)}},480);
+        }
       }
     }
     const grid=grids[activePage];if(!grid.contains(drag.placeholder))grid.appendChild(drag.placeholder);
@@ -403,13 +411,17 @@
     if(!drag)return;
     if(drag.pending){drag=null;clearTimeout(pressTimer);return}
     const d=drag;
-    if(cancel&&d.sourceGrid?.isConnected){
+    clearTimeout(d.edgeTimer);clearTimeout(d.edgeReset);
+    const dropTgt=cancel?null:window.ShytphoneLauncherEdit?.dropTarget?.();
+    if(dropTgt!=null){d.placeholder.remove();window.ShytphoneLauncherEdit.dropOn(dropTgt,d.item)}
+    else if(cancel&&d.sourceGrid?.isConnected){
       if(d.originalNext?.parentNode===d.sourceGrid)d.sourceGrid.insertBefore(d.item,d.originalNext);else d.sourceGrid.appendChild(d.item);
       d.placeholder.remove();
     }else if(d.placeholder.parentNode){d.placeholder.parentNode.insertBefore(d.item,d.placeholder);d.placeholder.remove()}
     else d.sourceGrid.appendChild(d.item);
     d.ghost.remove();d.item.classList.remove('launcher-source-hidden');
     if(!cancel)saveLayout();
+    window.ShytphoneLauncherEdit?.afterMove(d.item);
     suppressClickUntil=Date.now()+650;drag=null;window.__shytphoneDragging=false;window.__launcherSuppressSwipeUntil=Date.now()+500;
   }
   let longPressContextShown=false;
@@ -463,7 +475,9 @@
     finishDrag(true);
   });
   document.addEventListener('click',e=>{if(Date.now()<suppressClickUntil&&e.target.closest('.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget')){e.preventDefault();e.stopImmediatePropagation()}},true);
+  window.ShytphoneLauncherEdit?.init({pages,grids,setPage,getPage:()=>activePage,itemId,saveLayout,read,write,openManager,closeItemMenu,LAYOUT_KEY});
   restoreLayout();
+  window.ShytphoneLauncherEdit?.ready();
   if(read(LAYOUT_KEY,null)?.flat().includes('widget-countdown')){const w=ensureCountdown();const saved=read(LAYOUT_KEY,[]);saved.forEach((ids,i)=>{if(ids.includes('widget-countdown'))grids[i].appendChild(w)})}
   if(read(LAYOUT_KEY,null)?.flat().includes('widget-clock')){const w=ensureClock();const saved=read(LAYOUT_KEY,[]);saved.forEach((ids,i)=>{if(ids.includes('widget-clock'))grids[i].appendChild(w)})}
   setInterval(()=>{const w=document.getElementById('homeCountdownWidget');if(w)updateCountdown(w)},30000);
