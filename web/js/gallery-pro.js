@@ -138,8 +138,10 @@
   window.addEventListener('sheesh-gallery-import', e => {
     const images = e?.detail?.images;
     if (!Array.isArray(images) || !images.length) return;
-    window.ShytphoneOpenApp?.('gallery');
-    addDataUrls(images, 'shared item');
+    const pro = document.getElementById('galleryProView');
+    const inPro = pro && !pro.classList.contains('hidden');
+    if (!inPro) window.ShytphoneOpenApp?.('gallery');
+    addDataUrls(images, 'shared item').then(() => { if (inPro) window.GalleryProApp?.reload(); });
   });
 
   /* Public alias kept for older callers: it now means "use the real Gallery". */
@@ -157,4 +159,23 @@
   } else {
     bind(); migrateLegacyStore();
   }
+})();
+
+// --- Widget Pro loader (PR #58) ---
+(function loadWidgetPro() {
+  if (window.ShytphoneWidgetPro) return;
+  function inject(src, cb) {
+    if (document.querySelector('script[src="' + src + '"]')) { cb && cb(); return; }
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => cb && cb();
+    document.head.appendChild(s);
+  }
+  if (!document.querySelector('link[href*="widget-pro.css"]')) {
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = '/css/widget-pro.css';
+    document.head.appendChild(l);
+  }
+  inject('/js/widget-pro.js', () => inject('/js/widget-pro-bootstrap.js'));
 })();

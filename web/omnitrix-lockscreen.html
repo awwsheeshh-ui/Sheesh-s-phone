@@ -134,6 +134,8 @@ body{font-family:var(--font-ui);color:#d9e8c6;-webkit-user-select:none;user-sele
 #omni{position:relative;width:100%;height:100%;display:block;overflow:visible}
 
 .bottom{position:relative;z-index:3;text-align:center;padding:0 24px calc(env(safe-area-inset-bottom,0px) + 26px)}
+.hapticBtn{font:600 10px var(--font-hud,system-ui);letter-spacing:.2em;color:rgba(var(--lime-rgb),.7);background:rgba(var(--lime-rgb),.08);border:1px solid rgba(var(--lime-rgb),.3);border-radius:999px;padding:7px 14px;margin-bottom:10px;pointer-events:auto}
+.hapticBtn:active{background:rgba(var(--lime-rgb),.22)}
 .hint{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:rgba(var(--lime-rgb),.5);line-height:1.8}
 .hint b{color:var(--lime-hi);font-weight:600}
 
@@ -394,6 +396,7 @@ h2{margin:26px 0 12px;font-size:12px;letter-spacing:.38em;color:rgba(var(--lime-
     </div>
 
     <footer class="bottom">
+      <button type="button" id="hapticBtn" class="hapticBtn" aria-label="Vibration strength"></button>
       <div class="hint">Grab the ring · twist <b>clockwise</b><br>release to lock the digit</div>
     </footer>
   </section>
@@ -466,28 +469,66 @@ const pips = [...document.querySelectorAll('.pip')];
 /* ============================================================
    Haptics
    ============================================================ */
+// Every event has its own feel: [vibrate, pause, vibrate, ...] in milliseconds.
+// The strength setting (Off / Light / Medium / Strong) scales the vibrate parts.
+const HAPTIC_PATTERNS = {
+  tick: [6],                         // every few degrees of twist: barely there
+  grab: [20],                        // fingers on the ring
+  detent: [14],                      // a number clicks into place
+  'return': [24, 45, 24, 45, 24],    // ring whirring back
+  lock: [55, 35, 28],                // digit locked: firm double thump
+  clunk: [80],                       // heavy mechanical stop
+  error: [70, 50, 70, 50, 160],      // wrong code
+  success: [25, 50, 45, 50, 100]     // DNA verified: rising
+};
+const HAPTIC_LEVELS = [['OFF', 0], ['LIGHT', .6], ['MEDIUM', 1], ['STRONG', 1.8]];
+let hapticLevel = 2;
+try { const v = parseInt(localStorage.getItem('omnitrix-haptic-level'), 10); if (v >= 0 && v < HAPTIC_LEVELS.length) hapticLevel = v; } catch (e) {}
+function hapticPattern(kind) {
+  const base = HAPTIC_PATTERNS[kind], k = HAPTIC_LEVELS[hapticLevel][1];
+  if (!base || !k) return null;
+  return base.map((ms, i) => i % 2 === 0 ? clamp(Math.round(ms * k), 3, 250) : ms);
+}
+function playPattern(p) {
+  const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
+  if (H && H.vibrate) {
+    let t = 0;
+    p.forEach((ms, i) => { if (i % 2 === 0) setTimeout(() => { try { H.vibrate({ duration: ms }); } catch (e) {} }, t); t += ms; });
+    return true;
+  }
+  if (window.parent && window.parent !== window) {            // the app shell owns the vibration motor
+    window.parent.postMessage({ type: 'omnitrix:haptic', pattern: p }, location.origin);
+    return true;
+  }
+  if (navigator.vibrate) { navigator.vibrate(p); return true; }
+  return false;
+}
 function haptic(kind) {
   if (!CONFIG.HAPTICS) return;
-  const h = TG && TG.HapticFeedback;
+  const p = hapticPattern(kind);
+  if (!p) return;
   try {
-    if (h) {
-      switch (kind) {
-        case 'grab': h.impactOccurred('light'); break;
-        case 'tick': h.selectionChanged(); break;
-        case 'detent': h.impactOccurred('soft'); break;
-        case 'lock': h.impactOccurred('heavy'); break;
-        case 'return': h.impactOccurred('medium'); break;
-        case 'clunk': h.impactOccurred('rigid'); break;
-        case 'error': h.notificationOccurred('error'); break;
-        case 'success': h.notificationOccurred('success'); break;
-      }
-    } else if (navigator.vibrate) {
-      const p = { grab: 8, tick: 4, detent: 12, lock: 36, 'return': 20, clunk: 26,
-                  error: [60, 40, 60, 40, 140], success: [30, 40, 30, 40, 90] }[kind];
-      if (p) navigator.vibrate(p);
-    }
+    if (playPattern(p)) return;
+    const h = TG && TG.HapticFeedback;
+    if (!h) return;
+    const strong = hapticLevel === 3;
+    if (kind === 'error') h.notificationOccurred('error');
+    else if (kind === 'success') h.notificationOccurred('success');
+    else if (kind === 'tick') h.selectionChanged();
+    else h.impactOccurred(kind === 'clunk' || kind === 'lock' ? (strong ? 'heavy' : 'rigid') : kind === 'grab' ? 'light' : 'medium');
   } catch (e) {}
 }
+function cycleHaptics() {
+  hapticLevel = (hapticLevel + 1) % HAPTIC_LEVELS.length;
+  try { localStorage.setItem('omnitrix-haptic-level', String(hapticLevel)); } catch (e) {}
+  hapticBtn.textContent = 'VIBRATION · ' + HAPTIC_LEVELS[hapticLevel][0];
+  haptic('lock');                                            // feel the new strength
+}
+const hapticBtn = $('hapticBtn');
+hapticBtn.textContent = 'VIBRATION · ' + HAPTIC_LEVELS[hapticLevel][0];
+hapticBtn.addEventListener('click', cycleHaptics);
+hapticBtn.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+hapticBtn.addEventListener('mousedown', e => e.stopPropagation());
 
 /* ============================================================
    Audio — reuse the exact sound design from the existing repo

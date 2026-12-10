@@ -1,0 +1,349 @@
+/* ========== Widget Pro ========== */
+.wp-view {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: linear-gradient(165deg, #141722 0%, #0e1018 100%);
+  color: #eef0f6;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.wp-view.hidden { display: none !important; }
+
+.wp-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: calc(env(safe-area-inset-top, 12px) + 14px) 16px 10px;
+}
+.wp-header .eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: #9aa0b4;
+  margin: 0 0 2px;
+}
+.wp-header h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 750;
+}
+
+.wp-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 6px 16px 12px;
+}
+.wp-tab {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #ffffff14;
+  background: #ffffff08;
+  color: #c8cddc;
+  font-weight: 650;
+  font-size: 13px;
+}
+.wp-tab.active {
+  background: #c7b8f322;
+  border-color: #c7b8f366;
+  color: #f0eaff;
+}
+
+.wp-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 16px 24px;
+  -webkit-overflow-scrolling: touch;
+}
+.wp-panel { display: none; }
+.wp-panel.active { display: block; }
+.wp-lead {
+  font-size: 13px;
+  color: #9aa0b4;
+  margin: 0 0 14px;
+  line-height: 1.45;
+}
+
+.wp-design-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.wp-card {
+  text-align: left;
+  border: 1px solid #ffffff14;
+  border-radius: 16px;
+  background: #ffffff08;
+  padding: 12px;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 148px;
+}
+.wp-card.selected {
+  border-color: #c7b8f3;
+  background: #c7b8f318;
+  box-shadow: 0 0 0 1px #c7b8f355;
+}
+.wp-card strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+.wp-card small {
+  font-size: 11px;
+  color: #9aa0b4;
+  line-height: 1.35;
+}
+
+.wp-card-preview {
+  height: 72px;
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow: hidden;
+  position: relative;
+}
+.wp-mini-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #3a1a28;
+  opacity: 0.9;
+}
+.wp-mini-row {
+  height: 8px;
+  border-radius: 4px;
+  background: #00000022;
+  width: 92%;
+}
+.wp-mini-row.short { width: 62%; }
+
+.wp-preview-classic {
+  background: linear-gradient(160deg, #f5a8c8, #e889b0 40%, #f0d0e0);
+}
+.wp-preview-sticky {
+  background: #f7c5d8;
+  background-image: linear-gradient(90deg, transparent 0 14px, #9e6b7b55 15px, transparent 16px),
+    repeating-linear-gradient(transparent 0 16px, #6c425322 17px);
+  transform: rotate(-1.5deg);
+  border-radius: 4px;
+}
+.wp-preview-sticky-wide {
+  background: #f7c5d8;
+  background-image: repeating-linear-gradient(transparent 0 16px, #6c425322 17px);
+  transform: rotate(0.6deg);
+  border-radius: 4px;
+}
+.wp-preview-checklist {
+  background: #f4eedf;
+  background-image: linear-gradient(90deg, transparent 0 18px, #dc9d9d 19px, transparent 20px),
+    repeating-linear-gradient(transparent 0 16px, #9aaac044 17px);
+}
+.wp-preview-compact {
+  background: linear-gradient(160deg, #e8b4c8, #d98aae);
+  height: 56px;
+}
+.wp-preview-glass {
+  background: rgba(232, 137, 176, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(8px);
+}
+.wp-preview-dark {
+  background: linear-gradient(160deg, #1e2230, #141820);
+  border-left: 4px solid #e889b0;
+}
+.wp-preview-dark .wp-mini-title { color: #eef0f6; }
+.wp-preview-dark .wp-mini-row { background: #ffffff22; }
+.wp-preview-pastel {
+  background: linear-gradient(135deg, #f7c6d8, #d4c1f0 50%, #b8e0f0);
+}
+
+.wp-cd-preview {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 2px;
+}
+.wp-cd-days {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent, #e889b0);
+}
+.wp-cd-label {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9aa0b4;
+}
+.wp-cd-classic {
+  background: linear-gradient(155deg, #1e2433, #12151c);
+  border: 1px solid #ffffff12;
+}
+.wp-cd-ring {
+  background: radial-gradient(circle at center, #1a1e2a 55%, transparent 56%),
+    conic-gradient(var(--accent, #e889b0) 0 70%, #ffffff18 0);
+  border-radius: 50%;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto;
+  border: none;
+}
+.wp-cd-minimal {
+  background: #161a22;
+}
+.wp-cd-minimal .wp-cd-days { font-weight: 500; letter-spacing: 1px; }
+.wp-cd-bold .wp-cd-days { font-size: 34px; font-weight: 900; }
+.wp-cd-bold {
+  background: linear-gradient(155deg, #241828, #151018);
+}
+.wp-cd-soft {
+  background: linear-gradient(145deg, #f0c8d8, #e0d0f0);
+}
+.wp-cd-soft .wp-cd-days { color: #5a3040; }
+.wp-cd-soft .wp-cd-label { color: #6a4050; }
+
+.wp-controls {
+  background: #ffffff08;
+  border: 1px solid #ffffff12;
+  border-radius: 16px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.wp-control-group {
+  display: grid;
+  gap: 12px;
+}
+.wp-control-group label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: #c8cddc;
+}
+.wp-control-group input[type="color"] {
+  width: 100%;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  padding: 0;
+}
+.wp-control-group input[type="range"] {
+  width: 100%;
+}
+.wp-control-group input[type="text"],
+.wp-control-group input[type="datetime-local"],
+.wp-control-group select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #ffffff18;
+  background: #0e1018;
+  color: #eef0f6;
+  font-size: 14px;
+}
+.wp-control-group output {
+  font-variant-numeric: tabular-nums;
+  color: #c7b8f3;
+  font-weight: 650;
+}
+
+.wp-footer {
+  padding: 12px 16px calc(env(safe-area-inset-bottom, 12px) + 14px);
+  border-top: 1px solid #ffffff10;
+  background: #0e1018ee;
+}
+.wp-apply {
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  border: 0;
+  background: linear-gradient(135deg, #c7b8f3, #a892e8);
+  color: #1a1528;
+  font-weight: 800;
+  font-size: 15px;
+}
+.wp-apply:disabled {
+  opacity: 0.85;
+}
+
+/* Extra home-widget skins */
+.home-todo-widget.wp-glass {
+  background: rgba(232, 137, 176, 0.42) !important;
+  border: 1px solid rgba(255, 255, 255, 0.32) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #2a1520 !important;
+}
+.home-todo-widget.wp-modern-dark {
+  background: linear-gradient(160deg, #1e2230, #141820) !important;
+  border-left: 5px solid #e889b0 !important;
+  color: #eef0f6 !important;
+}
+.home-todo-widget.wp-modern-dark .htw-title,
+.home-todo-widget.wp-modern-dark .htw-item,
+.home-todo-widget.wp-modern-dark .htw-empty {
+  color: #eef0f6 !important;
+}
+.home-todo-widget.wp-modern-dark .htw-add,
+.home-todo-widget.wp-modern-dark .htw-refresh {
+  background: #ffffff18 !important;
+  color: #eef0f6 !important;
+}
+.home-todo-widget.wp-modern-dark .htw-check {
+  border-color: #c7b8f3 !important;
+}
+.home-todo-widget.wp-modern-dark .htw-check.checked {
+  background: #c7b8f3 !important;
+  border-color: #c7b8f3 !important;
+}
+.home-todo-widget.wp-soft-gradient {
+  background: linear-gradient(135deg, #f7c6d8, #d4c1f0 48%, #b8e0f0) !important;
+  color: #2a2030 !important;
+}
+
+.home-countdown-widget[data-style="minimal"] {
+  background: #161a22 !important;
+  border: 1px solid #ffffff10 !important;
+}
+.home-countdown-widget[data-style="minimal"] .hcd-days {
+  font-weight: 500 !important;
+  letter-spacing: 1px;
+}
+.home-countdown-widget[data-style="bold"] .hcd-days {
+  font-size: 42px !important;
+  font-weight: 900 !important;
+}
+.home-countdown-widget[data-style="bold"] {
+  background: linear-gradient(155deg, #241828, #151018) !important;
+}
+.home-countdown-widget[data-style="soft"] {
+  background: linear-gradient(145deg, #f0c8d8, #e0d0f0) !important;
+  color: #4a3040 !important;
+}
+.home-countdown-widget[data-style="soft"] .hcd-title,
+.home-countdown-widget[data-style="soft"] .hcd-days,
+.home-countdown-widget[data-style="soft"] .hcd-label {
+  color: #4a3040 !important;
+}
+.home-countdown-widget {
+  --wp-countdown-accent: #e889b0;
+}
+.home-countdown-widget .hcd-days {
+  color: var(--wp-countdown-accent, #e889b0);
+}
+
+.app-art.widgetpro-art {
+  background: linear-gradient(145deg, #c7b8f3, #e889b0);
+  color: #1a1528;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 800;
+}
