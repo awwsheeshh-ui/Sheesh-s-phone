@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -51,9 +51,51 @@ jobs:
           test -n "$APK"
           AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           "$AAPT" dump badging "$APK" | grep -q "package: name='com.awwsheeshh.refocus'"
+      - name: Prepare standalone APK artifact
+        run: |
+          APK="$(find android/refocus-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
+          test -n "$APK"
+          cp "$APK" "$RUNNER_TEMP/re-focus-android-v1.0.0.apk"
+          echo "REFOCUS_APK=$RUNNER_TEMP/re-focus-android-v1.0.0.apk" >> "$GITHUB_ENV"
+          echo "REFOCUS_SHA256=$(sha256sum "$APK" | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: re-focus-android-apk
-          path: android/refocus-standalone/build/outputs/apk/**/*.apk
+          path: ${{ runner.temp }}/re-focus-android-v1.0.0.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Publish signed APK and activate Shytstore listing
+        if: github.event_name == 'workflow_dispatch' && inputs.release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_PATH: ${{ runner.temp }}/re-focus-android-v1.0.0.apk
+          APK_SHA256: ${{ env.REFOCUS_SHA256 }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Publish from main only, after this PR is merged."
+            exit 1
+          fi
+          TAG="re-focus-v1.0.0"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH" --clobber
+          else
+            gh release create "$TAG" "$APK_PATH" --title "Re-Focus 1.0.0" --notes "Standalone Android release of Re-Focus. This app installs independently of Sheesh's Phone."
+          fi
+          APK_URL="https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/$TAG/re-focus-android-v1.0.0.apk"
+          MANIFEST_SHA="$(gh api repos/awwsheeshh-ui/Sheesh-s-phone/contents/store/manifest.json --jq .sha)"
+          jq --arg url "$APK_URL" --arg sha "$APK_SHA256" --arg generated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
+            .generatedAt=$generated |
+            .apps |= map(if .id=="re-focus" then
+              .platforms.android.available=true |
+              .platforms.android.status="available" |
+              .platforms.android.apkUrl=$url |
+              .platforms.android.sha256=$sha
+            else . end)
+          ' store/manifest.json > "$RUNNER_TEMP/manifest.json"
+          CONTENT="$(base64 -w 0 "$RUNNER_TEMP/manifest.json")"
+          gh api --method PUT repos/awwsheeshh-ui/Sheesh-s-phone/contents/store/manifest.json \
+            -f message="Publish Re-Focus 1.0.0 in Shytstore" \
+            -f sha="$MANIFEST_SHA" \
+            -f content="$CONTENT" >/dev/null
+          echo "Published $APK_URL"
+          echo "SHA-256: $APK_SHA256"
