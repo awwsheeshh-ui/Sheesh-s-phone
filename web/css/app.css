@@ -2398,3 +2398,12 @@ body[data-theme="light"] .rumi-perm-pill.ok{background:#1f9d6524;color:#17794c}
 #galleryView .gallery-trash-lock button+button{background:#ffffff0d;color:#e9e4f1}
 #galleryView .gallery-trash-lock small{display:block;min-height:16px;margin-top:8px;color:#f0a2b2;font-size:10px}
 @media(min-width:600px){#galleryView .gallery-grid{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:145px}#galleryView .gallery-albums{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+
+#galleryView .gallery-album-card{position:relative;display:block;min-width:0}
+#galleryView .gallery-album-card>button:first-child{display:flex;width:100%;min-width:0;flex-direction:column;gap:5px;padding:0;border:0;background:transparent;color:#f2eef8;text-align:left}
+#galleryView .gallery-album-card .gallery-album-more{position:absolute;right:5px;top:5px;width:29px;height:29px;border:1px solid #ffffff20;border-radius:50%;background:#17151cbd;color:#fff;font-size:18px}
+#galleryView .gallery-trash-card{cursor:pointer}
+#galleryView .gallery-viewer-actions button:active,#galleryView .gallery-selection-bar button:active{transform:scale(.97)}
+#galleryView .gallery-item:focus-visible,#galleryView .gallery-album-card button:focus-visible{outline:2px solid #c1b4ff;outline-offset:2px}
+#galleryView .gallery-sheet button,#galleryView .gallery-trash-lock button{cursor:pointer}
