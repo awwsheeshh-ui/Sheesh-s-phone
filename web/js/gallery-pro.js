@@ -138,8 +138,10 @@
   window.addEventListener('sheesh-gallery-import', e => {
     const images = e?.detail?.images;
     if (!Array.isArray(images) || !images.length) return;
-    window.ShytphoneOpenApp?.('gallery');
-    addDataUrls(images, 'shared item');
+    const pro = document.getElementById('galleryProView');
+    const inPro = pro && !pro.classList.contains('hidden');
+    if (!inPro) window.ShytphoneOpenApp?.('gallery');
+    addDataUrls(images, 'shared item').then(() => { if (inPro) window.GalleryProApp?.reload(); });
   });
 
   /* Public alias kept for older callers: it now means "use the real Gallery". */
