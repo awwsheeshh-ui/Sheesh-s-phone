@@ -7,13 +7,16 @@ on:
       - 'android/settings.gradle'
       - 'web/js/refocus.js'
       - 'web/css/refocus.css'
+      - 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstorePlugin.kt'
   pull_request:
     paths:
       - 'refocus-standalone/**'
       - 'android/settings.gradle'
       - 'web/js/refocus.js'
       - 'web/css/refocus.css'
+      - 'android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstorePlugin.kt'
       - '.github/workflows/build-refocus.yml'
+      - '.github/scripts/refocus-android-install-validate.sh'
   workflow_dispatch:
     inputs:
       release:
@@ -69,17 +72,17 @@ jobs:
                 exit 1
               fi
               echo "::warning::Release signing secrets are unavailable; building a debug artifact only."
-              ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleDebug
+              ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleDebug -PREFOCUS_VERSION_CODE=3 -PREFOCUS_VERSION_NAME=1.0.2
               echo "REFOCUS_RELEASE_BUILT=false" >> "$GITHUB_ENV"
             else
               printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/sheesh-release.jks"
               test -s "$RUNNER_TEMP/sheesh-release.jks" || { echo "::error::Decoded release keystore is empty"; exit 1; }
               export SHEESH_KEYSTORE_PATH="$RUNNER_TEMP/sheesh-release.jks"
-              ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleRelease
+              ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleRelease -PREFOCUS_VERSION_CODE=3 -PREFOCUS_VERSION_NAME=1.0.2
               echo "REFOCUS_RELEASE_BUILT=true" >> "$GITHUB_ENV"
             fi
           else
-            ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleDebug
+            ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleDebug -PREFOCUS_VERSION_CODE=3 -PREFOCUS_VERSION_NAME=1.0.2
             echo "REFOCUS_RELEASE_BUILT=false" >> "$GITHUB_ENV"
           fi
       - name: Verify standalone package identity
@@ -87,7 +90,10 @@ jobs:
           APK="$(find refocus-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
           test -n "$APK"
           AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -n 1)"
-          "$AAPT" dump badging "$APK" | grep -q "package: name='com.awwsheeshh.refocus'"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          echo "$BADGING" | grep -q "package: name='com.awwsheeshh.refocus' versionCode='3' versionName='1.0.2'"
+          echo "$BADGING" | grep -q "sdkVersion:'24'"
+          echo "$BADGING" | grep -q "targetSdkVersion:'34'"
       - name: Verify signed release APK
         if: env.REFOCUS_RELEASE_BUILT == 'true'
         run: |
@@ -95,45 +101,81 @@ jobs:
           test -n "$APK"
           APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
+      - name: Install APK with Android Package Manager (Android 16)
+        id: refocus_install
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted Linux runners do not expose /dev/kvm to this user, so
+          # the emulator falls back to the software CPU translator (TCG). This
+          # is the switch that stops it from abortingt with "-accel off is not
+          # supported" before a device ever appears in adb.
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          # The measured TCG boot on this runner took 824s (13m44s) out of the
+          # previous 900s budget, i.e. roughly one minute of head-room before a
+          # timeout. Startup jitter on these runners needs real margin.
+          emulator-boot-timeout: 1500
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          disable-animations: true
+          # IMPORTANT: this input is executed ONE LINE AT A TIME by the action
+          # (`sh -c "<line>"`), so it must stay a single command. All install,
+          # launch and diagnostic logic lives in the checked-in script; a
+          # multi-line `if ... fi` block here fails with
+          # `Syntax error: end of file unexpected (expecting "fi")` (exit 2)
+          # before adb is ever called.
+          script: bash .github/scripts/refocus-android-install-validate.sh
+      - name: Upload Re-Focus validation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: refocus-android-validation-diagnostics
+          path: refocus-validation-diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Prepare standalone APK artifact
         run: |
           APK="$(find refocus-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
           test -n "$APK"
-          cp "$APK" "$RUNNER_TEMP/re-focus-android-v1.0.1.apk"
-          echo "REFOCUS_APK=$RUNNER_TEMP/re-focus-android-v1.0.1.apk" >> "$GITHUB_ENV"
+          cp "$APK" "$RUNNER_TEMP/re-focus-android-v1.0.2.apk"
+          echo "REFOCUS_APK=$RUNNER_TEMP/re-focus-android-v1.0.2.apk" >> "$GITHUB_ENV"
           echo "REFOCUS_SHA256=$(sha256sum "$APK" | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: re-focus-android-apk
-          path: ${{ runner.temp }}/re-focus-android-v1.0.1.apk
+          path: ${{ runner.temp }}/re-focus-android-v1.0.2.apk
           if-no-files-found: error
           retention-days: 14
       - name: Publish signed APK and activate Shytstore listing
         if: env.REFOCUS_RELEASE_BUILT == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          APK_PATH: ${{ runner.temp }}/re-focus-android-v1.0.1.apk
+          APK_PATH: ${{ runner.temp }}/re-focus-android-v1.0.2.apk
           APK_SHA256: ${{ env.REFOCUS_SHA256 }}
         run: |
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "::error::Publish from main only, after this PR is merged."
             exit 1
           fi
-          TAG="re-focus-v1.0.1"
+          TAG="re-focus-v1.0.2"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_PATH" --clobber
           else
-            gh release create "$TAG" "$APK_PATH" --title "Re-Focus 1.0.1" --notes "Standalone Android release of Re-Focus. This app installs independently of Sheesh's Phone."
+            gh release create "$TAG" "$APK_PATH" --title "Re-Focus 1.0.2" --notes "Standalone Android release of Re-Focus. This app installs independently of Sheesh's Phone."
           fi
-          APK_URL="https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/$TAG/re-focus-android-v1.0.1.apk"
+          APK_URL="https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/$TAG/re-focus-android-v1.0.2.apk"
           MANIFEST_SHA="$(gh api repos/awwsheeshh-ui/Sheesh-s-phone/contents/store/manifest.json --jq .sha)"
           jq --arg url "$APK_URL" --arg sha "$APK_SHA256" --arg generated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
             .generatedAt=$generated |
             .apps |= map(if .id=="re-focus" then
-              .version="1.0.1" |
+              .version="1.0.2" |
               .platforms.internal.available=true |
               .platforms.internal.status="available" |
-              .platforms.android.versionCode=2 |
+              .platforms.android.versionCode=3 |
               .platforms.android.available=true |
               .platforms.android.status="available" |
               .platforms.android.apkUrl=$url |
@@ -142,7 +184,7 @@ jobs:
           ' store/manifest.json > "$RUNNER_TEMP/manifest.json"
           CONTENT="$(base64 -w 0 "$RUNNER_TEMP/manifest.json")"
           gh api --method PUT repos/awwsheeshh-ui/Sheesh-s-phone/contents/store/manifest.json \
-            -f message="Publish Re-Focus 1.0.1 in Shytstore" \
+            -f message="Publish Re-Focus 1.0.2 in Shytstore" \
             -f sha="$MANIFEST_SHA" \
             -f content="$CONTENT" >/dev/null
           echo "Published $APK_URL"

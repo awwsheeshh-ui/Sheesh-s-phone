@@ -44,7 +44,7 @@ test('Re-Focus is available inside Sheesh’s Phone and as a standalone Android 
   const app = storeManifest.apps.find(x => x.id === 're-focus');
   assert.equal(app.platforms.internal.available, true);
   assert.equal(app.platforms.android.available, true);
-  assert.equal(app.platforms.android.versionCode, 1);
+  assert.equal(app.platforms.android.versionCode, 2);
 });
 
 test('Sheesh’s Phone release workflow publishes only the signed APK', () => {
@@ -54,7 +54,15 @@ test('Sheesh’s Phone release workflow publishes only the signed APK', () => {
 });
 
 test('Standalone Re-Focus update increments version and updates its ShytStore listing', () => {
-  assert.match(refocusWorkflow, /re-focus-v1\.0\.1/);
-  assert.match(refocusWorkflow, /re-focus-android-v1\.0\.1\.apk/);
-  assert.match(refocusWorkflow, /versionCode=2/);
+  assert.match(refocusWorkflow, /re-focus-v1\.0\.2/);
+  assert.match(refocusWorkflow, /re-focus-android-v1\.0\.2\.apk/);
+  assert.match(refocusWorkflow, /versionCode=3/);
+  assert.match(refocusWorkflow, /android-emulator-runner@v2/);
+  // The install/launch chain moved into a checked-in script because the
+  // emulator action executes its `script:` input one line at a time.
+  assert.match(refocusWorkflow, /script: bash \.github\/scripts\/refocus-android-install-validate\.sh/);
+  assert.match(refocusWorkflow, /api-level: 36/);
+  const validateScript = readFileSync('.github/scripts/refocus-android-install-validate.sh', 'utf8');
+  assert.match(validateScript, /install -r -t/);
+  assert.match(validateScript, /am start -W/);
 });
