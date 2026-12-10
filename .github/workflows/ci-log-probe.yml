@@ -24,20 +24,20 @@ jobs:
       - name: Copy the run log into an issue
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ inputs.run_id || '48647568951' }}
+          RUN_IDS: ${{ inputs.run_id || '48644186699 48644316161' }}
           REPO: ${{ github.repository }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -u
           mkdir -p out
-          gh run view "$RUN_ID" --log > out/full.log 2> out/full.err || true
-          gh run view "$RUN_ID" --log-failed > out/failed.log 2>> out/full.err || true
-          wc -c out/full.log out/failed.log || true
-          # Keep the emulator/install step verbatim, it is the one that fails.
-          grep -F 'Install APK with Android Package Manager (Android 16)' out/full.log > out/install-step.log || true
-          tail -n 400 out/full.log > out/tail.log || true
-          cat out/full.err >> out/tail.log || true
-          cat out/install-step.log out/tail.log > out/report.log
+          : > out/report.log
+          for RUN_ID in $RUN_IDS; do
+            echo "===== RUN $RUN_ID =====" >> out/report.log
+            gh run view "$RUN_ID" --log > "out/$RUN_ID.log" 2>> out/report.log || true
+            wc -c "out/$RUN_ID.log" >> out/report.log || true
+            grep -F 'Install APK with Android Package Manager (Android 16)' "out/$RUN_ID.log" | tail -n 120 | sed 's/^[0-9T:.Z-]* //' >> out/report.log || true
+            echo "" >> out/report.log
+          done
           wc -c out/report.log
           ISSUE=$(gh api -X POST "repos/$REPO/issues" \
             -f title="CI log probe $RUN_ID (temporary)" \
