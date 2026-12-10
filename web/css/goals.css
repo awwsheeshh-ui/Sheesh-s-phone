@@ -293,3 +293,31 @@
 #goalsView .lg-milestone-actions button{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:88px;min-height:42px;padding:10px 16px;border:1px solid #51496a;border-radius:11px;background:#292535;color:#e9e3f7;font:inherit;font-size:13px;font-weight:650;white-space:nowrap;line-height:1.2}
 #goalsView .lg-milestone-actions button[type=submit]{min-width:76px;background:#7865df;border-color:#7865df;color:#fff}
 #goalsView .lg-milestone-actions button:active{transform:scale(.97)}
+
+
+/* Goal detail polish: meaningful action menu, clickable life-area breadcrumb and task hierarchy */
+#goalsView .lg-cover-wrap{position:relative;isolation:isolate}
+#goalsView .lg-cover-control{z-index:4}
+#goalsView .lg-goal-menu{position:absolute;z-index:12;top:54px;right:12px;width:min(245px,calc(100vw - 56px));padding:7px;border:1px solid #ffffff18;border-radius:17px;background:#25232cf5;box-shadow:0 16px 42px #000b;backdrop-filter:blur(20px)}
+#goalsView .lg-goal-menu[hidden]{display:none!important}
+#goalsView .lg-goal-menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:45px;padding:10px 12px;border:0;border-radius:11px;background:transparent;color:#eae7f0;text-align:left;font:500 13px system-ui}
+#goalsView .lg-goal-menu button:active{background:#ffffff12}
+#goalsView .lg-goal-menu button span{flex:1}
+#goalsView .lg-goal-menu button.danger{color:#ff858e}
+#goalsView .lg-hero-area.lg-area-crumb{display:inline-flex;align-items:center;gap:8px;width:auto;max-width:100%;padding:5px 0;margin:0 0 8px;border:0;background:transparent;color:#aaa4b5;font:500 13px system-ui;text-align:left}
+#goalsView .lg-hero-area.lg-area-crumb:active{color:#c4b7ff}
+#goalsView .lg-detail-hero h2{letter-spacing:-.035em;line-height:1.08}
+#goalsView .lg-hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#goalsView .lg-hero-meta>span{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 12px;border:1px dashed #ffffff24;border-radius:999px;background:#ffffff04;color:#b9b3c3;font-size:12px}
+#goalsView .lg-task-expand{padding:2px 0}
+#goalsView .lg-task-row{gap:7px}
+#goalsView .lg-task-item-clean{min-width:0;border-radius:12px}
+#goalsView .lg-task-item-copy strong{font-size:14px;line-height:1.35}
+#goalsView .lg-task-item-copy small{font-size:11px}
+#goalsView .lg-task-check{width:27px;height:27px;flex-basis:27px;border-radius:9px}
+#goalsView .lg-subtask-inline{padding:8px 0 8px 4px;font-size:12px}
+#goalsView .lg-subtask-inline input{width:19px;height:19px;flex-basis:19px;border-radius:6px}
+#goalsView .lg-task-sublist{margin-left:12px;padding:4px 4px 12px 19px;border-left:1px solid #ffffff18}
+#goalsView .lg-task-page-add{display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:50%;background:#6652e8;color:#fff}
+#goalsView .lg-task-page-add svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+@media(prefers-reduced-motion:no-preference){#goalsView .lg-goal-menu{animation:lg-menu-in .16s ease-out}@keyframes lg-menu-in{from{opacity:0;transform:translateY(-5px) scale(.98)}to{opacity:1;transform:none}}}
