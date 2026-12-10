@@ -2293,3 +2293,108 @@ body[data-theme="light"] .rumi-perm-pill.ok{background:#1f9d6524;color:#17794c}
 /* To-do editor is a true full-screen layer, including when launched from embedded Shyt Lyf. */
 .task-editor{position:fixed!important;inset:0!important;width:100vw;height:100vh;height:100dvh;min-height:100vh;box-sizing:border-box;z-index:1000!important;overflow:hidden}
 .task-editor .task-body{min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+
+
+/* Gallery 2.0 — reference-inspired media library */
+#galleryView{background:#090a0e;color:#f5f4fa;overflow:hidden}
+#galleryView .gallery-header{position:relative;z-index:12;gap:10px;padding:calc(env(safe-area-inset-top) + 13px) 16px 10px}
+#galleryView .gallery-title{min-width:0}
+#galleryView .gallery-title .eyebrow{margin:0 0 2px;font-size:9px;letter-spacing:.16em;color:#8e899c}
+#galleryView .gallery-title h2{font-size:25px;letter-spacing:-.04em}
+#galleryView .gallery-icon-btn{width:38px;height:38px;flex:0 0 38px;border:1px solid #ffffff16;border-radius:50%;background:#ffffff0b;color:#eae7f2;font-size:23px;display:grid;place-items:center}
+#galleryView .gallery-search-wrap{display:flex;gap:8px;margin:0 16px 12px}
+#galleryView .gallery-search-wrap.hidden{display:none}
+#galleryView .gallery-search-wrap input{flex:1;min-width:0;padding:11px 13px;border:1px solid #ffffff20;border-radius:14px;background:#1b1a22;color:#fff}
+#galleryView .gallery-search-wrap button{width:38px;border-radius:12px;background:#ffffff12;color:#fff;font-size:20px}
+#galleryView .gallery-tabs{position:relative;z-index:4;display:flex;width:max-content;margin:4px auto 13px;padding:4px;border:1px solid #ffffff12;border-radius:30px;background:#1c1b22;gap:3px}
+#galleryView .gallery-tabs button{min-width:105px;padding:9px 18px;border:0;border-radius:24px;background:transparent;color:#aaa5b4;font-size:13px;font-weight:650}
+#galleryView .gallery-tabs button.active{background:#f1eff7;color:#17151c;box-shadow:0 2px 10px #0005}
+#galleryView .gallery-menu{position:absolute;z-index:35;top:calc(env(safe-area-inset-top) + 58px);right:14px;width:218px;padding:7px;border:1px solid #ffffff18;border-radius:16px;background:#24222b;box-shadow:0 16px 42px #000b}
+#galleryView .gallery-menu.hidden{display:none}
+#galleryView .gallery-menu button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 11px;border:0;border-radius:10px;background:transparent;color:#f1eef7;text-align:left;font-size:13px}
+#galleryView .gallery-menu button:active{background:#ffffff12}
+#galleryView .gallery-menu button span{color:#a99de3;font-size:11px}
+#galleryView .gallery-subnav{display:flex;align-items:center;gap:7px;padding:0 15px 12px}
+#galleryView .gallery-subnav>button{padding:7px 13px;border:1px solid #ffffff15;border-radius:20px;background:#ffffff08;color:#b9b4c3;font-size:11px}
+#galleryView .gallery-subnav>button.active{background:#eae6f4;color:#1a1720;border-color:#eae6f4}
+#galleryView .gallery-subnav-spacer{flex:1}
+#galleryView .gallery-subnav>#galleryImport,#galleryView .gallery-subnav>#gallerySync{width:34px;height:34px;padding:0;border-radius:50%;font-size:20px}
+#galleryView .gallery-status{margin:0 15px 8px;padding:6px 2px;background:transparent;color:#777282;font-size:10px}
+#galleryView .gallery-selection-bar{position:relative;z-index:8;display:flex;align-items:center;gap:5px;margin:0 12px 9px;padding:7px;border:1px solid #ffffff19;border-radius:15px;background:#24212b}
+#galleryView .gallery-selection-bar.hidden{display:none}
+#galleryView .gallery-selection-bar span{flex:1;min-width:48px;color:#f5f2fa;font-size:11px;font-weight:700}
+#galleryView .gallery-selection-bar button{padding:8px 9px;border-radius:10px;background:#ffffff10;color:#e8e3f1;font-size:10px;font-weight:650}
+#galleryView .gallery-selection-bar #gallerySelectionDelete{background:#b84d67;color:#fff}
+#galleryView .gallery-selection-bar #gallerySelectionCancel{padding:6px 9px;font-size:17px}
+#galleryView .gallery-album-strip{display:flex;gap:7px;overflow-x:auto;padding:0 15px 11px;scrollbar-width:none}
+#galleryView .gallery-album-strip button{flex:0 0 auto;padding:8px 13px;border:1px solid #ffffff15;border-radius:20px;background:#ffffff08;color:#c5bfce;font-size:11px}
+#galleryView .gallery-album-strip button.active{background:#dcd5f5;color:#201c2a;border-color:#dcd5f5}
+#galleryView .gallery-grid{flex:1;min-height:0;overflow:auto;align-content:start;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:clamp(104px,31vw,142px);gap:3px;padding:0 3px calc(env(safe-area-inset-bottom) + 28px)}
+#galleryView .gallery-day-heading{grid-column:1/-1;padding:13px 9px 7px;color:#e9e5f0;font-size:12px;font-weight:750;letter-spacing:.01em}
+#galleryView .gallery-item{border-radius:2px;background:#1b1921;outline-offset:-3px}
+#galleryView .gallery-item.selected{outline:3px solid #b6a7ff;outline-offset:-3px}
+#galleryView .gallery-item .gallery-select-mark{top:7px;right:7px;width:23px;height:23px;border:1px solid #ffffff99;background:#1119;color:#fff;font-size:12px}
+#galleryView .gallery-item.selected .gallery-select-mark{background:#a99af4;border-color:#a99af4;color:#1b1727}
+#galleryView .gallery-fav-mark{position:absolute;top:8px;left:8px;color:#ff91ae;text-shadow:0 1px 5px #000;font-size:13px}
+#galleryView .gallery-item>span:not(.gallery-select-mark):not(.gallery-play-badge):not(.gallery-fav-mark){font-size:9px}
+#galleryView .gallery-grid.list-mode{display:flex;flex-direction:column;gap:2px;padding:0 12px 35px}
+#galleryView .gallery-grid.list-mode .gallery-day-heading{padding:13px 3px 6px}
+#galleryView .gallery-grid.list-mode .gallery-item{display:flex;align-items:center;gap:12px;width:100%;height:76px;flex:0 0 76px;padding:7px;border-radius:12px;background:#19171f;text-align:left}
+#galleryView .gallery-grid.list-mode .gallery-item img,#galleryView .gallery-grid.list-mode .gallery-item video{width:60px;height:60px;flex:0 0 60px;border-radius:8px;object-fit:cover}
+#galleryView .gallery-grid.list-mode .gallery-item>span:not(.gallery-select-mark):not(.gallery-play-badge):not(.gallery-fav-mark){position:static;flex:1;min-width:0;padding:0;background:none;font-size:11px}
+#galleryView .gallery-grid.compact-mode{grid-auto-rows:clamp(76px,23vw,100px);gap:2px}
+#galleryView .gallery-albums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:5px 15px calc(env(safe-area-inset-bottom) + 30px);overflow:auto;align-content:start}
+#galleryView .gallery-albums.hidden{display:none}
+#galleryView .gallery-album-card,#galleryView .gallery-album-create{display:flex;min-width:0;flex-direction:column;gap:5px;padding:0;border:0;background:transparent;color:#f2eef8;text-align:left}
+#galleryView .gallery-album-cover,#galleryView .gallery-album-create>span{display:grid;place-items:center;width:100%;aspect-ratio:1.35;border:1px solid #ffffff12;border-radius:13px;background:linear-gradient(140deg,#302b3b,#19171f);color:#b8aaf2;font-size:29px;overflow:hidden}
+#galleryView .gallery-album-cover img{width:100%;height:100%;object-fit:cover}
+#galleryView .gallery-album-create>span{border:1px dashed #71698a;background:#201e28;font-size:30px}
+#galleryView .gallery-album-card strong,#galleryView .gallery-album-create b{font-size:12px;font-weight:700}
+#galleryView .gallery-album-card small,#galleryView .gallery-trash-card small{color:#8f899c;font-size:10px}
+#galleryView .gallery-trash-card{grid-column:1/-1;display:grid;grid-template-columns:48px 1fr auto;grid-template-rows:auto auto;align-items:center;column-gap:12px;margin-top:10px;padding:13px;border:1px solid #ffffff13;border-radius:15px;background:#211e28;color:#f0edf6;text-align:left}
+#galleryView .gallery-trash-card>span{grid-row:1/3;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#332a3b;color:#c9baff;font-size:22px}
+#galleryView .gallery-trash-card strong{font-size:12px}
+#galleryView .gallery-trash-card i{grid-column:3;grid-row:1/3;color:#b9aaf4;font-size:20px}
+#galleryView .gallery-viewer{inset:0;z-index:90;padding:0 10px calc(env(safe-area-inset-bottom) + 15px);background:#050508;justify-content:center}
+#galleryView .gallery-viewer-header{position:absolute;top:calc(env(safe-area-inset-top) + 6px);left:12px;right:12px;display:flex;align-items:center;gap:12px}
+#galleryView .gallery-viewer-header>button{width:40px;height:40px;border-radius:50%;background:#ffffff15;color:#fff;font-size:24px}
+#galleryView .gallery-viewer-header>div{flex:1;display:grid;gap:2px}
+#galleryView .gallery-viewer-header strong{font-size:13px}
+#galleryView .gallery-viewer-header small{color:#a8a1b3;font-size:10px}
+#galleryView .gallery-viewer>button#galleryViewerClose{position:static}
+#galleryView .gallery-viewer>button#galleryViewerMore{position:static}
+#galleryView .gallery-viewer img,#galleryView .gallery-viewer video{max-width:100%;max-height:72%;object-fit:contain;border-radius:3px}
+#galleryView .gallery-viewer p{max-width:90%;color:#d0cbd8;font-size:11px}
+#galleryView .gallery-viewer-actions{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 14px);left:12px;right:12px;display:flex;justify-content:space-around;gap:8px;padding:8px;border:1px solid #ffffff18;border-radius:25px;background:#26232dbb;backdrop-filter:blur(18px)}
+#galleryView .gallery-viewer-actions button{flex:1;padding:10px 5px;border-radius:18px;background:#ffffff0b;color:#eeeaf5;font-size:11px}
+#galleryView .gallery-sheet-backdrop,#galleryView .gallery-trash-lock{position:absolute;inset:0;z-index:110;display:flex;align-items:flex-end;justify-content:center;background:#0009;backdrop-filter:blur(5px)}
+#galleryView .gallery-sheet-backdrop.hidden,#galleryView .gallery-trash-lock.hidden{display:none}
+#galleryView .gallery-sheet{width:100%;max-height:78%;overflow:auto;padding:9px 18px calc(env(safe-area-inset-bottom) + 20px);border:1px solid #ffffff18;border-bottom:0;border-radius:24px 24px 0 0;background:#211f28;box-shadow:0 -14px 40px #0007}
+#galleryView .gallery-sheet-grabber{width:38px;height:4px;margin:0 auto 14px;border-radius:4px;background:#696273}
+#galleryView .gallery-sheet>header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#galleryView .gallery-sheet h3{margin:0;font-size:17px}
+#galleryView .gallery-sheet>header button{width:32px;height:32px;border-radius:50%;background:#ffffff12;color:#fff;font-size:19px}
+#galleryView .gallery-sheet-copy{color:#a9a2b4;font-size:11px;line-height:1.5}
+#galleryView .gallery-album-options{display:grid;gap:7px;margin:12px 0}
+#galleryView .gallery-album-options button{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid #ffffff10;border-radius:12px;background:#ffffff08;color:#f1edf8;text-align:left}
+#galleryView .gallery-album-options button span{color:#b9a9f0;font-size:19px}
+#galleryView .gallery-album-options button i{margin-left:auto;color:#8d849e}
+#galleryView .gallery-new-album-form{display:flex;gap:8px;margin:12px 0}
+#galleryView .gallery-new-album-form input{flex:1;min-width:0;padding:12px;border:1px solid #514a60;border-radius:11px;background:#15141b;color:#fff}
+#galleryView .gallery-new-album-form button{padding:0 14px;border-radius:11px;background:#8c7be8;color:#171322;font-size:11px;font-weight:750}
+#galleryView .gallery-create-album-form{display:grid}
+#galleryView .gallery-create-album-form label{color:#aaa2b5;font-size:11px}
+#galleryView .gallery-create-album-form button{min-height:42px}
+#galleryView .gallery-sheet-cancel{width:100%;padding:12px;border-radius:12px;background:#ffffff0b;color:#ddd7e8}
+#galleryView .gallery-settings-options{display:grid;gap:7px}
+#galleryView .gallery-settings-options button{padding:13px;border:1px solid #ffffff12;border-radius:11px;background:#ffffff08;color:#eeeaf5;text-align:left}
+#galleryView .gallery-trash-lock{z-index:120;align-items:center;padding:24px}
+#galleryView .gallery-trash-lock section{width:min(100%,340px);padding:24px;border:1px solid #ffffff20;border-radius:23px;background:#24212c;text-align:center;box-shadow:0 18px 55px #000b}
+#galleryView .gallery-lock-icon{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 12px;border-radius:18px;background:#39314b;color:#c4b5ff;font-size:28px}
+#galleryView .gallery-trash-lock h3{margin:0 0 7px;font-size:18px}
+#galleryView .gallery-trash-lock p{color:#aaa3b4;font-size:11px;line-height:1.5}
+#galleryView .gallery-trash-lock input{box-sizing:border-box;width:100%;margin:12px 0;padding:13px;border:1px solid #544c65;border-radius:12px;background:#17151d;color:#fff;text-align:center;letter-spacing:.25em}
+#galleryView .gallery-trash-lock button{width:100%;margin-top:7px;padding:12px;border-radius:12px;background:#8c7be8;color:#171322;font-weight:750}
+#galleryView .gallery-trash-lock button+button{background:#ffffff0d;color:#e9e4f1}
+#galleryView .gallery-trash-lock small{display:block;min-height:16px;margin-top:8px;color:#f0a2b2;font-size:10px}
+@media(min-width:600px){#galleryView .gallery-grid{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:145px}#galleryView .gallery-albums{grid-template-columns:repeat(4,minmax(0,1fr))}}
