@@ -102,11 +102,18 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$APK"
       - name: Install APK with Android Package Manager (Android 16)
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted Linux runners may not expose KVM; explicitly allow
+          # the Android emulator's software CPU translator instead of failing
+          # immediately with "-accel off is not supported".
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: |
             APK="$(find refocus-standalone/build/outputs/apk/release -name '*.apk' -type f 2>/dev/null | head -n 1 || true)"
