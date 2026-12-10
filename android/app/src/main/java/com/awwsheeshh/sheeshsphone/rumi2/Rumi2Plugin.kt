@@ -23,7 +23,6 @@ class Rumi2Plugin : Plugin() {
             val obj = runCatching { JSObject(payloadJson) }.getOrElse { JSObject() }
             notifyListeners(eventName, obj)
         }
-        Rumi2ProactiveWorker.ensureScheduled(context)
     }
 
     override fun handleOnDestroy() {

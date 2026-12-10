@@ -1870,6 +1870,15 @@
       };
     }
   };
+  // API secrets are managed by a dedicated Android Keystore vault. No fallback
+  // writes credentials to localStorage, SQLite KV, preferences, or backups.
+  const getOrbiSecretPlugin = () => window.Capacitor?.Plugins?.OrbiSecrets || capPlugins.OrbiSecrets || null;
+  const orbiSecrets = {
+    async set(provider, secret) { const p = getOrbiSecretPlugin(); return p?.save ? await p.save({ provider, secret }) : { ok: false, unsupported: true }; },
+    async has(provider) { const p = getOrbiSecretPlugin(); return p?.has ? await p.has({ provider }) : { present: false, unsupported: true }; },
+    async get(provider) { const p = getOrbiSecretPlugin(); return p?.get ? await p.get({ provider }) : { secret: '', unsupported: true }; },
+    async remove(provider) { const p = getOrbiSecretPlugin(); return p?.remove ? await p.remove({ provider }) : { ok: false, unsupported: true }; }
+  };
   // The plugin is optional: never let a missing RumiAi break the bridge.
   const getRumiPluginSafe = () => { try { return getRumiAiPlugin(); } catch (_) { return null; } };
 
@@ -1882,7 +1891,8 @@
     async getUsageSample(windowMinutes) { const p = capPlugins.RumiCompanion; return p?.getUsageSample ? await p.getUsageSample({ windowMinutes }) : { ok: false, unsupported: true }; },
     async getReminderCapability() { const p = capPlugins.RumiCompanion; return p?.getReminderCapability ? await p.getReminderCapability() : { ok: false, unsupported: true }; },
     async openExactAlarmSettings() { const p = capPlugins.RumiCompanion; return p?.openExactAlarmSettings ? await p.openExactAlarmSettings() : { ok: false, unsupported: true }; },
-    async getBackupBoundary() { const p = capPlugins.RumiCompanion; return p?.getBackupBoundary ? await p.getBackupBoundary() : { ok: false, unsupported: true }; }
+    async getBackupBoundary() { const p = capPlugins.RumiCompanion; return p?.getBackupBoundary ? await p.getBackupBoundary() : { ok: false, unsupported: true }; },
+    async exportLegacyOrbiData() { const p = capPlugins.RumiCompanion; return p?.exportLegacyOrbiData ? await p.exportLegacyOrbiData() : { ok: false, unsupported: true }; }
   };
 
   window.SheeshPlatform = {
@@ -1915,6 +1925,7 @@
     syncThemeWithNative,
     rumiOverlay,
     rumiAi,
+    orbiSecrets,
     rumiCompanion,
     isOnline: () => navigator.onLine !== false,
     callLocal: dispatchLocalServerless

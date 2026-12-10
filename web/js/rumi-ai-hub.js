@@ -12,7 +12,7 @@
  * their historic ids and decides which one is live.
  */
 (function () {
-  const CHAT_PAGES = { chat: 'chat', memory: 'memory', nudges: 'nudges' };
+  const CHAT_PAGES = { chat: 'chat', memory: 'memory', nudges: 'nudges', providers: 'providers' };
   let page = 'chat';
   let wired = false;
 
@@ -31,16 +31,25 @@
     setNav();
     const chatWrap = el('hubChatWrap');
     const aiWrap = el('hubAiWrap');
+    const providersWrap = el('hubProvidersWrap');
     if (page === 'model') {
       if (chatWrap) chatWrap.classList.add('hidden');
+      if (providersWrap) providersWrap.classList.add('hidden');
       if (aiWrap) aiWrap.classList.remove('hidden');
       // The diagnostics screen subscribes to native events while open. It is
       // opened exactly when its page is live and closed when it is not, so a
       // tool call can never have two executors.
       try { window.RumiAi?.open?.(); } catch (_) {}
+    } else if (page === 'providers') {
+      try { window.RumiAi?.close?.(); } catch (_) {}
+      if (chatWrap) chatWrap.classList.add('hidden');
+      if (aiWrap) aiWrap.classList.add('hidden');
+      if (providersWrap) providersWrap.classList.remove('hidden');
+      try { window.OrbiProviderSettings?.mount?.(el('orbiProvidersView'), window.OrbiProviderCore?.create?.()); } catch (_) {}
     } else {
       try { window.RumiAi?.close?.(); } catch (_) {}
       if (aiWrap) aiWrap.classList.add('hidden');
+      if (providersWrap) providersWrap.classList.add('hidden');
       if (chatWrap) chatWrap.classList.remove('hidden');
       try { await window.RumiChatUI?.open?.({ tab: page }); } catch (_) {}
       try { window.RumiChatUI?.setTab?.(page); } catch (_) {}
@@ -55,7 +64,7 @@
       if (pageBtn && el('rumiHubView')?.contains(pageBtn)) { show(pageBtn.dataset.hubPage); return; }
       if (e.target.closest?.('[data-hub-back]') && el('rumiHubView')?.contains(e.target)) {
         try { window.RumiAi?.close?.(); } catch (_) {}
-        window.ShytphoneOpenApp?.('rumiHome');
+      window.ShytphoneOpenApp?.('rumiHome');
       }
     });
   }

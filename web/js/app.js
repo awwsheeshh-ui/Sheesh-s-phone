@@ -59,7 +59,6 @@
   const rumiAiView=document.getElementById('rumiAiView');
   const rumiChatView=document.getElementById('rumiChatView');
   const rumiHubView=document.getElementById('rumiHubView');
-  const rumi2View=document.getElementById('rumi2View');
   const claudeRumiView=document.getElementById('claudeRumiView');
   const sheeshLyfView = document.getElementById('sheeshLyfView');
   const sheeshLyf2View = document.getElementById('sheeshLyf2View');
@@ -401,10 +400,10 @@
     const statusEl=document.getElementById('rumiAiStatus');
     const noteEl=document.getElementById('rumiAiNote');
     const ai=window.SheeshPlatform?.rumiAi;
-    if(openBtn)openBtn.onclick=()=>{if(window.ShytphoneOpenApp)window.ShytphoneOpenApp('rumiAi');else window.RumiAi?.open?.()};
+    if(openBtn)openBtn.onclick=()=>{if(window.ShytphoneOpenApp){window.ShytphoneOpenApp('orbiAi');setTimeout(()=>window.RumiAiHub?.show?.('model'),0)}else window.RumiAi?.open?.()};
     if(gateBtn)gateBtn.onclick=async()=>{
       if(!window.confirm('The acceptance test runs for several minutes and needs about 2.6 GB of model storage. Continue?'))return;
-      if(window.ShytphoneOpenApp)window.ShytphoneOpenApp('rumiAi');
+      if(window.ShytphoneOpenApp){window.ShytphoneOpenApp('orbiAi');setTimeout(()=>window.RumiAiHub?.show?.('model'),0)}
       gateBtn.disabled=true;
       try{await window.RumiAi?.refresh?.();await ai?.runAcceptanceTest({offline:false})}catch(_){}
       gateBtn.disabled=false;
@@ -1430,10 +1429,11 @@
   }
 
   function openApp(name) {
+    if (name !== 'orbiAi') window.ShytphonePreviousApp = name;
+    window.ShytphoneActiveApp = name;
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, galleryProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView].forEach(v => v && v.classList.add('hidden'));
-    // The diagnostics screen keeps a native event subscription while open. Left
+    [galleryView, galleryProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
     // subscribed behind another view it became a second executor for tool calls
     // the chat was already answering, and two tool-result turns desynced the
     // conversation. Leaving any view drops it; the hub re-opens it per page.
@@ -1466,23 +1466,13 @@
     if (name === 'records') { recordsView?.classList.remove('hidden'); window.ShytphoneRecords?.open(); }
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
     if (name === 'rumiDaily') { rumiDailyView?.classList.remove('hidden'); window.RumiIntegration?.openView?.(); }
-    // The chatbox and the diagnostics are pages of one app now. Old route names
-    // keep working and choose the page, so every existing entry point lands
-    // where it used to.
-    if (name === 'geminiRumi' || name === 'rumi2') {
-      rumi2View?.classList.remove('hidden');
-      runRumiOpen(rumi2View, 'Gemini Rumi', () => {
-        const instance = window.__rumi2App || (window.__rumi2App = window.Rumi2App?.createRumi2App?.());
-        return instance?.open?.();
-      }, () => !!window.Rumi2App, 'rumi2:ready');
+    if (name === 'orbiAi') {
+      rumiHubView?.classList.remove('hidden');
+      runRumiOpen(rumiHubView, 'Orbi AI', () => window.RumiAiHub?.open?.({ page: 'chat' }), () => !!window.RumiAiHub?.open, null, true);
     }
     if (name === 'claudeRumi') {
       claudeRumiView?.classList.remove('hidden');
-      runRumiOpen(claudeRumiView, 'Claude Rumi', () => window.ClaudeRumiApp?.open?.(claudeRumiView), () => !!window.ClaudeRumiApp?.open, 'claude-rumi:ready');
-    }
-    if (name === 'rumiAi' || name === 'rumiChat' || name === 'rumiAiHub') {
-      rumiHubView?.classList.remove('hidden');
-      runRumiOpen(rumiHubView, 'Rumi AI', () => window.RumiAiHub?.open?.({ page: name === 'rumiAi' ? 'model' : 'chat' }), () => !!window.RumiAiHub?.open, null, true);
+      runRumiOpen(claudeRumiView, 'Claude AI', () => window.ClaudeRumiApp?.open?.(claudeRumiView), () => !!window.ClaudeRumiApp?.open, 'claude-rumi:ready');
     }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
@@ -1509,8 +1499,7 @@
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, galleryProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, rumi2View, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
-    try { window.RumiAi?.close?.(); } catch (_) {}
+    [galleryView, galleryProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));    try { window.RumiAi?.close?.(); } catch (_) {}
     try { window.ClaudeRumiApp?.close?.(); } catch (_) {}
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
@@ -1545,8 +1534,7 @@
     if (!noteEditor?.classList.contains('hidden')) { try{saveCurrentNote()}catch(_){} noteEditor.classList.add('hidden');currentNoteId=null;formatToolbar?.classList.remove('open');return true; }
     if (refocusView && !refocusView.classList.contains('hidden') && window.ShytphoneRefocus?.back?.()) return true;
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, galleryProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, rumi2View].some(v=>v&&!v.classList.contains('hidden'));
-    if(!anyOpen)return false;
+    const anyOpen=[galleryView, galleryProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].some(v=>v&&!v.classList.contains('hidden'));    if(!anyOpen)return false;
     closeApp();
     return true;
   }

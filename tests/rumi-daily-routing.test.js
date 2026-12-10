@@ -141,11 +141,11 @@ test('bubble routes land on the page they are labelled with', async () => {
   };
 
   await go('rumi-chat');
-  assert.deepEqual(opened.at(-1), 'rumiAiHub', 'the chat button opens the one AI app');
+  assert.deepEqual(opened.at(-1), 'orbiAi', 'the chat button opens the Orbi AI app');
   assert.deepEqual(pages.at(-1), 'chat', 'on its chat page');
 
   await go('memory');
-  assert.deepEqual(opened.at(-1), 'rumiAiHub'); assert.deepEqual(pages.at(-1), 'memory', 'memory management is a hub page');
+  assert.deepEqual(opened.at(-1), 'orbiAi'); assert.deepEqual(pages.at(-1), 'memory', 'memory management is a hub page');
 
   await go('nudges');
   assert.deepEqual(pages.at(-1), 'nudges', 'and so are the nudge controls');

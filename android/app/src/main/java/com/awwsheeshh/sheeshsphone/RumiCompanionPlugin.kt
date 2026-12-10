@@ -99,4 +99,24 @@ class RumiCompanionPlugin : Plugin() {
             .put("excluded", JSONArray(listOf("Private/sensitive memories", "Review inbox", "Chat history", "Nudge settings and state", "Outbox and action ledger", "'Don't suggest again' rules", "The on-device model (rumi-ai/)")))
             .put("note", "Auto Backup cannot exclude single database tables; sensitive data is therefore kept in noBackupFilesDir instead of the database."))
     }
+
+    /** One-time bridge to migrate Gemini Rumi's independent memory/chat store into Orbi. */
+    @PluginMethod
+    fun exportLegacyOrbiData(call: PluginCall) {
+        try {
+            val legacy = com.awwsheeshh.sheeshsphone.rumi2.Rumi2Database.getInstance(context)
+            val sessions = legacy.listSessions(100)
+            val messages = JSONArray()
+            var remaining = 500
+            for (i in sessions.length() - 1 downTo 0) {
+                if (remaining <= 0) break
+                val session = sessions.optJSONObject(i) ?: continue
+                val rows = legacy.listMessages(session.optString("id"), minOf(remaining, 200))
+                for (j in 0 until rows.length()) { messages.put(rows.getJSONObject(j)); remaining-- }
+            }
+            call.resolve(JSObject().put("ok", true)
+                .put("memories", legacy.listMemories(includePrivate = true))
+                .put("sessions", sessions).put("messages", messages))
+        } catch (error: Exception) { call.resolve(JSObject().put("ok", false).put("error", "legacy_data_unavailable")) }
+    }
 }
