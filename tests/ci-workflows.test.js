@@ -228,3 +228,33 @@ test('the publisher never rewrites an already published version', () => {
   assert.equal(steps[releaseIndex].if, "steps.guard.outputs.skip != 'true'", 'publishing is skipped');
   assert.match(steps[catalogIndex].if, /skip != 'true'/, 'the catalog is not rewritten either');
 });
+
+test('callers only read outputs the reusable workflow declares', () => {
+  // `needs.build.outputs.version` silently resolved to an empty string, which
+  // created a "syllabus-tracker-v" tag and a catalog entry with no version.
+  for (const name of entryFiles) {
+    const doc = docs[name];
+    const text = read(name);
+    const seen = [...text.matchAll(/needs\.([A-Za-z0-9_-]+)\.outputs\.([A-Za-z0-9_-]+)/g)];
+    for (const [, jobId, output] of seen) {
+      const job = doc.jobs[jobId];
+      assert.ok(job, `${name}: needs.${jobId} exists`);
+      if (!job.uses) continue;
+      const spec = reusableSpec[job.uses];
+      assert.ok(spec.outputs && output in spec.outputs, `${name}: ${jobId} declares output "${output}"`);
+    }
+  }
+});
+
+test('the publisher refuses a release identity with an empty version', () => {
+  const doc = docs['reusable-shytstore-publish.yml'];
+  const steps = doc.jobs.publish.steps;
+  const guard = steps.find(step => /malformed release identity/.test(step.name));
+  assert.ok(guard, 'an empty tag or version is rejected before anything is written');
+  const source = read('reusable-shytstore-publish.yml');
+  assert.match(source, /Refusing to publish/, 'the refusal is explicit in the annotation');
+  const guardIndex = steps.indexOf(guard);
+  for (const later of ['Skip versions that are already in the catalog', "Publish the app's own release"]) {
+    assert.ok(steps.findIndex(step => step.name === later) > guardIndex, `${later} runs after the check`);
+  }
+});

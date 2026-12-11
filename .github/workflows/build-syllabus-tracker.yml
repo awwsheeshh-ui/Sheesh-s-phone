@@ -106,15 +106,15 @@ jobs:
       contents: write
     with:
       app-id: 'syllabus-tracker'
-      tag: 'syllabus-tracker-v${{ needs.build.outputs.version }}'
-      title: 'Syllabus Tracker ${{ needs.build.outputs.version }}'
+      tag: 'syllabus-tracker-v${{ needs.build.outputs.version-name }}'
+      title: 'Syllabus Tracker ${{ needs.build.outputs.version-name }}'
       artifact-name: 'syllabus-tracker-android-apk'
-      apk-name: 'syllabus-tracker-android-v${{ needs.build.outputs.version }}.apk'
-      version: ${{ needs.build.outputs.version }}
+      apk-name: 'syllabus-tracker-android-v${{ needs.build.outputs.version-name }}.apk'
+      version: ${{ needs.build.outputs.version-name }}
       version-code: ${{ needs.build.outputs.version-code }}
       sha256: ${{ needs.build.outputs.apk-sha256 }}
       publish-checksum: true
       changelog: ${{ needs.build.outputs.changelog }}
       notes: 'Standalone Android release of Syllabus Tracker. Installs and updates independently of Sheesh''s Phone.'
-      catalog-message: 'Publish Syllabus Tracker ${{ needs.build.outputs.version }} in Shytstore'
+      catalog-message: 'Publish Syllabus Tracker ${{ needs.build.outputs.version-name }} in Shytstore'
       require-main: true

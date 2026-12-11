@@ -108,6 +108,29 @@ jobs:
             exit 1
           fi
 
+      - name: Refuse a malformed release identity
+        env:
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
+          VERSION_CODE: ${{ inputs.version-code }}
+          APK_NAME: ${{ inputs.apk-name }}
+        run: |
+          set -euo pipefail
+          # An unresolved expression upstream arrives as an empty string and would
+          # otherwise create a tag like "app-v" and a catalog entry with no version.
+          for pair in "tag:$TAG" "version:$VERSION" "version-code:$VERSION_CODE" "apk-name:$APK_NAME"; do
+            name="${pair%%:*}"
+            value="${pair#*:}"
+            if [ -z "$value" ]; then
+              echo "::error::Refusing to publish: \"$name\" resolved to an empty value. Check the caller's needs.<job>.outputs mapping."
+              exit 1
+            fi
+          done
+          case "$TAG" in
+            *-v|*-v.) echo "::error::Refusing to publish: tag \"$TAG\" has no version in it."; exit 1 ;;
+          esac
+          echo "Publishing $APK_NAME as $TAG ($VERSION, code $VERSION_CODE)."
+
       - name: Skip versions that are already in the catalog
         id: guard
         if: inputs.app-id != ''

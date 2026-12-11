@@ -183,7 +183,7 @@ test('the Syllabus Tracker workflow publishes only its own package and catalog e
   assert.match(workflow, /:syllabus-tracker-standalone:assembleRelease/);
   assert.match(workflow, /:syllabus-tracker-standalone:assembleDebug/);
   assert.match(workflow, /app-id: 'syllabus-tracker'/, 'only its own catalog entry');
-  assert.match(workflow, /tag: 'syllabus-tracker-v\$\{\{ needs\.build\.outputs\.version \}\}'/);
+  assert.match(workflow, /tag: 'syllabus-tracker-v\$\{\{ needs\.build\.outputs\.version-name \}\}'/);
   assert.match(publisher, /if \[ "\$GITHUB_REF" != "refs\/heads\/main" \]/);
   // Debug builds exist only for pull-request verification, never on the release path.
   assert.match(workflow, /gradle-tasks: \$\{\{ \(github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'\) && ':syllabus-tracker-standalone:assembleRelease' \|\| ':syllabus-tracker-standalone:assembleDebug' \}\}/);
@@ -205,7 +205,7 @@ test('the Syllabus Tracker workflow publishes only its own package and catalog e
   // release: the phone updater reads /releases/latest and needs the
   // release-metadata.json that only phone releases publish.
   assert.match(publisher, /gh release create[^\n]*--latest=false/, 'the tracker release never becomes latest');
-  assert.match(workflow, /apk-name: 'syllabus-tracker-android-v\$\{\{ needs\.build\.outputs\.version \}\}\.apk'/);
+  assert.match(workflow, /apk-name: 'syllabus-tracker-android-v\$\{\{ needs\.build\.outputs\.version-name \}\}\.apk'/);
   assert.match(workflow, /publish-checksum: true/, 'the digest is published next to the APK');
 
   // Publishing the catalog must not trigger a Sheesh's Phone release: the phone
