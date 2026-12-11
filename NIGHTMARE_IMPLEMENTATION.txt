@@ -7,10 +7,12 @@ Character  : Orbie (the phone's existing Orbie crew — Rumi / BLUE / GREY)
 Scope      : always-on question-based access gate, plus Shytstore delivery of
              question packs. REGAIN and Rumi are untouched.
 
-The companion patch file in this folder is NIGHTMARE_IMPLEMENTATION.patch
-(`git apply --3way NIGHTMARE_IMPLEMENTATION.patch`). It was generated from the
-same commit that adds this file, so it does not contain itself, nor this file.
-Everything else in the commit is in it.
+The companion patch file next to this one is NIGHTMARE_IMPLEMENTATION.patch,
+a binary-safe diff (`git diff --binary`) from the commit before Nightmare was
+merged to the merged state (`git apply --3way NIGHTMARE_IMPLEMENTATION.patch`).
+It does not contain this text file or itself. `store/manifest.json` inside it is
+the state at merge; the standalone build workflows rewrite its digests as they
+publish, so take the live catalog from the repository rather than the patch.
 
 -------------------------------------------------------------------------------
 1. What this adds
