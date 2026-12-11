@@ -72,10 +72,6 @@ on:
         description: Refuse to publish from any branch other than main.
         type: boolean
         default: true
-      token:
-        description: Token with contents:write. Callers pass their workflow token.
-        type: string
-        required: true
     outputs:
       apk-url:
         description: Public download URL written to the catalog.
@@ -115,7 +111,7 @@ jobs:
       - name: Publish the app's own release
         id: release
         env:
-          GH_TOKEN: ${{ inputs.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag }}
           TITLE: ${{ inputs.title }}
           APK_INPUT: ${{ inputs.apk-path }}
@@ -125,6 +121,10 @@ jobs:
           NOTES_FILE: ${{ inputs.notes-file }}
         run: |
           set -euo pipefail
+          # Surface the real cause as an annotation: the job log needs admin rights
+          # to download, annotations do not.
+          trap 'rc=$?; echo "::error::Release publish failed (exit $rc)"; tail -n 15 "$RUNNER_TEMP/publish-err.log" 2>/dev/null | while IFS= read -r eline; do [ -n "$eline" ] && echo "::error::$eline"; done' ERR
+          exec 2> >(tee "$RUNNER_TEMP/publish-err.log" >&2)
           APK="$APK_INPUT"
           if [ -z "$APK" ]; then
             APK="$(find downloaded -name '*.apk' -type f 2>/dev/null | head -n 1)"
@@ -158,7 +158,7 @@ jobs:
       - name: Update the Shytstore catalog
         if: inputs.app-id != ''
         env:
-          GH_TOKEN: ${{ inputs.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APP_ID: ${{ inputs.app-id }}
           VERSION: ${{ inputs.version }}
           VERSION_CODE: ${{ inputs.version-code }}

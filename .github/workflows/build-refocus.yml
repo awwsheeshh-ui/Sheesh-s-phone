@@ -82,4 +82,3 @@ jobs:
       notes: "Standalone Android release of Re-Focus. This app installs independently of Sheesh's Phone."
       catalog-message: 'Publish Re-Focus 1.0.1 in Shytstore'
       require-main: true
-      token: ${{ github.token }}

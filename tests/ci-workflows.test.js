@@ -194,3 +194,23 @@ test('workflow metadata never evaluates contexts GitHub cannot provide there', (
     });
   }
 });
+
+test('publishing uses the automatic token instead of a token input', () => {
+  // A token handed over as a workflow input arrived empty in the publish job and
+  // gh failed with an authentication error (exit 4). Called workflows receive
+  // GITHUB_TOKEN automatically, so that is what the shared publisher uses.
+  const publish = docs['reusable-shytstore-publish.yml'];
+  assert.ok(!publish.on.workflow_call.inputs.token, 'no token input is declared');
+  const source = read('reusable-shytstore-publish.yml');
+  assert.equal(
+    (source.match(/GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/g) || []).length,
+    2,
+    'both publishing steps authenticate with the automatic token'
+  );
+  for (const name of entryFiles) {
+    if (name === 'build-android.yml') continue;
+    for (const [jobId, job] of Object.entries(docs[name].jobs || {})) {
+      assert.ok(!job.with?.token, `${name}:${jobId} does not pass a token input`);
+    }
+  }
+});

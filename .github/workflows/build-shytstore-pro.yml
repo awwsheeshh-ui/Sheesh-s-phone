@@ -88,4 +88,3 @@ jobs:
       publish-checksum: true
       notes: "First standalone ShytStore Pro Android release. Installs independently of Sheesh's Phone."
       require-main: true
-      token: ${{ github.token }}
