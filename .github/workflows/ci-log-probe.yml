@@ -29,16 +29,18 @@ jobs:
           (
             cd android
             chmod +x gradlew
-            TASKS="testDebugUnitTest assembleDebug"
-            ./gradlew $TASKS --no-daemon --stacktrace > /tmp/build.log 2>&1
-            echo "plain exit=$?" >> /tmp/result.txt
-            ./gradlew $TASKS  --no-daemon --stacktrace > /tmp/build2.log 2>&1
-            echo "double-space exit=$?" >> /tmp/result.txt
+            set +e
+            env -u SHEESH_KEYSTORE_PATH -u SHEESH_KEYSTORE_PASSWORD -u SHEESH_KEY_ALIAS -u SHEESH_KEY_PASSWORD \
+              ./gradlew assembleRelease --no-daemon > /tmp/guard.log 2>&1
+            echo "guard exit=$?" >> /tmp/result.txt
+            grep -c "Release build refused" /tmp/guard.log >> /tmp/result.txt
+            SIGN_REQUESTED=false SIGNED= FALLBACK_TASKS= bash -c 'set -euo pipefail; TASKS="testDebugUnitTest assembleDebug"; ./gradlew $TASKS  --no-daemon --stacktrace > /tmp/build.log 2>&1; echo build-exit=$? > /tmp/bres.txt'
+            cat /tmp/bres.txt >> /tmp/result.txt
           )
-          { echo "result:"; cat /tmp/result.txt; echo '--- errors build1 ---';
-            grep -nE "FAILURE|What went wrong|Caused by|^e: |error:|Execution failed|FAILED|BUILD" /tmp/build.log | head -30;
-            echo '--- errors build2 ---';
-            grep -nE "FAILURE|What went wrong|Caused by|^e: |error:|Execution failed|FAILED|BUILD" /tmp/build2.log | head -30; } > /tmp/body.txt
+          { echo "result:"; cat /tmp/result.txt; echo '--- guard ---';
+            grep -nE "FAILURE|Release build refused|What went wrong|Caused by|^e: " /tmp/guard.log | head -20;
+            echo '--- build errors ---';
+            grep -nE "FAILURE|What went wrong|Caused by|^e: |Execution failed|> Task .* FAILED" /tmp/build.log | head -30; } > /tmp/body.txt
       - name: Post
         env:
           GH_TOKEN: ${{ github.token }}
