@@ -34,7 +34,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: validate-${{ github.event.pull_request.number || github.ref }}
+  # One validation per commit, so a push and its pull request never run it twice.
+  group: validate-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:

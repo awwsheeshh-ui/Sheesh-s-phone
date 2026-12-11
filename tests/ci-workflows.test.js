@@ -228,3 +228,47 @@ test('the publisher never rewrites an already published version', () => {
   assert.equal(steps[releaseIndex].if, "steps.guard.outputs.skip != 'true'", 'publishing is skipped');
   assert.match(steps[catalogIndex].if, /skip != 'true'/, 'the catalog is not rewritten either');
 });
+
+test('callers only read outputs the reusable workflow declares', () => {
+  // `needs.build.outputs.version` silently resolved to an empty string, which
+  // created a "syllabus-tracker-v" tag and a catalog entry with no version.
+  for (const name of entryFiles) {
+    const doc = docs[name];
+    const text = read(name);
+    const seen = [...text.matchAll(/needs\.([A-Za-z0-9_-]+)\.outputs\.([A-Za-z0-9_-]+)/g)];
+    for (const [, jobId, output] of seen) {
+      const job = doc.jobs[jobId];
+      assert.ok(job, `${name}: needs.${jobId} exists`);
+      if (!job.uses) continue;
+      const spec = reusableSpec[job.uses];
+      assert.ok(spec.outputs && output in spec.outputs, `${name}: ${jobId} declares output "${output}"`);
+    }
+  }
+});
+
+test('the publisher refuses a release identity with an empty version', () => {
+  const doc = docs['reusable-shytstore-publish.yml'];
+  const steps = doc.jobs.publish.steps;
+  const guard = steps.find(step => /malformed release identity/.test(step.name));
+  assert.ok(guard, 'an empty tag or version is rejected before anything is written');
+  const source = read('reusable-shytstore-publish.yml');
+  assert.match(source, /Refusing to publish/, 'the refusal is explicit in the annotation');
+  const guardIndex = steps.indexOf(guard);
+  for (const later of ['Skip versions that are already in the catalog', "Publish the app's own release"]) {
+    assert.ok(steps.findIndex(step => step.name === later) > guardIndex, `${later} runs after the check`);
+  }
+});
+
+test('one run per commit, and the gate judges the latest attempt', () => {
+  // A push and the matching pull_request event used to start the same build twice.
+  // One flaky copy then blocked the gate even though the other copy passed.
+  for (const name of ['build-android.yml', 'build-refocus.yml', 'build-syllabus-tracker.yml', 'validate.yml']) {
+    const group = String(docs[name].concurrency.group);
+    assert.match(group, /github\.sha/, `${name} keys concurrency on the commit, not the event`);
+    assert.ok(!/pull_request\.number/.test(group), `${name} no longer keys on the PR number`);
+  }
+  const gate = fs.readFileSync('scripts/pr-gate.sh', 'utf8');
+  assert.match(gate, /ok_conclusions=" success neutral skipped cancelled "/, 'a superseded duplicate is not a failure');
+  assert.match(gate, /group_by\(\.name\) \| map\(sort_by\(\.started\) \| last\)/, 'duplicate attempts collapse to the newest');
+  assert.match(gate, /--arg ok "\$ok_conclusions"/, 'the failure filter uses the declared conclusions');
+});
