@@ -204,6 +204,8 @@
     card.append(orbie.el, bubble, appTag, heading, hint, optionsHost, feedback, actions);
     root.append(scrim, card);
     host.append(root);
+    /* Only an actual gate may block the app underneath. */
+    host.classList.add('nm-live');
 
     let answer = q && q.type === 'multi_select' ? [] : '';
     let input = null;
@@ -226,7 +228,11 @@
       timers = [];
       orbie.destroy();
       root.classList.add('nm-leaving');
-      setTimeout(() => { root.remove(); if (live === api) live = null; }, 240);
+      setTimeout(() => {
+        root.remove();
+        if (!host.querySelector('.nm-gate')) host.classList.remove('nm-live');
+        if (live === api) live = null;
+      }, 240);
     }
 
     function finish(event, delayMs) {

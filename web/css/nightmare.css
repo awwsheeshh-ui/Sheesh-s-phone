@@ -162,7 +162,13 @@
 
 /* ------------------------------------------------------------------ gate --- */
 
-#nightmareGateHost { position: fixed; inset: 0; z-index: 9600; }
+/* The host must never eat touches while no gate is mounted. An empty
+ * position:fixed element still hit-tests across the whole viewport, which made
+ * the launcher unswipeable and every tile dead. It only becomes interactive
+ * while NightmareGate.mount() is running (.is-live), and leaves the flow again
+ * the moment the gate closes. */
+#nightmareGateHost { position: fixed; inset: 0; z-index: 9600; display: none; }
+#nightmareGateHost.nm-live { display: block; }
 
 .nm-gate {
   position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center;

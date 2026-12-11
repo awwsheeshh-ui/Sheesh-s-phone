@@ -168,6 +168,16 @@ and the WebView bridge are compiled and unit-tested but need a real phone with
 the service enabled — see docs/NIGHTMARE.md, "Enforcement, honestly".
 
 -------------------------------------------------------------------------------
+5a. Fixed in this follow-up
+-------------------------------------------------------------------------------
+
+The empty gate host was a full-screen fixed layer (#nightmareGateHost with
+inset:0 and no display:none). It sat above every view, so the launcher could not
+be swiped and no tile responded to a tap. It now only enters the layout while a
+gate is mounted (#nightmareGateHost.nm-live), and tests/app-boot.test.js fails the
+build if any bare #id in the page is left under a visible full-screen fixed layer.
+
+-------------------------------------------------------------------------------
 6. Known limitations (stated, not hidden)
 -------------------------------------------------------------------------------
 
