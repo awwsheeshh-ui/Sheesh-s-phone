@@ -1,0 +1,51 @@
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+
+/* Independent NEETMARE Android application; it has its own package, storage,
+ * release train and Shytstore entry, and never requires a Lyf system-app update. */
+android {
+    namespace "com.awwsheeshh.neetmare"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.awwsheeshh.neetmare"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode (project.findProperty('NEETMARE_VERSION_CODE')?.toString()?.toInteger() ?: 1)
+        versionName (project.findProperty('NEETMARE_VERSION_NAME')?.toString() ?: '1.0.0')
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    signingConfigs {
+        release {
+            def ks = System.getenv('NEETMARE_KEYSTORE_PATH') ?: System.getenv('SHEESH_KEYSTORE_PATH')
+            def kp = System.getenv('NEETMARE_KEYSTORE_PASSWORD') ?: System.getenv('SHEESH_KEYSTORE_PASSWORD')
+            def alias = System.getenv('NEETMARE_KEY_ALIAS') ?: System.getenv('SHEESH_KEY_ALIAS')
+            def keyp = System.getenv('NEETMARE_KEY_PASSWORD') ?: System.getenv('SHEESH_KEY_PASSWORD')
+            if (ks && kp && alias && keyp && file(ks).exists()) {
+                storeFile file(ks); storePassword kp; keyAlias alias; keyPassword keyp
+                enableV1Signing true; enableV2Signing true; enableV3Signing true
+            }
+        }
+    }
+    buildTypes {
+        release {
+            def ks = System.getenv('NEETMARE_KEYSTORE_PATH') ?: System.getenv('SHEESH_KEYSTORE_PATH')
+            def kp = System.getenv('NEETMARE_KEYSTORE_PASSWORD') ?: System.getenv('SHEESH_KEYSTORE_PASSWORD')
+            def alias = System.getenv('NEETMARE_KEY_ALIAS') ?: System.getenv('SHEESH_KEY_ALIAS')
+            def keyp = System.getenv('NEETMARE_KEY_PASSWORD') ?: System.getenv('SHEESH_KEY_PASSWORD')
+            if (ks && kp && alias && keyp && file(ks).exists()) signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+}

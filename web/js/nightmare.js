@@ -11,6 +11,7 @@
   const root = document.getElementById('nightmareView');
   if (!root) return;
 
+  const standaloneAndroid = document.documentElement.dataset.standalone === 'neetmare';
   const C = window.NightmareCore;
   const tg = window.Telegram?.WebApp;
   const userId = Number(tg?.initDataUnsafe?.user?.id) || 0;
@@ -30,7 +31,7 @@
   let page = 'home';
   let modal = null;
   let appChoices = [];
-  let status = { permission: false, native: false, mascot: 'blue' };
+  let status = { permission: false, native: false, mascot: standaloneAndroid ? 'grey' : 'blue', deviceAdmin: false };
   let busy = false;
   let query = '';
 
@@ -58,10 +59,10 @@
         access: res?.access || { grants: {}, cooldowns: {} },
         history: Array.isArray(res?.history) ? res.history : []
       };
-      status = { native: true, permission: !!res?.permission?.accessibility, mascot: res?.mascot || 'blue', available: !!res?.available };
+      status = { native: true, permission: !!res?.permission?.accessibility, mascot: standaloneAndroid ? 'grey' : (res?.mascot || 'blue'), deviceAdmin: !!res?.deviceAdmin, available: !!res?.available };
     } catch (_) {
       data = readLocal();
-      status = { native: false, permission: false, mascot: 'blue' };
+      status = { native: false, permission: false, mascot: standaloneAndroid ? 'grey' : 'blue', deviceAdmin: false };
     }
   }
 
@@ -111,10 +112,13 @@
           : 'Off — no apps will be gated') + '</small></span>' +
         '<button type="button" class="nm-switch ' + (s.enabled ? 'is-on' : '') + '" role="switch" aria-checked="' + (s.enabled ? 'true' : 'false') + '" data-toggle-enable aria-label="' + (s.enabled ? 'Turn NEETMARE off' : 'Turn NEETMARE on') + '"><span></span></button></section>' +
         '<section class="nm-row nm-status-row"><span class="nm-row-copy"><strong>' + (status.native ? (status.permission ? 'Android app access · Granted' : 'Android app access · Needed') : 'Android app access · Android app required') + '</strong><small>' + (status.native
-          ? (status.permission ? 'NEETMARE can detect selected apps.' : 'Enable Sheesh’s Phone — NEETMARE in Accessibility settings.')
+          ? (status.permission ? 'NEETMARE can detect selected apps.' : (standaloneAndroid ? 'Enable NEETMARE in Accessibility settings.' : 'Enable Sheesh’s Phone — NEETMARE in Accessibility settings.'))
           : 'Accessibility enforcement works in the Android app.') + '</small></span>' +
         (status.native && !status.permission ? '<button type="button" class="nm-action" data-grant-permission>Enable</button>' : '') +
         '</section>' +
+        (standaloneAndroid
+          ? '<section class="nm-row nm-status-row"><span class="nm-row-copy"><strong>Anti-delete · ' + (status.deviceAdmin ? 'On' : 'Off') + '</strong><small>' + (status.deviceAdmin ? 'Android requires Device admin to be deactivated before uninstalling NEETMARE.' : 'Optional protection against uninstalling this Android app.') + '</small></span><button type="button" class="nm-action" data-antidelete>' + (status.deviceAdmin ? 'Turn off' : 'Enable') + '</button></section>'
+          : '') +
         row('Distracting apps', protectedCount ? protectedCount + ' selected' : 'Choose apps', 'apps') +
         row('Question packs', totalQuestions() ? totalQuestions() + ' questions · ' + packs + ' pack' + (packs === 1 ? '' : 's') : 'No questions yet', 'packs') +
         row('Access rules', s.durations.join('/') + ' min · ' + s.cooldownMinutes + ' min cooldown', 'rules') +
@@ -132,7 +136,31 @@
       if (enabled && status.native && !status.permission) toast('NEETMARE is on, but Android still needs app-access permission.');
     };
     root.querySelector('[data-grant-permission]')?.addEventListener('click', async () => {
-      try { await native().openAccessibilitySettings(); } catch (_) { toast('Open Settings → Accessibility → Sheesh’s Phone.'); }
+      try { await native().openAccessibilitySettings(); } catch (_) { toast('Open Settings → Accessibility → NEETMARE.'); }
+    });
+    root.querySelector('[data-antidelete]')?.addEventListener('click', () => {
+      const api = native();
+      if (!api) { toast('Anti-delete protection is available in the Android app.'); return; }
+      if (!status.deviceAdmin) {
+        sheet('Enable anti-delete?', '<p class="nm-muted">Android Device admin prevents NEETMARE from being uninstalled while this protection is active. It grants no other device-control policies. You can deactivate it later in Android Settings.</p>', async el => {
+          try {
+            await api.requestDeviceAdmin();
+            el.remove();
+            toast('Confirm Device admin in Android. Protection turns on after you approve it.');
+            setTimeout(() => window.NightmareApp?.refresh?.(), 700);
+          } catch (_) { toast('Android did not enable Device admin.'); }
+        }, 'Continue');
+      } else {
+        sheet('Turn off anti-delete?', '<p class="nm-muted">Android will allow NEETMARE to be uninstalled again. Your question packs and settings are not removed.</p>', async el => {
+          try {
+            await api.removeDeviceAdmin();
+            el.remove();
+            await load();
+            render();
+            toast('Uninstall protection is off.');
+          } catch (_) { toast('Could not turn off Device admin.'); }
+        }, 'Turn off');
+      }
     });
     root.querySelectorAll('[data-goto]').forEach(btn => { btn.onclick = () => { page = btn.dataset.goto; render(); }; });
     root.querySelector('[data-disable]').onclick = () => {
@@ -214,7 +242,9 @@
       '<section class="nm-card nm-stack"><strong>Wrong-answer cooldown</strong><p class="nm-muted">After a wrong answer that app stays closed for this long.</p>' +
         '<form class="nm-inline" data-cooldown><input type="number" min="1" max="180" name="cooldown" value="' + esc(s.cooldownMinutes) + '" aria-label="Cooldown minutes"><button type="submit" class="nm-action">Save</button></form>' +
       '</section>' +
-      '<section class="nm-card nm-stack"><strong>Orbie</strong><p class="nm-muted">Rumi’s character appears with the question, reacts to your answer and leaves again. Her normal visibility is never changed.</p></section>' +
+      (standaloneAndroid
+        ? '<section class="nm-card nm-stack"><strong>GREY</strong><p class="nm-muted">GREY is the fixed question companion in this standalone Android app. Companion switching is only part of Sheesh’s Lyf system app.</p></section>'
+        : '<section class="nm-card nm-stack"><strong>Orbie</strong><p class="nm-muted">Rumi’s character appears with the question, reacts to your answer and leaves again. Her normal visibility is never changed.</p></section>') +
       '<button type="button" class="nm-action nm-wide" data-preview>Preview the gate</button>';
 
     root.querySelector('[data-back]').onclick = () => { page = 'home'; render(); };
@@ -472,5 +502,10 @@
     previewGate,
     get state() { return data; }
   };
+  if (standaloneAndroid) {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') window.NightmareApp.refresh();
+    });
+  }
   render();
 })();

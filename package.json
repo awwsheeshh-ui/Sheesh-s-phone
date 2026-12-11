@@ -11,6 +11,7 @@
     "dev": "python3 -m http.server 8080 --bind 0.0.0.0 --directory web",
     "build:sanitizer": "node scripts/build-sanitizer.mjs",
     "cap:sync": "npx cap sync android",
+    "neetmare:sync": "node scripts/sync-standalone-neetmare.mjs",
     "android:debug": "npx cap sync android && cd android && ./gradlew assembleDebug",
     "android:release": "npx cap sync android && cd android && ./gradlew assembleRelease",
     "android:bundle": "npx cap sync android && cd android && ./gradlew bundleRelease"
