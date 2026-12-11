@@ -1385,6 +1385,19 @@
     if(!t){t=document.createElement('div');t.className='store-toast';t.setAttribute('role','status');appStoreView.appendChild(t)}
     t.textContent=msg;t.classList.add('show');clearTimeout(storeToastTimer);storeToastTimer=setTimeout(()=>t.classList.remove('show'),2200);
   }
+  function pollStoreInstall(sessionId,action,app,attempt=0){
+    const installer=window.Capacitor?.Plugins?.Shytstore;
+    if(!installer?.getInstallStatus)return;
+    const next=()=>setTimeout(()=>pollStoreInstall(sessionId,action,app,attempt+1),attempt<3?900:1500);
+    const handle=result=>{
+      if(result?.installed){storeToast(app.title+' installed');refreshRemoteStore({silent:true});return}
+      if(result?.failed){storeToast('Install failed: '+(result.message||'Android rejected the package.'));renderStore();return}
+      if(attempt>90){storeToast('Android is still installing '+app.title+'. Check your notification shade.');renderStore();return}
+      if(action?.isConnected)action.textContent=attempt<2?'Waiting for confirmation…':'Installing…';
+      next();
+    };
+    installer.getInstallStatus({sessionId}).then(handle).catch(()=>next());
+  }
   function storeRow(a){
     const [status,off]=storeStatus(a);
     return `<article class="store-app-row"><button type="button" class="store-app-main" data-store-detail="${a.id}"><span class="store-app-icon" style="${storeTone(a)}">${storeIcon(a.route)}</span><span class="store-app-copy"><strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.tagline)}</small><em><i class="store-dot ${off}"></i>${status}</em></span></button><button type="button" class="store-app-action ${(a.installed&&a.onHome)||a.external&&a.installed?'installed':''}" data-store-action="${a.id}" ${a.external&&(!a.available||(a.installed&&a.installedVersionCode>=a.versionCode))?'disabled':''}>${storeActionLabel(a)}</button></article>`;
@@ -1454,10 +1467,11 @@
         if(!installer?.installApk){storeToast('Android installer is unavailable in this build.');return}
         action.disabled=true;action.textContent='Preparing…';
         installer.installApk({url:a.apkUrl,sha256:a.sha256,packageName:a.packageName,versionCode:a.versionCode}).then(result=>{
-          if(result?.permissionRequired)storeToast('Allow Shytstore to install apps, then tap Install again.');
-          else if(result?.installerLaunched)storeToast('Android installer opened. Confirm installation there.');
-          else storeToast('Android installer was not opened.');
-        }).catch(error=>storeToast(error?.message||'APK installation failed.')).finally(()=>renderStore());
+          if(result?.permissionRequired){storeToast('Allow Shytstore to install apps, then tap Install again.');action.disabled=false;action.textContent=storeActionLabel(a);return}
+          if(result?.sessionStarted){storeToast('Android is asking you to confirm this install.');pollStoreInstall(result.sessionId,action,a);return}
+          if(result?.installerLaunched){storeToast('Android installer opened. Confirm installation there.');return}
+          storeToast('Android installer was not opened.');renderStore();
+        }).catch(error=>{storeToast(error?.message||'APK installation failed.');renderStore()});
         return;
       }
       if(!a.installed||!a.onHome){window.ShytphoneLauncher?.install(a.id);renderStore();storeToast(a.title+' added to home screen')}else{storeSelected=null;renderStore();closeApp();openApp(a.route)}return}
