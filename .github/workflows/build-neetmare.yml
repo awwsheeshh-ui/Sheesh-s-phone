@@ -94,6 +94,20 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
+          run_neetmare_gradle() {
+            set +e
+            ./gradlew "$@" --stacktrace --console=plain > "$RUNNER_TEMP/neetmare-gradle.log" 2>&1
+            RESULT=$?
+            set -e
+            if [ "$RESULT" -ne 0 ]; then
+              DIAG="$( { grep -E 'FAILURE:|What went wrong:|Execution failed for task|e: |kt:[0-9]+:| FAILED|AssertionError|Exception:' "$RUNNER_TEMP/neetmare-gradle.log" || true; } | tail -n 12 | tr '\n' ' ' | cut -c1-900)"
+              [ -n "$DIAG" ] || DIAG="Gradle returned $RESULT; see the build log."
+              echo "::error title=NEETMARE Gradle failure::$DIAG"
+              tail -n 50 "$RUNNER_TEMP/neetmare-gradle.log"
+              return "$RESULT"
+            fi
+            cat "$RUNNER_TEMP/neetmare-gradle.log"
+          }
           RELEASE_REQUESTED=false
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then RELEASE_REQUESTED=true; fi
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "${{ inputs.release }}" = "true" ]; then RELEASE_REQUESTED=true; fi
@@ -110,17 +124,17 @@ jobs:
                 exit 1
               fi
               echo "::warning::Release signing secrets are unavailable; building a debug artifact only."
-              ./gradlew :neetmare-standalone:testDebugUnitTest :neetmare-standalone:assembleDebug $GRADLE_PROPS
+              run_neetmare_gradle :neetmare-standalone:testDebugUnitTest :neetmare-standalone:assembleDebug $GRADLE_PROPS
               echo "NEETMARE_RELEASE_BUILT=false" >> "$GITHUB_ENV"
             else
               printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/sheesh-release.jks"
               test -s "$RUNNER_TEMP/sheesh-release.jks" || { echo "::error::Decoded release keystore is empty"; exit 1; }
               export SHEESH_KEYSTORE_PATH="$RUNNER_TEMP/sheesh-release.jks"
-              ./gradlew :neetmare-standalone:testDebugUnitTest :neetmare-standalone:assembleRelease $GRADLE_PROPS
+              run_neetmare_gradle :neetmare-standalone:testDebugUnitTest :neetmare-standalone:assembleRelease $GRADLE_PROPS
               echo "NEETMARE_RELEASE_BUILT=true" >> "$GITHUB_ENV"
             fi
           else
-            ./gradlew :neetmare-standalone:testDebugUnitTest :neetmare-standalone:assembleDebug $GRADLE_PROPS
+            run_neetmare_gradle :neetmare-standalone:testDebugUnitTest :neetmare-standalone:assembleDebug $GRADLE_PROPS
             echo "NEETMARE_RELEASE_BUILT=false" >> "$GITHUB_ENV"
           fi
       - name: Remove temporary signing key
