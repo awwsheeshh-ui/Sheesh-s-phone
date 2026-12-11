@@ -32,6 +32,8 @@ jobs:
       - name: Prepare Capacitor-generated Gradle files
         run: |
           npm ci
+          npm run check
+          npm test
           npx cap sync android
       - name: Build APK
         env:
