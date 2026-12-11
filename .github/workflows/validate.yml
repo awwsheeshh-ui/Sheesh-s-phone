@@ -1,16 +1,12 @@
 name: Validate Shytphone
+
+# Repository-wide validation for changes that can affect the web app, the
+# Telegram backend, the shared scripts or the tests. The job body lives in
+# reusable-node-checks.yml so every pipeline runs the same commands.
 on:
   push:
     branches: [feat/journal-notebook-studio]
-    paths:
-      - "tgcloud/**"
-      - "web/**"
-      - "scripts/**"
-      - "tests/**"
-      - ".github/workflows/validate.yml"
-  pull_request:
-    branches: [main]
-    paths:
+    paths: &validate-paths
       - "tgcloud/**"
       - "web/**"
       - "scripts/**"
@@ -19,17 +15,24 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/validate.yml"
+      - ".github/workflows/reusable-node-checks.yml"
+  pull_request:
+    branches: [main]
+    paths: *validate-paths
+
 permissions:
   contents: read
+
+concurrency:
+  group: validate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: npm test
+    uses: ./.github/workflows/reusable-node-checks.yml
+    permissions:
+      contents: read
+    with:
+      node-version: '22'
+      run-checks: true
+      run-tests: true

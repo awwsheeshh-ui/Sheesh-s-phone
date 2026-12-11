@@ -152,3 +152,13 @@ additionally requires `success()`.
 3. **Manual `build-artifacts.yml`** (`workflow_dispatch` only, never publishes a release):
    - `debug-apk` → installable debug APK artifact for local testing.
    - `release-aab` → signed `.aab` artifact for a store upload, using the same permanent signing secrets and keystore cleanup as the release job.
+
+## Shared workflow infrastructure
+
+The build steps above now run inside
+[`reusable-android-build.yml`](../.github/workflows/reusable-android-build.yml),
+called by `build-android.yml`. The release job builds the signed APK, and a
+follow-up job verifies the signature, stages the assets and publishes — so the
+order "build → verify → publish" is enforced by the job graph, not by step order.
+`docs/CI_CD.md` documents the full architecture, the path filters, the concurrency
+groups and the auto-merge ruleset.

@@ -1,29 +1,31 @@
 name: Build standalone Syllabus Tracker Android APK
 
-# Independent release pipeline for Syllabus Tracker. It publishes its own tag and
-# APK and updates the Shytstore catalog. store/manifest.json is excluded from the
-# Sheesh's Phone release workflow, so publishing a Syllabus Tracker update never
-# forces a Sheesh's Phone release or update.
+# Independent release pipeline for Syllabus Tracker: its own tag, asset names,
+# version file, package id and catalog entry. It publishes its own GitHub
+# Release and updates the Shytstore catalog, and store/manifest.json is ignored
+# by the Sheesh's Phone workflow, so publishing a tracker update never forces a
+# phone release or update.
 on:
   push:
     branches: [main]
-    paths:
+    paths: &tracker-paths
       - 'syllabus-tracker-standalone/**'
       - 'web/js/records.js'
       - 'web/js/records-model.js'
       - 'web/css/app.css'
       - 'web/assets/syllabus-tracker-logo.png'
       - 'scripts/sync-standalone-tracker.mjs'
+      - 'android/settings.gradle'
+      - 'android/build.gradle'
+      - 'android/gradle.properties'
+      - 'android/gradle/wrapper/**'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/build-syllabus-tracker.yml'
+      - '.github/workflows/reusable-android-build.yml'
+      - '.github/workflows/reusable-shytstore-publish.yml'
   pull_request:
-    paths:
-      - 'syllabus-tracker-standalone/**'
-      - 'web/js/records.js'
-      - 'web/js/records-model.js'
-      - 'web/css/app.css'
-      - 'web/assets/syllabus-tracker-logo.png'
-      - 'scripts/sync-standalone-tracker.mjs'
-      - '.github/workflows/build-syllabus-tracker.yml'
+    paths: *tracker-paths
   workflow_dispatch:
     inputs:
       release:
@@ -34,182 +36,70 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'syllabus-tracker-release' || format('syllabus-tracker-{0}', github.event.pull_request.number || github.ref) }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22', cache: 'npm' }
-      - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: '17', cache: gradle }
+    uses: ./.github/workflows/reusable-android-build.yml
+    permissions:
+      contents: read
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    with:
+      release: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      sign: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      gradle-tasks: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && ':syllabus-tracker-standalone:assembleRelease' || ':syllabus-tracker-standalone:assembleDebug' }}
+      # The tracker's version is its own file, not the phone's commit count.
+      gradle-props: '-PSYLLABUS_TRACKER_VERSION_CODE=$ST_VERSION_CODE -PSYLLABUS_TRACKER_VERSION_NAME=$ST_VERSION'
+      allow-missing-secrets: ${{ github.event_name != 'workflow_dispatch' }}
+      fallback-gradle-tasks: ':syllabus-tracker-standalone:assembleDebug'
+      run-repo-checks: true
+      pre-build-script: |
+        set -euo pipefail
+        VERSION="$(node -p "require('./syllabus-tracker-standalone/version.json').version")"
+        CODE="$(node -p "require('./syllabus-tracker-standalone/version.json').versionCode")"
+        echo "ST_VERSION=$VERSION" >> "$GITHUB_ENV"
+        echo "ST_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+        echo "APP_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
+        echo "APP_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+        echo "APP_CHANGELOG_JSON=$(node -p "JSON.stringify(require('./syllabus-tracker-standalone/version.json').changelog)")" >> "$GITHUB_ENV"
+        echo "Syllabus Tracker v$VERSION ($CODE)"
+        node scripts/sync-standalone-tracker.mjs
+        if ! git diff --quiet -- syllabus-tracker-standalone/src/main/assets/public; then
+          git --no-pager diff --stat -- syllabus-tracker-standalone/src/main/assets/public
+          echo "::error::Standalone assets are out of date. Run: node scripts/sync-standalone-tracker.mjs"
+          exit 1
+        fi
+      apk-glob: 'syllabus-tracker-standalone/build/outputs/apk'
+      apk-package-name: 'com.awwsheeshh.syllabustracker'
+      apk-expected-label: 'Syllabus Tracker'
+      apk-version-from-env: true
+      verify-apk-signature: true
+      artifact-name: 'syllabus-tracker-android-apk'
 
-      - name: Ensure Android SDK 34 and Build Tools
-        run: |
-          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          SDKMGR="$(command -v sdkmanager || echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager")"
-          yes | "$SDKMGR" --licenses > /dev/null || true
-          "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
-
-      - name: Read the app's own version
-        run: |
-          VERSION="$(node -p "require('./syllabus-tracker-standalone/version.json').version")"
-          CODE="$(node -p "require('./syllabus-tracker-standalone/version.json').versionCode")"
-          echo "ST_VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "ST_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
-          echo "Syllabus Tracker v$VERSION ($CODE)"
-
-      - name: Refresh the bundled tracker assets
-        run: node scripts/sync-standalone-tracker.mjs
-
-      - name: Fail if the committed assets are stale
-        run: |
-          if ! git diff --quiet -- syllabus-tracker-standalone/src/main/assets/public; then
-            git --no-pager diff --stat -- syllabus-tracker-standalone/src/main/assets/public
-            echo "::error::Standalone assets are out of date. Run: node scripts/sync-standalone-tracker.mjs"
-            exit 1
-          fi
-
-      - name: Install dependencies and run repository checks
-        run: |
-          npm ci
-          npm run check
-          npm test
-          # The Android project still contains the Capacitor app, and Gradle
-          # evaluates every included module. cap sync generates the files
-          # app/capacitor.build.gradle applies, so it must run before Gradle
-          # even though this workflow only builds the tracker module.
-          npx cap sync android
-
-      - name: Build standalone APK
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          SHEESH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          SHEESH_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          SHEESH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          cd android
-          chmod +x gradlew
-          RELEASE_REQUESTED=false
-          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then RELEASE_REQUESTED=true; fi
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "${{ inputs.release }}" = "true" ]; then RELEASE_REQUESTED=true; fi
-          GRADLE_PROPS="-PSYLLABUS_TRACKER_VERSION_CODE=$ST_VERSION_CODE -PSYLLABUS_TRACKER_VERSION_NAME=$ST_VERSION"
-          if [ "$RELEASE_REQUESTED" = "true" ]; then
-            MISSING=""
-            [ -z "$ANDROID_KEYSTORE_BASE64" ] && MISSING="$MISSING ANDROID_KEYSTORE_BASE64"
-            [ -z "$SHEESH_KEYSTORE_PASSWORD" ] && MISSING="$MISSING ANDROID_KEYSTORE_PASSWORD"
-            [ -z "$SHEESH_KEY_ALIAS" ] && MISSING="$MISSING ANDROID_KEY_ALIAS"
-            [ -z "$SHEESH_KEY_PASSWORD" ] && MISSING="$MISSING ANDROID_KEY_PASSWORD"
-            if [ -n "$MISSING" ]; then
-              if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-                echo "::error::Missing release signing secrets:$MISSING"
-                exit 1
-              fi
-              echo "::warning::Release signing secrets are unavailable; building a debug artifact only."
-              ./gradlew :syllabus-tracker-standalone:assembleDebug $GRADLE_PROPS
-              echo "ST_RELEASE_BUILT=false" >> "$GITHUB_ENV"
-            else
-              printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/sheesh-release.jks"
-              test -s "$RUNNER_TEMP/sheesh-release.jks" || { echo "::error::Decoded release keystore is empty"; exit 1; }
-              export SHEESH_KEYSTORE_PATH="$RUNNER_TEMP/sheesh-release.jks"
-              ./gradlew :syllabus-tracker-standalone:assembleRelease $GRADLE_PROPS
-              echo "ST_RELEASE_BUILT=true" >> "$GITHUB_ENV"
-            fi
-          else
-            ./gradlew :syllabus-tracker-standalone:assembleDebug $GRADLE_PROPS
-            echo "ST_RELEASE_BUILT=false" >> "$GITHUB_ENV"
-          fi
-
-      - name: Remove temporary keystore
-        if: always()
-        run: rm -f "${{ runner.temp }}/sheesh-release.jks"
-
-      - name: Verify package identity and version
-        run: |
-          APK="$(find syllabus-tracker-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
-          test -n "$APK"
-          AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -n 1)"
-          BADGING="$("$AAPT" dump badging "$APK")"
-          echo "$BADGING" | grep -q "package: name='com.awwsheeshh.syllabustracker'"
-          echo "$BADGING" | grep -q "versionCode='$ST_VERSION_CODE'"
-          echo "$BADGING" | grep -q "versionName='$ST_VERSION'"
-          echo "$BADGING" | grep -q "application-label:'Syllabus Tracker'"
-
-      - name: Verify signed release APK
-        if: env.ST_RELEASE_BUILT == 'true'
-        run: |
-          APK="$(find syllabus-tracker-standalone/build/outputs/apk/release -name '*.apk' | head -n 1)"
-          test -n "$APK"
-          APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          OUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
-          echo "$OUT"
-          if echo "$OUT" | grep -qi "CN=Android Debug"; then
-            echo "::error::Syllabus Tracker APK is debug signed."
-            exit 1
-          fi
-
-      - name: Prepare APK artifact
-        run: |
-          APK="$(find syllabus-tracker-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
-          test -n "$APK"
-          cp "$APK" "$RUNNER_TEMP/syllabus-tracker-android-v$ST_VERSION.apk"
-          ST_SHA256_VALUE="$(sha256sum "$APK" | cut -d ' ' -f 1)"
-          printf '%s  %s\n' "$ST_SHA256_VALUE" "syllabus-tracker-android-v$ST_VERSION.apk" > "$RUNNER_TEMP/syllabus-tracker-android-v$ST_VERSION.apk.sha256"
-          echo "ST_APK=$RUNNER_TEMP/syllabus-tracker-android-v$ST_VERSION.apk" >> "$GITHUB_ENV"
-          echo "ST_APK_SUM=$RUNNER_TEMP/syllabus-tracker-android-v$ST_VERSION.apk.sha256" >> "$GITHUB_ENV"
-          echo "ST_SHA256=$ST_SHA256_VALUE" >> "$GITHUB_ENV"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: syllabus-tracker-android-apk
-          path: ${{ runner.temp }}/syllabus-tracker-android-v${{ env.ST_VERSION }}.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Publish APK and update the Shytstore catalog
-        if: env.ST_RELEASE_BUILT == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APK_SHA256: ${{ env.ST_SHA256 }}
-        run: |
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "::error::Publish from main only, after this PR is merged."
-            exit 1
-          fi
-          TAG="syllabus-tracker-v$ST_VERSION"
-          NOTES="$(node -p "require('./syllabus-tracker-standalone/version.json').changelog.map(l=>'- '+l).join('\n')")"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ST_APK" "$ST_APK_SUM" --clobber
-          else
-            printf "Standalone Android release of Syllabus Tracker. Installs and updates independently of Sheesh's Phone.\n\n%s\n" "$NOTES" > "$RUNNER_TEMP/notes.md"
-            # --latest=false keeps github's "latest release" pointing at a Sheesh's
-            # Phone release: the phone's updater reads /releases/latest and needs
-            # the release-metadata.json that only phone releases publish.
-            gh release create "$TAG" "$ST_APK" "$ST_APK_SUM" --title "Syllabus Tracker $ST_VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest=false
-          fi
-          APK_URL="https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/$TAG/syllabus-tracker-android-v$ST_VERSION.apk"
-          CHANGELOG_JSON="$(node -p "JSON.stringify(require('./syllabus-tracker-standalone/version.json').changelog)")"
-          MANIFEST_SHA="$(gh api repos/awwsheeshh-ui/Sheesh-s-phone/contents/store/manifest.json --jq .sha)"
-          jq --arg url "$APK_URL" --arg sha "$APK_SHA256" --arg version "$ST_VERSION" --argjson code "$ST_VERSION_CODE" --argjson changelog "$CHANGELOG_JSON" --arg generated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
-            .generatedAt=$generated |
-            .apps |= map(if .id=="syllabus-tracker" then
-              .version=$version |
-              .changelog=$changelog |
-              .platforms.internal.available=true |
-              .platforms.internal.status="available" |
-              .platforms.android.versionCode=$code |
-              .platforms.android.available=true |
-              .platforms.android.status="available" |
-              .platforms.android.apkUrl=$url |
-              .platforms.android.sha256=$sha
-            else . end)
-          ' store/manifest.json > "$RUNNER_TEMP/manifest.json"
-          CONTENT="$(base64 -w 0 "$RUNNER_TEMP/manifest.json")"
-          gh api --method PUT repos/awwsheeshh-ui/Sheesh-s-phone/contents/store/manifest.json \
-            -f message="Publish Syllabus Tracker $ST_VERSION in Shytstore" \
-            -f sha="$MANIFEST_SHA" \
-            -f content="$CONTENT" >/dev/null
-          echo "Published $APK_URL"
-          echo "SHA-256: $APK_SHA256"
+  publish:
+    needs: build
+    if: needs.build.outputs.release-built == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/reusable-shytstore-publish.yml
+    permissions:
+      contents: write
+    with:
+      app-id: 'syllabus-tracker'
+      tag: 'syllabus-tracker-v${{ needs.build.outputs.version }}'
+      title: 'Syllabus Tracker ${{ needs.build.outputs.version }}'
+      artifact-name: 'syllabus-tracker-android-apk'
+      apk-name: 'syllabus-tracker-android-v${{ needs.build.outputs.version }}.apk'
+      version: ${{ needs.build.outputs.version }}
+      version-code: ${{ needs.build.outputs.version-code }}
+      sha256: ${{ needs.build.outputs.apk-sha256 }}
+      publish-checksum: true
+      changelog: ${{ needs.build.outputs.changelog }}
+      notes: 'Standalone Android release of Syllabus Tracker. Installs and updates independently of Sheesh''s Phone.'
+      catalog-message: 'Publish Syllabus Tracker ${{ needs.build.outputs.version }} in Shytstore'
+      require-main: true
+      token: ${{ github.token }}

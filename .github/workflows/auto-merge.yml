@@ -1,0 +1,79 @@
+name: Auto-merge (opt-in)
+
+# GitHub's native auto-merge, gated by evidence rather than by hope.
+#
+# How it is opted in: add the `automerge` label to a pull request. Nothing merges
+# without that label, so normal review-and-merge keeps working exactly as before.
+#
+# What is checked before auto-merge is queued:
+#   1. the PR is not a draft, is not from a fork and does not target a non-main branch;
+#   2. it has no conflicts;
+#   3. every check run on the head commit finished successfully (scripts/pr-gate.sh).
+# GitHub then holds the merge until the branch's required checks (see
+# .github/rulesets/main-protection.json) are satisfied. This workflow never approves
+# a pull request, never escalates to an administrator merge, never force-pushes and
+# never merges a red PR.
+on:
+  pull_request:
+    types: [labeled, unlabeled, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  actions: read
+
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  auto-merge:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main' &&
+      contains(github.event.pull_request.labels.*.name, 'automerge')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Refuse drafts and conflicts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          PR="$(gh pr view "$PR_NUMBER" --json isDraft,mergeable,mergeStateStatus,headRefName)"
+          echo "$PR" | jq -r '"draft=\(.isDraft) mergeable=\(.mergeable) state=\(.mergeStateStatus) branch=\(.headRefName)"'
+          [ "$(echo "$PR" | jq -r .isDraft)" = "false" ] || { echo "::error::Draft pull requests are never auto-merged."; exit 1; }
+          [ "$(echo "$PR" | jq -r .mergeStateStatus)" != "DIRTY" ] || { echo "::error::This pull request has conflicts."; exit 1; }
+          echo "ok=true" >> "$GITHUB_ENV"
+
+      - name: Wait for every check to succeed
+        if: env.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GATE_NAME: 'auto-merge'
+          WAIT_SECONDS: '2100'
+        run: bash scripts/pr-gate.sh
+
+      - name: Queue the native auto-merge
+        if: env.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if ! gh pr merge "$PR_NUMBER" --auto --squash; then
+            echo "::error::Auto-merge could not be enabled. Repository setting 'Allow auto-merge' must be on (Settings → General → Pull requests). Nothing was merged."
+            exit 1
+          fi
+          gh pr view "$PR_NUMBER" --json autoMergeRequest --jq '.autoMergeRequest'
+          echo "Auto-merge queued. GitHub merges only when the required checks on main are green."
