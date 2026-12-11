@@ -1,0 +1,38 @@
+name: debug compile report
+on:
+  push:
+    branches: [arena/c4c7cb42-sheesh-s-phone]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Compile and collect errors
+        run: |
+          set +e
+          cd android
+          chmod +x gradlew
+          ./gradlew compileDebugKotlin compileDebugUnitTestKotlin --no-daemon > /tmp/build.log 2>&1
+          echo "exit=$?" > /tmp/errs.txt
+          grep -nE "^e: |error:|FAILED|Caused by" /tmp/build.log | head -80 >> /tmp/errs.txt
+          wc -l < /tmp/errs.txt
+      - name: Post result
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "debug compile output:"; echo '```'; head -80 /tmp/errs.txt; echo '```'; } > /tmp/body.md
+          gh pr comment 92 --repo ${{ github.repository }} --body-file /tmp/body.md || true
