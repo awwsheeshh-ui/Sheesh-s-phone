@@ -25,16 +25,21 @@ class NightmareService : AccessibilityService() {
         private const val REPEAT_MS = 1500L
         private const val GATE_GRACE_MS = 900L
 
-        fun isEnabled(ctx: Context): Boolean = try {
-            val flat = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-                ?: return false
-            val me = ComponentName(ctx, NightmareService::class.java)
-            flat.split(':').any { ComponentName.unflattenFromString(it) == me }
-        } catch (_: Exception) {
-            false
+        fun isEnabled(ctx: Context): Boolean {
+            return try {
+                val flat = Settings.Secure.getString(
+                    ctx.contentResolver,
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                ) ?: return false
+                val me = ComponentName(ctx, NightmareService::class.java)
+                flat.split(':').any { ComponentName.unflattenFromString(it) == me }
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 
+    private val kv: NightmareKv by lazy { NightmarePrefs(this) }
     private val handler = Handler(Looper.getMainLooper())
     private var lastPkg: String? = null
     private var lastGatePkg: String? = null
@@ -73,7 +78,7 @@ class NightmareService : AccessibilityService() {
         val suppressed = suppressPkg
         if (suppressed != null && pkg == suppressed && now < suppressUntil) return
         if (pkg != lastPkg) lastPkg = pkg
-        val decision = NightmareEngine.decide(this, pkg, now)
+        val decision = NightmareEngine.decide(kv, pkg, now)
         if (!decision.gate) return
         if (NightmareGateActivity.isShowing) return
         if (pkg == lastGatePkg && now - lastGateAt < REPEAT_MS) return
