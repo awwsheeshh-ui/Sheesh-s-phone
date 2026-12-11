@@ -1,0 +1,62 @@
+SHYTSTORE PRO — STANDALONE ANDROID APP
+=======================================
+
+Purpose
+-------
+This adds ShytStore Pro as an independent Android application. It does not
+replace or edit the existing Shyt Store screen or its launcher integration.
+
+Application identity
+--------------------
+Name         : ShytStore Pro
+ApplicationId: com.awwsheeshh.shytstorepro
+Version      : 1.0.0 (versionCode 1)
+Module       : shytstore-pro-standalone/
+Entry point  : android/settings.gradle includes the new module
+
+What it does
+------------
+* Loads the existing schemaVersion 1 catalogue from the Sheesh-s-phone main
+  branch. The existing catalogue and existing app remain unchanged.
+* Provides search, category chips, app cards, details and refresh.
+* Installs standalone Android APKs using Android PackageInstaller sessions.
+* Before handing an APK to Android, verifies its SHA-256, package ID and
+  versionCode. APK download URLs are restricted to this repository's Releases.
+* Android still shows its normal install/update confirmation.
+* Uses its own Android app sandbox and WebView storage.
+
+Build
+-----
+The dedicated workflow is .github/workflows/build-shytstore-pro.yml.
+A pull request build uploads a shytstore-pro-apk artifact. If repository Android
+signing secrets are available to the same-repository PR, it builds and verifies
+a signed release APK; otherwise it uploads a debug APK for validation.
+A workflow_dispatch run with release=true requires all existing Android signing
+secrets and builds a signed release APK.
+
+Expected artifact
+-----------------
+shytstore-pro.apk (the workflow artifact is named shytstore-pro-apk).
+Download it from the PR's Checks -> Build ShytStore Pro APK -> Artifacts.
+The artifact expires after 14 days.
+
+Patch
+-----
+GitHub serves the complete PR patch from:
+https://github.com/awwsheeshh-ui/Sheesh-s-phone/pull/<PR_NUMBER>.patch
+
+Validation
+----------
+The workflow compiles the new Android module and verifies package ID, version
+and app label. Device installation and real-world testing should still be done
+on a physical Android device before calling the release production-ready.
+
+Important scope note
+--------------------
+The uploaded shytstore-independent-updates.patch modifies the existing host
+app's web runtime and launcher. It was reviewed as a reference but deliberately
+not applied to main or copied into this new app as-is, because that would
+change the existing app and the old patch is not a standalone Android app.
+This PR keeps the new app separate. Its first version consumes the current
+APK catalogue; the old patch's dynamic internal-package and Store-self-update
+system is a separate follow-up, not claimed as implemented here.
