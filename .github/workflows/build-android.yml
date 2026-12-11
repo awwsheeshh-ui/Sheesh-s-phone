@@ -19,6 +19,8 @@ permissions:
   contents: read
 
 jobs:
+  # Job id is kept stable so existing required status-check names do not change;
+  # it no longer produces a debug APK on release pushes.
   verify-and-build-debug:
     runs-on: ubuntu-latest
     permissions:
@@ -64,11 +66,18 @@ jobs:
       - name: Resolve monotonic Android version
         run: node scripts/resolve-android-version.mjs --github-env
 
-      - name: Run Android unit tests and build local debug APK for CI verification
+      # The debug APK exists only to prove the app packages correctly on pull
+      # requests. Release pushes skip it: the signed release APK is the only
+      # binary that build ever produces.
+      - name: Run Android unit tests (debug APK only for pull-request verification)
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug --no-daemon
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            ./gradlew testDebugUnitTest assembleDebug --no-daemon
+          else
+            ./gradlew testDebugUnitTest --no-daemon
+          fi
 
       - name: Verify release build refuses missing signing credentials
         run: |
@@ -162,7 +171,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Remove temporary release keystore
         if: always()
@@ -174,9 +183,10 @@ jobs:
         run: |
           chmod +x scripts/verify-release-signing.sh
           RELEASE_APK="$(find android/app/build/outputs/apk/release -name '*.apk' -type f | head -n 1)"
-          DEBUG_APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -n "$RELEASE_APK"
-          ./scripts/verify-release-signing.sh "$RELEASE_APK" "$DEBUG_APK"
+          # No debug APK is built in this job, so the debug-certificate rejection
+          # relies on the CN=Android Debug check plus the pinned release fingerprint.
+          ./scripts/verify-release-signing.sh "$RELEASE_APK"
 
       - name: Prepare APK release metadata and checksum
         run: |
