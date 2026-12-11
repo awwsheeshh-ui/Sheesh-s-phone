@@ -31,9 +31,12 @@ Everything else in the commit is in it.
   saved visibility are never modified.
 * Shytstore now shows the phone's own update in the store, and an installed
   Android app shows an explicit "Update to vX" action with its installed version.
+<<<<<<< HEAD
 * Same-version rebuilds are detected too (installed APK SHA-256 vs the catalog
   digest), which is what previously made a rebuilt Syllabus Tracker look
   installed with no update button. Syllabus Tracker is now 1.0.1 (logo rebuild).
+=======
+>>>>>>> origin/main
 
 -------------------------------------------------------------------------------
 2. Files

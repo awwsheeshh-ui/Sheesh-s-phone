@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-11T14:24:02Z",
+  "generatedAt": "2026-12-11T16:11:31Z",
   "apps": [
     {
       "id": "re-focus",
@@ -23,7 +23,7 @@
           "versionCode": 2,
           "minSdk": 24,
           "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/re-focus-v1.0.1/re-focus-android-v1.0.1.apk",
-          "sha256": "222991147fa3b4e260ab825f5ee8a8c39b721d86cf23b5e1d7c0d236162e97e4"
+          "sha256": "78367e47552b24423b4b868cd76d330985f5aa4a5ae351c13b8cc2fcd037325a"
         }
       }
     },
@@ -55,7 +55,58 @@
           "versionCode": 1,
           "minSdk": 24,
           "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/syllabus-tracker-v1.0.0/syllabus-tracker-android-v1.0.0.apk",
-          "sha256": "ae9dbe74ad47217324fcfea8cfa4a4715085e36b3ead38a439f64e410afbca2b"
+          "sha256": "496e4c03e0e091342d0ef8e2f1e57aa3187699f73dfe26b51582ee2e16d413c2"
+        }
+      }
+    },
+    {
+      "id": "shytstore-pro",
+      "name": "ShytStore Pro",
+      "version": "1.0.0",
+      "category": "Utilities",
+      "description": "Standalone ShytStore Pro app for managing and installing apps independently of Sheesh's Phone.",
+      "iconUrl": null,
+      "screenshots": [],
+      "changelog": [
+        "First standalone ShytStore Pro Android release.",
+        "Installs independently of Sheesh's Phone."
+      ],
+      "platforms": {
+        "internal": {
+          "available": true,
+          "status": "available",
+          "packageUrl": null
+        },
+        "android": {
+          "available": true,
+          "status": "available",
+          "packageName": "com.awwsheeshh.shytstorepro",
+          "versionCode": 1,
+          "minSdk": 24,
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/shytstore-pro-v1.0.0/shytstore-pro.apk",
+          "sha256": "04e23015a46c09e423f6a772f349d294e9e32d78739476b8989306f2109dd2b5"
+        }
+      }
+    },
+    {
+      "id": "nightmare",
+      "name": "Nightmare",
+      "version": "1.0.0",
+      "category": "Productivity",
+      "description": "An always-on question gate for the apps you choose. Orbie asks one question before a distracting app opens, reacts to your answer, and unlocks only that app for the time you pick. Question packs are data and update through Shytstore.",
+      "iconUrl": null,
+      "screenshots": [],
+      "changelog": [
+        "Nightmare arrives as a built-in app: pick the apps it protects.",
+        "One question before every new access period; unlock one app at a time.",
+        "Question packs are data, so new questions arrive through Shytstore.",
+        "Works with or without a REGAIN session; Rumi is never changed."
+      ],
+      "platforms": {
+        "internal": {
+          "available": true,
+          "status": "available",
+          "packageUrl": null
         }
       }
     },

@@ -1,9 +1,16 @@
 diff --git a/NIGHTMARE_IMPLEMENTATION.txt b/NIGHTMARE_IMPLEMENTATION.txt
 new file mode 100644
+<<<<<<< HEAD
 index 0000000..73ebf5d
 --- /dev/null
 +++ b/NIGHTMARE_IMPLEMENTATION.txt
 @@ -0,0 +1,178 @@
+=======
+index 0000000..3dfd1f6
+--- /dev/null
++++ b/NIGHTMARE_IMPLEMENTATION.txt
+@@ -0,0 +1,175 @@
+>>>>>>> origin/main
 +NIGHTMARE — implementation instructions and change summary
 +===========================================================
 +
@@ -37,9 +44,12 @@ index 0000000..73ebf5d
 +  saved visibility are never modified.
 +* Shytstore now shows the phone's own update in the store, and an installed
 +  Android app shows an explicit "Update to vX" action with its installed version.
+<<<<<<< HEAD
 +* Same-version rebuilds are detected too (installed APK SHA-256 vs the catalog
 +  digest), which is what previously made a rebuilt Syllabus Tracker look
 +  installed with no update button. Syllabus Tracker is now 1.0.1 (logo rebuild).
+=======
+>>>>>>> origin/main
 +
 +-------------------------------------------------------------------------------
 +2. Files
@@ -228,6 +238,7 @@ index 1d7d41b..33f0969 100644
          registerPlugin(SheeshBackupPlugin::class.java)
          registerPlugin(SheeshWidgetPlugin::class.java)
          // Rumi's on-device LiteRT-LM runtime. Registered last so a failure to
+<<<<<<< HEAD
 diff --git a/android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstorePlugin.kt b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstorePlugin.kt
 index fa0f61b..a8633a3 100644
 --- a/android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstorePlugin.kt
@@ -285,6 +296,8 @@ index fa0f61b..a8633a3 100644
      private fun downloadVerified(source: String, destination: File, expectedSha: String) {
          var current = URL(source)
          var connection: HttpURLConnection? = null
+=======
+>>>>>>> origin/main
 diff --git a/android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareBank.kt b/android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareBank.kt
 new file mode 100644
 index 0000000..c560fca
@@ -2151,6 +2164,7 @@ index 0000000..85838c0
 +- A manifest entry pointing outside the allow-listed GitHub host, without a
 +  64-character digest, or at the example template (which must stay unpublished).
 +- Marking drift between the web engine and the Android bank (the shared fixtures).
+<<<<<<< HEAD
 diff --git a/docs/SHYTSTORE_DISTRIBUTION.md b/docs/SHYTSTORE_DISTRIBUTION.md
 index f458609..884063d 100644
 --- a/docs/SHYTSTORE_DISTRIBUTION.md
@@ -2177,6 +2191,8 @@ index f458609..884063d 100644
 +The phone's own update is surfaced at the top of Shytstore
 +(`#storePhoneUpdate`) through the same `UpdateManager`-backed flow Settings uses,
 +so it no longer lives only behind Settings.
+=======
+>>>>>>> origin/main
 diff --git a/docs/schemas/nightmare-pack.schema.json b/docs/schemas/nightmare-pack.schema.json
 new file mode 100644
 index 0000000..aeacc76
@@ -2494,6 +2510,7 @@ Binary files a/syllabus-tracker-standalone/src/main/res/mipmap-xxhdpi/ic_launche
 diff --git a/syllabus-tracker-standalone/src/main/res/mipmap-xxxhdpi/ic_launcher.png b/syllabus-tracker-standalone/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 index 779207f..e5ee3d2 100644
 Binary files a/syllabus-tracker-standalone/src/main/res/mipmap-xxxhdpi/ic_launcher.png and b/syllabus-tracker-standalone/src/main/res/mipmap-xxxhdpi/ic_launcher.png differ
+<<<<<<< HEAD
 diff --git a/syllabus-tracker-standalone/version.json b/syllabus-tracker-standalone/version.json
 index 45ef005..2fe6389 100644
 --- a/syllabus-tracker-standalone/version.json
@@ -2515,6 +2532,8 @@ index 45ef005..2fe6389 100644
 +    "Syllabus, marks, templates and Goals/To-do links are untouched by the update."
    ]
  }
+=======
+>>>>>>> origin/main
 diff --git a/tests/fixtures/nightmare-cases.json b/tests/fixtures/nightmare-cases.json
 new file mode 100644
 index 0000000..769649c
@@ -3123,10 +3142,17 @@ index 0000000..ba4ff60
 +});
 diff --git a/tests/shytstore-phone-update.test.js b/tests/shytstore-phone-update.test.js
 new file mode 100644
+<<<<<<< HEAD
 index 0000000..cf6f37f
 --- /dev/null
 +++ b/tests/shytstore-phone-update.test.js
 @@ -0,0 +1,35 @@
+=======
+index 0000000..92f165a
+--- /dev/null
++++ b/tests/shytstore-phone-update.test.js
+@@ -0,0 +1,32 @@
+>>>>>>> origin/main
 +import test from 'node:test';
 +import assert from 'node:assert/strict';
 +import fs from 'node:fs';
@@ -3155,6 +3181,7 @@ index 0000000..cf6f37f
 +});
 +
 +test('an installed Android app with a newer version shows an explicit update action', () => {
+<<<<<<< HEAD
 +  assert.match(appJs, /storeNeedsUpdate\(a\)\?'Update to v'\+\(a\.version\|\|''\):'Installed'/, 'the button names the version it will install');
 +  assert.match(appJs, /Installed on Android · v'\+\(a\.installedVersionName\|\|a\.installedVersionCode\)/, 'the installed version is shown, so "no update" cannot be mistaken for a missing button');
 +  assert.match(appJs, /a\.installed\?'Update to v'\+\(a\.version\|\|''\):'Install in your phone \(Android\)'/, 'the detail page uses the same wording');
@@ -3164,6 +3191,14 @@ index 0000000..cf6f37f
 +});
 diff --git a/tests/syllabus-tracker-app.test.js b/tests/syllabus-tracker-app.test.js
 index d75a5a3..f395ef2 100644
+=======
++  assert.match(appJs, /a\.installedVersionCode>=a\.versionCode\?'Installed':'Update to v'\+\(a\.version\|\|''\)/, 'the button names the version it will install');
++  assert.match(appJs, /Installed on Android · v'\+\(a\.installedVersionName\|\|a\.installedVersionCode\)/, 'the installed version is shown, so "no update" cannot be mistaken for a missing button');
++  assert.match(appJs, /a\.installed\?'Update to v'\+\(a\.version\|\|''\):'Install in your phone \(Android\)'/, 'the detail page uses the same wording');
++});
+diff --git a/tests/syllabus-tracker-app.test.js b/tests/syllabus-tracker-app.test.js
+index d75a5a3..9a8cbd2 100644
+>>>>>>> origin/main
 --- a/tests/syllabus-tracker-app.test.js
 +++ b/tests/syllabus-tracker-app.test.js
 @@ -33,7 +33,9 @@ test('the TRACKER logo is the app icon in the launcher and the store', () => {
@@ -3177,7 +3212,11 @@ index d75a5a3..f395ef2 100644
    assert.doesNotMatch(tile, /<svg/, 'no emoji or placeholder art in the tracker tile');
  
    const entry = manifest.apps.find(app => app.id === 'syllabus-tracker');
+<<<<<<< HEAD
 @@ -234,13 +236,14 @@ test('the Shytstore catalog lists Syllabus Tracker independently', () => {
+=======
+@@ -234,7 +236,7 @@ test('the Shytstore catalog lists Syllabus Tracker independently', () => {
+>>>>>>> origin/main
  });
  
  test('Shytstore shows per-app identity, updates with a changelog, and keeps progress', () => {
@@ -3186,6 +3225,7 @@ index d75a5a3..f395ef2 100644
    assert.match(appJs, /const storeAppIcon=a=>a\?\.iconUrl/, 'a published logo is used when present');
    assert.match(appJs, /function storeUpdateSheet\(app,proceed\)/, 'changelog dialog exists');
    assert.match(appJs, /app\.changelog/, 'changelog comes from the catalog');
+<<<<<<< HEAD
    assert.match(appJs, /if\(a\.installed\)\{storeUpdateSheet\(a,startInstall\);return\}/, 'updates always show the changelog first');
    assert.match(appJs, /Only \$\{escapeHtml\(app\.title\)\} is updated/, 'the dialog states that nothing else is updated');
 -  assert.match(appJs, /installedVersionCode>=a\.versionCode/, 'up-to-date apps cannot be reinstalled');
@@ -3194,6 +3234,8 @@ index d75a5a3..f395ef2 100644
    assert.match(appJs, /'Update on Android'|'Update'/, 'an update action appears when a newer version exists');
    assert.match(appJs, /refreshRemoteStore\(\{silent:true\}\)/, 'opening the store refreshes the catalog');
    assert.match(appJs, /pollStoreInstall/, 'install/update progress is polled');
+=======
+>>>>>>> origin/main
 diff --git a/web/assets/syllabus-tracker-logo.png b/web/assets/syllabus-tracker-logo.png
 index b9e229f..d9ebbdb 100644
 Binary files a/web/assets/syllabus-tracker-logo.png and b/web/assets/syllabus-tracker-logo.png differ
@@ -3554,7 +3596,11 @@ index b785ba1..26c2536 100644
  <script src="/js/rumi-daily-core.js"></script>
  <script src="/js/rumi-daily.js"></script>
 diff --git a/web/js/app.js b/web/js/app.js
+<<<<<<< HEAD
 index 9cecb7d..d246960 100644
+=======
+index 9cecb7d..0ec4a7b 100644
+>>>>>>> origin/main
 --- a/web/js/app.js
 +++ b/web/js/app.js
 @@ -73,6 +73,7 @@
@@ -3590,17 +3636,26 @@ index 9cecb7d..d246960 100644
      records:{category:'Productivity',tone:['#b39cf6','#2d2246'],badge:'Study',tagline:'Your syllabus, chapter tasks and defaults.',description:'Track every chapter of your syllabus, apply reusable task templates, set a default template per subject and keep progress linked to Goals and To-do.',highlights:['Reusable chapter task templates','A default template per subject','Goal and To-do linking that stays in sync']},
      refocus:{category:'Productivity',tone:['#a6ea6f','#2f7d3a'],badge:'Deep work',tagline:'Block distractions and build a focus streak.',description:'Run focus timers, schedule automatic blocking, set app limits and see where your screen time goes. Needs a few Android permissions to block apps.',highlights:['Timer, stopwatch and Pomodoro sessions','Schedules, app limits and Shorts blocking','Screen time stats and a stamp book']},
      refocusPro:{category:'Productivity',tone:['#f3efe6','#b8482a'],badge:'Quiet focus',tagline:'One intention, one timer, with Rumi.',description:'The companion to Re-Focus: run multi-round deep-work blocks, log distractions as they happen, and keep the intention and reflection for every round. Re-Focus keeps its own timers, schedules and blocking — Pro never replaces it.',highlights:['Classic, deep, ultra and sprint block presets','Distraction log and a score for each round','14-day progress chart, streak and daily goal']},
+<<<<<<< HEAD
 @@ -1329,14 +1332,21 @@
+=======
+@@ -1329,14 +1332,14 @@
+>>>>>>> origin/main
    function storeStatus(a){
      if(a.external){
        if(!a.available)return ['Coming soon','off'];
 -      if(a.installed&&a.installedVersionCode>=a.versionCode)return ['Installed on Android',''];
+<<<<<<< HEAD
 +      if(a.installed&&!storeNeedsUpdate(a))return ['Installed on Android · v'+(a.installedVersionName||a.installedVersionCode),''];
+=======
++      if(a.installed&&a.installedVersionCode>=a.versionCode)return ['Installed on Android · v'+(a.installedVersionName||a.installedVersionCode),''];
+>>>>>>> origin/main
        if(a.installed)return ['Update available',''];
        return ['Available for Android',''];
      }
      return a.installed?(a.onHome?['On your home screen','']:['Not on your home screen','off']):['Uninstalled','off'];
    }
+<<<<<<< HEAD
 +  /* Update means a newer version, or the same version with different bytes —
 +     the case where a rebuild was previously offered nothing at all. */
 +  function storeNeedsUpdate(a){
@@ -3643,15 +3698,32 @@ index 9cecb7d..d246960 100644
 +    return `<article class="store-app-row"><button type="button" class="store-app-main" data-store-detail="${a.id}"><span class="store-app-icon" style="${storeTone(a)}">${storeAppIcon(a)}</span><span class="store-app-copy"><strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.tagline)}</small><em><i class="store-dot ${off}"></i>${status}</em></span></button><button type="button" class="store-app-action ${(a.installed&&a.onHome)||a.external&&a.installed?'installed':''}" data-store-action="${a.id}" ${a.external&&(!a.available||(a.installed&&!storeNeedsUpdate(a)))?'disabled':''}>${storeActionLabel(a)}</button></article>`;
    }
    function storeDetailHtml(a){
+=======
+   function storeActionLabel(a){
+-    if(a.external){if(!a.available)return 'Coming soon';return a.installed?(a.installedVersionCode>=a.versionCode?'Installed':'Update'):'Install on Android'}
++    if(a.external){if(!a.available)return 'Coming soon';return a.installed?(a.installedVersionCode>=a.versionCode?'Installed':'Update to v'+(a.version||'')):'Install on Android'}
+     return a.installed?(a.onHome?'Open':'Add'):'Reinstall';
+   }
+   async function refreshRemoteStore({silent=false}={}){
+@@ -1427,7 +1430,7 @@
+>>>>>>> origin/main
      const [status,off]=storeStatus(a);
      const manage=a.external?`<div class="store-detail-section"><h3>Installation</h3><div class="store-card store-detail-facts"><div><strong>Android version</strong><span>${escapeHtml(a.version||'Not published')}</span></div><div><strong>Package</strong><span>${escapeHtml(a.packageName||'Pending')}</span></div><div><strong>Install source</strong><span>Verified APK from the official Sheesh’s Phone repository</span></div></div></div>`:a.installed?`<div class="store-detail-section"><h3>Manage</h3><div class="store-card store-manage">${a.onHome?`<button type="button" class="store-remove" data-store-remove="${a.id}">Remove from home screen</button>`:''}<button type="button" class="store-uninstall" data-store-uninstall="${a.id}">Uninstall app</button></div></div>`:'';
      const actions=a.external
 -      ?`<button type="button" class="store-primary store-primary-internal" data-store-internal="${a.route}" ${a.internalAvailable?'':'disabled'}>Install in Sheesh’s phone</button><button type="button" class="store-secondary store-primary-android" data-store-action="${a.id}" ${!a.available||(a.installed&&a.installedVersionCode>=a.versionCode)?'disabled':''}>${!a.available?'Coming soon':a.installed&&a.installedVersionCode>=a.versionCode?'Installed':a.installed?'Update on Android':'Install in your phone (Android)'}</button>`
+<<<<<<< HEAD
 +      ?`<button type="button" class="store-primary store-primary-internal" data-store-internal="${a.route}" ${a.internalAvailable?'':'disabled'}>Install in Sheesh’s phone</button><button type="button" class="store-secondary store-primary-android" data-store-action="${a.id}" ${!a.available||(a.installed&&!storeNeedsUpdate(a))?'disabled':''}>${!a.available?'Coming soon':a.installed&&!storeNeedsUpdate(a)?'Installed':a.installed?'Update to v'+(a.version||''):'Install in your phone (Android)'}</button>`
        :`<button type="button" class="store-primary" data-store-action="${a.id}">${a.installed?(a.onHome?'Open app':'Add to home screen'):'Install in Sheesh’s phone'}</button>`;
      return `<header class="store-detail-top"><button type="button" data-store-back aria-label="Back to store">‹</button><span>APP DETAILS</span><button type="button" data-store-back aria-label="Close details">×</button></header>`+
      `<div class="store-detail-body" style="${storeTone(a)}"><div class="store-hero"><span class="store-detail-icon">${storeAppIcon(a)}</span><span class="store-category-label">${escapeHtml(a.category)} · ${a.external?'ANDROID':'SHYTPHONE'}</span><h2>${escapeHtml(a.title)}</h2><p class="store-detail-tagline">${escapeHtml(a.tagline)}</p><span class="store-status"><i class="store-dot ${off}"></i>${status}</span></div>`+
 @@ -1437,11 +1459,45 @@
+=======
++      ?`<button type="button" class="store-primary store-primary-internal" data-store-internal="${a.route}" ${a.internalAvailable?'':'disabled'}>Install in Sheesh’s phone</button><button type="button" class="store-secondary store-primary-android" data-store-action="${a.id}" ${!a.available||(a.installed&&a.installedVersionCode>=a.versionCode)?'disabled':''}>${!a.available?'Coming soon':a.installed&&a.installedVersionCode>=a.versionCode?'Installed':a.installed?'Update to v'+(a.version||''):'Install in your phone (Android)'}</button>`
+       :`<button type="button" class="store-primary" data-store-action="${a.id}">${a.installed?(a.onHome?'Open app':'Add to home screen'):'Install in Sheesh’s phone'}</button>`;
+     return `<header class="store-detail-top"><button type="button" data-store-back aria-label="Back to store">‹</button><span>APP DETAILS</span><button type="button" data-store-back aria-label="Close details">×</button></header>`+
+     `<div class="store-detail-body" style="${storeTone(a)}"><div class="store-hero"><span class="store-detail-icon">${storeAppIcon(a)}</span><span class="store-category-label">${escapeHtml(a.category)} · ${a.external?'ANDROID':'SHYTPHONE'}</span><h2>${escapeHtml(a.title)}</h2><p class="store-detail-tagline">${escapeHtml(a.tagline)}</p><span class="store-status"><i class="store-dot ${off}"></i>${status}</span></div>`+
+@@ -1437,11 +1440,45 @@
+>>>>>>> origin/main
      `<div class="store-detail-section"><h3>Good to know</h3><div class="store-card store-detail-facts"><div><strong>${a.external?'Standalone Android app':'Built in'}</strong><span>${a.external?'Runs independently of Sheesh’s Phone':'Designed for Sheesh’s Phone'}</span></div><div><strong>Private by design</strong><span>${a.external?'Uses its own Android app storage':'Uses the phone app’s local storage'}</span></div><div><strong>Separate lifecycle</strong><span>${a.external?'Install and update without updating Sheesh’s Phone':'Managed by the phone launcher'}</span></div></div></div>`+
      manage+`</div>`;
    }
@@ -3697,7 +3769,11 @@ index 9cecb7d..d246960 100644
      const apps=storeApps(),q=storeQuery.trim().toLowerCase();
      const inFilter=(a,c)=>c==='All'||(c==='Installed'?a.installed:a.category===c);
      cats.innerHTML=storeFilters.map(c=>`<button type="button" data-store-category="${c}" class="${storeFilter===c?'active':''}" aria-pressed="${storeFilter===c}">${c}<i>${apps.filter(a=>inFilter(a,c)).length}</i></button>`).join('');
+<<<<<<< HEAD
 @@ -1561,7 +1617,7 @@
+=======
+@@ -1561,7 +1598,7 @@
+>>>>>>> origin/main
      window.ShytphoneActiveApp = name;
      unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();
      if(name!=='notes')closeSecretNotes();
@@ -3706,7 +3782,11 @@ index 9cecb7d..d246960 100644
      // subscribed behind another view it became a second executor for tool calls
      // the chat was already answering, and two tool-result turns desynced the
      // conversation. Leaving any view drops it; the hub re-opens it per page.
+<<<<<<< HEAD
 @@ -1593,6 +1649,7 @@
+=======
+@@ -1593,6 +1630,7 @@
+>>>>>>> origin/main
      if (name === 'refocus') { refocusView?.classList.remove('hidden'); window.ShytphoneRefocus?.open(); }
      if (name === 'refocusPro') { refocusProView?.classList.remove('hidden'); window.RefocusPro?.open(); }
      if (name === 'records') { recordsView?.classList.remove('hidden'); window.ShytphoneRecords?.open(); }
@@ -3714,7 +3794,11 @@ index 9cecb7d..d246960 100644
      if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
      if (name === 'rumiDaily') { rumiDailyView?.classList.remove('hidden'); window.RumiIntegration?.openView?.(); }
      if (name === 'orbiAi') {
+<<<<<<< HEAD
 @@ -1629,7 +1686,7 @@
+=======
+@@ -1629,7 +1667,7 @@
+>>>>>>> origin/main
      closeSecretNotes();
      if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
      if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
@@ -3723,7 +3807,11 @@ index 9cecb7d..d246960 100644
      try { window.ClaudeRumiApp?.close?.(); } catch (_) {}
      try { tg?.BackButton?.hide(); } catch (_) {}
    }
+<<<<<<< HEAD
 @@ -1665,7 +1722,7 @@
+=======
+@@ -1665,7 +1703,7 @@
+>>>>>>> origin/main
      if (refocusView && !refocusView.classList.contains('hidden') && window.ShytphoneRefocus?.back?.()) return true;
      if (refocusProView && !refocusProView.classList.contains('hidden') && window.RefocusPro?.back?.()) return true;
      if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
