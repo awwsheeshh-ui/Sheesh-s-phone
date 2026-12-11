@@ -30,10 +30,15 @@ jobs:
             cd android
             chmod +x gradlew
             TASKS="testDebugUnitTest assembleDebug"
-            ./gradlew $TASKS "" --no-daemon --stacktrace > /tmp/build.log 2>&1
-            echo "exit=$?" > /tmp/result.txt
+            ./gradlew $TASKS --no-daemon --stacktrace > /tmp/build.log 2>&1
+            echo "plain exit=$?" >> /tmp/result.txt
+            ./gradlew $TASKS  --no-daemon --stacktrace > /tmp/build2.log 2>&1
+            echo "double-space exit=$?" >> /tmp/result.txt
           )
-          { echo "result:"; cat /tmp/result.txt; echo '--- tail ---'; tail -60 /tmp/build.log; } > /tmp/body.txt
+          { echo "result:"; cat /tmp/result.txt; echo '--- errors build1 ---';
+            grep -nE "FAILURE|What went wrong|Caused by|^e: |error:|Execution failed|FAILED|BUILD" /tmp/build.log | head -30;
+            echo '--- errors build2 ---';
+            grep -nE "FAILURE|What went wrong|Caused by|^e: |error:|Execution failed|FAILED|BUILD" /tmp/build2.log | head -30; } > /tmp/body.txt
       - name: Post
         env:
           GH_TOKEN: ${{ github.token }}
