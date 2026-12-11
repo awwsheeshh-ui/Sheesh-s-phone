@@ -28,22 +28,24 @@ What it does
 Build
 -----
 The dedicated workflow is .github/workflows/build-shytstore-pro.yml.
-A pull request build uploads a shytstore-pro-apk artifact. If repository Android
-signing secrets are available to the same-repository PR, it builds and verifies
-a signed release APK; otherwise it uploads a debug APK for validation.
+The workflow is added in PR #90. Once the workflow runs, it uploads a
+shytstore-pro-apk artifact. If Android signing secrets are available to the
+build, it builds and verifies a signed release APK; otherwise it uploads a
+debug APK for validation.
 A workflow_dispatch run with release=true requires all existing Android signing
 secrets and builds a signed release APK.
 
 Expected artifact
 -----------------
 shytstore-pro.apk (the workflow artifact is named shytstore-pro-apk).
-Download it from the PR's Checks -> Build ShytStore Pro APK -> Artifacts.
-The artifact expires after 14 days.
+Download it from PR #90's Checks -> Build ShytStore Pro APK -> Artifacts
+once a run has completed. The artifact expires after 14 days. No APK artifact
+has been confirmed yet; do not treat the PR patch as an APK.
 
 Patch
 -----
 GitHub serves the complete PR patch from:
-https://github.com/awwsheeshh-ui/Sheesh-s-phone/pull/<PR_NUMBER>.patch
+https://github.com/awwsheeshh-ui/Sheesh-s-phone/pull/90.patch
 
 Validation
 ----------
