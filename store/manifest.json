@@ -1,63 +1,63 @@
 {
- "schemaVersion": 1,
- "generatedAt": "2026-12-11T07:36:59Z",
- "apps": [
-  {
-   "id": "re-focus",
-   "name": "Re-Focus",
-   "version": "1.0.1",
-   "category": "Productivity",
-   "description": "Standalone focus timer, schedules, app blocking, usage statistics and Stamp Book. Distributed as an independent Android application.",
-   "iconUrl": null,
-   "screenshots": [],
-   "platforms": {
-    "internal": {
-     "available": true,
-     "status": "available",
-     "packageUrl": null
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-11T14:23:15Z",
+  "apps": [
+    {
+      "id": "re-focus",
+      "name": "Re-Focus",
+      "version": "1.0.1",
+      "category": "Productivity",
+      "description": "Standalone focus timer, schedules, app blocking, usage statistics and Stamp Book. Distributed as an independent Android application.",
+      "iconUrl": null,
+      "screenshots": [],
+      "platforms": {
+        "internal": {
+          "available": true,
+          "status": "available",
+          "packageUrl": null
+        },
+        "android": {
+          "available": true,
+          "status": "available",
+          "packageName": "com.awwsheeshh.refocus",
+          "versionCode": 2,
+          "minSdk": 24,
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/re-focus-v1.0.1/re-focus-android-v1.0.1.apk",
+          "sha256": "fd21b25c67072f223fcd4f2a9f7d61a735cdaa34c0965ad4d2a64886b780a018"
+        }
+      }
     },
-    "android": {
-     "available": true,
-     "status": "available",
-     "packageName": "com.awwsheeshh.refocus",
-     "versionCode": 2,
-     "minSdk": 24,
-     "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/re-focus-v1.0.1/re-focus-android-v1.0.1.apk",
-     "sha256": "222991147fa3b4e260ab825f5ee8a8c39b721d86cf23b5e1d7c0d236162e97e4"
+    {
+      "id": "syllabus-tracker",
+      "name": "Syllabus Tracker",
+      "version": "1.0.0",
+      "category": "Productivity",
+      "description": "Track your syllabus chapter by chapter: reusable task templates, a default template per subject, and two-way links to Goals and To-do. Distributed as an independent Android application.",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/syllabus-tracker-logo.png",
+      "screenshots": [],
+      "changelog": [
+        "Syllabus Tracker installs as its own Android app, independent of Sheesh’s Phone.",
+        "Templates: build reusable chapter task lists and apply them to any chapter.",
+        "Subject defaults for Biology, Chemistry, Physics and Custom, each with an on/off switch.",
+        "Link subjects, chapters and chapter tasks to Goals and To-do items with two-way completion.",
+        "Import a backup from Sheesh’s Phone Records to bring your existing syllabus and marks across."
+      ],
+      "platforms": {
+        "internal": {
+          "available": true,
+          "status": "available",
+          "packageUrl": null
+        },
+        "android": {
+          "available": false,
+          "status": "building",
+          "packageName": "com.awwsheeshh.syllabustracker",
+          "versionCode": 1,
+          "minSdk": 24,
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/syllabus-tracker-v1.0.0/syllabus-tracker-android-v1.0.0.apk",
+          "sha256": null
+        }
+      }
     }
-   }
-  },
-  {
-   "id": "syllabus-tracker",
-   "name": "Syllabus Tracker",
-   "version": "1.0.0",
-   "category": "Productivity",
-   "description": "Track your syllabus chapter by chapter: reusable task templates, a default template per subject, and two-way links to Goals and To-do. Distributed as an independent Android application.",
-   "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/syllabus-tracker-logo.png",
-   "screenshots": [],
-   "changelog": [
-    "Syllabus Tracker installs as its own Android app, independent of Sheesh’s Phone.",
-    "Templates: build reusable chapter task lists and apply them to any chapter.",
-    "Subject defaults for Biology, Chemistry, Physics and Custom, each with an on/off switch.",
-    "Link subjects, chapters and chapter tasks to Goals and To-do items with two-way completion.",
-    "Import a backup from Sheesh’s Phone Records to bring your existing syllabus and marks across."
-   ],
-   "platforms": {
-    "internal": {
-     "available": true,
-     "status": "available",
-     "packageUrl": null
-    },
-    "android": {
-     "available": false,
-     "status": "building",
-     "packageName": "com.awwsheeshh.syllabustracker",
-     "versionCode": 1,
-     "minSdk": 24,
-     "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/syllabus-tracker-v1.0.0/syllabus-tracker-android-v1.0.0.apk",
-     "sha256": null
-    }
-   }
-  }
- ]
+  ]
 }
