@@ -217,7 +217,8 @@ test('release job builds only the signed release APK and publishes exactly one A
   const wf = read('.github/workflows/build-android.yml');
   const releaseJob = wf.slice(wf.indexOf('build-and-publish-release:'));
   assert.ok(releaseJob.length > 0, 'release job must exist');
-  assert.match(releaseJob, /\.\/gradlew (testDebugUnitTest )?assembleRelease --no-daemon/, 'release job must build the release APK');
+  assert.match(releaseJob, /\.\/gradlew assembleRelease --no-daemon/, 'release job must build the release APK');
+  assert.match(releaseJob, /\.\/gradlew testDebugUnitTest --no-daemon/, 'release job must run the unit tests before building');
   assert.ok(!releaseJob.includes('assembleDebug'), 'release job must not build a debug APK');
   assert.ok(!releaseJob.includes('bundleRelease'), 'release job must not build an AAB');
   assert.ok(!releaseJob.includes('app-debug.apk'), 'release job must not reference a debug APK');
