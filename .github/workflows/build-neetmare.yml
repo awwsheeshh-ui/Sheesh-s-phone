@@ -100,8 +100,24 @@ jobs:
             RESULT=$?
             set -e
             if [ "$RESULT" -ne 0 ]; then
-              DIAG="$( { grep -E 'FAILURE:|What went wrong:|Execution failed for task|e: |kt:[0-9]+:| FAILED|AssertionError|Exception:' "$RUNNER_TEMP/neetmare-gradle.log" || true; } | tail -n 12 | tr '\n' ' ' | cut -c1-900)"
-              [ -n "$DIAG" ] || DIAG="Gradle returned $RESULT; see the build log."
+              DIAG="$( { grep -E 'FAILURE:|What went wrong:|Execution failed for task|e: |kt:[0-9]+:| FAILED|AssertionError|Exception:' "$RUNNER_TEMP/neetmare-gradle.log" || true; } | tail -n 12 | tr '\n' ' ' | cut -c1-600)"
+              TEST_DIAG="$(python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          failures = []
+          for path in glob.glob('neetmare-standalone/build/test-results/testDebugUnitTest/TEST-*.xml'):
+              try:
+                  suite = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for case in suite.iter('testcase'):
+                  for failure in list(case.findall('failure')) + list(case.findall('error')):
+                      detail = (failure.get('message') or (failure.text or '').strip()).replace('\\n', ' ')[:180]
+                      failures.append(f"{case.get('name')}: {detail}")
+          print(' | '.join(failures[:8]))
+          PY
+          )"
+              DIAG="$DIAG $TEST_DIAG"
+              [ -n "${DIAG// /}" ] || DIAG="Gradle returned $RESULT; see the build log."
               echo "::error title=NEETMARE Gradle failure::$DIAG"
               tail -n 50 "$RUNNER_TEMP/neetmare-gradle.log"
               return "$RESULT"
