@@ -118,4 +118,3 @@ jobs:
       notes: 'Standalone Android release of Syllabus Tracker. Installs and updates independently of Sheesh''s Phone.'
       catalog-message: 'Publish Syllabus Tracker ${{ needs.build.outputs.version }} in Shytstore'
       require-main: true
-      token: ${{ github.token }}

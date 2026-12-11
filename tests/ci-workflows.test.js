@@ -194,3 +194,37 @@ test('workflow metadata never evaluates contexts GitHub cannot provide there', (
     });
   }
 });
+
+test('publishing uses the automatic token instead of a token input', () => {
+  // A token handed over as a workflow input arrived empty in the publish job and
+  // gh failed with an authentication error (exit 4). Called workflows receive
+  // GITHUB_TOKEN automatically, so that is what the shared publisher uses.
+  const publish = docs['reusable-shytstore-publish.yml'];
+  assert.ok(!publish.on.workflow_call.inputs.token, 'no token input is declared');
+  const source = read('reusable-shytstore-publish.yml');
+  assert.ok(
+    (source.match(/GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/g) || []).length >= 2,
+    'every publishing step authenticates with the automatic token'
+  );
+  for (const name of entryFiles) {
+    if (name === 'build-android.yml') continue;
+    for (const [jobId, job] of Object.entries(docs[name].jobs || {})) {
+      assert.ok(!job.with?.token, `${name}:${jobId} does not pass a token input`);
+    }
+  }
+});
+
+test('the publisher never rewrites an already published version', () => {
+  const source = read('reusable-shytstore-publish.yml');
+  const doc = docs['reusable-shytstore-publish.yml'];
+  const steps = doc.jobs.publish.steps;
+  const guard = steps.find(step => step.id === 'guard');
+  assert.ok(guard, 'a catalog guard step runs before publishing');
+  assert.match(source, /already published/, 'the guard explains itself in the step summary');
+  const guardIndex = steps.indexOf(guard);
+  const releaseIndex = steps.findIndex(step => step.id === 'release');
+  const catalogIndex = steps.findIndex(step => /Update the Shytstore catalog/.test(step.name));
+  assert.ok(guardIndex < releaseIndex && guardIndex < catalogIndex, 'the guard runs first');
+  assert.equal(steps[releaseIndex].if, "steps.guard.outputs.skip != 'true'", 'publishing is skipped');
+  assert.match(steps[catalogIndex].if, /skip != 'true'/, 'the catalog is not rewritten either');
+});

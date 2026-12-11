@@ -72,10 +72,6 @@ on:
         description: Refuse to publish from any branch other than main.
         type: boolean
         default: true
-      token:
-        description: Token with contents:write. Callers pass their workflow token.
-        type: string
-        required: true
     outputs:
       apk-url:
         description: Public download URL written to the catalog.
@@ -112,10 +108,41 @@ jobs:
             exit 1
           fi
 
+      - name: Skip versions that are already in the catalog
+        id: guard
+        if: inputs.app-id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_ID: ${{ inputs.app-id }}
+          VERSION: ${{ inputs.version }}
+          SHA256: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          CURRENT="$(gh api "repos/${{ github.repository }}/contents/store/manifest.json" --jq .content | base64 -d \
+            | jq -r --arg id "$APP_ID" '.apps[] | select(.id == $id) | "\(.version)\t\(.platforms.android.sha256 // "")"')"
+          PUBLISHED_VERSION="${CURRENT%%$'\t'*}"
+          PUBLISHED_SHA="${CURRENT#*$'\t'}"
+          if [ "$PUBLISHED_VERSION" != "$VERSION" ]; then
+            echo "${APP_ID} catalog has ${PUBLISHED_VERSION:-nothing}; publishing ${VERSION}."
+            exit 0
+          fi
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "### ${APP_ID} ${VERSION} is already published"
+            echo ""
+            echo "The catalog already lists this version, so no release asset and no catalog entry were rewritten."
+            if [ -n "$SHA256" ] && [ "$SHA256" != "$PUBLISHED_SHA" ]; then
+              echo ""
+              echo "::warning::The freshly built APK differs from the published one (${PUBLISHED_SHA:-no digest recorded}). Bump the version to publish a new build."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publish the app's own release
         id: release
+        if: steps.guard.outputs.skip != 'true'
         env:
-          GH_TOKEN: ${{ inputs.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag }}
           TITLE: ${{ inputs.title }}
           APK_INPUT: ${{ inputs.apk-path }}
@@ -125,6 +152,10 @@ jobs:
           NOTES_FILE: ${{ inputs.notes-file }}
         run: |
           set -euo pipefail
+          # Surface the real cause as an annotation: the job log needs admin rights
+          # to download, annotations do not.
+          trap 'rc=$?; echo "::error::Release publish failed (exit $rc)"; tail -n 15 "$RUNNER_TEMP/publish-err.log" 2>/dev/null | while IFS= read -r eline; do [ -n "$eline" ] && echo "::error::$eline"; done' ERR
+          exec 2> >(tee "$RUNNER_TEMP/publish-err.log" >&2)
           APK="$APK_INPUT"
           if [ -z "$APK" ]; then
             APK="$(find downloaded -name '*.apk' -type f 2>/dev/null | head -n 1)"
@@ -156,9 +187,9 @@ jobs:
           echo "apk-url=https://github.com/${{ github.repository }}/releases/download/$TAG/$APK_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Update the Shytstore catalog
-        if: inputs.app-id != ''
+        if: inputs.app-id != '' && steps.guard.outputs.skip != 'true'
         env:
-          GH_TOKEN: ${{ inputs.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APP_ID: ${{ inputs.app-id }}
           VERSION: ${{ inputs.version }}
           VERSION_CODE: ${{ inputs.version-code }}
