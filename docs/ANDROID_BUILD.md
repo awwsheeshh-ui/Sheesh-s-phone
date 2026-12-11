@@ -93,11 +93,13 @@ Certificate SHA-256 fingerprints are **public verification metadata** (not secre
 
 ## Verifying the Release APK
 
-CI runs `scripts/verify-release-signing.sh <release-apk> [debug-apk]`, which:
+CI runs `scripts/verify-release-signing.sh <release-apk> [optional-debug-apk]`, which:
 
 1. Runs `apksigner verify --verbose --print-certs` on `app-release.apk`.
-2. Rejects an APK signed with `CN=Android Debug` or with the same certificate as the local debug APK.
+2. Rejects an APK signed with `CN=Android Debug` (and, when a debug APK is passed as the optional second argument, one sharing its certificate).
 3. Prints the public SHA-256 signing-certificate fingerprint and checks it against `EXPECTED_RELEASE_CERT_SHA256` when configured.
+
+The release job passes only the release APK, because it no longer builds a debug APK: the debug-certificate rejection there relies on the `CN=Android Debug` check plus the pinned release fingerprint.
 
 Run it locally after building a signed release:
 
@@ -118,15 +120,18 @@ EXPECTED_RELEASE_CERT_SHA256=<optional-sha256> ./scripts/verify-release-signing.
 
 ## GitHub Actions CI/CD Flow (`.github/workflows/build-android.yml`)
 
-1. **`verify-and-build`** (runs on pushes, pull requests, and manual dispatch):
+1. **`verify-and-build-debug`** (runs on pushes, pull requests, and manual dispatch):
    - Runs `npm run check` and `npm test`.
    - Syncs Capacitor Android (`npx cap sync android`).
    - Resolves the monotonic Android version.
-   - Runs `./gradlew testDebugUnitTest assembleDebug` for CI verification only. The debug APK is never uploaded or released.
+   - Runs `./gradlew testDebugUnitTest`, adding `assembleDebug` **only on pull requests** as a packaging gate. Release pushes produce no debug APK.
    - Confirms `assembleRelease` refuses to run without permanent signing credentials.
 2. **Signed APK publication** (only on `main` pushes or a manual release dispatch):
    - Validates the four permanent signing secrets.
    - Decodes the keystore into the runner temp directory and always removes it.
-   - Builds `assembleRelease` only (no AAB task).
-   - Verifies the APK signature and compares it against the debug certificate and optional permanent certificate pin.
+   - Builds `assembleRelease` only — no `assembleDebug`, no `bundleRelease`.
+   - Verifies the APK signature: rejects `CN=Android Debug` and enforces the permanent certificate pin (`EXPECTED_RELEASE_CERT_SHA256`).
    - Publishes one installable `sheeshs-phone-release.apk`, plus updater metadata, checksum and changelog. No AAB or debug APK is attached to releases.
+3. **Manual `build-artifacts.yml`** (`workflow_dispatch` only, never publishes a release):
+   - `debug-apk` → installable debug APK artifact for local testing.
+   - `release-aab` → signed `.aab` artifact for a store upload, using the same permanent signing secrets and keystore cleanup as the release job.

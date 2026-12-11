@@ -212,3 +212,47 @@ test('ANDROID_BUILD.md documents APK-only secrets, versioning, verification, fin
     assert.ok(doc.includes(required), `docs/ANDROID_BUILD.md missing documentation for "${required}"`);
   }
 });
+
+test('release job builds only the signed release APK and publishes exactly one APK asset', () => {
+  const wf = read('.github/workflows/build-android.yml');
+  const releaseJob = wf.slice(wf.indexOf('build-and-publish-release:'));
+  assert.ok(releaseJob.length > 0, 'release job must exist');
+  assert.match(releaseJob, /\.\/gradlew assembleRelease --no-daemon/, 'release job must build the release APK');
+  assert.ok(!releaseJob.includes('assembleDebug'), 'release job must not build a debug APK');
+  assert.ok(!releaseJob.includes('bundleRelease'), 'release job must not build an AAB');
+  assert.ok(!releaseJob.includes('app-debug.apk'), 'release job must not reference a debug APK');
+
+  // Signature verification runs without a debug APK comparison input.
+  const verifyStep = releaseJob.slice(
+    releaseJob.indexOf('Verify signed Release APK and reject debug signing'),
+    releaseJob.indexOf('Prepare APK release metadata and checksum')
+  );
+  assert.match(verifyStep, /verify-release-signing\.sh "\$RELEASE_APK"\s*$/m, 'verification must pass the release APK only');
+  assert.ok(!verifyStep.includes('DEBUG_APK='), 'verification must not require a debug APK');
+
+  // Exactly one APK is published: one release asset ended in .apk.
+  const publishStep = releaseJob.slice(releaseJob.indexOf('gh release create'), releaseJob.indexOf('gh release edit'));
+  const apkAssets = [...publishStep.matchAll(/release-assets\/\S+\.apk\b/g)].map(m => m[0]);
+  assert.deepEqual([...new Set(apkAssets)], ['release-assets/sheeshs-phone-release.apk'], 'release must attach exactly one APK');
+  assert.ok(!publishStep.includes('.aab'), 'release must not attach an AAB');
+
+  // The debug APK survives only as a pull-request packaging gate.
+  const verifyJob = wf.slice(wf.indexOf('verify-and-build-debug:'), wf.indexOf('build-and-publish-release:'));
+  assert.match(verifyJob, /testDebugUnitTest assembleDebug --no-daemon/, 'pull requests still package a debug APK');
+  assert.match(verifyJob, /GITHUB_EVENT_NAME" = "pull_request"/, 'debug packaging must be gated on pull requests');
+});
+
+test('manual artifact workflow builds debug APKs and release AABs without publishing releases', () => {
+  const wf = read('.github/workflows/build-artifacts.yml');
+  assert.match(wf, /^on:\n  workflow_dispatch:/m, 'manual workflow must be dispatch-only');
+  assert.ok(!/^\s{2}push:/m.test(wf), 'manual workflow must not run on push');
+  assert.ok(!wf.includes('gh release'), 'manual workflow must never publish a release');
+  assert.ok(!wf.includes('contents: write'), 'manual workflow must stay read-only');
+  assert.match(wf, /\.\/gradlew assembleDebug --no-daemon/);
+  assert.match(wf, /\.\/gradlew bundleRelease --no-daemon/);
+  assert.match(wf, /SHEESH_KEYSTORE_PATH/);
+  assert.match(wf, /Remove temporary release keystore/);
+  assert.match(wf, /actions\/upload-artifact@v4/);
+  // The release workflow itself still never builds an AAB.
+  assert.ok(!read('.github/workflows/build-android.yml').includes('bundleRelease'));
+});
