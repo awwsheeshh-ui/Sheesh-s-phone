@@ -97,7 +97,7 @@ test('path filters follow the real dependencies of each pipeline', () => {
   assert.ok(phonePaths.includes('.github/workflows/reusable-android-build.yml'), 'reusable changes rerun the phone build');
   assert.deepEqual(phone.on.push.paths, phone.on.pull_request.paths, 'push and pull_request see the same inputs');
 
-  for (const name of ['build-refocus.yml', 'build-syllabus-tracker.yml', 'build-shytstore-pro.yml']) {
+  for (const name of ['build-refocus.yml', 'build-syllabus-tracker.yml']) {
     const pushPaths = docs[name].on.push.paths.flat();
     assert.ok(pushPaths.includes('.github/workflows/reusable-android-build.yml'), `${name} reruns when the shared build changes`);
     assert.ok(pushPaths.includes('.github/workflows/reusable-shytstore-publish.yml'), `${name} reruns when publishing changes`);
@@ -150,7 +150,7 @@ test('every publishing path is gated on main and on a signed build', () => {
   assert.match(String(phone.jobs['build-and-publish-release'].if), /github\.ref == 'refs\/heads\/main'/);
   assert.match(String(phone.jobs['verify-and-publish-release'].if), /release-built == 'true'/);
 
-  for (const name of ['build-refocus.yml', 'build-syllabus-tracker.yml', 'build-shytstore-pro.yml']) {
+  for (const name of ['build-refocus.yml', 'build-syllabus-tracker.yml']) {
     const publish = docs[name].jobs.publish;
     assert.ok(publish, `${name} publishes from its own job`);
     assert.match(String(publish.if), /release-built == 'true'/, `${name} needs a signed build`);

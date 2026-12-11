@@ -159,7 +159,7 @@
             android:launchMode="singleTop"
             android:taskAffinity=""
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+            android:theme="@style/NightmareGateTheme" />
 
         <!-- Re-Focus: enforcement service (blocks chosen apps during focus, schedules, limits) -->
         <service

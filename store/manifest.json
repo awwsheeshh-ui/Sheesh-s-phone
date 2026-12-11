@@ -36,9 +36,9 @@
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/syllabus-tracker-logo.png",
       "screenshots": [],
       "changelog": [
-        "The TRACKER logo you see in Sheesh's Phone and on the home screen.",
-        "Updates now appear in Shytstore with an explicit Update button, including rebuilds of the same version.",
-        "Syllabus, marks, templates and Goals/To-do links are untouched by the update."
+        "A fresh TRACKER look for the app icon.",
+        "Get the newest version in one tap, straight from Shyt Store.",
+        "Everything you have saved — syllabus, marks and links — stays exactly as it was."
       ],
       "platforms": {
         "internal": {
@@ -54,35 +54,6 @@
           "minSdk": 24,
           "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/syllabus-tracker-v1.0.1/syllabus-tracker-android-v1.0.1.apk",
           "sha256": "ae1e7e26eca7a7a4fa37347cdb217926aa52903e440953b107f1a127e340a613"
-        }
-      }
-    },
-    {
-      "id": "shytstore-pro",
-      "name": "ShytStore Pro",
-      "version": "1.0.0",
-      "category": "Utilities",
-      "description": "Standalone ShytStore Pro app for managing and installing apps independently of Sheesh's Phone.",
-      "iconUrl": null,
-      "screenshots": [],
-      "changelog": [
-        "First standalone ShytStore Pro Android release.",
-        "Installs independently of Sheesh's Phone."
-      ],
-      "platforms": {
-        "internal": {
-          "available": true,
-          "status": "available",
-          "packageUrl": null
-        },
-        "android": {
-          "available": true,
-          "status": "available",
-          "packageName": "com.awwsheeshh.shytstorepro",
-          "versionCode": 1,
-          "minSdk": 24,
-          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/shytstore-pro-v1.0.0/shytstore-pro.apk",
-          "sha256": "04e23015a46c09e423f6a772f349d294e9e32d78739476b8989306f2109dd2b5"
         }
       }
     },

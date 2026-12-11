@@ -1377,6 +1377,7 @@ body[data-theme="light"] #appStoreView{
 .store-primary{height:50px;border-radius:16px;background:linear-gradient(135deg,var(--st-accent),var(--st-accent-2))!important;color:#fff!important;font-size:15px;font-weight:800;text-align:center!important;box-shadow:0 14px 24px -14px var(--st-accent-2)}
 .store-detail-section{margin-top:26px}
 .store-detail-section>h3{margin:0 4px 10px;color:var(--st-muted);font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase}
+.store-detail-section.store-whatnew>h3{color:#9b83ff}
 .store-detail-description{margin:0 4px;color:var(--st-text);opacity:.86;font-size:14px;line-height:1.6}
 .store-card{border:1px solid var(--st-line);border-radius:20px;background:var(--st-surface);overflow:hidden}
 .store-highlights{list-style:none;margin:0;padding:0}
