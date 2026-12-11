@@ -324,13 +324,15 @@ class SheeshBackupEngineUnitTest {
         assertTrue(payload.dataJson.contains("Complete Biology"))
         assertTrue(payload.dataJson.contains("marksTests"))
 
-        // Restoring into a clean gateway brings the whole object back, twice.
+        // Restoring the exported payload into a clean gateway brings the whole
+        // object back, and restoring it again changes nothing.
         h.gateway.kv.clear()
         val importContext = BackupImportContext(scope, "test", true, tempFolder.newFolder(), tempFolder.newFolder(), true)
-        val first = module.importData(importContext, BackupModulePayload("records", 2, 1, trackerJson))
-        val second = module.importData(importContext, BackupModulePayload("records", 2, 1, trackerJson))
+        val first = module.importData(importContext, payload)
+        val second = module.importData(importContext, payload)
         assertTrue(first.success)
         assertTrue(second.success)
+        assertEquals(1, first.restoredCount)
         assertEquals(1, h.gateway.kv.keys.count { it.endsWith("progress-records-v1") })
         assertEquals(trackerJson, h.gateway.kv[scope + "progress-records-v1"])
     }
