@@ -43,104 +43,32 @@ test('Re-Focus Pro is a second app, not a replacement for Re-Focus', () => {
   // The new app must not touch the existing one's storage.
   const pro = read('web/js/refocus-pro.js');
   assert.match(pro, /shytphone-refocus-pro-v1/, 'Pro keeps its own key');
-  assert.ok(!pro.includes("'shytphone-refocus-v1'"), 'and never reads or writes the Re-Focus key');
+  assert.doesNotMatch(pro, /setItem\([^)]*refocus-v1/, 'and never writes the Re-Focus key');
 
   const css = read('web/css/refocus-pro.css');
   const stray = css.split('\n').filter(line => /^[^@\s#/*].*\{/.test(line.trim()) && !line.includes('#refocusProView') && !line.includes('body[data-theme'));
   assert.deepEqual(stray, [], 'every selector is scoped to the Pro view');
 });
 
-test('a deep-work block runs, scores and keeps its reflection', () => {
-  const { window, dom, errors } = boot();
-  const d = window.document;
-  const T = window.RefocusPro._test;
-
-  d.querySelector('[data-open="refocusPro"]').click();
-  const view = d.getElementById('refocusProView');
-  assert.equal(view.classList.contains('hidden'), false, 'the tile opens Pro');
-  assert.equal(d.querySelectorAll('.rfp-preset').length, 4, 'four block presets');
-
-  view.querySelector('[data-rfp-preset="classic"]').click();
-  assert.equal(T.state().preset, 'classic');
-  view.querySelector('[data-rfp-intention]').value = 'Write the changelog';
-  view.querySelector('[data-rfp-start]').click();
-
-  const active = T.state().active;
-  assert.ok(active, 'the round starts');
-  assert.equal(active.intention, 'Write the changelog');
-  assert.equal(active.workMs, 25 * 60000, 'Classic is a 25 minute round');
-  assert.match(view.querySelector('.rfp-ring-copy strong').textContent, /^(25:00|24:5\d)$/);
-
-  view.querySelector('[data-rfp-distract]').click();
-  view.querySelector('[data-rfp-distract]').click();
-  assert.equal(T.state().active.distractions, 2);
-
-  view.querySelector('[data-rfp-pause]').click();
-  assert.ok(T.state().active.pausedAt, 'pause records the moment');
-  assert.equal(view.querySelector('[data-rfp-pause] span').textContent, 'Resume');
-  view.querySelector('[data-rfp-pause]').click();
-  assert.equal(T.state().active.pausedAt, 0, 'resume clears it');
-
-  view.querySelector('[data-rfp-finish]').click();
-  const saved = T.state().sessions.at(-1);
-  assert.equal(T.state().active, null, 'the round is closed out');
-  assert.equal(saved.intention, 'Write the changelog');
-  assert.equal(saved.distractions, 2);
-  assert.ok(view.querySelector('.rfp-sheet'), 'the reflection sheet opens');
-
-  view.querySelector('[data-rfp-reflection]').value = 'Drafted the headers';
-  view.querySelector('[data-rfp-save-reflect]').click();
-  assert.equal(T.state().sessions.at(-1).reflection, 'Drafted the headers');
-  assert.equal(view.querySelector('.rfp-sheet'), null, 'and closes again');
-
-  view.querySelector('[data-rfp-tab="history"]').click();
-  assert.equal(view.querySelectorAll('.rfp-bar').length, 14, 'a 14-day chart');
-  assert.equal(view.querySelectorAll('.rfp-log').length, 1, 'the round is in the log');
-
-  const stored = JSON.parse(window.localStorage.getItem(T.key));
-  assert.equal(stored.sessions.length, 1, 'Pro persists to its own key');
-  assert.equal(window.localStorage.getItem('shytphone:user:21:shytphone-refocus-v1'), null, 'Re-Focus storage is untouched');
-  assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
-  dom.window.close();
-});
-
-test('Pro keeps a finished round and the goal survives a reload', () => {
-  const { window, dom } = boot();
-  const T = window.RefocusPro._test;
-  window.ShytphoneOpenApp('refocusPro');
-  const view = window.document.getElementById('refocusProView');
-
-  const goal = view.querySelector('[data-rfp-goal]');
-  goal.value = '180';
-  goal.dispatchEvent(new window.Event('input', { bubbles: true }));
-  assert.equal(T.state().goalMin, 180, 'the daily goal moves');
-  assert.match(view.querySelector('.rfp-goalrow strong').textContent, /3h/, 'and is labelled in hours');
-
-  assert.equal(T.scoreRound({ workedMs: 25 * 60000, plannedMs: 25 * 60000, distractions: 0 }), 100);
-  assert.equal(T.scoreRound({ workedMs: 25 * 60000, plannedMs: 25 * 60000, distractions: 3 }), 82);
-  assert.equal(T.scoreRound({ workedMs: 0, plannedMs: 25 * 60000, distractions: 0 }), 0);
-  assert.equal(T.fmtClock(65 * 60000), '1:05:00');
-  assert.equal(T.fmtClock(5 * 60000), '05:00');
-  assert.equal(T.fmtClock(3725000), '1:02:05');
-  assert.equal(T.fmtMin(95 * 60000), '1h 35m');
-
-  const reload = JSON.parse(window.localStorage.getItem(T.key));
-  assert.equal(reload.goalMin, 180, 'the goal is stored');
-  dom.window.close();
-});
-
-test('back and close behave for Pro without disturbing Re-Focus', () => {
-  const { window, dom } = boot();
-  window.ShytphoneOpenApp('refocusPro');
-  const view = window.document.getElementById('refocusProView');
-  view.querySelector('[data-rfp-tab="history"]').click();
-  assert.equal(window.RefocusPro.back(), true, 'back returns to the Focus tab first');
-  assert.equal(window.RefocusPro._test.state().tab, 'focus');
-  assert.equal(window.SheeshNavigateBack(), true, 'a second back closes the app');
-  assert.equal(view.classList.contains('hidden'), true);
-
-  window.ShytphoneOpenApp('refocus');
-  assert.equal(window.document.getElementById('refocusView').classList.contains('hidden'), false, 'Re-Focus still opens');
-  assert.equal(view.classList.contains('hidden'), true, 'and Pro is closed behind it');
-  dom.window.close();
+test('Pro logs a finished session, keeps it across reload, and leaves Re-Focus data alone', () => {
+  const { window, errors } = boot();
+  const doc = window.document;
+  window.RefocusPro.open();
+  const before = window.localStorage.getItem('shytphone:user:21:shytphone-refocus-v1');
+  doc.querySelector('#refocusProView [data-act="mode"][data-val="stopwatch"]').click();
+  let now = Date.now();
+  window.Date.now = () => now;
+  doc.querySelector('#refocusProView [data-act="start"]').click();
+  now += 5 * 60000;
+  doc.querySelector('#refocusProView [data-act="finish"]').click();
+  const state = JSON.parse(window.localStorage.getItem('shytphone:user:21:shytphone-refocus-pro-v1'));
+  assert.equal(state.log.length, 1);
+  assert.equal(state.run, null);
+  assert.equal(window.localStorage.getItem('shytphone:user:21:shytphone-refocus-v1'), before);
+  doc.querySelector('#refocusProView [data-act="skip"]').click();
+  doc.querySelector('#refocusProView [data-act="journal"]').click();
+  assert.equal(window.RefocusPro.back(), true);
+  assert.equal(window.RefocusPro.back(), false);
+  assert.deepEqual(errors, []);
+  window.close();
 });

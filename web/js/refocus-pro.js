@@ -1,485 +1,279 @@
-/*
- * Re-Focus Pro — the deep-work companion to Re-Focus.
- *
- * Re-Focus runs timers, schedules and app blocking. Pro is a separate app with
- * its own storage key: it plans multi-round deep-work blocks, tracks the
- * distractions you log during them, scores each day, and keeps the intention
- * and reflection for every finished block. Nothing here reads or writes the
- * Re-Focus state, so both apps stay independent.
- */
+/* Re-Focus Pro: one quiet desk. Own storage key; it only reads Re-Focus state. */
 (() => {
   'use strict';
   const root = document.getElementById('refocusProView');
   if (!root) return;
-
-  const MIN = 60000, DAY = 86400000;
-  const tg = window.Telegram?.WebApp;
-  const userId = Number(tg?.initDataUnsafe?.user?.id) || 0;
-  const prefix = userId ? 'shytphone:user:' + userId + ':' : 'shytphone:guest:';
+  const uidNum = Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id) || 0;
+  const prefix = uidNum ? 'shytphone:user:' + uidNum + ':' : 'shytphone:guest:';
   const KEY = prefix + 'shytphone-refocus-pro-v1';
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const pad = n => String(n).padStart(2, '0');
-  const startOfDay = ts => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
-  const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
-  const fmtClock = ms => {
-    const s = Math.max(0, Math.round(ms / 1000));
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    return h ? h + ':' + pad(m) + ':' + pad(sec) : pad(m) + ':' + pad(sec);
-  };
-  const fmtMin = ms => {
-    const m = Math.round(ms / MIN);
-    if (m < 60) return m + ' min';
-    const h = Math.floor(m / 60), r = m % 60;
-    return h + 'h' + (r ? ' ' + r + 'm' : '');
-  };
+  const MIN = 60000;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (_) { return {}; } };
+  const S = { mode: 'timer', minutes: 25, brk: 5, rounds: 4, goal: 120, tag: 'Study', tags: ['Study', 'Work', 'Reading', 'Coding'],
+    intent: '', blocked: [], strict: false, blockHome: false, blockNotifications: false, youtubeStudy: false, log: [], run: null, plans: [], limits: [], sites: [], theme: 'paper', pages: [], nudges: true,
+    distracting: ['com.instagram.android', 'com.google.android.youtube', 'com.facebook.katana', 'com.snapchat.android', 'com.twitter.android', 'com.reddit.frontpage', 'com.pinterest'],
+    shorts: { youtube: false, instagram: false, ytFirst: true, igFirst: true }, web: { browsers: false, adult: false, study: false, allowed: [] },
+    protect: { uninstall: false, split: false, floating: false }, ...read(KEY) };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {} };
+  let page = 'desk', apps = [], usage = null, week = false, ticker = null, note = '', fresh = null, seen = null;
 
-  const PRESETS = [
-    { id: 'classic', name: 'Classic', work: 25, brk: 5, rounds: 4, note: '25 / 5 · 4 rounds' },
-    { id: 'deep', name: 'Deep work', work: 50, brk: 10, rounds: 3, note: '50 / 10 · 3 rounds' },
-    { id: 'ultra', name: 'Ultra', work: 90, brk: 20, rounds: 2, note: '90 / 20 · 2 rounds' },
-    { id: 'sprint', name: 'Sprint', work: 15, brk: 3, rounds: 4, note: '15 / 3 · 4 rounds' }
-  ];
+  const plugin = () => window.Capacitor?.Plugins?.Refocus || null;
+  const native = async (method, args) => { try { return await plugin()?.[method]?.(args || {}); } catch (_) { return null; } };
+  const refocusState = () => read(prefix + 'shytphone-refocus-v1');
 
-  const defaults = () => ({
-    goalMin: 120,
-    sessions: [],          // finished work rounds
-    active: null,          // { startedAt, workMs, brkMs, rounds, done, phase, phaseEndsAt, pausedAt, pausedTotal, distractions, intention, preset, round }
-    tab: 'focus',
-    preset: 'deep',
-    intention: '',
-    lastReflection: ''
-  });
-
-  let S = load();
-  let ticker = 0;
-  let pendingFinish = null;
-
-  function load() {
-    let raw = null;
-    try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { raw = null; }
-    const base = defaults();
-    if (!raw || typeof raw !== 'object') return base;
-    const clean = { ...base, ...raw };
-    clean.sessions = Array.isArray(clean.sessions) ? clean.sessions.filter(s => s && s.endedAt).slice(-400) : [];
-    clean.goalMin = clamp(Number(clean.goalMin) || 120, 15, 720);
-    if (!PRESETS.some(p => p.id === clean.preset)) clean.preset = 'deep';
-    if (!['focus', 'history'].includes(clean.tab)) clean.tab = 'focus';
-    if (clean.active && !(clean.active.startedAt && clean.active.workMs)) clean.active = null;
-    return clean;
-  }
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {}
-  }
-
-  // ------------------------------------------------------------ session math
-  function phaseLength(a) { return a.phase === 'break' ? a.brkMs : a.workMs; }
-  function remaining(a, now) {
-    if (!a) return 0;
-    if (a.pausedAt) return Math.max(0, a.phaseEndsAt - a.pausedAt);
-    return Math.max(0, a.phaseEndsAt - now);
-  }
-  function progress(a, now) {
-    if (!a) return 0;
-    const total = phaseLength(a);
-    return clamp(1 - remaining(a, now) / total, 0, 1);
-  }
-  function presetOf(a) { return PRESETS.find(p => p.id === (a?.preset || S.preset)) || PRESETS[1]; }
-
-  function beginRound(preset, intention) {
-    const now = Date.now();
-    S.active = {
-      id: uid(),
-      preset: preset.id,
-      intention: String(intention || '').trim().slice(0, 160),
-      rounds: preset.rounds,
-      round: 1,
-      workMs: preset.work * MIN,
-      brkMs: preset.brk * MIN,
-      phase: 'work',
-      startedAt: now,
-      phaseEndsAt: now + preset.work * MIN,
-      pausedAt: 0,
-      pausedTotal: 0,
-      distractions: 0
-    };
-    S.preset = preset.id;
-    save();
-    render();
-  }
-
-  function startBreak() {
-    const a = S.active;
-    if (!a) return;
-    const now = Date.now();
-    a.phase = 'break';
-    a.phaseEndsAt = now + a.brkMs;
-    a.pausedAt = 0;
-    a.pausedTotal = 0;
-    save();
-    render();
-  }
-
-  /* Finish the current work round. Called by the ticker, by an explicit "done"
-     tap, or on reopen when the phase expired while the app was closed. */
-  function finishRound(reason) {
-    const a = S.active;
-    if (!a || a.phase !== 'work') return null;
-    const now = Date.now();
-    const workedMs = clamp(phaseLength(a) - remaining(a, now), 0, a.workMs);
-    const record = {
-      id: a.id,
-      endedAt: now,
-      day: dayKey(now),
-      preset: a.preset,
-      round: a.round,
-      rounds: a.rounds,
-      plannedMs: a.workMs,
-      workedMs,
-      distractions: a.distractions || 0,
-      intention: a.intention || '',
-      reflection: '',
-      completed: reason !== 'stop',
-      score: scoreRound({ workedMs, plannedMs: a.workMs, distractions: a.distractions || 0 })
-    };
-    S.sessions.push(record);
-    S.sessions = S.sessions.slice(-400);
-    S.active = null;
-    S.tab = 'focus';
-    pendingFinish = record;
-    save();
-    render();
-    return record;
-  }
-
-  function scoreRound({ workedMs, plannedMs, distractions }) {
-    const ratio = plannedMs ? clamp(workedMs / plannedMs, 0, 1) : 0;
-    return clamp(Math.round(ratio * 100 - (distractions || 0) * 6), 0, 100);
-  }
-
-  function dayStats(key) {
-    const rows = S.sessions.filter(s => s.day === key);
-    const workedMs = rows.reduce((n, s) => n + (s.workedMs || 0), 0);
-    const distractions = rows.reduce((n, s) => n + (s.distractions || 0), 0);
-    const score = rows.length ? Math.round(rows.reduce((n, s) => n + (s.score || 0), 0) / rows.length) : 0;
-    return { count: rows.length, workedMs, distractions, score };
-  }
-
-  function streakDays() {
-    let streak = 0;
-    for (let i = 0; i < 400; i++) {
-      const stats = dayStats(dayKey(Date.now() - i * DAY));
-      if (stats.workedMs >= 10 * MIN) streak++;
-      else if (i > 0) break;
-      else if (!stats.workedMs) continue;
+  /* The native blocker holds one config, so keep Re-Focus's schedules and limits in it. */
+  function pushBlocker() {
+    const api = window.ShytphoneRefocus?._test;
+    if (!plugin() || !api) return;
+    const c = api.buildNativeConfig(api.normalize(refocusState()), Date.now()), r = S.run;
+    const flags = { strict: S.strict, blockHome: S.blockHome, blockNotifications: S.blockNotifications, youtubeStudy: S.youtubeStudy };
+    if (r) c.session = { active: true, startedAt: r.start, endsAt: r.length && !r.rest ? Date.now() + left(r) : 0,
+      breakUntil: r.pausedAt ? Date.now() + 86400000 : (r.rest ? Date.now() + left(r) : 0), phases: [], blocked: S.blocked, ...flags };
+    c.schedules = c.schedules.concat(S.plans.map(x => ({ ...x, ...flags, strict: x.strict, blocked: S.blocked, pausedUntil: 0, breakUntil: x.breakUntil || 0, alarm: { on: !!x.alarm, poster: 0 } })));
+    c.limits = c.limits.concat(S.limits.map(l => ({ pkg: l.pkg, limitMs: l.min * MIN, strict: S.strict, emergency: 0, remind: true })));
+    c.sites = [...new Set([...c.sites, ...S.sites])];
+    for (const key of ['shorts', 'web', 'protect']) for (const k in S[key]) {
+      if (k === 'allowed') c[key][k] = [...new Set([...(c[key][k] || []), ...S[key][k]])];
+      else c[key][k] = c[key][k] || S[key][k];
     }
-    return streak;
+    if (S.nudges) c.nudge = { distracting: S.distracting, goalMin: S.goal, doneMin: Math.round(total(back(0)) / MIN),
+      dayStart: new Date().setHours(0, 0, 0, 0), studying: !!r && !r.rest && !r.pausedAt };
+    native('setConfig', { config: c });
+  }
+  /* Re-Focus overwrites the shared blocker when it saves, so merge Pro back in. */
+  if (plugin()) setInterval(() => {
+    const now = localStorage.getItem(prefix + 'shytphone-refocus-v1');
+    if (now !== seen) { seen = now; pushBlocker(); }
+  }, 3000);
+
+  const elapsed = r => (r.pausedAt || Date.now()) - r.since;
+  const left = r => Math.max(0, r.length - elapsed(r));
+  const worked = r => r.done + (r.rest ? (r.resume?.length ? r.resume.spent : 0) : r.length ? Math.min(r.length, elapsed(r)) : elapsed(r));
+  const clock = ms => { const s = Math.floor(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  const day = t => new Date(t).toDateString();
+  const total = d => S.log.filter(e => day(e.at) === d).reduce((a, e) => a + e.ms, 0);
+  const back = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toDateString(); };
+  function streak() {
+    let n = total(back(0)) ? 0 : 1, count = 0;
+    while (total(back(n++))) count++;
+    return count;
   }
 
-  function last14() {
-    const out = [];
-    for (let i = 13; i >= 0; i--) {
-      const ts = Date.now() - i * DAY;
-      out.push({ key: dayKey(ts), ...dayStats(dayKey(ts)) });
+  function start() {
+    if (refocusState().active) { note = 'Finish your Re-Focus session first.'; return render(); }
+    fresh = null;
+    if (S.strict && S.mode === 'stopwatch') { note = 'Strict needs Timer or Pomodoro.'; return render(); }
+    S.run = { start: Date.now(), since: Date.now(), length: S.mode === 'stopwatch' ? 0 : S.minutes * MIN,
+      round: 1, rest: false, done: 0, pausedAt: 0 };
+    note = ''; save(); pushBlocker(); render(); tickOn();
+  }
+  function finish() {
+    const r = S.run, ms = worked(r);
+    if (ms >= MIN) S.log.unshift({ at: r.start, ms, tag: S.tag, intent: S.intent });
+    S.log = S.log.slice(0, 500);
+    if (ms >= MIN) fresh = { at: r.start, min: Math.round(ms / MIN), tag: S.tag, line: '', photo: '' };
+    S.run = null; save(); pushBlocker(); tickOff(); render();
+    note = '';
+  }
+  function nextPhase() {
+    const r = S.run;
+    if (r.resume) { // a manual rest ends where the work stopped
+      Object.assign(r, r.resume, { since: Date.now() - r.resume.spent, rest: false, resume: null });
+      save(); pushBlocker(); return render();
     }
-    return out;
-  }
-
-  // ------------------------------------------------------------------ render
-  const icon = (name) => {
-    const paths = {
-      back: '<path d="M15 5 8 12l7 7"/>',
-      play: '<path d="M8 5.5v13l11-6.5z"/>',
-      pause: '<rect x="7" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>',
-      stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
-      skip: '<path d="M6 5.5v13l9-6.5z"/><path d="M18 5v14"/>',
-      bell: '<path d="M6.5 17h11l-1.4-2.4V10a4.1 4.1 0 0 0-8.2 0v4.6z"/><path d="M10.4 19.6a2 2 0 0 0 3.2 0"/>',
-      gauge: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4-5"/>',
-      flame: '<path d="M12 3s5 4.2 5 8.6A5 5 0 0 1 7 12c0-1.8.9-3.1 1.8-4.2.6 1.3 1.4 1.9 2.2 1.9 0-2.6 1-4.7 1-6.7z"/>',
-      plus: '<path d="M12 6v12M6 12h12"/>',
-      check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
-      clock: '<circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l3 1.8"/>'
-    };
-    return '<svg class="rfp-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (paths[name] || '') + '</svg>';
-  };
-
-  function ring(pct, label, sub) {
-    const r = 76, c = 2 * Math.PI * r;
-    const offset = c * (1 - clamp(pct, 0, 1));
-    return `<div class="rfp-ring">
-      <svg viewBox="0 0 180 180" aria-hidden="true">
-        <circle class="rfp-ring-track" cx="90" cy="90" r="${r}"/>
-        <circle class="rfp-ring-fill" cx="90" cy="90" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"/>
-      </svg>
-      <div class="rfp-ring-copy"><strong>${esc(label)}</strong><small>${esc(sub)}</small></div>
-    </div>`;
-  }
-
-  function renderFocus() {
-    const a = S.active;
-    const now = Date.now();
-    const presets = PRESETS.map(p => `<button type="button" class="rfp-preset${p.id === S.preset ? ' on' : ''}" data-rfp-preset="${p.id}"${a ? ' disabled' : ''}>
-        <strong>${esc(p.name)}</strong><small>${esc(p.note)}</small></button>`).join('');
-
-    if (a) {
-      const preset = presetOf(a);
-      const pct = progress(a, now);
-      const left = remaining(a, now);
-      const working = a.phase === 'work';
-      const paused = !!a.pausedAt;
-      const controls = `
-        <button type="button" class="rfp-btn primary" data-rfp-pause="1">${icon(paused ? 'play' : 'pause')}<span>${paused ? 'Resume' : 'Pause'}</span></button>
-        ${working ? `<button type="button" class="rfp-btn" data-rfp-finish="1">${icon('check')}<span>Finish round</span></button>` : ''}
-        <button type="button" class="rfp-btn danger" data-rfp-stop="1">${icon('stop')}<span>End session</span></button>`;
-      return `<section class="rfp-hero">
-        <div class="rfp-hero-head"><span class="rfp-chip ${working ? 'work' : 'break'}">${working ? 'FOCUS' : 'BREAK'} · round ${a.round}/${a.rounds}</span>
-          <span class="rfp-chip ghost">${esc(preset.name)}</span></div>
-        ${ring(pct, fmtClock(left), paused ? 'paused' : working ? 'left in this round' : 'until the break ends')}
-        ${a.intention ? `<p class="rfp-intent">“${esc(a.intention)}”</p>` : ''}
-        <div class="rfp-controls">${controls}</div>
-        ${working ? `<button type="button" class="rfp-distract" data-rfp-distract="1">${icon('bell')}<span>I got distracted</span><b>${a.distractions || 0}</b></button>` : ''}
-      </section>
-      <section class="rfp-card">
-        <h3>This block</h3>
-        <div class="rfp-grid3">
-          <div><strong>${fmtMin(a.workMs - remaining(a, now))}</strong><small>focused</small></div>
-          <div><strong>${a.distractions || 0}</strong><small>distractions</small></div>
-          <div><strong>${Math.round(clamp(1 - remaining(a, now) / a.workMs, 0, 1) * 100)}%</strong><small>of round</small></div>
-        </div>
-      </section>`;
+    if (!r.rest) r.done += r.length;
+    if (S.mode !== 'pomodoro' || (!r.rest && r.round >= S.rounds)) {
+      r.rest = true; note = 'Done. Well sat.'; return finish();
     }
-
-    const today = dayStats(dayKey(Date.now()));
-    const streak = streakDays();
-    const goalPct = clamp(today.workedMs / (S.goalMin * MIN), 0, 1);
-    return `<section class="rfp-hero">
-      <div class="rfp-hero-head"><span class="rfp-chip work">TODAY</span><span class="rfp-chip ghost">${icon('flame')}${streak} day streak</span></div>
-      ${ring(goalPct, fmtMin(today.workedMs), 'of ' + fmtMin(S.goalMin * MIN) + ' goal')}
-      <p class="rfp-hero-note">${today.count ? today.count + ' round' + (today.count === 1 ? '' : 's') + ' logged · avg score ' + today.score : 'No rounds yet today. Pick a block and start.'}</p>
-    </section>
-    <section class="rfp-card">
-      <h3>Start a block</h3>
-      <div class="rfp-presets">${presets}</div>
-      <label class="rfp-field"><span>Intention for this block</span>
-        <input type="text" maxlength="160" data-rfp-intention placeholder="e.g. finish the Journal 2 crash fix" value="${esc(S.intention)}">
-      </label>
-      <button type="button" class="rfp-btn primary wide" data-rfp-start="1">${icon('play')}<span>Start ${esc(presetOf({ preset: S.preset }).name.toLowerCase())}</span></button>
-    </section>
-    <section class="rfp-card">
-      <h3>Daily goal</h3>
-      <div class="rfp-goalrow"><input type="range" min="15" max="480" step="15" value="${S.goalMin}" data-rfp-goal><strong>${fmtMin(S.goalMin * MIN)}</strong></div>
-    </section>`;
+    if (r.rest) r.round++;
+    r.rest = !r.rest;
+    r.length = (r.rest ? S.brk : S.minutes) * MIN;
+    r.since = Date.now();
+    save(); pushBlocker(); render();
+  }
+  function pause() {
+    const r = S.run;
+    if (S.strict) return;
+    if (r.pausedAt) { r.since += Date.now() - r.pausedAt; r.pausedAt = 0; }
+    else r.pausedAt = Date.now();
+    save(); pushBlocker(); render();
   }
 
-  function renderHistory() {
-    const days = last14();
-    const peak = Math.max(S.goalMin * MIN, ...days.map(d => d.workedMs), MIN);
-    const bars = days.map(d => {
-      const h = Math.round((d.workedMs / peak) * 100);
-      return `<div class="rfp-bar" title="${d.key}"><i style="height:${Math.max(h, d.workedMs ? 6 : 2)}%"></i><span>${d.key.slice(8)}</span></div>`;
-    }).join('');
-    const rows = S.sessions.slice(-30).reverse().map(s => `<li class="rfp-log">
-        <span class="rfp-log-score" data-score="${Math.round((s.score || 0) / 20)}">${s.score}</span>
-        <div><strong>${esc(s.intention || 'Focus round')}</strong>
-          <small>${new Date(s.endedAt).toLocaleString()} · ${fmtMin(s.workedMs)} · ${s.distractions} distraction${s.distractions === 1 ? '' : 's'}</small>
-          ${s.reflection ? `<em>${esc(s.reflection)}</em>` : ''}</div>
-      </li>`).join('');
-    const total = S.sessions.reduce((n, s) => n + (s.workedMs || 0), 0);
-    return `<section class="rfp-card">
-        <h3>Last 14 days</h3>
-        <div class="rfp-chart">${bars}</div>
-        <p class="rfp-hero-note">${fmtMin(total)} focused in ${S.sessions.length} round${S.sessions.length === 1 ? '' : 's'} · streak ${streakDays()} day${streakDays() === 1 ? '' : 's'}</p>
-      </section>
-      <section class="rfp-card">
-        <h3>Session log</h3>
-        <ul class="rfp-logs">${rows || '<li class="rfp-empty">Finished rounds land here with their intention, score and reflection.</li>'}</ul>
-      </section>`;
+  function rest() {
+    const r = S.run;
+    if (S.strict || r.rest || r.pausedAt) return;
+    const spent = elapsed(r);
+    // Timer keeps its remaining time; a stopwatch banks what is done.
+    r.resume = { length: r.length, spent: r.length ? spent : 0 };
+    if (!r.length) r.done += spent;
+    Object.assign(r, { rest: true, length: S.brk * MIN, since: Date.now() });
+    save(); pushBlocker(); render();
   }
+  function tick() {
+    const r = S.run;
+    if (!r) return tickOff();
+    if (r.length && !r.pausedAt && !left(r)) return nextPhase();
+    const time = root.querySelector('.fp-time');
+    if (time) time.textContent = clock(r.length ? left(r) : elapsed(r));
+    root.style.setProperty('--fill', r.length ? Math.min(1, elapsed(r) / r.length) : 0);
+  }
+  const tickOn = () => { tickOff(); ticker = setInterval(tick, 500); tick(); };
+  const tickOff = () => { clearInterval(ticker); ticker = null; root.style.setProperty('--fill', 0); };
 
-  function renderFinishSheet() {
-    const done = pendingFinish;
-    if (!done) return '';
-    return `<div class="rfp-sheet" role="dialog" aria-label="Round finished">
-      <div class="rfp-sheet-card">
-        <span class="rfp-score-badge">${done.score}<small>score</small></span>
-        <h3>${done.completed ? 'Round complete' : 'Round ended early'}</h3>
-        <p>${fmtMin(done.workedMs)} focused${done.distractions ? ' · ' + done.distractions + ' distraction' + (done.distractions === 1 ? '' : 's') : ''}</p>
-        <label class="rfp-field"><span>What got done?</span>
-          <textarea rows="3" maxlength="400" data-rfp-reflection placeholder="One line is enough">${esc(done.reflection || '')}</textarea></label>
-        <div class="rfp-sheet-actions">
-          <button type="button" class="rfp-btn" data-rfp-discard="1">Skip</button>
-          <button type="button" class="rfp-btn primary" data-rfp-save-reflect="1">${icon('check')}<span>Save</span></button>
-        </div>
-      </div>
-    </div>`;
+  const rumi = () => '<div class="fp-rumi" aria-label="Rumi">' + (window.ShytCompanionArt?.svg?.() || '') + '</div>';
+  const btn = (act, label, cls = '', val = '') => `<button type="button" class="${cls}" data-act="${act}" data-val="${esc(val)}">${label}</button>`;
+  const num = (key, label, min, max) => `<label class="fp-row">${label}<input type="number" data-set="${key}" min="${min}" max="${max}" value="${S[key]}"></label>`;
+  const check = (key, label) => `<label class="fp-row">${label}<input type="checkbox" data-set="${key}"${S[key] ? ' checked' : ''}></label>`;
+  const head = title => `<header>${btn('desk', '←', 'fp-link')}<h2>${title}</h2><span></span></header>`;
+
+  function desk() {
+    const r = S.run;
+    if (r) return `<header><span>${r.rest ? 'Rest' : S.mode === 'pomodoro' ? 'Round ' + r.round + ' of ' + S.rounds : esc(S.tag)}</span></header>
+      <main>${rumi()}<div class="fp-time">${clock(r.length ? left(r) : elapsed(r))}</div><p>${esc(S.intent) || 'One thing at a time.'}</p></main>
+      <footer>${S.strict ? '<p>Strict: stays on until the timer ends.</p>' : btn('pause', r.pausedAt ? 'Resume' : 'Pause', 'fp-main') + (r.rest ? '' : btn('rest', 'Rest ' + S.brk + 'm', 'fp-link')) + btn('allowed', 'Apps', 'fp-link') + btn('finish', S.mode === 'stopwatch' ? 'Finish' : 'End early', 'fp-link')}</footer>`;
+    return `<header>${btn('close', 'Close', 'fp-link')}<h2>Re-Focus Pro</h2><span></span></header>
+      <main>${rumi()}<p class="fp-lead">I will work on</p>
+      <input class="fp-intent" data-set="intent" value="${esc(S.intent)}" placeholder="one thing" maxlength="80" aria-label="Intention">
+      <div class="fp-chips">${['timer', 'pomodoro', 'stopwatch'].map(m => btn('mode', m, S.mode === m ? 'on' : '', m)).join('')}</div>
+      ${S.mode === 'stopwatch' ? '' : `<div class="fp-step">${btn('less', '−')}<b>${S.minutes}</b><span>min</span>${btn('more', '+')}</div>`}
+      <div class="fp-chips">${S.tags.map(t => btn('tag', esc(t), S.tag === t ? 'on' : '', t)).join('')}</div></main>
+      <footer><p role="status">${note}</p>${btn('start', 'Begin', 'fp-main')}
+      <nav>${btn('journal', 'Journal', 'fp-link')}${btn('plan', 'Plan', 'fp-link')}${btn('time', 'Time', 'fp-link')}${btn('guard', 'Guard · ' + S.blocked.length, 'fp-link')}</nav></footer>`;
+  }
+  function journal() {
+    const days = [6, 5, 4, 3, 2, 1, 0].map(back), max = Math.max(S.goal * MIN, ...days.map(total));
+    return head('Journal') + `<main><p class="fp-lead">${Math.round(total(back(0)) / MIN)} of ${S.goal} min today · ${streak()} day streak</p>
+      <div class="fp-week">${days.map(d => `<div><i style="height:${total(d) / max * 100}%"></i><small>${d[0]}</small></div>`).join('')}</div>
+      ${num('goal', 'Daily goal (min)', 10, 960)}${btn('book', 'Pressed pages · ' + S.pages.length, 'fp-link')}
+      ${S.log.slice(0, 30).map(e => `<div class="fp-row"><span>${esc(e.intent || e.tag)}<small>${esc(e.tag)} · ${new Date(e.at).toLocaleDateString()}</small></span><b>${Math.round(e.ms / MIN)}m</b></div>`).join('') || '<p>No sessions yet.</p>'}</main>`;
+  }
+  function guard() {
+    return head('Guard') + `<main>${num('brk', 'Pomodoro break (min)', 1, 60)}${num('rounds', 'Pomodoro rounds', 1, 12)}
+      <label class="fp-row">New tag<input data-set="newTag" maxlength="20" placeholder="name"></label>
+      ${check('nudges', 'Rumi nudges')}${check('strict', 'Strict mode')}${check('blockHome', 'Block home screen')}${check('blockNotifications', 'Block notifications')}${check('youtubeStudy', 'YouTube study mode')}
+      ${toggle('shorts.youtube', 'Block YouTube Shorts')}${toggle('shorts.instagram', 'Block Instagram Reels')}
+      ${toggle('web.adult', 'Block adult sites')}${toggle('web.browsers', 'Block browsers')}${toggle('web.study', 'Only allowed websites')}
+      ${field('allowSite', 'Allow a website', 'example.org')}${field('blockSite', 'Block a website', 'example.com')}
+      <div class="fp-chips">${S.sites.map(x => btn('unsite', esc(x) + ' ×', '', x)).join('')}${S.web.allowed.map(x => btn('unallow', '✓ ' + esc(x) + ' ×', '', x)).join('')}</div>
+      ${toggle('protect.uninstall', 'Uninstall protection')}${toggle('protect.split', 'Guard split screen')}${toggle('protect.floating', 'Guard floating windows')}
+      <p class="fp-lead">Paper</p><div class="fp-chips">${['paper', 'moss', 'dusk', 'night'].map(t => btn('theme', t, S.theme === t ? 'on' : '', t)).join('')}</div>
+      ${plugin() ? `<div class="fp-chips">${btn('perm', 'Accessibility access', '', 'openAccessibilitySettings')}${btn('perm', 'Notification access', '', 'openNotificationListenerSettings')}</div>
+      <p class="fp-lead">Tag apps as distracting, tick to block</p>${apps.map(a => `<div class="fp-row"><span>${esc(a.label)}</span><span>${btn('distract', S.distracting.includes(a.pkg) ? 'distracting' : 'fine', '', a.pkg)}<input type="checkbox" data-app="${esc(a.pkg)}" aria-label="Block ${esc(a.label)}"${S.blocked.includes(a.pkg) ? ' checked' : ''}></span></div>`).join('')}` : '<p>App blocking works in the Android app.</p>'}</main>`;
+  }
+  const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const toggle = (path, label) => { const [a, b] = path.split('.'); return `<label class="fp-row">${label}<input type="checkbox" data-flag="${path}"${S[a][b] ? ' checked' : ''}></label>`; };
+  const field = (key, label, hint) => `<label class="fp-row">${label}<input data-set="${key}" placeholder="${hint}" maxlength="60"></label>`;
+  function plan() {
+    return head('Plan') + `<main>${S.plans.map(x => `<div class="fp-row"><span><input data-name="${x.id}" value="${esc(x.name)}" maxlength="40" aria-label="Plan name"><small>${'MTWTFSS'.split('').map((d, i) => x.days.includes(i + 1) ? d : '·').join(' ')}</small></span>${btn('onoff', x.enabled ? 'On' : 'Off', '', x.id)}${btn('drop', '×', '', x.id)}</div>
+      <div class="fp-row"><input type="time" data-time="from" data-id="${x.id}" value="${hm(x.from)}" aria-label="From"><input type="time" data-time="to" data-id="${x.id}" value="${hm(x.to)}" aria-label="To">${btn('strictPlan', x.strict ? 'Strict' : 'Gentle', '', x.id)}</div>
+      <div class="fp-chips">${btn('alarm', x.alarm ? 'Reminder on' : 'Reminder off', x.alarm ? 'on' : '', x.id)}${x.strict ? '' : btn('planBreak', x.breakUntil > Date.now() ? 'On break · end' : 'Break ' + S.brk + 'm', '', x.id)}</div>
+      <div class="fp-chips">${[...'MTWTFSS'].map((d, i) => btn('day', d, x.days.includes(i + 1) ? 'on' : '', x.id + ':' + (i + 1))).join('')}</div>`).join('') || '<p>No plans. A plan blocks your chosen apps on a rhythm.</p>'}
+      ${btn('newPlan', '+ Add a plan', 'fp-link')}</main>`;
+  }
+  function time() {
+    const days = (usage?.days || []).slice(week ? 0 : -1), sum = {};
+    days.forEach(d => Object.entries(d.apps || {}).forEach(([k, v]) => { sum[k] = (sum[k] || 0) + v; }));
+    const list = Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 15);
+    const all = Object.values(sum).reduce((a, b) => a + b, 0);
+    return head('Screen time') + `<main><div class="fp-chips">${btn('today', 'Today', week ? '' : 'on')}${btn('week', '7 days', week ? 'on' : '')}</div>
+      ${!usage?.granted ? '<p>Screen time needs usage access in the Android app.</p>' + btn('perm', 'Allow usage access', 'fp-link', 'openUsageAccessSettings')
+      : `<p class="fp-lead">${Math.floor(all / 3600000)}h ${Math.round(all / MIN) % 60}m. Set minutes to cap an app per day.</p>` + list.map(([pkg, ms]) => `<label class="fp-row"><span>${esc(apps.find(a => a.pkg === pkg)?.label || pkg)}<small>${Math.round(ms / MIN)} min</small></span><input type="number" min="0" max="600" data-limit="${esc(pkg)}" value="${S.limits.find(l => l.pkg === pkg)?.min || ''}" placeholder="cap"></label>`).join('')}</main>`;
+  }
+  function book() {
+    return head('Pressed pages') + `<main>${S.pages.map(x => `<figure class="fp-page">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : ''}<figcaption>${esc(x.line) || 'A quiet session.'}<small>${esc(x.tag)} · ${x.min} min · ${new Date(x.at).toLocaleDateString()}</small></figcaption></figure>`).join('') || '<p>After a session, press a line or a photo here.</p>'}</main>`;
+  }
+  function press() {
+    return `<header><span>${fresh.min} minutes of ${esc(fresh.tag)}</span></header><main>${rumi()}<p class="fp-lead">Press a page to remember it?</p>
+      <input class="fp-intent" data-set="line" maxlength="90" placeholder="one line" value="${esc(fresh.line)}" aria-label="Note">
+      <label class="fp-row">${fresh.photo ? 'Photo added' : 'Add a photo'}<input type="file" accept="image/*" data-set="photo"></label></main>
+      <footer>${btn('keep', 'Keep page', 'fp-main')}${btn('skip', 'Skip', 'fp-link')}</footer>`;
+  }
+  function allowed() {
+    return head('Allowed apps') + `<main>${apps.filter(a => !S.blocked.includes(a.pkg)).map(a => btn('launch', esc(a.label), 'fp-row', a.pkg)).join('') || '<p>The app list appears in the Android app.</p>'}</main>`;
   }
 
   function render() {
-    const tab = S.tab;
-    root.innerHTML = `<header class="rfp-top">
-        <button type="button" class="rfp-back" data-rfp-back="1" aria-label="Back">${icon('back')}</button>
-        <div class="rfp-title"><p>RE-FOCUS PRO</p><h2>${tab === 'history' ? 'Progress' : 'Deep work'}</h2></div>
-        <button type="button" class="rfp-link" data-rfp-classic="1">Re-Focus</button>
-      </header>
-      <div class="rfp-scroll">${tab === 'history' ? renderHistory() : renderFocus()}</div>
-      <nav class="rfp-tabs" aria-label="Re-Focus Pro sections">
-        <button type="button" class="${tab === 'focus' ? 'on' : ''}" data-rfp-tab="focus">${icon('gauge')}<span>Focus</span></button>
-        <button type="button" class="${tab === 'history' ? 'on' : ''}" data-rfp-tab="history">${icon('clock')}<span>Progress</span></button>
-      </nav>
-      ${renderFinishSheet()}`;
-    stopTicker();
-    if (S.active) startTicker();
+    root.dataset.theme = S.theme;
+    root.dataset.running = S.run ? '1' : '';
+    root.innerHTML = '<div class="fp">' + (S.run ? (page === 'allowed' ? allowed() : desk()) : fresh ? press() : ({ journal, guard, plan, time, book }[page] || desk)()) + '</div>';
   }
 
-  // ------------------------------------------------------------------ ticker
-  function startTicker() {
-    if (ticker) return;
-    ticker = setInterval(tick, 500);
-  }
-  function stopTicker() {
-    if (ticker) clearInterval(ticker);
-    ticker = 0;
-  }
-  function tick() {
-    const a = S.active;
-    if (!a) { stopTicker(); return; }
-    const now = Date.now();
-    if (a.pausedAt) return;
-    if (now >= a.phaseEndsAt) {
-      if (a.phase === 'work') {
-        if (a.round >= a.rounds) { finishRound('complete'); return; }
-        a.round += 1;
-        startBreak();
-        return;
-      }
-      // Break over: next work round.
-      a.phase = 'work';
-      a.phaseEndsAt = now + a.workMs;
-      a.pausedTotal = 0;
-      save();
-      render();
-      return;
-    }
-    paintTimer();
-  }
-
-  /* Cheap per-tick repaint: only the numbers move, so the DOM is not rebuilt
-     five times a second (that used to kill the keyboard and scroll position). */
-  function paintTimer() {
-    const a = S.active;
-    if (!a) return;
-    const hero = root.querySelector('.rfp-ring-copy strong');
-    const sub = root.querySelector('.rfp-ring-copy small');
-    const fill = root.querySelector('.rfp-ring-fill');
-    if (!hero || !fill) return;
-    hero.textContent = fmtClock(remaining(a, Date.now()));
-    if (sub) sub.textContent = a.phase === 'work' ? 'left in this round' : 'until the break ends';
-    const r = 76, c = 2 * Math.PI * r;
-    fill.setAttribute('stroke-dashoffset', (c * (1 - progress(a, Date.now()))).toFixed(1));
-  }
-
-  // ----------------------------------------------------------------- events
-  root.addEventListener('click', e => {
-    const t = e.target.closest('[data-rfp-back],[data-rfp-tab],[data-rfp-preset],[data-rfp-start],[data-rfp-pause],[data-rfp-finish],[data-rfp-stop],[data-rfp-distract],[data-rfp-classic],[data-rfp-discard],[data-rfp-save-reflect]');
-    if (!t) return;
-    if (t.dataset.rfpBack) { close(); window.ShytphoneNavigateBack?.(); return; }
-    if (t.dataset.rfpTab) { S.tab = t.dataset.rfpTab; save(); render(); return; }
-    if (t.dataset.rfpPreset) { S.preset = t.dataset.rfpPreset; save(); render(); return; }
-    if (t.dataset.rfpStart) {
-      const input = root.querySelector('[data-rfp-intention]');
-      S.intention = input ? input.value : '';
-      beginRound(presetOf({ preset: S.preset }), S.intention);
-      return;
-    }
-    if (t.dataset.rfpPause) {
-      const a = S.active;
-      if (!a) return;
-      if (a.pausedAt) {
-        const pausedFor = Date.now() - a.pausedAt;
-        a.pausedTotal = (a.pausedTotal || 0) + pausedFor;
-        a.phaseEndsAt += pausedFor;
-        a.pausedAt = 0;
-      } else {
-        a.pausedAt = Date.now();
-      }
-      save(); render(); return;
-    }
-    if (t.dataset.rfpFinish) { finishRound('complete'); return; }
-    if (t.dataset.rfpStop) { finishRound('stop'); return; }
-    if (t.dataset.rfpDistract) {
-      if (!S.active) return;
-      S.active.distractions = (S.active.distractions || 0) + 1;
-      save(); render(); return;
-    }
-    if (t.dataset.rfpClassic) { window.ShytphoneOpenApp?.('refocus'); return; }
-    if (t.dataset.rfpDiscard) { pendingFinish = null; render(); return; }
-    if (t.dataset.rfpSaveReflect) {
-      const box = root.querySelector('[data-rfp-reflection]');
-      const text = (box ? box.value : '').trim().slice(0, 400);
-      if (pendingFinish) {
-        const row = S.sessions.find(s => s.id === pendingFinish.id);
-        if (row) { row.reflection = text; S.lastReflection = text; }
-      }
-      pendingFinish = null;
-      save(); render(); return;
-    }
+  root.addEventListener('click', async e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const { act, val } = b.dataset;
+    if (act === 'close') return window.SheeshCloseApp?.();
+    if (act === 'start') return start();
+    if (act === 'pause') return pause();
+    if (act === 'finish') { if (!S.strict) finish(); return; }
+    if (act === 'perm') return native(val);
+    if (act === 'rest') return rest();
+    if (act === 'launch') return native('launchApp', { pkg: val });
+    if (act === 'keep') { S.pages.unshift(fresh); S.pages = S.pages.slice(0, 60); }
+    if (act === 'keep' || act === 'skip') fresh = null;
+    const x = S.plans.find(p => p.id === val.split(':')[0]);
+    if (act === 'newPlan') S.plans.push({ id: 'pro' + Date.now(), name: 'Evening study', enabled: true, from: 1080, to: 1200, days: [1, 2, 3, 4, 5], strict: false });
+    if (act === 'onoff') x.enabled = !x.enabled;
+    if (act === 'alarm') x.alarm = !x.alarm;
+    if (act === 'planBreak') x.breakUntil = x.breakUntil > Date.now() ? 0 : Date.now() + S.brk * MIN;
+    if (act === 'distract') S.distracting = S.distracting.includes(val) ? S.distracting.filter(v => v !== val) : [...S.distracting, val];
+    if (act === 'strictPlan') x.strict = !x.strict;
+    if (act === 'drop') S.plans = S.plans.filter(p => p !== x);
+    if (act === 'day') { const d = +val.split(':')[1]; x.days = x.days.includes(d) ? x.days.filter(n => n !== d) : [...x.days, d].sort(); }
+    if (act === 'unsite') S.sites = S.sites.filter(v => v !== val);
+    if (act === 'unallow') S.web.allowed = S.web.allowed.filter(v => v !== val);
+    if (act === 'theme') S.theme = val;
+    if (act === 'today' || act === 'week') week = act === 'week';
+    if (act === 'mode') S.mode = val;
+    if (act === 'tag') S.tag = val;
+    if (act === 'less') S.minutes = Math.max(5, S.minutes - 5);
+    if (act === 'more') S.minutes = Math.min(180, S.minutes + 5);
+    if (['desk', 'journal', 'guard', 'plan', 'time', 'book', 'allowed'].includes(act)) page = act;
+    if ((act === 'time' || act === 'allowed') && plugin()) apps = (await native('getApps'))?.apps || [];
+    if (act === 'time') usage = await native('getUsage', { start: new Date().setHours(0, 0, 0, 0) - 6 * 86400000, end: Date.now() });
+    if (act === 'guard' && plugin()) apps = (await native('getApps'))?.apps || [];
+    save(); render();
+    if (['newPlan', 'onoff', 'strictPlan', 'drop', 'day', 'alarm', 'planBreak', 'distract', 'unsite', 'unallow'].includes(act)) pushBlocker();
   });
-
-  root.addEventListener('input', e => {
-    const goal = e.target.closest('[data-rfp-goal]');
-    if (goal) {
-      S.goalMin = clamp(Number(goal.value) || 120, 15, 480);
-      save();
-      const label = root.querySelector('.rfp-goalrow strong');
-      if (label) label.textContent = fmtMin(S.goalMin * MIN);
-      const copy = root.querySelector('.rfp-ring-copy small');
-      if (copy && !S.active) copy.textContent = 'of ' + fmtMin(S.goalMin * MIN) + ' goal';
-      const fill = root.querySelector('.rfp-ring-fill');
-      if (fill && !S.active) {
-        const r = 76, c = 2 * Math.PI * r;
-        const today = dayStats(dayKey(Date.now()));
-        fill.setAttribute('stroke-dashoffset', (c * (1 - clamp(today.workedMs / (S.goalMin * MIN), 0, 1))).toFixed(1));
-      }
-      return;
+  root.addEventListener('change', e => {
+    const { set, app, flag, time: edge, id, limit, name } = e.target.dataset, t = e.target;
+    if (name) { const x = S.plans.find(v => v.id === name); x.name = t.value.trim() || x.name; save(); return pushBlocker(); }
+    if (set === 'line') { fresh.line = t.value; return; }
+    if (set === 'photo') return shrink(t.files[0]);
+    if (flag) {
+      const [a, b] = flag.split('.'); S[a][b] = t.checked;
+      if (flag === 'protect.uninstall' && t.checked) native('requestDeviceAdmin');
+    } else if (edge) { const [h, m] = t.value.split(':').map(Number); S.plans.find(p => p.id === id)[edge] = h * 60 + m || 0; }
+    else if (limit) { S.limits = S.limits.filter(l => l.pkg !== limit); if (+t.value > 0) S.limits.push({ pkg: limit, min: +t.value }); }
+    else if (set === 'blockSite' || set === 'allowSite') {
+      const v = t.value.trim().toLowerCase().replace(/^https?:\/\/(www\.)?|\/.*$/g, '');
+      const list = set === 'blockSite' ? S.sites : S.web.allowed;
+      if (v && !list.includes(v)) list.push(v);
+      save(); pushBlocker(); return render();
     }
-    const intention = e.target.closest('[data-rfp-intention]');
-    if (intention) { S.intention = intention.value.slice(0, 160); save(); }
+    else if (app) S.blocked = t.checked ? [...S.blocked, app] : S.blocked.filter(p => p !== app);
+    else if (set === 'newTag') { const v = t.value.trim(); if (v && !S.tags.includes(v)) S.tags.push(v); t.value = ''; }
+    else if (set) S[set] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.min(+t.max, Math.max(+t.min, Math.round(+t.value) || +t.min)) : t.value;
+    save(); pushBlocker();
   });
-
-  // A round that expired while the app was closed is settled on return.
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden || root.classList.contains('hidden')) return;
-    settleIfExpired();
-  });
-
-  function settleIfExpired() {
-    const a = S.active;
-    if (!a) return;
-    if (!a.pausedAt && Date.now() >= a.phaseEndsAt && a.phase === 'work' && a.round >= a.rounds) finishRound('complete');
-    else render();
-  }
-
-  let current = false;
-  function open() {
-    current = true;
-    settleIfExpired();
-    render();
-  }
-  function close() {
-    current = false;
-    stopTicker();
-    save();
-  }
-  function back() {
-    if (pendingFinish) { pendingFinish = null; render(); return true; }
-    if (S.tab !== 'focus') { S.tab = 'focus'; save(); render(); return true; }
-    return false;
+  function shrink(file) {
+    if (!file) return;
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 480 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = img.width * k; c.height = img.height * k;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      fresh.photo = c.toDataURL('image/jpeg', .7); URL.revokeObjectURL(url); render();
+    };
+    img.src = url;
   }
 
   window.RefocusPro = {
-    open, close, back,
-    refresh: () => { if (current) render(); },
-    _test: { fmtClock, fmtMin, scoreRound, dayStats: () => dayStats(dayKey(Date.now())), last14, streakDays, PRESETS, defaults, state: () => S, key: KEY, progress, remaining }
+    open() { page = 'desk'; render(); pushBlocker(); if (S.run) tickOn(); },
+    close() { tickOff(); },
+    back() {
+      if (page !== 'desk') { page = 'desk'; render(); return true; }
+      return !!(S.run && S.strict);
+    }
   };
 })();

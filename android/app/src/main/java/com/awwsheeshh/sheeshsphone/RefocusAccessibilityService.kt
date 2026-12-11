@@ -107,6 +107,7 @@ class RefocusAccessibilityService : AccessibilityService() {
         when (e.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 if (pkg == "com.android.systemui") return
+                if (pkg != lastPkg) ProNudge.onApp(this, pkg)
                 lastPkg = pkg
                 enforce(pkg)
             }
