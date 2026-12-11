@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-11T20:37:32Z",
+  "generatedAt": "2026-12-11T21:58:17Z",
   "apps": [
     {
       "id": "re-focus",
@@ -66,10 +66,10 @@
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/neetmare-logo.png",
       "screenshots": [],
       "changelog": [
-        "Standalone Android NEETMARE installs and updates directly from Shytstore without updating Sheesh's Phone.",
-        "Standalone Android edition uses GREY only; it does not connect to or switch Lyf's companions.",
-        "Optional Android Device admin Anti-delete mode blocks uninstall until deactivated in Android Settings.",
-        "Includes the eight-question original Biology starter pack; more question packs update as data through Shytstore."
+        "Standalone Android NEETMARE with selected-app questions and per-app timed access.",
+        "GREY is the fixed companion; switching to Lyf's other Orbies is not included.",
+        "Optional Android Device admin uninstall protection is available as Anti-delete mode.",
+        "Standalone question-pack data and app settings are separate from Sheesh's Phone."
       ],
       "platforms": {
         "internal": {
@@ -78,13 +78,13 @@
           "packageUrl": null
         },
         "android": {
-          "available": false,
-          "status": "building",
+          "available": true,
+          "status": "available",
           "packageName": "com.awwsheeshh.neetmare",
           "versionCode": 1,
           "minSdk": 24,
-          "apkUrl": null,
-          "sha256": null
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/neetmare-v1.0.0/neetmare-android-v1.0.0.apk",
+          "sha256": "daaede4d0bb023e77bcb39b926dd5442171f7209749db46aa2dcf1938335a709"
         }
       }
     }
