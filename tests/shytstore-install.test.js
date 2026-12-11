@@ -50,10 +50,10 @@ test('install results come back from Android instead of being guessed', () => {
 });
 
 test('the store UI follows the real session outcome', () => {
-  assert.match(appJs, /if\(result\?\.sessionStarted\)\{storeToast\('Android is asking you to confirm this install\.'\);pollStoreInstall\(result\.sessionId,action,a\);return\}/);
+  assert.match(appJs, /if\(result\?\.sessionStarted\)\{storeToast\(a\.installed\?'Updating '\+a\.title\+' to v'\+a\.version\+'\.':'Android is asking you to confirm this install\.'\);pollStoreInstall\(result\.sessionId,action,a\);return\}/);
   assert.match(appJs, /function pollStoreInstall\(sessionId,action,app,attempt=0\)/);
   assert.match(appJs, /installer\.getInstallStatus\(\{sessionId\}\)/);
-  assert.match(appJs, /storeToast\('Install failed: '\+\(result\.message\|\|'Android rejected the package\.'\)\)/, 'a failure shows what Android said');
+  assert.match(appJs, /storeToast\('Update failed: '\+\(result\.message\|\|'Android rejected the package\.'\)/, 'a failure shows what Android said');
   assert.match(appJs, /refreshRemoteStore\(\{silent:true\}\)/, 'a successful install refreshes the installed state');
   assert.doesNotMatch(appJs, /else if\(result\?\.installerLaunched\)storeToast\('Android installer opened\. Confirm installation there\.'\);\s*\n\s*else storeToast\('Android installer was not opened\.'\);\s*\n\s*\}\).catch\(error=>storeToast\(error\?\.message\|\|'APK installation failed\.'\)\)\.finally\(\(\)=>renderStore\(\)\);/, 'the old blind hand-off is gone');
 });

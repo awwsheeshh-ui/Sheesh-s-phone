@@ -1,0 +1,52 @@
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+
+/*
+ * Syllabus Tracker is its own Android application: own applicationId, own
+ * versionCode/versionName (SYLLABUS_TRACKER_VERSION_*), own release tag and own
+ * Shytstore listing. Updating it never requires a Sheesh's Phone update.
+ */
+android {
+    namespace "com.awwsheeshh.syllabustracker"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.awwsheeshh.syllabustracker"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode (project.findProperty('SYLLABUS_TRACKER_VERSION_CODE')?.toString()?.toInteger() ?: 1)
+        versionName (project.findProperty('SYLLABUS_TRACKER_VERSION_NAME')?.toString() ?: '1.0.0')
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    signingConfigs {
+        release {
+            def ks = System.getenv('SYLLABUS_TRACKER_KEYSTORE_PATH') ?: System.getenv('SHEESH_KEYSTORE_PATH')
+            def kp = System.getenv('SYLLABUS_TRACKER_KEYSTORE_PASSWORD') ?: System.getenv('SHEESH_KEYSTORE_PASSWORD')
+            def alias = System.getenv('SYLLABUS_TRACKER_KEY_ALIAS') ?: System.getenv('SHEESH_KEY_ALIAS')
+            def keyp = System.getenv('SYLLABUS_TRACKER_KEY_PASSWORD') ?: System.getenv('SHEESH_KEY_PASSWORD')
+            if (ks && kp && alias && keyp && file(ks).exists()) {
+                storeFile file(ks); storePassword kp; keyAlias alias; keyPassword keyp
+                enableV1Signing true; enableV2Signing true; enableV3Signing true
+            }
+        }
+    }
+    buildTypes {
+        release {
+            def ks = System.getenv('SYLLABUS_TRACKER_KEYSTORE_PATH') ?: System.getenv('SHEESH_KEYSTORE_PATH')
+            def kp = System.getenv('SYLLABUS_TRACKER_KEYSTORE_PASSWORD') ?: System.getenv('SHEESH_KEYSTORE_PASSWORD')
+            def alias = System.getenv('SYLLABUS_TRACKER_KEY_ALIAS') ?: System.getenv('SHEESH_KEY_ALIAS')
+            def keyp = System.getenv('SYLLABUS_TRACKER_KEY_PASSWORD') ?: System.getenv('SHEESH_KEY_PASSWORD')
+            if (ks && kp && alias && keyp && file(ks).exists()) signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+}
+dependencies {
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    testImplementation "junit:junit:$junitVersion"
+}

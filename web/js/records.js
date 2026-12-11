@@ -4,8 +4,12 @@ const root=document.getElementById('recordsView');if(!root)return;
 const tg=window.Telegram?.WebApp,uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const user=Number(tg?.initDataUnsafe?.user?.id)||0,key='shytphone:'+(user?'user:'+user+':':'guest:')+'progress-records-v1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let db={trackers:[],syllabi:[],revisionItems:[],marksTests:[]},page='home',tid=null,rid=null,sid=null,subid=null,cid=null,markId=null,modal=null;
-try{const x=JSON.parse(localStorage.getItem(key)||'{}');if(Array.isArray(x.trackers))db.trackers=x.trackers;if(Array.isArray(x.syllabi))db.syllabi=x.syllabi;if(Array.isArray(x.revisionItems))db.revisionItems=x.revisionItems;if(Array.isArray(x.marksTests))db.marksTests=x.marksTests}catch(_){}
+const M=window.ShytphoneRecordsModel||null;
+const blankDb=()=>({trackers:[],syllabi:[],revisionItems:[],marksTests:[],templates:[],subjectDefaults:{}});
+let db=blankDb(),page='home',tid=null,rid=null,sid=null,subid=null,cid=null,markId=null,modal=null;
+/* Same account-scoped `progress-records-v1` key as before: the model only adds
+   templates, subject defaults and link metadata next to the existing data. */
+try{const raw=JSON.parse(localStorage.getItem(key)||'{}');db=M?M.normalizeDb(raw):Object.assign(blankDb(),raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{});}catch(_){}
 const save=()=>localStorage.setItem(key,JSON.stringify(db)),t=()=>db.trackers.find(x=>x.id===tid),r=()=>t()?.records.find(x=>x.id===rid);
 const date=d=>d?new Date(d+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'No date';
 const metrics=x=>(x.fields||[]).filter(f=>f.type==='number');
@@ -14,18 +18,24 @@ function sheet(title,html,done){modal?.remove();modal=document.createElement('di
 function home(){page='home';tid=rid=null;render()}
 function openTracker(id){tid=id;rid=null;page='tracker';render()}
 function openRecord(id){rid=id;page='record';render()}
-function render(){if(page==='home')homeRender();else if(page==='tracker')trackerRender();else if(page==='record')recordRender();else if(page==='syllabus')syllabusHome();else if(page==='syllabusSubject')syllabusSubject();else if(page==='syllabusChapter')syllabusChapter();else if(page==='revisionBacklog')revisionBacklog();else if(page==='revisionItem')revisionItem();else if(page==='typePicker')typePicker();else if(page==='marksHome')marksHome();else if(page==='marksTest')marksTest()}
+function render(){if(page==='home')homeRender();else if(page==='tracker')trackerRender();else if(page==='record')recordRender();else if(page==='syllabus')syllabusHome();else if(page==='syllabusSubject')syllabusSubject();else if(page==='syllabusChapter')syllabusChapter();else if(page==='revisionBacklog')revisionBacklog();else if(page==='revisionItem')revisionItem();else if(page==='typePicker')typePicker();else if(page==='marksHome')marksHome();else if(page==='marksTest')marksTest();else if(page==='templates')templatesPage();else if(page==='defaults')defaultsPage()}
 function homeRender(){
 const syllabusRows=db.syllabi.map(x=>({id:x.id,type:'syllabus',name:x.name,icon:'📚',meta:(x.mode==='subjects'?x.subjects.length+' subjects':'All chapters')+' · '+syllabusCounts(x).done+'/'+syllabusCounts(x).total+' complete'}));
 const customRows=db.trackers.map(x=>({id:x.id,type:'custom',name:x.name,icon:x.icon||'📈',meta:x.records.length+' records'}));
 const marksRows=db.marksTests.length?[{id:'marks',type:'marks',name:'Marks Tracker',icon:'📊',meta:db.marksTests.length+' tests'}]:[];
 const rows=[...syllabusRows,...customRows,...marksRows];
 if(db.revisionItems.length)rows.push({id:'revision',type:'revision',name:'Revision Backlog',icon:'↻',meta:db.revisionItems.filter(q=>q.status!=='revised').length+' topics to revise'});
-root.innerHTML=head('Records','Your trackers','')+
-(rows.length?'<div class="rc-tracker-list">'+rows.map(x=>'<button class="rc-tracker-row" data-kind="'+x.type+'" data-id="'+esc(x.id)+'"><span class="rc-tracker-icon">'+esc(x.icon)+'</span><span class="rc-tracker-copy"><strong>'+esc(x.name)+'</strong><small>'+esc(x.meta)+'</small></span><span class="rc-tracker-arrow">›</span></button>').join('')+'</div>':'<div class="rc-home-empty"><div class="rc-home-empty-icon">＋</div><strong>No trackers added yet</strong><p>Tap + to choose a tracker and set it up.</p></div>');
+const defaultCount=M?Object.values(db.subjectDefaults||{}).filter(v=>v&&v.enabled&&v.templateId).length:0;
+const tools='<div class="rc-section rc-tools-head"><strong>Study tools</strong></div><div class="rc-tracker-list rc-tools"><button class="rc-tracker-row" data-templates><span class="rc-tracker-icon">🗂</span><span class="rc-tracker-copy"><strong>Templates</strong><small>'+(db.templates.length?db.templates.length+' reusable task template'+(db.templates.length===1?'':'s'):'Build reusable chapter tasks')+'</small></span><span class="rc-tracker-arrow">›</span></button><button class="rc-tracker-row" data-defaults><span class="rc-tracker-icon">📌</span><span class="rc-tracker-copy"><strong>Subject defaults</strong><small>'+(defaultCount?defaultCount+' subject'+(defaultCount===1?'':'s')+' with a default template':'Choose a default template per subject')+'</small></span><span class="rc-tracker-arrow">›</span></button></div><div class="rc-panel rc-tools-data"><div class="rc-section"><strong>Data</strong><span class="rc-muted">Backup · move to the standalone app</span></div><div class="rc-actions-inline"><button class="rc-action" data-export>Export data</button><button class="rc-action" data-import>Import data</button></div><p class="rc-muted">Importing merges templates, syllabi, links and Marks data — nothing is overwritten.</p></div>';
+root.innerHTML=head('Syllabus Tracker','Your trackers','')+
+(rows.length?'<div class="rc-tracker-list">'+rows.map(x=>'<button class="rc-tracker-row" data-kind="'+x.type+'" data-id="'+esc(x.id)+'"><span class="rc-tracker-icon">'+esc(x.icon)+'</span><span class="rc-tracker-copy"><strong>'+esc(x.name)+'</strong><small>'+esc(x.meta)+'</small></span><span class="rc-tracker-arrow">›</span></button>').join('')+'</div>':'<div class="rc-home-empty"><div class="rc-home-empty-icon">＋</div><strong>No trackers added yet</strong><p>Tap + to choose a tracker and set it up.</p></div>')+tools;
 root.querySelector('[data-back]').onclick=()=>{if(window.Shytphone?.showHome)window.Shytphone.showHome();else root.classList.add('hidden')};
 root.querySelector('.rc-top').insertAdjacentHTML('afterend','<button class="rc-create-fab" data-create-type aria-label="Create tracker">＋</button>');root.querySelector('[data-create-type]').onclick=()=>{page='typePicker';render()};
 root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{const id=b.dataset.id,kind=b.dataset.kind;if(kind==='syllabus'){sid=id;page='syllabus';render()}else if(kind==='custom')openTracker(id);else if(kind==='marks'){page='marksHome';render()}else{page='revisionBacklog';render()}});
+root.querySelector('[data-templates]').onclick=()=>{page='templates';render()};
+root.querySelector('[data-defaults]').onclick=()=>{page='defaults';render()};
+root.querySelector('[data-export]').onclick=()=>exportData();
+root.querySelector('[data-import]').onclick=()=>importData();
 }
 function typePicker(){
 const types=[
@@ -116,9 +126,10 @@ root.innerHTML=head(x.name,'NEET syllabus · Your progress','<button class="rc-a
 root.querySelector('[data-back]').onclick=home;root.querySelector('[data-syllabus-edit]').onclick=()=>editSyllabus(x);root.querySelector('[data-demo-syllabus]').onclick=()=>toggleSyllabusDemo(x);root.querySelector('[data-add-subject]').onclick=()=>x.mode==='subjects'?addSubject(x):addChapter(x,null);root.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>{subid=b.dataset.subject;page='syllabusSubject';render()});root.querySelectorAll('[data-chapter]').forEach(b=>b.onclick=()=>{cid=b.dataset.chapter;subid=null;page='syllabusChapter';render()})
 }
 function syllabusSubject(){const x=syllabus(),a=subject();if(!x||!a)return syllabusHome();const done=(a.chapters||[]).filter(chapterDone).length,total=(a.chapters||[]).length,pct=total?Math.round(done/total*100):0;
-root.innerHTML=head(a.name,'NEET chapters · '+done+'/'+total+' complete', '<button class="rc-action" data-sub-edit>•••</button>')+'<section class="rc-syllabus-subject-hero"><div><small>SUBJECT PROGRESS</small><strong>'+pct+'%</strong><span>'+done+' completed · '+(total-done)+' remaining</span></div><div class="rc-progress"><i style="width:'+pct+'%;background:'+esc(a.color)+'"></i></div></section><div class="rc-syllabus-section-head"><div><strong>Chapters</strong><small>Rename, remove or add chapters anytime</small></div><button class="rc-primary" data-add-chapter>＋ Add</button></div>'+
+const subKey=M?M.subjectKeyFor(a.name):'custom',subDef=M?M.resolveDefaultTemplate(db,subKey):null;
+root.innerHTML=head(a.name,'NEET chapters · '+done+'/'+total+' complete', '<button class="rc-action" data-sub-edit>•••</button>')+'<section class="rc-panel rc-subject-links"><div class="rc-section"><strong>Default template</strong><span class="rc-muted">'+(subKey.charAt(0).toUpperCase()+subKey.slice(1))+'</span></div><p class="rc-muted">'+(subDef?'✓ '+esc(subDef.name):'✕ no default')+' · <button class="rc-link" data-sub-defaults>change</button></p><div class="rc-section"><strong>Goal</strong><span class="rc-muted">'+(a.link?.goal?'Synced':'Not linked')+'</span></div><p class="rc-muted">'+esc(a.link?.goal?.title||'Link this subject to a Goal to track progress there.')+' · <button class="rc-link" data-sub-link>link</button></p></section>'+'<section class="rc-syllabus-subject-hero"><div><small>SUBJECT PROGRESS</small><strong>'+pct+'%</strong><span>'+done+' completed · '+(total-done)+' remaining</span></div><div class="rc-progress"><i style="width:'+pct+'%;background:'+esc(a.color)+'"></i></div></section><div class="rc-syllabus-section-head"><div><strong>Chapters</strong><small>Rename, remove or add chapters anytime</small></div><button class="rc-primary" data-add-chapter>＋ Add</button></div>'+
 (a.chapters.length?'<div class="rc-syllabus-chapters">'+a.chapters.map((c,i)=>'<button class="rc-syllabus-chapter" data-chapter="'+esc(c.id)+'"><span class="rc-syllabus-chapter-index">'+String(i+1).padStart(2,'0')+'</span><span class="rc-syllabus-chapter-copy"><strong>'+esc(c.name)+'</strong><small>'+(chapterDone(c)?'Completed':(c.subtasks||[]).filter(q=>q.done).length+'/'+(c.subtasks||[]).length+' tasks complete')+'</small></span><span class="rc-syllabus-chapter-status '+(chapterDone(c)?'done':'')+'">'+(chapterDone(c)?'✓':'›')+'</span></button>').join('')+'</div>':'<div class="rc-panel rc-empty">No chapters yet.</div>');
-root.querySelector('[data-back]').onclick=()=>{page='syllabus';render()};root.querySelector('[data-add-chapter]').onclick=()=>addChapter(x,a);root.querySelector('[data-sub-edit]').onclick=()=>editSubject(x,a);root.querySelectorAll('[data-chapter]').forEach(b=>b.onclick=()=>{cid=b.dataset.chapter;page='syllabusChapter';render()})
+root.querySelector('[data-back]').onclick=()=>{page='syllabus';render()};root.querySelector('[data-add-chapter]').onclick=()=>addChapter(x,a);root.querySelector('[data-sub-edit]').onclick=()=>editSubject(x,a);root.querySelector('[data-sub-defaults]').onclick=()=>{page='defaults';render()};root.querySelector('[data-sub-link]').onclick=()=>linkSheet(a,'subject');root.querySelectorAll('[data-chapter]').forEach(b=>b.onclick=()=>{cid=b.dataset.chapter;page='syllabusChapter';render()})
 }
 function toggleSyllabusDemo(x){
 if(x.demoMode){x.subjects=(x.subjects||[]).filter(a=>!a.demo);x.chapters=(x.chapters||[]).filter(a=>!a.demo);x.demoMode=false;save();render();return}
@@ -139,14 +150,32 @@ function editSubject(x,a){const body='<form class="rc-form"><label>Subject name<
 function addChapter(x,a){const body='<form class="rc-form"><label>Chapter name<input name="name" required placeholder="Enter chapter name"></label><label>Initial subtasks<input name="tasks" value="Reading, PYQ, Revision" placeholder="Comma-separated task names"></label><p class="rc-muted">These are editable starter tasks. You can add, rename or remove tasks later.</p></form>';sheet('Add chapter',body,m=>{const f=m.querySelector('form'),name=f.elements.name.value.trim();if(!name)return;const c={id:uid(),name,subtasks:f.elements.tasks.value.split(',').map(q=>q.trim()).filter(Boolean).map(name=>({id:uid(),name,done:false,history:[]})),manualComplete:false,events:[]};if(x.mode==='subjects')a.chapters.push(c);else x.chapters.push(c);save();modal.remove();if(x.mode==='subjects'){cid=c.id;page='syllabusChapter'}else{cid=c.id;page='syllabusChapter'}render()})}
 function syllabusChapter(){const x=syllabus(),c=chapter();if(!x||!c)return x?.mode==='subjects'?syllabusSubject():syllabusHome();const tasks=c.subtasks||[],done=tasks.filter(q=>q.done).length,pct=tasks.length?Math.round(done/tasks.length*100):(c.manualComplete?100:0),complete=chapterDone(c),events=(c.events||[]).slice().reverse();
 root.innerHTML=head(c.name,'Chapter details','<button class="rc-action" data-chapter-edit>•••</button>')+'<section class="rc-syllabus-chapter-hero"><small>CHAPTER PROGRESS</small><strong>'+pct+'%</strong><div class="rc-progress"><i style="width:'+pct+'%"></i></div><span>'+done+' of '+tasks.length+' learning steps completed · '+(complete?'Chapter complete':'In progress')+'</span></section>'+
-'<div class="rc-section"><strong>Subtasks</strong><button class="rc-primary" data-add-task>＋ Add task</button></div>'+
-(tasks.length?'<div class="rc-panel">'+tasks.map(q=>'<div class="rc-task"><button class="rc-check '+(q.done?'done':'')+'" data-toggle-task="'+esc(q.id)+'">'+(q.done?'✓':'')+'</button><span><strong>'+esc(q.name)+'</strong><small>'+(q.done?'Completed '+esc(q.history?.filter(h=>h.done).slice(-1)[0]?.at?new Date(q.history.filter(h=>h.done).slice(-1)[0].at).toLocaleDateString():''):'Pending')+'</small></span><button class="rc-more" data-task-edit="'+esc(q.id)+'">•••</button></div>').join('')+'</div>':'<div class="rc-panel rc-empty">No subtasks. You can still mark this chapter complete manually.</div>')+
+'<div class="rc-section"><strong>Subtasks</strong><button class="rc-primary" data-add-task>＋ Add task</button></div>'+templateHint()+
+(tasks.length?'<div class="rc-panel">'+tasks.map(q=>'<div class="rc-task"><button class="rc-check '+(q.done?'done':'')+'" data-toggle-task="'+esc(q.id)+'">'+(q.done?'✓':'')+'</button><span><strong>'+esc(q.name)+linkChips(q)+'</strong><small>'+(q.done?'Completed '+esc(q.history?.filter(h=>h.done).slice(-1)[0]?.at?new Date(q.history.filter(h=>h.done).slice(-1)[0].at).toLocaleDateString():''):'Pending')+'</small></span><button class="rc-more" data-task-link="'+esc(q.id)+'" aria-label="Link task to a Goal or To-do">⛓</button><button class="rc-more" data-task-edit="'+esc(q.id)+'">•••</button></div>').join('')+'</div>':'<div class="rc-panel rc-empty">No subtasks. You can still mark this chapter complete manually.</div>')+
+'<div class="rc-panel"><div class="rc-section"><strong>Links</strong><span class="rc-muted">'+(c.link?.goal||c.link?.todo?'Synced':(window.ShytphoneGoals||window.ShytphoneTodos?'Not linked':'Open Sheesh’s Phone to link'))+'</span></div>'+linkRows(c,'chapter')+'<button class="rc-action rc-wide" data-chapter-link>Link this chapter to a Goal or To-do</button></div>'+
 '<div class="rc-panel"><div class="rc-section"><strong>Chapter completion</strong><span class="rc-muted">'+(complete?'Completed':'Incomplete')+'</span></div><button class="rc-action rc-wide" data-manual>'+ (c.manualComplete?'Remove manual completion':'Mark chapter complete manually')+'</button></div>'+
 '<div class="rc-panel"><strong>Completion history</strong>'+(events.length?events.map(e=>'<div class="rc-history"><span>'+(e.done?'Chapter completed':'Chapter reopened')+'</span><small>'+esc(new Date(e.at).toLocaleString())+'</small></div>').join(''):'<p class="rc-muted">No chapter completion events yet.</p>')+'</div>';
-root.querySelector('[data-back]').onclick=()=>{page=x.mode==='subjects'?'syllabusSubject':'syllabus';render()};root.querySelector('[data-chapter-edit]').onclick=()=>editChapter(x,c);root.querySelector('[data-add-task]').onclick=()=>addTask(c);root.querySelectorAll('[data-toggle-task]').forEach(b=>b.onclick=()=>{const q=tasks.find(z=>z.id===b.dataset.toggleTask),was=chapterDone(c);q.done=!q.done;q.history=q.history||[];q.history.push({done:q.done,at:new Date().toISOString()});completionEvent(c,was);save();render()});root.querySelector('[data-manual]').onclick=()=>{const was=chapterDone(c);c.manualComplete=!c.manualComplete;completionEvent(c,was);save();render()};root.querySelectorAll('[data-task-edit]').forEach(b=>b.onclick=()=>editTask(c,b.dataset.taskEdit))
+root.querySelector('[data-back]').onclick=()=>{page=x.mode==='subjects'?'syllabusSubject':'syllabus';render()};root.querySelector('[data-chapter-edit]').onclick=()=>editChapter(x,c);root.querySelector('[data-add-task]').onclick=()=>addTaskSheet(c);root.querySelectorAll('[data-toggle-task]').forEach(b=>b.onclick=()=>{const q=tasks.find(z=>z.id===b.dataset.toggleTask),was=chapterDone(c);q.done=!q.done;q.history=q.history||[];q.history.push({done:q.done,at:new Date().toISOString()});completionEvent(c,was);save();pushSync(q);pushSync(c);render()});root.querySelector('[data-manual]').onclick=()=>{const was=chapterDone(c);c.manualComplete=!c.manualComplete;completionEvent(c,was);save();pushSync(c);render()};root.querySelector('[data-chapter-link]').onclick=()=>linkSheet(c,'chapter');root.querySelectorAll('[data-task-link]').forEach(b=>b.onclick=()=>{const q=tasks.find(z=>z.id===b.dataset.taskLink);if(q)linkSheet(q,'task')});root.querySelectorAll('[data-task-edit]').forEach(b=>b.onclick=()=>editTask(c,b.dataset.taskEdit))
 }
 function editChapter(x,c){const body='<form class="rc-form"><label>Chapter name<input name="name" value="'+esc(c.name)+'"></label><button type="button" class="rc-action" data-delete-chapter>Delete chapter</button></form>';sheet('Edit chapter',body,m=>{c.name=m.querySelector('[name=name]').value.trim()||c.name;save();modal.remove();render()});modal.querySelector('[data-delete-chapter]').onclick=()=>{if(confirm('Delete this chapter and its completion history?')){if(x.mode==='subjects'){const a=subject();a.chapters=a.chapters.filter(q=>q.id!==c.id);page='syllabusSubject'}else{x.chapters=x.chapters.filter(q=>q.id!==c.id);page='syllabus'}save();modal.remove();render()}}}
-function addTask(c){sheet('Add subtask','<form class="rc-form"><label>Task name<input name="name" required placeholder="e.g. NCERT revision"></label></form>',m=>{const name=m.querySelector('[name=name]').value.trim();if(!name)return;c.subtasks.push({id:uid(),name,done:false,history:[]});save();modal.remove();render()})}
+function addTask(c){addTaskSheet(c)}
+function addTaskSheet(c){
+const subjectKey=M?M.subjectKeyFor(subject()?.name||''):'custom',def=M?M.resolveDefaultTemplate(db,subjectKey):null,templates=db.templates||[];
+const opts=templates.map(t=>'<option value="'+esc(t.id)+'"'+(def&&def.id===t.id?' selected':'')+'>'+esc(t.name)+' · '+t.tasks.length+' task'+(t.tasks.length===1?'':'s')+'</option>').join('');
+const body='<form class="rc-form">'+
+'<label>Task name<input name="name" placeholder="e.g. NCERT revision"></label>'+
+'<p class="rc-muted">Type a name to add one task, or pick a template to add its tasks as independent copies.</p>'+
+(templates.length?'<label>Load tasks from a template<select name="tpl"><option value="">No template</option>'+opts+'</select></label><div class="rc-tpl-preview" data-tpl-preview></div>':'<p class="rc-muted">No templates yet. Create one in Syllabus Tracker → Templates.</p>')+
+'</form>';
+sheet('Add tasks',body,m=>{
+ const name=m.querySelector('[name=name]').value.trim(),tplId=m.querySelector('[name=tpl]')?.value||'';
+ let added=0;
+ if(name){c.subtasks.push({id:uid(),name,done:false,history:[]});added++}
+ if(tplId&&M){const tpl=(db.templates||[]).find(t=>t.id===tplId);if(tpl){const res=M.applyTemplateToChapter(c,tpl);added+=res.added}}
+ if(!added)return;
+ save();modal.remove();render()});
+if(templates.length){const sel=modal?.querySelector('[name=tpl]');if(sel){const paint=()=>{const box=modal?.querySelector('[data-tpl-preview]');if(!box)return;const tpl=(db.templates||[]).find(t=>t.id===sel.value);box.innerHTML=tpl?'<small>'+tpl.tasks.map(t=>esc(t)).join(' · ')+'</small>':'<small>The subject default is offered first.</small>'};sel.onchange=paint;paint()}}
+}
 function editTask(c,id){const q=c.subtasks.find(z=>z.id===id);if(!q)return;sheet('Edit subtask','<form class="rc-form"><label>Task name<input name="name" value="'+esc(q.name)+'"></label><button type="button" class="rc-action" data-remove-task>Remove task</button></form>',m=>{q.name=m.querySelector('[name=name]').value.trim()||q.name;save();modal.remove();render()});modal.querySelector('[data-remove-task]').onclick=()=>{if(confirm('Remove this subtask and its history?')){const was=chapterDone(c);c.subtasks=c.subtasks.filter(z=>z.id!==id);completionEvent(c,was);save();modal.remove();render()}}}
 
 
@@ -303,7 +332,154 @@ const sub=markSubjects.find(a=>a.id===id),body='<form class="rc-form"><label>'+s
 sheet(sub.name+' analysis',body,m=>{q.subjectNotes=q.subjectNotes||{};q.subjectNotes[id]=m.querySelector('[name=note]').value;save();modal.remove();render()});
 }
 
+
+/* ------------------------------------------------------------------ helpers */
+
+function templateHint(){
+const key=M?M.subjectKeyFor(subject()?.name||''):'custom',def=M?M.resolveDefaultTemplate(db,key):null;
+if(!def)return '';
+return '<p class="rc-muted rc-default-hint">Default template: <strong>'+esc(def.name)+'</strong> · offered first when you add tasks</p>'}
+
+function linkChips(q){const parts=[];if(q.link?.goal)parts.push('Goal: '+q.link.goal.title);if(q.link?.todo)parts.push('To-do: '+q.link.todo.title);
+return parts.length?'<em class="rc-link-chip">⛓ '+esc(parts.join(' · '))+'</em>':''}
+
+function linkRows(entity,label){const rows=[];
+rows.push('<div class="rc-history"><span>Goal</span><small>'+esc(entity.link?.goal?.title||'Not linked')+'</small></div>');
+rows.push('<div class="rc-history"><span>To-do</span><small>'+esc(entity.link?.todo?.title||'Not linked')+'</small></div>');
+return rows.join('')}
+
+/* ---------------------------------------------------------------- templates */
+
+function templatesPage(){page='templates';
+root.innerHTML=head('Templates','Reusable chapter tasks','<button class="rc-action" data-new-template>＋ New</button>')+
+((db.templates||[]).length?'<div class="rc-tracker-list">'+db.templates.map(t=>'<button class="rc-tracker-row" data-edit-template="'+esc(t.id)+'"><span class="rc-tracker-icon">🗂</span><span class="rc-tracker-copy"><strong>'+esc(t.name)+'</strong><small>'+t.tasks.length+' task'+(t.tasks.length===1?'':'s')+(t.tasks.length?' · '+esc(t.tasks.join(', ')):'')+'</small></span><span class="rc-tracker-arrow">›</span></button>').join('')+'</div>':'<div class="rc-panel rc-empty"><strong>No templates yet</strong><p>Create a template once, then load it into any chapter.</p></div>')+
+'<p class="rc-muted">Applying a template copies its tasks into a chapter. Editing or deleting the template later never changes tasks already added.</p>';
+root.querySelector('[data-back]').onclick=()=>{page='home';render()};
+root.querySelector('[data-new-template]').onclick=()=>templateEditor(null);
+root.querySelectorAll('[data-edit-template]').forEach(b=>b.onclick=()=>templateEditor((db.templates||[]).find(t=>t.id===b.dataset.editTemplate)))
+}
+
+function templateEditor(template){const draft={id:template?.id||'',name:template?.name||'',tasks:(template?.tasks||[]).slice()};
+const body='<form class="rc-form"><label>Template name<input name="name" value="'+esc(draft.name)+'" placeholder="e.g. bio default" required></label><strong>Tasks</strong><div data-task-list></div><button type="button" class="rc-action" data-add-template-task>＋ Add task</button></form>';
+sheet(template?'Edit template':'New template',body,m=>{
+const name=m.querySelector('[name=name]').value.trim();
+if(!name||!draft.tasks.length)return;
+if(!template){M.createTemplate(db,{name,tasks:draft.tasks})}
+else{M.updateTemplate(db,template.id,{name,tasks:draft.tasks})}
+save();modal.remove();render()});
+const paint=()=>{const box=modal?.querySelector('[data-task-list]');if(!box)return;
+box.innerHTML=draft.tasks.length?draft.tasks.map((task,i)=>'<div class="rc-row rc-tpl-row"><span>'+esc(task)+'</span><span class="rc-actions-inline"><button type="button" data-up="'+i+'" aria-label="Move task up">↑</button><button type="button" data-down="'+i+'" aria-label="Move task down">↓</button><button type="button" data-remove="'+i+'" aria-label="Remove task">✕</button></span></div>').join(''):'<p class="rc-muted">No tasks yet.</p>';
+box.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.up);if(i>0){[draft.tasks[i-1],draft.tasks[i]]=[draft.tasks[i],draft.tasks[i-1]]}paint()});
+box.querySelectorAll('[data-down]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.down);if(i<draft.tasks.length-1){[draft.tasks[i+1],draft.tasks[i]]=[draft.tasks[i],draft.tasks[i+1]]}paint()});
+box.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{draft.tasks.splice(Number(b.dataset.remove),1);paint()})};
+paint();
+const add=modal?.querySelector('[data-add-template-task]');
+if(add)add.onclick=()=>{const input=document.createElement('input');input.placeholder='Task name';input.className='rc-quick-task';
+ const commit=()=>{const name=input.value.trim();if(name)draft.tasks.push(name);input.remove();paint()};
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();commit()}if(e.key==='Escape')input.remove()});
+ input.addEventListener('blur',commit);
+ modal.querySelector('[data-task-list]').append(input);input.focus()};
+if(template){const extra=document.createElement('div');extra.className='rc-actions-inline';
+ extra.innerHTML='<button type="button" class="rc-action" data-duplicate>Duplicate</button><button type="button" class="rc-action" data-delete>Delete template</button>';
+ modal.querySelector('.rc-actions')?.before(extra);
+ extra.querySelector('[data-duplicate]').onclick=()=>{M.duplicateTemplate(db,template.id);save();modal.remove();render()};
+ extra.querySelector('[data-delete]').onclick=()=>{if(!confirm('Delete this template? Chapters that already used it keep their tasks.'))return;M.deleteTemplate(db,template.id);save();modal.remove();render()}}
+}
+
+/* ---------------------------------------------------------------- defaults */
+
+function defaultsPage(){page='defaults';
+const subs=M?M.SUBJECTS:['biology','chemistry','physics','custom'],labels=M?M.SUBJECT_LABELS:{};
+const rows=subs.map(k=>{const entry=(M?M.normalizeDefaults(db.subjectDefaults):{})[k]||{},tpl=(db.templates||[]).find(t=>t.id===entry.templateId),enabled=!!(entry.enabled&&tpl);
+ return '<div class="rc-panel"><div class="rc-section"><strong>'+esc(labels[k]||k)+'</strong><span class="rc-muted">'+(enabled?'✓ default on':'✕ no default')+'</span></div><label class="rc-inline-select">Template<select data-default-select="'+esc(k)+'"><option value="">No default</option>'+(db.templates||[]).map(t=>'<option value="'+esc(t.id)+'"'+(entry.templateId===t.id?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select></label><button class="rc-action" data-default-toggle="'+esc(k)+'" aria-pressed="'+(enabled?'true':'false')+'">'+(enabled?'✕ Disable default':'✓ Enable default')+'</button></div>'}).join('');
+root.innerHTML=head('Subject defaults','One default template per subject','')+rows+'<p class="rc-muted">A default template is offered first when you add tasks to a chapter of that subject. You can always pick another template or type a task instead.</p>';
+root.querySelector('[data-back]').onclick=()=>{page='home';render()};
+root.querySelectorAll('[data-default-select]').forEach(sel=>sel.onchange=()=>{const k=sel.dataset.defaultSelect,current=(M?M.normalizeDefaults(db.subjectDefaults):{})[k]||{};M.setSubjectDefault(db,k,{templateId:sel.value,enabled:!!sel.value&&(current.enabled!==false)});save();render()});
+root.querySelectorAll('[data-default-toggle]').forEach(b=>b.onclick=()=>{const k=b.dataset.defaultToggle,current=(M?M.normalizeDefaults(db.subjectDefaults):{})[k]||{};M.setSubjectDefault(db,k,{templateId:current.templateId,enabled:!current.enabled});save();render()})
+}
+
+/* ------------------------------------------------------------------- links */
+
+function linkSheet(entity,label){
+const goals=window.ShytphoneGoals?.list?.()||[],todos=window.ShytphoneTodos?.list?.()||[];
+const goalOpts=goals.map(g=>'<option value="'+esc(g.id)+'"'+(entity.link?.goal?.id===g.id?' selected':'')+'>'+esc(g.title)+'</option>').join('');
+const todoOpts=todos.map(t=>'<option value="'+esc(t.id)+'"'+(entity.link?.todo?.id===t.id?' selected':'')+'>'+esc(t.title||'Untitled')+'</option>').join('');
+if(!goals.length&&!todos.length&&!window.ShytphoneTodos?.create){sheet('Links', '<p class="rc-muted">Open this app inside Sheesh’s Phone to link Goals and To-do items. The standalone app keeps its own trackers and templates.</p>',m=>{modal.remove()});return}
+const body='<form class="rc-form">'+
+'<label>Goal<select name="goal"><option value="">No Goal link</option>'+goalOpts+'</select></label>'+
+'<label>To-do item<select name="todo"><option value="">No To-do link</option>'+todoOpts+'</select></label>'+
+(window.ShytphoneTodos?.create?'<label class="rc-check-row"><input type="checkbox" name="createTodo"> Create a To-do for this '+esc(label)+' if none is linked</label>':'')+
+'<p class="rc-muted">Completing the tracker item updates its To-do and the linked Goal. Completing the To-do completes the tracker item.</p></form>';
+sheet('Links · '+esc(entity.name||label),body,m=>{
+const goalId=m.querySelector('[name=goal]').value,goal=goals.find(g=>g.id===goalId);
+if(goal)M.linkToGoal(entity,goal.id,goal.title);else M.unlinkGoal(entity);
+const todoId=m.querySelector('[name=todo]').value,todo=todos.find(t=>t.id===todoId);
+if(todo)M.linkToTodo(entity,todo.id,todo.title);else if(!todoId&&m.querySelector('[name=createTodo]')?.checked){
+  const created=window.ShytphoneTodos?.create?.({title:entity.name||('Syllabus Tracker · '+label),completed:false,subtasks:[]});
+  if(created?.id)M.linkToTodo(entity,created.id,created.title||entity.name||label)}
+else if(!todoId)M.unlinkTodo(entity);
+save();pushSync(entity);modal.remove();render()})
+}
+
+/* ------------------------------------------------------------- sync bridge */
+
+function pushSync(entity){
+if(!entity||!M)return;
+const plan=M.syncPlan(db,entity),todos=window.ShytphoneTodos,goals=window.ShytphoneGoals;
+for(const patch of plan.todos){try{todos?.update?.(patch.id,patch.changes)}catch(_){}}
+for(const goal of plan.goals){try{goals?.setProgressFromRumi?.(goal.goalId,goal.progress)}catch(_){}}
+}
+
+/* To-do → tracker. ShytphoneTodos.update publishes task events; applying them is
+   idempotent, so the tracker → To-do write above cannot bounce back. */
+function initSync(){
+const integration=window.RumiIntegration;
+if(!integration?.subscribe||!M)return;
+try{integration.subscribe(event=>{
+ if(!event||typeof event.type!=='string')return;
+ if(event.type!=='task.completed'&&event.type!=='task.updated'&&event.type!=='task.created')return;
+ const task=event.payload?.task;if(!task||!task.id)return;
+ const changed=M.applyTodoState(db,task.id,!!task.completed);
+ if(!changed.length)return;
+ save();
+ const goals=new Set();
+ for(const item of changed){M.eachEntity(db,(entity)=>{if(entity?.link?.goal?.id)goals.add(entity.link.goal.id)})}
+ for(const id of goals){const progress=M.goalProgress(db,id);if(progress)try{window.ShytphoneGoals?.setProgressFromRumi?.(id,progress.progress)}catch(_){}}
+ if(page==='syllabusChapter'||page==='syllabusSubject'||page==='syllabus')render();
+})}catch(_){}
+}
+
+/* ------------------------------------------------------------ data import */
+
+function exportData(){
+const json=JSON.stringify({app:'syllabus-tracker',schemaVersion:db.schemaVersion||2,exportedAt:new Date().toISOString(),data:db},null,2);
+let downloaded=false;
+try{const blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='syllabus-tracker-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),2000);downloaded=true}catch(_){}
+sheet('Export data','<p class="rc-muted">'+(downloaded?'A backup file was saved. ':'')+'Take this text with you to import it into the standalone app or another device.</p><form class="rc-form"><label>Backup JSON<textarea name="json" rows="8" readonly>'+esc(json)+'</textarea></label></form>',m=>{
+ try{const value=m.querySelector('[name=json]').value;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value)}catch(_){}
+ modal.remove()});
+}
+
+function importData(){
+const doImport=text=>{try{
+ const incoming=M.extractImportPayload(text);
+ if(!incoming)throw new Error('invalid');
+ db=M.mergeImport(db,incoming);save();modal?.remove();render();
+ alert('Imported. Your existing trackers and templates were kept.');
+ }catch(_){alert('That text is not a Syllabus Tracker backup.')}};
+const body='<form class="rc-form"><label>Paste a Syllabus Tracker backup<textarea name="json" rows="8" placeholder=\'{ "syllabi": [ ... ] }\'></textarea></label><p class="rc-muted">Importing merges templates, syllabi, links and Marks data — nothing you already have is overwritten.</p><button type="button" class="rc-action" data-import-file>Choose a backup file</button></form>';
+sheet('Import data',body,m=>{const value=m.querySelector('[name=json]').value.trim();if(value)doImport(value);else modal.remove()});
+const fileButton=modal?.querySelector('[data-import-file]');
+if(fileButton)fileButton.onclick=()=>{const input=document.createElement('input');input.type='file';input.accept='application/json,.json';
+ input.onchange=()=>{const file=input.files?.[0];if(!file)return;const reader=new FileReader();
+  reader.onload=()=>{const area=modal?.querySelector('[name=json]');if(area)area.value=String(reader.result||'');doImport(String(reader.result||''))};
+  reader.readAsText(file)};
+ input.click()};
+}
+
 function open(){root.classList.remove('hidden');page='home';render()}
 function close(){modal?.remove();root.classList.add('hidden')}
-window.ShytphoneRecords={open,close,home};render();
+window.ShytphoneRecords={open,close,home,exportData,importData,summary:()=>(M?M.summarize(db):null)};initSync();render();
 })();

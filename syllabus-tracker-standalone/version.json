@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "versionCode": 1,
+  "changelog": [
+    "Syllabus Tracker installs as its own Android app, independent of Sheesh’s Phone.",
+    "Templates: build reusable chapter task lists and apply them to any chapter.",
+    "Subject defaults for Biology, Chemistry, Physics and Custom, each with an on/off switch.",
+    "Link subjects, chapters and chapter tasks to Goals and To-do items with two-way completion.",
+    "Import a backup from Sheesh’s Phone Records to bring your existing syllabus and marks across."
+  ]
+}

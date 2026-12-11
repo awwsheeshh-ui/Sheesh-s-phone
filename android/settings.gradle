@@ -8,6 +8,9 @@ include ':rumi2-ai'
 project(':rumi2-ai').projectDir = new File('../rumi2-ai')
 include ':refocus-standalone'
 project(':refocus-standalone').projectDir = new File('../refocus-standalone')
+
+include ':syllabus-tracker-standalone'
+project(':syllabus-tracker-standalone').projectDir = new File('../syllabus-tracker-standalone')
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 
