@@ -1332,14 +1332,21 @@
   function storeStatus(a){
     if(a.external){
       if(!a.available)return ['Coming soon','off'];
-      if(a.installed&&a.installedVersionCode>=a.versionCode)return ['Installed on Android · v'+(a.installedVersionName||a.installedVersionCode),''];
+      if(a.installed&&!storeNeedsUpdate(a))return ['Installed on Android · v'+(a.installedVersionName||a.installedVersionCode),''];
       if(a.installed)return ['Update available',''];
       return ['Available for Android',''];
     }
     return a.installed?(a.onHome?['On your home screen','']:['Not on your home screen','off']):['Uninstalled','off'];
   }
+  /* Update means a newer version, or the same version with different bytes —
+     the case where a rebuild was previously offered nothing at all. */
+  function storeNeedsUpdate(a){
+    if(!a||!a.external||!a.available||!a.installed)return false;
+    if(a.installedVersionCode<a.versionCode)return true;
+    return a.installedVersionCode===a.versionCode&&!!a.installedSha&&!!a.sha256&&a.installedSha!==a.sha256;
+  }
   function storeActionLabel(a){
-    if(a.external){if(!a.available)return 'Coming soon';return a.installed?(a.installedVersionCode>=a.versionCode?'Installed':'Update to v'+(a.version||'')):'Install on Android'}
+    if(a.external){if(!a.available)return 'Coming soon';return a.installed?(storeNeedsUpdate(a)?'Update to v'+(a.version||''):'Installed'):'Install on Android'}
     return a.installed?(a.onHome?'Open':'Add'):'Reinstall';
   }
   async function refreshRemoteStore({silent=false}={}){
@@ -1378,7 +1385,19 @@
       if(nativeStore?.getInstalledState){
         await Promise.all(mapped.map(async app=>{
           if(!app.packageName)return;
-          try{const state=await nativeStore.getInstalledState({packageName:app.packageName});app.installed=!!state?.installed;app.installedVersionCode=Number(state?.versionCode||0)}catch(_){}
+          try{
+            const state=await nativeStore.getInstalledState({packageName:app.packageName});
+            app.installed=!!state?.installed;
+            app.installedVersionCode=Number(state?.versionCode||0);
+            app.installedVersionName=String(state?.versionName||'')||app.installedVersionName||'';
+            /* A rebuilt app keeps its version number but not its bytes. Hashing the
+               installed APK only in that case keeps a same-version republish from
+               being reported as "Installed" with no way to update. */
+            if(app.installed&&app.versionCode>0&&app.installedVersionCode===app.versionCode&&app.sha256){
+              const exact=await nativeStore.getInstalledState({packageName:app.packageName,sha256:true});
+              app.installedSha=String(exact?.sha256||'').toLowerCase();
+            }
+          }catch(_){}
         }));
       }
       remoteStoreApps=mapped;storeLastRefresh=Date.now();
@@ -1424,13 +1443,13 @@
   }
   function storeRow(a){
     const [status,off]=storeStatus(a);
-    return `<article class="store-app-row"><button type="button" class="store-app-main" data-store-detail="${a.id}"><span class="store-app-icon" style="${storeTone(a)}">${storeAppIcon(a)}</span><span class="store-app-copy"><strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.tagline)}</small><em><i class="store-dot ${off}"></i>${status}</em></span></button><button type="button" class="store-app-action ${(a.installed&&a.onHome)||a.external&&a.installed?'installed':''}" data-store-action="${a.id}" ${a.external&&(!a.available||(a.installed&&a.installedVersionCode>=a.versionCode))?'disabled':''}>${storeActionLabel(a)}</button></article>`;
+    return `<article class="store-app-row"><button type="button" class="store-app-main" data-store-detail="${a.id}"><span class="store-app-icon" style="${storeTone(a)}">${storeAppIcon(a)}</span><span class="store-app-copy"><strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.tagline)}</small><em><i class="store-dot ${off}"></i>${status}</em></span></button><button type="button" class="store-app-action ${(a.installed&&a.onHome)||a.external&&a.installed?'installed':''}" data-store-action="${a.id}" ${a.external&&(!a.available||(a.installed&&!storeNeedsUpdate(a)))?'disabled':''}>${storeActionLabel(a)}</button></article>`;
   }
   function storeDetailHtml(a){
     const [status,off]=storeStatus(a);
     const manage=a.external?`<div class="store-detail-section"><h3>Installation</h3><div class="store-card store-detail-facts"><div><strong>Android version</strong><span>${escapeHtml(a.version||'Not published')}</span></div><div><strong>Package</strong><span>${escapeHtml(a.packageName||'Pending')}</span></div><div><strong>Install source</strong><span>Verified APK from the official Sheesh’s Phone repository</span></div></div></div>`:a.installed?`<div class="store-detail-section"><h3>Manage</h3><div class="store-card store-manage">${a.onHome?`<button type="button" class="store-remove" data-store-remove="${a.id}">Remove from home screen</button>`:''}<button type="button" class="store-uninstall" data-store-uninstall="${a.id}">Uninstall app</button></div></div>`:'';
     const actions=a.external
-      ?`<button type="button" class="store-primary store-primary-internal" data-store-internal="${a.route}" ${a.internalAvailable?'':'disabled'}>Install in Sheesh’s phone</button><button type="button" class="store-secondary store-primary-android" data-store-action="${a.id}" ${!a.available||(a.installed&&a.installedVersionCode>=a.versionCode)?'disabled':''}>${!a.available?'Coming soon':a.installed&&a.installedVersionCode>=a.versionCode?'Installed':a.installed?'Update to v'+(a.version||''):'Install in your phone (Android)'}</button>`
+      ?`<button type="button" class="store-primary store-primary-internal" data-store-internal="${a.route}" ${a.internalAvailable?'':'disabled'}>Install in Sheesh’s phone</button><button type="button" class="store-secondary store-primary-android" data-store-action="${a.id}" ${!a.available||(a.installed&&!storeNeedsUpdate(a))?'disabled':''}>${!a.available?'Coming soon':a.installed&&!storeNeedsUpdate(a)?'Installed':a.installed?'Update to v'+(a.version||''):'Install in your phone (Android)'}</button>`
       :`<button type="button" class="store-primary" data-store-action="${a.id}">${a.installed?(a.onHome?'Open app':'Add to home screen'):'Install in Sheesh’s phone'}</button>`;
     return `<header class="store-detail-top"><button type="button" data-store-back aria-label="Back to store">‹</button><span>APP DETAILS</span><button type="button" data-store-back aria-label="Close details">×</button></header>`+
     `<div class="store-detail-body" style="${storeTone(a)}"><div class="store-hero"><span class="store-detail-icon">${storeAppIcon(a)}</span><span class="store-category-label">${escapeHtml(a.category)} · ${a.external?'ANDROID':'SHYTPHONE'}</span><h2>${escapeHtml(a.title)}</h2><p class="store-detail-tagline">${escapeHtml(a.tagline)}</p><span class="store-status"><i class="store-dot ${off}"></i>${status}</span></div>`+

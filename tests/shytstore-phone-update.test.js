@@ -26,7 +26,10 @@ test('Shytstore carries the phone’s own update instead of hiding it in Setting
 });
 
 test('an installed Android app with a newer version shows an explicit update action', () => {
-  assert.match(appJs, /a\.installedVersionCode>=a\.versionCode\?'Installed':'Update to v'\+\(a\.version\|\|''\)/, 'the button names the version it will install');
+  assert.match(appJs, /storeNeedsUpdate\(a\)\?'Update to v'\+\(a\.version\|\|''\):'Installed'/, 'the button names the version it will install');
   assert.match(appJs, /Installed on Android · v'\+\(a\.installedVersionName\|\|a\.installedVersionCode\)/, 'the installed version is shown, so "no update" cannot be mistaken for a missing button');
   assert.match(appJs, /a\.installed\?'Update to v'\+\(a\.version\|\|''\):'Install in your phone \(Android\)'/, 'the detail page uses the same wording');
+  assert.match(appJs, /function storeNeedsUpdate\(a\)\{/, 'one shared answer to "is this stale?"');
+  assert.match(appJs, /getInstalledState\(\{packageName:app\.packageName,sha256:true\}\)/, 'a same-version rebuild is detected by hashing the installed APK');
+  assert.match(appJs, /a\.installedVersionCode===a\.versionCode&&!!a\.installedSha&&!!a\.sha256&&a\.installedSha!==a\.sha256/, 'same version + different bytes means update');
 });
