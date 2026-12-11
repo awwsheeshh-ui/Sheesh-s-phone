@@ -315,7 +315,7 @@ class SheeshBackupEngineUnitTest {
         val scope = "shytphone:user:1:"
         val module = RecordsBackupModule(h.gateway)
         val trackerJson = """{"schemaVersion":2,"syllabi":[{"id":"s1","name":"NEET 2027","subjects":[{"id":"sub1","name":"Biology","chapters":[{"id":"c1","name":"Cell cycle","subtasks":[{"id":"k1","name":"PYQ","done":false,"link":{"goal":{"id":"g1","title":"Complete Biology"}}}]}],"link":{"todo":{"id":"td1"}}}]}],"templates":[{"id":"tpl1","name":"bio default","tasks":["Reading","Topic wise QP","PYQ"]}],"subjectDefaults":{"biology":{"templateId":"tpl1","enabled":true}},"marksTests":[{"id":"m1"}]}"""
-        h.gateway.putKvEntry(scope, "${'$'}{scope}progress-records-v1", trackerJson)
+        h.gateway.putKvEntry(scope, scope + "progress-records-v1", trackerJson)
 
         val payload = module.exportData(BackupExportContext(scope, "test", false, tempFolder.newFolder()))
         assertEquals("records", payload.moduleId)
@@ -332,7 +332,7 @@ class SheeshBackupEngineUnitTest {
         assertTrue(first.success)
         assertTrue(second.success)
         assertEquals(1, h.gateway.kv.keys.count { it.endsWith("progress-records-v1") })
-        assertEquals(trackerJson, h.gateway.kv["${'$'}{scope}progress-records-v1"])
+        assertEquals(trackerJson, h.gateway.kv[scope + "progress-records-v1"])
     }
 
     @Test

@@ -42,14 +42,14 @@ jobs:
         run: |
           cd android
           set +e
-          ./gradlew :refocus-standalone:assembleDebug --no-daemon > /tmp/refocus.log 2>&1
+          ./gradlew :refocus-standalone:testDebugUnitTest :refocus-standalone:assembleDebug --no-daemon > /tmp/refocus.log 2>&1
           echo "REFOCUS_EXIT=$?" >> "$GITHUB_ENV"
           set -e
       - name: Phone unit tests
         run: |
           cd android
           set +e
-          ./gradlew :app:testDebugUnitTest --no-daemon > /tmp/phone.log 2>&1
+          ./gradlew :app:testDebugUnitTest --no-daemon --continue > /tmp/phone.log 2>&1
           echo "PHONE_EXIT=$?" >> "$GITHUB_ENV"
           set -e
       - name: Report
@@ -70,6 +70,11 @@ jobs:
             echo "=== refocus: failure markers ==="
             grep -aE "FAILURE|What went wrong|error:|Caused by|Execution failed|^> " /tmp/refocus.log | head -n 40 || true
             echo
+            echo
+            echo "=== phone: test failures ==="
+            for f in $(find android/app/build/test-results -name '*.xml' 2>/dev/null); do
+              grep -a "<failure" -A6 "$f" | head -n 40 || true
+            done
             echo "=== phone: failure markers ==="
             grep -aE "FAILURE|What went wrong|error:|e: |Caused by|Execution failed" /tmp/phone.log | head -n 60 || true
             echo

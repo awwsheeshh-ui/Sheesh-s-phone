@@ -77,6 +77,11 @@ jobs:
           npm ci
           npm run check
           npm test
+          # The Android project still contains the Capacitor app, and Gradle
+          # evaluates every included module. cap sync generates the files
+          # app/capacitor.build.gradle applies, so it must run before Gradle
+          # even though this workflow only builds the tracker module.
+          npx cap sync android
 
       - name: Build standalone APK
         env:
