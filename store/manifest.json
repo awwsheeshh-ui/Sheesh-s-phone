@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-11T14:24:02Z",
+  "generatedAt": "2026-12-11T14:48:25Z",
   "apps": [
     {
       "id": "re-focus",
@@ -55,7 +55,7 @@
           "versionCode": 1,
           "minSdk": 24,
           "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/syllabus-tracker-v1.0.0/syllabus-tracker-android-v1.0.0.apk",
-          "sha256": "ae9dbe74ad47217324fcfea8cfa4a4715085e36b3ead38a439f64e410afbca2b"
+          "sha256": "c4903e0e616e88d276891a78c753a4c6f55c8b5b5a207407f3bbb7c694261d9f"
         }
       }
     }
