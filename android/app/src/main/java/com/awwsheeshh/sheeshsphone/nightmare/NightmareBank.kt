@@ -2,6 +2,7 @@ package com.awwsheeshh.sheeshsphone.nightmare
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.util.Random
 
 /**
@@ -202,6 +203,20 @@ object NightmareBank {
     }
 
     /* ------------------------------------------------------------ marking --- */
+
+    /** Decodes the JSON.stringify payload sent by the WebView bridge. In particular,
+     * a selected option id such as `"B"` must become the string `B`, not the
+     * literal JSON text including its quote characters. */
+    fun parseSubmittedAnswer(raw: String): Any? {
+        val text = raw.trim()
+        return try {
+            val tokener = JSONTokener(text)
+            val value = tokener.nextValue()
+            if (tokener.nextClean() == '\u0000') value else JSONObject().put("value", text)
+        } catch (_: Exception) {
+            JSONObject().put("value", text)
+        }
+    }
 
     private fun answerStrings(answer: Any?): List<String> = when (answer) {
         null, JSONObject.NULL -> emptyList()

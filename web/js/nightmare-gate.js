@@ -173,6 +173,7 @@
       rng: Math.random,
       submit: () => ({ correct: false, expected: '', explanation: '' }),
       grant: () => {},
+      deny: null,
       giveUp: () => {}
     }, options || {});
     const rng = typeof o.rng === 'function' ? o.rng : Math.random;
@@ -328,7 +329,13 @@
             if (cooldown > 0) heading.textContent = 'Try again in ' + cooldown + ' min';
             hint.textContent = o.appLabel + ' stays closed.';
             actions.classList.add('nm-hidden');
-            later(2200, close);
+            later(2200, () => {
+              if (typeof o.deny === 'function') {
+                try { o.deny(); } catch (_) { close(); }
+              } else {
+                close();
+              }
+            });
           });
         }
       };

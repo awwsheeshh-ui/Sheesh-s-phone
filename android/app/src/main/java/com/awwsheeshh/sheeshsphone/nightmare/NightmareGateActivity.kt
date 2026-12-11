@@ -3,7 +3,6 @@ package com.awwsheeshh.sheeshsphone.nightmare
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
@@ -61,7 +60,9 @@ class NightmareGateActivity : Activity() {
         targetPkg = intent?.getStringExtra(X_PKG) ?: ""
         if (targetPkg.isEmpty()) { finishQuietly(); return }
         label = appLabel(targetPkg)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.setBackgroundDrawableResource(android.R.color.transparent)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window.setDimAmount(0.18f)
 
         val now = System.currentTimeMillis()
         val decision = NightmareEngine.decide(kv, targetPkg, now)
@@ -75,7 +76,7 @@ class NightmareGateActivity : Activity() {
         }
 
         webView = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#0d0b14"))
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = false
             settings.allowFileAccess = true
@@ -91,33 +92,35 @@ class NightmareGateActivity : Activity() {
 
     private fun finishQuietly() {
         finished = true
-        isShowing = false
         finish()
         overridePendingTransition(0, 0)
     }
 
-    /** Relaunches only the app that was being opened. */
-    private fun openTarget() {
-        val launch = packageManager.getLaunchIntentForPackage(targetPkg) ?: return
-        NightmareService.instance?.let {
-            it.suppressPkg = targetPkg
-            it.suppressUntil = System.currentTimeMillis() + 4000
+    /** Return to the launcher so closing a denied gate never reveals the app underneath. */
+    private fun finishToHome() {
+        if (finished) return
+        finished = true
+        // Keep isShowing latched until onDestroy so the app's last foreground
+        // event cannot race another gate on top of this one.
+        val returnedHome = NightmareService.instance?.sendUserHome() == true
+        if (!returnedHome) {
+            try {
+                startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+            } catch (_: Exception) {}
         }
-        try {
-            startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: Exception) {
-        }
+        finish()
+        overridePendingTransition(0, 0)
     }
 
-    @Deprecated("The system back gesture closes the gate without granting access.")
+    @Deprecated("The system back gesture cannot bypass the gate.")
     override fun onBackPressed() {
-        giveUp()
+        if (question == null) finishToHome() else giveUp()
     }
 
     private fun giveUp() {
         if (finished) return
         NightmareEngine.log(kv, targetPkg, label, "gave-up", System.currentTimeMillis())
-        finishQuietly()
+        finishToHome()
     }
 
     override fun onDestroy() {
@@ -147,16 +150,7 @@ class NightmareGateActivity : Activity() {
         @JavascriptInterface
         fun submit(answerJson: String): String {
             val q = question ?: return JSONObject().put("correct", false).put("explanation", "").toString()
-            val answer: Any = try {
-                val trimmed = answerJson.trim()
-                when {
-                    trimmed.startsWith("[") -> JSONArray(trimmed)
-                    trimmed.startsWith("{") -> JSONObject(trimmed)
-                    else -> JSONObject().put("value", trimmed)
-                }
-            } catch (_: Exception) {
-                JSONObject().put("value", answerJson)
-            }
+            val answer = NightmareBank.parseSubmittedAnswer(answerJson)
             val result = NightmareBank.evaluate(q, answer)
             val now = System.currentTimeMillis()
             if (!result.optBoolean("correct", false)) {
@@ -175,14 +169,18 @@ class NightmareGateActivity : Activity() {
             val safe = minutes.coerceIn(1, 240)
             NightmareEngine.grant(kv, targetPkg, safe, now)
             NightmareEngine.log(kv, targetPkg, label, "granted", now, safe)
-            runOnUiThread {
-                finished = true
-                isShowing = false
-                openTarget()
-                finish()
-                overridePendingTransition(0, 0)
-            }
+            // The protected app stayed underneath the translucent gate; revealing
+            // it is immediate and avoids relaunching it (which caused the delay).
+            runOnUiThread { finishQuietly() }
         }
+
+        /** Called after wrong-answer feedback: the cooldown remains stored and we leave the blocked app. */
+        @JavascriptInterface
+        fun deny() = runOnUiThread { finishToHome() }
+
+        /** The cooldown/no-pack screen must not reveal its protected app when dismissed. */
+        @JavascriptInterface
+        fun dismiss() = runOnUiThread { finishToHome() }
 
         @JavascriptInterface
         fun giveUp() = runOnUiThread { this@NightmareGateActivity.giveUp() }
