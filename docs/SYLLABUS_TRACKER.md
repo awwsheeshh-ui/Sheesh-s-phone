@@ -129,7 +129,9 @@ tracker assets; it never downloads code and needs no network permission.
 
 - Triggers: pushes to `main` and PRs touching the module, the tracker JS/CSS or
   the logo; manual dispatch.
-- Runs `npm ci`, `npm run check`, `npm test`, then always `assembleRelease` for
+- Runs `npm ci`, `npm run check`, `npm test`, `npx cap sync android` (Gradle
+  evaluates every included module, including the Capacitor app, so the generated
+  Cordova variables must exist first), then always `assembleRelease` for
   signed builds (`assembleDebug` only for PR verification / when signing secrets
   are unavailable, which is never published).
 - Verifies package id, `versionCode`, `versionName`, label, and rejects
@@ -150,3 +152,12 @@ tracker assets; it never downloads code and needs no network permission.
   vX*. Update → changelog dialog → the same flow. Updating only downloads the
   Syllabus Tracker APK; Sheesh's Phone, other apps and the app's data are
   untouched, and a failed install leaves the previous version working.
+
+## Verified behaviour
+
+`tests/syllabus-tracker-standalone-dom.test.js` boots the bundled
+`syllabus-tracker-standalone/src/main/assets/public/index.html` in jsdom with the
+bundled scripts only — no phone shell — and drives the real UI: the home screen
+renders, a template is created through the editor and persisted, a chapter task
+template applies with `fromTemplate` provenance while the template stays
+unchanged, and export/import round-trips with a second import changing nothing.
