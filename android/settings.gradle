@@ -11,6 +11,9 @@ project(':refocus-standalone').projectDir = new File('../refocus-standalone')
 
 include ':syllabus-tracker-standalone'
 project(':syllabus-tracker-standalone').projectDir = new File('../syllabus-tracker-standalone')
+
+include ':shytstore-pro-standalone'
+project(':shytstore-pro-standalone').projectDir = new File('../shytstore-pro-standalone')
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 
