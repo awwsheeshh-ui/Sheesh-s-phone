@@ -75,6 +75,7 @@
   function paintOrbie(stage, mascot) {
     if (!stage) return;
     const id = ['blue', 'grey', 'rumi'].includes(mascot) ? mascot : 'blue';
+    if (id === 'grey') stage.classList.add('nm-grey-art');
     if (id === 'rumi' && window.ShytCompanionArt) { stage.innerHTML = window.ShytCompanionArt.svg(); return; }
     if (window.BlueArt) stage.innerHTML = window.BlueArt.svg({ expression: 'surprised' });
   }

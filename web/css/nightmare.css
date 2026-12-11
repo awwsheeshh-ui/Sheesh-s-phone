@@ -214,6 +214,7 @@
 .nm-orbie { display: flex; justify-content: center; margin: -6px auto 6px; width: 132px; height: 132px; }
 .nm-orbie-art { width: 132px; height: 132px; display: grid; place-items: center; }
 .nm-orbie-art svg { width: 100%; height: 100%; }
+.nm-orbie-art.nm-grey-art { filter: grayscale(1) contrast(1.08); }
 .nm-orbie.nm-hop .nm-orbie-art { animation: nm-hop 420ms ease; }
 @keyframes nm-hop {
   0% { transform: translateY(0) scale(1); }

@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "versionCode": 1,
+  "changelog": [
+    "Standalone Android NEETMARE with selected-app questions and per-app timed access.",
+    "GREY is the fixed companion; switching to Lyf's other Orbies is not included.",
+    "Optional Android Device admin uninstall protection is available as Anti-delete mode.",
+    "Standalone question-pack data and app settings are separate from Sheesh's Phone."
+  ]
+}

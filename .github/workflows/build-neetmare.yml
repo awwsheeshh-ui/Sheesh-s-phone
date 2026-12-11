@@ -1,0 +1,232 @@
+name: Build standalone NEETMARE Android APK
+
+# A separate Android package and publishing lane. Publishing updates only the
+# Shytstore catalog and NEETMARE APK release, never Sheesh's Phone's APK.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'neetmare-standalone/**'
+      - 'web/js/nightmare.js'
+      - 'web/js/nightmare-core.js'
+      - 'web/js/nightmare-gate.js'
+      - 'web/js/nightmare-gate-page.js'
+      - 'web/js/blue-art.js'
+      - 'web/js/companion-art.js'
+      - 'web/css/nightmare.css'
+      - 'web/css/companion.css'
+      - 'web/nightmare-gate.html'
+      - 'web/assets/neetmare-logo.png'
+      - 'scripts/sync-standalone-neetmare.mjs'
+      - 'android/settings.gradle'
+      - '.github/workflows/build-neetmare.yml'
+  pull_request:
+    paths:
+      - 'neetmare-standalone/**'
+      - 'web/js/nightmare.js'
+      - 'web/js/nightmare-core.js'
+      - 'web/js/nightmare-gate.js'
+      - 'web/js/nightmare-gate-page.js'
+      - 'web/js/blue-art.js'
+      - 'web/js/companion-art.js'
+      - 'web/css/nightmare.css'
+      - 'web/css/companion.css'
+      - 'web/nightmare-gate.html'
+      - 'web/assets/neetmare-logo.png'
+      - 'scripts/sync-standalone-neetmare.mjs'
+      - 'android/settings.gradle'
+      - '.github/workflows/build-neetmare.yml'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Build and publish the signed standalone APK'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# Serialize publishing on main; superseded verification runs on feature branches
+# may be cancelled, but a release build is never interrupted.
+concurrency:
+  group: neetmare-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17', cache: gradle }
+      - name: Ensure Android SDK 34 and Build Tools
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMGR="$(command -v sdkmanager || echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SDKMGR" --licenses > /dev/null || true
+          "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+      - name: Read standalone app version
+        run: |
+          VERSION="$(node -p "require('./neetmare-standalone/version.json').version")"
+          CODE="$(node -p "require('./neetmare-standalone/version.json').versionCode")"
+          echo "NEETMARE_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "NEETMARE_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+      - name: Refresh standalone web assets
+        run: |
+          node scripts/sync-standalone-neetmare.mjs
+          node scripts/sync-standalone-neetmare.mjs --check
+      - name: Install dependencies and run repository checks
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npx cap sync android
+      - name: Build standalone APK and run native tests
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SHEESH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SHEESH_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SHEESH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          run_neetmare_gradle() {
+            set +e
+            ./gradlew "$@" --stacktrace --console=plain > "$RUNNER_TEMP/neetmare-gradle.log" 2>&1
+            RESULT=$?
+            set -e
+            if [ "$RESULT" -ne 0 ]; then
+              DIAG="$( { grep -E 'FAILURE:|What went wrong:|Execution failed for task|e: |kt:[0-9]+:| FAILED|AssertionError|Exception:' "$RUNNER_TEMP/neetmare-gradle.log" || true; } | tail -n 12 | tr '\n' ' ' | cut -c1-600)"
+              TEST_DIAG="$(python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          failures = []
+          for path in glob.glob('neetmare-standalone/build/test-results/testDebugUnitTest/TEST-*.xml'):
+              try:
+                  suite = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for case in suite.iter('testcase'):
+                  for failure in list(case.findall('failure')) + list(case.findall('error')):
+                      detail = (failure.get('message') or (failure.text or '').strip()).replace('\\n', ' ')[:180]
+                      failures.append(f"{case.get('name')}: {detail}")
+          print(' | '.join(failures[:8]))
+          PY
+          )"
+              DIAG="$DIAG $TEST_DIAG"
+              [ -n "${DIAG// /}" ] || DIAG="Gradle returned $RESULT; see the build log."
+              echo "::error title=NEETMARE Gradle failure::$DIAG"
+              tail -n 50 "$RUNNER_TEMP/neetmare-gradle.log"
+              return "$RESULT"
+            fi
+            cat "$RUNNER_TEMP/neetmare-gradle.log"
+          }
+          RELEASE_REQUESTED=false
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then RELEASE_REQUESTED=true; fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "${{ inputs.release }}" = "true" ]; then RELEASE_REQUESTED=true; fi
+          GRADLE_PROPS="-PNEETMARE_VERSION_CODE=$NEETMARE_VERSION_CODE -PNEETMARE_VERSION_NAME=$NEETMARE_VERSION"
+          if [ "$RELEASE_REQUESTED" = "true" ]; then
+            MISSING=""
+            [ -z "$ANDROID_KEYSTORE_BASE64" ] && MISSING="$MISSING ANDROID_KEYSTORE_BASE64"
+            [ -z "$SHEESH_KEYSTORE_PASSWORD" ] && MISSING="$MISSING ANDROID_KEYSTORE_PASSWORD"
+            [ -z "$SHEESH_KEY_ALIAS" ] && MISSING="$MISSING ANDROID_KEY_ALIAS"
+            [ -z "$SHEESH_KEY_PASSWORD" ] && MISSING="$MISSING ANDROID_KEY_PASSWORD"
+            if [ -n "$MISSING" ]; then
+              if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+                echo "::error::Missing release signing secrets:$MISSING"
+                exit 1
+              fi
+              echo "::warning::Release signing secrets are unavailable; building a debug artifact only."
+              run_neetmare_gradle :neetmare-standalone:testDebugUnitTest :neetmare-standalone:assembleDebug $GRADLE_PROPS
+              echo "NEETMARE_RELEASE_BUILT=false" >> "$GITHUB_ENV"
+            else
+              printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/sheesh-release.jks"
+              test -s "$RUNNER_TEMP/sheesh-release.jks" || { echo "::error::Decoded release keystore is empty"; exit 1; }
+              export SHEESH_KEYSTORE_PATH="$RUNNER_TEMP/sheesh-release.jks"
+              run_neetmare_gradle :neetmare-standalone:testDebugUnitTest :neetmare-standalone:assembleRelease $GRADLE_PROPS
+              echo "NEETMARE_RELEASE_BUILT=true" >> "$GITHUB_ENV"
+            fi
+          else
+            run_neetmare_gradle :neetmare-standalone:testDebugUnitTest :neetmare-standalone:assembleDebug $GRADLE_PROPS
+            echo "NEETMARE_RELEASE_BUILT=false" >> "$GITHUB_ENV"
+          fi
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "${{ runner.temp }}/sheesh-release.jks"
+      - name: Verify APK identity and version
+        run: |
+          APK="$(find neetmare-standalone/build/outputs/apk -name '*.apk' -type f | head -n 1)"
+          test -n "$APK"
+          AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          echo "$BADGING" | grep -q "package: name='com.awwsheeshh.neetmare'"
+          echo "$BADGING" | grep -q "versionCode='$NEETMARE_VERSION_CODE'"
+          echo "$BADGING" | grep -q "versionName='$NEETMARE_VERSION'"
+          echo "$BADGING" | grep -q "application-label:'NEETMARE'"
+      - name: Verify signed release APK
+        if: env.NEETMARE_RELEASE_BUILT == 'true'
+        run: |
+          APK="$(find neetmare-standalone/build/outputs/apk/release -name '*.apk' -type f | head -n 1)"
+          test -n "$APK"
+          APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+      - name: Prepare APK artifact and checksum
+        run: |
+          APK="$(find neetmare-standalone/build/outputs/apk -name '*.apk' -type f | head -n 1)"
+          test -n "$APK"
+          DEST="$RUNNER_TEMP/neetmare-android-v$NEETMARE_VERSION.apk"
+          cp "$APK" "$DEST"
+          SHA="$(sha256sum "$APK" | cut -d ' ' -f 1)"
+          printf '%s  %s\n' "$SHA" "neetmare-android-v$NEETMARE_VERSION.apk" > "$DEST.sha256"
+          echo "NEETMARE_APK=$DEST" >> "$GITHUB_ENV"
+          echo "NEETMARE_CHECKSUM=$DEST.sha256" >> "$GITHUB_ENV"
+          echo "NEETMARE_SHA256=$SHA" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neetmare-standalone-android-apk
+          path: ${{ runner.temp }}/neetmare-android-v${{ env.NEETMARE_VERSION }}.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish APK and activate its Shytstore listing
+        if: env.NEETMARE_RELEASE_BUILT == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_SHA256: ${{ env.NEETMARE_SHA256 }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Publish from main only, after this PR is merged."
+            exit 1
+          fi
+          TAG="neetmare-v$NEETMARE_VERSION"
+          NOTES="$(node -p "require('./neetmare-standalone/version.json').changelog.map(l=>'- '+l).join('\n')")"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$NEETMARE_APK" "$NEETMARE_CHECKSUM" --clobber
+          else
+            printf "Standalone NEETMARE Android release. Installs and updates independently of Sheesh's Phone.\n\n%s\n" "$NOTES" > "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" "$NEETMARE_APK" "$NEETMARE_CHECKSUM" --title "NEETMARE $NEETMARE_VERSION for Android" --notes-file "$RUNNER_TEMP/notes.md" --latest=false
+          fi
+          APK_URL="https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/$TAG/neetmare-android-v$NEETMARE_VERSION.apk"
+          CHANGELOG_JSON="$(node -p "JSON.stringify(require('./neetmare-standalone/version.json').changelog)")"
+          MANIFEST_SHA="$(gh api repos/awwsheeshh-ui/Sheesh-s-phone/contents/store/manifest.json --jq .sha)"
+          jq --arg url "$APK_URL" --arg sha "$APK_SHA256" --arg version "$NEETMARE_VERSION" --argjson code "$NEETMARE_VERSION_CODE" --argjson changelog "$CHANGELOG_JSON" --arg generated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
+            .generatedAt=$generated |
+            .apps |= map(if .id=="nightmare" then
+              .version=$version |
+              .changelog=$changelog |
+              .platforms.android.available=true |
+              .platforms.android.status="available" |
+              .platforms.android.versionCode=$code |
+              .platforms.android.apkUrl=$url |
+              .platforms.android.sha256=$sha
+            else . end)
+          ' store/manifest.json > "$RUNNER_TEMP/manifest.json"
+          CONTENT="$(base64 -w 0 "$RUNNER_TEMP/manifest.json")"
+          gh api --method PUT repos/awwsheeshh-ui/Sheesh-s-phone/contents/store/manifest.json \
+            -f message="Publish standalone NEETMARE $NEETMARE_VERSION in Shytstore" \
+            -f sha="$MANIFEST_SHA" \
+            -f content="$CONTENT" >/dev/null
+          echo "Published $APK_URL"
+          echo "SHA-256: $APK_SHA256"

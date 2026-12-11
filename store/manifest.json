@@ -60,22 +60,31 @@
     {
       "id": "nightmare",
       "name": "NEETMARE",
-      "version": "1.1.0",
+      "version": "1.0.0",
       "category": "Productivity",
-      "description": "An always-on question gate for the apps you choose. Orbie asks one question before a distracting app opens, reacts to your answer, and unlocks only that app for the time you pick. Data-only NEET Biology packs can be updated through Shytstore.",
+      "description": "An always-on question gate for the apps you choose. The standalone Android edition installs from Shytstore without a Sheesh's Phone update, uses GREY as its fixed companion and includes optional Android uninstall protection. Data-only NEET Biology packs update through Shytstore.",
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/neetmare-logo.png",
       "screenshots": [],
       "changelog": [
-        "Renamed to NEETMARE and branded with the supplied logo.",
-        "Distracting-app list now scrolls; switches respond and save reliably.",
-        "Selected apps get questions; switched-off apps are left untouched.",
-        "Added an eight-question original Biology starter pack via Shytstore data updates. These are not copied PYQs."
+        "Standalone Android NEETMARE installs and updates directly from Shytstore without updating Sheesh's Phone.",
+        "Standalone Android edition uses GREY only; it does not connect to or switch Lyf's companions.",
+        "Optional Android Device admin Anti-delete mode blocks uninstall until deactivated in Android Settings.",
+        "Includes the eight-question original Biology starter pack; more question packs update as data through Shytstore."
       ],
       "platforms": {
         "internal": {
           "available": true,
           "status": "available",
           "packageUrl": null
+        },
+        "android": {
+          "available": false,
+          "status": "building",
+          "packageName": "com.awwsheeshh.neetmare",
+          "versionCode": 1,
+          "minSdk": 24,
+          "apkUrl": null,
+          "sha256": null
         }
       }
     }
