@@ -57,3 +57,21 @@ Sheesh's Phone release or phone-wide update prompt.
 The catalog also publishes `iconUrl` and `changelog` per app; both are part of
 `store/manifest.schema.json`, and Shytstore renders the published logo and the
 changelog dialog from them.
+
+## Update detection, including same-version rebuilds
+
+Shytstore compares the installed app's version code with the catalog. That alone
+made a rebuilt APK invisible: same version, new bytes, and the card said
+"Installed". `Shytstore.getInstalledState` can now also return the SHA-256 of the
+installed APK (`{ sha256: true }`), and `storeNeedsUpdate()` treats a
+`versionCode` that has not moved but a digest that has as an update, shown as
+"Update to v<version>" with the already-published changelog. The hash is only
+computed when the versions match, so a routine store refresh does not walk every
+installed APK.
+
+When an APK's content changes, bump `version.json` anyway (Syllabus Tracker does:
+the logo rebuild is `1.0.1`). The digest check is the safety net, not the plan.
+
+The phone's own update is surfaced at the top of Shytstore
+(`#storePhoneUpdate`) through the same `UpdateManager`-backed flow Settings uses,
+so it no longer lives only behind Settings.

@@ -65,14 +65,28 @@ class ShytstorePlugin : Plugin() {
         if (!packageName.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"))) {
             call.reject("A valid Android package name is required."); return
         }
-        try {
-            @Suppress("DEPRECATION")
-            val info = context.packageManager.getPackageInfo(packageName, 0)
-            call.resolve(JSObject().put("installed", true).put("versionCode", if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()))
-        } catch (_: PackageManager.NameNotFoundException) {
-            call.resolve(JSObject().put("installed", false).put("versionCode", 0L))
-        } catch (e: Exception) {
-            call.reject("Could not check installed app: ${e.message}")
+        // Hashing an installed APK is not free, so the caller asks for it explicitly
+        // and only when the version numbers are equal. That is the case where a
+        // rebuilt app (same version, new bytes) used to look "up to date" forever.
+        val wantsHash = call.getBoolean("sha256") == true
+        executor.execute {
+            try {
+                @Suppress("DEPRECATION")
+                val info = context.packageManager.getPackageInfo(packageName, 0)
+                val payload = JSObject()
+                    .put("installed", true)
+                    .put("versionCode", if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong())
+                    .put("versionName", info.versionName ?: "")
+                if (wantsHash) {
+                    val source = info.applicationInfo?.sourceDir
+                    payload.put("sha256", if (source.isNullOrEmpty()) "" else sha256(File(source)))
+                }
+                activity.runOnUiThread { call.resolve(payload) }
+            } catch (_: PackageManager.NameNotFoundException) {
+                activity.runOnUiThread { call.resolve(JSObject().put("installed", false).put("versionCode", 0L).put("sha256", "")) }
+            } catch (e: Exception) {
+                activity.runOnUiThread { call.reject("Could not check installed app: ${e.message}") }
+            }
         }
     }
 
@@ -206,6 +220,15 @@ class ShytstorePlugin : Plugin() {
             if (sessionId >= 0) { try { installer.abandonSession(sessionId) } catch (_: Exception) {} }
             throw e
         }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val bytes = ByteArray(64 * 1024)
+            while (true) { val n = input.read(bytes); if (n < 0) break; digest.update(bytes, 0, n) }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun downloadVerified(source: String, destination: File, expectedSha: String) {

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
+const manifest = JSON.parse(fs.readFileSync('store/manifest.json', 'utf8'));
+
 const html = fs.readFileSync('web/index.html', 'utf8');
 const appJs = fs.readFileSync('web/js/app.js', 'utf8');
 const css = fs.readFileSync('web/css/app.css', 'utf8');
@@ -26,7 +28,20 @@ test('Shytstore carries the phone’s own update instead of hiding it in Setting
 });
 
 test('an installed Android app with a newer version shows an explicit update action', () => {
-  assert.match(appJs, /a\.installedVersionCode>=a\.versionCode\?'Installed':'Update to v'\+\(a\.version\|\|''\)/, 'the button names the version it will install');
+  assert.match(appJs, /storeNeedsUpdate\(a\)\?'Update to v'\+\(a\.version\|\|''\):'Installed'/, 'the button names the version it will install');
   assert.match(appJs, /Installed on Android · v'\+\(a\.installedVersionName\|\|a\.installedVersionCode\)/, 'the installed version is shown, so "no update" cannot be mistaken for a missing button');
   assert.match(appJs, /a\.installed\?'Update to v'\+\(a\.version\|\|''\):'Install in your phone \(Android\)'/, 'the detail page uses the same wording');
+  assert.match(appJs, /function storeNeedsUpdate\(a\)\{/, 'one shared answer to "is this stale?"');
+  assert.match(appJs, /getInstalledState\(\{packageName:app\.packageName,sha256:true\}\)/, 'a same-version rebuild is detected by hashing the installed APK');
+  assert.match(appJs, /a\.installedVersionCode===a\.versionCode&&!!a\.installedSha&&!!a\.sha256&&a\.installedSha!==a\.sha256/, 'same version + different bytes means update');
+});
+
+test('the catalog never lists the same app twice', () => {
+  const ids = manifest.apps.map(a => a.id);
+  assert.equal(new Set(ids).size, ids.length, 'duplicate catalog ids: ' + ids.join(', '));
+  assert.ok(ids.includes('nightmare'), 'Nightmare is listed');
+  const nightmare = manifest.apps.filter(a => a.id === 'nightmare');
+  assert.equal(nightmare.length, 1, 'Nightmare appears once');
+  assert.equal(nightmare[0].platforms.internal.available, true, 'it is a built-in app');
+  assert.equal(nightmare[0].platforms.android, undefined, 'and it has no separate APK yet');
 });

@@ -242,7 +242,8 @@ test('Shytstore shows per-app identity, updates with a changelog, and keeps prog
   assert.match(appJs, /app\.changelog/, 'changelog comes from the catalog');
   assert.match(appJs, /if\(a\.installed\)\{storeUpdateSheet\(a,startInstall\);return\}/, 'updates always show the changelog first');
   assert.match(appJs, /Only \$\{escapeHtml\(app\.title\)\} is updated/, 'the dialog states that nothing else is updated');
-  assert.match(appJs, /installedVersionCode>=a\.versionCode/, 'up-to-date apps cannot be reinstalled');
+  assert.match(appJs, /function storeNeedsUpdate\(a\)\{/, 'one shared staleness check');
+  assert.match(appJs, /!storeNeedsUpdate\(a\)/, 'up-to-date apps cannot be reinstalled');
   assert.match(appJs, /'Update on Android'|'Update'/, 'an update action appears when a newer version exists');
   assert.match(appJs, /refreshRemoteStore\(\{silent:true\}\)/, 'opening the store refreshes the catalog');
   assert.match(appJs, /pollStoreInstall/, 'install/update progress is polled');
