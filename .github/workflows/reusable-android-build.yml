@@ -291,7 +291,7 @@ jobs:
           SIGNED: ${{ steps.signing.outputs.signed }}
           FALLBACK_TASKS: ${{ inputs.fallback-gradle-tasks }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           cd android
           chmod +x gradlew
           TASKS="${{ inputs.gradle-tasks }}"
@@ -299,13 +299,20 @@ jobs:
             TASKS="$FALLBACK_TASKS"
             echo "Signing was requested but unavailable; building: $TASKS"
           fi
-          set +e
-          ./gradlew $TASKS ${{ inputs.gradle-props }} --no-daemon --stacktrace > /tmp/gradle-build.log 2>&1
+          ./gradlew $TASKS ${{ inputs.gradle-props }} --no-daemon --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1
           rc=$?
           if [ "$rc" -ne 0 ]; then
-            { echo '### gradle failure'; echo '```'; grep -nE "What went wrong|Caused by|^e: |> Task .* FAILED|FAILURE" /tmp/gradle-build.log | head -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-            tail -40 /tmp/gradle-build.log >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::Gradle build failed (see step summary)."
+            # Logs are the only place a failure is actionable, and a raw Gradle log
+            # is thousands of lines: surface the cause on the run summary as well.
+            {
+              echo '## Gradle build failed'
+              echo '```'
+              grep -nE 'What went wrong|Caused by|^e: |> Task .* FAILED|FAILURE' "$RUNNER_TEMP/gradle-build.log" | head -n 25 || true
+              echo '...'
+              tail -n 40 "$RUNNER_TEMP/gradle-build.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Gradle build failed. The cause is summarised on this run's summary page."
             exit "$rc"
           fi
           echo "release-built=${RELEASE_BUILT:-false}" >> "$GITHUB_OUTPUT"
@@ -329,7 +336,7 @@ jobs:
           echo "APK: $APK"
 
       - name: Verify the APK signature
-        if: inputs.verify-apk-signature && inputs.apk-glob != ''
+        if: inputs.verify-apk-signature && inputs.apk-glob != '' && steps.signing.outputs.signed == 'true'
         run: |
           set -euo pipefail
           APK="${{ steps.apk.outputs.path }}"
