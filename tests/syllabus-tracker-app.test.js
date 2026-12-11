@@ -197,6 +197,12 @@ test('the Syllabus Tracker workflow publishes only its own package and catalog e
   assert.ok(verifyIdx > 0 && publishIdx > verifyIdx, 'signature verification precedes publication');
   assert.match(workflow, /npm test/, 'repository tests gate the package');
 
+  // A standalone release must never take github's "latest" flag from the phone
+  // release: the phone updater reads /releases/latest and needs the
+  // release-metadata.json that only phone releases publish.
+  assert.match(workflow, /gh release create[^\n]*--latest=false/, 'the tracker release never becomes latest');
+  assert.match(workflow, /syllabus-tracker-android-v\$ST_VERSION\.apk\.sha256/, 'the digest is published next to the APK');
+
   // Publishing the catalog must not trigger a Sheesh's Phone release.
   const phoneWorkflow = read('.github/workflows/build-android.yml');
   assert.match(phoneWorkflow, /paths-ignore:\n\s+- 'store\/manifest\.json'/, 'catalog commits never force a phone release');

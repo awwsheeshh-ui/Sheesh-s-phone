@@ -137,7 +137,10 @@ tracker assets; it never downloads code and needs no network permission.
 - Verifies package id, `versionCode`, `versionName`, label, and rejects
   `CN=Android Debug` signatures.
 - Publishes tag `syllabus-tracker-v<version>` with
-  `syllabus-tracker-android-v<version>.apk`, then patches `store/manifest.json`
+  `syllabus-tracker-android-v<version>.apk` and its `.apk.sha256`, always with
+  `--latest=false` so GitHub's "latest release" stays a Sheesh's Phone release
+  (the phone updater reads `/releases/latest` and needs `release-metadata.json`,
+  which only phone releases publish), then patches `store/manifest.json`
   (version, versionCode, apkUrl, sha256, changelog) through the contents API.
 - `build-android.yml` ignores pushes that only touch `store/manifest.json`, so
   shipping a Syllabus Tracker update never produces a Sheesh's Phone release.

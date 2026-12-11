@@ -14,6 +14,15 @@ const storeManifest = JSON.parse(read('store/manifest.json'));
 const androidWorkflow = read('.github/workflows/build-android.yml');
 const refocusWorkflow = read('.github/workflows/build-refocus.yml');
 
+test('standalone apps never become the latest release that the phone updater reads', () => {
+  // UpdateManager fetches /releases/latest and requires release-metadata.json,
+  // which only Sheesh's Phone releases publish. A standalone release marked
+  // "latest" would therefore break in-app phone updates until the next phone
+  // release, so every standalone release is published with --latest=false.
+  assert.match(androidWorkflow, /gh release edit "\$TAG" --draft=false --latest/, 'the phone release owns the latest flag explicitly');
+  assert.match(refocusWorkflow, /gh release create[^\n]*--latest=false/);
+});
+
 test('ShytStore exposes both installation destinations for cross-platform apps', () => {
   assert.match(storeJs, /data-store-internal/);
   assert.match(storeJs, /Install in Sheesh’s phone/);

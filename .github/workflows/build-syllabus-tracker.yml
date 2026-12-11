@@ -155,8 +155,11 @@ jobs:
           APK="$(find syllabus-tracker-standalone/build/outputs/apk -name '*.apk' | head -n 1)"
           test -n "$APK"
           cp "$APK" "$RUNNER_TEMP/syllabus-tracker-android-v$ST_VERSION.apk"
+          ST_SHA256_VALUE="$(sha256sum "$APK" | cut -d ' ' -f 1)"
+          printf '%s  %s\n' "$ST_SHA256_VALUE" "syllabus-tracker-android-v$ST_VERSION.apk" > "$RUNNER_TEMP/syllabus-tracker-android-v$ST_VERSION.apk.sha256"
           echo "ST_APK=$RUNNER_TEMP/syllabus-tracker-android-v$ST_VERSION.apk" >> "$GITHUB_ENV"
-          echo "ST_SHA256=$(sha256sum "$APK" | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
+          echo "ST_APK_SUM=$RUNNER_TEMP/syllabus-tracker-android-v$ST_VERSION.apk.sha256" >> "$GITHUB_ENV"
+          echo "ST_SHA256=$ST_SHA256_VALUE" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -178,10 +181,13 @@ jobs:
           TAG="syllabus-tracker-v$ST_VERSION"
           NOTES="$(node -p "require('./syllabus-tracker-standalone/version.json').changelog.map(l=>'- '+l).join('\n')")"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ST_APK" --clobber
+            gh release upload "$TAG" "$ST_APK" "$ST_APK_SUM" --clobber
           else
             printf "Standalone Android release of Syllabus Tracker. Installs and updates independently of Sheesh's Phone.\n\n%s\n" "$NOTES" > "$RUNNER_TEMP/notes.md"
-            gh release create "$TAG" "$ST_APK" --title "Syllabus Tracker $ST_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            # --latest=false keeps github's "latest release" pointing at a Sheesh's
+            # Phone release: the phone's updater reads /releases/latest and needs
+            # the release-metadata.json that only phone releases publish.
+            gh release create "$TAG" "$ST_APK" "$ST_APK_SUM" --title "Syllabus Tracker $ST_VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest=false
           fi
           APK_URL="https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/$TAG/syllabus-tracker-android-v$ST_VERSION.apk"
           CHANGELOG_JSON="$(node -p "JSON.stringify(require('./syllabus-tracker-standalone/version.json').changelog)")"
