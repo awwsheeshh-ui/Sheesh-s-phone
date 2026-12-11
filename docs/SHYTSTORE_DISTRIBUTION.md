@@ -38,3 +38,22 @@ Internal packages will use a versioned package manifest and a signed archive. Th
 The first listing is intentionally **Android-only**. Its internal target is unavailable. The Android target remains `building` until the standalone Re-Focus APK is built, signed, checksum-verified and attached to a GitHub Release. Do not expose an install action while the target is unavailable.
 
 The standalone implementation must preserve the existing Re-Focus feature set (focus timer, schedules, app blocking, limits, usage statistics and Stamp Book) while using independent Android package identity and app-private storage. The current in-phone Re-Focus source and behavior must remain untouched.
+
+## Second listing: Syllabus Tracker
+
+Syllabus Tracker is published as an independent Android package
+(`com.awwsheeshh.syllabustracker`) with its own version file
+(`syllabus-tracker-standalone/version.json`), its own release tag
+(`syllabus-tracker-v<version>`) and its own workflow
+(`.github/workflows/build-syllabus-tracker.yml`). Its internal target is always
+available because the same app ships inside Sheesh's Phone.
+
+Publishing a Syllabus Tracker version updates `store/manifest.json` only for the
+`syllabus-tracker` app — version, versionCode, apkUrl, sha256 and the changelog
+Shytstore shows before an update. Because `build-android.yml` ignores pushes that
+touch only `store/manifest.json`, a Syllabus Tracker release never forces a
+Sheesh's Phone release or phone-wide update prompt.
+
+The catalog also publishes `iconUrl` and `changelog` per app; both are part of
+`store/manifest.schema.json`, and Shytstore renders the published logo and the
+changelog dialog from them.

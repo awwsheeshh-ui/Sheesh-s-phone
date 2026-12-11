@@ -1295,6 +1295,8 @@
     fallback:'<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>'
   };
   const storeIcon=(route,cls)=>'<svg viewBox="0 0 24 24" aria-hidden="true"'+(cls?' class="'+cls+'"':'')+'>'+(storeIcons[route]||storeIcons.fallback)+'</svg>';
+  const storeAppIcon=a=>a?.iconUrl?'<img class="store-app-logo" src="'+escapeHtml(a.iconUrl)+'" alt="" loading="lazy">':storeIcon(a.route);
+  const StoreRoutes={'re-focus':'refocus','syllabus-tracker':'records'};
   const storeCatalog={
     gallery:{category:'Personal',tone:['#70d7c0','#278c91'],tagline:'A private home for your photos.',description:'Keep your personal photos together, browse them in a calm grid, and sync your gallery with your Shytphone bot.',highlights:['Calm, browsable photo grid','Syncs with your Shytphone bot','All your photos in one place']},
     journal2:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'New',tagline:'A journal you flip through day by day.',description:'Covers with your own text, a default page for every journal, and pages that open on this week\'s Monday with a real page turn.',highlights:['Cover designs with custom text','One default page for every new day','Page number and day on every page']},
@@ -1311,7 +1313,7 @@
     browser:{category:'Utilities',tone:['#8be0e8','#348cb6'],tagline:'A quick window to the web.',description:'Open a website or search from inside your phone.',highlights:['Open any website','Search without leaving the phone','No app switching']},
     calculator:{category:'Utilities',tone:['#a7caff','#557ac4'],tagline:'Everyday maths, close at hand.',description:'A simple calculator for quick sums and small calculations.',highlights:['Quick sums and small calculations','Clean, simple keypad','Always one tap away']},
     clock:{category:'Utilities',tone:['#f4ca83','#cb785d'],tagline:'Keep an eye on the time.',description:'Check the time with a clean clock screen and choose the home clock style in Widgets.',highlights:['A clean, glanceable clock screen','Pick the home clock style in Widgets','Time at a glance']},
-    records:{category:'Productivity',tone:['#a8e0c5','#478f79'],tagline:'See the progress behind your days.',description:'Record personal metrics, build custom fields and view changes over time.',highlights:['Record personal metrics','Build your own custom fields','See changes over time']},
+    records:{category:'Productivity',tone:['#b39cf6','#2d2246'],badge:'Study',tagline:'Your syllabus, chapter tasks and defaults.',description:'Track every chapter of your syllabus, apply reusable task templates, set a default template per subject and keep progress linked to Goals and To-do.',highlights:['Reusable chapter task templates','A default template per subject','Goal and To-do linking that stays in sync']},
     refocus:{category:'Productivity',tone:['#a6ea6f','#2f7d3a'],badge:'Deep work',tagline:'Block distractions and build a focus streak.',description:'Run focus timers, schedule automatic blocking, set app limits and see where your screen time goes. Needs a few Android permissions to block apps.',highlights:['Timer, stopwatch and Pomodoro sessions','Schedules, app limits and Shorts blocking','Screen time stats and a stamp book']},
     refocusPro:{category:'Productivity',tone:['#f3efe6','#b8482a'],badge:'Quiet focus',tagline:'One intention, one timer, with Rumi.',description:'The companion to Re-Focus: run multi-round deep-work blocks, log distractions as they happen, and keep the intention and reflection for every round. Re-Focus keeps its own timers, schedules and blocking — Pro never replaces it.',highlights:['Classic, deep, ultra and sprint block presets','Distraction log and a score for each round','14-day progress chart, streak and daily goal']},
     goals:{category:'Productivity',tone:['#c9b8ff','#7958cb'],badge:'Stay on track',tagline:'Turn what matters into steady progress.',description:'Set meaningful goals, connect tasks and habits, and keep your next steps visible.',highlights:['Set meaningful goals','Connect tasks and habits','Keep your next steps visible']},
@@ -1353,9 +1355,15 @@
         const target=app?.platforms?.android;
         if(!app?.id||!app.name||!target)continue;
         const available=target.available===true&&target.status==='available'&&!!target.apkUrl&&/^[a-f0-9]{64}$/i.test(target.sha256||'');
+        /* Each catalog app maps to its own in-phone route and icon; new apps do
+           not have to reuse Re-Focus's presentation. */
+        const route=StoreRoutes[app.id]||app.id;
+        const catalogEntry=storeCatalog[route]||{};
         mapped.push({
-          id:'remote:'+app.id,route:'refocus',title:app.name,category:app.category||'Utilities',
-          tone:['#a6ea6f','#2f7d3a'],badge:available?'Android app':'Android edition',
+          id:'remote:'+app.id,route,title:app.name,category:app.category||catalogEntry.category||'Utilities',
+          tone:catalogEntry.tone||['#a6ea6f','#2f7d3a'],badge:available?'Android app':'Android edition',
+          iconUrl:typeof app.iconUrl==='string'?app.iconUrl:'',
+          changelog:Array.isArray(app.changelog)?app.changelog.map(String).slice(0,12):(typeof app.changelog==='string'&&app.changelog.trim()?[app.changelog.trim()]:[]),
           internalAvailable:app.platforms?.internal?.available===true,
           tagline:'Standalone Android app · v'+(app.version||''),
           description:app.description||'Install this app independently on Android.',
@@ -1390,17 +1398,30 @@
     if(!installer?.getInstallStatus)return;
     const next=()=>setTimeout(()=>pollStoreInstall(sessionId,action,app,attempt+1),attempt<3?900:1500);
     const handle=result=>{
-      if(result?.installed){storeToast(app.title+' installed');refreshRemoteStore({silent:true});return}
-      if(result?.failed){storeToast('Install failed: '+(result.message||'Android rejected the package.'));renderStore();return}
+      if(result?.installed){storeToast(app.title+' updated to v'+(result.versionName||app.version||''));storeSelected=null;renderStore();refreshRemoteStore({silent:true});return}
+      if(result?.failed){storeToast('Update failed: '+(result.message||'Android rejected the package.')+' — the previously installed version keeps working.');storeSelected=null;renderStore();return}
       if(attempt>90){storeToast('Android is still installing '+app.title+'. Check your notification shade.');renderStore();return}
       if(action?.isConnected)action.textContent=attempt<2?'Waiting for confirmation…':'Installing…';
       next();
     };
     installer.getInstallStatus({sessionId}).then(handle).catch(()=>next());
   }
+  /* Update flow: show the published changelog before anything is downloaded. */
+  function storeUpdateSheet(app,proceed){
+    document.querySelector('.store-update-sheet')?.remove();
+    const sheet=document.createElement('div');
+    sheet.className='store-update-sheet';
+    const from=app.installed?'v'+(app.installedVersionName||app.installedVersionCode||'installed'):'not installed';
+    sheet.innerHTML=`<section class="store-update-card" role="dialog" aria-modal="true" aria-labelledby="storeUpdateTitle"><h3 id="storeUpdateTitle">Update ${escapeHtml(app.title)}</h3><p class="store-update-meta">${escapeHtml(from)} → <strong>v${escapeHtml(app.version||'')}</strong></p><ul class="store-update-notes">${(app.changelog&&app.changelog.length?app.changelog:['Bug fixes and improvements.']).map(line=>'<li>'+escapeHtml(line)+'</li>').join('')}</ul><p class="store-update-fine">Only ${escapeHtml(app.title)} is updated. Your saved data, templates and links stay in place, and Sheesh’s Phone is not updated.</p><div class="store-update-actions"><button type="button" class="store-secondary" data-update-cancel>Cancel</button><button type="button" class="store-primary" data-update-confirm>Update to v${escapeHtml(app.version||'')}</button></div></section>`;
+    document.body.append(sheet);
+    const close=()=>sheet.remove();
+    sheet.addEventListener('click',event=>{if(event.target===sheet)close()});
+    sheet.querySelector('[data-update-cancel]').onclick=close;
+    sheet.querySelector('[data-update-confirm]').onclick=()=>{close();proceed()};
+  }
   function storeRow(a){
     const [status,off]=storeStatus(a);
-    return `<article class="store-app-row"><button type="button" class="store-app-main" data-store-detail="${a.id}"><span class="store-app-icon" style="${storeTone(a)}">${storeIcon(a.route)}</span><span class="store-app-copy"><strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.tagline)}</small><em><i class="store-dot ${off}"></i>${status}</em></span></button><button type="button" class="store-app-action ${(a.installed&&a.onHome)||a.external&&a.installed?'installed':''}" data-store-action="${a.id}" ${a.external&&(!a.available||(a.installed&&a.installedVersionCode>=a.versionCode))?'disabled':''}>${storeActionLabel(a)}</button></article>`;
+    return `<article class="store-app-row"><button type="button" class="store-app-main" data-store-detail="${a.id}"><span class="store-app-icon" style="${storeTone(a)}">${storeAppIcon(a)}</span><span class="store-app-copy"><strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.tagline)}</small><em><i class="store-dot ${off}"></i>${status}</em></span></button><button type="button" class="store-app-action ${(a.installed&&a.onHome)||a.external&&a.installed?'installed':''}" data-store-action="${a.id}" ${a.external&&(!a.available||(a.installed&&a.installedVersionCode>=a.versionCode))?'disabled':''}>${storeActionLabel(a)}</button></article>`;
   }
   function storeDetailHtml(a){
     const [status,off]=storeStatus(a);
@@ -1409,7 +1430,7 @@
       ?`<button type="button" class="store-primary store-primary-internal" data-store-internal="${a.route}" ${a.internalAvailable?'':'disabled'}>Install in Sheesh’s phone</button><button type="button" class="store-secondary store-primary-android" data-store-action="${a.id}" ${!a.available||(a.installed&&a.installedVersionCode>=a.versionCode)?'disabled':''}>${!a.available?'Coming soon':a.installed&&a.installedVersionCode>=a.versionCode?'Installed':a.installed?'Update on Android':'Install in your phone (Android)'}</button>`
       :`<button type="button" class="store-primary" data-store-action="${a.id}">${a.installed?(a.onHome?'Open app':'Add to home screen'):'Install in Sheesh’s phone'}</button>`;
     return `<header class="store-detail-top"><button type="button" data-store-back aria-label="Back to store">‹</button><span>APP DETAILS</span><button type="button" data-store-back aria-label="Close details">×</button></header>`+
-    `<div class="store-detail-body" style="${storeTone(a)}"><div class="store-hero"><span class="store-detail-icon">${storeIcon(a.route)}</span><span class="store-category-label">${escapeHtml(a.category)} · ${a.external?'ANDROID':'SHYTPHONE'}</span><h2>${escapeHtml(a.title)}</h2><p class="store-detail-tagline">${escapeHtml(a.tagline)}</p><span class="store-status"><i class="store-dot ${off}"></i>${status}</span></div>`+
+    `<div class="store-detail-body" style="${storeTone(a)}"><div class="store-hero"><span class="store-detail-icon">${storeAppIcon(a)}</span><span class="store-category-label">${escapeHtml(a.category)} · ${a.external?'ANDROID':'SHYTPHONE'}</span><h2>${escapeHtml(a.title)}</h2><p class="store-detail-tagline">${escapeHtml(a.tagline)}</p><span class="store-status"><i class="store-dot ${off}"></i>${status}</span></div>`+
     `<div class="store-detail-actions">${actions}</div>`+
     `<div class="store-detail-section"><h3>About</h3><p class="store-detail-description">${escapeHtml(a.description)}</p></div>`+
     `<div class="store-detail-section"><h3>Highlights</h3><ul class="store-card store-highlights">${a.highlights.map(h=>'<li>'+escapeHtml(h)+'</li>').join('')}</ul></div>`+
@@ -1465,13 +1486,17 @@
         if(!a.available){storeToast('This Android APK has not been published yet.');return}
         const installer=window.Capacitor?.Plugins?.Shytstore;
         if(!installer?.installApk){storeToast('Android installer is unavailable in this build.');return}
-        action.disabled=true;action.textContent='Preparing…';
-        installer.installApk({url:a.apkUrl,sha256:a.sha256,packageName:a.packageName,versionCode:a.versionCode}).then(result=>{
-          if(result?.permissionRequired){storeToast('Allow Shytstore to install apps, then tap Install again.');action.disabled=false;action.textContent=storeActionLabel(a);return}
-          if(result?.sessionStarted){storeToast('Android is asking you to confirm this install.');pollStoreInstall(result.sessionId,action,a);return}
-          if(result?.installerLaunched){storeToast('Android installer opened. Confirm installation there.');return}
-          storeToast('Android installer was not opened.');renderStore();
-        }).catch(error=>{storeToast(error?.message||'APK installation failed.');renderStore()});
+        const startInstall=()=>{
+          action.disabled=true;action.textContent=a.installed?'Updating…':'Preparing…';
+          installer.installApk({url:a.apkUrl,sha256:a.sha256,packageName:a.packageName,versionCode:a.versionCode}).then(result=>{
+            if(result?.permissionRequired){storeToast('Allow Shytstore to install apps, then tap '+(a.installed?'Update':'Install')+' again.');action.disabled=false;action.textContent=storeActionLabel(a);return}
+            if(result?.sessionStarted){storeToast(a.installed?'Updating '+a.title+' to v'+a.version+'.':'Android is asking you to confirm this install.');pollStoreInstall(result.sessionId,action,a);return}
+            if(result?.installerLaunched){storeToast('Android installer opened. Confirm installation there.');return}
+            storeToast('Android installer was not opened.');renderStore();
+          }).catch(error=>{storeToast(error?.message||'APK installation failed.');renderStore()});
+        };
+        if(a.installed){storeUpdateSheet(a,startInstall);return}
+        startInstall();
         return;
       }
       if(!a.installed||!a.onHome){window.ShytphoneLauncher?.install(a.id);renderStore();storeToast(a.title+' added to home screen')}else{storeSelected=null;renderStore();closeApp();openApp(a.route)}return}

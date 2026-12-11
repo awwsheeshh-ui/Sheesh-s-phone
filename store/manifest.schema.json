@@ -1,154 +1,162 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/manifest.schema.json",
-  "title": "Shytstore repository manifest",
-  "type": "object",
-  "additionalProperties": false,
-  "required": [
-    "schemaVersion",
-    "apps"
-  ],
-  "properties": {
-    "schemaVersion": {
-      "const": 1
-    },
-    "generatedAt": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "apps": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/app"
-      }
-    }
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/manifest.schema.json",
+ "title": "Shytstore repository manifest",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schemaVersion",
+  "apps"
+ ],
+ "properties": {
+  "schemaVersion": {
+   "const": 1
   },
-  "$defs": {
-    "app": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "id",
-        "name",
-        "version",
-        "category",
-        "description",
-        "platforms"
-      ],
-      "properties": {
-        "id": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
-        },
-        "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-        },
-        "version": {
-          "type": "string",
-          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$"
-        },
-        "category": {
-          "type": "string",
-          "maxLength": 40
-        },
-        "description": {
-          "type": "string",
-          "maxLength": 500
-        },
-        "iconUrl": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uri"
-        },
-        "screenshots": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "format": "uri"
-          }
-        },
-        "platforms": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "internal",
-            "android"
-          ],
-          "properties": {
-            "internal": {
-              "$ref": "#/$defs/target"
-            },
-            "android": {
-              "allOf": [
-                {
-                  "$ref": "#/$defs/target"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "packageName": {
-                      "type": "string"
-                    },
-                    "versionCode": {
-                      "type": "integer",
-                      "minimum": 1
-                    },
-                    "minSdk": {
-                      "type": "integer",
-                      "minimum": 21
-                    },
-                    "apkUrl": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "uri"
-                    },
-                    "sha256": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "pattern": "^[a-fA-F0-9]{64}$"
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        }
-      }
-    },
-    "target": {
-      "type": "object",
-      "required": [
-        "available",
-        "status"
-      ],
-      "properties": {
-        "available": {
-          "type": "boolean"
-        },
-        "status": {
-          "enum": [
-            "building",
-            "available",
-            "deprecated",
-            "unavailable"
-          ]
-        },
-        "packageUrl": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uri"
-        }
-      }
-    }
+  "generatedAt": {
+   "type": "string",
+   "format": "date-time"
+  },
+  "apps": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/app"
+   }
   }
+ },
+ "$defs": {
+  "app": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "name",
+    "version",
+    "category",
+    "description",
+    "platforms"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "version": {
+     "type": "string",
+     "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$"
+    },
+    "category": {
+     "type": "string",
+     "maxLength": 40
+    },
+    "description": {
+     "type": "string",
+     "maxLength": 500
+    },
+    "iconUrl": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "format": "uri"
+    },
+    "screenshots": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uri"
+     }
+    },
+    "changelog": {
+     "type": "array",
+     "maxItems": 12,
+     "items": {
+      "type": "string",
+      "maxLength": 280
+     }
+    },
+    "platforms": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "internal",
+      "android"
+     ],
+     "properties": {
+      "internal": {
+       "$ref": "#/$defs/target"
+      },
+      "android": {
+       "allOf": [
+        {
+         "$ref": "#/$defs/target"
+        },
+        {
+         "type": "object",
+         "properties": {
+          "packageName": {
+           "type": "string"
+          },
+          "versionCode": {
+           "type": "integer",
+           "minimum": 1
+          },
+          "minSdk": {
+           "type": "integer",
+           "minimum": 21
+          },
+          "apkUrl": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uri"
+          },
+          "sha256": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "pattern": "^[a-fA-F0-9]{64}$"
+          }
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "target": {
+   "type": "object",
+   "required": [
+    "available",
+    "status"
+   ],
+   "properties": {
+    "available": {
+     "type": "boolean"
+    },
+    "status": {
+     "enum": [
+      "building",
+      "available",
+      "deprecated",
+      "unavailable"
+     ]
+    },
+    "packageUrl": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "format": "uri"
+    }
+   }
+  }
+ }
 }

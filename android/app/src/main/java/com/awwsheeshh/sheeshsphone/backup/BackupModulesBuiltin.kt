@@ -593,14 +593,19 @@ class LifeTrackersBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModul
 // ---- 7. Progress Records ---------------------------------------------------
 class RecordsBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(gateway) {
     override val moduleId = "records"
-    override val displayName = "Progress & Metric Records"
-    override val moduleVersion = 1
+    override val displayName = "Syllabus Tracker & Metric Records"
+    override val moduleVersion = 2
     override val schemaVersion = 1
     override val priority = 45
 
     override fun exportData(context: BackupExportContext): BackupModulePayload {
         val root = JSONObject()
-        val kv = gateway.listKvEntries(listOf("shytphone-records"))
+        // The Syllabus Tracker (formerly Records) writes the account-scoped
+        // `progress-records-v1` key. That key carries syllabus chapters, task
+        // templates, subject defaults and Goal/To-do link metadata, so it is
+        // exported verbatim; the legacy `shytphone-records` prefix is kept for
+        // older installs. Both match the raw or scope-stripped key.
+        val kv = gateway.listKvEntries(listOf("shytphone-records", "progress-records-v1"))
         root.putKvMap(kv)
         val count = kv.values.sumOf { countJsonItems(it) }
         return BackupModulePayload(moduleId, moduleVersion, schemaVersion, root.toString(), count)

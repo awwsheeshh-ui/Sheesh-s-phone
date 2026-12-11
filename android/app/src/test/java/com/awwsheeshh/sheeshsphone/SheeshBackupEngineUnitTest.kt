@@ -37,6 +37,7 @@ import com.awwsheeshh.sheeshsphone.backup.LocalBackupProvider
 import com.awwsheeshh.sheeshsphone.backup.ModuleSchemaStateStore
 import com.awwsheeshh.sheeshsphone.backup.OmnitrixSecurityBackupRecord
 import com.awwsheeshh.sheeshsphone.backup.PreservedUnknownModuleEntry
+import com.awwsheeshh.sheeshsphone.backup.RecordsBackupModule
 import com.awwsheeshh.sheeshsphone.backup.UnknownModuleStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -306,6 +307,34 @@ class SheeshBackupEngineUnitTest {
             coveredStoreMappings = BackupBuiltinRegistrar.COVERED_SNAPSHOT_FEATURES
         )
         assertEquals(listOf("new_unregistered_feature"), missing)
+    }
+
+    @Test
+    fun syllabusTrackerTemplatesDefaultsAndLinksAreBackedUpAndRestoredIdempotently() {
+        val h = buildHarness()
+        val scope = "shytphone:user:1:"
+        val module = RecordsBackupModule(h.gateway)
+        val trackerJson = """{"schemaVersion":2,"syllabi":[{"id":"s1","name":"NEET 2027","subjects":[{"id":"sub1","name":"Biology","chapters":[{"id":"c1","name":"Cell cycle","subtasks":[{"id":"k1","name":"PYQ","done":false,"link":{"goal":{"id":"g1","title":"Complete Biology"}}}]}],"link":{"todo":{"id":"td1"}}}]}],"templates":[{"id":"tpl1","name":"bio default","tasks":["Reading","Topic wise QP","PYQ"]}],"subjectDefaults":{"biology":{"templateId":"tpl1","enabled":true}},"marksTests":[{"id":"m1"}]}"""
+        h.gateway.putKvEntry(scope, scope + "progress-records-v1", trackerJson)
+
+        val payload = module.exportData(BackupExportContext(scope, "test", false, tempFolder.newFolder()))
+        assertEquals("records", payload.moduleId)
+        assertEquals(2, payload.moduleVersion)
+        assertTrue(payload.dataJson.contains("bio default"))
+        assertTrue(payload.dataJson.contains("Complete Biology"))
+        assertTrue(payload.dataJson.contains("marksTests"))
+
+        // Restoring the exported payload into a clean gateway brings the whole
+        // object back, and restoring it again changes nothing.
+        h.gateway.kv.clear()
+        val importContext = BackupImportContext(scope, "test", true, tempFolder.newFolder(), tempFolder.newFolder(), true)
+        val first = module.importData(importContext, payload)
+        val second = module.importData(importContext, payload)
+        assertTrue(first.success)
+        assertTrue(second.success)
+        assertEquals(1, first.restoredCount)
+        assertEquals(1, h.gateway.kv.keys.count { it.endsWith("progress-records-v1") })
+        assertEquals(trackerJson, h.gateway.kv[scope + "progress-records-v1"])
     }
 
     @Test
