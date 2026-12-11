@@ -45,7 +45,12 @@ class MainActivity : AppCompatActivity() {
         web.webViewClient = WebViewClient()
         web.addJavascriptInterface(StoreBridge(this), "ShytStoreNative")
         web.loadUrl("file:///android_asset/index.html")
-        registerReceiver(installReceiver, IntentFilter(ACTION_INSTALL_RESULT), Context.RECEIVER_NOT_EXPORTED)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(installReceiver, IntentFilter(ACTION_INSTALL_RESULT), Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(installReceiver, IntentFilter(ACTION_INSTALL_RESULT))
+        }
     }
 
     override fun onDestroy() {
@@ -70,7 +75,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface fun canInstallUnknownApps(): Boolean =
-            android.os.Build.VERSION.SDK_INT >= 26 && activity.packageManager.canRequestPackageInstalls()
+            android.os.Build.VERSION.SDK_INT < 26 || activity.packageManager.canRequestPackageInstalls()
 
         @JavascriptInterface fun openInstallPermission() {
             if (android.os.Build.VERSION.SDK_INT >= 26) {
@@ -84,7 +89,7 @@ class MainActivity : AppCompatActivity() {
             if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
         } catch (_: Exception) { 0L }
 
-        @JavascriptInterface fun installApk(apkUrl: String, expectedSha256: String, expectedPackage: String, expectedVersionCode: Long) {
+        @JavascriptInterface fun installApk(apkUrl: String, expectedSha256: String, expectedPackage: String, expectedVersionCode: String) {
             activity.runOnUiThread { activity.web.evaluateJavascript("window.setInstallState && window.setInstallState('Downloading…')", null) }
             Thread {
                 var sessionId = -1
@@ -111,15 +116,20 @@ class MainActivity : AppCompatActivity() {
                         }
                     } }
                     connection.disconnect()
-                    val digest = MessageDigest.getInstance("SHA-256").digest(file!!.readBytes()).joinToString("") { "%02x".format(it) }
+                    val digestEngine = MessageDigest.getInstance("SHA-256")
+                    file!!.inputStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) { val n = input.read(buffer); if (n < 0) break; digestEngine.update(buffer, 0, n) }
+                    }
+                    val digest = digestEngine.digest().joinToString("") { "%02x".format(it) }
                     require(digest.equals(expectedSha256, true)) { "SHA-256 verification failed" }
                     @Suppress("DEPRECATION")
                     val archive = activity.packageManager.getPackageArchiveInfo(file!!.absolutePath, 0)
                         ?: throw IllegalArgumentException("Downloaded file is not a valid APK")
                     require(archive.packageName == expectedPackage) { "Package ID mismatch" }
                     val version = if (android.os.Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
-                    require(version == expectedVersionCode) { "APK version mismatch" }
-                    require(android.os.Build.VERSION.SDK_INT >= 26 && activity.packageManager.canRequestPackageInstalls()) { "Allow installs from ShytStore Pro in Android Settings first" }
+                    require(version == expectedVersionCode.toLong()) { "APK version mismatch" }
+                    require(android.os.Build.VERSION.SDK_INT < 26 || activity.packageManager.canRequestPackageInstalls()) { "Allow installs from ShytStore Pro in Android Settings first" }
                     val installer = activity.packageManager.packageInstaller
                     val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                     params.setAppPackageName(expectedPackage)
