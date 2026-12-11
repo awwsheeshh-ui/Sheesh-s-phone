@@ -75,3 +75,28 @@ the logo rebuild is `1.0.1`). The digest check is the safety net, not the plan.
 The phone's own update is surfaced at the top of Shytstore
 (`#storePhoneUpdate`) through the same `UpdateManager`-backed flow Settings uses,
 so it no longer lives only behind Settings.
+
+## The New feed (replaces the old Games tab)
+
+The store's Games section is gone. The **New** filter shows:
+
+- catalog apps that first appeared after this feature shipped and have not
+  been downloaded yet, and
+- installed apps that have an update waiting (`storeNeedsUpdate()`).
+
+Both kinds leave the feed the moment they are obtained: an install result
+drops the id immediately, and every catalog refresh prunes `fresh` once
+`getInstalledState` reports the package installed (installing the in-phone
+target from the detail page counts as obtaining the app too).
+
+Membership is `localStorage` under `shytstore.new.v1` and is UI state only:
+the first successful refresh that returns apps seeds the baseline (nothing
+already listed is "new"), later refreshes add newly discovered ids to
+`fresh`, and losing the key simply re-seeds the feed.
+
+When an update is waiting, the app's info page lists the published
+`changelog` under **What's new in v…**, in plain consumer wording — no
+version codes, digests or rebuild talk. The changelog in
+`store/manifest.json` is the source of truth (Syllabus Tracker's is
+republished from `syllabus-tracker-standalone/version.json`, so keep the two
+identical).
