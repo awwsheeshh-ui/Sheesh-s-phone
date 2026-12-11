@@ -49,7 +49,9 @@
     document.body.append(card);
     const stage = card.querySelector('.nm-orbie-art');
     paintOrbie(stage, payload.mascot);
-    card.querySelector('#nmGateClose').addEventListener('click', () => { try { host.giveUp(); } catch (_) {} });
+    card.querySelector('#nmGateClose').addEventListener('click', () => {
+      try { if (typeof host.dismiss === 'function') host.dismiss(); else host.giveUp(); } catch (_) {}
+    });
     done();
     return;
   }
@@ -65,6 +67,7 @@
       return result;
     },
     grant: minutes => { try { host.grant(minutes); } catch (_) {} },
+    deny: () => { try { host.deny(); } catch (_) {} },
     giveUp: () => { try { host.giveUp(); } catch (_) {} }
   });
   done();

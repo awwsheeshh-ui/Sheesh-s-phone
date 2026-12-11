@@ -186,7 +186,7 @@
   position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
-.nm-scrim { position: absolute; inset: 0; background: rgba(5, 3, 10, 0.72); backdrop-filter: blur(6px); opacity: 0; transition: opacity 200ms ease; }
+.nm-scrim { position: absolute; inset: 0; background: rgba(5, 3, 10, 0.52); backdrop-filter: blur(4px); opacity: 0; transition: opacity 200ms ease; }
 .nm-gate.nm-in .nm-scrim { opacity: 1; }
 
 .nm-card {

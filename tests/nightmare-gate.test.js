@@ -94,6 +94,19 @@ test('a correct answer shows the explanation, then the access lengths, then unlo
   assert.match(host.querySelector('.nm-question').textContent, /Unlocked for 10 min/);
 });
 
+test('a wrong answer invokes the native deny action after showing feedback', async t => {
+  const { window, host } = boot(t);
+  let denies = 0;
+  const { controller } = mountGate(window, host, { deny: () => { denies += 1; } });
+  [...host.querySelectorAll('.nm-option')].find(b => b.dataset.option === 'A').click();
+  host.querySelector('.nm-primary').click();
+  assert.match(host.querySelector('.nm-feedback').textContent, /Not quite/);
+  await tick(window, 4000);
+  assert.equal(denies, 1, 'Android is told to leave the protected app after cooldown is recorded');
+  assert.ok(host.querySelector('.nm-gate'), 'native Activity remains responsible for dismissing its gate');
+  controller.close();
+});
+
 test('a wrong answer never unlocks, shows the right answer and starts the cooldown', async t => {
   const { window, host } = boot(t);
   const { calls } = mountGate(window, host);
@@ -158,6 +171,23 @@ test('Orbie reacts differently to right and wrong answers', async t => {
   assert.ok(happy, 'she says a line on a correct answer');
   await tick(window, 760);
   assert.ok(host.querySelector('.nm-chip'), 'the lengths appear after her reaction');
+});
+
+test('Android presents a transparent question sheet over the app and leaves Home only on denial', () => {
+  const service = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareService.kt');
+  const activity = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareGateActivity.kt');
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  const theme = read('android/app/src/main/res/values/nightmare_gate.xml');
+  const page = read('web/nightmare-gate.html');
+  assert.match(service, /startActivity\(NightmareGateActivity\.intentFor\(this, pkg\)\)/, 'the question sheet is raised directly over the selected app');
+  const interception = service.split('override fun onAccessibilityEvent')[1];
+  assert.ok(interception, 'the accessibility event handler exists');
+  assert.doesNotMatch(interception, /performGlobalAction\(GLOBAL_ACTION_HOME\)/, 'the service does not send the app Home before asking');
+  assert.match(activity, /NightmareService\.instance\?\.sendUserHome\(\)/, 'denied/give-up flows return to Home');
+  assert.match(activity, /fun dismiss\(\) = runOnUiThread \{ finishToHome\(\) \}/, 'closing the cooldown view is also routed through the deny-safe action');
+  assert.match(manifest, /NightmareGateActivity[\s\S]*?@style\/NightmareGateTheme/, 'the gate uses a translucent window theme');
+  assert.match(theme, /windowIsTranslucent/);
+  assert.match(page, /background: transparent/);
 });
 
 test('the empty gate host never blocks the phone underneath', async t => {

@@ -116,6 +116,31 @@ class NightmareUnitTest {
         assertTrue("fixtures cover every type", checked >= 15)
     }
 
+    @Test
+    fun webViewJsonStringAnswersAreDecodedBeforeMarking() {
+        val question = JSONObject()
+            .put("id", "bridge-single")
+            .put("type", "single_select")
+            .put("question", "Choose B")
+            .put("explanation", "B is correct.")
+            .put("options", JSONArray()
+                .put(JSONObject().put("id", "A").put("text", "A"))
+                .put(JSONObject().put("id", "B").put("text", "B")))
+            .put("correct_answers", JSONArray().put("B"))
+        val decoded = NightmareBank.parseSubmittedAnswer("\"B\"")
+        assertEquals("B", decoded)
+        assertTrue("a JSON.stringify option id must mark correctly", NightmareBank.evaluate(question, decoded).getBoolean("correct"))
+
+        val numeric = JSONObject()
+            .put("id", "bridge-number")
+            .put("type", "numerical")
+            .put("question", "Enter six")
+            .put("explanation", "Six is correct.")
+            .put("correct_answers", JSONArray().put("6"))
+        val decodedNumber = NightmareBank.parseSubmittedAnswer("\"6\"")
+        assertTrue("a JSON.stringify numeric string must not retain its quotes", NightmareBank.evaluate(numeric, decodedNumber).getBoolean("correct"))
+    }
+
     /* ------------------------------------------------------------- access ---- */
 
     @Test
