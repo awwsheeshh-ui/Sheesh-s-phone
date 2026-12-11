@@ -217,7 +217,7 @@ test('release job builds only the signed release APK and publishes exactly one A
   const wf = read('.github/workflows/build-android.yml');
   const releaseJob = wf.slice(wf.indexOf('build-and-publish-release:'));
   assert.ok(releaseJob.length > 0, 'release job must exist');
-  assert.match(releaseJob, /\.\/gradlew assembleRelease --no-daemon/, 'release job must build the release APK');
+  assert.match(releaseJob, /\.\/gradlew (testDebugUnitTest )?assembleRelease --no-daemon/, 'release job must build the release APK');
   assert.ok(!releaseJob.includes('assembleDebug'), 'release job must not build a debug APK');
   assert.ok(!releaseJob.includes('bundleRelease'), 'release job must not build an AAB');
   assert.ok(!releaseJob.includes('app-debug.apk'), 'release job must not reference a debug APK');
@@ -236,10 +236,54 @@ test('release job builds only the signed release APK and publishes exactly one A
   assert.deepEqual([...new Set(apkAssets)], ['release-assets/sheeshs-phone-release.apk'], 'release must attach exactly one APK');
   assert.ok(!publishStep.includes('.aab'), 'release must not attach an AAB');
 
-  // The debug APK survives only as a pull-request packaging gate.
+  // The debug APK survives only in the verification job, which never runs a release.
   const verifyJob = wf.slice(wf.indexOf('verify-and-build-debug:'), wf.indexOf('build-and-publish-release:'));
   assert.match(verifyJob, /testDebugUnitTest assembleDebug --no-daemon/, 'pull requests still package a debug APK');
-  assert.match(verifyJob, /GITHUB_EVENT_NAME" = "pull_request"/, 'debug packaging must be gated on pull requests');
+  assert.ok(!releaseJob.includes('assembleDebug'));
+});
+
+test('release and verification jobs are complementary so a main release never duplicates setup', () => {
+  const wf = read('.github/workflows/build-android.yml');
+  const releaseJob = wf.slice(wf.indexOf('build-and-publish-release:'));
+  const verifyJob = wf.slice(wf.indexOf('verify-and-build-debug:'), wf.indexOf('build-and-publish-release:'));
+
+  // Verification job runs exactly when the release job does not: it is skipped
+  // on main pushes (and on a release dispatch) so tests run once, in the release job.
+  assert.match(
+    verifyJob,
+    /if: >-\n\s+!\(github\.ref == 'refs\/heads\/main' && \(github\.event_name == 'push' \|\| \(github\.event_name == 'workflow_dispatch' && inputs\.build_release == true\)\)\)/,
+    'verification job must be the exact complement of the release job'
+  );
+  assert.ok(!verifyJob.includes('needs:'), 'verification job must not gate the release job');
+
+  // Everything the removed job used to guarantee now runs inside the release job,
+  // before the APK is uploaded or published.
+  for (const gate of [
+    'npm ci',
+    'npm run check',
+    'npm test',
+    'testDebugUnitTest',
+    'Verify release build refuses missing signing credentials',
+    'Validate required release signing secrets',
+    'Decode permanent release keystore',
+    'verify-release-signing.sh'
+  ]) {
+    assert.ok(releaseJob.includes(gate), `release job must run its own gate: ${gate}`);
+  }
+  const order = [
+    'npm test',
+    'Build signed Release APK only',
+    'Verify signed Release APK and reject debug signing',
+    'Prepare APK release metadata and checksum',
+    'Upload signed release APK artifact',
+    'Publish single-APK GitHub Release'
+  ].map(name => releaseJob.indexOf(name));
+  assert.ok(order.every((idx, i) => idx > 0 && (i === 0 || idx > order[i - 1])), 'release gates must run in order before publication');
+
+  // One job means one setup: the release job must not depend on another job that
+  // repeats checkout/npm/Gradle work, and nothing may soften failures.
+  assert.ok(!/^    needs:/m.test(releaseJob), 'release job must not depend on a duplicated verification job');
+  assert.ok(!wf.includes('continue-on-error'), 'no step may continue past a failed gate');
 });
 
 test('manual artifact workflow builds debug APKs and release AABs without publishing releases', () => {

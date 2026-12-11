@@ -120,18 +120,35 @@ EXPECTED_RELEASE_CERT_SHA256=<optional-sha256> ./scripts/verify-release-signing.
 
 ## GitHub Actions CI/CD Flow (`.github/workflows/build-android.yml`)
 
-1. **`verify-and-build-debug`** (runs on pushes, pull requests, and manual dispatch):
-   - Runs `npm run check` and `npm test`.
-   - Syncs Capacitor Android (`npx cap sync android`).
-   - Resolves the monotonic Android version.
-   - Runs `./gradlew testDebugUnitTest`, adding `assembleDebug` **only on pull requests** as a packaging gate. Release pushes produce no debug APK.
+The two jobs have **complementary conditions**, so the pipeline runs checkout, the
+Android SDK, `npm ci` and Gradle exactly once per run:
+
+1. **`verify-and-build-debug`** runs on pull requests, on pushes to non-`main`
+   branches, and on a manual dispatch that does not publish. Its `if:` is the exact
+   negation of the release job's condition.
+   - Runs `npm ci`, `npm run check` and `npm test`.
+   - Syncs Capacitor Android and resolves the monotonic Android version.
    - Confirms `assembleRelease` refuses to run without permanent signing credentials.
-2. **Signed APK publication** (only on `main` pushes or a manual release dispatch):
-   - Validates the four permanent signing secrets.
-   - Decodes the keystore into the runner temp directory and always removes it.
-   - Builds `assembleRelease` only — no `assembleDebug`, no `bundleRelease`.
-   - Verifies the APK signature: rejects `CN=Android Debug` and enforces the permanent certificate pin (`EXPECTED_RELEASE_CERT_SHA256`).
-   - Publishes one installable `sheeshs-phone-release.apk`, plus updater metadata, checksum and changelog. No AAB or debug APK is attached to releases.
+   - Runs `./gradlew testDebugUnitTest assembleDebug` — the debug APK is a
+     pull-request packaging gate and is never uploaded or released.
+2. **Signed APK publication** (only on `main` pushes or a manual release dispatch).
+   On those runs the verification job is skipped, and this job runs every gate itself,
+   in order, before anything is uploaded:
+   - `npm ci`, `npm run check`, `npm test`.
+   - Capacitor sync and monotonic version resolution.
+   - The unsigned-release refusal guard.
+   - Validation of the four permanent signing secrets.
+   - Decode of the keystore into the runner temp directory (always removed afterwards).
+   - One Gradle invocation: `./gradlew testDebugUnitTest assembleRelease` — one
+     configuration phase, no debug variant, no `bundleRelease`.
+   - Signature verification: rejects `CN=Android Debug` and enforces the permanent
+     certificate pin (`EXPECTED_RELEASE_CERT_SHA256`).
+   - Publication of one installable `sheeshs-phone-release.apk`, plus updater metadata,
+     checksum and changelog. No AAB or debug APK is attached to releases.
+
+No step uses `continue-on-error`, so a failed test, a failed signing guard or a failed
+signature check aborts the job before the upload and publish steps, and publishing
+additionally requires `success()`.
 3. **Manual `build-artifacts.yml`** (`workflow_dispatch` only, never publishes a release):
    - `debug-apk` → installable debug APK artifact for local testing.
    - `release-aab` → signed `.aab` artifact for a store upload, using the same permanent signing secrets and keystore cleanup as the release job.
