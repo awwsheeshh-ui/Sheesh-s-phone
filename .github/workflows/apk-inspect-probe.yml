@@ -1,0 +1,60 @@
+name: APK inspect probe
+
+on:
+  push:
+    paths:
+      - '.github/workflows/apk-inspect-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect the published Re-Focus APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u
+          mkdir -p out
+          gh release download re-focus-v1.0.1 -R "$REPO" -p '*.apk' -D out 2> out/err.txt || true
+          cat out/err.txt
+          {
+            echo "== files"; ls -l out
+            APK="$(ls out/*.apk 2>/dev/null | head -n 1)"
+            if [ -z "$APK" ]; then echo "no apk downloaded"; exit 0; fi
+            echo "== sha256"; sha256sum "$APK"
+            echo "== file"; file "$APK"
+            echo "== first bytes"; xxd -l 64 "$APK"
+            echo "== tail bytes"; xxd -s -64 "$APK"
+            echo "== zip listing"; unzip -l "$APK" | head -n 40
+            echo "== zip test"; unzip -t "$APK" | tail -n 5
+            echo "== androidmanifest"; unzip -p "$APK" AndroidManifest.xml | xxd -l 64
+            echo "== resources.arsc"; unzip -l "$APK" resources.arsc | tail -n 3
+            echo "== classes.dex"; unzip -l "$APK" 'classes*.dex' | tail -n 5
+            echo "== aapt badging"
+            AAPT="$("$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | head -n 1)"
+            AAPT="$(ls -d "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -n 1)"
+            echo "aapt=$AAPT"
+            "$AAPT" dump badging "$APK" 2>&1 | head -n 25 || true
+            echo "== apksigner"
+            SIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1)"
+            echo "signer=$SIGNER"
+            "$SIGNER" verify --verbose --print-certs "$APK" 2>&1 | head -n 25 || true
+          } > out/report.txt 2>&1
+          wc -c out/report.txt
+          ISSUE=$(gh api -X POST "repos/$REPO/issues" \
+            -f title="APK inspect probe (temporary)" \
+            -f body="Temporary inspection of the published Re-Focus APK. Safe to delete." \
+            --jq .number)
+          echo "issue=$ISSUE"
+          split -b 55000 -d -a 3 out/report.txt out/chunk.
+          for f in out/chunk.*; do
+            gh api -X POST "repos/$REPO/issues/$ISSUE/comments" \
+              -f body="$(printf '```\n'; cat "$f"; printf '\n```\n')" > /dev/null
+          done
