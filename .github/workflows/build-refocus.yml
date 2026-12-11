@@ -123,7 +123,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_PATH" --clobber
           else
-            gh release create "$TAG" "$APK_PATH" --title "Re-Focus 1.0.1" --notes "Standalone Android release of Re-Focus. This app installs independently of Sheesh's Phone."
+            gh release create "$TAG" "$APK_PATH" --title "Re-Focus 1.0.1" --notes "Standalone Android release of Re-Focus. This app installs independently of Sheesh's Phone." --latest=false
           fi
           APK_URL="https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/$TAG/re-focus-android-v1.0.1.apk"
           MANIFEST_SHA="$(gh api repos/awwsheeshh-ui/Sheesh-s-phone/contents/store/manifest.json --jq .sha)"
