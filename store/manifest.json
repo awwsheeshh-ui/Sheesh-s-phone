@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-11T16:47:55Z",
+  "generatedAt": "2026-12-11T18:27:57Z",
   "apps": [
     {
       "id": "re-focus",
@@ -88,17 +88,17 @@
     },
     {
       "id": "nightmare",
-      "name": "Nightmare",
-      "version": "1.0.0",
+      "name": "NEETMARE",
+      "version": "1.1.0",
       "category": "Productivity",
-      "description": "An always-on question gate for the apps you choose. Orbie asks one question before a distracting app opens, reacts to your answer, and unlocks only that app for the time you pick. Question packs are data and update through Shytstore.",
-      "iconUrl": null,
+      "description": "An always-on question gate for the apps you choose. Orbie asks one question before a distracting app opens, reacts to your answer, and unlocks only that app for the time you pick. Data-only NEET Biology packs can be updated through Shytstore.",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/neetmare-logo.png",
       "screenshots": [],
       "changelog": [
-        "Nightmare arrives as a built-in app: pick the apps it protects.",
-        "One question before every new access period; unlock one app at a time.",
-        "Question packs are data, so new questions arrive through Shytstore.",
-        "Works with or without a REGAIN session; Rumi is never changed."
+        "Renamed to NEETMARE and branded with the supplied logo.",
+        "Distracting-app list now scrolls; switches respond and save reliably.",
+        "Selected apps get questions; switched-off apps are left untouched.",
+        "Added an eight-question original Biology starter pack via Shytstore data updates. These are not copied PYQs."
       ],
       "platforms": {
         "internal": {

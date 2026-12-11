@@ -11,14 +11,14 @@
   const done = () => { try { host.ready(); } catch (_) {} };
 
   if (!host) {
-    if (boot) boot.textContent = 'Nightmare needs the Android app.';
+    if (boot) boot.textContent = 'NEETMARE needs the Android app.';
     return;
   }
 
   let payload = null;
   try { payload = JSON.parse(host.payload()); } catch (_) { payload = null; }
   if (!payload) {
-    if (boot) boot.textContent = 'Nightmare could not read this gate.';
+    if (boot) boot.textContent = 'NEETMARE could not read this gate.';
     return;
   }
 
@@ -40,10 +40,10 @@
         '<p class="nm-app">' + escapeHtml(payload.appLabel || 'This app') + '</p>' +
         '<h1 class="nm-question">' + (cooldownLeft > 0
           ? 'Try again in ' + Math.max(1, Math.round(cooldownLeft / 60000)) + ' min'
-          : 'Nightmare needs a question pack') + '</h1>' +
+          : 'NEETMARE needs a question pack') + '</h1>' +
         '<p class="nm-hint">' + (cooldownLeft > 0
           ? 'A wrong answer starts a cooldown. Nothing is unlocked until one is answered right.'
-          : 'Install a pack from Shytstore or import one in Nightmare → Question packs. Until then this app stays closed.') + '</p>' +
+          : 'Install a pack from Shytstore or import one in NEETMARE → Question packs. Until then this app stays closed.') + '</p>' +
         '<div class="nm-actions"><button type="button" class="nm-primary" id="nmGateClose">Close</button></div>' +
       '</div>';
     document.body.append(card);

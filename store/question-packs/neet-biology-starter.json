@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "pack_id": "neet-biology-starter",
+  "pack_name": "NEET Biology · Starter Practice",
+  "version": 1,
+  "minimum_engine_version": "1.0.0",
+  "description": "Independently authored starter questions covering chapters listed in the NEET Biology inventory. These are practice items, not copied PYQs.",
+  "source": "Original NEETMARE practice content based on the chapter inventory in docs/nightmare-question-packs/README.md; not extracted from the supplied PYQ collection.",
+  "questions": [
+    {
+      "id": "neet-bio-starter-human-reproduction-001",
+      "type": "single_select",
+      "subject": "Biology",
+      "chapter": "Human Reproduction",
+      "topic": "Sperm maturation",
+      "difficulty": "easy",
+      "question": "Where do mammalian sperm undergo capacitation before they can fertilise an ovum?",
+      "options": [
+        { "id": "A", "text": "Seminiferous tubules" },
+        { "id": "B", "text": "Epididymis" },
+        { "id": "C", "text": "Female reproductive tract" },
+        { "id": "D", "text": "Prostate gland" }
+      ],
+      "correct_answers": ["C"],
+      "explanation": "Capacitation occurs after ejaculation in the female reproductive tract and enables sperm to fertilise the ovum.",
+      "source": "Original NEETMARE practice item.",
+      "enabled": true
+    },
+    {
+      "id": "neet-bio-starter-living-world-001",
+      "type": "single_select",
+      "subject": "Biology",
+      "chapter": "The Living World",
+      "topic": "Binomial nomenclature",
+      "difficulty": "easy",
+      "question": "Which formatting convention is correct for a scientific name written in print?",
+      "options": [
+        { "id": "A", "text": "Both words begin with capital letters and are not italicised" },
+        { "id": "B", "text": "The genus begins with a capital letter, the specific epithet with a lowercase letter, and both are italicised" },
+        { "id": "C", "text": "The genus is lowercase and the specific epithet is capitalised" },
+        { "id": "D", "text": "Only the specific epithet is italicised" }
+      ],
+      "correct_answers": ["B"],
+      "explanation": "In a printed binomial, the genus name is capitalised and the specific epithet is lowercase; both words are italicised.",
+      "source": "Original NEETMARE practice item.",
+      "enabled": true
+    },
+    {
+      "id": "neet-bio-starter-anatomy-flowering-plants-001",
+      "type": "single_select",
+      "subject": "Biology",
+      "chapter": "Anatomy of Flowering Plants",
+      "topic": "Dicot stem vascular bundles",
+      "difficulty": "medium",
+      "question": "What feature makes the vascular bundles of a typical dicot stem open?",
+      "options": [
+        { "id": "A", "text": "A cambium is present between xylem and phloem" },
+        { "id": "B", "text": "The phloem completely surrounds the xylem" },
+        { "id": "C", "text": "The bundles contain only primary xylem" },
+        { "id": "D", "text": "The xylem and phloem are on separate radii" }
+      ],
+      "correct_answers": ["A"],
+      "explanation": "A typical dicot stem has conjoint collateral vascular bundles with cambium between xylem and phloem, so the bundles are open and can support secondary growth.",
+      "source": "Original NEETMARE practice item.",
+      "enabled": true
+    },
+    {
+      "id": "neet-bio-starter-biomolecules-001",
+      "type": "single_select",
+      "subject": "Biology",
+      "chapter": "Biomolecules",
+      "topic": "Protein structure",
+      "difficulty": "easy",
+      "question": "Which covalent linkage joins adjacent amino acid residues in a polypeptide chain?",
+      "options": [
+        { "id": "A", "text": "Glycosidic bond" },
+        { "id": "B", "text": "Phosphodiester bond" },
+        { "id": "C", "text": "Peptide bond" },
+        { "id": "D", "text": "Hydrogen bond" }
+      ],
+      "correct_answers": ["C"],
+      "explanation": "A peptide bond forms between the amino group of one amino acid and the carboxyl group of another during condensation.",
+      "source": "Original NEETMARE practice item.",
+      "enabled": true
+    },
+    {
+      "id": "neet-bio-starter-cell-cycle-001",
+      "type": "single_select",
+      "subject": "Biology",
+      "chapter": "Cell Cycle and Cell Division",
+      "topic": "Interphase",
+      "difficulty": "easy",
+      "question": "During which phase of the cell cycle is nuclear DNA replicated?",
+      "options": [
+        { "id": "A", "text": "G1 phase" },
+        { "id": "B", "text": "S phase" },
+        { "id": "C", "text": "G2 phase" },
+        { "id": "D", "text": "M phase" }
+      ],
+      "correct_answers": ["B"],
+      "explanation": "DNA synthesis takes place during the S phase of interphase, doubling the DNA content before cell division.",
+      "source": "Original NEETMARE practice item.",
+      "enabled": true
+    },
+    {
+      "id": "neet-bio-starter-photosynthesis-001",
+      "type": "single_select",
+      "subject": "Biology",
+      "chapter": "Photosynthesis in Higher Plants",
+      "topic": "C4 pathway",
+      "difficulty": "medium",
+      "question": "In the mesophyll cells of a C4 plant, which molecule first accepts carbon dioxide during carbon fixation?",
+      "options": [
+        { "id": "A", "text": "Ribulose bisphosphate" },
+        { "id": "B", "text": "Phosphoenolpyruvate" },
+        { "id": "C", "text": "Oxaloacetate" },
+        { "id": "D", "text": "3-phosphoglycerate" }
+      ],
+      "correct_answers": ["B"],
+      "explanation": "PEP carboxylase fixes bicarbonate onto phosphoenolpyruvate in mesophyll cells, producing a four-carbon compound such as oxaloacetate.",
+      "source": "Original NEETMARE practice item.",
+      "enabled": true
+    },
+    {
+      "id": "neet-bio-starter-respiration-plants-001",
+      "type": "single_select",
+      "subject": "Biology",
+      "chapter": "Respiration in Plants",
+      "topic": "Glycolysis",
+      "difficulty": "easy",
+      "question": "Where in a eukaryotic cell does glycolysis take place?",
+      "options": [
+        { "id": "A", "text": "Mitochondrial matrix" },
+        { "id": "B", "text": "Intermembrane space" },
+        { "id": "C", "text": "Cytosol" },
+        { "id": "D", "text": "Chloroplast stroma only" }
+      ],
+      "correct_answers": ["C"],
+      "explanation": "Glycolysis is the cytosolic pathway that converts glucose to pyruvate; it does not directly require oxygen.",
+      "source": "Original NEETMARE practice item.",
+      "enabled": true
+    },
+    {
+      "id": "neet-bio-starter-breathing-001",
+      "type": "single_select",
+      "subject": "Biology",
+      "chapter": "Breathing and Exchange of Gases",
+      "topic": "Oxygen transport",
+      "difficulty": "easy",
+      "question": "In healthy human blood, most oxygen is transported from the lungs to tissues in which form?",
+      "options": [
+        { "id": "A", "text": "Dissolved freely in plasma" },
+        { "id": "B", "text": "Bound to haemoglobin in red blood cells" },
+        { "id": "C", "text": "As bicarbonate ions" },
+        { "id": "D", "text": "Bound to albumin in plasma" }
+      ],
+      "correct_answers": ["B"],
+      "explanation": "The vast majority of oxygen is reversibly bound to haemoglobin; only a small fraction is dissolved in plasma.",
+      "source": "Original NEETMARE practice item.",
+      "enabled": true
+    }
+  ]
+}

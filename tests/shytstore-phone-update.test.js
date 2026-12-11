@@ -39,9 +39,11 @@ test('an installed Android app with a newer version shows an explicit update act
 test('the catalog never lists the same app twice', () => {
   const ids = manifest.apps.map(a => a.id);
   assert.equal(new Set(ids).size, ids.length, 'duplicate catalog ids: ' + ids.join(', '));
-  assert.ok(ids.includes('nightmare'), 'Nightmare is listed');
+  assert.ok(ids.includes('nightmare'), 'NEETMARE keeps the stable internal catalog id');
   const nightmare = manifest.apps.filter(a => a.id === 'nightmare');
-  assert.equal(nightmare.length, 1, 'Nightmare appears once');
+  assert.equal(nightmare.length, 1, 'NEETMARE appears once');
+  assert.equal(nightmare[0].name, 'NEETMARE', 'the catalog shows the renamed app');
+  assert.match(nightmare[0].iconUrl, /neetmare-logo\.png$/, 'the Shytstore listing carries the new logo');
   assert.equal(nightmare[0].platforms.internal.available, true, 'it is a built-in app');
-  assert.equal(nightmare[0].platforms.android, undefined, 'and it has no separate APK yet');
+  assert.equal(nightmare[0].platforms.android, undefined, 'the gate is part of Sheesh’s Phone, not a separate APK');
 });

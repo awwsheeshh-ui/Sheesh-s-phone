@@ -75,7 +75,7 @@
   }
 
   function head(title, sub, action) {
-    return '<header class="nm-top"><button class="nm-back" data-back aria-label="Back">‹</button><div><h1>' + esc(title) + '</h1><p class="nm-muted">' + esc(sub || '') + '</p></div>' + (action || '') + '</header>';
+    return '<header class="nm-top"><button class="nm-back" data-back aria-label="Back">‹</button>' + (title === 'NEETMARE' ? '<img class="nm-brand-mark" src="/assets/neetmare-logo.png" alt="" width="48" height="48">' : '') + '<div><h1>' + esc(title) + '</h1><p class="nm-muted">' + esc(sub || '') + '</p></div>' + (action || '') + '</header>';
   }
 
   function sheet(title, html, onSave, label) {
@@ -104,48 +104,50 @@
     const now = Date.now();
     const activeGrants = Object.keys(data.access.grants || {}).filter(k => Number(data.access.grants[k]) > now);
 
-    root.innerHTML = head('Nightmare', 'One question before a distracting app', '') +
+    root.innerHTML = head('NEETMARE', 'One question before a distracting app', '') +
       '<section class="nm-card nm-master ' + (s.enabled ? 'is-on' : '') + '">' +
-        '<div><strong>' + (s.enabled ? 'Nightmare is on' : 'Nightmare is off') + '</strong>' +
+        '<div><strong>' + (s.enabled ? 'NEETMARE is on' : 'NEETMARE is off') + '</strong>' +
         '<p class="nm-muted">' + (s.enabled
-          ? (protectedCount ? protectedCount + ' app' + (protectedCount === 1 ? '' : 's') + ' protected' : 'Pick an app to protect')
+          ? (protectedCount ? protectedCount + ' distracting app' + (protectedCount === 1 ? '' : 's') + ' selected' : 'Choose apps that distract you')
           : 'Nothing is intercepted while this is off.') + '</p></div>' +
-        '<button type="button" class="nm-switch ' + (s.enabled ? 'is-on' : '') + '" role="switch" aria-checked="' + (s.enabled ? 'true' : 'false') + '" data-toggle-enable><span></span></button>' +
+        '<button type="button" class="nm-switch ' + (s.enabled ? 'is-on' : '') + '" role="switch" aria-checked="' + (s.enabled ? 'true' : 'false') + '" data-toggle-enable aria-label="' + (s.enabled ? 'Turn NEETMARE off' : 'Turn NEETMARE on') + '"><span></span></button>' +
       '</section>' +
       '<section class="nm-card nm-permission ' + (status.permission || !status.native ? 'is-ok' : '') + '">' +
         '<div><strong>' + (status.native ? (status.permission ? 'App access granted' : 'Android needs app-access permission') : 'Preview mode (web only)') + '</strong>' +
         '<p class="nm-muted">' + (status.native
-          ? (status.permission ? 'Nightmare can see which app you opened, and nothing else.' : 'Without it Nightmare can only ask, not intercept. Enable “Sheesh’s Phone — Nightmare” in Accessibility.')
+          ? (status.permission ? 'NEETMARE can see which app you opened, and nothing else.' : 'Without it NEETMARE can only ask, not intercept. Enable “Sheesh’s Phone — NEETMARE” in Accessibility.')
           : 'The full gate needs the Android app. Settings and packs still work here.') + '</p></div>' +
         (status.native && !status.permission ? '<button type="button" class="nm-action" data-grant-permission>Open settings</button>' : '') +
       '</section>' +
       '<nav class="nm-rows">' +
-        row('Protected apps', protectedCount ? protectedCount + ' selected' : 'Choose apps', 'apps') +
+        row('Distracting apps', protectedCount ? protectedCount + ' selected' : 'Choose apps', 'apps') +
         row('Question packs', totalQuestions() ? totalQuestions() + ' questions · ' + packs + ' pack' + (packs === 1 ? '' : 's') : 'No questions yet', 'packs') +
         row('Access rules', s.durations.join('/') + ' min · ' + s.cooldownMinutes + ' min cooldown', 'rules') +
         row('Access history', data.history.length ? data.history.length + ' entries' : 'Nothing yet', 'history') +
       '</nav>' +
       (activeGrants.length ? '<p class="nm-muted nm-foot">Unlocked right now: ' + activeGrants.map(pkg => esc(labelFor(pkg)) + ' until ' + esc(C.fmtTime(data.access.grants[pkg]))).join(' · ') + '</p>' : '') +
-      '<button type="button" class="nm-danger-link" data-disable>Turn Nightmare off everywhere</button>';
+      '<button type="button" class="nm-danger-link" data-disable>Turn NEETMARE off everywhere</button>';
 
     root.querySelector('[data-back]').onclick = () => { if (window.Shytphone?.showHome) window.Shytphone.showHome(); else root.classList.add('hidden'); };
     root.querySelector('[data-toggle-enable]').onclick = async () => {
       data.settings.enabled = !data.settings.enabled;
-      await persist(); render();
-      if (data.settings.enabled && status.native && !status.permission) toast('Nightmare is on, but Android still needs app-access permission.');
+      const enabled = data.settings.enabled;
+      render();
+      if (!(await persist())) toast('NEETMARE could not save that setting. Try again.');
+      if (enabled && status.native && !status.permission) toast('NEETMARE is on, but Android still needs app-access permission.');
     };
     root.querySelector('[data-grant-permission]')?.addEventListener('click', async () => {
       try { await native().openAccessibilitySettings(); } catch (_) { toast('Open Settings → Accessibility → Sheesh’s Phone.'); }
     });
     root.querySelectorAll('[data-goto]').forEach(btn => { btn.onclick = () => { page = btn.dataset.goto; render(); }; });
     root.querySelector('[data-disable]').onclick = () => {
-      sheet('Turn Nightmare off?', '<p class="nm-muted">Every protected app becomes open again and every current unlock ends immediately. Your packs and settings are kept.</p>', async () => {
+      sheet('Turn NEETMARE off?', '<p class="nm-muted">Every selected distracting app becomes open again and every current unlock ends immediately. Your packs and settings are kept.</p>', async () => {
         data.settings.enabled = false;
         data.settings.protectedApps = [];
         data.access = { grants: {}, cooldowns: {} };
         await persist();
         try { await native()?.revokeAll?.(); } catch (_) {}
-        modal.remove(); render(); toast('Nightmare is off.');
+        modal.remove(); render(); toast('NEETMARE is off.');
       }, 'Turn off');
     };
   }
@@ -174,12 +176,13 @@
       .filter(a => !query || (a.label || '').toLowerCase().includes(query) || (a.packageName || '').toLowerCase().includes(query))
       .sort((a, b) => Number(protectedSet.has(b.packageName)) - Number(protectedSet.has(a.packageName)) || String(a.label).localeCompare(String(b.label)));
 
-    root.innerHTML = head('Protected apps', s.protectedApps.length + ' selected · only these are gated', '') +
-      (status.native ? '' : '<p class="nm-note">App list comes from Android. In preview mode you can only review the list.</p>') +
+    root.innerHTML = head('Distracting apps', s.protectedApps.length + ' selected · selected apps get questions', '') +
+      '<p class="nm-note">Turn on only the apps that distract you. Selected apps get NEETMARE questions; switched-off apps are left untouched.</p>' +
+      (status.native ? '' : '<p class="nm-note">The installed app list is available on Android. In preview mode the list can only be reviewed.</p>') +
       '<label class="nm-search"><input type="search" placeholder="Search apps" value="' + esc(query) + '" data-search aria-label="Search apps"></label>' +
       (rows.length ? '<div class="nm-list">' + rows.map(a =>
-        '<div class="nm-app-row"><span class="nm-app-copy"><strong>' + esc(a.label || a.packageName) + '</strong><small>' + esc(a.packageName) + '</small></span>' +
-        '<button type="button" class="nm-switch ' + (protectedSet.has(a.packageName) ? 'is-on' : '') + '" role="switch" aria-checked="' + (protectedSet.has(a.packageName) ? 'true' : 'false') + '" data-app="' + esc(a.packageName) + '"><span></span></button></div>').join('') + '</div>'
+        '<div class="nm-app-row"><span class="nm-app-copy"><strong>' + esc(a.label || a.packageName) + '</strong><small>' + esc(a.packageName) + '</small><small class="nm-app-state">' + (protectedSet.has(a.packageName) ? 'Questions on · selected' : 'Questions off · untouched') + '</small></span>' +
+        '<button type="button" class="nm-switch ' + (protectedSet.has(a.packageName) ? 'is-on' : '') + '" role="switch" aria-checked="' + (protectedSet.has(a.packageName) ? 'true' : 'false') + '" aria-label="' + (protectedSet.has(a.packageName) ? 'Stop treating ' : 'Mark ') + esc(a.label || a.packageName) + ' as distracting" data-app="' + esc(a.packageName) + '"><span></span></button></div>').join('') + '</div>'
         : '<p class="nm-empty">No apps to show yet.</p>') +
       '<p class="nm-muted nm-foot">Rumi, REGAIN, Notes, Journal, Syllabus Tracker and other study tools stay open unless you add them yourself.</p>';
 
@@ -192,9 +195,13 @@
         const set = new Set(data.settings.protectedApps);
         if (set.has(pkg)) set.delete(pkg); else set.add(pkg);
         data.settings.protectedApps = [...set];
-        btn.classList.toggle('is-on', set.has(pkg));
-        btn.setAttribute('aria-checked', String(set.has(pkg)));
-        await persist();
+        const selected = set.has(pkg);
+        btn.classList.toggle('is-on', selected);
+        btn.setAttribute('aria-checked', String(selected));
+        btn.setAttribute('aria-label', (selected ? 'Stop treating ' : 'Mark ') + (appChoices.find(a => a.packageName === pkg)?.label || pkg) + ' as distracting');
+        const state = btn.closest('.nm-app-row')?.querySelector('.nm-app-state');
+        if (state) state.textContent = selected ? 'Questions on · selected' : 'Questions off · untouched';
+        if (!(await persist())) toast('Could not save the distracting-app selection. Try again.');
       };
     });
   }
@@ -243,7 +250,7 @@
         '<small class="nm-muted">' + (p.questions || []).length + ' questions · ' + (p.source === 'shytstore' ? 'Shytstore' : 'Imported by you') + '</small>' +
         '<div class="nm-pack-actions"><button type="button" class="nm-switch ' + (p.enabled !== false ? 'is-on' : '') + '" role="switch" aria-checked="' + (p.enabled !== false ? 'true' : 'false') + '" data-pack-toggle="' + esc(p.pack_id) + '"><span></span></button>' +
         '<button type="button" class="nm-link" data-pack-remove="' + esc(p.pack_id) + '">Remove</button></div></div>').join('') + '</div>'
-        : '<section class="nm-card nm-empty-pack"><strong>No questions yet</strong><p class="nm-muted">Nightmare never invents questions. Import a pack or install one from Shytstore; until then the gate stays closed.</p></section>') +
+        : '<section class="nm-card nm-empty-pack"><strong>No questions yet</strong><p class="nm-muted">NEETMARE never invents questions. Import a pack or install one from Shytstore; until then the gate stays closed.</p></section>') +
       '<div class="nm-actions-row"><button type="button" class="nm-primary" data-import>Import pack</button>' +
         '<button type="button" class="nm-action" data-check ' + (status.native ? '' : 'disabled') + '>Check Shytstore</button></div>' +
       '<p class="nm-muted nm-foot">Packs are JSON. A rejected pack changes nothing; a new version of a downloaded pack replaces only the old copy. Your own imported packs are never overwritten.</p>' +
@@ -392,7 +399,7 @@
     const pack = data.packs.find(p => p.enabled !== false && (p.questions || []).length);
     const question = pack ? C.selectQuestion(C.activeQuestions([pack]), { recent: [] }) : null;
     if (!question) {
-      sheet('Nothing to preview', '<p class="nm-muted">There are no questions installed, so Nightmare would keep the app closed and explain that a pack is needed. Import a pack first, then preview again.</p>');
+      sheet('Nothing to preview', '<p class="nm-muted">There are no questions installed, so NEETMARE would keep the app closed and explain that a pack is needed. Import a pack first, then preview again.</p>');
       return;
     }
     const host = document.createElement('div');

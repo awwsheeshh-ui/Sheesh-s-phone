@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 
 const schema = JSON.parse(fs.readFileSync('docs/schemas/nightmare-pack.schema.json', 'utf8'));
 const manifest = JSON.parse(fs.readFileSync('store/question-packs/manifest.json', 'utf8'));
 const example = JSON.parse(fs.readFileSync('store/question-packs/example-pack.json', 'utf8'));
+const publishedStarterPath = 'store/question-packs/neet-biology-starter.json';
+const publishedStarter = JSON.parse(fs.readFileSync(publishedStarterPath, 'utf8'));
 
 /* A tiny checker for the keywords this schema uses — enough to catch a pack or a
    manifest that drifts, without pulling a validation dependency into the phone. */
@@ -66,10 +69,22 @@ test('the example pack matches the published schema', () => {
   assert.deepEqual(problems, []);
 });
 
-test('the example pack is a template, not a silently installed pack', () => {
+test('the example pack remains a template and the authored NEET starter pack is valid', () => {
   assert.equal(example.pack_id, 'example-pack-template');
   assert.ok(manifest.packs.every(p => p.pack_id !== example.pack_id), 'the template is never in the Shytstore manifest');
-  assert.ok(manifest.packs.length === 0, 'no question content ships in the APK or auto-installs');
+  assert.deepEqual(check(publishedStarter, schema), [], 'starter pack matches the published schema');
+  assert.equal(publishedStarter.pack_id, 'neet-biology-starter');
+  assert.ok(publishedStarter.questions.length >= 5, 'starter pack contains a useful set of questions');
+  assert.ok(publishedStarter.questions.every(q => q.source === 'Original NEETMARE practice item.'), 'starter questions are authored, not represented as PYQs');
+  assert.equal(new Set(publishedStarter.questions.map(q => q.id)).size, publishedStarter.questions.length, 'question ids are unique');
+});
+
+test('the Shytstore starter entry matches the exact pack bytes', () => {
+  const entry = manifest.packs.find(pack => pack.pack_id === publishedStarter.pack_id);
+  assert.ok(entry, 'the starter pack is discoverable in Shytstore');
+  assert.equal(entry.version, publishedStarter.version);
+  const digest = crypto.createHash('sha256').update(fs.readFileSync(publishedStarterPath)).digest('hex');
+  assert.equal(entry.sha256, digest, 'the published checksum matches the pack bytes');
 });
 
 test('the pack manifest is well formed and safe by default', () => {
