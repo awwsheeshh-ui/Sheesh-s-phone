@@ -19,9 +19,15 @@ permissions:
   contents: read
 
 jobs:
-  # Job id is kept stable so existing required status-check names do not change;
-  # it no longer produces a debug APK on release pushes.
+  # Verification-only job: tests, the pull-request packaging gate and the
+  # "release refuses to build unsigned" guard. Its condition is the exact
+  # complement of build-and-publish-release, so a main release runs these checks
+  # inside the release job instead of paying for checkout, Android SDK, npm and
+  # Gradle setup twice. Job id is kept stable so required status-check names do
+  # not change.
   verify-and-build-debug:
+    if: >-
+      !(github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_release == true)))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -66,22 +72,10 @@ jobs:
       - name: Resolve monotonic Android version
         run: node scripts/resolve-android-version.mjs --github-env
 
-      # The debug APK exists only to prove the app packages correctly on pull
-      # requests. Release pushes skip it: the signed release APK is the only
-      # binary that build ever produces.
-      - name: Run Android unit tests (debug APK only for pull-request verification)
-        run: |
-          cd android
-          chmod +x gradlew
-          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            ./gradlew testDebugUnitTest assembleDebug --no-daemon
-          else
-            ./gradlew testDebugUnitTest --no-daemon
-          fi
-
       - name: Verify release build refuses missing signing credentials
         run: |
           cd android
+          chmod +x gradlew
           set +e
           env -u SHEESH_KEYSTORE_PATH -u SHEESH_KEYSTORE_PASSWORD -u SHEESH_KEY_ALIAS -u SHEESH_KEY_PASSWORD ./gradlew assembleRelease --no-daemon > /tmp/unsigned-release-check.log 2>&1
           rc=$?
@@ -93,8 +87,16 @@ jobs:
           fi
           echo "Verified: release builds refuse missing permanent signing credentials."
 
+      - name: Run Android unit tests and build local debug APK for CI verification
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug --no-daemon
+
+  # Releases only from main. Every gate (npm checks, Android unit tests, the
+  # unsigned-release guard, signature verification) runs in this job before the
+  # APK is uploaded, so nothing is ever published from a failed or unverified build.
   build-and-publish-release:
-    needs: verify-and-build-debug
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_release == true))
     runs-on: ubuntu-latest
     permissions:
@@ -128,13 +130,32 @@ jobs:
           yes | "$SDKMGR" --licenses > /dev/null || true
           "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
 
-      - name: Sync Capacitor Android project
+      - name: Install Node dependencies and run checks
         run: |
           npm ci
-          npx cap sync android
+          npm run check
+          npm test
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
 
       - name: Resolve monotonic Android version
         run: node scripts/resolve-android-version.mjs --github-env
+
+      - name: Verify release build refuses missing signing credentials
+        run: |
+          cd android
+          chmod +x gradlew
+          set +e
+          env -u SHEESH_KEYSTORE_PATH -u SHEESH_KEYSTORE_PASSWORD -u SHEESH_KEY_ALIAS -u SHEESH_KEY_PASSWORD ./gradlew assembleRelease --no-daemon > /tmp/unsigned-release-check.log 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ] || ! grep -q "Release build refused" /tmp/unsigned-release-check.log; then
+            cat /tmp/unsigned-release-check.log
+            echo "::error::Release signing guard did not refuse missing credentials."
+            exit 1
+          fi
+          echo "Verified: release builds refuse missing permanent signing credentials."
 
       - name: Validate required release signing secrets
         env:
@@ -163,6 +184,8 @@ jobs:
           test -s "$KEYSTORE_FILE" || { echo "::error::Decoded release keystore is empty."; exit 1; }
           echo "SHEESH_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
 
+      # Unit tests and the release build share one Gradle invocation here: one
+      # configuration phase, one daemon start, and no debug variant.
       - name: Build signed Release APK only
         env:
           SHEESH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -171,7 +194,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon --stacktrace
 
       - name: Remove temporary release keystore
         if: always()
