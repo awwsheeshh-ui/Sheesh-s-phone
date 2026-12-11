@@ -1,6 +1,14 @@
 {
   "schema_version": 1,
   "engine_version": "1.0.0",
-  "note": "Published question packs. Nightmare reads this file over HTTPS, downloads only newer compatible packs, verifies each SHA-256 and installs atomically. Packs are data only. Add an entry here (and publish the file it points at) to ship new questions without a phone update.",
-  "packs": []
+  "note": "Published question packs. NEETMARE reads this file over HTTPS, downloads only newer compatible packs, verifies each SHA-256 and installs atomically. Packs are data only. Add an entry here (and publish the file it points at) to ship new questions without a phone update.",
+  "packs": [
+    {
+      "pack_id": "neet-biology-starter",
+      "pack_name": "NEET Biology · Starter Practice",
+      "version": 1,
+      "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/question-packs/neet-biology-starter.json",
+      "sha256": "45fe344aad6d004429e2d423727568564d213fbf5a9eb02cedfc0447d4750ab6"
+    }
+  ]
 }

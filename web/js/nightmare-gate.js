@@ -183,7 +183,7 @@
     const card = node('section', 'nm-card');
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-modal', 'true');
-    card.setAttribute('aria-label', 'Nightmare question for ' + o.appLabel);
+    card.setAttribute('aria-label', 'NEETMARE question for ' + o.appLabel);
 
     const orbie = orbieStage(o.mascot);
     const bubble = node('p', 'nm-dialogue');

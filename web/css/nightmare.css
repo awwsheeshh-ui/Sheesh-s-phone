@@ -12,7 +12,13 @@
   --nm-accent: #a98cff;
   --nm-good: #7fd6a4;
   --nm-bad: #ff8f9c;
-  padding: 18px 16px 96px;
+  padding: 18px 16px calc(96px + env(safe-area-inset-bottom));
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   color: var(--nm-ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
@@ -24,6 +30,7 @@
   margin-bottom: 18px;
 }
 #nightmareView .nm-top h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+#nightmareView .nm-brand-mark { width: 48px; height: 48px; flex: none; border-radius: 14px; object-fit: cover; box-shadow: 0 5px 16px #0005; }
 #nightmareView .nm-back {
   width: 38px; height: 38px; flex: none; border-radius: 50%;
   border: 1px solid var(--nm-line); background: var(--nm-surface);
@@ -53,6 +60,8 @@
   width: 52px; height: 31px; flex: none; border-radius: 999px; padding: 3px;
   border: 1px solid var(--nm-line); background: #241e38; cursor: pointer;
   transition: background 160ms ease, border-color 160ms ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 #nightmareView .nm-switch span {
   display: block; width: 23px; height: 23px; border-radius: 50%;
@@ -110,6 +119,7 @@
 #nightmareView .nm-app-copy { display: grid; gap: 2px; min-width: 0; }
 #nightmareView .nm-app-copy strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #nightmareView .nm-app-copy small { color: var(--nm-muted); font-size: 11.5px; }
+#nightmareView .nm-app-copy .nm-app-state { color: var(--nm-accent); font-size: 11px; }
 #nightmareView .nm-pack { display: grid; gap: 4px; }
 #nightmareView .nm-pack-head { display: flex; align-items: center; gap: 8px; }
 #nightmareView .nm-pack-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }

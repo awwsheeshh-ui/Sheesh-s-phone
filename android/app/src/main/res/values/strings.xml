@@ -13,5 +13,5 @@
     <string name="widget_todo_title">Today</string>
     <string name="widget_todo_empty">No tasks for today</string>
     <string name="widget_todo_description">Your Sheesh\'s Phone To-Do list on the home screen.</string>
-    <string name="nightmare_accessibility_description">Nightmare asks one question before the apps you chose open. It only sees which app came to the front — never text, passwords, messages or screen content.</string>
+    <string name="nightmare_accessibility_description">NEETMARE asks one question before the apps you chose open. It only sees which app came to the front — never text, passwords, messages or screen content.</string>
 </resources>
