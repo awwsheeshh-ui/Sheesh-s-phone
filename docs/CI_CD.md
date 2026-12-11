@@ -18,8 +18,7 @@ Only the mechanics that were copy-pasted are shared.
  build-refocus.yml ──▶│ reusable-shytstore-publish.yml         │  tag + assets +
  build-syllabus-   ──▶│                                        │  catalog entry
  tracker.yml       ──▶│                                        │
- build-shytstore-  ──▶│                                        │
- pro.yml               └────────────────────────────────────────┘
+                        └────────────────────────────────────────┘
 ```
 
 ## Entry points (unchanged identities)
@@ -29,7 +28,6 @@ Only the mechanics that were copy-pasted are shared.
 | `build-android.yml` | Sheesh's Phone | `com.awwsheeshh.sheeshsphone` | tag `vX.Y.Z`, `sheeshs-phone-release.apk` + `.sha256` + `release-metadata.json` + `CHANGELOG.md`, draft → publish → `--latest` |
 | `build-refocus.yml` | Re-Focus | `com.awwsheeshh.refocus` | `re-focus-v1.0.1`, `re-focus-android-v1.0.1.apk`, catalog id `re-focus` |
 | `build-syllabus-tracker.yml` | Syllabus Tracker | `com.awwsheeshh.syllabustracker` | `syllabus-tracker-v<version>` from `version.json`, digest file, catalog id `syllabus-tracker` |
-| `build-shytstore-pro.yml` | ShytStore Pro | `com.awwsheeshh.shytstorepro` | `shytstore-pro-v1.0.0`, `shytstore-pro.apk` + `.sha256`, no catalog write |
 | `build-artifacts.yml` | manual | — | debug APK or release AAB, never publishes |
 
 `validate.yml` (web/backend/tests), `ci-gate.yml` (every PR), `auto-merge.yml`
@@ -44,7 +42,6 @@ Filters follow the actual inputs of each pipeline, not a blanket rule.
 | Sheesh's Phone | `web/**`, `android/**`, `scripts/**`, `tests/**`, `package.json`, `package-lock.json`, `capacitor.config.*`, or its own / the shared workflow files |
 | Re-Focus | `refocus-standalone/**`, `web/js/refocus.js`, `web/css/refocus.css`, Gradle entry points (`android/settings.gradle`, `android/build.gradle`, `android/gradle.properties`, `android/gradle/wrapper/**`), lockfiles, its workflow + shared workflows |
 | Syllabus Tracker | `syllabus-tracker-standalone/**`, `web/js/records*.js`, `web/css/app.css`, the tracker logo, `scripts/sync-standalone-tracker.mjs`, Gradle entry points, lockfiles, workflows |
-| ShytStore Pro | `shytstore-pro-standalone/**`, Gradle entry points, lockfiles, workflows |
 | Validate | `web/**`, `tgcloud/**`, `scripts/**`, `tests/**`, `tgcloud.jsonc`, lockfiles |
 | CI Gate | **every** pull request (no filter, by design) |
 
@@ -56,8 +53,8 @@ Consequences worth knowing:
 * Question packs (`store/question-packs/**`) are data; they never trigger a build.
 * A change to a reusable workflow is listed in the callers that use it, so editing
   the shared build reruns every pipeline that depends on it.
-* `push` and `pull_request` use the same list for the phone, tracker, Re-Focus and
-  ShytStore Pro pipelines, so a PR validates exactly what main will build.
+* `push` and `pull_request` use the same list for the phone, tracker and Re-Focus
+  pipelines, so a PR validates exactly what main will build.
 
 ## Concurrency
 
@@ -65,7 +62,7 @@ Consequences worth knowing:
 | --- | --- | --- |
 | `sheeshs-phone-release` (main) | never | each run publishes a release |
 | `sheeshs-phone-<pr|ref>` | yes | a new push supersedes the old run |
-| `re-focus-release`, `syllabus-tracker-release`, `shytstore-pro-release` (main) | never | independent release pipelines |
+| `re-focus-release`, `syllabus-tracker-release` (main) | never | independent release pipelines |
 | `re-focus-<pr|ref>` etc. | yes | PR feedback only |
 | `validate-<pr|ref>` | yes | fastest signal wins |
 | `ci-gate-<pr>` | yes | the gate re-evaluates the new head |

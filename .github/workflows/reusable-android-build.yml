@@ -4,7 +4,6 @@
 #   build-android.yml            → :app (Sheesh's Phone)
 #   build-refocus.yml            → :refocus-standalone
 #   build-syllabus-tracker.yml   → :syllabus-tracker-standalone
-#   build-shytstore-pro.yml      → :shytstore-pro-standalone
 #   build-artifacts.yml          → manual debug APK / release AAB
 #
 # This workflow only knows the mechanics that were copied five times: checkout,
@@ -50,7 +49,7 @@ on:
         type: boolean
         default: false
       signing-prefix:
-        description: Environment prefix Gradle reads (SHEESH, SHYTSTORE_PRO, ...).
+        description: Environment prefix Gradle reads (SHEESH, ...).
         type: string
         default: 'SHEESH'
       run-repo-checks:
