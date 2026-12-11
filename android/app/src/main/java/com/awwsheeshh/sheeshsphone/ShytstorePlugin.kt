@@ -1,17 +1,19 @@
 package com.awwsheeshh.sheeshsphone
 
+import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.core.content.FileProvider
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -86,14 +88,13 @@ class ShytstorePlugin : Plugin() {
         }
         executor.execute {
             try {
-                val dir = File(context.cacheDir, "shytstore").apply { mkdirs() }
+                // filesDir, not cacheDir: the staged APK must survive until Android's
+                // installer has finished reading it (cache can be trimmed under memory
+                // pressure, which hands the installer a truncated or missing file).
+                val dir = File(context.filesDir, "shytstore").apply { mkdirs() }
                 val apk = File(dir, "${expectedPackage.substringAfterLast('.')}-$expectedVersion.apk")
                 downloadVerified(apkUrl, apk, expectedSha)
-                val archive = packageInfoForArchive(apk)
-                    ?: throw SecurityException("The downloaded file is not a valid Android APK.")
-                if (archive.packageName != expectedPackage) throw SecurityException("APK package ID does not match the Shytstore listing.")
-                val actualVersion = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
-                if (actualVersion != expectedVersion) throw SecurityException("APK version does not match the Shytstore listing.")
+                verifyArchive(apk, expectedPackage, expectedVersion)
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
                     val permissionIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
@@ -107,19 +108,103 @@ class ShytstorePlugin : Plugin() {
                     return@execute
                 }
 
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.shytstoreprovider", apk)
-                val intent = Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                // Stream the verified file into a PackageInstaller session. This avoids
+                // the content:// hand-off entirely (URI grants and FileProvider roots
+                // are a common source of "There was a problem while parsing the
+                // package") and gives us Android's real install result.
+                val sessionId = startInstallSession(apk, expectedPackage)
                 activity.runOnUiThread {
-                    try {
-                        context.startActivity(intent)
-                        call.resolve(JSObject().put("installerLaunched", true).put("packageName", expectedPackage).put("versionCode", expectedVersion))
-                    } catch (e: Exception) { call.reject("Android could not open the package installer: ${e.message}") }
+                    call.resolve(JSObject()
+                        .put("sessionStarted", true)
+                        .put("sessionId", sessionId)
+                        .put("packageName", expectedPackage)
+                        .put("versionCode", expectedVersion))
                 }
             } catch (e: Exception) {
                 activity.runOnUiThread { call.reject(e.message ?: "The APK could not be verified or installed.") }
             }
+        }
+    }
+
+    @PluginMethod
+    fun getInstallStatus(call: PluginCall) {
+        val sessionId = call.data.optInt("sessionId", -1)
+        val snapshot = ShytstoreInstallState.get(sessionId)
+        if (snapshot == null) {
+            call.resolve(JSObject().put("sessionId", sessionId).put("status", -1)
+                .put("pending", true).put("installed", false).put("failed", false).put("message", "Waiting for Android"))
+            return
+        }
+        val pending = snapshot.status == PackageInstaller.STATUS_PENDING_USER_ACTION
+        call.resolve(JSObject()
+            .put("sessionId", snapshot.sessionId)
+            .put("packageName", snapshot.packageName)
+            .put("status", snapshot.status)
+            .put("message", snapshot.message)
+            .put("pending", pending)
+            .put("installed", snapshot.status == PackageInstaller.STATUS_SUCCESS)
+            .put("failed", !pending && snapshot.status != PackageInstaller.STATUS_SUCCESS))
+    }
+
+    /** Verifies the downloaded bytes are a complete, matching APK before Android is asked to install it. */
+    private fun verifyArchive(apk: File, expectedPackage: String, expectedVersion: Long) {
+        if (!apk.isFile || apk.length() < 1024L) throw SecurityException("The downloaded APK is empty or incomplete.")
+        val header = ByteArray(4)
+        FileInputStream(apk).use { it.read(header) }
+        if (header[0] != 0x50.toByte() || header[1] != 0x4b.toByte()) {
+            throw SecurityException("The downloaded file is not an APK archive. The server response was probably not the release asset.")
+        }
+        // End of central directory record must be present, otherwise the ZIP is truncated.
+        java.io.RandomAccessFile(apk, "r").use { file ->
+            if (file.length() > 64 * 1024) file.seek(file.length() - 64 * 1024)
+            val buffer = ByteArray(64 * 1024)
+            val read = file.read(buffer)
+            var found = false
+            for (i in (read - 4) downTo 0) {
+                if (buffer[i] == 0x50.toByte() && buffer[i + 1] == 0x4b.toByte() && buffer[i + 2] == 0x05.toByte() && buffer[i + 3] == 0x06.toByte()) { found = true; break }
+            }
+            if (!found) throw SecurityException("The downloaded APK is truncated.")
+        }
+        val archive = packageInfoForArchive(apk)
+            ?: throw SecurityException("The downloaded file is not a valid Android APK. It may be an error page instead of the release asset.")
+        if (archive.packageName != expectedPackage) throw SecurityException("APK package ID does not match the Shytstore listing.")
+        val actualVersion = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
+        if (actualVersion != expectedVersion) throw SecurityException("APK version does not match the Shytstore listing.")
+    }
+
+    private fun startInstallSession(apk: File, expectedPackage: String): Int {
+        val installer = context.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        var sessionId = -1
+        try {
+            sessionId = installer.createSession(params)
+            installer.openSession(sessionId).use { session ->
+                FileInputStream(apk).use { input ->
+                    session.openWrite("base.apk", 0L, apk.length()).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            if (total > maxApkBytes) throw SecurityException("APK exceeds the allowed size.")
+                            output.write(buffer, 0, read)
+                        }
+                        session.fsync(output)
+                    }
+                }
+                val statusIntent = Intent(context, ShytstoreInstallReceiver::class.java)
+                    .putExtra(PackageInstaller.EXTRA_SESSION_ID, sessionId)
+                    .putExtra("packageName", expectedPackage)
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+                val pending = PendingIntent.getBroadcast(context, sessionId, statusIntent, flags)
+                ShytstoreInstallState.begin(sessionId, expectedPackage)
+                session.commit(pending.intentSender)
+            }
+            return sessionId
+        } catch (e: Exception) {
+            if (sessionId >= 0) { try { installer.abandonSession(sessionId) } catch (_: Exception) {} }
+            throw e
         }
     }
 
