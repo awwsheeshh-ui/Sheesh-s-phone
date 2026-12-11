@@ -42,8 +42,10 @@ deadline=$(( started + WAIT_SECONDS ))
 echo "Watching check runs for ${HEAD_SHA} (PR #${PR_NUMBER})"
 
 while :; do
+  # Only this repository's own workflows count. Third-party review apps come and
+  # go on their own schedule and must not hold a merge queue hostage.
   raw="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/check-runs?per_page=100" \
-    --jq '[.check_runs[] | select(.name != "'"${GATE_NAME}"'") | {name: .name, status: .status, conclusion: .conclusion, app: .app.slug}]' 2>/dev/null || echo '[]')"
+    --jq '[.check_runs[] | select(.name != "'"${GATE_NAME}"'") | select(.app.slug == "github-actions") | {name: .name, status: .status, conclusion: .conclusion}]' 2>/dev/null || echo '[]')"
   total="$(printf '%s' "$raw" | jq 'length')"
   pending="$(printf '%s' "$raw" | jq '[.[] | select(.status != "completed")] | length')"
   failed="$(printf '%s' "$raw" | jq -r '[.[] | select(.status == "completed") | select((.conclusion // "") as $c | (" success neutral skipped " | contains(" " + $c + " ")) | not)] | map(.name + " (" + (.conclusion // "unknown") + ")") | join(", ")')"

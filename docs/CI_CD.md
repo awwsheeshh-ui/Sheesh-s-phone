@@ -112,6 +112,11 @@ Native GitHub auto-merge is the mechanism; the label is the switch.
 4. `gh pr merge --auto --squash` queues the merge. GitHub performs it only when
    the branch protections on `main` are satisfied.
 
+The gate only counts check runs produced by this repository's own workflows
+(`app.slug == github-actions`); third-party review apps run on their own schedule
+and cannot hold a merge hostage. A pull request that triggers no workflow at all
+(a docs-only change) passes after a short settle window instead of timing out.
+
 `ci-gate.yml` exists because the build workflows are path filtered: a ruleset that
 requires `verify-and-build-debug` would block a docs-only PR forever, since that
 check never starts. `ci-gate` runs on **every** PR and is the single required check
