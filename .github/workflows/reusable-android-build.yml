@@ -299,7 +299,15 @@ jobs:
             TASKS="$FALLBACK_TASKS"
             echo "Signing was requested but unavailable; building: $TASKS"
           fi
-          ./gradlew $TASKS ${{ inputs.gradle-props }} --no-daemon --stacktrace
+          set +e
+          ./gradlew $TASKS ${{ inputs.gradle-props }} --no-daemon --stacktrace > /tmp/gradle-build.log 2>&1
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            { echo '### gradle failure'; echo '```'; grep -nE "What went wrong|Caused by|^e: |> Task .* FAILED|FAILURE" /tmp/gradle-build.log | head -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            tail -40 /tmp/gradle-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Gradle build failed (see step summary)."
+            exit "$rc"
+          fi
           echo "release-built=${RELEASE_BUILT:-false}" >> "$GITHUB_OUTPUT"
 
       - name: Remove temporary keystore
