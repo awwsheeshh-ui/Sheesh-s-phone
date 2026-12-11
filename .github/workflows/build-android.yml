@@ -184,8 +184,12 @@ jobs:
           test -s "$KEYSTORE_FILE" || { echo "::error::Decoded release keystore is empty."; exit 1; }
           echo "SHEESH_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
 
-      # Unit tests and the release build share one Gradle invocation here: one
-      # configuration phase, one daemon start, and no debug variant.
+      - name: Run Android unit tests
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
       - name: Build signed Release APK only
         env:
           SHEESH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -194,7 +198,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Remove temporary release keystore
         if: always()
