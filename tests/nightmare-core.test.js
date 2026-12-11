@@ -52,6 +52,15 @@ test('a valid pack is accepted and every supported type is kept', () => {
   assert.deepEqual([...types].sort(), [...C.TYPES].sort(), 'the example pack exercises every renderer');
 });
 
+test('the published NEET starter questions pass the actual engine validator', () => {
+  const pack = JSON.parse(fs.readFileSync('store/question-packs/neet-biology-starter.json', 'utf8'));
+  const result = C.validatePack(pack);
+  assert.equal(result.ok, true, result.errors.join('; '));
+  assert.equal(result.pack.questions.length, pack.questions.length);
+  assert.ok(result.pack.questions.every(q => C.evaluate(q, q.correct_answers).correct), 'every published answer key marks correct');
+  assert.ok(result.pack.questions.every(q => !C.evaluate(q, q.correct_answers.map(answer => answer + '-wrong')).correct), 'modified answer keys do not mark correct');
+});
+
 test('invalid packs are rejected with a reason, never partially installed', () => {
   const base = {
     schema_version: 1,
@@ -69,7 +78,7 @@ test('invalid packs are rejected with a reason, never partially installed', () =
     [{ pack_id: 'Bad ID!' }, /pack_id/],
     [{ pack_name: '' }, /pack_name/],
     [{ version: 0 }, /version/],
-    [{ minimum_engine_version: '9.0.0' }, /needs Nightmare/],
+    [{ minimum_engine_version: '9.0.0' }, /needs NEETMARE/],
     [{ questions: [] }, /at least one/],
     [{ questions: [{ id: 'q1', type: 'essay', question: 'Q?', explanation: 'e', options: [{ id: 'A', text: 'a' }], correct_answers: ['A'] }] }, /unsupported type/],
     [{ questions: [{ id: 'q1', type: 'single_select', question: '', explanation: 'e', options: [{ id: 'A', text: 'a' }], correct_answers: ['A'] }] }, /missing question text/],

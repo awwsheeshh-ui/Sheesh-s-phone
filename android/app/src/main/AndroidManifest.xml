@@ -141,7 +141,7 @@
         <!-- Nightmare: question gate. Sees only which package is in front. -->
         <service
             android:name=".nightmare.NightmareService"
-            android:label="Nightmare question gate"
+            android:label="NEETMARE question gate"
             android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

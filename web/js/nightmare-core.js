@@ -197,7 +197,7 @@
     if (!Number.isInteger(Number(raw.version)) || Number(raw.version) < 1) errors.push('version must be a whole number of 1 or more.');
     const engine = str(raw.minimum_engine_version);
     if (!semver(engine)) errors.push('minimum_engine_version must look like "1.0.0".');
-    else if (!semverAtLeast(ENGINE_VERSION, engine)) errors.push('This pack needs Nightmare ' + engine + ' or newer; this build is ' + ENGINE_VERSION + '.');
+    else if (!semverAtLeast(ENGINE_VERSION, engine)) errors.push('This pack needs NEETMARE ' + engine + ' or newer; this build is ' + ENGINE_VERSION + '.');
     const questions = Array.isArray(raw.questions) ? raw.questions : [];
     if (!questions.length) errors.push('questions must contain at least one question.');
     if (questions.length > MAX_QUESTIONS) errors.push('A pack may contain at most ' + MAX_QUESTIONS + ' questions.');

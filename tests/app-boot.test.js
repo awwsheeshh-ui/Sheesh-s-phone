@@ -58,7 +58,10 @@ test('the whole phone boots without a script error', t => {
   const { doc, errors } = boot(t);
   assert.deepEqual(errors, [], 'scripts must load cleanly');
   assert.ok(doc.querySelector('.app-grid > .app-icon[data-open]'), 'the home grid exists');
-  assert.ok(doc.querySelector('[data-open="nightmare"]'), 'Nightmare has a tile');
+  const neetmareTile = doc.querySelector('[data-open="nightmare"]');
+  assert.ok(neetmareTile, 'NEETMARE keeps its launcher route');
+  assert.equal(neetmareTile.querySelector('b')?.textContent, 'NEETMARE');
+  assert.match(neetmareTile.querySelector('img')?.getAttribute('src') || '', /neetmare-logo\.png$/, 'the launcher tile uses the new logo');
 });
 
 test('the launcher is not covered by anything while no gate is open', t => {
