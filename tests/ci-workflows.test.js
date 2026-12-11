@@ -177,3 +177,18 @@ test('shared workflows keep the security guarantees of the pipelines they replac
   assert.equal(docs['reusable-android-build.yml'].permissions.contents, 'read', 'building never gets write access');
   assert.equal(docs['reusable-node-checks.yml'].permissions.contents, 'read');
 });
+
+test('workflow metadata never evaluates contexts GitHub cannot provide there', () => {
+  // GitHub rejects a whole workflow file when an expression like ${{ github.token }}
+  // appears in a description, input default or name. The YAML is valid, so this can
+  // only be caught by checking the fields GitHub evaluates itself.
+  for (const name of files) {
+    const lines = read(name).split('\n');
+    lines.forEach((line, i) => {
+      const trimmed = line.trim();
+      if (/^description:/.test(trimmed)) {
+        assert.ok(!trimmed.includes('${{'), `${name}:${i + 1} must not use expressions in metadata: ${trimmed}`);
+      }
+    });
+  }
+});

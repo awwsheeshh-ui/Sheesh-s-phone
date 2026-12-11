@@ -73,7 +73,7 @@ on:
         type: boolean
         default: true
       token:
-        description: Token with contents:write. Pass ${{ github.token }}.
+        description: Token with contents:write. Callers pass their workflow token.
         type: string
         required: true
     outputs:
