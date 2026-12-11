@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-11T18:27:57Z",
+  "generatedAt": "2026-12-11T20:37:32Z",
   "apps": [
     {
       "id": "re-focus",
@@ -30,7 +30,7 @@
     {
       "id": "syllabus-tracker",
       "name": "Syllabus Tracker",
-      "version": "1.0.1",
+      "version": "",
       "category": "Productivity",
       "description": "Track your syllabus chapter by chapter: reusable task templates, a default template per subject, and two-way links to Goals and To-do. Distributed as an independent Android application.",
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/syllabus-tracker-logo.png",
@@ -52,8 +52,8 @@
           "packageName": "com.awwsheeshh.syllabustracker",
           "versionCode": 2,
           "minSdk": 24,
-          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/syllabus-tracker-v1.0.1/syllabus-tracker-android-v1.0.1.apk",
-          "sha256": "ae1e7e26eca7a7a4fa37347cdb217926aa52903e440953b107f1a127e340a613"
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/syllabus-tracker-v/syllabus-tracker-android-v.apk",
+          "sha256": "5cc367ec1dc69eb17dc8cfbe4c98837d7eb6504b777c4e5832490473688ff68b"
         }
       }
     },
