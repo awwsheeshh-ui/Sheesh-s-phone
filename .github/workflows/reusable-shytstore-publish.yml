@@ -1,0 +1,253 @@
+# Reusable "publish a standalone APK and list it in Shytstore" workflow.
+#
+# This is the standalone-app contract that Re-Focus and Syllabus Tracker share:
+#   1. verify we are on main (a PR can never publish),
+#   2. create or update the app's own tag with its own asset names,
+#   3. write the app's own catalog entry in store/manifest.json.
+#
+# The caller keeps its tag, asset name, version source and release notes, so each
+# app still owns its release identity. Nothing here knows how an APK is built.
+name: Reusable · Shytstore publish
+
+on:
+  workflow_call:
+    inputs:
+      app-id:
+        description: Catalog app id to update (re-focus, syllabus-tracker, ...).
+        type: string
+        required: true
+      tag:
+        description: Release tag owned by this app.
+        type: string
+        required: true
+      title:
+        description: Release title.
+        type: string
+        required: true
+      artifact-name:
+        description: Build artifact to download first. Empty when the APK is already in the workspace.
+        type: string
+        default: ''
+      apk-path:
+        description: Path of the signed APK to publish. Empty means "first *.apk under downloaded/".
+        type: string
+        default: ''
+      apk-name:
+        description: File name the APK gets inside the release.
+        type: string
+        required: true
+      version:
+        description: Version written to the catalog.
+        type: string
+        required: true
+      version-code:
+        description: versionCode written to the catalog.
+        type: string
+        required: true
+      sha256:
+        description: Digest of the APK. Also published as <apk-name>.sha256 when publish-checksum is true.
+        type: string
+        required: true
+      publish-checksum:
+        description: Attach <apk-name>.sha256 next to the APK.
+        type: boolean
+        default: true
+      changelog:
+        description: JSON array of changelog lines. Empty keeps the existing catalog changelog.
+        type: string
+        default: ''
+      notes:
+        description: Inline release notes.
+        type: string
+        default: ''
+      notes-file:
+        description: Markdown file with release notes (wins over notes).
+        type: string
+        default: ''
+      catalog-message:
+        description: Commit message for the catalog update.
+        type: string
+        default: 'Update Shytstore catalog'
+      require-main:
+        description: Refuse to publish from any branch other than main.
+        type: boolean
+        default: true
+    outputs:
+      apk-url:
+        description: Public download URL written to the catalog.
+        value: ${{ jobs.publish.outputs.apk-url }}
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      apk-url: ${{ steps.release.outputs.apk-url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Download the built APK
+        if: inputs.artifact-name != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: downloaded
+
+      - name: Refuse to publish outside main
+        if: inputs.require-main
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Publish from main only, after this PR is merged. Current ref: $GITHUB_REF"
+            exit 1
+          fi
+
+      - name: Refuse a malformed release identity
+        env:
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
+          VERSION_CODE: ${{ inputs.version-code }}
+          APK_NAME: ${{ inputs.apk-name }}
+        run: |
+          set -euo pipefail
+          # An unresolved expression upstream arrives as an empty string and would
+          # otherwise create a tag like "app-v" and a catalog entry with no version.
+          for pair in "tag:$TAG" "version:$VERSION" "version-code:$VERSION_CODE" "apk-name:$APK_NAME"; do
+            name="${pair%%:*}"
+            value="${pair#*:}"
+            if [ -z "$value" ]; then
+              echo "::error::Refusing to publish: \"$name\" resolved to an empty value. Check the caller's needs.<job>.outputs mapping."
+              exit 1
+            fi
+          done
+          case "$TAG" in
+            *-v|*-v.) echo "::error::Refusing to publish: tag \"$TAG\" has no version in it."; exit 1 ;;
+          esac
+          echo "Publishing $APK_NAME as $TAG ($VERSION, code $VERSION_CODE)."
+
+      - name: Skip versions that are already in the catalog
+        id: guard
+        if: inputs.app-id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_ID: ${{ inputs.app-id }}
+          VERSION: ${{ inputs.version }}
+          SHA256: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          CURRENT="$(gh api "repos/${{ github.repository }}/contents/store/manifest.json" --jq .content | base64 -d \
+            | jq -r --arg id "$APP_ID" '.apps[] | select(.id == $id) | "\(.version)\t\(.platforms.android.sha256 // "")"')"
+          PUBLISHED_VERSION="${CURRENT%%$'\t'*}"
+          PUBLISHED_SHA="${CURRENT#*$'\t'}"
+          if [ "$PUBLISHED_VERSION" != "$VERSION" ]; then
+            echo "${APP_ID} catalog has ${PUBLISHED_VERSION:-nothing}; publishing ${VERSION}."
+            exit 0
+          fi
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "### ${APP_ID} ${VERSION} is already published"
+            echo ""
+            echo "The catalog already lists this version, so no release asset and no catalog entry were rewritten."
+            if [ -n "$SHA256" ] && [ "$SHA256" != "$PUBLISHED_SHA" ]; then
+              echo ""
+              echo "::warning::The freshly built APK differs from the published one (${PUBLISHED_SHA:-no digest recorded}). Bump the version to publish a new build."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the app's own release
+        id: release
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          TITLE: ${{ inputs.title }}
+          APK_INPUT: ${{ inputs.apk-path }}
+          APK_NAME: ${{ inputs.apk-name }}
+          PUBLISH_CHECKSUM: ${{ inputs.publish-checksum }}
+          NOTES: ${{ inputs.notes }}
+          NOTES_FILE: ${{ inputs.notes-file }}
+        run: |
+          set -euo pipefail
+          # Surface the real cause as an annotation: the job log needs admin rights
+          # to download, annotations do not.
+          trap 'rc=$?; echo "::error::Release publish failed (exit $rc)"; tail -n 15 "$RUNNER_TEMP/publish-err.log" 2>/dev/null | while IFS= read -r eline; do [ -n "$eline" ] && echo "::error::$eline"; done' ERR
+          exec 2> >(tee "$RUNNER_TEMP/publish-err.log" >&2)
+          APK="$APK_INPUT"
+          if [ -z "$APK" ]; then
+            APK="$(find downloaded -name '*.apk' -type f 2>/dev/null | head -n 1)"
+          fi
+          test -n "$APK" && test -s "$APK" || { echo "::error::APK not found: ${APK:-downloaded/*.apk}"; exit 1; }
+          STAGE="$RUNNER_TEMP/release"
+          mkdir -p "$STAGE"
+          cp "$APK" "$STAGE/$APK_NAME"
+          ASSETS=("$STAGE/$APK_NAME")
+          if [ "$PUBLISH_CHECKSUM" = "true" ]; then
+            printf '%s  %s\n' "${{ inputs.sha256 }}" "$APK_NAME" > "$STAGE/$APK_NAME.sha256"
+            ASSETS+=("$STAGE/$APK_NAME.sha256")
+          fi
+          BODY_ARGS=()
+          if [ -n "$NOTES_FILE" ]; then
+            BODY_ARGS=(--notes-file "$NOTES_FILE")
+          elif [ -n "$NOTES" ]; then
+            BODY_ARGS=(--notes "$NOTES")
+          else
+            BODY_ARGS=(--notes "Automated release.")
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+          else
+            # --latest=false: the phone updater reads /releases/latest and needs
+            # the release-metadata.json that only Sheesh's Phone releases publish.
+            gh release create "$TAG" "${ASSETS[@]}" --title "$TITLE" "${BODY_ARGS[@]}" --latest=false
+          fi
+          echo "apk-url=https://github.com/${{ github.repository }}/releases/download/$TAG/$APK_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Update the Shytstore catalog
+        if: inputs.app-id != '' && steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_ID: ${{ inputs.app-id }}
+          VERSION: ${{ inputs.version }}
+          VERSION_CODE: ${{ inputs.version-code }}
+          SHA256: ${{ inputs.sha256 }}
+          APK_URL: ${{ steps.release.outputs.apk-url }}
+          CHANGELOG: ${{ inputs.changelog }}
+          MESSAGE: ${{ inputs.catalog-message }}
+        run: |
+          set -euo pipefail
+          MANIFEST_SHA="$(gh api "repos/${{ github.repository }}/contents/store/manifest.json" --jq .sha)"
+          CHANGELOG_ARGS=()
+          if [ -n "$CHANGELOG" ]; then
+            CHANGELOG_ARGS=(--argjson changelog "$CHANGELOG")
+          else
+            CHANGELOG_ARGS=(--argjson changelog 'null')
+          fi
+          jq --arg id "$APP_ID" --arg url "$APK_URL" --arg sha "$SHA256" \
+             --arg version "$VERSION" --argjson code "$VERSION_CODE" \
+             "${CHANGELOG_ARGS[@]}" --arg generated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
+            .generatedAt=$generated |
+            .apps |= map(if .id==$id then
+              .version=$version |
+              (if $changelog == null then . else .changelog=$changelog end) |
+              .platforms.internal.available=true |
+              .platforms.internal.status="available" |
+              .platforms.android.versionCode=$code |
+              .platforms.android.available=true |
+              .platforms.android.status="available" |
+              .platforms.android.apkUrl=$url |
+              .platforms.android.sha256=$sha
+            else . end)
+          ' store/manifest.json > "$RUNNER_TEMP/manifest.json"
+          CONTENT="$(base64 -w 0 "$RUNNER_TEMP/manifest.json")"
+          gh api --method PUT "repos/${{ github.repository }}/contents/store/manifest.json" \
+            -f message="$MESSAGE" \
+            -f sha="$MANIFEST_SHA" \
+            -f content="$CONTENT" >/dev/null
+          echo "Catalog updated for $APP_ID $VERSION."

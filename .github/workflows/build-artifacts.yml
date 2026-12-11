@@ -1,9 +1,8 @@
 name: Build Debug APK or Release AAB (manual)
 
 # Optional, manually triggered builds for cases the release pipeline deliberately
-# does not cover. Nothing here publishes a GitHub Release: normal releases stay
-# in build-android.yml and ship exactly one signed release APK.
-
+# does not cover. Nothing here publishes a GitHub Release: normal releases stay in
+# build-android.yml and ship exactly one signed release APK.
 on:
   workflow_dispatch:
     inputs:
@@ -18,113 +17,33 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: manual-artifacts
+  cancel-in-progress: false
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    uses: ./.github/workflows/reusable-android-build.yml
     permissions:
       contents: read
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-          cache: 'gradle'
-
-      - name: Ensure Android SDK 34 and Build Tools
-        run: |
-          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          SDKMGR="$(command -v sdkmanager || echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager")"
-          yes | "$SDKMGR" --licenses > /dev/null || true
-          "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
-
-      - name: Sync Capacitor Android project
-        run: |
-          npm ci
-          npx cap sync android
-
-      - name: Resolve monotonic Android version
-        run: node scripts/resolve-android-version.mjs --github-env
-
-      - name: Validate required release signing secrets
-        if: inputs.variant == 'release-aab'
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          MISSING=""
-          [ -z "$ANDROID_KEYSTORE_BASE64" ] && MISSING="$MISSING ANDROID_KEYSTORE_BASE64"
-          [ -z "$ANDROID_KEYSTORE_PASSWORD" ] && MISSING="$MISSING ANDROID_KEYSTORE_PASSWORD"
-          [ -z "$ANDROID_KEY_ALIAS" ] && MISSING="$MISSING ANDROID_KEY_ALIAS"
-          [ -z "$ANDROID_KEY_PASSWORD" ] && MISSING="$MISSING ANDROID_KEY_PASSWORD"
-          if [ -n "$MISSING" ]; then
-            echo "::error::Missing required release signing secrets:$MISSING. Cannot build a signed AAB."
-            exit 1
-          fi
-
-      - name: Decode permanent release keystore
-        if: inputs.variant == 'release-aab'
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          KEYSTORE_FILE="${{ runner.temp }}/sheesh-release.jks"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KEYSTORE_FILE"
-          chmod 600 "$KEYSTORE_FILE"
-          test -s "$KEYSTORE_FILE" || { echo "::error::Decoded release keystore is empty."; exit 1; }
-          echo "SHEESH_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
-
-      - name: Build debug APK
-        if: inputs.variant == 'debug-apk'
-        run: |
-          set -euo pipefail
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          mkdir -p ../artifacts
-          cp app/build/outputs/apk/debug/app-debug.apk ../artifacts/sheeshs-phone-debug.apk
-          ls -l ../artifacts
-
-      - name: Build signed release AAB
-        if: inputs.variant == 'release-aab'
-        env:
-          SHEESH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          SHEESH_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          SHEESH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          cd android
-          chmod +x gradlew
-          ./gradlew bundleRelease --no-daemon
-          mkdir -p ../artifacts
-          AAB="$(find app/build/outputs/bundle/release -name '*.aab' -type f | head -n 1)"
-          test -n "$AAB"
-          cp "$AAB" ../artifacts/sheeshs-phone-release.aab
-          ls -l ../artifacts
-
-      - name: Remove temporary release keystore
-        if: always()
-        run: rm -f "${{ runner.temp }}/sheesh-release.jks"
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: sheeshs-phone-${{ inputs.variant }}
-          path: artifacts/*
-          if-no-files-found: error
-          retention-days: 14
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    with:
+      gradle-tasks: ${{ inputs.variant == 'release-aab' && 'bundleRelease' || 'assembleDebug' }}
+      release: ${{ inputs.variant == 'release-aab' }}
+      sign: ${{ inputs.variant == 'release-aab' }}
+      allow-missing-secrets: false
+      run-repo-checks: false
+      cap-sync: true
+      checkout-fetch-depth: 0
+      checkout-fetch-tags: true
+      pre-build-script: 'node scripts/resolve-android-version.mjs --github-env'
+      # An AAB has no APK to publish, so the APK discovery/upload steps stay off
+      # and the bundle is uploaded by the caller below.
+      apk-glob: ''
+      artifact-name: 'sheeshs-phone-${{ inputs.variant }}'
+      artifact-path: ${{ inputs.variant == 'release-aab' && 'android/app/build/outputs/bundle/release/*.aab' || 'android/app/build/outputs/apk/debug/*.apk' }}
+      timeout-minutes: 45

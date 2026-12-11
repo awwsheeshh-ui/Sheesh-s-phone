@@ -13,6 +13,7 @@ const standaloneManifest = read('refocus-standalone/src/main/AndroidManifest.xml
 const storeManifest = JSON.parse(read('store/manifest.json'));
 const androidWorkflow = read('.github/workflows/build-android.yml');
 const refocusWorkflow = read('.github/workflows/build-refocus.yml');
+const releaseWorkflow = read('.github/workflows/reusable-shytstore-publish.yml');
 
 test('standalone apps never become the latest release that the phone updater reads', () => {
   // UpdateManager fetches /releases/latest and requires release-metadata.json,
@@ -20,7 +21,8 @@ test('standalone apps never become the latest release that the phone updater rea
   // "latest" would therefore break in-app phone updates until the next phone
   // release, so every standalone release is published with --latest=false.
   assert.match(androidWorkflow, /gh release edit "\$TAG" --draft=false --latest/, 'the phone release owns the latest flag explicitly');
-  assert.match(refocusWorkflow, /gh release create[^\n]*--latest=false/);
+  assert.match(releaseWorkflow, /gh release create[^\n]*--latest=false/);
+  assert.match(refocusWorkflow, /app-id: 're-focus'/, 'Re-Focus publishes its own catalog entry');
 });
 
 test('ShytStore exposes both installation destinations for cross-platform apps', () => {
@@ -66,7 +68,8 @@ test('Sheesh’s Phone release workflow publishes only the signed APK', () => {
 });
 
 test('Standalone Re-Focus update increments version and updates its ShytStore listing', () => {
-  assert.match(refocusWorkflow, /re-focus-v1\.0\.1/);
-  assert.match(refocusWorkflow, /re-focus-android-v1\.0\.1\.apk/);
-  assert.match(refocusWorkflow, /versionCode=2/);
+  assert.match(refocusWorkflow, /tag: 're-focus-v1\.0\.1'/);
+  assert.match(refocusWorkflow, /apk-name: 're-focus-android-v1\.0\.1\.apk'/);
+  assert.match(refocusWorkflow, /version-code: '2'/);
+  assert.match(refocusWorkflow, /app-id: 're-focus'/);
 });

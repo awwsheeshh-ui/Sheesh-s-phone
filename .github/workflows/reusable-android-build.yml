@@ -1,0 +1,384 @@
+# Reusable Android build for shytphone and its standalone apps.
+#
+# The caller decides *what* to build and *which app identity* it is:
+#   build-android.yml            → :app (Sheesh's Phone)
+#   build-refocus.yml            → :refocus-standalone
+#   build-syllabus-tracker.yml   → :syllabus-tracker-standalone
+#   build-artifacts.yml          → manual debug APK / release AAB
+#
+# This workflow only knows the mechanics that were copied five times: checkout,
+# Node + JDK + Android SDK, npm ci, repository checks, `cap sync`, optional
+# signing, Gradle, the APK digest and the artifact upload. It never publishes a
+# release and never decides a version: that stays with the caller, which passes
+# tasks, `-P` properties and signing through explicit inputs.
+name: Reusable · Android build
+
+on:
+  workflow_call:
+    inputs:
+      gradle-tasks:
+        description: Gradle tasks to run, e.g. ":syllabus-tracker-standalone:assembleRelease app:assembleDebug".
+        type: string
+        required: true
+      gradle-props:
+        description: Extra -P properties (already formatted, one line).
+        type: string
+        default: ''
+      release:
+        description: A signed release was requested by the caller.
+        type: boolean
+        default: false
+      sign:
+        description: Decode the release keystore and export signing environment.
+        type: boolean
+        default: false
+      allow-missing-secrets:
+        description: Build `fallback-gradle-tasks` with a warning instead of failing when signing secrets are absent.
+        type: boolean
+        default: false
+      fallback-gradle-tasks:
+        description: Tasks used when signing was requested but secrets are missing and allow-missing-secrets is true.
+        type: string
+        default: ''
+      unit-test-tasks:
+        description: Optional Gradle test tasks to run before the build.
+        type: string
+        default: ''
+      verify-unsigned-guard:
+        description: Assert that an unsigned release build refuses to run (Sheesh's Phone signing guard).
+        type: boolean
+        default: false
+      signing-prefix:
+        description: Environment prefix Gradle reads (SHEESH, ...).
+        type: string
+        default: 'SHEESH'
+      run-repo-checks:
+        description: Run `npm run check` and `npm test` before building.
+        type: boolean
+        default: true
+      cap-sync:
+        description: Run `npx cap sync android` (needed for every Capacitor module).
+        type: boolean
+        default: true
+      pre-build-script:
+        description: Shell run after setup and before Gradle (version resolution, asset refresh, stale checks).
+        type: string
+        default: ''
+      node-version:
+        type: string
+        default: '22'
+      java-version:
+        type: string
+        default: '17'
+      checkout-fetch-depth:
+        type: number
+        default: 1
+      checkout-fetch-tags:
+        type: boolean
+        default: false
+      apk-glob:
+        description: Glob used to find the built APK (first match wins). Empty disables the outputs.
+        type: string
+        default: ''
+      apk-package-name:
+        description: Expected Android package name. Enables an aapt identity check.
+        type: string
+        default: ''
+      apk-expected-version:
+        description: Expected "versionCode versionName" (e.g. "2 1.0.1"). Optional.
+        type: string
+        default: ''
+      apk-expected-label:
+        description: Expected application label. Optional.
+        type: string
+        default: ''
+      verify-apk-signature:
+        description: Run apksigner on the built APK and reject a debug certificate.
+        type: boolean
+        default: false
+      apk-version-from-env:
+        description: Compare aapt versionCode/versionName with APP_VERSION_CODE/APP_VERSION_NAME set by pre-build-script.
+        type: boolean
+        default: false
+      artifact-name:
+        description: Upload the APK as this artifact. Empty uploads nothing.
+        type: string
+        default: ''
+      artifact-path:
+        description: Path to upload (defaults to the discovered APK).
+        type: string
+        default: ''
+      timeout-minutes:
+        type: number
+        default: 45
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+    outputs:
+      apk-path:
+        description: Path of the built APK, when apk-glob found one.
+        value: ${{ jobs.android-build.outputs.apk-path }}
+      apk-sha256:
+        description: SHA-256 of that APK.
+        value: ${{ jobs.android-build.outputs.apk-sha256 }}
+      release-built:
+        description: "'true' when a signed release was actually produced."
+        value: ${{ jobs.android-build.outputs.release-built }}
+      version-name:
+        description: APP_VERSION_NAME exported by the caller's pre-build-script.
+        value: ${{ jobs.android-build.outputs.version-name }}
+      version-code:
+        description: APP_VERSION_CODE exported by the caller's pre-build-script.
+        value: ${{ jobs.android-build.outputs.version-code }}
+      changelog:
+        description: APP_CHANGELOG_JSON exported by the caller's pre-build-script.
+        value: ${{ jobs.android-build.outputs.changelog }}
+
+permissions:
+  contents: read
+
+env:
+  # Kept as an env var so every step sees the same prefix the signing step wrote.
+  SIGNING_PREFIX: ${{ inputs.signing-prefix }}
+
+jobs:
+  android-build:
+    name: android-build
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    outputs:
+      apk-path: ${{ steps.apk.outputs.path }}
+      apk-sha256: ${{ steps.apk.outputs.sha256 }}
+      release-built: ${{ steps.build.outputs.release-built }}
+      version-name: ${{ steps.appver.outputs.version-name }}
+      version-code: ${{ steps.appver.outputs.version-code }}
+      changelog: ${{ steps.appver.outputs.changelog }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ inputs.checkout-fetch-depth }}
+          fetch-tags: ${{ inputs.checkout-fetch-tags }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: 'npm'
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: ${{ inputs.java-version }}
+          cache: 'gradle'
+
+      - name: Ensure Android SDK 34 and Build Tools
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMGR="$(command -v sdkmanager || echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SDKMGR" --licenses > /dev/null || true
+          "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Repository checks
+        if: inputs.run-repo-checks
+        run: |
+          npm run check
+          npm test
+
+      - name: Sync Capacitor Android project
+        if: inputs.cap-sync
+        run: npx cap sync android
+
+      - name: Caller preparation
+        if: inputs.pre-build-script != ''
+        run: ${{ inputs.pre-build-script }}
+
+      - name: Export the app version the caller prepared
+        id: appver
+        run: |
+          echo "version-name=${APP_VERSION_NAME:-}" >> "$GITHUB_OUTPUT"
+          echo "version-code=${APP_VERSION_CODE:-}" >> "$GITHUB_OUTPUT"
+          echo "changelog=${APP_CHANGELOG_JSON:-}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify release build refuses missing signing credentials
+        if: inputs.verify-unsigned-guard
+        env:
+          SHEESH_KEYSTORE_PATH: ''
+          SHEESH_KEYSTORE_PASSWORD: ''
+          SHEESH_KEY_ALIAS: ''
+          SHEESH_KEY_PASSWORD: ''
+        run: |
+          cd android
+          chmod +x gradlew
+          set +e
+          env -u SHEESH_KEYSTORE_PATH -u SHEESH_KEYSTORE_PASSWORD -u SHEESH_KEY_ALIAS -u SHEESH_KEY_PASSWORD \
+            ./gradlew assembleRelease --no-daemon > /tmp/unsigned-release-check.log 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ] || ! grep -q "Release build refused" /tmp/unsigned-release-check.log; then
+            cat /tmp/unsigned-release-check.log
+            echo "::error::Release signing guard did not refuse missing credentials."
+            exit 1
+          fi
+          echo "Verified: release builds refuse missing permanent signing credentials."
+
+      - name: Decode release keystore
+        id: signing
+        if: inputs.sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          RELEASE_REQUESTED: ${{ inputs.release }}
+          ALLOW_MISSING: ${{ inputs.allow-missing-secrets }}
+        run: |
+          set -euo pipefail
+          MISSING=""
+          [ -z "${ANDROID_KEYSTORE_BASE64:-}" ] && MISSING="$MISSING ANDROID_KEYSTORE_BASE64"
+          [ -z "${KEYSTORE_PASSWORD:-}" ] && MISSING="$MISSING ANDROID_KEYSTORE_PASSWORD"
+          [ -z "${KEY_ALIAS:-}" ] && MISSING="$MISSING ANDROID_KEY_ALIAS"
+          [ -z "${KEY_PASSWORD:-}" ] && MISSING="$MISSING ANDROID_KEY_PASSWORD"
+          if [ -n "$MISSING" ]; then
+            if [ "$RELEASE_REQUESTED" = "true" ] && [ "$ALLOW_MISSING" != "true" ]; then
+              echo "::error::Missing required release signing secrets:$MISSING. Refusing to publish an unsigned or debug-signed APK."
+              exit 1
+            fi
+            echo "::warning::Release signing secrets are unavailable:$MISSING. Building a debug artifact instead."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "RELEASE_BUILT=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          KEYSTORE_FILE="$RUNNER_TEMP/${{ inputs.signing-prefix }}-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_FILE"
+          chmod 600 "$KEYSTORE_FILE"
+          test -s "$KEYSTORE_FILE" || { echo "::error::Decoded release keystore is empty."; exit 1; }
+          echo "::add-mask::$KEYSTORE_PASSWORD"
+          echo "::add-mask::$KEY_PASSWORD"
+          {
+            echo "${SIGNING_PREFIX}_KEYSTORE_PATH=$KEYSTORE_FILE"
+            echo "${SIGNING_PREFIX}_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "${SIGNING_PREFIX}_KEY_ALIAS=$KEY_ALIAS"
+            echo "${SIGNING_PREFIX}_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+          echo "RELEASE_BUILT=true" >> "$GITHUB_ENV"
+
+      - name: Run unit tests
+        if: inputs.unit-test-tasks != ''
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew ${{ inputs.unit-test-tasks }} --no-daemon --stacktrace
+
+      - name: Build
+        id: build
+        env:
+          SIGN_REQUESTED: ${{ inputs.sign }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
+          FALLBACK_TASKS: ${{ inputs.fallback-gradle-tasks }}
+        run: |
+          set -uo pipefail
+          cd android
+          chmod +x gradlew
+          TASKS="${{ inputs.gradle-tasks }}"
+          if [ "$SIGN_REQUESTED" = "true" ] && [ "${SIGNED:-false}" != "true" ] && [ -n "$FALLBACK_TASKS" ]; then
+            TASKS="$FALLBACK_TASKS"
+            echo "Signing was requested but unavailable; building: $TASKS"
+          fi
+          ./gradlew $TASKS ${{ inputs.gradle-props }} --no-daemon --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            # Logs are the only place a failure is actionable, and a raw Gradle log
+            # is thousands of lines: surface the cause on the run summary as well.
+            {
+              echo '## Gradle build failed'
+              echo '```'
+              grep -nE 'What went wrong|Caused by|^e: |> Task .* FAILED|FAILURE' "$RUNNER_TEMP/gradle-build.log" | head -n 25 || true
+              echo '...'
+              tail -n 40 "$RUNNER_TEMP/gradle-build.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Gradle build failed. The cause is summarised on this run's summary page."
+            exit "$rc"
+          fi
+          echo "release-built=${RELEASE_BUILT:-false}" >> "$GITHUB_OUTPUT"
+
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/${{ inputs.signing-prefix }}-release.jks"
+
+      - name: Locate APK and compute digest
+        id: apk
+        if: inputs.apk-glob != ''
+        run: |
+          set -euo pipefail
+          APK="$(find ${{ inputs.apk-glob }} -name '*.apk' -type f 2>/dev/null | head -n 1)"
+          if [ -z "$APK" ]; then
+            echo "::error::No APK matched ${{ inputs.apk-glob }}"
+            exit 1
+          fi
+          echo "path=$APK" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$APK" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          echo "APK: $APK"
+
+      - name: Verify the APK signature
+        if: inputs.verify-apk-signature && inputs.apk-glob != '' && steps.signing.outputs.signed == 'true'
+        run: |
+          set -euo pipefail
+          APK="${{ steps.apk.outputs.path }}"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APKSIGNER="$(find "$SDK/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          OUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          echo "$OUT"
+          if echo "$OUT" | grep -qi "CN=Android Debug"; then
+            echo "::error::APK is debug signed."
+            exit 1
+          fi
+
+      - name: Verify APK identity
+        if: inputs.apk-package-name != '' && inputs.apk-glob != ''
+        env:
+          PKG: ${{ inputs.apk-package-name }}
+          EXPECTED_VERSION: ${{ inputs.apk-expected-version }}
+          EXPECTED_LABEL: ${{ inputs.apk-expected-label }}
+        run: |
+          set -euo pipefail
+          APK="${{ steps.apk.outputs.path }}"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          AAPT="$(find "$SDK/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          echo "$BADGING" | grep -q "package: name='$PKG'" || { echo "::error::Expected package $PKG"; exit 1; }
+          if [ "${{ inputs.apk-version-from-env }}" = "true" ] && [ -n "${APP_VERSION_CODE:-}" ]; then
+            EXPECTED_VERSION="$APP_VERSION_CODE $APP_VERSION_NAME"
+          fi
+          if [ -n "$EXPECTED_VERSION" ]; then
+            set -- $EXPECTED_VERSION
+            echo "$BADGING" | grep -q "versionCode='$1'" || { echo "::error::Expected versionCode $1"; exit 1; }
+            echo "$BADGING" | grep -q "versionName='$2'" || { echo "::error::Expected versionName $2"; exit 1; }
+          fi
+          if [ -n "$EXPECTED_LABEL" ]; then
+            echo "$BADGING" | grep -q "application-label:'$EXPECTED_LABEL'" || { echo "::error::Expected label $EXPECTED_LABEL"; exit 1; }
+          fi
+          echo "APK identity verified: $PKG"
+
+      - name: Upload APK artifact
+        if: inputs.artifact-name != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ${{ inputs.artifact-path != '' && inputs.artifact-path || steps.apk.outputs.path }}
+          if-no-files-found: error
+          retention-days: 14

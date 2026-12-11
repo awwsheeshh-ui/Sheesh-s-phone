@@ -46,6 +46,12 @@ on:
 permissions:
   contents: write
 
+# Serialize publishing on main; superseded verification runs on feature branches
+# may be cancelled, but a release build is never interrupted.
+concurrency:
+  group: neetmare-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
