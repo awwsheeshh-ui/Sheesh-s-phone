@@ -1,0 +1,129 @@
+{
+  "engine_version": "1.0.0",
+  "note": "Shared marking cases. web/js/nightmare-core.js and android/.../nightmare/NightmareBank.kt must both agree with every entry, so a change to one without the other fails tests on both sides.",
+  "questions": [
+    {
+      "id": "q-single",
+      "type": "single_select",
+      "subject": "Biology",
+      "question": "Which organelle makes ATP?",
+      "options": [
+        { "id": "A", "text": "Ribosome" },
+        { "id": "B", "text": "Mitochondrion" },
+        { "id": "C", "text": "Golgi body" },
+        { "id": "D", "text": "Lysosome" }
+      ],
+      "correct_answers": ["B"],
+      "explanation": "The mitochondrion runs oxidative phosphorylation.",
+      "cases": [
+        { "answer": "B", "correct": true, "expectedText": "Mitochondrion" },
+        { "answer": "A", "correct": false, "expectedText": "Mitochondrion" }
+      ]
+    },
+    {
+      "id": "q-multi",
+      "type": "multi_select",
+      "subject": "Chemistry",
+      "question": "Which are noble gases?",
+      "options": [
+        { "id": "A", "text": "Helium" },
+        { "id": "B", "text": "Oxygen" },
+        { "id": "C", "text": "Neon" },
+        { "id": "D", "text": "Argon" }
+      ],
+      "correct_answers": ["A", "C", "D"],
+      "explanation": "Group 18 elements have full valence shells.",
+      "cases": [
+        { "answer": ["D", "A", "C"], "correct": true, "expectedText": "Helium + Neon + Argon" },
+        { "answer": ["A", "C"], "correct": false, "expectedText": "Helium + Neon + Argon" },
+        { "answer": ["A", "B", "C", "D"], "correct": false, "expectedText": "Helium + Neon + Argon" }
+      ]
+    },
+    {
+      "id": "q-truefalse",
+      "type": "true_false",
+      "subject": "Physics",
+      "question": "Sound travels faster in steel than in air.",
+      "correct_answers": ["true"],
+      "explanation": "Steel's bulk modulus makes sound travel about 15 times faster than in air.",
+      "cases": [
+        { "answer": "true", "correct": true, "expectedText": "True" },
+        { "answer": "false", "correct": false, "expectedText": "True" }
+      ]
+    },
+    {
+      "id": "q-assertion",
+      "type": "assertion_reason",
+      "subject": "Biology",
+      "question": "Assertion: Enzymes lower activation energy. Reason: They change the reaction's equilibrium.",
+      "options": [
+        { "id": "A", "text": "Both are true and the reason explains the assertion" },
+        { "id": "B", "text": "Both are true but the reason does not explain the assertion" },
+        { "id": "C", "text": "The assertion is true, the reason is false" },
+        { "id": "D", "text": "The assertion is false, the reason is true" }
+      ],
+      "correct_answers": ["C"],
+      "explanation": "Enzymes speed a reaction by lowering activation energy but never shift equilibrium.",
+      "cases": [
+        { "answer": "C", "correct": true, "expectedText": "The assertion is true, the reason is false" },
+        { "answer": "A", "correct": false, "expectedText": "The assertion is true, the reason is false" }
+      ]
+    },
+    {
+      "id": "q-match",
+      "type": "match_pairs",
+      "subject": "Biology",
+      "question": "Match each cell part to its job.",
+      "options": [
+        { "id": "L1", "text": "Ribosome" },
+        { "id": "L2", "text": "Nucleus" }
+      ],
+      "matches": [
+        { "id": "R1", "text": "Builds proteins" },
+        { "id": "R2", "text": "Holds DNA" }
+      ],
+      "correct_answers": ["L1=R1", "L2=R2"],
+      "explanation": "Ribosomes translate mRNA; the nucleus stores the genome.",
+      "cases": [
+        { "answer": ["L2=R2", "L1=R1"], "correct": true, "expectedText": "Ribosome → Builds proteins; Nucleus → Holds DNA" },
+        { "answer": ["L1=R2", "L2=R1"], "correct": false, "expectedText": "Ribosome → Builds proteins; Nucleus → Holds DNA" }
+      ]
+    },
+    {
+      "id": "q-numeric",
+      "type": "numerical",
+      "subject": "Physics",
+      "question": "A 2 kg mass accelerates at 3 m/s². What is the force in newtons?",
+      "correct_answers": ["6"],
+      "tolerance": 0.05,
+      "explanation": "F = ma = 2 × 3 = 6 N.",
+      "cases": [
+        { "answer": "6", "correct": true, "expectedText": "6" },
+        { "answer": "6.04", "correct": true, "expectedText": "6" },
+        { "answer": "8", "correct": false, "expectedText": "6" }
+      ]
+    },
+    {
+      "id": "q-statement",
+      "type": "statement_based",
+      "subject": "Chemistry",
+      "question": "Consider: I. Isotopes have equal protons. II. Isotopes have equal neutrons.",
+      "statements": [
+        { "id": "I", "text": "Isotopes have equal protons." },
+        { "id": "II", "text": "Isotopes have equal neutrons." }
+      ],
+      "options": [
+        { "id": "A", "text": "Only I is true" },
+        { "id": "B", "text": "Only II is true" },
+        { "id": "C", "text": "Both are true" },
+        { "id": "D", "text": "Neither is true" }
+      ],
+      "correct_answers": ["A"],
+      "explanation": "Isotopes share the proton count and differ in neutrons.",
+      "cases": [
+        { "answer": "A", "correct": true, "expectedText": "Only I is true" },
+        { "answer": "C", "correct": false, "expectedText": "Only I is true" }
+      ]
+    }
+  ]
+}

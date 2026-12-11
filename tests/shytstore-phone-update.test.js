@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const html = fs.readFileSync('web/index.html', 'utf8');
+const appJs = fs.readFileSync('web/js/app.js', 'utf8');
+const css = fs.readFileSync('web/css/app.css', 'utf8');
+
+test('Shytstore carries the phone’s own update instead of hiding it in Settings', () => {
+  assert.match(html, /<section class="store-phone-update" id="storePhoneUpdate" hidden/, 'the row exists in the store');
+  const updateAt = html.indexOf('id="storePhoneUpdate"');
+  const featuredAt = html.indexOf('id="storeFeatured"');
+  assert.ok(updateAt > 0 && updateAt < featuredAt, 'it sits above the featured row, not buried');
+
+  assert.match(appJs, /renderStorePhoneUpdate\(el\('storePhoneUpdate'\)\)/, 'the store renders it on every paint');
+  assert.match(appJs, /async function renderStorePhoneUpdate\(box\)/);
+  assert.match(appJs, /const api=updater\(\)/, 'it uses the same verified update service as Settings');
+  assert.match(appJs, /storePhoneUpdateState=await api\.getState\(\)/);
+  assert.match(appJs, /showUpdateDialog\(fresh\)/, 'Update opens the real download/verify/install sheet');
+  assert.match(appJs, /api\.checkForUpdates\(\)/, 'and there is a visible Check for updates action');
+  assert.match(appJs, /data-phone-update/, 'the update button is reachable without opening Settings');
+  assert.match(appJs, /data-phone-check/);
+  assert.match(appJs, /storeToast\('Sheesh’s Phone is up to date\.'\)/, 'a completed check says so');
+  assert.match(appJs, /Sheesh’s Phone update/, 'the row names the phone app, not an app in the list');
+  assert.match(css, /#appStoreView \.store-phone-update\{/, 'the row is styled inside the store only');
+});
+
+test('an installed Android app with a newer version shows an explicit update action', () => {
+  assert.match(appJs, /a\.installedVersionCode>=a\.versionCode\?'Installed':'Update to v'\+\(a\.version\|\|''\)/, 'the button names the version it will install');
+  assert.match(appJs, /Installed on Android · v'\+\(a\.installedVersionName\|\|a\.installedVersionCode\)/, 'the installed version is shown, so "no update" cannot be mistaken for a missing button');
+  assert.match(appJs, /a\.installed\?'Update to v'\+\(a\.version\|\|''\):'Install in your phone \(Android\)'/, 'the detail page uses the same wording');
+});

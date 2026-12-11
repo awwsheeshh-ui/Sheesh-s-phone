@@ -138,6 +138,29 @@
                 android:resource="@xml/rumi_accessibility_config" />
         </service>
 
+        <!-- Nightmare: question gate. Sees only which package is in front. -->
+        <service
+            android:name=".nightmare.NightmareService"
+            android:label="Nightmare question gate"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/nightmare_accessibility_config" />
+        </service>
+
+        <activity
+            android:name=".nightmare.NightmareGateActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
         <!-- Re-Focus: enforcement service (blocks chosen apps during focus, schedules, limits) -->
         <service
             android:name=".RefocusAccessibilityService"

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nightmare deliberately asks for the minimum: window-state changes only, and
+     no window content. That is enough to know which app came to the front; it
+     never reads text, URLs, passwords, messages or screenshots. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/nightmare_accessibility_description"
+    android:notificationTimeout="100" />

@@ -1,0 +1,280 @@
+/* Nightmare — the gate and its settings screen.
+ * Everything is scoped to .nm-* / #nightmareView so no other app is affected.
+ * Layout: Orbie on top, question under her, options under the question. */
+
+#nightmareView {
+  --nm-bg: #0e0b16;
+  --nm-surface: #171327;
+  --nm-surface-2: #1e1930;
+  --nm-line: #2b2440;
+  --nm-ink: #efecf8;
+  --nm-muted: #9d97b5;
+  --nm-accent: #a98cff;
+  --nm-good: #7fd6a4;
+  --nm-bad: #ff8f9c;
+  padding: 18px 16px 96px;
+  color: var(--nm-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+#nightmareView .nm-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+#nightmareView .nm-top h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+#nightmareView .nm-back {
+  width: 38px; height: 38px; flex: none; border-radius: 50%;
+  border: 1px solid var(--nm-line); background: var(--nm-surface);
+  color: var(--nm-ink); font-size: 20px; line-height: 1; cursor: pointer;
+}
+#nightmareView .nm-muted { color: var(--nm-muted); font-size: 13px; margin: 4px 0 0; }
+#nightmareView .nm-foot { margin-top: 18px; }
+
+#nightmareView .nm-card {
+  background: var(--nm-surface);
+  border: 1px solid var(--nm-line);
+  border-radius: 18px;
+  padding: 16px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: space-between;
+}
+#nightmareView .nm-card strong { font-size: 15px; }
+#nightmareView .nm-card.nm-master.is-on { border-color: rgba(169, 140, 255, 0.5); }
+#nightmareView .nm-card.nm-permission.is-ok { border-color: rgba(127, 214, 164, 0.32); }
+#nightmareView .nm-stack { display: block; }
+#nightmareView .nm-stack strong { display: block; margin-bottom: 2px; }
+
+#nightmareView .nm-switch {
+  width: 52px; height: 31px; flex: none; border-radius: 999px; padding: 3px;
+  border: 1px solid var(--nm-line); background: #241e38; cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+#nightmareView .nm-switch span {
+  display: block; width: 23px; height: 23px; border-radius: 50%;
+  background: #6d6689; transition: transform 160ms ease, background 160ms ease;
+}
+#nightmareView .nm-switch.is-on { background: rgba(169, 140, 255, 0.28); border-color: var(--nm-accent); }
+#nightmareView .nm-switch.is-on span { transform: translateX(21px); background: var(--nm-accent); }
+#nightmareView .nm-switch[disabled] { opacity: 0.5; }
+
+#nightmareView .nm-rows { display: grid; gap: 8px; margin-top: 4px; }
+#nightmareView .nm-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--nm-surface); border: 1px solid var(--nm-line); border-radius: 16px;
+  padding: 14px 16px; color: var(--nm-ink); text-align: left; cursor: pointer;
+}
+#nightmareView .nm-row-copy { display: grid; gap: 2px; }
+#nightmareView .nm-row-copy small { color: var(--nm-muted); font-size: 12.5px; }
+#nightmareView .nm-chev { color: var(--nm-muted); font-size: 20px; }
+
+#nightmareView .nm-action,
+#nightmareView .nm-primary {
+  border-radius: 999px; border: 1px solid var(--nm-line); background: var(--nm-surface-2);
+  color: var(--nm-ink); padding: 9px 16px; font-size: 13.5px; cursor: pointer;
+}
+#nightmareView .nm-primary { background: var(--nm-accent); border-color: var(--nm-accent); color: #17112b; font-weight: 600; }
+#nightmareView .nm-action[disabled], #nightmareView .nm-primary[disabled] { opacity: 0.45; cursor: default; }
+#nightmareView .nm-wide { width: 100%; margin-top: 6px; }
+#nightmareView .nm-actions-row { display: flex; gap: 10px; margin-top: 14px; }
+#nightmareView .nm-link,
+#nightmareView .nm-danger-link {
+  background: none; border: 0; color: var(--nm-accent); font-size: 13.5px; cursor: pointer; padding: 6px 2px;
+}
+#nightmareView .nm-danger-link { color: var(--nm-bad); margin-top: 22px; }
+
+#nightmareView .nm-search input,
+#nightmareView .nm-inline input,
+#nightmareView .nm-form textarea,
+#nightmareView .nm-form input {
+  width: 100%; background: var(--nm-surface); border: 1px solid var(--nm-line);
+  border-radius: 14px; padding: 11px 13px; color: var(--nm-ink); font-size: 14px;
+}
+#nightmareView .nm-search { display: block; margin-bottom: 12px; }
+#nightmareView .nm-inline { display: flex; gap: 8px; margin-top: 10px; }
+#nightmareView .nm-inline input { flex: 1; }
+#nightmareView .nm-form label { display: grid; gap: 6px; font-size: 13px; color: var(--nm-muted); }
+#nightmareView .nm-form textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; resize: vertical; }
+
+#nightmareView .nm-list { display: grid; gap: 8px; }
+#nightmareView .nm-app-row,
+#nightmareView .nm-pack,
+#nightmareView .nm-history-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--nm-surface); border: 1px solid var(--nm-line); border-radius: 16px; padding: 13px 15px;
+}
+#nightmareView .nm-app-copy { display: grid; gap: 2px; min-width: 0; }
+#nightmareView .nm-app-copy strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#nightmareView .nm-app-copy small { color: var(--nm-muted); font-size: 11.5px; }
+#nightmareView .nm-pack { display: grid; gap: 4px; }
+#nightmareView .nm-pack-head { display: flex; align-items: center; gap: 8px; }
+#nightmareView .nm-pack-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+#nightmareView .nm-badge {
+  font-size: 11px; padding: 2px 8px; border-radius: 999px;
+  background: rgba(169, 140, 255, 0.16); color: var(--nm-accent);
+}
+#nightmareView .nm-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px; }
+#nightmareView .nm-chip {
+  border-radius: 999px; padding: 7px 14px; font-size: 13px;
+  border: 1px solid var(--nm-line); background: var(--nm-surface-2); color: var(--nm-ink); cursor: pointer;
+}
+#nightmareView .nm-chip.is-static { cursor: default; }
+#nightmareView .nm-empty, #nightmareView .nm-empty-pack { color: var(--nm-muted); font-size: 13.5px; }
+#nightmareView .nm-note {
+  background: rgba(169, 140, 255, 0.1); border-radius: 14px; padding: 10px 14px;
+  font-size: 12.5px; color: var(--nm-muted); margin-bottom: 12px;
+}
+#nightmareView .nm-history-row { justify-content: flex-start; }
+#nightmareView .nm-history-copy { display: grid; gap: 2px; flex: 1; min-width: 0; }
+#nightmareView .nm-history-copy small { color: var(--nm-muted); font-size: 12px; text-transform: capitalize; }
+#nightmareView .nm-history-row time { color: var(--nm-muted); font-size: 12px; }
+#nightmareView .nm-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--nm-muted); flex: none; }
+#nightmareView .nm-dot.is-ok { background: var(--nm-good); }
+#nightmareView .nm-dot.is-bad { background: var(--nm-bad); }
+
+#nightmareView .nm-overlay {
+  position: fixed; inset: 0; z-index: 9000; display: flex; align-items: flex-end;
+  background: rgba(6, 4, 12, 0.62); backdrop-filter: blur(3px);
+}
+#nightmareView .nm-sheet {
+  width: 100%; max-height: 88vh; overflow: auto; background: var(--nm-surface);
+  border-radius: 22px 22px 0 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--nm-line);
+}
+#nightmareView .nm-sheet h2 { margin: 0 0 10px; font-size: 17px; }
+#nightmareView .nm-sheet-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 16px; align-items: center; }
+#nightmareView .nm-validation { margin-top: 12px; font-size: 13px; border-radius: 12px; padding: 10px 12px; display: none; }
+#nightmareView .nm-validation.is-bad { display: block; background: rgba(255, 143, 156, 0.12); color: var(--nm-bad); }
+#nightmareView .nm-validation.is-ok { display: block; background: rgba(127, 214, 164, 0.12); color: var(--nm-good); }
+#nightmareView .nm-validation ul { margin: 6px 0 0; padding-left: 18px; }
+
+#nightmareToast {
+  position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px);
+  background: #241e38; color: #efecf8; border: 1px solid #2b2440; border-radius: 14px;
+  padding: 11px 16px; font-size: 13px; z-index: 9500; opacity: 0; pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease; max-width: 88vw;
+}
+#nightmareToast.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ------------------------------------------------------------------ gate --- */
+
+#nightmareGateHost { position: fixed; inset: 0; z-index: 9600; }
+
+.nm-gate {
+  position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+.nm-scrim { position: absolute; inset: 0; background: rgba(5, 3, 10, 0.72); backdrop-filter: blur(6px); opacity: 0; transition: opacity 200ms ease; }
+.nm-gate.nm-in .nm-scrim { opacity: 1; }
+
+.nm-card {
+  position: relative;
+  width: min(520px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  margin: 0 0 12px;
+  background: linear-gradient(180deg, #191428 0%, #121020 100%);
+  border: 1px solid #2b2440;
+  border-radius: 26px;
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+  color: #efecf8;
+  text-align: center;
+  transform: translateY(22px) scale(0.985);
+  opacity: 0;
+  transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 200ms ease;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.nm-gate.nm-in .nm-card { transform: none; opacity: 1; }
+.nm-gate.nm-leaving .nm-card { transform: translateY(16px); opacity: 0; }
+.nm-gate.nm-leaving .nm-scrim { opacity: 0; }
+
+/* Orbie sits above the question, exactly where the interaction starts. */
+.nm-orbie { display: flex; justify-content: center; margin: -6px auto 6px; width: 132px; height: 132px; }
+.nm-orbie-art { width: 132px; height: 132px; display: grid; place-items: center; }
+.nm-orbie-art svg { width: 100%; height: 100%; }
+.nm-orbie.nm-hop .nm-orbie-art { animation: nm-hop 420ms ease; }
+@keyframes nm-hop {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-12px) scale(1.04); }
+  70% { transform: translateY(2px) scale(0.99); }
+  100% { transform: translateY(0) scale(1); }
+}
+.nm-orbie-fallback { width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #9fb6e2, #5d79ab); }
+
+.nm-dialogue {
+  margin: 2px auto 10px; min-height: 20px; font-size: 14.5px; color: #cfc7e6; max-width: 34ch;
+}
+.nm-dialogue:empty { margin-bottom: 2px; }
+.nm-app {
+  margin: 0 0 6px; font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #8d86a8;
+}
+.nm-question { margin: 0 0 6px; font-size: 18px; line-height: 1.35; font-weight: 600; }
+.nm-hint { margin: 0 0 14px; font-size: 12.5px; color: #8d86a8; }
+.nm-subtitle { margin: 4px 0 12px; font-size: 15px; }
+
+.nm-answers { display: grid; gap: 9px; }
+.nm-option {
+  display: flex; align-items: center; gap: 11px; width: 100%;
+  background: #1d1830; border: 1px solid #2f2846; border-radius: 15px;
+  padding: 13px 14px; color: #efecf8; font-size: 14.5px; text-align: left; cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
+}
+.nm-option:active { transform: scale(0.99); }
+.nm-option-mark {
+  width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #4a4166; flex: none;
+  position: relative; transition: border-color 140ms ease, background 140ms ease;
+}
+.nm-option.is-picked { border-color: #a98cff; background: rgba(169, 140, 255, 0.14); }
+.nm-option.is-picked .nm-option-mark { border-color: #a98cff; background: #a98cff; }
+.nm-option.is-picked .nm-option-mark::after {
+  content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #17112b;
+}
+.nm-option.is-locked { opacity: 0.6; cursor: default; }
+.nm-option-text { flex: 1; }
+
+.nm-number {
+  width: 100%; background: #1d1830; border: 1px solid #2f2846; border-radius: 15px;
+  padding: 13px 14px; color: #efecf8; font-size: 16px;
+}
+.nm-match-row { display: flex; align-items: center; gap: 10px; }
+.nm-match-left { flex: 1; font-size: 14px; text-align: left; }
+.nm-match-select {
+  flex: 1; background: #1d1830; border: 1px solid #2f2846; border-radius: 12px;
+  color: #efecf8; padding: 10px; font-size: 13.5px;
+}
+
+.nm-actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.nm-actions.nm-hidden { display: none; }
+.nm-primary {
+  flex: 1; border: 0; border-radius: 999px; padding: 14px 18px; font-size: 15px; font-weight: 600;
+  background: #a98cff; color: #17112b; cursor: pointer;
+}
+.nm-primary[disabled] { opacity: 0.55; cursor: default; }
+.nm-link { background: none; border: 0; color: #8d86a8; font-size: 13.5px; padding: 8px 4px; cursor: pointer; }
+
+.nm-feedback { margin-top: 14px; font-size: 13.5px; display: grid; gap: 6px; text-align: left; }
+.nm-feedback:empty { display: none; }
+.nm-feedback strong { font-size: 14px; }
+.nm-feedback.is-correct strong { color: #7fd6a4; }
+.nm-feedback.is-wrong strong { color: #ff8f9c; }
+.nm-feedback p { margin: 0; color: #cfc7e6; }
+.nm-expected { color: #9d97b5; }
+
+.nm-durations { display: flex; flex-wrap: wrap; gap: 9px; justify-content: center; }
+.nm-chip {
+  border-radius: 999px; padding: 11px 18px; font-size: 14px; cursor: pointer;
+  background: #1d1830; border: 1px solid #2f2846; color: #efecf8;
+}
+.nm-custom { display: flex; gap: 8px; width: 100%; margin-top: 6px; }
+.nm-custom .nm-number { flex: 1; }
+.nm-custom .nm-primary { flex: none; padding: 12px 18px; }
+.nm-granted .nm-question { color: #7fd6a4; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nm-card, .nm-scrim, #nightmareView .nm-switch, #nightmareView .nm-switch span, #nightmareToast { transition: none !important; }
+  .nm-orbie.nm-hop .nm-orbie-art { animation: none; }
+}

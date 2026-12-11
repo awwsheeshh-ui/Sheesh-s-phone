@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "pack_id": "example-pack-template",
+  "pack_name": "Example pack (template)",
+  "version": 1,
+  "minimum_engine_version": "1.0.0",
+  "description": "A ready-to-copy template with one question per supported type. It is NOT published in the Shytstore manifest, so it never appears in anyone's Nightmare unless they import it on purpose.",
+  "source": "docs/NIGHTMARE_QUESTION_AUTHORING.md",
+  "questions": [
+    {
+      "id": "example-single-01",
+      "subject": "Biology",
+      "chapter": "Cell biology",
+      "topic": "Organelles",
+      "difficulty": "easy",
+      "type": "single_select",
+      "question": "Which organelle produces most of a cell's ATP?",
+      "options": [
+        { "id": "A", "text": "Ribosome" },
+        { "id": "B", "text": "Mitochondrion" },
+        { "id": "C", "text": "Golgi body" },
+        { "id": "D", "text": "Lysosome" }
+      ],
+      "correct_answers": ["B"],
+      "explanation": "The mitochondrion carries out oxidative phosphorylation, which supplies most cellular ATP.",
+      "source": "NCERT Biology, Cell: The Unit of Life",
+      "enabled": true
+    },
+    {
+      "id": "example-multi-01",
+      "subject": "Chemistry",
+      "chapter": "Periodic table",
+      "topic": "Noble gases",
+      "difficulty": "easy",
+      "type": "multi_select",
+      "question": "Which of these are noble gases?",
+      "options": [
+        { "id": "A", "text": "Helium" },
+        { "id": "B", "text": "Oxygen" },
+        { "id": "C", "text": "Neon" },
+        { "id": "D", "text": "Argon" }
+      ],
+      "correct_answers": ["A", "C", "D"],
+      "explanation": "Group 18 elements have filled valence shells; oxygen is group 16.",
+      "enabled": true
+    },
+    {
+      "id": "example-truefalse-01",
+      "subject": "Physics",
+      "chapter": "Sound",
+      "topic": "Speed of sound",
+      "difficulty": "easy",
+      "type": "true_false",
+      "question": "Sound travels faster in steel than in air.",
+      "correct_answers": ["true"],
+      "explanation": "Steel is far stiffer, so sound moves through it roughly fifteen times faster than through air.",
+      "enabled": true
+    },
+    {
+      "id": "example-assertion-01",
+      "subject": "Biology",
+      "chapter": "Enzymes",
+      "topic": "Catalysis",
+      "difficulty": "medium",
+      "type": "assertion_reason",
+      "question": "Assertion: Enzymes lower the activation energy of a reaction. Reason: Enzymes shift the equilibrium towards the products.",
+      "options": [
+        { "id": "A", "text": "Both assertion and reason are true, and the reason explains the assertion" },
+        { "id": "B", "text": "Both assertion and reason are true, but the reason does not explain the assertion" },
+        { "id": "C", "text": "The assertion is true, the reason is false" },
+        { "id": "D", "text": "The assertion is false, the reason is true" }
+      ],
+      "correct_answers": ["C"],
+      "explanation": "Enzymes speed up a reaction by lowering activation energy; a catalyst does not change the equilibrium position.",
+      "enabled": true
+    },
+    {
+      "id": "example-match-01",
+      "subject": "Biology",
+      "chapter": "Cell biology",
+      "topic": "Cell parts",
+      "difficulty": "medium",
+      "type": "match_pairs",
+      "question": "Match each cell part to what it does.",
+      "options": [
+        { "id": "L1", "text": "Ribosome" },
+        { "id": "L2", "text": "Nucleus" },
+        { "id": "L3", "text": "Plasma membrane" }
+      ],
+      "matches": [
+        { "id": "R1", "text": "Builds proteins" },
+        { "id": "R2", "text": "Stores DNA" },
+        { "id": "R3", "text": "Controls what enters and leaves" }
+      ],
+      "correct_answers": ["L1=R1", "L2=R2", "L3=R3"],
+      "explanation": "Ribosomes translate mRNA, the nucleus holds the genome and the membrane is the selective barrier.",
+      "enabled": true
+    },
+    {
+      "id": "example-numerical-01",
+      "subject": "Physics",
+      "chapter": "Laws of motion",
+      "topic": "Newton's second law",
+      "difficulty": "medium",
+      "type": "numerical",
+      "question": "A 2 kg object accelerates at 3 m/s². What is the net force in newtons?",
+      "correct_answers": ["6"],
+      "tolerance": 0.05,
+      "explanation": "F = ma = 2 kg × 3 m/s² = 6 N.",
+      "enabled": true
+    },
+    {
+      "id": "example-statement-01",
+      "subject": "Chemistry",
+      "chapter": "Atomic structure",
+      "topic": "Isotopes",
+      "difficulty": "medium",
+      "type": "statement_based",
+      "question": "Consider the statements about isotopes.",
+      "statements": [
+        { "id": "I", "text": "Isotopes of an element have the same number of protons." },
+        { "id": "II", "text": "Isotopes of an element have the same number of neutrons." }
+      ],
+      "options": [
+        { "id": "A", "text": "Only I is true" },
+        { "id": "B", "text": "Only II is true" },
+        { "id": "C", "text": "Both are true" },
+        { "id": "D", "text": "Neither is true" }
+      ],
+      "correct_answers": ["A"],
+      "explanation": "Isotopes share the proton count (same element) and differ in neutron count.",
+      "enabled": true
+    }
+  ]
+}

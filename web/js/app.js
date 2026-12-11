@@ -73,6 +73,7 @@
   const refocusView = document.getElementById('refocusView');
   const refocusProView = document.getElementById('refocusProView');
   const recordsView = document.getElementById('recordsView');
+  const nightmareView = document.getElementById('nightmareView');
   const browserView = document.getElementById('browserView');
   const noteEditor = document.getElementById('noteEditor');
   const taskEditor = document.getElementById('taskEditor');
@@ -1288,6 +1289,7 @@
     calculator:'<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
     clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     records:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+    nightmare:'<path d="M5 9V5h4M19 9V5h-4M5 15v4h4M19 15v4h-4M9 12h6"/>',
     goals:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
     refocus:'<path d="M7 3h10M7 21h10"/><path d="M8 3c0 5 4 6 4 9s-4 4-4 9M16 3c0 5-4 6-4 9s4 4 4 9"/>',
     refocusPro:'<path d="M7 3h10M7 21h10"/><path d="M8 3c0 5 4 6 4 9s-4 4-4 9M16 3c0 5-4 6-4 9s4 4 4 9"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
@@ -1296,7 +1298,7 @@
   };
   const storeIcon=(route,cls)=>'<svg viewBox="0 0 24 24" aria-hidden="true"'+(cls?' class="'+cls+'"':'')+'>'+(storeIcons[route]||storeIcons.fallback)+'</svg>';
   const storeAppIcon=a=>a?.iconUrl?'<img class="store-app-logo" src="'+escapeHtml(a.iconUrl)+'" alt="" loading="lazy">':storeIcon(a.route);
-  const StoreRoutes={'re-focus':'refocus','syllabus-tracker':'records'};
+  const StoreRoutes={'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare'};
   const storeCatalog={
     gallery:{category:'Personal',tone:['#70d7c0','#278c91'],tagline:'A private home for your photos.',description:'Keep your personal photos together, browse them in a calm grid, and sync your gallery with your Shytphone bot.',highlights:['Calm, browsable photo grid','Syncs with your Shytphone bot','All your photos in one place']},
     journal2:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'New',tagline:'A journal you flip through day by day.',description:'Covers with your own text, a default page for every journal, and pages that open on this week\'s Monday with a real page turn.',highlights:['Cover designs with custom text','One default page for every new day','Page number and day on every page']},
@@ -1313,6 +1315,7 @@
     browser:{category:'Utilities',tone:['#8be0e8','#348cb6'],tagline:'A quick window to the web.',description:'Open a website or search from inside your phone.',highlights:['Open any website','Search without leaving the phone','No app switching']},
     calculator:{category:'Utilities',tone:['#a7caff','#557ac4'],tagline:'Everyday maths, close at hand.',description:'A simple calculator for quick sums and small calculations.',highlights:['Quick sums and small calculations','Clean, simple keypad','Always one tap away']},
     clock:{category:'Utilities',tone:['#f4ca83','#cb785d'],tagline:'Keep an eye on the time.',description:'Check the time with a clean clock screen and choose the home clock style in Widgets.',highlights:['A clean, glanceable clock screen','Pick the home clock style in Widgets','Time at a glance']},
+    nightmare:{category:'Productivity',tone:['#b0a2ff','#241a3d'],badge:'New',tagline:'One question before a distracting app.',description:'Nightmare protects only the apps you pick: open one and Orbie asks a question first. A correct answer unlocks that app alone for the length you choose; a wrong answer starts a cooldown. Question packs are data, so new questions arrive through Shytstore without a phone update. It works with or without a REGAIN session and never changes Rumi.',highlights:['Orbie asks one question, then reacts to your answer','Unlocks one app at a time, for the time you choose','Question packs update through Shytstore, not a phone update']},
     records:{category:'Productivity',tone:['#b39cf6','#2d2246'],badge:'Study',tagline:'Your syllabus, chapter tasks and defaults.',description:'Track every chapter of your syllabus, apply reusable task templates, set a default template per subject and keep progress linked to Goals and To-do.',highlights:['Reusable chapter task templates','A default template per subject','Goal and To-do linking that stays in sync']},
     refocus:{category:'Productivity',tone:['#a6ea6f','#2f7d3a'],badge:'Deep work',tagline:'Block distractions and build a focus streak.',description:'Run focus timers, schedule automatic blocking, set app limits and see where your screen time goes. Needs a few Android permissions to block apps.',highlights:['Timer, stopwatch and Pomodoro sessions','Schedules, app limits and Shorts blocking','Screen time stats and a stamp book']},
     refocusPro:{category:'Productivity',tone:['#f3efe6','#b8482a'],badge:'Quiet focus',tagline:'One intention, one timer, with Rumi.',description:'The companion to Re-Focus: run multi-round deep-work blocks, log distractions as they happen, and keep the intention and reflection for every round. Re-Focus keeps its own timers, schedules and blocking — Pro never replaces it.',highlights:['Classic, deep, ultra and sprint block presets','Distraction log and a score for each round','14-day progress chart, streak and daily goal']},
@@ -1329,14 +1332,14 @@
   function storeStatus(a){
     if(a.external){
       if(!a.available)return ['Coming soon','off'];
-      if(a.installed&&a.installedVersionCode>=a.versionCode)return ['Installed on Android',''];
+      if(a.installed&&a.installedVersionCode>=a.versionCode)return ['Installed on Android · v'+(a.installedVersionName||a.installedVersionCode),''];
       if(a.installed)return ['Update available',''];
       return ['Available for Android',''];
     }
     return a.installed?(a.onHome?['On your home screen','']:['Not on your home screen','off']):['Uninstalled','off'];
   }
   function storeActionLabel(a){
-    if(a.external){if(!a.available)return 'Coming soon';return a.installed?(a.installedVersionCode>=a.versionCode?'Installed':'Update'):'Install on Android'}
+    if(a.external){if(!a.available)return 'Coming soon';return a.installed?(a.installedVersionCode>=a.versionCode?'Installed':'Update to v'+(a.version||'')):'Install on Android'}
     return a.installed?(a.onHome?'Open':'Add'):'Reinstall';
   }
   async function refreshRemoteStore({silent=false}={}){
@@ -1427,7 +1430,7 @@
     const [status,off]=storeStatus(a);
     const manage=a.external?`<div class="store-detail-section"><h3>Installation</h3><div class="store-card store-detail-facts"><div><strong>Android version</strong><span>${escapeHtml(a.version||'Not published')}</span></div><div><strong>Package</strong><span>${escapeHtml(a.packageName||'Pending')}</span></div><div><strong>Install source</strong><span>Verified APK from the official Sheesh’s Phone repository</span></div></div></div>`:a.installed?`<div class="store-detail-section"><h3>Manage</h3><div class="store-card store-manage">${a.onHome?`<button type="button" class="store-remove" data-store-remove="${a.id}">Remove from home screen</button>`:''}<button type="button" class="store-uninstall" data-store-uninstall="${a.id}">Uninstall app</button></div></div>`:'';
     const actions=a.external
-      ?`<button type="button" class="store-primary store-primary-internal" data-store-internal="${a.route}" ${a.internalAvailable?'':'disabled'}>Install in Sheesh’s phone</button><button type="button" class="store-secondary store-primary-android" data-store-action="${a.id}" ${!a.available||(a.installed&&a.installedVersionCode>=a.versionCode)?'disabled':''}>${!a.available?'Coming soon':a.installed&&a.installedVersionCode>=a.versionCode?'Installed':a.installed?'Update on Android':'Install in your phone (Android)'}</button>`
+      ?`<button type="button" class="store-primary store-primary-internal" data-store-internal="${a.route}" ${a.internalAvailable?'':'disabled'}>Install in Sheesh’s phone</button><button type="button" class="store-secondary store-primary-android" data-store-action="${a.id}" ${!a.available||(a.installed&&a.installedVersionCode>=a.versionCode)?'disabled':''}>${!a.available?'Coming soon':a.installed&&a.installedVersionCode>=a.versionCode?'Installed':a.installed?'Update to v'+(a.version||''):'Install in your phone (Android)'}</button>`
       :`<button type="button" class="store-primary" data-store-action="${a.id}">${a.installed?(a.onHome?'Open app':'Add to home screen'):'Install in Sheesh’s phone'}</button>`;
     return `<header class="store-detail-top"><button type="button" data-store-back aria-label="Back to store">‹</button><span>APP DETAILS</span><button type="button" data-store-back aria-label="Close details">×</button></header>`+
     `<div class="store-detail-body" style="${storeTone(a)}"><div class="store-hero"><span class="store-detail-icon">${storeAppIcon(a)}</span><span class="store-category-label">${escapeHtml(a.category)} · ${a.external?'ANDROID':'SHYTPHONE'}</span><h2>${escapeHtml(a.title)}</h2><p class="store-detail-tagline">${escapeHtml(a.tagline)}</p><span class="store-status"><i class="store-dot ${off}"></i>${status}</span></div>`+
@@ -1437,11 +1440,45 @@
     `<div class="store-detail-section"><h3>Good to know</h3><div class="store-card store-detail-facts"><div><strong>${a.external?'Standalone Android app':'Built in'}</strong><span>${a.external?'Runs independently of Sheesh’s Phone':'Designed for Sheesh’s Phone'}</span></div><div><strong>Private by design</strong><span>${a.external?'Uses its own Android app storage':'Uses the phone app’s local storage'}</span></div><div><strong>Separate lifecycle</strong><span>${a.external?'Install and update without updating Sheesh’s Phone':'Managed by the phone launcher'}</span></div></div></div>`+
     manage+`</div>`;
   }
+  /* Sheesh's Phone itself is not in the catalog (it is the catalog), so its own
+     update used to live only in Settings while the store showed none at all.
+     This row makes it explicit: the installed build, the newer one, and a button
+     that opens the same verified update sheet. */
+  let storePhoneUpdateState=null,storePhoneUpdateBusy=false;
+  async function renderStorePhoneUpdate(box){
+    if(!box)return;
+    const api=updater();
+    if(!api){box.hidden=true;return}
+    let state=storePhoneUpdateState;
+    if(!state){try{state=storePhoneUpdateState=await api.getState()}catch(_){box.hidden=true;return}}
+    if(!state){box.hidden=true;return}
+    const installed=state.installedVersionName||'this build';
+    const latest=state.latestVersionName||'—';
+    box.hidden=false;
+    if(state.updateAvailable){
+      box.classList.add('is-available');
+      box.innerHTML=`<div class="store-phone-update-copy"><span class="store-phone-update-tag">Sheesh’s Phone update</span><strong>v${escapeHtml(installed)} → v${escapeHtml(latest)}</strong><small>${state.critical?'Important update · ':''}Updates the phone app itself. Your apps, packs and data stay put.</small></div><button type="button" class="store-primary store-phone-update-action" data-phone-update>Update</button>`;
+    }else{
+      box.classList.remove('is-available');
+      box.innerHTML=`<div class="store-phone-update-copy"><span class="store-phone-update-tag">Sheesh’s Phone</span><strong>v${escapeHtml(installed)}${state.lastSuccessfulCheck?' · up to date':' · not checked yet'}</strong><small>${state.lastSuccessfulCheck?new Date(state.lastSuccessfulCheck).toLocaleString():'Check GitHub for a newer stable build.'}</small></div><button type="button" class="store-secondary store-phone-update-action" data-phone-check ${storePhoneUpdateBusy?'disabled':''}>${storePhoneUpdateBusy?'Checking…':'Check for updates'}</button>`;
+    }
+    const update=box.querySelector('[data-phone-update]');
+    if(update)update.onclick=async()=>{try{const fresh=await api.getState();storePhoneUpdateState=fresh;showUpdateDialog(fresh)}catch(e){storeToast(e?.message||'The update service is unavailable in this build.')}};
+    const check=box.querySelector('[data-phone-check]');
+    if(check)check.onclick=async()=>{
+      if(storePhoneUpdateBusy)return;
+      storePhoneUpdateBusy=true;renderStorePhoneUpdate(box);
+      try{const result=await api.checkForUpdates();storePhoneUpdateState=await api.getState();storePhoneUpdateBusy=false;renderStorePhoneUpdate(box);if(result?.updateAvailable)showUpdateDialog(storePhoneUpdateState);else storeToast('Sheesh’s Phone is up to date.')}
+      catch(e){storePhoneUpdateBusy=false;renderStorePhoneUpdate(box);storeToast(e?.message||'Could not check for updates.')}
+    };
+  }
+
   function renderStore(){
     if(!appStoreView)return;
     const el=id=>document.getElementById(id);
     const cats=el('storeCategories'),list=el('storeList'),featured=el('storeFeatured'),detail=el('storeDetail');
     if(!cats||!list||!featured||!detail)return;
+    renderStorePhoneUpdate(el('storePhoneUpdate'));
     const apps=storeApps(),q=storeQuery.trim().toLowerCase();
     const inFilter=(a,c)=>c==='All'||(c==='Installed'?a.installed:a.category===c);
     cats.innerHTML=storeFilters.map(c=>`<button type="button" data-store-category="${c}" class="${storeFilter===c?'active':''}" aria-pressed="${storeFilter===c}">${c}<i>${apps.filter(a=>inFilter(a,c)).length}</i></button>`).join('');
@@ -1561,7 +1598,7 @@
     window.ShytphoneActiveApp = name;
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
+    [galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
     // subscribed behind another view it became a second executor for tool calls
     // the chat was already answering, and two tool-result turns desynced the
     // conversation. Leaving any view drops it; the hub re-opens it per page.
@@ -1593,6 +1630,7 @@
     if (name === 'refocus') { refocusView?.classList.remove('hidden'); window.ShytphoneRefocus?.open(); }
     if (name === 'refocusPro') { refocusProView?.classList.remove('hidden'); window.RefocusPro?.open(); }
     if (name === 'records') { recordsView?.classList.remove('hidden'); window.ShytphoneRecords?.open(); }
+    if (name === 'nightmare') { nightmareView?.classList.remove('hidden'); window.NightmareApp?.open(); }
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
     if (name === 'rumiDaily') { rumiDailyView?.classList.remove('hidden'); window.RumiIntegration?.openView?.(); }
     if (name === 'orbiAi') {
@@ -1629,7 +1667,7 @@
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));    try { window.RumiAi?.close?.(); } catch (_) {}
+    [galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));    try { window.RumiAi?.close?.(); } catch (_) {}
     try { window.ClaudeRumiApp?.close?.(); } catch (_) {}
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
@@ -1665,7 +1703,7 @@
     if (refocusView && !refocusView.classList.contains('hidden') && window.ShytphoneRefocus?.back?.()) return true;
     if (refocusProView && !refocusProView.classList.contains('hidden') && window.RefocusPro?.back?.()) return true;
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].some(v=>v&&!v.classList.contains('hidden'));    if(!anyOpen)return false;
+    const anyOpen=[galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetsView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].some(v=>v&&!v.classList.contains('hidden'));    if(!anyOpen)return false;
     closeApp();
     return true;
   }

@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/docs/schemas/nightmare-pack.schema.json",
+  "title": "Nightmare question pack",
+  "description": "Data-only question packs for Nightmare. Never contains executable content.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "pack_id", "pack_name", "version", "minimum_engine_version", "questions"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "pack_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$",
+      "description": "Stable id. A new version of the same pack keeps it."
+    },
+    "pack_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "version": { "type": "integer", "minimum": 1 },
+    "minimum_engine_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "Oldest Nightmare that can read this pack. Nightmare refuses packs it is too old for."
+    },
+    "description": { "type": "string", "maxLength": 400 },
+    "source": { "type": "string", "maxLength": 200 },
+    "questions": { "type": "array", "minItems": 1, "maxItems": 20000, "items": { "$ref": "#/$defs/question" } }
+  },
+  "$defs": {
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 400 }
+      }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "question", "explanation", "correct_answers"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Unique inside the pack." },
+        "type": {
+          "enum": ["single_select", "multi_select", "true_false", "assertion_reason", "match_pairs", "numerical", "statement_based"]
+        },
+        "subject": { "type": "string", "maxLength": 60 },
+        "chapter": { "type": "string", "maxLength": 80 },
+        "topic": { "type": "string", "maxLength": 80 },
+        "difficulty": { "enum": ["easy", "medium", "hard"] },
+        "question": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "options": { "type": "array", "minItems": 2, "maxItems": 8, "items": { "$ref": "#/$defs/option" } },
+        "matches": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/option" },
+          "description": "Right-hand column for match_pairs."
+        },
+        "statements": {
+          "type": "array",
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/option" },
+          "description": "Optional numbered statements for statement_based / assertion_reason."
+        },
+        "correct_answers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "type": "string", "maxLength": 32 },
+          "description": "Option ids. match_pairs entries are \"L=R\"."
+        },
+        "tolerance": {
+          "type": "number",
+          "minimum": 0,
+          "description": "numerical only: how far from the expected value still counts as correct."
+        },
+        "explanation": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "source": { "type": "string", "maxLength": 200 },
+        "image": { "type": "string", "format": "uri", "description": "Optional https image/diagram URL." },
+        "enabled": { "type": "boolean" }
+      }
+    }
+  }
+}

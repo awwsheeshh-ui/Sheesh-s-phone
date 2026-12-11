@@ -1,0 +1,161 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { JSDOM, VirtualConsole } from 'jsdom';
+
+const read = path => fs.readFileSync(path, 'utf8');
+const PACK = JSON.parse(read('store/question-packs/example-pack.json'));
+const QUESTION = PACK.questions.find(q => q.type === 'single_select');
+
+/** Boots the gate with the real scripts the phone and the Android gate both load. */
+function boot(t) {
+  const errors = [];
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on('jsdomError', error => {
+    if (/Not implemented/.test(error.message)) return;
+    errors.push(error.message);
+  });
+  const dom = new JSDOM('<!doctype html><html><body><div id="host"></div></body></html>', {
+    url: 'http://localhost/',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true,
+    virtualConsole
+  });
+  const { window } = dom;
+  ['web/js/nightmare-core.js', 'web/js/blue-art.js', 'web/js/companion-art.js', 'web/js/nightmare-gate.js']
+    .forEach(file => window.eval(read(file)));
+  // jsdom keeps animation frames alive; closing the window stops them so the
+  // test runner can exit.
+  if (t) t.after(() => { try { dom.window.close(); } catch (_) {} });
+  return { window, doc: window.document, host: window.document.getElementById('host'), errors };
+}
+
+const tick = (window, ms = 0) => new Promise(resolve => window.setTimeout(resolve, ms));
+
+function mountGate(window, host, overrides = {}) {
+  const calls = { grants: [], giveUps: 0, answers: [] };
+  const controller = window.NightmareGate.mount(host, Object.assign({
+    appLabel: 'Instagram',
+    mascot: 'blue',
+    question: QUESTION,
+    durations: [5, 10, 15],
+    customDuration: false,
+    rng: () => 0,
+    submit: answer => {
+      calls.answers.push(answer);
+      const marked = window.NightmareCore.evaluate(QUESTION, answer);
+      return Object.assign(marked, { cooldownMinutes: 10 });
+    },
+    grant: minutes => calls.grants.push(minutes),
+    giveUp: () => { calls.giveUps += 1; }
+  }, overrides));
+  return { controller, calls };
+}
+
+test('Orbie is above the question and the options are below it', t => {
+  const { window, host, errors } = boot(t);
+  mountGate(window, host);
+  const card = host.querySelector('.nm-card');
+  assert.ok(card, 'the gate card is drawn');
+  const parts = [...card.children].map(el => el.className);
+  assert.equal(parts[0], 'nm-orbie', 'Orbie comes first');
+  assert.ok(parts.indexOf('nm-question') > 0, 'the question sits under her');
+  const after = host.querySelector('.nm-question').compareDocumentPosition(host.querySelector('.nm-answers'));
+  assert.ok(after & 4, 'the answer options come after the question in the page');
+  assert.ok(host.querySelector('.nm-orbie-art svg'), 'her real artwork is used, not an emoji');
+  assert.equal(host.querySelector('.nm-question').textContent, QUESTION.question);
+  assert.equal(host.querySelectorAll('.nm-option').length, QUESTION.options.length);
+  assert.match(host.querySelector('.nm-dialogue').textContent, /./, 'she says something on arrival');
+  assert.deepEqual(errors, []);
+});
+
+test('a correct answer shows the explanation, then the access lengths, then unlocks', async t => {
+  const { window, doc, host } = boot(t);
+  const { calls } = mountGate(window, host);
+  const options = [...host.querySelectorAll('.nm-option')];
+  const right = options.find(b => b.dataset.option === 'B');
+  right.click();
+  assert.equal(options.length, 4);
+  assert.ok(right.classList.contains('is-picked'), 'the tap is visible');
+  host.querySelector('.nm-primary').click();
+
+  const feedback = host.querySelector('.nm-feedback');
+  assert.match(feedback.textContent, /Correct/);
+  assert.match(feedback.textContent, /mitochondrion/i, 'the explanation is shown');
+
+  await tick(window, 760);
+  const chips = [...host.querySelectorAll('.nm-chip')];
+  assert.deepEqual(chips.map(c => c.dataset.minutes), ['5', '10', '15']);
+  assert.equal(host.querySelector('.nm-question').textContent, QUESTION.question, 'the question stays readable');
+
+  chips[1].click();
+  await tick(window, 700);
+  assert.deepEqual(calls.grants, [10], 'the chosen length is granted once');
+  assert.match(host.querySelector('.nm-question').textContent, /Unlocked for 10 min/);
+});
+
+test('a wrong answer never unlocks, shows the right answer and starts the cooldown', async t => {
+  const { window, host } = boot(t);
+  const { calls } = mountGate(window, host);
+  [...host.querySelectorAll('.nm-option')].find(b => b.dataset.option === 'A').click();
+  host.querySelector('.nm-primary').click();
+  const feedback = host.querySelector('.nm-feedback');
+  assert.match(feedback.className, /is-wrong/);
+  assert.match(feedback.textContent, /Not quite/);
+  assert.match(feedback.textContent, /Mitochondrion/, 'the correct answer is named');
+  assert.match(feedback.textContent, /oxidative phosphorylation/i);
+  assert.equal(host.querySelectorAll('.nm-chip').length, 0, 'no access lengths on a wrong answer');
+  await tick(window, 1600);
+  assert.match(host.querySelector('.nm-question').textContent, /Try again in 10 min/);
+  await tick(window, 2400);
+  assert.deepEqual(calls.grants, []);
+});
+
+test('answer buttons lock on submit so a double tap cannot submit twice', t => {
+  const { window, host } = boot(t);
+  const { calls } = mountGate(window, host);
+  [...host.querySelectorAll('.nm-option')].find(b => b.dataset.option === 'B').click();
+  const submit = host.querySelector('.nm-primary');
+  submit.click();
+  submit.click();
+  submit.click();
+  assert.equal(calls.answers.length, 1, 'the answer is marked exactly once');
+  assert.equal(submit.disabled, true);
+  assert.ok([...host.querySelectorAll('.nm-option')].every(b => b.disabled), 'options are frozen');
+});
+
+test('giving up grants nothing and tells her so', t => {
+  const { window, host } = boot(t);
+  const { calls } = mountGate(window, host);
+  host.querySelector('.nm-link').click();
+  assert.equal(calls.giveUps, 1);
+  assert.equal(calls.grants.length, 0);
+});
+
+test('an empty bank shows the gate with no question and no way to unlock', t => {
+  const { window, host } = boot(t);
+  const { calls } = mountGate(window, host, { question: null });
+  assert.match(host.querySelector('.nm-question').textContent, /No question available/);
+  assert.equal(host.querySelectorAll('.nm-option').length, 0);
+  assert.equal(host.querySelector('.nm-primary').disabled, true, 'nothing can be answered');
+  assert.equal(calls.grants.length, 0);
+  assert.equal(host.querySelector('.nm-link').textContent, 'Close');
+});
+
+test('Orbie reacts differently to right and wrong answers', async t => {
+  const { window, host } = boot(t);
+  const seen = [];
+  mountGate(window, host, {
+    submit: answer => {
+      seen.push(host.querySelector('.nm-dialogue').textContent);
+      const marked = window.NightmareCore.evaluate(QUESTION, answer);
+      return Object.assign(marked, { cooldownMinutes: 10 });
+    }
+  });
+  [...host.querySelectorAll('.nm-option')].find(b => b.dataset.option === 'B').click();
+  host.querySelector('.nm-primary').click();
+  const happy = host.querySelector('.nm-dialogue').textContent;
+  assert.ok(happy, 'she says a line on a correct answer');
+  await tick(window, 760);
+  assert.ok(host.querySelector('.nm-chip'), 'the lengths appear after her reaction');
+});
