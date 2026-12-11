@@ -58,6 +58,35 @@
           "sha256": "c4903e0e616e88d276891a78c753a4c6f55c8b5b5a207407f3bbb7c694261d9f"
         }
       }
+    },
+    {
+      "id": "shytstore-pro",
+      "name": "ShytStore Pro",
+      "version": "1.0.0",
+      "category": "Utilities",
+      "description": "Standalone ShytStore Pro app for managing and installing apps independently of Sheesh's Phone.",
+      "iconUrl": null,
+      "screenshots": [],
+      "changelog": [
+        "First standalone ShytStore Pro Android release.",
+        "Installs independently of Sheesh's Phone."
+      ],
+      "platforms": {
+        "internal": {
+          "available": true,
+          "status": "available",
+          "packageUrl": null
+        },
+        "android": {
+          "available": true,
+          "status": "available",
+          "packageName": "com.awwsheeshh.shytstorepro",
+          "versionCode": 1,
+          "minSdk": 24,
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/shytstore-pro-v1.0.0/shytstore-pro.apk",
+          "sha256": "04e23015a46c09e423f6a772f349d294e9e32d78739476b8989306f2109dd2b5"
+        }
+      }
     }
   ]
 }
