@@ -123,7 +123,9 @@ The automation account cannot change repository settings, so two switches must b
 set once in the GitHub UI:
 
 1. **Settings → General → Pull requests → Allow auto-merge** — must be on.
-   Until then `auto-merge.yml` fails with an explicit message and merges nothing.
+   Until then `auto-merge.yml` checks the repository capability, prints a warning
+   with these instructions, and merges nothing (the run stays green instead of
+   pretending the queue exists).
 2. **Settings → Rules → Rulesets → New branch ruleset → Import**
    `.github/rulesets/main-protection.json` — requires a pull request, blocks
    deletion and force-pushes, and requires the `ci-gate` check.

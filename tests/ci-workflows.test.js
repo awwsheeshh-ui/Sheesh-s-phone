@@ -123,6 +123,7 @@ test('the auto-merge workflow cannot bypass review, protections or failing check
   assert.ok(!/pr review/.test(raw), 'never approves a pull request');
   assert.ok(raw.includes('bash scripts/pr-gate.sh'), 'waits for real check evidence first');
   assert.ok(raw.includes('gh pr merge "$PR_NUMBER" --auto --squash'), 'uses native auto-merge');
+  assert.match(raw, /allow_auto_merge/, 'checks the repository capability before queueing');
   assert.ok(raw.indexOf('pr-gate.sh') < raw.indexOf('--auto'), 'checks run before the merge is queued');
   assert.ok(!/pull_request_target/.test(raw), 'never runs with secrets on pull_request_target');
 });

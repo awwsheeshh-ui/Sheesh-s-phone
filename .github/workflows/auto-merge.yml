@@ -64,15 +64,29 @@ jobs:
           WAIT_SECONDS: '2100'
         run: bash scripts/pr-gate.sh
 
-      - name: Queue the native auto-merge
+      - name: Check that the repository allows auto-merge
+        id: capability
         if: env.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ENABLED="$(gh api "repos/${{ github.repository }}" --jq '.allow_auto_merge')"
+          echo "allow_auto_merge=$ENABLED"
+          echo "enabled=$ENABLED" >> "$GITHUB_OUTPUT"
+          if [ "$ENABLED" != "true" ]; then
+            echo "::warning::Auto-merge is disabled for this repository. Enable Settings → General → Pull requests → Allow auto-merge, and load .github/rulesets/main-protection.json. Nothing was merged."
+          fi
+
+      - name: Queue the native auto-merge
+        if: env.ok == 'true' && steps.capability.outputs.enabled == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           if ! gh pr merge "$PR_NUMBER" --auto --squash; then
-            echo "::error::Auto-merge could not be enabled. Repository setting 'Allow auto-merge' must be on (Settings → General → Pull requests). Nothing was merged."
+            echo "::error::Auto-merge could not be enabled. Nothing was merged."
             exit 1
           fi
           gh pr view "$PR_NUMBER" --json autoMergeRequest --jq '.autoMergeRequest'
