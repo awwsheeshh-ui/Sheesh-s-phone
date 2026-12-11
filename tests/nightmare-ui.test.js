@@ -21,7 +21,8 @@ test('NEETMARE screens scroll and both switches save and respond to taps', async
     async listInstalledApps() { return { apps: [
       { packageName: 'com.example.study', label: 'Study app' },
       { packageName: 'com.example.scroll', label: 'Endless Scroll' }
-    ] }; }
+    ] }; },
+    async checkPackUpdates() { return { result: { installed: ['neet-biology-starter'], skipped: [], errors: [] } }; }
   } } };
   window.eval(read('web/js/nightmare-core.js'));
   window.eval(read('web/js/nightmare.js'));
@@ -29,6 +30,8 @@ test('NEETMARE screens scroll and both switches save and respond to taps', async
 
   const master = window.document.querySelector('[data-toggle-enable]');
   assert.ok(master);
+  assert.ok(window.document.querySelector('.nm-status-row strong')?.textContent.includes('NEETMARE master switch'), 'master status is visibly rendered with the settings rows');
+  assert.ok([...window.document.querySelectorAll('.nm-status-row strong')].some(el => el.textContent.includes('Android app access · Granted')), 'Android permission status is always visible');
   master.click();
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(window.NightmareApp.state.settings.enabled, true, 'master switch turns NEETMARE on');
@@ -50,6 +53,25 @@ test('NEETMARE screens scroll and both switches save and respond to taps', async
   assert.deepEqual(Array.from(window.NightmareApp.state.settings.protectedApps), [], 'switching off leaves the app unselected');
   assert.equal(appSwitch.getAttribute('aria-checked'), 'false');
   assert.equal(appSwitch.closest('.nm-app-row').querySelector('.nm-app-state').textContent, 'Questions off · untouched');
+
+  window.document.querySelector('[data-back]').click();
+  window.document.querySelector('[data-goto="packs"]').click();
+  window.document.querySelector('[data-check]').click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(window.document.getElementById('nightmareToast').textContent, 'Installed 1 pack update.', 'nested Android plugin results report successful Shytstore installs');
+
+  window.document.querySelector('[data-import]').click();
+  let chooserWasAttached = false;
+  window.HTMLInputElement.prototype.click = function () {
+    if (this.type === 'file') chooserWasAttached = this.isConnected;
+  };
+  window.document.querySelector('[data-file]').click();
+  const chooser = window.document.querySelector('.nm-form input[type="file"]');
+  assert.ok(chooser && chooser.isConnected, 'file picker input is mounted in the import form');
+  assert.equal(chooserWasAttached, true, 'native file picker is opened from an attached input');
+  window.document.querySelector('[data-save]').click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.match(window.document.querySelector('[data-result]').textContent, /Choose a JSON file or paste/, 'empty import explains what to do instead of silently doing nothing');
 
   const css = read('web/css/nightmare.css');
   assert.match(css, /#nightmareView\s*\{[^}]*overflow-y:\s*auto/s, 'the NEETMARE screen itself scrolls');
