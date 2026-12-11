@@ -137,6 +137,7 @@ test('the CI gate is the always-on required check and shares one implementation 
   const gateScript = fs.readFileSync('scripts/pr-gate.sh', 'utf8');
   assert.match(gateScript, /check-runs/, 'reads real check runs for the head commit');
   assert.match(gateScript, /::error::Blocking checks failed/, 'fails on any failed check');
+  assert.match(gateScript, /SETTLE_SECONDS/, 'a pull request that starts no workflow still passes');
   const ruleset = JSON.parse(fs.readFileSync('.github/rulesets/main-protection.json', 'utf8'));
   const required = ruleset.rules.find(rule => rule.type === 'required_status_checks');
   assert.deepEqual(required.parameters.required_status_checks.map(check => check.context), ['ci-gate']);

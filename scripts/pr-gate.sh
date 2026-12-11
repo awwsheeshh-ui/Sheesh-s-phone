@@ -21,6 +21,10 @@
 set -euo pipefail
 
 : "${GITHUB_REPOSITORY:?}"
+# A pull request that touches nothing a pipeline watches starts no other workflow.
+# After SETTLE_SECONDS of seeing no checks at all, the gate passes instead of
+# blocking that PR forever.
+SETTLE_SECONDS="${SETTLE_SECONDS:-240}"
 : "${HEAD_SHA:?}"
 PR_NUMBER="${PR_NUMBER:-?}"
 GATE_NAME="${GATE_NAME:-ci-gate}"
@@ -32,7 +36,8 @@ ok_conclusions=" success neutral skipped "
 
 stable=0
 previous=-1
-deadline=$(( $(date +%s) + WAIT_SECONDS ))
+started=$(date +%s)
+deadline=$(( started + WAIT_SECONDS ))
 
 echo "Watching check runs for ${HEAD_SHA} (PR #${PR_NUMBER})"
 
@@ -46,6 +51,11 @@ while :; do
   if [ -n "$failed" ]; then
     echo "::error::Blocking checks failed: $failed"
     exit 1
+  fi
+
+  if [ "$total" -eq 0 ] && [ $(( $(date +%s) - started )) -ge "$SETTLE_SECONDS" ]; then
+    echo "No workflow was triggered by this pull request; nothing to block on."
+    exit 0
   fi
 
   if [ "$pending" -eq 0 ] && [ "$total" -gt 0 ] && [ "$total" -eq "$previous" ]; then
