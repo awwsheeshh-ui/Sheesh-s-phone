@@ -8,7 +8,7 @@ name: Build standalone Syllabus Tracker Android APK
 on:
   push:
     branches: [main]
-    paths: &tracker-paths
+    paths:
       - 'syllabus-tracker-standalone/**'
       - 'web/js/records.js'
       - 'web/js/records-model.js'
@@ -24,8 +24,24 @@ on:
       - '.github/workflows/build-syllabus-tracker.yml'
       - '.github/workflows/reusable-android-build.yml'
       - '.github/workflows/reusable-shytstore-publish.yml'
+
   pull_request:
-    paths: *tracker-paths
+    paths:
+      - 'syllabus-tracker-standalone/**'
+      - 'web/js/records.js'
+      - 'web/js/records-model.js'
+      - 'web/css/app.css'
+      - 'web/assets/syllabus-tracker-logo.png'
+      - 'scripts/sync-standalone-tracker.mjs'
+      - 'android/settings.gradle'
+      - 'android/build.gradle'
+      - 'android/gradle.properties'
+      - 'android/gradle/wrapper/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-syllabus-tracker.yml'
+      - '.github/workflows/reusable-android-build.yml'
+      - '.github/workflows/reusable-shytstore-publish.yml'
   workflow_dispatch:
     inputs:
       release:

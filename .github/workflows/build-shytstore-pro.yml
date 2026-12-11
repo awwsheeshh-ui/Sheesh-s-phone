@@ -6,7 +6,7 @@ name: Build ShytStore Pro APK
 on:
   pull_request:
     branches: [main]
-    paths: &shytstore-pro-paths
+    paths:
       - 'shytstore-pro-standalone/**'
       - 'android/settings.gradle'
       - 'android/build.gradle'
@@ -17,9 +17,20 @@ on:
       - '.github/workflows/build-shytstore-pro.yml'
       - '.github/workflows/reusable-android-build.yml'
       - '.github/workflows/reusable-shytstore-publish.yml'
+
   push:
     branches: [main]
-    paths: *shytstore-pro-paths
+    paths:
+      - 'shytstore-pro-standalone/**'
+      - 'android/settings.gradle'
+      - 'android/build.gradle'
+      - 'android/gradle.properties'
+      - 'android/gradle/wrapper/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-shytstore-pro.yml'
+      - '.github/workflows/reusable-android-build.yml'
+      - '.github/workflows/reusable-shytstore-publish.yml'
   workflow_dispatch:
     inputs:
       release:

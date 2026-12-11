@@ -6,7 +6,7 @@ name: Validate Shytphone
 on:
   push:
     branches: [feat/journal-notebook-studio]
-    paths: &validate-paths
+    paths:
       - "tgcloud/**"
       - "web/**"
       - "scripts/**"
@@ -16,9 +16,19 @@ on:
       - "package-lock.json"
       - ".github/workflows/validate.yml"
       - ".github/workflows/reusable-node-checks.yml"
+
   pull_request:
     branches: [main]
-    paths: *validate-paths
+    paths:
+      - "tgcloud/**"
+      - "web/**"
+      - "scripts/**"
+      - "tests/**"
+      - "tgcloud.jsonc"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/validate.yml"
+      - ".github/workflows/reusable-node-checks.yml"
 
 permissions:
   contents: read

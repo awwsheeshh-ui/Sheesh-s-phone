@@ -5,10 +5,11 @@ name: Build standalone Re-Focus Android APK
 on:
   push:
     branches: [main]
-    paths: &refocus-paths
+    paths:
       - 'refocus-standalone/**'
       - 'web/js/refocus.js'
       - 'web/css/refocus.css'
+
       # Shared build-system inputs: the standalone module is compiled by the same
       # Gradle wrapper and included from the same settings file.
       - 'android/settings.gradle'
@@ -21,7 +22,10 @@ on:
       - '.github/workflows/reusable-android-build.yml'
       - '.github/workflows/reusable-shytstore-publish.yml'
   pull_request:
-    paths: *refocus-paths
+    paths:
+      - 'refocus-standalone/**'
+      - 'web/js/refocus.js'
+      - 'web/css/refocus.css'
   workflow_dispatch:
     inputs:
       release:
