@@ -33,7 +33,9 @@ test('ShytStore detail page has an opaque surface and responsive Play Store layo
 
 test('Re-Focus reflows its home, timer, camera and editor in landscape', () => {
   assert.match(refocusCss, /@media\(orientation:landscape\) and \(min-width:600px\)/);
-  assert.match(refocusCss, /grid-template-columns:minmax\(0,1\.18fr\) minmax\(260px,\.82fr\)/);
+  // Landscape puts the tabs in a left rail so the short viewport keeps its height
+  // for content (see tests/refocus-landscape.test.js for the full contract).
+  assert.match(refocusCss, /grid-template-areas:"rail top" "rail tabs" "rail body" "rail cta"/);
   assert.match(refocusCss, /#refocusView \.rf-stage\{[\s\S]*?grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
   assert.equal(standaloneCss, refocusCss);
   assert.match(phoneManifest, /android:screenOrientation="fullSensor"/);
@@ -44,7 +46,8 @@ test('Re-Focus is available inside Sheesh’s Phone and as a standalone Android 
   const app = storeManifest.apps.find(x => x.id === 're-focus');
   assert.equal(app.platforms.internal.available, true);
   assert.equal(app.platforms.android.available, true);
-  assert.equal(app.platforms.android.versionCode, 1);
+  // Aligned with the live Shytstore entry (Re-Focus 1.0.1 ships versionCode 2).
+  assert.equal(app.platforms.android.versionCode, 2);
 });
 
 test('Sheesh’s Phone release workflow publishes only the signed APK', () => {
