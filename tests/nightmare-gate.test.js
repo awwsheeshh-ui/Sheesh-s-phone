@@ -159,3 +159,31 @@ test('Orbie reacts differently to right and wrong answers', async t => {
   await tick(window, 760);
   assert.ok(host.querySelector('.nm-chip'), 'the lengths appear after her reaction');
 });
+
+test('the empty gate host never blocks the phone underneath', async t => {
+  const { window, host } = boot(t);
+  const css = read('web/css/nightmare.css');
+  assert.match(css, /#nightmareGateHost\s*\{[^}]*display:\s*none/, 'the host is out of the layout until a gate exists');
+  assert.match(css, /#nightmareGateHost\.nm-live\s*\{[^}]*display:\s*block/, 'and only a live gate makes it visible');
+
+  const gate = mountGate(window, host);
+  assert.ok(host.classList.contains('nm-live'), 'a mounted gate is interactive');
+  assert.ok(host.querySelector('.nm-gate'));
+  gate.controller.close();
+  await tick(window, 300);
+  assert.equal(host.querySelector('.nm-gate'), null, 'the gate leaves the DOM');
+  assert.equal(host.classList.contains('nm-live'), false, 'and the host stops taking touches again');
+});
+
+test('a second mount keeps the host interactive after the first one leaves', async t => {
+  const { window, host } = boot(t);
+  const first = mountGate(window, host);
+  const second = mountGate(window, host);
+  await tick(window, 300);
+  assert.ok(host.querySelector('.nm-gate'), 'the newer gate is still there');
+  assert.ok(host.classList.contains('nm-live'), 'the leaving gate cannot switch the host off');
+  second.controller.close();
+  await tick(window, 300);
+  assert.equal(host.classList.contains('nm-live'), false);
+  assert.ok(first);
+});
