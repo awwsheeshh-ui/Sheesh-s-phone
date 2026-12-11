@@ -1,0 +1,175 @@
+NIGHTMARE — implementation instructions and change summary
+===========================================================
+
+Repository : awwsheeshh-ui/Sheesh-s-phone
+App name   : Nightmare
+Character  : Orbie (the phone's existing Orbie crew — Rumi / BLUE / GREY)
+Scope      : always-on question-based access gate, plus Shytstore delivery of
+             question packs. REGAIN and Rumi are untouched.
+
+The companion patch file in this folder is NIGHTMARE_IMPLEMENTATION.patch
+(`git apply --3way NIGHTMARE_IMPLEMENTATION.patch`). It was generated from the
+same commit that adds this file, so it does not contain itself, nor this file.
+Everything else in the commit is in it.
+
+-------------------------------------------------------------------------------
+1. What this adds
+-------------------------------------------------------------------------------
+
+* Nightmare app inside Sheesh's Phone, listed in Shytstore and on the home grid.
+* One question before every new access period, for the apps the user chooses.
+* Correct answer -> the user picks a length -> only that app is unlocked.
+* Wrong answer -> the correct answer + explanation, a cooldown, no access.
+* Give up -> nothing is unlocked and the attempt ends.
+* Access is stored as wall-clock time, so it survives backgrounding, screen-off,
+  process death and reboot, and expires without any timer.
+* Question packs are data: empty by default, manual import, and automatic
+  Shytstore updates over HTTPS with SHA-256 and schema checks.
+* Orbie is the phone's real character: the gate mounts the active Orbie
+  (BLUE/GREY through the live jelly renderer, Rumi through her SVG) with
+  expressions, a line per event, and a smooth enter/exit. Her floating window and
+  saved visibility are never modified.
+* Shytstore now shows the phone's own update in the store, and an installed
+  Android app shows an explicit "Update to vX" action with its installed version.
+
+-------------------------------------------------------------------------------
+2. Files
+-------------------------------------------------------------------------------
+
+Web (in-phone UI):
+  web/js/nightmare-core.js           rules: settings, packs, marking, selection,
+                                     grants/cooldowns, Orbie's reaction table
+  web/js/nightmare-gate.js           the gate UI (Orbie above, question, options,
+                                     feedback, lengths) — one renderer used by the
+                                     phone, the Android gate page and the tests
+  web/js/nightmare.js                Nightmare settings screen
+  web/js/nightmare-gate-page.js      bridge between the bundled gate page and the
+                                     Android gate activity
+  web/nightmare-gate.html            the page the gate activity loads from assets
+  web/css/nightmare.css              gate + settings styles (all .nm-* / #nightmareView)
+  web/js/app.js                      route, store card, store phone-update row,
+                                     explicit update labels
+  web/index.html                     launcher tile, view, css/script links,
+                                     #storePhoneUpdate row
+  web/css/app.css                    styles for the store phone-update row
+  web/assets/syllabus-tracker-logo.png + mipmaps
+                                     the TRACKER logo you supplied (replaces the
+                                     earlier generated one)
+
+Android (enforcement):
+  android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/
+    NightmareBank.kt        validate / mark / choose (mirrors nightmare-core.js)
+    NightmareStore.kt       settings, packs, access, history, seen ring
+    NightmareEngine.kt      decide / grant / cooldown / revoke / purge
+    NightmarePackUpdater.kt manifest fetch, allow-list, SHA-256, atomic install
+    NightmareService.kt     accessibility service (window state only)
+    NightmareGateActivity.kt the gate activity hosting the bundled page
+    NightmarePlugin.kt      Capacitor bridge for the settings screen
+    NightmarePrefs.kt       SharedPreferences seam
+  android/app/src/main/AndroidManifest.xml          service + activity
+  android/app/src/main/res/xml/nightmare_accessibility_config.xml
+  android/app/src/main/res/values/strings.xml       permission description
+  android/app/src/main/java/.../MainActivity.kt     plugin registration
+
+Question packs / Shytstore:
+  docs/schemas/nightmare-pack.schema.json
+  store/question-packs/manifest.json      published packs (empty by design)
+  store/question-packs/example-pack.json  template with one question per type
+                                          (NOT published, never auto-installs)
+  store/manifest.json                     new `nightmare` catalog entry (internal)
+
+Tests:
+  tests/nightmare-core.test.js       11 tests
+  tests/nightmare-gate.test.js        7 tests (jsdom, real scripts)
+  tests/nightmare-packs.test.js       5 tests (schema/manifest)
+  tests/shytstore-phone-update.test.js 2 tests
+  tests/fixtures/nightmare-cases.json  shared marking fixtures (web + Kotlin)
+  android/app/src/test/java/.../NightmareUnitTest.kt  12 JVM tests
+
+Docs:
+  docs/NIGHTMARE.md                     architecture, storage, permissions, limits
+  docs/NIGHTMARE_QUESTION_AUTHORING.md  the agent/content protocol
+
+-------------------------------------------------------------------------------
+3. How to install / enable it
+-------------------------------------------------------------------------------
+
+1. Build the phone app as usual (`npm ci && npx cap sync android`, CI does this).
+2. Open Nightmare from the home grid (or Shytstore).
+3. Turn Nightmare on.
+4. "Open settings" on the permission card, then Android Settings ->
+   Accessibility -> "Sheesh's Phone — Nightmare question gate" -> on.
+5. Protected apps -> choose the apps to gate. Nothing is protected by default;
+   study and essential apps are never pre-selected.
+6. Question packs -> import a pack (or Check Shytstore once packs are published).
+   Until a pack is installed the gate stays closed and says why.
+7. Optional: Access rules to change the lengths offered and the cooldown.
+8. To stop everything: "Turn Nightmare off everywhere" (also clears unlocks).
+
+-------------------------------------------------------------------------------
+4. How the pieces work
+-------------------------------------------------------------------------------
+
+Decision (NightmareEngine.decide):
+  off            -> no gate
+  not protected  -> no gate
+  grant valid    -> no gate (until epoch time passes)
+  cooldown valid -> gate, cooldown screen, no question
+  otherwise      -> gate with a question
+
+Gate:
+  NightmareService sees TYPE_WINDOW_STATE_CHANGED, checks the decision, goes
+  home, then starts NightmareGateActivity. The activity picks a question
+  (skipping recently seen ids), opens assets/public/nightmare-gate.html in a
+  WebView with JavaScript and file access on, network loads blocked, and exposes
+  a small bridge: payload / submit / grant / giveUp / ready. Marking happens in
+  Kotlin (NightmareBank); the page only renders. A wrong answer starts the
+  cooldown immediately. A correct answer shows the lengths; picking one grants
+  that app only and relaunches just that package. Back = give up.
+
+Storage: one SharedPreferences file `nightmare_native`, keys
+  nightmare.settings / nightmare.packs / nightmare.access / nightmare.history /
+  nightmare.seen. Separate from `refocus_native` and Rumi.
+
+Question packs:
+  Manual import validates the whole pack and writes nothing when it fails.
+  Shytstore check reads store/question-packs/manifest.json over HTTPS from an
+  allow-listed host, downloads only newer packs, verifies SHA-256, validates, and
+  installs atomically. Manual packs are never replaced by downloads; history is
+  never touched by an update.
+
+-------------------------------------------------------------------------------
+5. Testing
+-------------------------------------------------------------------------------
+
+Run locally:
+  npm run check
+  npm test                       # includes all four new JS suites
+  node --test tests/nightmare-core.test.js
+  node --test tests/nightmare-gate.test.js
+  node --test tests/nightmare-packs.test.js
+
+In CI (pull request):
+  validate                       repository checks + all node tests
+  verify-and-build-debug         compiles the module and runs NightmareUnitTest
+  build (Syllabus Tracker/Refocus) regression builds
+
+Not performed here: any physical Android device test, and therefore no claim of
+reliable enforcement on hardware. The accessibility service, the gate activity
+and the WebView bridge are compiled and unit-tested but need a real phone with
+the service enabled — see docs/NIGHTMARE.md, "Enforcement, honestly".
+
+-------------------------------------------------------------------------------
+6. Known limitations (stated, not hidden)
+-------------------------------------------------------------------------------
+
+* Android cannot force-stop another app. A gate built on Accessibility can be
+  bypassed by disabling the service, and aggressive battery managers may kill it;
+  the app never hides this.
+* Only the seven listed question types render. A new type needs an app release.
+* Nightmare does not publish an APK of its own: it is a built-in Shytstore app,
+  so "Install" in Shytstore means enabling it on the home grid. Question content
+  is the part that updates independently, through the pack manifest.
+* Nightmare state is device-local and deliberately excluded from cloud backup.
+* `releases/latest` stays owned by Sheesh's Phone releases (kept from the
+  previous change), so standalone app updates never shadow the phone updater.

@@ -33,7 +33,9 @@ test('the TRACKER logo is the app icon in the launcher and the store', () => {
   assert.equal(bytes.subarray(1, 4).toString('ascii'), 'PNG', 'logo is a real PNG');
   assert.ok(bytes.length > 4000 && bytes.length < 400000, 'logo is a sensible size');
   assert.match(html, /<img src="\/assets\/syllabus-tracker-logo\.png"/, 'launcher tile renders the logo');
-  const tile = html.slice(html.indexOf('data-open="records"') - 200, html.indexOf('data-open="records"') + 400);
+  const start = html.lastIndexOf('<button', html.indexOf('data-open="records"'));
+  const tile = html.slice(start, html.indexOf('</button>', html.indexOf('data-open="records"')) + 9);
+  assert.match(tile, /<img/, 'the tracker tile uses the published logo');
   assert.doesNotMatch(tile, /<svg/, 'no emoji or placeholder art in the tracker tile');
 
   const entry = manifest.apps.find(app => app.id === 'syllabus-tracker');
@@ -234,7 +236,7 @@ test('the Shytstore catalog lists Syllabus Tracker independently', () => {
 });
 
 test('Shytstore shows per-app identity, updates with a changelog, and keeps progress', () => {
-  assert.match(appJs, /const StoreRoutes=\{'re-focus':'refocus','syllabus-tracker':'records'\}/, 'remote apps map to their own in-phone route');
+  assert.match(appJs, /const StoreRoutes=\{'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare'\}/, 'remote apps map to their own in-phone route');
   assert.match(appJs, /const storeAppIcon=a=>a\?\.iconUrl/, 'a published logo is used when present');
   assert.match(appJs, /function storeUpdateSheet\(app,proceed\)/, 'changelog dialog exists');
   assert.match(appJs, /app\.changelog/, 'changelog comes from the catalog');
