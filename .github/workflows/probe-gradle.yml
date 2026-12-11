@@ -26,6 +26,10 @@ jobs:
           SDKMGR="$(command -v sdkmanager || echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager")"
           yes | "$SDKMGR" --licenses > /dev/null || true
           "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+      - name: Install dependencies and sync Capacitor
+        run: |
+          npm ci
+          npx cap sync android
       - name: Standalone module build
         run: |
           cd android
@@ -33,6 +37,13 @@ jobs:
           set +e
           ./gradlew :syllabus-tracker-standalone:assembleDebug --no-daemon --stacktrace > /tmp/standalone.log 2>&1
           echo "STANDALONE_EXIT=$?" >> "$GITHUB_ENV"
+          set -e
+      - name: Refocus module build
+        run: |
+          cd android
+          set +e
+          ./gradlew :refocus-standalone:assembleDebug --no-daemon > /tmp/refocus.log 2>&1
+          echo "REFOCUS_EXIT=$?" >> "$GITHUB_ENV"
           set -e
       - name: Phone unit tests
         run: |
@@ -48,13 +59,16 @@ jobs:
           ISSUE: 88
         run: |
           {
-            echo "probe run $GITHUB_RUN_ID — standalone_exit=${STANDALONE_EXIT:-?} phone_exit=${PHONE_EXIT:-?}"
+            echo "probe run $GITHUB_RUN_ID — standalone_exit=${STANDALONE_EXIT:-?} refocus_exit=${REFOCUS_EXIT:-?} phone_exit=${PHONE_EXIT:-?}"
             echo
             echo "=== standalone: failure markers ==="
             grep -aE "FAILURE|What went wrong|error:|Caused by|Could not|> [A-Z]|Execution failed" /tmp/standalone.log | head -n 80 || true
             echo
             echo "=== standalone: tail 80 ==="
             tail -n 80 /tmp/standalone.log || true
+            echo
+            echo "=== refocus: failure markers ==="
+            grep -aE "FAILURE|What went wrong|error:|Caused by|Execution failed|^> " /tmp/refocus.log | head -n 40 || true
             echo
             echo "=== phone: failure markers ==="
             grep -aE "FAILURE|What went wrong|error:|e: |Caused by|Execution failed" /tmp/phone.log | head -n 60 || true

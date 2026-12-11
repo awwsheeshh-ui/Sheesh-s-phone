@@ -37,6 +37,7 @@ import com.awwsheeshh.sheeshsphone.backup.LocalBackupProvider
 import com.awwsheeshh.sheeshsphone.backup.ModuleSchemaStateStore
 import com.awwsheeshh.sheeshsphone.backup.OmnitrixSecurityBackupRecord
 import com.awwsheeshh.sheeshsphone.backup.PreservedUnknownModuleEntry
+import com.awwsheeshh.sheeshsphone.backup.RecordsBackupModule
 import com.awwsheeshh.sheeshsphone.backup.UnknownModuleStore
 import org.json.JSONArray
 import org.json.JSONObject
