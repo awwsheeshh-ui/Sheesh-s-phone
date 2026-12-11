@@ -77,8 +77,10 @@
   background: var(--nm-surface); border: 1px solid var(--nm-line); border-radius: 16px;
   padding: 14px 16px; color: var(--nm-ink); text-align: left; cursor: pointer;
 }
-#nightmareView .nm-row-copy { display: grid; gap: 2px; }
+#nightmareView .nm-row-copy { display: grid; gap: 2px; flex: 1; min-width: 0; }
 #nightmareView .nm-row-copy small { color: var(--nm-muted); font-size: 12.5px; }
+#nightmareView .nm-status-row { cursor: default; min-height: 66px; }
+#nightmareView .nm-file-input { position: fixed; left: -10000px; top: 0; width: 1px; height: 1px; opacity: 0; }
 #nightmareView .nm-chev { color: var(--nm-muted); font-size: 20px; }
 
 #nightmareView .nm-action,
