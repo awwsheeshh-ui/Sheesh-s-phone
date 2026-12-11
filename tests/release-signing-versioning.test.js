@@ -145,25 +145,28 @@ test('GitHub Actions workflow enforces main-only release publishing, secret chec
   );
   assert.ok(wf.includes("if: success() && github.ref == 'refs/heads/main'"), 'Publish step must require success() and refs/heads/main');
   assert.match(wf, /permissions:\n  contents: read/, 'Workflow default permissions must be read-only');
-  assert.match(wf, /build-and-publish-release:\n[\s\S]*?permissions:\n      contents: write/, 'APK build job gets release permission only at job scope');
+  assert.match(wf, /verify-and-publish-release:\n[\s\S]*?permissions:\n      contents: write/, 'only the verifying/publishing job gets write permission');
+  const buildCall = wf.slice(wf.indexOf('build-and-publish-release:'), wf.indexOf('verify-and-publish-release:'));
+  assert.match(buildCall, /permissions:\n      contents: read/, 'the build itself stays read-only');
   assert.ok(!wf.slice(0, wf.indexOf('jobs:')).includes('contents: write'), 'Workflow default permissions must remain read-only');
 
   // Keystore cleanup follows the signed APK build; signature verification precedes metadata, upload and publish.
-  const buildIdx = wf.indexOf('Build signed Release APK only');
-  const cleanupIdx = wf.indexOf('Remove temporary release keystore');
+  const shared = read('.github/workflows/reusable-android-build.yml');
+  assert.ok(shared.indexOf('Decode release keystore') < shared.indexOf('./gradlew $TASKS'), 'the keystore is decoded only for the build');
+  assert.ok(shared.indexOf('Remove temporary keystore') > shared.indexOf('./gradlew $TASKS'), 'cleanup must follow the Gradle build');
   const verifyIdx = wf.indexOf('Verify signed Release APK and reject debug signing');
   const metadataIdx = wf.indexOf('Prepare APK release metadata and checksum');
   const uploadIdx = wf.indexOf('Upload signed release APK artifact');
   const publishIdx = wf.indexOf('Publish single-APK GitHub Release');
 
-  assert.ok(buildIdx > 0 && cleanupIdx > buildIdx, 'Cleanup must follow the Gradle release build');
-  assert.ok(verifyIdx > cleanupIdx, 'Verification must run after keystore cleanup');
+  assert.ok(verifyIdx > 0, 'the signed APK is verified in the follow-up job');
   assert.ok(metadataIdx > verifyIdx, 'Metadata/checksum must be generated after signature verification');
   assert.ok(uploadIdx > metadataIdx && publishIdx > uploadIdx, 'Only the verified APK may be uploaded and published');
   assert.ok(wf.includes('--draft') && wf.includes('--draft=false'), 'Release must be staged before publication');
-  assert.ok(wf.includes('if: always()'));
-  assert.ok(wf.includes('rm -f "${{ runner.temp }}/sheesh-release.jks"'));
-  assert.ok(wf.includes('Verify release build refuses missing signing credentials'));
+  assert.ok(shared.includes('if: always()'));
+  assert.ok(shared.includes('rm -f "${{ runner.temp }}/${{ inputs.signing-prefix }}-release.jks"'));
+  assert.ok(shared.includes('Verify release build refuses missing signing credentials'));
+  assert.match(wf, /verify-unsigned-guard: true/, 'the phone build keeps the unsigned-release guard');
   assert.ok(wf.includes('scripts/verify-release-signing.sh'));
   assert.ok(!wf.includes('bundleRelease'));
   assert.ok(!wf.includes('sheeshs-phone-debug.apk'));
@@ -215,37 +218,41 @@ test('ANDROID_BUILD.md documents APK-only secrets, versioning, verification, fin
 
 test('release job builds only the signed release APK and publishes exactly one APK asset', () => {
   const wf = read('.github/workflows/build-android.yml');
-  const releaseJob = wf.slice(wf.indexOf('build-and-publish-release:'));
+  const shared = read('.github/workflows/reusable-android-build.yml');
+  const releaseJob = wf.slice(wf.indexOf('build-and-publish-release:'), wf.indexOf('verify-and-publish-release:'));
   assert.ok(releaseJob.length > 0, 'release job must exist');
-  assert.match(releaseJob, /\.\/gradlew assembleRelease --no-daemon/, 'release job must build the release APK');
-  assert.match(releaseJob, /\.\/gradlew testDebugUnitTest --no-daemon/, 'release job must run the unit tests before building');
+  assert.match(releaseJob, /gradle-tasks: 'assembleRelease'/, 'release job must build the release APK');
+  assert.match(releaseJob, /unit-test-tasks: 'testDebugUnitTest'/, 'release job must run the unit tests before building');
+  assert.match(releaseJob, /sign: true/, 'the release build is the only job that gets the keystore');
+  assert.match(releaseJob, /allow-missing-secrets: false/, 'a release never silently falls back to debug signing');
+  assert.match(shared, /\/gradlew \$TASKS .*--no-daemon --stacktrace/, 'the shared workflow is what runs Gradle');
   assert.ok(!releaseJob.includes('assembleDebug'), 'release job must not build a debug APK');
   assert.ok(!releaseJob.includes('bundleRelease'), 'release job must not build an AAB');
-  assert.ok(!releaseJob.includes('app-debug.apk'), 'release job must not reference a debug APK');
 
   // Signature verification runs without a debug APK comparison input.
-  const verifyStep = releaseJob.slice(
-    releaseJob.indexOf('Verify signed Release APK and reject debug signing'),
-    releaseJob.indexOf('Prepare APK release metadata and checksum')
+  const verifyStep = wf.slice(
+    wf.indexOf('Verify signed Release APK and reject debug signing'),
+    wf.indexOf('Prepare APK release metadata and checksum')
   );
   assert.match(verifyStep, /verify-release-signing\.sh "\$RELEASE_APK"\s*$/m, 'verification must pass the release APK only');
   assert.ok(!verifyStep.includes('DEBUG_APK='), 'verification must not require a debug APK');
 
   // Exactly one APK is published: one release asset ended in .apk.
-  const publishStep = releaseJob.slice(releaseJob.indexOf('gh release create'), releaseJob.indexOf('gh release edit'));
+  const publishStep = wf.slice(wf.indexOf('gh release create'), wf.indexOf('gh release edit'));
   const apkAssets = [...publishStep.matchAll(/release-assets\/\S+\.apk\b/g)].map(m => m[0]);
   assert.deepEqual([...new Set(apkAssets)], ['release-assets/sheeshs-phone-release.apk'], 'release must attach exactly one APK');
   assert.ok(!publishStep.includes('.aab'), 'release must not attach an AAB');
 
   // The debug APK survives only in the verification job, which never runs a release.
   const verifyJob = wf.slice(wf.indexOf('verify-and-build-debug:'), wf.indexOf('build-and-publish-release:'));
-  assert.match(verifyJob, /testDebugUnitTest assembleDebug --no-daemon/, 'pull requests still package a debug APK');
-  assert.ok(!releaseJob.includes('assembleDebug'));
+  assert.match(verifyJob, /gradle-tasks: 'testDebugUnitTest assembleDebug'/, 'pull requests still package a debug APK');
+  assert.ok(!verifyJob.includes('sign: true'), 'the verification job never sees the keystore');
 });
 
-test('release and verification jobs are complementary so a main release never duplicates setup', () => {
+test('verification and release stay complementary and every gate still runs before publishing', () => {
   const wf = read('.github/workflows/build-android.yml');
-  const releaseJob = wf.slice(wf.indexOf('build-and-publish-release:'));
+  const shared = read('.github/workflows/reusable-android-build.yml');
+  const releaseJob = wf.slice(wf.indexOf('build-and-publish-release:'), wf.indexOf('verify-and-publish-release:'));
   const verifyJob = wf.slice(wf.indexOf('verify-and-build-debug:'), wf.indexOf('build-and-publish-release:'));
 
   // Verification job runs exactly when the release job does not: it is skipped
@@ -256,34 +263,42 @@ test('release and verification jobs are complementary so a main release never du
     'verification job must be the exact complement of the release job'
   );
   assert.ok(!verifyJob.includes('needs:'), 'verification job must not gate the release job');
+  assert.ok(!/^    needs:/m.test(releaseJob), 'the release build must not depend on a duplicated verification job');
 
-  // Everything the removed job used to guarantee now runs inside the release job,
-  // before the APK is uploaded or published.
+  // The gates that used to be inline now live in the shared workflow the release
+  // job calls, and the release job still opts into every one of them.
   for (const gate of [
     'npm ci',
     'npm run check',
     'npm test',
-    'testDebugUnitTest',
     'Verify release build refuses missing signing credentials',
-    'Validate required release signing secrets',
-    'Decode permanent release keystore',
-    'verify-release-signing.sh'
+    'Decode release keystore'
   ]) {
-    assert.ok(releaseJob.includes(gate), `release job must run its own gate: ${gate}`);
+    assert.ok(shared.includes(gate), `shared workflow must keep the gate: ${gate}`);
   }
+  assert.match(releaseJob, /run-repo-checks: true/);
+  assert.match(releaseJob, /verify-unsigned-guard: true/);
+  assert.match(releaseJob, /unit-test-tasks: 'testDebugUnitTest'/);
+  for (const secret of ['ANDROID_KEYSTORE_BASE64', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD']) {
+    assert.ok(releaseJob.includes(secret), `release job must pass ${secret} explicitly`);
+  }
+
+  // The follow-up job verifies, stages and publishes in that order, and does not
+  // repeat the npm test suite.
   const order = [
-    'npm test',
-    'Build signed Release APK only',
     'Verify signed Release APK and reject debug signing',
     'Prepare APK release metadata and checksum',
     'Upload signed release APK artifact',
     'Publish single-APK GitHub Release'
-  ].map(name => releaseJob.indexOf(name));
+  ].map(name => wf.indexOf(name));
   assert.ok(order.every((idx, i) => idx > 0 && (i === 0 || idx > order[i - 1])), 'release gates must run in order before publication');
+  const verifyPublishJob = wf.slice(wf.indexOf('verify-and-publish-release:'));
+  assert.ok(!verifyPublishJob.includes('npm test'), 'tests run once, in the build job');
+  assert.ok(!verifyPublishJob.includes('npm ci'), 'the publishing job installs nothing it does not need');
 
-  // One job means one setup: the release job must not depend on another job that
-  // repeats checkout/npm/Gradle work, and nothing may soften failures.
-  assert.ok(!/^    needs:/m.test(releaseJob), 'release job must not depend on a duplicated verification job');
+  // Publishing is gated on a signed build and on main, and nothing softens failures.
+  assert.match(wf, /needs: build-and-publish-release/);
+  assert.match(wf, /needs\.build-and-publish-release\.outputs\.release-built == 'true'/);
   assert.ok(!wf.includes('continue-on-error'), 'no step may continue past a failed gate');
 });
 
@@ -293,11 +308,14 @@ test('manual artifact workflow builds debug APKs and release AABs without publis
   assert.ok(!/^\s{2}push:/m.test(wf), 'manual workflow must not run on push');
   assert.ok(!wf.includes('gh release'), 'manual workflow must never publish a release');
   assert.ok(!wf.includes('contents: write'), 'manual workflow must stay read-only');
-  assert.match(wf, /\.\/gradlew assembleDebug --no-daemon/);
-  assert.match(wf, /\.\/gradlew bundleRelease --no-daemon/);
-  assert.match(wf, /SHEESH_KEYSTORE_PATH/);
-  assert.match(wf, /Remove temporary release keystore/);
-  assert.match(wf, /actions\/upload-artifact@v4/);
+  const shared = read('.github/workflows/reusable-android-build.yml');
+  assert.match(wf, /gradle-tasks: \$\{\{ inputs\.variant == 'release-aab' && 'bundleRelease' \|\| 'assembleDebug' \}\}/, 'both variants are still selectable');
+  assert.match(wf, /sign: \$\{\{ inputs\.variant == 'release-aab' \}\}/, 'only the AAB is signed');
+  assert.match(wf, /artifact-name:/);
+  assert.match(shared, /\/gradlew \$TASKS/);
+  assert.match(shared, /\$\{SIGNING_PREFIX\}_KEYSTORE_PATH/);
+  assert.match(shared, /Remove temporary keystore/);
+  assert.match(shared, /actions\/upload-artifact@v4/);
   // The release workflow itself still never builds an AAB.
   assert.ok(!read('.github/workflows/build-android.yml').includes('bundleRelease'));
 });

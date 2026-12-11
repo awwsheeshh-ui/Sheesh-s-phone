@@ -105,21 +105,16 @@
     const activeGrants = Object.keys(data.access.grants || {}).filter(k => Number(data.access.grants[k]) > now);
 
     root.innerHTML = head('NEETMARE', 'One question before a distracting app', '') +
-      '<section class="nm-card nm-master ' + (s.enabled ? 'is-on' : '') + '">' +
-        '<div><strong>' + (s.enabled ? 'NEETMARE is on' : 'NEETMARE is off') + '</strong>' +
-        '<p class="nm-muted">' + (s.enabled
+      '<nav class="nm-rows" aria-label="NEETMARE status and settings">' +
+        '<section class="nm-row nm-status-row"><span class="nm-row-copy"><strong>NEETMARE master switch · ' + (s.enabled ? 'On' : 'Off') + '</strong><small>' + (s.enabled
           ? (protectedCount ? protectedCount + ' distracting app' + (protectedCount === 1 ? '' : 's') + ' selected' : 'Choose apps that distract you')
-          : 'Nothing is intercepted while this is off.') + '</p></div>' +
-        '<button type="button" class="nm-switch ' + (s.enabled ? 'is-on' : '') + '" role="switch" aria-checked="' + (s.enabled ? 'true' : 'false') + '" data-toggle-enable aria-label="' + (s.enabled ? 'Turn NEETMARE off' : 'Turn NEETMARE on') + '"><span></span></button>' +
-      '</section>' +
-      '<section class="nm-card nm-permission ' + (status.permission || !status.native ? 'is-ok' : '') + '">' +
-        '<div><strong>' + (status.native ? (status.permission ? 'App access granted' : 'Android needs app-access permission') : 'Preview mode (web only)') + '</strong>' +
-        '<p class="nm-muted">' + (status.native
-          ? (status.permission ? 'NEETMARE can see which app you opened, and nothing else.' : 'Without it NEETMARE can only ask, not intercept. Enable “Sheesh’s Phone — NEETMARE” in Accessibility.')
-          : 'The full gate needs the Android app. Settings and packs still work here.') + '</p></div>' +
-        (status.native && !status.permission ? '<button type="button" class="nm-action" data-grant-permission>Open settings</button>' : '') +
-      '</section>' +
-      '<nav class="nm-rows">' +
+          : 'Off — no apps will be gated') + '</small></span>' +
+        '<button type="button" class="nm-switch ' + (s.enabled ? 'is-on' : '') + '" role="switch" aria-checked="' + (s.enabled ? 'true' : 'false') + '" data-toggle-enable aria-label="' + (s.enabled ? 'Turn NEETMARE off' : 'Turn NEETMARE on') + '"><span></span></button></section>' +
+        '<section class="nm-row nm-status-row"><span class="nm-row-copy"><strong>' + (status.native ? (status.permission ? 'Android app access · Granted' : 'Android app access · Needed') : 'Android app access · Android app required') + '</strong><small>' + (status.native
+          ? (status.permission ? 'NEETMARE can detect selected apps.' : 'Enable Sheesh’s Phone — NEETMARE in Accessibility settings.')
+          : 'Accessibility enforcement works in the Android app.') + '</small></span>' +
+        (status.native && !status.permission ? '<button type="button" class="nm-action" data-grant-permission>Enable</button>' : '') +
+        '</section>' +
         row('Distracting apps', protectedCount ? protectedCount + ' selected' : 'Choose apps', 'apps') +
         row('Question packs', totalQuestions() ? totalQuestions() + ' questions · ' + packs + ' pack' + (packs === 1 ? '' : 's') : 'No questions yet', 'packs') +
         row('Access rules', s.durations.join('/') + ' min · ' + s.cooldownMinutes + ' min cooldown', 'rules') +
@@ -294,22 +289,44 @@
       '<button type="button" class="nm-action" data-file>Choose a file</button><div class="nm-validation" data-result></div></form>',
       async el => {
         const text = el.querySelector('[name=json]').value.trim();
-        if (!text) return;
-        await installPack(text, el.querySelector('[data-result]'));
+        const result = el.querySelector('[data-result]');
+        if (!text) {
+          result.className = 'nm-validation is-bad';
+          result.innerHTML = '<strong>No pack selected</strong><p>Choose a JSON file or paste the pack JSON first.</p>';
+          return;
+        }
+        await installPack(text, result);
       }, 'Import');
+    const form = m.querySelector('.nm-form');
     const fileButton = m.querySelector('[data-file]');
-    fileButton.onclick = () => {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = 'application/json,.json';
-      input.onchange = () => {
-        const file = input.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => { const area = modal?.querySelector('[name=json]'); if (area) area.value = String(reader.result || ''); };
-        reader.readAsText(file);
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json,text/plain';
+    input.className = 'nm-file-input';
+    input.setAttribute('aria-label', 'Choose a JSON question pack');
+    form.append(input);
+    fileButton.onclick = () => input.click();
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const area = modal?.querySelector('[name=json]');
+        const result = modal?.querySelector('[data-result]');
+        if (area) area.value = String(reader.result || '');
+        if (result) {
+          result.className = 'nm-validation is-ok';
+          result.textContent = 'Loaded ' + file.name + '. Tap Import to validate and install it.';
+        }
       };
-      input.click();
+      reader.onerror = () => {
+        const result = modal?.querySelector('[data-result]');
+        if (result) {
+          result.className = 'nm-validation is-bad';
+          result.textContent = 'Could not read that file. Try another JSON file or paste its contents.';
+        }
+      };
+      reader.readAsText(file);
     };
   }
 
@@ -365,9 +382,10 @@
       const res = await api.checkPackUpdates();
       await load();
       render();
-      const installed = (res?.installed || []).length;
-      const skipped = (res?.skipped || []).length;
-      const failed = res?.errors || [];
+      const result = res?.result || res;
+      const installed = (result?.installed || []).length;
+      const skipped = (result?.skipped || []).length;
+      const failed = result?.errors || [];
       if (failed.length) toast('Check finished with a problem: ' + failed[0]);
       else if (installed) toast('Installed ' + installed + ' pack update' + (installed === 1 ? '' : 's') + '.');
       else if (skipped) toast('Already up to date.');
