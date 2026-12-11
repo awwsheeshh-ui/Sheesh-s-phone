@@ -258,3 +258,17 @@ test('the publisher refuses a release identity with an empty version', () => {
     assert.ok(steps.findIndex(step => step.name === later) > guardIndex, `${later} runs after the check`);
   }
 });
+
+test('one run per commit, and the gate judges the latest attempt', () => {
+  // A push and the matching pull_request event used to start the same build twice.
+  // One flaky copy then blocked the gate even though the other copy passed.
+  for (const name of ['build-android.yml', 'build-refocus.yml', 'build-syllabus-tracker.yml', 'validate.yml']) {
+    const group = String(docs[name].concurrency.group);
+    assert.match(group, /github\.sha/, `${name} keys concurrency on the commit, not the event`);
+    assert.ok(!/pull_request\.number/.test(group), `${name} no longer keys on the PR number`);
+  }
+  const gate = fs.readFileSync('scripts/pr-gate.sh', 'utf8');
+  assert.match(gate, /ok_conclusions=" success neutral skipped cancelled "/, 'a superseded duplicate is not a failure');
+  assert.match(gate, /group_by\(\.name\) \| map\(sort_by\(\.started\) \| last\)/, 'duplicate attempts collapse to the newest');
+  assert.match(gate, /--arg ok "\$ok_conclusions"/, 'the failure filter uses the declared conclusions');
+});

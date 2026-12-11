@@ -53,7 +53,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: ${{ github.ref == 'refs/heads/main' && 'syllabus-tracker-release' || format('syllabus-tracker-{0}', github.event.pull_request.number || github.ref) }}
+  # One build per commit, so a push and its pull request never race on the same tree.
+  group: ${{ github.ref == 'refs/heads/main' && 'syllabus-tracker-release' || format('syllabus-tracker-{0}', github.sha) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:

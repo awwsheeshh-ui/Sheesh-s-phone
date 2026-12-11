@@ -32,7 +32,10 @@ WAIT_SECONDS="${WAIT_SECONDS:-1800}"
 QUIET_POLLS="${QUIET_POLLS:-2}"
 POLL_SECONDS="${POLL_SECONDS:-15}"
 
-ok_conclusions=" success neutral skipped "
+# A superseded duplicate (cancelled) or a check that does not apply (skipped) is not
+# a failure: GitHub can start the same workflow twice for one commit, once from the
+# push and once from the pull request event.
+ok_conclusions=" success neutral skipped cancelled "
 
 stable=0
 previous=-1
@@ -43,12 +46,14 @@ echo "Watching check runs for ${HEAD_SHA} (PR #${PR_NUMBER})"
 
 while :; do
   # Only this repository's own workflows count. Third-party review apps come and
-  # go on their own schedule and must not hold a merge queue hostage.
+  # go on their own schedule and must not hold a merge queue hostage. Duplicate
+  # attempts for the same commit collapse to the most recent one, so a retried job
+  # is judged by its latest result.
   raw="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/check-runs?per_page=100" \
-    --jq '[.check_runs[] | select(.name != "'"${GATE_NAME}"'") | select(.app.slug == "github-actions") | {name: .name, status: .status, conclusion: .conclusion}]' 2>/dev/null || echo '[]')"
+    --jq '[.check_runs[] | select(.name != "'"${GATE_NAME}"'") | select(.app.slug == "github-actions") | {name: .name, status: .status, conclusion: .conclusion, started: .started_at}] | group_by(.name) | map(sort_by(.started) | last)' 2>/dev/null || echo '[]')"
   total="$(printf '%s' "$raw" | jq 'length')"
   pending="$(printf '%s' "$raw" | jq '[.[] | select(.status != "completed")] | length')"
-  failed="$(printf '%s' "$raw" | jq -r '[.[] | select(.status == "completed") | select((.conclusion // "") as $c | (" success neutral skipped " | contains(" " + $c + " ")) | not)] | map(.name + " (" + (.conclusion // "unknown") + ")") | join(", ")')"
+  failed="$(printf '%s' "$raw" | jq -r --arg ok "$ok_conclusions" '[.[] | select(.status == "completed") | select((.conclusion // "") as $c | ($ok | contains(" " + $c + " ")) | not)] | map(.name + " (" + (.conclusion // "unknown") + ")") | join(", ")')"
 
   if [ -n "$failed" ]; then
     echo "::error::Blocking checks failed: $failed"

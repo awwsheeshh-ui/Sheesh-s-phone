@@ -48,7 +48,9 @@ permissions:
 # One run per PR (a newer commit cancels the superseded one); on main the runs
 # are serialised and never cancelled, because each one publishes a release.
 concurrency:
-  group: ${{ github.ref == 'refs/heads/main' && 'sheeshs-phone-release' || format('sheeshs-phone-{0}', github.event.pull_request.number || github.ref) }}
+  # One build per commit: the push event and the matching pull_request event would
+  # otherwise build the same tree twice and a flake in either copy blocks the gate.
+  group: ${{ github.ref == 'refs/heads/main' && 'sheeshs-phone-release' || format('sheeshs-phone-{0}', github.sha) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
