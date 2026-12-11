@@ -1,0 +1,73 @@
+name: Build ShytStore Pro APK
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'shytstore-pro-standalone/**'
+      - 'android/settings.gradle'
+      - '.github/workflows/build-shytstore-pro.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'shytstore-pro-standalone/**'
+      - 'android/settings.gradle'
+      - '.github/workflows/build-shytstore-pro.yml'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Build a signed release APK (requires Android signing secrets)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17', cache: gradle }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm }
+      - name: Prepare Capacitor-generated Gradle files
+        run: |
+          npm ci
+          npx cap sync android
+      - name: Build APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SHEESH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SHEESH_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SHEESH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          if [ "${{ inputs.release }}" = "true" ]; then
+            test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Missing ANDROID_KEYSTORE_BASE64"; exit 1; }
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/shytstore-pro.jks"
+            export SHYTSTORE_PRO_KEYSTORE_PATH="$RUNNER_TEMP/shytstore-pro.jks"
+            export SHYTSTORE_PRO_KEYSTORE_PASSWORD="$SHEESH_KEYSTORE_PASSWORD"
+            export SHYTSTORE_PRO_KEY_ALIAS="$SHEESH_KEY_ALIAS"
+            export SHYTSTORE_PRO_KEY_PASSWORD="$SHEESH_KEY_PASSWORD"
+            ./gradlew :shytstore-pro-standalone:assembleRelease --no-daemon --stacktrace
+            APK="../shytstore-pro-standalone/build/outputs/apk/release/shytstore-pro-standalone-release.apk"
+          else
+            ./gradlew :shytstore-pro-standalone:assembleDebug --no-daemon --stacktrace
+            APK="../shytstore-pro-standalone/build/outputs/apk/debug/shytstore-pro-standalone-debug.apk"
+          fi
+          test -s "$APK"
+          cp "$APK" "$RUNNER_TEMP/shytstore-pro.apk"
+          echo "SHYTSTORE_APK=$RUNNER_TEMP/shytstore-pro.apk" >> "$GITHUB_ENV"
+          rm -f "$RUNNER_TEMP/shytstore-pro.jks"
+      - name: Verify package identity
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          AAPT="$(find "$SDK/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$SHYTSTORE_APK" | grep -q "package: name='com.awwsheeshh.shytstorepro' versionCode='1' versionName='1.0.0'"
+          "$AAPT" dump badging "$SHYTSTORE_APK" | grep -q "application-label:'ShytStore Pro'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shytstore-pro-apk
+          path: ${{ env.SHYTSTORE_APK }}
+          if-no-files-found: error
+          retention-days: 14
