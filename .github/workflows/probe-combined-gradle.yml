@@ -1,7 +1,9 @@
 name: Probe combined Gradle invocation
 
 on:
-  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/probe-combined-gradle.yml'
 
 permissions:
   contents: read
