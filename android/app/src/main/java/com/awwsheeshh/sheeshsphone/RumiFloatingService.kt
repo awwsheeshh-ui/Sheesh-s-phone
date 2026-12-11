@@ -214,6 +214,16 @@ class RumiFloatingService : Service() {
 
         @Volatile
         var stateListener: (() -> Unit)? = null
+
+        private var live: RumiFloatingService? = null
+
+        /** Shows a bubble if the floating Orbie is on screen. */
+        fun nudge(text: String): Boolean {
+            val service = live ?: return false
+            if (!isRunning) return false
+            service.showBubble(text, 4500L)
+            return true
+        }
         @Volatile
         var quickNoteListener: (() -> Unit)? = null
 
@@ -243,6 +253,7 @@ class RumiFloatingService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        live = this
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         ensureNotificationChannel()
     }
@@ -490,6 +501,7 @@ class RumiFloatingService : Service() {
     }
 
     override fun onDestroy() {
+        live = null
         isRunning = false
         lifecycle.onShutdown()
         handler.removeCallbacksAndMessages(null)

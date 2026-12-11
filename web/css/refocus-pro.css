@@ -1,176 +1,34 @@
-/* Re-Focus Pro — deep-work companion. Scoped to #refocusProView so it can never
-   restyle the Re-Focus app it sits next to. */
-#refocusProView{
-  --rfp-bg:#0d1310;
-  --rfp-card:#151d18;
-  --rfp-card-2:#1b2620;
-  --rfp-ink:#eaf5ec;
-  --rfp-soft:#9db3a5;
-  --rfp-lime:#a6ea6f;
-  --rfp-lime-deep:#6fbf3f;
-  --rfp-amber:#ffcf6b;
-  --rfp-red:#ff8b93;
-  background:radial-gradient(120% 80% at 50% 0%,#16241a,#0b100d 72%);
-  color:var(--rfp-ink);
-  display:flex;
-  flex-direction:column;
-  min-height:0;
-}
-#refocusProView *{box-sizing:border-box}
-#refocusProView .rfp-ic{width:18px;height:18px;flex:0 0 18px}
-
-#refocusProView .rfp-top{
-  display:flex;align-items:center;gap:12px;
-  padding:calc(env(safe-area-inset-top) + 14px) 16px 12px;
-}
-#refocusProView .rfp-back{
-  width:40px;height:40px;flex:0 0 40px;border:1px solid #ffffff14;border-radius:14px;
-  background:#ffffff0d;color:var(--rfp-ink);display:grid;place-items:center;
-}
-#refocusProView .rfp-title{flex:1;min-width:0}
-#refocusProView .rfp-title p{margin:0 0 2px;font-size:10px;letter-spacing:.18em;color:var(--rfp-lime);font-weight:800}
-#refocusProView .rfp-title h2{margin:0;font-size:20px;letter-spacing:-.02em}
-#refocusProView .rfp-link{
-  border:1px solid #ffffff18;border-radius:12px;background:#ffffff0a;color:var(--rfp-soft);
-  font:600 11.5px system-ui;padding:9px 12px;white-space:nowrap;
-}
-#refocusProView .rfp-link:active{background:#ffffff16;color:var(--rfp-ink)}
-
-#refocusProView .rfp-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 132px;display:flex;flex-direction:column;gap:14px}
-
-#refocusProView .rfp-hero{
-  position:relative;border-radius:26px;padding:16px 16px 18px;
-  background:linear-gradient(160deg,#1b2a20,#131c16 68%);
-  border:1px solid #ffffff10;box-shadow:0 18px 44px #00000045;
-  display:flex;flex-direction:column;align-items:center;gap:12px;
-}
-#refocusProView .rfp-hero-head{display:flex;align-items:center;gap:8px;width:100%}
-#refocusProView .rfp-chip{
-  display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0 10px;border-radius:999px;
-  font:800 10.5px system-ui;letter-spacing:.08em;text-transform:uppercase;
-  background:#a6ea6f1f;color:var(--rfp-lime);border:1px solid #a6ea6f33;
-}
-#refocusProView .rfp-chip.break{background:#ffcf6b1c;color:var(--rfp-amber);border-color:#ffcf6b3d}
-#refocusProView .rfp-chip.ghost{margin-left:auto;background:#ffffff0a;color:var(--rfp-soft);border-color:#ffffff14;letter-spacing:.02em;text-transform:none;font-weight:600}
-#refocusProView .rfp-chip .rfp-ic{width:13px;height:13px;flex-basis:13px}
-
-#refocusProView .rfp-ring{position:relative;width:min(64vw,224px);aspect-ratio:1;display:grid;place-items:center}
-#refocusProView .rfp-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
-#refocusProView .rfp-ring-track{fill:none;stroke:#ffffff0e;stroke-width:10}
-#refocusProView .rfp-ring-fill{
-  fill:none;stroke:url(#rfp-grad);stroke:var(--rfp-lime);stroke-width:10;stroke-linecap:round;
-  transition:stroke-dashoffset .35s linear;
-  filter:drop-shadow(0 0 10px #a6ea6f55);
-}
-#refocusProView .rfp-ring-copy{position:relative;text-align:center;display:grid;gap:4px}
-#refocusProView .rfp-ring-copy strong{font-size:clamp(26px,8vw,34px);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-#refocusProView .rfp-ring-copy small{color:var(--rfp-soft);font-size:11.5px}
-
-#refocusProView .rfp-intent{margin:0;padding:8px 12px;border-radius:12px;background:#ffffff08;color:#d6e6db;font-size:12.5px;text-align:center;max-width:100%;overflow-wrap:anywhere}
-#refocusProView .rfp-hero-note{margin:0;color:var(--rfp-soft);font-size:12.5px;text-align:center;line-height:1.45}
-
-#refocusProView .rfp-controls{display:flex;gap:8px;width:100%}
-#refocusProView .rfp-btn{
-  display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:1;min-height:46px;
-  padding:0 14px;border:1px solid #ffffff16;border-radius:15px;background:#ffffff0d;color:var(--rfp-ink);
-  font:700 13px system-ui;
-}
-#refocusProView .rfp-btn:active{transform:scale(.985);background:#ffffff18}
-#refocusProView .rfp-btn.primary{background:linear-gradient(145deg,#b6f286,#7cc94a);color:#12200f;border-color:#b6f286aa;box-shadow:0 10px 24px #7cc94a33}
-#refocusProView .rfp-btn.danger{background:#ff8b9314;border-color:#ff8b9333;color:#ffb3b8}
-#refocusProView .rfp-btn.wide{width:100%;flex:none;margin-top:4px}
-
-#refocusProView .rfp-distract{
-  display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 14px;
-  border:1px dashed #ffffff26;border-radius:14px;background:#ffffff05;color:var(--rfp-soft);font:600 12.5px system-ui;
-}
-#refocusProView .rfp-distract b{margin-left:auto;color:var(--rfp-amber);font-size:14px}
-
-#refocusProView .rfp-card{
-  border-radius:22px;padding:15px;background:var(--rfp-card);border:1px solid #ffffff0e;
-  display:flex;flex-direction:column;gap:12px;
-}
-#refocusProView .rfp-card h3{margin:0;font-size:13px;letter-spacing:.02em;color:#dcece0}
-
-#refocusProView .rfp-presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#refocusProView .rfp-preset{
-  display:grid;gap:2px;text-align:left;padding:11px 12px;border-radius:14px;
-  border:1px solid #ffffff14;background:#ffffff07;color:var(--rfp-ink);
-}
-#refocusProView .rfp-preset strong{font-size:13px}
-#refocusProView .rfp-preset small{color:var(--rfp-soft);font-size:11px}
-#refocusProView .rfp-preset.on{border-color:#a6ea6f66;background:#a6ea6f18;box-shadow:inset 0 0 0 1px #a6ea6f33}
-#refocusProView .rfp-preset.on strong{color:var(--rfp-lime)}
-#refocusProView .rfp-preset:disabled{opacity:.45}
-
-#refocusProView .rfp-field{display:grid;gap:6px;font-size:12px;color:var(--rfp-soft)}
-#refocusProView .rfp-field input,#refocusProView .rfp-field textarea{
-  width:100%;padding:12px;border-radius:13px;border:1px solid #ffffff18;background:#0f1712;color:var(--rfp-ink);
-  font:inherit;font-size:13px;resize:vertical;
-}
-#refocusProView .rfp-field input:focus,#refocusProView .rfp-field textarea:focus{outline:none;border-color:#a6ea6f77;box-shadow:0 0 0 3px #a6ea6f22}
-
-#refocusProView .rfp-goalrow{display:flex;align-items:center;gap:12px}
-#refocusProView .rfp-goalrow input[type=range]{flex:1;accent-color:var(--rfp-lime)}
-#refocusProView .rfp-goalrow strong{font-size:13px;min-width:64px;text-align:right}
-
-#refocusProView .rfp-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#refocusProView .rfp-grid3>div{display:grid;gap:3px;padding:10px;border-radius:13px;background:#ffffff07;text-align:center}
-#refocusProView .rfp-grid3 strong{font-size:16px}
-#refocusProView .rfp-grid3 small{color:var(--rfp-soft);font-size:10.5px}
-
-#refocusProView .rfp-chart{display:flex;align-items:flex-end;gap:5px;height:112px}
-#refocusProView .rfp-bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;height:100%}
-#refocusProView .rfp-bar i{
-  display:block;border-radius:6px 6px 3px 3px;
-  background:linear-gradient(180deg,#b6f286,#5fa834);min-height:2px;
-}
-#refocusProView .rfp-bar span{font-size:9px;color:#7d9186;text-align:center}
-
-#refocusProView .rfp-logs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-#refocusProView .rfp-log{display:flex;gap:10px;padding:11px;border-radius:14px;background:#ffffff06;border:1px solid #ffffff0c}
-#refocusProView .rfp-log div{min-width:0;display:grid;gap:3px}
-#refocusProView .rfp-log strong{font-size:12.5px;overflow-wrap:anywhere}
-#refocusProView .rfp-log small{color:var(--rfp-soft);font-size:10.5px}
-#refocusProView .rfp-log em{color:#cfe3d6;font-size:11.5px;font-style:normal;opacity:.85;overflow-wrap:anywhere}
-#refocusProView .rfp-log-score{
-  display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:13px;
-  font:800 13px system-ui;background:#a6ea6f1f;color:var(--rfp-lime);border:1px solid #a6ea6f33;
-}
-#refocusProView .rfp-log-score[data-score="2"]{background:#ffcf6b1f;color:var(--rfp-amber);border-color:#ffcf6b33}
-#refocusProView .rfp-log-score[data-score="1"],#refocusProView .rfp-log-score[data-score="0"]{background:#ff8b931a;color:#ffb3b8;border-color:#ff8b9330}
-#refocusProView .rfp-empty{padding:14px;border-radius:14px;background:#ffffff06;color:var(--rfp-soft);font-size:12px;text-align:center}
-
-#refocusProView .rfp-tabs{
-  position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 16px);
-  display:flex;gap:4px;padding:5px;border-radius:30px;background:#18221ce8;border:1px solid #ffffff16;
-  box-shadow:0 14px 34px #00000066;backdrop-filter:blur(18px);z-index:6;
-}
-#refocusProView .rfp-tabs button{
-  display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:0 20px;
-  border:0;border-radius:26px;background:transparent;color:var(--rfp-soft);font:700 12.5px system-ui;
-}
-#refocusProView .rfp-tabs button.on{background:#a6ea6f22;color:var(--rfp-lime);box-shadow:inset 0 0 0 1px #a6ea6f44}
-
-#refocusProView .rfp-sheet{position:absolute;inset:0;z-index:20;background:#050907cc;display:flex;align-items:flex-end;padding:14px}
-#refocusProView .rfp-sheet-card{
-  width:100%;padding:18px;border-radius:24px;background:#16201a;border:1px solid #ffffff16;
-  display:flex;flex-direction:column;gap:12px;box-shadow:0 -14px 44px #00000088;
-}
-#refocusProView .rfp-sheet-card h3{margin:0;font-size:16px}
-#refocusProView .rfp-sheet-card p{margin:0;color:var(--rfp-soft);font-size:12.5px}
-#refocusProView .rfp-sheet-actions{display:flex;gap:8px}
-#refocusProView .rfp-score-badge{
-  align-self:flex-start;display:inline-flex;align-items:baseline;gap:6px;padding:8px 14px;border-radius:14px;
-  background:#a6ea6f1c;color:var(--rfp-lime);font:800 22px system-ui;border:1px solid #a6ea6f3d;
-}
-#refocusProView .rfp-score-badge small{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.8}
-
-body[data-theme="light"] #refocusProView{--rfp-ink:#122016;--rfp-soft:#5e7365;--rfp-card:#ffffff;--rfp-card-2:#f3f8f4;background:radial-gradient(120% 80% at 50% 0%,#eefaf0,#f7fbf7 72%)}
-body[data-theme="light"] #refocusProView .rfp-hero{background:linear-gradient(160deg,#ffffff,#f1f9f2 68%);box-shadow:0 14px 34px #16331f14;border-color:#12201614}
-body[data-theme="light"] #refocusProView .rfp-card{border-color:#12201612;box-shadow:0 8px 22px #16331f10}
-body[data-theme="light"] #refocusProView .rfp-ring-track{stroke:#12201610}
-body[data-theme="light"] #refocusProView .rfp-btn{background:#ffffff;border-color:#1220161f;color:var(--rfp-ink)}
-body[data-theme="light"] #refocusProView .rfp-tabs{background:#fffffff2;border-color:#12201618}
-body[data-theme="light"] #refocusProView .rfp-sheet-card{background:#fff;border-color:#12201618}
-body[data-theme="light"] #refocusProView .rfp-field input,body[data-theme="light"] #refocusProView .rfp-field textarea{background:#fff}
+#refocusProView{--paper:#f3efe6;--ink:#211e19;--clay:#b8482a;--fill:0;background:linear-gradient(to top,#e8dccb calc(var(--fill)*100%),var(--paper) 0);color:var(--ink);font-family:Georgia,serif}
+#refocusProView.hidden{display:none}
+#refocusProView .fp{height:100%;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 14px) 24px calc(env(safe-area-inset-bottom,0px) + 14px);box-sizing:border-box}
+#refocusProView .fp header{display:grid;grid-template-columns:60px 1fr 60px;align-items:center;text-align:center}
+#refocusProView .fp header span:only-child{grid-column:1/-1}
+#refocusProView .fp h2{font-size:15px;font-weight:400;font-style:italic;margin:0}
+#refocusProView .fp main{flex:1;min-height:0;overflow-y:auto;text-align:center}
+#refocusProView .fp footer{text-align:center}
+#refocusProView .fp nav{display:flex;justify-content:space-between}
+#refocusProView .fp button,#refocusProView .fp input{font:inherit;color:inherit;background:none;border:0;padding:10px}
+#refocusProView .fp .fp-main{width:100%;background:var(--ink);color:var(--paper);border-radius:4px;padding:16px}
+#refocusProView .fp input:not([type=checkbox]){border-bottom:1px solid #21201940;min-width:0;text-align:center}
+#refocusProView .fp .fp-intent{width:100%;font-size:26px}
+#refocusProView .fp input[type=number]{width:70px}
+#refocusProView .fp input[type=checkbox]{width:20px;height:20px;accent-color:var(--clay)}
+#refocusProView .fp-rumi{width:112px;margin:12px auto}
+#refocusProView .fp-rumi svg{width:100%;height:auto}
+#refocusProView .fp-lead{font-style:italic;margin:8px 0}
+#refocusProView .fp-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:14px 0}
+#refocusProView .fp .fp-chips .on{color:var(--clay);box-shadow:inset 0 -2px var(--clay)}
+#refocusProView .fp-step{display:flex;justify-content:center;align-items:baseline;gap:10px}
+#refocusProView .fp-step b,#refocusProView .fp-time{font-size:68px;font-weight:400;font-variant-numeric:tabular-nums}
+#refocusProView .fp-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;text-align:left}
+#refocusProView .fp-row small{display:block;opacity:.6}
+#refocusProView .fp-week{display:flex;gap:10px;height:120px;margin:16px 0}
+#refocusProView .fp-week div{flex:1;display:flex;flex-direction:column;justify-content:flex-end}
+#refocusProView .fp-week i{background:var(--clay);display:block;min-height:2px}
+#refocusProView[data-theme=moss]{--paper:#e6ebe0;--clay:#4f6b3a}
+#refocusProView[data-theme=dusk]{--paper:#f1e2dc;--clay:#8a3d5c}
+#refocusProView[data-theme=night]{--paper:#171613;--ink:#ece6da;--clay:#e08a63;background:var(--paper)}
+#refocusProView .fp-page{margin:18px 0;text-align:left}
+#refocusProView .fp-page img{width:100%;border:8px solid #fff;box-sizing:border-box}
+#refocusProView .fp-page small{display:block;opacity:.6}
+#refocusProView button.fp-row{width:100%}
