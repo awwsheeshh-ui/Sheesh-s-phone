@@ -182,7 +182,7 @@ class NightmareUnitTest {
 
         val bad = NightmareStore.importPack(kv2, "{\"schema_version\":1}", "manual", now)
         assertFalse(bad.optBoolean("ok"))
-        assertEquals(2, NightmareStore.packs(kv2)[0].optInt("version"), "a bad pack changes nothing")
+        assertEquals("a bad pack changes nothing", 2, NightmareStore.packs(kv2)[0].optInt("version"))
 
         assertTrue(NightmareStore.setPackEnabled(kv2, "example-pack-template", false))
         assertTrue(NightmareStore.activeQuestions(kv2).isEmpty())
@@ -207,7 +207,7 @@ class NightmareUnitTest {
         repeat(5) { NightmareEngine.log(kv, "a.b.c", "App", "wrong", 1000L + it) }
         val history = NightmareStore.history(kv)
         assertEquals(5, history.length())
-        assertEquals(1004L, history.getJSONObject(0).getLong("at"), "newest first")
+        assertEquals("newest first", 1004L, history.getJSONObject(0).getLong("at"))
     }
 
     @Test

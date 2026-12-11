@@ -26,9 +26,9 @@ jobs:
           set +e
           cd android
           chmod +x gradlew
-          ./gradlew compileDebugKotlin compileDebugUnitTestKotlin --no-daemon > /tmp/build.log 2>&1
+          ./gradlew testDebugUnitTest --no-daemon > /tmp/build.log 2>&1
           echo "exit=$?" > /tmp/errs.txt
-          grep -nE "^e: |error:|FAILED|Caused by" /tmp/build.log | head -80 >> /tmp/errs.txt
+          grep -nE "^e: |error:|FAILED|Caused by|NightmareUnitTest >|expected:" /tmp/build.log | head -80 >> /tmp/errs.txt
           wc -l < /tmp/errs.txt
       - name: Post result
         env:
