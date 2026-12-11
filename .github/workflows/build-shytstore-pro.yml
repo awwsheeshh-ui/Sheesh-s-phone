@@ -1,112 +1,91 @@
 name: Build ShytStore Pro APK
+
+# ShytStore Pro keeps its own module, package id (com.awwsheeshh.shytstorepro),
+# version, tag and asset names. Its signing environment uses its own prefix, so
+# the shared build workflow exports SHYTSTORE_PRO_* for it.
 on:
   pull_request:
     branches: [main]
     paths:
       - 'shytstore-pro-standalone/**'
       - 'android/settings.gradle'
+      - 'android/build.gradle'
+      - 'android/gradle.properties'
+      - 'android/gradle/wrapper/**'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/build-shytstore-pro.yml'
+      - '.github/workflows/reusable-android-build.yml'
+      - '.github/workflows/reusable-shytstore-publish.yml'
+
   push:
     branches: [main]
     paths:
       - 'shytstore-pro-standalone/**'
       - 'android/settings.gradle'
+      - 'android/build.gradle'
+      - 'android/gradle.properties'
+      - 'android/gradle/wrapper/**'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/build-shytstore-pro.yml'
+      - '.github/workflows/reusable-android-build.yml'
+      - '.github/workflows/reusable-shytstore-publish.yml'
   workflow_dispatch:
     inputs:
       release:
         description: 'Require a signed release APK (requires Android signing secrets)'
         type: boolean
         default: false
+
 permissions:
   contents: write
+
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'shytstore-pro-release' || format('shytstore-pro-{0}', github.event.pull_request.number || github.ref) }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: '17', cache: gradle }
-      - uses: actions/setup-node@v4
-        with: { node-version: '22', cache: npm }
-      - name: Prepare Capacitor-generated Gradle files
-        run: |
-          npm ci
-          npm run check
-          npm test
-          npx cap sync android
-      - name: Build APK
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          SHEESH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          SHEESH_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          SHEESH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          cd android
-          chmod +x gradlew
-          RELEASE_REQUESTED=false
-          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then RELEASE_REQUESTED=true; fi
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "${{ inputs.release }}" = "true" ]; then
-            [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "::error::Signed release dispatch must target main."; exit 1; }
-            RELEASE_REQUESTED=true
-          fi
-          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$SHEESH_KEYSTORE_PASSWORD" ] && [ -n "$SHEESH_KEY_ALIAS" ] && [ -n "$SHEESH_KEY_PASSWORD" ]; then RELEASE_REQUESTED=true; fi
-          if [ "$RELEASE_REQUESTED" = "true" ] && { [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$SHEESH_KEYSTORE_PASSWORD" ] || [ -z "$SHEESH_KEY_ALIAS" ] || [ -z "$SHEESH_KEY_PASSWORD" ]; }; then
-            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "${{ inputs.release }}" = "true" ]; then
-              echo "::error::Missing Android release signing secrets."
-              exit 1
-            fi
-          fi
-          if [ "$RELEASE_REQUESTED" = "true" ] && [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$SHEESH_KEYSTORE_PASSWORD" ] && [ -n "$SHEESH_KEY_ALIAS" ] && [ -n "$SHEESH_KEY_PASSWORD" ]; then
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/shytstore-pro.jks"
-            test -s "$RUNNER_TEMP/shytstore-pro.jks"
-            export SHYTSTORE_PRO_KEYSTORE_PATH="$RUNNER_TEMP/shytstore-pro.jks"
-            export SHYTSTORE_PRO_KEYSTORE_PASSWORD="$SHEESH_KEYSTORE_PASSWORD"
-            export SHYTSTORE_PRO_KEY_ALIAS="$SHEESH_KEY_ALIAS"
-            export SHYTSTORE_PRO_KEY_PASSWORD="$SHEESH_KEY_PASSWORD"
-            ./gradlew :shytstore-pro-standalone:assembleRelease --no-daemon --stacktrace
-            APK="$(find ../shytstore-pro-standalone/build/outputs/apk/release -name '*.apk' -type f | head -n 1)"
-            echo "APK_KIND=signed-release" >> "$GITHUB_ENV"
-          else
-            if [ "$RELEASE_REQUESTED" = "true" ]; then
-              echo "::warning::Release signing secrets are incomplete; producing a debug APK for validation instead."
-            fi
-            ./gradlew :shytstore-pro-standalone:assembleDebug --no-daemon --stacktrace
-            APK="$(find ../shytstore-pro-standalone/build/outputs/apk/debug -name '*.apk' -type f | head -n 1)"
-            echo "APK_KIND=debug" >> "$GITHUB_ENV"
-          fi
-          test -s "$APK"
-          cp "$APK" "$RUNNER_TEMP/shytstore-pro.apk"
-          echo "SHYTSTORE_APK=$RUNNER_TEMP/shytstore-pro.apk" >> "$GITHUB_ENV"
-          rm -f "$RUNNER_TEMP/shytstore-pro.jks"
-      - name: Verify package identity
-        run: |
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          AAPT="$(find "$SDK/build-tools" -name aapt -type f | sort -V | tail -n 1)"
-          "$AAPT" dump badging "$SHYTSTORE_APK" | grep -q "package: name='com.awwsheeshh.shytstorepro' versionCode='1' versionName='1.0.0'"
-          "$AAPT" dump badging "$SHYTSTORE_APK" | grep -q "application-label:'ShytStore Pro'"
-      - name: Verify signed APK
-        if: env.APK_KIND == 'signed-release'
-        run: |
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          APKSIGNER="$(find "$SDK/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          "$APKSIGNER" verify --verbose --print-certs "$SHYTSTORE_APK"
-      - name: Publish signed APK as a GitHub Release
-        if: env.APK_KIND == 'signed-release' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="shytstore-pro-v1.0.0"
-          SHA="$(sha256sum "$SHYTSTORE_APK" | cut -d ' ' -f 1)"
-          printf '%s  shytstore-pro.apk\\n' "$SHA" > "$RUNNER_TEMP/shytstore-pro.apk.sha256"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$SHYTSTORE_APK" "$RUNNER_TEMP/shytstore-pro.apk.sha256" --clobber
-          else
-            gh release create "$TAG" "$SHYTSTORE_APK" "$RUNNER_TEMP/shytstore-pro.apk.sha256" --title "ShytStore Pro 1.0.0" --notes "First standalone ShytStore Pro Android release. Installs independently of Sheesh's Phone." --latest=false
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: shytstore-pro-apk
-          path: ${{ env.SHYTSTORE_APK }}
-          if-no-files-found: error
-          retention-days: 14
+    uses: ./.github/workflows/reusable-android-build.yml
+    permissions:
+      contents: read
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    with:
+      # Pushes to main publish; a dispatch can request a signed build on main;
+      # pull requests validate with a debug APK and never touch the keystore.
+      release: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release == true)) }}
+      sign: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release == true)) }}
+      signing-prefix: 'SHYTSTORE_PRO'
+      gradle-tasks: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release == true)) && ':shytstore-pro-standalone:assembleRelease' || ':shytstore-pro-standalone:assembleDebug' }}
+      allow-missing-secrets: false
+      run-repo-checks: true
+      apk-glob: 'shytstore-pro-standalone/build/outputs/apk'
+      apk-package-name: 'com.awwsheeshh.shytstorepro'
+      apk-expected-version: '1 1.0.0'
+      apk-expected-label: 'ShytStore Pro'
+      artifact-name: 'shytstore-pro-apk'
+
+  publish:
+    needs: build
+    if: needs.build.outputs.release-built == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/reusable-shytstore-publish.yml
+    permissions:
+      contents: write
+    with:
+      app-id: ''
+      tag: 'shytstore-pro-v1.0.0'
+      title: 'ShytStore Pro 1.0.0'
+      artifact-name: 'shytstore-pro-apk'
+      apk-name: 'shytstore-pro.apk'
+      version: '1.0.0'
+      version-code: '1'
+      sha256: ${{ needs.build.outputs.apk-sha256 }}
+      publish-checksum: true
+      notes: "First standalone ShytStore Pro Android release. Installs independently of Sheesh's Phone."
+      require-main: true
+      token: ${{ github.token }}

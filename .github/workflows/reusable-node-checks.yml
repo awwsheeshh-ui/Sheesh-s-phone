@@ -1,0 +1,73 @@
+# Reusable shytphone validation job.
+#
+# Every pipeline that needs "the repository is sane" calls this instead of
+# copying `npm ci`, `npm run check` and `npm test` into itself. Callers keep
+# their own workflow name, triggers and job names, so each app still owns its
+# entry point and its release identity.
+#
+# Deliberately dependency-free: no secrets, no write permissions, no artifacts.
+name: Reusable · Node checks
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: Node.js version to install.
+        type: string
+        default: '22'
+      run-checks:
+        description: Run `npm run check` (syntax/lint gate).
+        type: boolean
+        default: true
+      run-tests:
+        description: Run `npm test` (node test runner).
+        type: boolean
+        default: true
+      checkout-fetch-depth:
+        description: Checkout depth. Use 0 when the caller needs tags or history.
+        type: number
+        default: 1
+      timeout-minutes:
+        description: Job timeout.
+        type: number
+        default: 25
+    outputs:
+      node-version:
+        description: The Node.js version the checks actually ran on.
+        value: ${{ jobs.node-checks.outputs.node-version }}
+
+permissions:
+  contents: read
+
+jobs:
+  node-checks:
+    name: node-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    outputs:
+      node-version: ${{ steps.node.outputs.version }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ inputs.checkout-fetch-depth }}
+
+      - name: Set up Node.js
+        id: node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: 'npm'
+      - name: Record Node.js version
+        run: echo "version=$(node --version)" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax and lint checks
+        if: inputs.run-checks
+        run: npm run check
+
+      - name: Tests
+        if: inputs.run-tests
+        run: npm test

@@ -177,37 +177,41 @@ test('the standalone app runs offline from its own bundled assets', () => {
 
 test('the Syllabus Tracker workflow publishes only its own package and catalog entry', () => {
   const workflow = read('.github/workflows/build-syllabus-tracker.yml');
+  const shared = read('.github/workflows/reusable-android-build.yml');
+  const publisher = read('.github/workflows/reusable-shytstore-publish.yml');
   assert.match(workflow, /syllabus-tracker-standalone\/\*\*/);
   assert.match(workflow, /:syllabus-tracker-standalone:assembleRelease/);
-  assert.match(workflow, /TAG="syllabus-tracker-v\$ST_VERSION"/);
-  assert.match(workflow, /if \[ "\$GITHUB_REF" != "refs\/heads\/main" \]/);
-  // Debug builds exist only for pull-request verification, never in the release branch of the script.
-  const lines = workflow.split('\n').map(line => line.trim());
-  const marker = lines.findIndex(line => line.includes('echo "ST_RELEASE_BUILT=true"'));
-  assert.ok(marker > 0, 'the signed build is marked');
-  assert.match(lines[marker - 1], /:syllabus-tracker-standalone:assembleRelease/, 'the signed path runs assembleRelease right before the marker');
-  assert.ok(lines.slice(marker - 6, marker).every(line => !line.includes('assembleDebug')), 'no debug build on the signed path');
+  assert.match(workflow, /:syllabus-tracker-standalone:assembleDebug/);
+  assert.match(workflow, /app-id: 'syllabus-tracker'/, 'only its own catalog entry');
+  assert.match(workflow, /tag: 'syllabus-tracker-v\$\{\{ needs\.build\.outputs\.version \}\}'/);
+  assert.match(publisher, /if \[ "\$GITHUB_REF" != "refs\/heads\/main" \]/);
+  // Debug builds exist only for pull-request verification, never on the release path.
+  assert.match(workflow, /gradle-tasks: \$\{\{ \(github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'\) && ':syllabus-tracker-standalone:assembleRelease' \|\| ':syllabus-tracker-standalone:assembleDebug' \}\}/);
+  assert.match(workflow, /if: needs\.build\.outputs\.release-built == 'true'/, 'publishing requires a signed build');
   assert.ok(!/gh release create "v1\./.test(workflow), 'never publishes a Sheesh’s Phone release');
   assert.ok(!workflow.includes('sheeshs-phone-release.apk'));
   assert.ok(!workflow.includes('bundleRelease'), 'no AAB');
-  assert.match(workflow, /gh api --method PUT repos\/awwsheeshh-ui\/Sheesh-s-phone\/contents\/store\/manifest\.json/);
-  assert.match(workflow, /\.id=="syllabus-tracker"/);
-  assert.match(workflow, /\.platforms\.android\.sha256=\$sha/);
-  // Verification gates before publishing.
-  const verifyIdx = workflow.indexOf('Verify signed release APK');
-  const publishIdx = workflow.indexOf('Publish APK and update the Shytstore catalog');
-  assert.ok(verifyIdx > 0 && publishIdx > verifyIdx, 'signature verification precedes publication');
-  assert.match(workflow, /npm test/, 'repository tests gate the package');
+  assert.match(publisher, /gh api --method PUT "repos\/\$\{\{ github\.repository \}\}\/contents\/store\/manifest\.json"/);
+  assert.match(publisher, /\.id==\$id/);
+  assert.match(publisher, /\.platforms\.android\.sha256=\$sha/);
+  assert.match(workflow, /apk-package-name: 'com\.awwsheeshh\.syllabustracker'/);
+  assert.match(workflow, /apk-expected-label: 'Syllabus Tracker'/);
+  assert.match(workflow, /verify-apk-signature: true/, 'signature verification gates the package');
+  assert.match(shared, /verify --verbose --print-certs/);
+  assert.match(workflow, /run-repo-checks: true/, 'repository tests gate the package');
+  assert.match(shared, /npm test/);
 
   // A standalone release must never take github's "latest" flag from the phone
   // release: the phone updater reads /releases/latest and needs the
   // release-metadata.json that only phone releases publish.
-  assert.match(workflow, /gh release create[^\n]*--latest=false/, 'the tracker release never becomes latest');
-  assert.match(workflow, /syllabus-tracker-android-v\$ST_VERSION\.apk\.sha256/, 'the digest is published next to the APK');
+  assert.match(publisher, /gh release create[^\n]*--latest=false/, 'the tracker release never becomes latest');
+  assert.match(workflow, /apk-name: 'syllabus-tracker-android-v\$\{\{ needs\.build\.outputs\.version \}\}\.apk'/);
+  assert.match(workflow, /publish-checksum: true/, 'the digest is published next to the APK');
 
-  // Publishing the catalog must not trigger a Sheesh's Phone release.
+  // Publishing the catalog must not trigger a Sheesh's Phone release: the phone
+  // workflow lists its own inputs and store/manifest.json is not one of them.
   const phoneWorkflow = read('.github/workflows/build-android.yml');
-  assert.match(phoneWorkflow, /paths-ignore:\n\s+- 'store\/manifest\.json'/, 'catalog commits never force a phone release');
+  assert.ok(!/store\/manifest\.json/.test(phoneWorkflow), 'catalog commits never force a phone release');
 });
 
 test('the Shytstore catalog lists Syllabus Tracker independently', () => {

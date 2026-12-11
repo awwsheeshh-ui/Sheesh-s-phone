@@ -1,0 +1,45 @@
+name: CI Gate
+
+# One always-on check for every pull request, used as the single required status
+# check in .github/rulesets/main-protection.json.
+#
+# Why a gate instead of requiring the build jobs directly: the build workflows are
+# path filtered (a docs-only PR never starts a Gradle build), so requiring them
+# would block such a PR forever. This workflow always runs, waits for whatever the
+# PR actually started, and fails when any of those checks failed.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # Manual runs use the dispatched branch tip and are how this gate is verified
+  # without waiting for a pull request.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: ci-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  ci-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Wait for every check on this pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GATE_NAME: 'ci-gate'
+          WAIT_SECONDS: '2100'
+        run: bash scripts/pr-gate.sh
