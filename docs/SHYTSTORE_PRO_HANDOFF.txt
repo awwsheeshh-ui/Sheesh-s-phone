@@ -32,8 +32,9 @@ The workflow is added in PR #90. Once the workflow runs, it uploads a
 shytstore-pro-apk artifact. If Android signing secrets are available to the
 build, it builds and verifies a signed release APK; otherwise it uploads a
 debug APK for validation.
-A workflow_dispatch run with release=true requires all existing Android signing
-secrets and builds a signed release APK.
+After merge to main, the workflow publishes the signed APK as the GitHub Release
+shytstore-pro-v1.0.0. A workflow_dispatch run with release=true requires all
+existing Android signing secrets and targets main.
 
 Expected artifact
 -----------------
