@@ -1,0 +1,42 @@
+name: CI log probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/c4c7cb42-sheesh-s-phone]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17', cache: gradle }
+      - name: Prepare
+        run: |
+          npm ci
+          npx cap sync android
+          node scripts/resolve-android-version.mjs --github-env
+      - name: Reproduce reusable build step
+        run: |
+          set +e
+          (
+            cd android
+            chmod +x gradlew
+            TASKS="testDebugUnitTest assembleDebug"
+            ./gradlew $TASKS "" --no-daemon --stacktrace > /tmp/build.log 2>&1
+            echo "exit=$?" > /tmp/result.txt
+          )
+          { echo "result:"; cat /tmp/result.txt; echo '--- tail ---'; tail -60 /tmp/build.log; } > /tmp/body.txt
+      - name: Post
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo 'probe:'; echo '```'; cat /tmp/body.txt; echo '```'; } > /tmp/comment.md
+          gh pr comment 96 --repo ${{ github.repository }} --body-file /tmp/comment.md || true
