@@ -35,6 +35,7 @@
     const art = node('div', 'nm-orbie-art');
     stage.append(art);
     const id = ['blue', 'grey', 'rumi'].includes(mascot) ? mascot : 'blue';
+    if (id === 'grey') art.classList.add('nm-grey-art');
     let controller = null;
 
     if (id === 'rumi' && window.ShytCompanionArt) {

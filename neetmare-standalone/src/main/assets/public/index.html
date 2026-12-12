@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-standalone="neetmare">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0912">
+<title>NEETMARE</title>
+<link rel="stylesheet" href="css/nightmare.css">
+<style>
+  html, body { margin: 0; width: 100%; min-height: 100%; background: #0b0912; color: #efecf8; }
+  body { min-height: 100dvh; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  #nightmareView { display: block; min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+</style>
+</head>
+<body>
+<section class="app-view" id="nightmareView" aria-label="NEETMARE"></section>
+<script>window.Shytphone = window.Shytphone || { showHome() {} };</script>
+<script src="js/nightmare-core.js"></script>
+<script src="js/blue-art.js"></script>
+<script src="js/companion-art.js"></script>
+<script src="js/nightmare-gate.js"></script>
+<script src="js/nightmare.js"></script>
+<script>window.addEventListener('DOMContentLoaded', () => window.NightmareApp?.open?.());</script>
+</body>
+</html>

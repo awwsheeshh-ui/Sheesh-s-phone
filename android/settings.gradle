@@ -12,7 +12,16 @@ project(':refocus-standalone').projectDir = new File('../refocus-standalone')
 include ':syllabus-tracker-standalone'
 project(':syllabus-tracker-standalone').projectDir = new File('../syllabus-tracker-standalone')
 
+include ':neetmare-standalone'
+project(':neetmare-standalone').projectDir = new File('../neetmare-standalone')
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 
 apply from: 'capacitor.settings.gradle'
+
+include ':music-v2-standalone'
+project(':music-v2-standalone').projectDir = new File('../music-v2-standalone')
+include ':toolbox-standalone'
+project(':toolbox-standalone').projectDir = new File('../toolbox-standalone')
+include ':notes-standalone'
+project(':notes-standalone').projectDir = new File('../notes-standalone')

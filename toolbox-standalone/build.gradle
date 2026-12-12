@@ -1,0 +1,54 @@
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+
+android {
+    namespace "com.awwsheeshh.toolbox"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.awwsheeshh.toolbox"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode (project.findProperty('TOOLBOX_VERSION_CODE')?.toString()?.toInteger() ?: 1)
+        versionName (project.findProperty('TOOLBOX_VERSION_NAME')?.toString() ?: '1.0.0')
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+    testOptions { unitTests.returnDefaultValues = true }
+    signingConfigs {
+        release {
+            def ks = System.getenv('SHEESH_KEYSTORE_PATH'); def kp = System.getenv('SHEESH_KEYSTORE_PASSWORD')
+            def alias = System.getenv('SHEESH_KEY_ALIAS'); def keyp = System.getenv('SHEESH_KEY_PASSWORD')
+            if (ks && kp && alias && keyp && file(ks).exists()) { storeFile file(ks); storePassword kp; keyAlias alias; keyPassword keyp }
+        }
+    }
+    buildTypes {
+        release {
+            if (System.getenv('SHEESH_KEYSTORE_PATH') && System.getenv('SHEESH_KEYSTORE_PASSWORD') && System.getenv('SHEESH_KEY_ALIAS') && System.getenv('SHEESH_KEY_PASSWORD')) signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+}
+
+def standaloneWebDir = rootProject.file('../toolbox-standalone/src/main/assets/public')
+tasks.register('prepareToolboxWeb', Sync) {
+    from rootProject.file('../web')
+    into standaloneWebDir
+    exclude '**/.DS_Store'
+    doLast {
+        def index = new File(standaloneWebDir, 'index.html')
+        def html = index.getText('UTF-8')
+        html = html.replace('</head>', '<link rel="stylesheet" href="/css/standalone-apps.css"><script>window.__SHEESH_STANDALONE_APP="toolbox";document.documentElement.classList.add("standalone-app");</script></head>')
+        html = html.replace('<script src="/js/app.js"></script>', '<script>document.getElementById("toolboxView")?.setAttribute("data-standalone-target","");</script><script src="/js/app.js"></script>')
+        html = html.replace('</body>', '<script>(function(){var start=function(){window.ShytphoneOpenApp&&window.ShytphoneOpenApp("toolbox")};if(window.ShytphoneOpenApp)start();else window.addEventListener("load",start,{once:true})})();</script></body>')
+        index.setText(html, 'UTF-8')
+    }
+}
+tasks.configureEach { if (name.startsWith('pre') && name.endsWith('Build')) dependsOn('prepareToolboxWeb') }

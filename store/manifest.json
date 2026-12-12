@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-11T20:37:32Z",
+  "generatedAt": "2026-12-12T12:08:31Z",
   "apps": [
     {
       "id": "re-focus",
@@ -60,22 +60,118 @@
     {
       "id": "nightmare",
       "name": "NEETMARE",
-      "version": "1.1.0",
+      "version": "1.0.1",
       "category": "Productivity",
-      "description": "An always-on question gate for the apps you choose. Orbie asks one question before a distracting app opens, reacts to your answer, and unlocks only that app for the time you pick. Data-only NEET Biology packs can be updated through Shytstore.",
+      "description": "An always-on question gate for the apps you choose. The standalone Android edition installs from Shytstore without a Sheesh's Phone update, uses GREY as its fixed companion and includes optional Android uninstall protection. Data-only NEET Biology packs update through Shytstore.",
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/neetmare-logo.png",
       "screenshots": [],
       "changelog": [
-        "Renamed to NEETMARE and branded with the supplied logo.",
-        "Distracting-app list now scrolls; switches respond and save reliably.",
-        "Selected apps get questions; switched-off apps are left untouched.",
-        "Added an eight-question original Biology starter pack via Shytstore data updates. These are not copied PYQs."
+        "NEET Biology PYQs 2005–2026 are bundled and available immediately on first launch.",
+        "Bundled question packs install atomically and never replace a pack imported manually.",
+        "The standalone app continues to receive compatible question-pack updates from Shytstore."
       ],
       "platforms": {
         "internal": {
           "available": true,
           "status": "available",
           "packageUrl": null
+        },
+        "android": {
+          "available": true,
+          "status": "available",
+          "packageName": "com.awwsheeshh.neetmare",
+          "versionCode": 2,
+          "minSdk": 24,
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/neetmare-v1.0.1/neetmare-android-v1.0.1.apk",
+          "sha256": "6446a2e5349bf3b993dc6978466645fd8368588423dbc92f05f2c39db53c7690"
+        }
+      }
+    },
+    {
+      "id": "music-v2",
+      "name": "Music v2",
+      "version": "1.0.0",
+      "category": "Music",
+      "description": "Standalone offline-first music player that scans audio on your Android device after you grant media access. Plays common audio formats and lets you share tracks.",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/music-v2-logo.svg",
+      "screenshots": [],
+      "changelog": [
+        "Standalone Music v2 Android edition.",
+        "Discover device audio after granting Android media access.",
+        "Play and share MP3, M4A, AAC, WAV, OGG, Opus, FLAC, and other Android-supported audio."
+      ],
+      "platforms": {
+        "internal": {
+          "available": true,
+          "status": "available",
+          "packageUrl": null
+        },
+        "android": {
+          "available": true,
+          "status": "available",
+          "packageName": "com.awwsheeshh.musicv2",
+          "versionCode": 1,
+          "minSdk": 24,
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/music-v2-v1.0.0/music-v2-android-v1.0.0.apk",
+          "sha256": "76e86b9af035b699e2d1d92fd3e2bb514a75f035c0eb4d5b6774641b3ad09214"
+        }
+      }
+    },
+    {
+      "id": "toolbox",
+      "name": "Toolbox",
+      "version": "1.0.0",
+      "category": "Utilities",
+      "description": "Standalone on-device Toolbox for compressing PDFs, resizing images, and compressing images. Your files are processed locally.",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/toolbox-logo.svg",
+      "screenshots": [],
+      "changelog": [
+        "Standalone Toolbox Android edition.",
+        "Compress PDFs and resize or compress images using on-device processing."
+      ],
+      "platforms": {
+        "internal": {
+          "available": true,
+          "status": "available",
+          "packageUrl": null
+        },
+        "android": {
+          "available": true,
+          "status": "available",
+          "packageName": "com.awwsheeshh.toolbox",
+          "versionCode": 1,
+          "minSdk": 24,
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/toolbox-v1.0.0/toolbox-android-v1.0.0.apk",
+          "sha256": "dff53141d80162b512af79fe02efef8f50a84c6633a9c1c1f3b5b3cf79ce6155"
+        }
+      }
+    },
+    {
+      "id": "notes",
+      "name": "Notes",
+      "version": "1.0.0",
+      "category": "Productivity",
+      "description": "Standalone Notes app with rich-text editing, search, archive, pinned notes, and offline on-device storage.",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/notes-logo.svg",
+      "screenshots": [],
+      "changelog": [
+        "Standalone Notes Android edition.",
+        "Rich-text editing, search, archive, pinned notes, and local on-device storage."
+      ],
+      "platforms": {
+        "internal": {
+          "available": true,
+          "status": "available",
+          "packageUrl": null
+        },
+        "android": {
+          "available": true,
+          "status": "available",
+          "packageName": "com.awwsheeshh.notes",
+          "versionCode": 1,
+          "minSdk": 24,
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/notes-v1.0.0/notes-android-v1.0.0.apk",
+          "sha256": "fdc6c14de2cd8b83ea9f5a5f915f22c0c30c41f4317d0a9be2824da6d4f85cff"
         }
       }
     }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NEETMARE</string>
+    <string name="accessibility_service_label">NEETMARE app gate</string>
+    <string name="nightmare_accessibility_description">Detects when a selected distracting app comes to the foreground. It does not read app content.</string>
+    <string name="device_admin_description">Optional. Prevents NEETMARE from being uninstalled while anti-delete protection is active. You can deactivate this in Android Settings.</string>
+</resources>

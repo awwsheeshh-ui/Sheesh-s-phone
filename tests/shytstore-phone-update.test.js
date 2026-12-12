@@ -44,6 +44,10 @@ test('the catalog never lists the same app twice', () => {
   assert.equal(nightmare.length, 1, 'NEETMARE appears once');
   assert.equal(nightmare[0].name, 'NEETMARE', 'the catalog shows the renamed app');
   assert.match(nightmare[0].iconUrl, /neetmare-logo\.png$/, 'the Shytstore listing carries the new logo');
-  assert.equal(nightmare[0].platforms.internal.available, true, 'it is a built-in app');
-  assert.equal(nightmare[0].platforms.android, undefined, 'the gate is part of Sheesh’s Phone, not a separate APK');
+  assert.equal(nightmare[0].platforms.internal.available, true, 'the Lyf edition stays built in');
+  assert.equal(nightmare[0].platforms.android.packageName, 'com.awwsheeshh.neetmare', 'Android is an independent package');
+  assert.equal(nightmare[0].platforms.android.available, true, 'Shytstore lists the published signed Android release');
+  assert.equal(nightmare[0].platforms.android.status, 'available');
+  assert.match(nightmare[0].platforms.android.apkUrl, /releases\/download\/neetmare-v1\.0\.0\/neetmare-android-v1\.0\.0\.apk$/);
+  assert.match(nightmare[0].platforms.android.sha256, /^[a-f0-9]{64}$/);
 });
