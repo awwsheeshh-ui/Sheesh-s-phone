@@ -72,14 +72,15 @@ jobs:
       contents: write
     with:
       app-id: 're-focus'
-      tag: 're-focus-v1.0.1'
-      title: 'Re-Focus 1.0.1'
+      tag: 're-focus-v1.1.0'
+      title: 'Re-Focus 1.1.0'
       artifact-name: 're-focus-android-apk'
-      apk-name: 're-focus-android-v1.0.1.apk'
-      version: '1.0.1'
-      version-code: '2'
+      apk-name: 're-focus-android-v1.1.0.apk'
+      version: '1.1.0'
+      version-code: '3'
       sha256: ${{ needs.build.outputs.apk-sha256 }}
       publish-checksum: false
-      notes: "Standalone Android release of Re-Focus. This app installs independently of Sheesh's Phone."
-      catalog-message: 'Publish Re-Focus 1.0.1 in Shytstore'
+      notes: "Standalone Android release of Re-Focus. This app installs independently of Sheesh's Phone.\n\nSynth sound effects, focus music and animated session themes; Regain-style session names, achievements, streaks and weekly reports; a running session can no longer be left by accident."
+      changelog: '["Synthesized sound effects, focus music and animated session themes — no audio or image files added.","Regain-style session names, achievements, streaks and a weekly report.","First run is a permissions-only setup; a running focus session can no longer be left by accident.","Stamp photos after a session, and delete a finished session you do not want to keep."]'
+      catalog-message: 'Publish Re-Focus 1.1.0 in Shytstore'
       require-main: true

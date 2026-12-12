@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.provider.Settings
 import android.util.Base64
 import com.getcapacitor.JSArray
@@ -86,6 +87,18 @@ class RefocusPlugin : Plugin() {
             call.resolve(status())
         } catch (e: Exception) {
             call.reject("Could not remove device admin: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun openAppSettings(call: PluginCall) {
+        try {
+            val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(i)
+            call.resolve(JSObject().put("opened", true))
+        } catch (e: Exception) {
+            call.reject("Could not open app info: ${e.message}")
         }
     }
 

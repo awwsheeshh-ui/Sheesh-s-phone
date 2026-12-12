@@ -59,8 +59,9 @@ test('Re-Focus is available inside Sheesh’s Phone and as a standalone Android 
   const app = storeManifest.apps.find(x => x.id === 're-focus');
   assert.equal(app.platforms.internal.available, true);
   assert.equal(app.platforms.android.available, true);
-  // Aligned with the live Shytstore entry (Re-Focus 1.0.1 ships versionCode 2).
-  assert.equal(app.platforms.android.versionCode, 2);
+  // 2 is the live 1.0.1 build; 3 is the Re-Focus 1.1.0 build the publish job
+  // writes to the catalog once this lands on main.
+  assert.ok(app.platforms.android.versionCode >= 2 && app.platforms.android.versionCode <= 3);
 });
 
 test('Sheesh’s Phone release workflow publishes only the signed APK', () => {
@@ -70,8 +71,11 @@ test('Sheesh’s Phone release workflow publishes only the signed APK', () => {
 });
 
 test('Standalone Re-Focus update increments version and updates its ShytStore listing', () => {
-  assert.match(refocusWorkflow, /tag: 're-focus-v1\.0\.1'/);
-  assert.match(refocusWorkflow, /apk-name: 're-focus-android-v1\.0\.1\.apk'/);
-  assert.match(refocusWorkflow, /version-code: '2'/);
+  assert.match(refocusWorkflow, /tag: 're-focus-v1\.1\.0'/);
+  assert.match(refocusWorkflow, /apk-name: 're-focus-android-v1\.1\.0\.apk'/);
+  assert.match(refocusWorkflow, /version-code: '3'/);
   assert.match(refocusWorkflow, /app-id: 're-focus'/);
+  // The catalog entry is rewritten by the publish job on main, so it trails the
+  // workflow until that run finishes; the workflow is the source of truth here.
+  assert.match(refocusWorkflow, /version: '1\.1\.0'/);
 });

@@ -1,7 +1,7 @@
 /* Re-Focus: Regain-style focus, schedules, blocks, stats and stamp book */
 .refocus-art{background:linear-gradient(145deg,#a6ea6f,#2f7d3a)!important;color:#0b140d!important}
 #refocusView{--bg:#0b0b0c;--card:#171718;--card2:#202022;--line:#ffffff0f;--text:#f3f3f1;--dim:#9b9b98;--green:#7ed957;--yellow:#ffd23f;--orange:#ff8a1f;--gray:#8a8d8a;
-  background:radial-gradient(110% 38% at 50% -6%,#17301a 0%,var(--bg) 62%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-top:env(safe-area-inset-top)}
+  background:radial-gradient(110% 38% at 50% -6%,#17301a 0%,var(--bg) 62%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-top:env(safe-area-inset-top);display:flex;flex-direction:column;overflow:hidden}
 #refocusView.hidden{display:none!important}
 #refocusView.rf-full{padding-top:0;background:var(--bg)}
 #refocusView *{box-sizing:border-box}
@@ -282,6 +282,8 @@
 #refocusView .rf-stamp-preview{display:block;height:min(42vh,380px);margin:6px auto 16px;filter:drop-shadow(0 8px 16px #000a)}
 #refocusView .rf-filters{display:flex;gap:8px;overflow-x:auto;justify-content:center;padding:6px 0}
 #refocusView .rf-filters.two{margin-top:8px}
+#refocusView .rf-filters{justify-content:flex-start;padding-left:2px;padding-right:2px}
+#refocusView .rf-filters>:first-child{margin-left:auto}#refocusView .rf-filters>:last-child{margin-right:auto}
 #refocusView .rf-thumb{flex:0 0 50px;font-size:11px;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:6px}
 #refocusView .rf-thumb .img{display:block;width:46px;height:58px;border-radius:5px;padding:3px;background:#f6f2e7;overflow:hidden;opacity:.7}
 #refocusView .rf-thumb .img:not(.b){padding:0}
@@ -305,6 +307,204 @@
 #refocusView .rf-booknav button{width:42px;height:42px;border-radius:50%;background:#ffffff12;display:grid;place-items:center}
 #refocusView .bookbtn{width:auto;margin:10px 16px 0}
 
+
+/* ===================== v2: animations, Rumi, onboarding, review, profile, settings, themes, book ===================== */
+#refocusView .rf-screen{display:flex;flex-direction:column;flex:1;min-height:0;position:relative}
+#refocusView .rf-enter{animation:rfEnter .38s cubic-bezier(.2,.8,.2,1) both}
+#refocusView .rf-enter .rf-scroll>*{animation:rfUp .5s cubic-bezier(.2,.8,.2,1) both}
+#refocusView .rf-enter .rf-scroll>*:nth-child(1){animation-delay:.02s}#refocusView .rf-enter .rf-scroll>*:nth-child(2){animation-delay:.07s}
+#refocusView .rf-enter .rf-scroll>*:nth-child(3){animation-delay:.12s}#refocusView .rf-enter .rf-scroll>*:nth-child(4){animation-delay:.17s}
+#refocusView .rf-enter .rf-scroll>*:nth-child(5){animation-delay:.22s}#refocusView .rf-enter .rf-scroll>*:nth-child(6){animation-delay:.27s}
+#refocusView .rf-enter .rf-scroll>*:nth-child(n+7){animation-delay:.32s}
+#refocusView .rf-back.enter{animation:rfFade .22s both}
+#refocusView .rf-back.enter .rf-sheet{animation:rfSheet .36s cubic-bezier(.2,.9,.25,1) both}
+#refocusView button:active{transform:scale(.97)}
+#refocusView .rf-switch:active{transform:none}
+#refocusView.rf-noanim *{animation:none!important;transition:none!important}
+@keyframes rfEnter{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes rfUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes rfFade{from{opacity:0}to{opacity:1}}
+@keyframes rfSheet{from{transform:translateY(100%)}to{transform:none}}
+@keyframes rfShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes rfPulse{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:.7;transform:scale(1.12)}}
+@keyframes rfBreath{0%,100%{box-shadow:0 0 0 0 #ffffff00}50%{box-shadow:0 0 38px 4px #ffffff22}}
+#refocusView .rf-shake{animation:rfShake .4s}
+
+/* Rumi */
+#refocusView .rf-rumi{display:inline-block;line-height:0}
+#refocusView .rf-rumi .sc-art{width:100%;height:100%;display:block;overflow:visible}
+#refocusView .rf-avatar{background:#2a1f2c;overflow:hidden}
+#refocusView .rf-mascot{overflow:visible}
+#refocusView .rf-mascot .rf-rumi{animation:rfBob 3.6s ease-in-out infinite}
+@keyframes rfBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+
+/* confetti */
+#refocusView .rf-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:8}
+#refocusView .rf-confetti i{position:absolute;top:34%;width:9px;height:14px;border-radius:2px;animation:rfConf 1.8s cubic-bezier(.2,.6,.4,1) forwards}
+@keyframes rfConf{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),340px) rotate(var(--r));opacity:0}}
+
+/* splash / review / ring */
+#refocusView .rf-splash{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#34a043,#12501b);display:grid;place-items:center}
+#refocusView .rf-splash-ico{color:#c4f7a8;animation:rfSplash .95s ease-in-out both}
+@keyframes rfSplash{0%{transform:scale(.5) rotate(-90deg);opacity:0}50%{transform:scale(1.15) rotate(0);opacity:1}100%{transform:scale(1) rotate(180deg);opacity:1}}
+#refocusView .rf-review{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 34px) 16px calc(env(safe-area-inset-bottom) + 14px);background:var(--bg);overflow-y:auto}
+#refocusView .rf-revhead{text-align:center;margin-bottom:22px}
+#refocusView .rf-revchips{display:flex;gap:12px;margin-bottom:16px}
+#refocusView .rf-revchip{flex:1;display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:12px 14px}
+#refocusView .rf-revchip i{width:9px;height:9px;border-radius:50%}#refocusView .rf-revchip b{display:block;font-size:16px}#refocusView .rf-revchip span{color:var(--dim);font-size:12px}
+#refocusView .rf-field2{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:6px 14px;margin:10px 0;width:100%;text-align:left}
+#refocusView .rf-field2 .ic{color:var(--dim);display:grid;place-items:center;width:24px}
+#refocusView .rf-field2 input{flex:1;background:none!important;border:0!important;padding:13px 0!important;outline:0;color:var(--text);font:inherit}
+#refocusView .rf-field2.tagrow{padding:15px 14px}
+#refocusView .rf-tagchip{display:inline-flex;align-items:center;gap:6px;background:#2b2b2a;border-radius:12px;padding:5px 11px;font-size:13px}
+#refocusView .rf-tagchip i{width:9px;height:9px;border-radius:50%}
+#refocusView .rf-revfoot{margin-top:auto;padding-top:20px}
+#refocusView .rf-ringscreen{position:absolute;inset:0;background:radial-gradient(90% 50% at 50% 45%,#10301a,#040604);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:20px}
+#refocusView .rf-sumtop{font-size:30px;font-weight:800}
+#refocusView .rf-ringscreen .rf-bigring{width:min(70vw,260px)}
+#refocusView .rf-ringmsg{text-align:center;display:flex;flex-direction:column;gap:6px;animation:rfUp .6s ease 1.5s both}
+#refocusView .rf-ringmsg b{color:var(--green);font-size:20px}#refocusView .rf-ringmsg span{font-size:17px;font-weight:600}
+#refocusView .rf-ringbtn2{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);animation:rfUp .5s ease 1.7s both}
+
+/* onboarding (permissions only) */
+#refocusView .rf-ob{position:absolute;inset:0;display:flex;flex-direction:column;background:radial-gradient(100% 38% at 50% 0,#17301a,var(--bg) 72%)}
+#refocusView .rf-obbar{display:flex;gap:6px;padding:calc(env(safe-area-inset-top) + 16px) 16px 0}
+#refocusView .rf-obbar i{flex:1;height:4px;border-radius:2px;background:#ffffff1f;overflow:hidden;position:relative}
+#refocusView .rf-obbar i.done{background:#fff}#refocusView .rf-obbar i.cur{background:linear-gradient(90deg,#fff 50%,#ffffff1f 50%)}
+#refocusView .rf-obbody{flex:1;overflow-y:auto;padding:8px 22px}
+#refocusView .rf-obbody.center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#refocusView .rf-obbody h1{font-size:26px;margin:6px 0 10px;text-align:center}
+#refocusView .rf-obbody p{color:#c9c9c6;text-align:center;line-height:1.5;font-size:15px;margin:0 0 22px}
+#refocusView .rf-obico{width:92px;height:92px;border-radius:50%;background:#16301a;color:var(--green);display:grid;place-items:center;margin:34px auto 20px;animation:rfRing 2.6s ease-in-out infinite}
+#refocusView .rf-obico.ok{background:#235a2b;animation:none}
+@keyframes rfRing{0%,100%{box-shadow:0 0 0 0 #7ed95744}50%{box-shadow:0 0 0 16px #7ed95700}}
+#refocusView .rf-obrow{display:flex;justify-content:space-between;align-items:center;font-size:16px}
+#refocusView .rf-obrow em{color:var(--dim);font-style:normal;font-size:12px}
+#refocusView .rf-okpill{display:inline-flex;align-items:center;gap:5px;background:#7ed95722;color:var(--green);border-radius:14px;padding:7px 12px;font-size:13px}
+#refocusView .rf-allow{background:#fff;color:#000;border-radius:18px;padding:10px 22px;font-weight:650}
+#refocusView .rf-why2{display:flex;align-items:center;gap:8px;margin:0 22px 10px;padding:14px;border-radius:14px;background:#17301c;color:#b7f2a3;font-size:14px;width:calc(100% - 44px)}
+#refocusView .rf-obfoot{padding:6px 16px calc(env(safe-area-inset-bottom) + 14px)}
+#refocusView .rf-obdone{width:96px;height:96px;border-radius:50%;background:#235a2b;color:#c4f7a8;display:grid;place-items:center;margin-bottom:12px;animation:rfSplash .8s ease both}
+#refocusView .rf-obsum{width:100%;text-align:left}#refocusView .rf-obsum b.g{color:var(--green)}#refocusView .rf-obsum b.d{color:var(--dim);font-weight:500}
+#refocusView .rf-steps{display:flex;flex-direction:column;gap:12px;margin:6px 0 12px}
+#refocusView .rf-step{display:flex;gap:12px;align-items:flex-start;font-size:15.5px;line-height:1.35}
+#refocusView .rf-step b{width:24px;height:24px;border-radius:50%;background:#2c5b2d;color:#c4f7a8;display:grid;place-items:center;font-size:13px;flex-shrink:0}
+#refocusView .rf-note{background:#3a2f0a;border:1px solid #ffd23f44;border-radius:12px;padding:10px 12px;font-size:13px;color:#ffe9a6;margin:4px 0 6px;line-height:1.4}
+#refocusView .rf-btn.ghost{background:transparent;color:var(--text);border:1px solid #ffffff2a}
+
+/* profile & settings */
+#refocusView .rf-prohead{position:relative;height:210px;background:linear-gradient(160deg,#bdeab4,#6cc470 70%);flex-shrink:0;display:flex;justify-content:space-between;align-items:flex-start;padding:calc(env(safe-area-inset-top) + 12px) 14px 0;overflow:hidden}
+#refocusView .rf-prohead .rf-back-btn{background:#0000002e;color:#fff;z-index:2}
+#refocusView .rf-rumiwrap{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);animation:rfBob 4s ease-in-out infinite}
+#refocusView .rf-pname{display:flex;align-items:center;gap:8px;margin-top:6px}#refocusView .rf-pname h2{margin:0;font-size:26px}
+#refocusView .rf-sech{margin:18px 2px 8px;font-size:17px;font-weight:600}
+#refocusView .rf-mini2{flex:1;background:#202022;border-radius:14px;padding:10px;text-align:center}#refocusView .rf-mini2 b{display:block;font-size:17px}#refocusView .rf-mini2 span{font-size:11.5px;color:var(--dim)}
+#refocusView .rf-badges{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+#refocusView .rf-badge2{flex:0 0 118px;background:var(--card);border-radius:18px;padding:14px 10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:7px}
+#refocusView .rf-badge2 b{font-size:11.5px;letter-spacing:.5px}#refocusView .rf-badge2 em{font-style:normal;font-size:11px;color:var(--dim)}
+#refocusView .hex{width:54px;height:54px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#2b2b2a;color:#6d6d6a;display:grid;place-items:center;flex-shrink:0}
+#refocusView .hex.done,#refocusView .rf-badge2.done .hex{background:linear-gradient(145deg,#7ed957,#2f9e44);color:#06260f}
+#refocusView .rf-pbar{width:100%;height:5px;border-radius:3px;background:#2b2b2a;overflow:hidden}#refocusView .rf-pbar i{display:block;height:100%;background:var(--green);border-radius:3px}
+#refocusView .rf-achrow{display:flex;gap:14px;align-items:center}
+#refocusView .rf-sgroup{background:var(--card);border-radius:20px;margin:12px 0;overflow:hidden}
+#refocusView .rf-srow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:16px;border-bottom:1px solid var(--line)}
+#refocusView .rf-srow:last-child{border-bottom:0}#refocusView .rf-srow strong{font-weight:600;font-size:15.5px}
+#refocusView .rf-srow.danger strong{color:#ff6b5e}
+#refocusView .rf-rowico{width:26px;color:#c9c9c6;display:grid;place-items:center}
+#refocusView .rf-btn.danger{background:#ff4d3f;color:#fff}
+
+/* session v2 */
+#refocusView .rf-themebg{position:absolute;inset:0;overflow:hidden}
+#refocusView .rf-shade{position:absolute;inset:0;background:linear-gradient(#0007,#0000 28%,#0000 55%,#000b);pointer-events:none}
+#refocusView .rf-toppill{display:flex;align-items:center;gap:12px;width:100%;padding:14px 18px;border-radius:22px;background:#202022cc;font-size:16px;font-weight:500}
+#refocusView .rf-circle:not(.paused):not(.break){animation:rfBreath 5s ease-in-out infinite}
+#refocusView .rf-circle{animation:rfPop .5s cubic-bezier(.2,1.2,.3,1) both}
+@keyframes rfPop{from{transform:scale(.82);opacity:0}to{transform:none;opacity:1}}
+#refocusView .rf-circle.paused{cursor:pointer;background:#000000b8}
+#refocusView .rf-tagbtn.dim{opacity:.5}
+#refocusView .rf-pauserow{display:flex;gap:12px;width:100%;margin-top:14px}
+#refocusView .rf-pauserow .rf-pause{flex:1;margin-top:0}
+#refocusView .rf-pause.solid{background:#f4f4f1;color:#000;border-color:#f4f4f1!important}
+#refocusView .rf-pause.ghost{background:#000a}
+#refocusView .rf-bubble{animation:rfUp .6s ease both}
+#refocusView .rf-stage-bar>button{background:#000a}
+#refocusView .rf-stage-bar .rf-mascot{background:#0009;width:68px;height:68px}
+
+/* animated themes */
+#refocusView .th{position:absolute;inset:0;overflow:hidden}
+#refocusView .th .sky{position:absolute;inset:0}
+#refocusView .th-aurora .sky{background:linear-gradient(#030c1a 0%,#06222f 48%,#0a3a3a 78%,#031412 100%)}
+#refocusView .th .au{position:absolute;inset:0;filter:blur(26px);mix-blend-mode:screen}
+#refocusView .th .au i{position:absolute;left:-20%;width:140%;height:32%;border-radius:50%;opacity:.5;animation:rfAurora 10s ease-in-out infinite alternate}
+#refocusView .th .au i:nth-child(1){top:12%;background:linear-gradient(90deg,#1de9b6,#3bff8f,#1de9b6)}
+#refocusView .th .au i:nth-child(2){top:25%;background:linear-gradient(90deg,#00b0ff,#7c4dff,#00e5ff);animation-delay:-3s;animation-duration:13s}
+#refocusView .th .au i:nth-child(3){top:6%;background:linear-gradient(90deg,#69f0ae,#18ffff);opacity:.32;animation-delay:-6s}
+@keyframes rfAurora{0%{transform:translateX(-9%) skewX(-9deg) scaleY(.85)}100%{transform:translateX(9%) skewX(9deg) scaleY(1.3)}}
+#refocusView .th .st{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:.8;animation:rfTw 3.4s ease-in-out var(--d) infinite}
+@keyframes rfTw{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.25)}}
+#refocusView .th .tr{position:absolute;left:0;right:0;bottom:0;width:100%;height:44%}
+#refocusView .th .hl{position:absolute;left:0;right:0;bottom:0;width:100%;height:60%}
+#refocusView .th-night .sky{background:linear-gradient(#050816 0%,#0d1540 55%,#1b2a66 100%)}
+#refocusView .th .moon{position:absolute;right:13%;top:11%;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fffbe6,#e6dfb5);box-shadow:0 0 44px 14px #fff3c44d}
+#refocusView .th .shoot{position:absolute;top:14%;left:64%;width:110px;height:2px;background:linear-gradient(90deg,#fff,#fff0);transform:rotate(-28deg);opacity:0;animation:rfShoot 9s linear 2s infinite}
+@keyframes rfShoot{0%{opacity:0;transform:translate(0,0) rotate(-28deg)}2%{opacity:1}8%{opacity:0;transform:translate(-180px,100px) rotate(-28deg)}100%{opacity:0}}
+#refocusView .th-library{background:#1a0e06}
+#refocusView .th .bk{position:absolute;inset:0;width:100%;height:100%;filter:blur(2.4px) brightness(.75) saturate(1.1)}
+#refocusView .th .glow{position:absolute;inset:0;background:radial-gradient(60% 42% at 78% 22%,#ffd48aaa,#0000 70%)}
+#refocusView .th .rays{position:absolute;right:-12%;top:-12%;width:95%;height:75%;background:linear-gradient(115deg,#ffe4a85c,#0000 62%);transform:skewX(-14deg);animation:rfRays 9s ease-in-out infinite alternate}
+@keyframes rfRays{from{opacity:.55;transform:skewX(-14deg) translateX(-3%)}to{opacity:1;transform:skewX(-14deg) translateX(3%)}}
+#refocusView .th .vig{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 40%,#0000 42%,#000c)}
+#refocusView .th .mote{position:absolute;width:var(--s);height:var(--s);border-radius:50%;opacity:.55;filter:blur(.6px);animation:rfFloat var(--t) ease-in-out var(--d) infinite}
+@keyframes rfFloat{0%,100%{transform:translate(0,0);opacity:.15}50%{transform:translate(14px,-46px);opacity:.75}}
+#refocusView .th-forest .sky{background:linear-gradient(#a9e5a5 0%,#4a9a5a 42%,#1f6b3a 100%)}
+#refocusView .th-forest .rays{background:linear-gradient(110deg,#fffbd566,#0000 58%);right:auto;left:-10%;transform:skewX(12deg)}
+#refocusView .th-sunset .sky{background:linear-gradient(#2b1b4f 0%,#8a3a6a 36%,#f08a5a 60%,#ffc27a 72%)}
+#refocusView .th .sun{position:absolute;left:50%;top:48%;width:92px;height:92px;margin-left:-46px;border-radius:50%;background:radial-gradient(#fff6d0,#ffc878 60%,#ff9a5a);box-shadow:0 0 80px 30px #ff9a5a66;animation:rfSun 12s ease-in-out infinite alternate}
+@keyframes rfSun{from{transform:translateY(-6px)}to{transform:translateY(14px)}}
+#refocusView .th .water{position:absolute;left:0;right:0;bottom:0;height:26%;background:linear-gradient(#e0773e66,#180d26)}
+#refocusView .th .water i{position:absolute;height:2px;border-radius:2px;background:#ffd9a8aa;animation:rfShim 4s ease-in-out infinite}
+#refocusView .th .water i:nth-child(1){left:38%;width:24%;top:14%}#refocusView .th .water i:nth-child(2){left:30%;width:40%;top:34%;animation-delay:-1s}
+#refocusView .th .water i:nth-child(3){left:42%;width:18%;top:54%;animation-delay:-2s}#refocusView .th .water i:nth-child(4){left:34%;width:32%;top:74%;animation-delay:-3s}
+@keyframes rfShim{0%,100%{opacity:.2;transform:scaleX(.7)}50%{opacity:.9;transform:scaleX(1.1)}}
+#refocusView .th-rain .sky{background:linear-gradient(#0b1824,#16303f 60%,#0a1722)}
+#refocusView .th .rd{position:absolute;top:-60px;width:2px;background:linear-gradient(#fff0,#bfe9ffb0);animation:rfDrop var(--t) linear var(--d) infinite}
+@keyframes rfDrop{to{transform:translateY(112vh)}}
+#refocusView .th .bo{position:absolute;border-radius:50%;filter:blur(10px);opacity:.5;animation:rfPulse 6s ease-in-out var(--d) infinite}
+#refocusView .th-lofi .sky{background:linear-gradient(#150a33,#43195f 55%,#d65a95 100%)}
+#refocusView .th-plain .sky{background:radial-gradient(90% 55% at 50% 30%,#1c4a24,#050d07)}
+#refocusView .rf-themes button{aspect-ratio:3/4.4;border-radius:16px;position:relative;overflow:hidden;border:2px solid transparent;padding:0;background:#000}
+#refocusView .rf-themes button.on{border-color:var(--green)}
+#refocusView .rf-themes .thumb{position:absolute;inset:0;pointer-events:none}
+#refocusView .rf-themes .thumb *{animation-play-state:paused!important}
+#refocusView .rf-themes .nm{position:absolute;left:0;right:0;bottom:0;padding:22px 6px 8px;font-size:12px;background:linear-gradient(#0000,#000b)}
+
+/* stamp book animation */
+#refocusView .rf-book.enter{animation:rfBookIn .75s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rfBookIn{from{transform:translateX(105%)}to{transform:none}}
+#refocusView .rf-flystamp{position:absolute;right:18px;top:calc(env(safe-area-inset-top) + 56px);width:70px;z-index:7;transform-origin:0 0;animation:rfHover 1.7s ease-in-out infinite}
+#refocusView .rf-flystamp img{width:100%;display:block;filter:drop-shadow(0 6px 10px #000a)}
+#refocusView .rf-flystamp.go{animation:none;transition:transform .78s cubic-bezier(.45,.05,.35,1);transform:translate(var(--tx),var(--ty)) scale(var(--ts))}
+@keyframes rfHover{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(5deg)}}
+#refocusView .rf-pasted.pending{opacity:0}
+#refocusView .rf-pasted.land img{animation:rfLand .4s cubic-bezier(.3,1.5,.4,1)}
+@keyframes rfLand{from{transform:scale(1.12)}to{transform:none}}
+#refocusView .rf-booklines{position:absolute;left:36px;right:16px;top:50%;z-index:1}
+#refocusView .rf-bookline{font-size:13px;color:#333;margin:5px 0;min-height:18px;font-family:"Courier New",monospace}
+#refocusView .rf-seal{position:absolute;right:8%;bottom:20%;width:88px;height:88px;z-index:2;transform:rotate(-12deg);opacity:.9;mix-blend-mode:multiply}
+#refocusView .rf-seal.hidden{opacity:0}
+#refocusView .rf-seal.pop{animation:rfSeal .5s cubic-bezier(.2,1.4,.3,1) both}
+@keyframes rfSeal{from{opacity:0;transform:scale(1.7) rotate(-26deg)}to{opacity:.9;transform:rotate(-12deg)}}
+#refocusView .rf-sealsvg{width:100%;height:100%;display:block}
+#refocusView .rf-rubber{position:absolute;right:5%;bottom:11%;width:104px;height:138px;z-index:5;opacity:0;transform:translateY(-440px);pointer-events:none}
+#refocusView .rf-rubber.down{opacity:1;transform:translateY(0);transition:transform .32s cubic-bezier(.5,0,.85,.4),opacity .08s}
+#refocusView .rf-rubber.up{opacity:0;transform:translateY(-320px);transition:transform .5s ease-in,opacity .5s}
+#refocusView .rf-rubbersvg{width:100%;height:100%;filter:drop-shadow(0 8px 10px #0007)}
+#refocusView .rf-bookbtns{display:flex;gap:10px;padding:14px 16px 0;opacity:0;transform:translateY(14px);transition:opacity .4s,transform .4s;pointer-events:none}
+#refocusView .rf-bookbtns.show{opacity:1;transform:none;pointer-events:auto}
+#refocusView .rf-bookbtns .rf-btn{flex:1;margin-top:0}
+#refocusView .rf-sharebtn{width:56px;height:56px;border-radius:50%;background:#2a2a2c;display:grid;place-items:center}
+#refocusView .rf-book.rf-shake{animation:rfShake .35s}
+
 /* Responsive Re-Focus layouts. Portrait stays one comfortable column.
    Landscape is a different layout, not the portrait column squeezed sideways:
    a phone on its side is ~360dp tall, and a bottom tab bar would eat half of
@@ -315,10 +515,13 @@
 }
 @media(orientation:landscape) and (min-width:600px){
   #refocusView{width:100%;max-width:100%;height:100%;overflow:hidden;padding-right:env(safe-area-inset-right)}
+  /* The animated screen wrapper is transparent to the landscape grid. */
+  #refocusView .rf-screen:has(.rf-nav){display:contents}
+  #refocusView .rf-screen.rf-enter:has(.rf-nav)>*{animation:rfUp .5s cubic-bezier(.2,.8,.2,1) both}
   /* Tab screens (the ones that render the tab bar) put their header, tab strip,
      scroll area and action row in a column beside the rail. Screens without the
      tab bar keep the ordinary column and simply use the whole width. */
-  #refocusView:has(> .rf-nav){
+  #refocusView:has(.rf-nav){
     display:grid;
     grid-template-columns:auto minmax(0,1fr);
     grid-template-rows:auto auto minmax(0,1fr) auto;
@@ -356,18 +559,18 @@
 
   /* ---- focus home: mascot and the big CTA share the top row (the CTA no
      longer needs a row of its own), ring on the left, cards on the right ---- */
-  #refocusView:has(> .rf-nav):has(> .rf-homehead){
+  #refocusView:has(.rf-nav):has(.rf-homehead){
     grid-template-rows:auto minmax(0,1fr);
     grid-template-areas:"rail top" "rail body";
   }
-  #refocusView:has(> .rf-homehead) .rf-ctawrap{grid-area:top;justify-self:end;align-self:center;padding:0 clamp(14px,2.4vw,26px) 0 12px}
-  #refocusView:has(> .rf-homehead) .rf-cta{width:auto;min-width:min(320px,44vw);gap:18px}
-  #refocusView:has(> .rf-homehead) .rf-scroll{
+  #refocusView:has(.rf-homehead) .rf-ctawrap{grid-area:top;justify-self:end;align-self:center;padding:0 clamp(14px,2.4vw,26px) 0 12px}
+  #refocusView:has(.rf-homehead) .rf-cta{width:auto;min-width:min(320px,44vw);gap:18px}
+  #refocusView:has(.rf-homehead) .rf-scroll{
     display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);
     align-content:start;align-items:start;gap:6px clamp(14px,2.6vw,30px);
   }
   #refocusView .rf-ringbtn{grid-column:1;grid-row:1/span 8;align-self:center;width:min(56vh,280px);margin:2px auto}
-  #refocusView:has(> .rf-homehead) .rf-scroll>*:not(.rf-ringbtn){grid-column:2}
+  #refocusView:has(.rf-homehead) .rf-scroll>*:not(.rf-ringbtn){grid-column:2}
 
   /* ---- focus session: timer beside its controls ---- */
   #refocusView .rf-stage{
@@ -420,7 +623,7 @@
 }
 @media(orientation:landscape) and (min-width:900px){
   #refocusView .rf-nav{width:120px}
-  #refocusView:has(> .rf-homehead) .rf-scroll{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #refocusView:has(.rf-homehead) .rf-scroll{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   #refocusView .rf-ringbtn{width:min(54vh,300px)}
   #refocusView .rf-scroll{max-width:1040px}
   #refocusView .rf-top{max-width:1040px}
