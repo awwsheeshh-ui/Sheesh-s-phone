@@ -17,7 +17,14 @@ test('standalone NEETMARE is a separate GREY-only Android Shytstore app', async 
   assert.equal(app.platforms.android.packageName, 'com.awwsheeshh.neetmare');
   assert.equal(app.platforms.android.available, true, 'the signed standalone APK is published in Shytstore');
   assert.equal(app.platforms.android.status, 'available');
-  assert.match(app.platforms.android.apkUrl, /releases\/download\/neetmare-v1\.0\.0\/neetmare-android-v1\.0\.0\.apk$/);
+  /* The published version moves with every Shytstore release, so the entry is
+     checked for internal consistency instead of a frozen number. */
+  assert.match(app.version, /^\d+\.\d+\.\d+$/, 'the catalog entry carries a real version');
+  assert.equal(
+    app.platforms.android.apkUrl,
+    `https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/neetmare-v${app.version}/neetmare-android-v${app.version}.apk`,
+    'the Android URL and the catalog version describe the same release'
+  );
   assert.match(app.platforms.android.sha256, /^[a-f0-9]{64}$/);
   assert.match(read('.github/workflows/build-neetmare.yml'), /platforms\.android\.available=true/);
   assert.match(read('.github/workflows/build-neetmare.yml'), /Publish standalone NEETMARE .* in Shytstore/);

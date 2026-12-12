@@ -19,21 +19,24 @@ test('Shytstore carries the phone’s own update instead of hiding it in Setting
   assert.match(appJs, /const api=updater\(\)/, 'it uses the same verified update service as Settings');
   assert.match(appJs, /storePhoneUpdateState=await api\.getState\(\)/);
   assert.match(appJs, /showUpdateDialog\(fresh\)/, 'Update opens the real download/verify/install sheet');
-  assert.match(appJs, /api\.checkForUpdates\(\)/, 'and there is a visible Check for updates action');
   assert.match(appJs, /data-phone-update/, 'the update button is reachable without opening Settings');
-  assert.match(appJs, /data-phone-check/);
-  assert.match(appJs, /storeToast\('Sheesh’s Phone is up to date\.'\)/, 'a completed check says so');
+  /* The oversized "Check for updates" card is gone: it said nothing the version
+     line did not, and it took the whole top of the store. */
+  const phoneRow = appJs.slice(appJs.indexOf('async function renderStorePhoneUpdate'), appJs.indexOf('  function renderStore('));
+  assert.doesNotMatch(phoneRow, /data-phone-check/, 'no big check-for-updates button in the store');
+  assert.doesNotMatch(phoneRow, /Check for updates/, 'the wording is gone from the store too');
+  assert.match(appJs, /if\(!state\.updateAvailable\)\{box\.hidden=true/, 'the row only appears when there is an update');
   assert.match(appJs, /Sheesh’s Phone update/, 'the row names the phone app, not an app in the list');
   assert.match(css, /#appStoreView \.store-phone-update\{/, 'the row is styled inside the store only');
 });
 
 test('an installed Android app with a newer version shows an explicit update action', () => {
-  assert.match(appJs, /storeNeedsUpdate\(a\)\?'Update to v'\+\(a\.version\|\|''\):'Installed'/, 'the button names the version it will install');
-  assert.match(appJs, /Installed on Android · v'\+\(a\.installedVersionName\|\|a\.installedVersionCode\)/, 'the installed version is shown, so "no update" cannot be mistaken for a missing button');
-  assert.match(appJs, /a\.installed\?'Update to v'\+\(a\.version\|\|''\):'Install in your phone \(Android\)'/, 'the detail page uses the same wording');
+  assert.match(appJs, /android\.installed\?'Update Android app to v'\+\(android\.version\|\|''\)/, 'the button names the version it will install');
+  assert.match(appJs, /'Android version installed · v'\+\(android\.installedVersionName\|\|android\.installedVersionCode\)/, 'the installed version is shown, so "no update" cannot be mistaken for a missing button');
   assert.match(appJs, /function storeNeedsUpdate\(a\)\{/, 'one shared answer to "is this stale?"');
   assert.match(appJs, /getInstalledState\(\{packageName:app\.packageName,sha256:true\}\)/, 'a same-version rebuild is detected by hashing the installed APK');
-  assert.match(appJs, /a\.installedVersionCode===a\.versionCode&&!!a\.installedSha&&!!a\.sha256&&a\.installedSha!==a\.sha256/, 'same version + different bytes means update');
+  assert.match(appJs, /android\.installedVersionCode===android\.versionCode&&!!android\.installedSha&&!!android\.sha256&&android\.installedSha!==android\.sha256/, 'same version + different bytes means update');
+  assert.match(appJs, /Android version unavailable/, 'an app with no Android build says exactly that');
 });
 
 test('the catalog never lists the same app twice', () => {
@@ -48,6 +51,10 @@ test('the catalog never lists the same app twice', () => {
   assert.equal(nightmare[0].platforms.android.packageName, 'com.awwsheeshh.neetmare', 'Android is an independent package');
   assert.equal(nightmare[0].platforms.android.available, true, 'Shytstore lists the published signed Android release');
   assert.equal(nightmare[0].platforms.android.status, 'available');
-  assert.match(nightmare[0].platforms.android.apkUrl, /releases\/download\/neetmare-v1\.0\.0\/neetmare-android-v1\.0\.0\.apk$/);
+  assert.match(
+    nightmare[0].platforms.android.apkUrl,
+    new RegExp(`releases/download/neetmare-v${nightmare[0].version.replace(/\./g, '\\.')}/neetmare-android-v${nightmare[0].version.replace(/\./g, '\\.')}\\.apk$`),
+    'the Android URL names the same version the catalog lists'
+  );
   assert.match(nightmare[0].platforms.android.sha256, /^[a-f0-9]{64}$/);
 });

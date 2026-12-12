@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1",
-  "versionCode": 2,
+  "version": "1.0.2",
+  "versionCode": 3,
   "changelog": [
-    "NEET Biology PYQs 2005–2026 are bundled and available immediately on first launch.",
-    "Bundled question packs install atomically and never replace a pack imported manually.",
-    "The standalone app continues to receive compatible question-pack updates from Shytstore."
+    "Match-the-column questions now appear as a two-column table with lettered and roman keys instead of one long paragraph.",
+    "Assertion–Reason, Statement I/II and lettered statement sets get their own labelled blocks.",
+    "After a wrong answer the question card waits for you to close it, so the explanation can be read."
   ]
 }

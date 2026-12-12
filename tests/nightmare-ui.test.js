@@ -77,3 +77,41 @@ test('NEETMARE screens scroll and both switches save and respond to taps', async
   assert.match(css, /#nightmareView\s*\{[^}]*overflow-y:\s*auto/s, 'the NEETMARE screen itself scrolls');
   assert.match(css, /#nightmareView\s*\{[^}]*touch-action:\s*pan-y/s, 'vertical touch scrolling is allowed');
 });
+
+test('the settings cards are visible: the gate sheet styles stay inside the gate', async t => {
+  /* The gate's bottom sheet used an unscoped .nm-card rule that set opacity: 0
+     and visibility: hidden. NEETMARE → Access rules still painted its header and
+     its button, but every card on the page stayed invisible. */
+  const css = read('web/css/nightmare.css');
+  assert.match(css, /\.nm-gate \.nm-card \{[^}]*opacity: 0/s, 'the entry animation is scoped to the gate');
+  assert.doesNotMatch(css, /(^|\n)\.nm-card \{[^}]*opacity: 0/s, 'no unscoped card rule can hide the settings screen');
+  assert.match(css, /#nightmareView \.nm-card \{[^}]*opacity: 1/s, 'the settings cards are explicitly visible');
+  assert.match(css, /#nightmareView \.nm-card \{[^}]*visibility: visible/s);
+
+  const dom = new JSDOM(
+    `<!doctype html><html><head><style>${css}</style></head><body><section id="nightmareView" class="app-view"></section></body></html>`,
+    { url: 'https://neetmare.test/', runScripts: 'outside-only', pretendToBeVisual: true }
+  );
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  window.Capacitor = { Plugins: { Nightmare: {
+    async getStatus() {
+      return { settings: { enabled: true, protectedApps: [], durations: [5, 10, 15, 30], cooldownMinutes: 10 },
+        packs: [], access: { grants: {}, cooldowns: {} }, history: [], permission: { accessibility: true }, available: true };
+    }
+  } } };
+  window.eval(read('web/js/nightmare-core.js'));
+  window.eval(read('web/js/nightmare.js'));
+  await window.NightmareApp.open();
+  window.document.querySelector('[data-goto="rules"]').click();
+
+  const cards = [...window.document.querySelectorAll('#nightmareView .nm-card')];
+  assert.ok(cards.length >= 3, 'the access lengths, cooldown and companion cards are rendered');
+  assert.match(cards[0].textContent, /Access lengths/);
+  assert.match(cards[1].textContent, /Wrong-answer cooldown/);
+  for (const card of cards) {
+    const style = window.getComputedStyle(card);
+    assert.equal(style.opacity, '1', 'the card is painted');
+    assert.notEqual(style.visibility, 'hidden', 'the card is visible');
+  }
+});

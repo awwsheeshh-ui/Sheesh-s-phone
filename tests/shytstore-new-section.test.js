@@ -34,8 +34,8 @@ test('the Games tab is replaced by a New feed', () => {
 test('new apps and pending updates feed New, and leave it once obtained', () => {
   assert.match(storeJs, /function storeIsNew\(a\)\{/, 'one shared answer to "is this new?"');
   assert.match(storeJs, /if\(storeNeedsUpdate\(a\)\)return true;/, 'an app with an update waiting shows up immediately');
-  assert.match(storeJs, /storeNewPrefs\(\)\.fresh\.includes\(a\.id\)/, 'a newly added, not-yet-downloaded app shows up too');
-  assert.match(storeJs, /if\(!a\|\|!a\.external\)return false;/, 'only downloadable apps take part');
+  assert.match(storeJs, /storeNewPrefs\(\)\.fresh\.includes\(android\.id\)/, 'a newly added, not-yet-downloaded app shows up too');
+  assert.match(storeJs, /if\(!android\)return false;/, 'only apps with an Android edition take part');
   // First successful refresh with apps is the baseline: nothing already listed is new.
   assert.match(storeJs, /prefs\.seeded=true;prefs\.known=ids\.slice\(\);prefs\.fresh=\[\];changed=true;/);
   // Apps that appear later become fresh.
@@ -43,18 +43,18 @@ test('new apps and pending updates feed New, and leave it once obtained', () => 
   // Downloaded apps are pruned on every catalog refresh…
   assert.match(storeJs, /reconcileStoreNew\(mapped\.map\(app=>app\.id\),new Set\(mapped\.filter\(app=>app\.installed\)\.map\(app=>app\.id\)\)\)/);
   // …the moment Android confirms the install…
-  assert.match(storeJs, /if\(result\?\.installed\)\{dropFromStoreNew\(app\.id\)/);
+  assert.match(storeJs, /if\(result\?\.installed\)\{dropFromStoreNew\(android\.id\)/);
   // …and when the in-phone target is installed from the detail page.
-  assert.match(storeJs, /if\(obtained\)dropFromStoreNew\(obtained\.id\)/);
+  assert.match(storeJs, /if\(obtained\)dropFromStoreNew\(storeAndroid\(obtained\)\.id\)/);
   // The feed survives restarts as UI state only.
   assert.match(storeJs, /const storeNewKey='shytstore\.new\.v1'/);
   assert.match(storeJs, /localStorage\.setItem\(storeNewKey/);
 });
 
 test('an app with a pending update lists consumer-facing notes on its info page', () => {
-  assert.match(storeJs, /const whatsNew=a\.external&&storeNeedsUpdate\(a\)/, 'the section only appears when an update is waiting');
-  assert.match(storeJs, /What’s new in v\$\{escapeHtml\(a\.version\|\|''\)\}/, 'it names the version being installed');
-  assert.match(storeJs, /\(\(a\.changelog&&a\.changelog\.length\)\?a\.changelog:\['Bug fixes and improvements\.'\]\)/, 'published notes with a plain fallback');
+  assert.match(storeJs, /const whatsNew=storeNeedsUpdate\(a\)/, 'the section only appears when an update is waiting');
+  assert.match(storeJs, /What’s new in v\$\{escapeHtml\(android\.version\|\|''\)\}/, 'it names the version being installed');
+  assert.match(storeJs, /\(\(android\.changelog&&android\.changelog\.length\)\?android\.changelog:\['Bug fixes and improvements\.'\]\)/, 'published notes with a plain fallback');
   assert.match(storeJs, /\n\s+whatsNew\+/, 'the section is rendered on the page');
   assert.match(storeJs, /store-detail-section store-whatnew/, 'the section has its own hook');
 });
