@@ -48,7 +48,9 @@
     timer: { mode: 'timer', focusMin: 25, breaks: 2, breakMin: 5, pomoFocus: 25, pomoBreak: 5, pomoRounds: 4 },
     schedules: [], limits: [], shorts: { youtube: false, instagram: false, ytFirst: true, igFirst: true },
     web: { browsers: false, adult: false, study: false, allowed: [] }, protect: { uninstall: false, split: false, floating: false },
-    sites: [], categories: {}, stamps: [], appNames: {}, theme: 'library'
+    sites: [], categories: {}, stamps: [], appNames: {}, theme: 'aurora',
+    settings: { sfx: true, sfxVol: 0.8, music: 'off', musicVol: 0.5, anim: true, notifSound: true, stamps: true },
+    profile: { name: '', since: 0 }, onboarded: false
   });
   function normalize(x) {
     const d = defaults();
@@ -61,6 +63,8 @@
     out.web = Object.assign(defaults().web, x.web);
     if (!Array.isArray(out.web.allowed)) out.web.allowed = [];
     out.protect = Object.assign(defaults().protect, x.protect);
+    out.settings = Object.assign(defaults().settings, x.settings);
+    out.profile = Object.assign(defaults().profile, x.profile);
     ['sessions', 'blocked', 'schedules', 'limits', 'sites', 'stamps', 'tags'].forEach(k => { if (!Array.isArray(out[k])) out[k] = d[k]; });
     return out;
   }
@@ -181,7 +185,7 @@
         alarm: { on: !!s.alarmOn, poster: s.alarmPoster || 0 }
       })),
       limits: st.limits.map(l => ({ pkg: l.pkg, limitMs: l.limitMin * MIN, strict: !!l.strict, emergency: l.emergency || 0, remind: l.remind !== false })),
-      shorts: st.shorts, sites: st.sites, web: st.web, protect: st.protect
+      shorts: st.shorts, sites: st.sites, web: st.web, protect: st.protect, alarmSound: st.settings.notifSound !== false
     };
   }
   function focusByDay(st, now) {
@@ -195,6 +199,44 @@
     Object.entries(appMap || {}).forEach(([pkg, ms]) => { if (!IGNORED.includes(pkg) && (!filterFn || filterFn(pkg))) t[catOf(pkg)] += ms; });
     return t;
   }
+
+  // ---------------------------------------------------------------- sound hooks, naming, achievements, reports
+  const sfx = n => { try { window.RefocusFX?.sfx(n); } catch (_) {} };
+  const musicApi = () => window.RefocusFX?.music;
+  function applyFxConfig() { try { window.RefocusFX?.config({ sfx: S.settings.sfx !== false, sfxVol: S.settings.sfxVol, musicVol: S.settings.musicVol }); } catch (_) {} }
+  function sessionName(ts) { const h = new Date(ts).getHours(); return (h < 5 ? 'Night' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 21 ? 'Evening' : 'Night') + ' session'; }
+  const totalFocusMs = st => st.sessions.reduce((t, x) => t + x.focusMs, 0);
+  function longestStreak(st) {
+    const days = [...new Set(st.sessions.map(x => startOfDay(x.start)))].sort((a, b) => a - b);
+    let best = 0, run = 0, prev = 0;
+    days.forEach(d => { run = prev && Math.round((d - prev) / DAY) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; });
+    return best;
+  }
+  const ACHIEVEMENTS = [
+    { id: 'f1', name: '1H FOCUS', kind: 'focus', goal: 1 * HOUR }, { id: 'f5', name: '5H FOCUS', kind: 'focus', goal: 5 * HOUR },
+    { id: 'f10', name: '10H FOCUS', kind: 'focus', goal: 10 * HOUR }, { id: 'f25', name: '25H FOCUS', kind: 'focus', goal: 25 * HOUR },
+    { id: 'f50', name: '50H FOCUS', kind: 'focus', goal: 50 * HOUR }, { id: 'f100', name: '100H FOCUS', kind: 'focus', goal: 100 * HOUR },
+    { id: 's3', name: '3 DAY STREAK', kind: 'streak', goal: 3 }, { id: 's7', name: '7 DAY STREAK', kind: 'streak', goal: 7 }, { id: 's30', name: '30 DAY STREAK', kind: 'streak', goal: 30 },
+    { id: 'p1', name: 'FIRST STAMP', kind: 'stamps', goal: 1 }, { id: 'p10', name: '10 STAMPS', kind: 'stamps', goal: 10 }
+  ];
+  function achievementState(a, st) {
+    const v = a.kind === 'focus' ? totalFocusMs(st) : a.kind === 'streak' ? longestStreak(st) : st.stamps.length;
+    return { ...a, value: v, done: v >= a.goal, frac: clamp(v / a.goal, 0, 1) };
+  }
+  const achievementLabel = a => a.kind === 'focus' ? fmtDur(Math.min(a.value, a.goal)) + ' / ' + fmtDur(a.goal) + ' focused' : a.kind === 'streak' ? Math.min(a.value, a.goal) + ' / ' + a.goal + ' days' : Math.min(a.value, a.goal) + ' / ' + a.goal + ' stamps';
+  /** Report for the last full Mon-Sun week, or null until one week has passed since the first session. */
+  function weeklyReport(st, now) {
+    const first = st.sessions.reduce((m, x) => Math.min(m, x.start), Infinity);
+    if (!isFinite(first)) return null;
+    const wk = startOfWeek(now) - 7 * DAY, end = wk + 7 * DAY;
+    if (first >= end) return null;
+    const list = st.sessions.filter(x => x.start >= wk && x.start < end), prevList = st.sessions.filter(x => x.start >= wk - 7 * DAY && x.start < wk);
+    const total = list.reduce((t, x) => t + x.focusMs, 0), prev = prevList.reduce((t, x) => t + x.focusMs, 0);
+    const byDay = {}, byTag = {}; list.forEach(x => { const k = dayKey(x.start); byDay[k] = (byDay[k] || 0) + x.focusMs; byTag[x.tag] = (byTag[x.tag] || 0) + x.focusMs; });
+    const best = Object.entries(byDay).sort((a, b) => b[1] - a[1])[0], top = Object.entries(byTag).sort((a, b) => b[1] - a[1])[0];
+    return { from: wk, total, sessions: list.length, days: Object.keys(byDay).length, bestDay: best ? best[0] : '', bestMs: best ? best[1] : 0, topTag: top ? top[0] : '', change: prev ? Math.round((total - prev) / prev * 100) : null };
+  }
+  const nextReportDate = st => { const first = st.sessions.reduce((m, x) => Math.min(m, x.start), Infinity); return isFinite(first) ? startOfWeek(first) + 7 * DAY : startOfWeek(Date.now()) + 7 * DAY; };
 
   // ---------------------------------------------------------------- persistence
   function pushConfig() { if (plugin()) native('setConfig', { config: buildNativeConfig(S, Date.now()) }); }
@@ -213,16 +255,36 @@
     if (S.active) return;
     const now = Date.now();
     S.active = buildSession({ timer: S.timer, ultra: S.ultra, tag: S.tag }, now);
-    ui.sheet = null; ui.stack = []; ui.view = 'session'; save(); render();
+    ui.sheet = null; ui.stack = []; ui.view = 'session'; ui.wasBreak = false; ui.phaseKey = undefined;
+    if (!S.profile.since) S.profile.since = now;
+    applyFxConfig(); sfx('start');
+    if (S.settings.music && S.settings.music !== 'off') musicApi()?.play(S.settings.music);
+    save(); render();
   }
   function finishSession(completed) {
     const a = S.active; if (!a) return;
     const now = Date.now(), focusMs = sessionFocusMs(a, now);
-    S.active = null;
+    S.active = null; save();
+    musicApi()?.stop(); sfx('bell');
     const rec = { id: a.id, start: a.start, end: Math.min(now, a.endsAt || now), tag: a.tag, mode: a.mode, focusMs, completed };
-    if (focusMs >= 30000) S.sessions.push(rec);
-    save();
-    ui.sheet = null; ui.summary = focusMs >= 30000 ? rec : null; ui.view = ui.summary ? 'summary' : 'home'; render();
+    ui.sheet = null; ui.stack = [];
+    if (focusMs < 30000) { ui.review = null; nav('home'); toast('Session was too short to save'); return; }
+    ui.review = { rec, name: sessionName(rec.start), note: '', tag: a.tag, prod: null, dist: null };
+    ui.view = 'splash'; render();
+    setTimeout(() => { if (ui.view === 'splash') nav('review'); }, 950);
+    sessionUsage(rec).then(u => {
+      if (!ui.review || ui.review.rec.id !== rec.id) return;
+      ui.review.prod = u.productive; ui.review.dist = u.distracting;
+      const p = root.querySelector('#rfProd'), d = root.querySelector('#rfDist');
+      if (p) p.textContent = u.productive === null ? '--' : fmtDur(u.productive); if (d) d.textContent = u.distracting === null ? '--' : fmtDur(u.distracting);
+    });
+  }
+  async function sessionUsage(rec) {
+    const r = await native('getUsage', { start: rec.start, end: rec.end });
+    if (!r || !r.granted) return { productive: null, distracting: null };
+    const t = { distracting: 0, productive: 0, other: 0 };
+    (r.days || []).forEach(d => { const c = categoryTotals(d.apps); t.distracting += c.distracting; t.productive += c.productive; t.other += c.other; });
+    return { productive: t.productive, distracting: t.distracting };
   }
   function takeBreak() {
     const a = S.active, now = Date.now(); if (!a || a.paused || a.breakUntil > now || a.mode === 'pomodoro') return;
@@ -230,18 +292,21 @@
     const dur = a.breakMin * MIN;
     a.breakUntil = now + dur; a.breaksUsed++; a.offMs += dur;
     if (a.mode === 'timer') a.endsAt += dur;
+    ui.wasBreak = true; sfx('breakStart');
     save(); render();
   }
   function endBreak() {
     const a = S.active, now = Date.now(); if (!a || a.breakUntil <= now) return;
     const rest = a.breakUntil - now;
     a.offMs -= rest; if (a.mode === 'timer') a.endsAt -= rest; a.breakUntil = 0;
+    ui.wasBreak = false; sfx('breakEnd');
     save(); render();
   }
   function togglePause() {
     const a = S.active, now = Date.now(); if (!a || a.breakUntil > now) return;
-    if (!a.paused) { a.paused = true; a.pausedAt = now; }
+    if (!a.paused) { a.paused = true; a.pausedAt = now; sfx('pause'); musicApi()?.pause(); }
     else {
+      sfx('resume'); musicApi()?.resume();
       const pa = a.pausedAt, d = now - pa; a.paused = false; a.pausedAt = 0;
       if (a.mode === 'timer') a.endsAt += d;
       else if (a.mode === 'stopwatch') a.offMs += d;
@@ -259,7 +324,11 @@
     if (!a.paused && a.endsAt && now >= a.endsAt && a.mode !== 'stopwatch') return finishSession(true);
     if (ui.view !== 'session') return;
     const key = (a.breakUntil > now ? 'b' : 'f') + (a.paused ? 'p' : '') + (currentPhase(a, now)?.index ?? '');
-    if (ui.phaseKey !== key) { ui.phaseKey = key; return render(); }
+    const brk = a.breakUntil > now || !!(currentPhase(a, now) && !currentPhase(a, now).focus);
+    if (ui.phaseKey !== key) {
+      if (ui.phaseKey !== undefined && ui.wasBreak !== brk) sfx(brk ? 'breakStart' : 'breakEnd');
+      ui.wasBreak = brk; ui.phaseKey = key; return render();
+    }
     const el = root.querySelector('#rfClock'); if (el) el.textContent = clockText(a, now);
   }
   function clockText(a, now) {
@@ -303,16 +372,6 @@
   const mascot = (s = 44) => '<svg viewBox="0 0 48 48" width="' + s + '" height="' + s + '" aria-hidden="true"><path d="M8 10c0-3 2-5 5-5h22c3 0 5 2 5 5v20c0 8-7 13-16 13S8 38 8 30z" fill="#7ed957"/><path d="M14 8c3 3 17 3 20 0" stroke="#4b9c32" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="17" cy="24" r="5" fill="#fff"/><circle cx="31" cy="24" r="5" fill="#fff"/><circle cx="18" cy="25" r="2.6" fill="#1b2a14"/><circle cx="30" cy="25" r="2.6" fill="#1b2a14"/><path d="M20 33c2.5 2 5.5 2 8 0" stroke="#1b2a14" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
   const bookArt = () => '<svg viewBox="0 0 40 52" width="40" height="52" aria-hidden="true"><rect x="3" y="2" width="32" height="46" rx="4" fill="#7a56d6"/><rect x="3" y="2" width="6" height="46" rx="3" fill="#5a3bb0"/><rect x="14" y="10" width="16" height="12" rx="2" fill="#e8dcff" opacity=".85"/><path d="M14 28h16M14 33h11" stroke="#e8dcff" stroke-width="2" stroke-linecap="round" opacity=".7"/></svg>';
 
-  /** Thick ring with the green arrow marker at the progress head (as in Regain). */
-  function bigRing(frac, size, stroke, big, small) {
-    const f = clamp(frac, 0, 1), c = size / 2, r = (size - stroke) / 2, len = 2 * Math.PI * r, ang = f * 360;
-    const mx = c + r * Math.sin(ang * Math.PI / 180), my = c - r * Math.cos(ang * Math.PI / 180), mr = stroke * 0.55;
-    return '<svg class="rf-bigring" viewBox="0 0 ' + size + ' ' + size + '"><circle cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="#252825" stroke-width="' + stroke + '"/>' +
-      (f > 0 ? '<circle cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="#7ed957" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + (len * f) + ' ' + len + '" transform="rotate(-90 ' + c + ' ' + c + ')"/>' : '') +
-      '<g transform="translate(' + mx + ' ' + my + ') rotate(' + ang + ')"><circle r="' + mr + '" fill="#7ed957"/><path d="M-' + mr * .45 + ' 0h' + mr * .9 + 'M' + mr * .05 + ' -' + mr * .4 + 'l' + mr * .4 + ' ' + mr * .4 + 'l-' + mr * .4 + ' ' + mr * .4 + '" stroke="#12320b" stroke-width="' + mr * .22 + '" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>' +
-      '<text x="50%" y="' + (c + (small ? 2 : size * .08)) + '" font-size="' + Math.round(size * .17) + '" font-weight="700">' + esc(big) + '</text>' +
-      (small ? '<rect x="' + (c - size * .2) + '" y="' + (c + size * .07) + '" width="' + size * .4 + '" height="' + size * .075 + '" rx="' + size * .037 + '" fill="#ffffff10"/><text x="50%" y="' + (c + size * .125) + '" font-size="' + Math.round(size * .04) + '" opacity=".65">' + esc(small) + '</text>' : '') + '</svg>';
-  }
   const miniRing = (frac, size, sel) => { const c = size / 2, r = c - 3, len = 2 * Math.PI * r, f = clamp(frac, 0, 1); return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '"><circle cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="#2a2d2a" stroke-width="4"/>' + (f > 0 ? '<circle cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="#7ed957" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + len * f + ' ' + len + '" transform="rotate(-90 ' + c + ' ' + c + ')"/>' : '') + '</svg>'; };
   const swView = on => '<i class="rf-switch ' + (on ? 'on' : '') + '"></i>';
   const sw = (on, act, arg) => '<button type="button" class="rf-switch ' + (on ? 'on' : '') + '" role="switch" aria-checked="' + !!on + '" data-act="' + act + '" data-arg="' + esc(arg || '') + '"></button>';
@@ -344,10 +403,10 @@
     const sch = S.schedules.map(s => ({ s, act: scheduleActiveAt(s, now), at: scheduleActiveAt(s, now) ? now : nextScheduleStart(s, now) })).sort((x, y) => (y.act ? 1 : 0) - (x.act ? 1 : 0) || (x.at || 9e15) - (y.at || 9e15))[0];
     const pill = x => !x.s.enabled || x.s.pausedUntil > now ? '<span class="rf-spill">❚❚ Paused</span>' : x.act ? '<span class="rf-spill on">● Active now</span>' : '<span class="rf-spill">In ' + fmtDur((x.at || now) - now) + '</span>';
     const actv = sch?.act ? sch : null, left = actv ? (actv.s.breaks || 0) - brkUsed(actv.s) : 0;
-    return '<div class="rf-homehead"><button class="rf-avatar" data-act="perms" aria-label="Permissions">' + mascot(38) + '</button></div>' +
+    return '<div class="rf-homehead"><button class="rf-avatar" data-act="profile" aria-label="Profile">' + rumi(42, 'idle') + '</button></div>' +
       '<div class="rf-scroll">' + permBanner() +
       (a ? '<button class="rf-card" data-act="goSession"><div class="rf-row"><div class="rf-grow"><strong>Focus session running</strong><div class="rf-dim">' + esc(a.tag) + ' · ' + fmtDur(sessionFocusMs(a, now)) + ' so far</div></div><span class="rf-badge">Return</span></div></button>' : '') +
-      '<button type="button" class="rf-ringbtn" data-act="history">' + bigRing(done / goal, 260, 36, fmtDur(done), 'Focus goal ' + fmtDur(goal)) + '</button>' +
+      '<button type="button" class="rf-ringbtn" data-act="history">' + bigRing(done / goal, 260, 36, fmtDur(done), 'Focus goal ' + fmtDur(goal), homeAnim(done, goal)) + '</button>' +
       '<button class="rf-card rf-st" data-act="tab" data-arg="stats"><div class="rf-row sb"><div><strong class="rf-med">' + (perm.usageAccess ? fmtDur(total) : '--') + '</strong><div class="rf-dim">Screen Time</div></div>' + svgI('chev', 18) + '</div>' +
       '<div class="rf-bar3"><i style="flex:' + (t.productive / sum || .33) + ';background:#7ed957"></i><i style="flex:' + (t.distracting / sum || .33) + ';background:#ff8a1f"></i><i style="flex:' + (t.other / sum || .33) + ';background:#3a3d3a"></i></div></button>' +
       '<button class="rf-card rf-stamp-card" data-act="book"><div><strong>Stamp Book</strong><div class="rf-dim">' + S.stamps.length + ' stamps collected</div></div><span class="rf-bookart">' + bookArt() + '</span></button>' +
@@ -355,6 +414,7 @@
         (actv && actv.s.breaks ? '<button class="rf-btn mini" data-act="schedBreak" data-arg="' + actv.s.id + '"' + (left <= 0 || actv.s.breakUntil > now ? ' disabled' : '') + '>' + (actv.s.breakUntil > now ? 'On break · ' + fmtDur(actv.s.breakUntil - now) : 'Take a break (' + Math.max(0, left) + ' left)') + '</button>' : '') + '</div>' : '') +
       '</div>' + (a ? '' : '<div class="rf-ctawrap"><button class="rf-cta" data-act="openStart">Start focus timer<span class="go">' + svgI('play', 20) + '</span></button></div>') + navBar();
   }
+  function homeAnim(done, goal) { if (ui.homeRingDone || S.settings.anim === false) { ui.homeRingDone = true; return null; } ui.homeRingDone = true; return { f0: 0, f1: done / goal, ms0: 0, ms1: done, dur: 1200 }; }
   const brkUsed = s => (s.breaksDay === dayKey(Date.now()) ? s.breaksUsed || 0 : 0);
 
   // ---------------------------------------------------------------- history (day / week / month)
@@ -451,27 +511,6 @@
   ];
   const themeCss = id => (THEMES.find(t => t.id === id) || THEMES[0]).css;
   const QUOTES = ['There is no limit to what you can achieve if you put your mind to it.', 'Small steps, every day.', 'Keep going. You know you are gonna make it.', 'Deep work beats busy work.', 'Study hard, so you don’t have to worry about results.'];
-  function sessionScreen() {
-    const a = S.active; if (!a) return homeScreen();
-    const now = Date.now(), onBreak = a.breakUntil > now, phase = currentPhase(a, now), pBreak = phase && !phase.focus;
-    const label = onBreak || pBreak ? 'Break time' : a.mode === 'stopwatch' ? 'Stopwatch' : a.mode === 'pomodoro' ? 'Pomodoro ' + (phase?.round || 1) + '/' + (phase?.rounds || 1) : 'Timer';
-    const n = streak();
-    return '<div class="rf-stage" style="background:' + themeCss(S.theme) + '"><div class="rf-shade"></div>' +
-      '<button class="rf-toppill" data-act="history"><span class="ico">' + svgI('note', 18) + '</span><span>' + (n ? 'Focus streak: ' + n + (n === 1 ? ' day' : ' days') : 'Start your streak today!') + '</span>' + svgI('chev', 16) + '</button>' +
-      '<div class="rf-dots"><i class="on"></i><i></i></div>' +
-      (a.paused ? '<button class="rf-circle paused" data-act="pause"><div class="rf-clock dim" id="rfClock">' + clockText(a, now) + '</div><div class="rf-pausemsg">You have paused the timer. Tap on the timer and time to resume.</div></button>' :
-        '<div class="rf-circle ' + (onBreak || pBreak ? 'break' : '') + '">' + (onBreak || pBreak ? '' : '<button class="rf-tagbtn" data-act="tagSheet">' + esc(a.tag) + ' ' + svgI('down', 14) + '</button>') + '<div class="rf-lbl">' + label + '</div><div class="rf-clock" id="rfClock">' + clockText(a, now) + '</div>' +
-        (onBreak || pBreak || a.mode === 'pomodoro' ? '' : '<button class="rf-mini" data-act="takeBreak">Take a break</button>') + '</div>') +
-      '<div class="rf-bubble">' + esc(QUOTES[(Math.floor(a.start / MIN) + (ui.q || 0)) % QUOTES.length]) + '</div>' +
-      '<div class="rf-stage-bar"><button data-act="themes" aria-label="Themes">' + svgI('menu', 20) + '</button><button class="rf-mascot" data-act="cheer" aria-label="Mascot">' + mascot(52) + '</button><button data-act="blockedList" aria-label="Blocked apps">' + svgI(a.ultra.strict ? 'lock' : 'block', 20) + '</button></div>' +
-      (onBreak ? '<button class="rf-pause" data-act="endBreak">End break time</button>' : a.paused ? '<button class="rf-pause" data-act="pause">Resume</button>' : '<button class="rf-pause" data-act="pause">Pause</button>') +
-      '<button class="rf-allowed" data-act="allowedApps"><i></i>Open allowed apps</button></div>';
-  }
-  function summaryScreen() {
-    const s = ui.summary, done = todayFocus(), goal = S.goalMin * MIN;
-    return '<div class="rf-summary" data-act="toStamp"><div class="rf-sumtop">' + fmtDur(s?.focusMs || 0) + '</div>' + bigRing(done / goal, 250, 34, fmtDur(done), 'Focus goal ' + fmtDur(goal)) + '<div class="rf-dim" style="margin-top:22px">' + (s?.completed ? 'Nice focus!' : 'Stopped early') + ' · tap to continue</div></div>';
-  }
-
   // ---------------------------------------------------------------- stamps: camera, editor, book
   const FILTERS = { Original: 'none', Warm: 'sepia(.35) saturate(1.3) brightness(1.02)', Vintage: 'sepia(.65) contrast(.9) brightness(.95)', Mono: 'grayscale(1) contrast(1.1)', Cool: 'hue-rotate(15deg) saturate(1.1) brightness(1.05)', Grainy: 'contrast(1.25) brightness(.92) saturate(.85)' };
   function camScreen() {
@@ -492,21 +531,6 @@
     const keys = new Set([...S.stamps.map(s => dayKey(s.date)), ...S.sessions.map(s => dayKey(s.start))]);
     return [...keys].sort();
   }
-  function bookScreen() {
-    const days = bookDays(), key = ui.bookDay && days.includes(ui.bookDay) ? ui.bookDay : (days[days.length - 1] || dayKey(Date.now())), i = days.indexOf(key);
-    const stamps = S.stamps.filter(s => dayKey(s.date) === key), by = focusByDay(S, Date.now()), ms = by[key] || 0;
-    const prevKey = dayKey(addDays(new Date(key + 'T00:00:00').getTime(), -1)), prevMs = by[prevKey] || 0;
-    const msg = ms > prevMs ? 'You beat yesterday.' : ms ? 'Keep it steady.' : 'A fresh page.';
-    const slots = [[8, 6, -5], [52, 4, 4], [10, 38, 3], [50, 36, -4], [28, 64, 5], [60, 62, -3]];
-    const d = new Date(key + 'T00:00:00'), isToday = key === dayKey(Date.now());
-    return '<div class="rf-bookscreen"><button class="rf-back-btn abs" data-act="back" aria-label="Back">' + svgI('back', 22) + '</button><div class="rf-fall' + (ui.fall ? ' go' : '') + '"></div>' +
-      '<div class="rf-book"><div class="rf-spine"></div><div class="rf-datetab">' + d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + '</div>' +
-      stamps.map((s, n) => { const p = slots[n % slots.length]; return '<button class="rf-pasted' + (ui.fall && n === 0 && ui.fallId === s.id ? ' land' : '') + '" data-act="stampOpts" data-arg="' + s.id + '" style="left:' + p[0] + '%;top:' + p[1] + '%;transform:rotate(' + p[2] + 'deg)"><img alt="Stamp" src="' + s.img + '"><em>' + (s.minutes ? s.minutes + 'm' : '') + '</em></button>'; }).join('') +
-      '<div class="rf-bookfoot"><div class="rf-dim2">' + (isToday ? 'Studied today' : 'Studied') + '</div><div class="rf-hl"><span>' + fmtDur(ms) + '</span></div><div class="rf-bookmsg">' + msg + '<br>Small gap, big habit.</div></div></div>' +
-      '<div class="rf-booknav"><button data-act="bookShift" data-arg="-1"' + (i <= 0 ? ' disabled' : '') + '>' + svgI('back', 20) + '</button><span class="rf-dim2">' + (days.length ? (i + 1) + ' / ' + days.length : 'No pages yet') + '</span><button data-act="bookShift" data-arg="1"' + (i < 0 || i >= days.length - 1 ? ' disabled' : '') + '>' + svgI('chev', 20) + '</button></div>' +
-      (S.stamps.length ? '' : '<div class="rf-empty">After a focus session you can stamp your desk.</div>') + '<button class="rf-btn bookbtn" data-act="newStamp">Add a stamp</button></div>';
-  }
-
   // ---------------------------------------------------------------- schedules
   const POSTERS = [
     { bg: 'linear-gradient(#2f7a34,#b5481f 40%,#2f7a34)', text: 'Keep going, you know you’re gonna make it.' },
@@ -623,7 +647,6 @@
           (sess ? '<button class="rf-btn" data-act="startNow">Start Focus Now</button>' : '<button class="rf-btn" data-act="closeSheet">Done</button>'); break;
       }
       case 'uninstall': inner = sheetHead('Allow these permissions to turn on uninstall protection') + '<div class="rf-row2 plain"><div><strong>Device admin permissions</strong><div class="rf-dim">This helps prevent uninstalling Re-Focus</div></div><button class="rf-allow" data-act="adminAllow">Allow</button></div><button class="rf-why" data-act="why">' + svgI('shield', 18) + ' Why should I give this permission? ' + svgI(ui.why ? 'down' : 'chev', 16) + '</button>' + (ui.why ? '<div class="rf-dim" style="margin:8px 2px">Android only lets an app stop itself being uninstalled if it is a Device admin. Re-Focus requests no other admin power. You can turn it off any time in Permissions.</div>' : ''); break;
-      case 'themes': inner = '<h3>Themes</h3>' + ['Nature', 'Lofi'].map(g => '<div class="rf-label">' + g + '</div><div class="rf-themes">' + THEMES.filter(t => t.group === g).map(t => '<button class="' + (S.theme === t.id ? 'on' : '') + '" data-act="setTheme" data-arg="' + t.id + '" style="background:' + t.css + '"><span>' + t.name + '</span></button>').join('') + '</div>').join(''); cls = 'tall'; break;
       case 'blocked': inner = '<h3 class="c">Blocked Apps</h3>' + (S.blocked.length ? S.blocked.map(p => '<div class="rf-prow">' + appIcon(p, 44) + '<div class="rf-grow">' + esc(appLabel(p)) + '</div>' + svgI('lock', 18) + '</div>').join('') : '<div class="rf-empty">No apps selected.</div>'); cls = 'tall'; break;
       case 'allowed': inner = '<h3 class="c">Allowed apps</h3>' + (apps.filter(a => !S.blocked.includes(a.pkg)).map(a => '<button class="rf-prow" data-act="launch" data-arg="' + esc(a.pkg) + '">' + appIcon(a.pkg, 44) + '<div class="rf-grow">' + esc(a.label) + '</div>' + svgI('chev', 16) + '</button>').join('') || '<div class="rf-empty">Open the Android app to launch allowed apps.</div>'); cls = 'tall'; break;
       case 'tags': inner = '<h3 class="c">Tag</h3>' + S.tags.map(g => radio(S.tag === g, esc(g), '', 'setTag', g)).join('') + '<div class="rf-row" style="margin-top:8px"><input type="text" id="rfTagInput" maxlength="20" placeholder="New tag"><button class="rf-addbtn" data-act="saveTag">Add</button></div>'; break;
@@ -660,11 +683,249 @@
       case 'pause': { const sc = S.schedules.find(x => x.id === s.id); inner = '<h3 class="c" style="margin-bottom:2px">Pause this schedule</h3><div class="rf-dim c" style="margin-bottom:12px">' + esc(sc?.name || '') + '</div><div class="rf-card rf-rows">' + [['today', 'Today'], ['7', '7 days'], ['off', 'Until I turn it ON back']].map(([k, l]) => radio(ui.pauseSel === k, l, '', 'pauseSel', k)).join('') + '</div><button class="rf-btn" data-act="pauseSched">Pause</button><button class="rf-linkbtn danger" data-act="delSchedId" data-arg="' + s.id + '">Delete Schedule</button>'; break; }
       case 'posters': inner = sheetHead('Alarm Reminder') + '<div class="rf-posters">' + POSTERS.map((p, i) => '<button class="' + (ui.sched.alarmPoster === i ? 'on' : '') + '" data-act="setPoster" data-arg="' + i + '">' + poster(i, 'big') + (ui.sched.alarmPoster === i ? '<b>' + svgI('check', 14) + '</b>' : '') + '</button>').join('') + '</div><button class="rf-btn" data-act="previewPoster">Preview</button>'; cls = 'tall'; break;
       case 'name': inner = '<h3 class="c">Schedule name</h3><input type="text" id="rfNameInput" maxlength="40" value="' + esc(ui.sched?.name || '') + '"><button class="rf-btn" data-act="saveName">Save</button>'; break;
+      default: { const x = sheetExtra(s); inner = x.inner; cls = x.cls || ''; break; }
       case 'stampOpts': inner = '<h3 class="c">Stamp</h3><button class="rf-btn" data-act="closeSheet">Keep it</button><button class="rf-linkbtn danger" data-act="delStamp" data-arg="' + s.id + '">Remove stamp</button>'; break;
     }
-    return '<div class="rf-back" data-act="backdrop"><div class="rf-sheet ' + cls + '" data-sheet>' + inner + '</div></div>';
+    return '<div class="rf-back' + (ui.sheetEnter ? ' enter' : '') + '" data-act="backdrop"><div class="rf-sheet ' + cls + '" data-sheet>' + inner + '</div></div>';
   }
   const previewLayer = () => ui.preview === undefined || ui.preview === null ? '' : '<div class="rf-preview" data-act="closePreview">' + poster(ui.preview, 'full') + '<button class="rf-btn" style="max-width:240px">Dismiss</button></div>';
+
+  // ---------------------------------------------------------------- Rumi (replaces the green doll), rings, confetti
+  function rumi(size, expr) {
+    const A = window.ShytCompanionArt;
+    if (A && typeof A.svg === 'function') {
+      try {
+        const svg = A.svg().replace(/sc-g-/g, 'rfm-g-').replace(/data-expr="[a-z]+"/, 'data-expr="' + (expr || 'idle') + '"');
+        return '<span class="rf-rumi" style="width:' + size + 'px;height:' + size + 'px">' + svg + '</span>';
+      } catch (_) {}
+    }
+    return mascot(size);
+  }
+  /** Thick goal ring with the arrow marker. `anim` = {f0, ms0, ms1, dur} plays a fill animation after render. */
+  function bigRing(frac, size, stroke, big, small, anim) {
+    const f = clamp(anim ? anim.f0 : frac, 0, 1), c = size / 2, r = (size - stroke) / 2, len = 2 * Math.PI * r, ang = f * 360;
+    const mx = c + r * Math.sin(ang * Math.PI / 180), my = c - r * Math.cos(ang * Math.PI / 180), mr = stroke * 0.55;
+    const attrs = ' data-len="' + len + '" data-c="' + c + '" data-r="' + r + '"' + (anim ? ' data-anim="1" data-f0="' + anim.f0 + '" data-f1="' + clamp(anim.f1, 0, 1) + '" data-ms0="' + anim.ms0 + '" data-ms1="' + anim.ms1 + '" data-dur="' + (anim.dur || 1300) + '"' : '');
+    return '<svg class="rf-bigring" viewBox="0 0 ' + size + ' ' + size + '"' + attrs + '><circle cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="#252825" stroke-width="' + stroke + '"/>' +
+      '<circle class="rf-arc" cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="#7ed957" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + (len * f) + ' ' + len + '" transform="rotate(-90 ' + c + ' ' + c + ')"/>' +
+      '<g class="rf-marker" transform="translate(' + mx + ' ' + my + ') rotate(' + ang + ')"><circle r="' + mr + '" fill="#7ed957"/><path d="M-' + mr * .45 + ' 0h' + mr * .9 + 'M' + mr * .05 + ' -' + mr * .4 + 'l' + mr * .4 + ' ' + mr * .4 + 'l-' + mr * .4 + ' ' + mr * .4 + '" stroke="#12320b" stroke-width="' + mr * .22 + '" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>' +
+      '<text class="rf-ringtext" x="50%" y="' + (c + (small ? 2 : size * .08)) + '" font-size="' + Math.round(size * .17) + '" font-weight="700">' + esc(anim ? fmtDur(anim.ms0) : big) + '</text>' +
+      (small ? '<rect x="' + (c - size * .2) + '" y="' + (c + size * .07) + '" width="' + size * .4 + '" height="' + size * .075 + '" rx="' + size * .037 + '" fill="#ffffff10"/><text x="50%" y="' + (c + size * .125) + '" font-size="' + Math.round(size * .04) + '" opacity=".65">' + esc(small) + '</text>' : '') + '</svg>';
+  }
+  function animateRing(svg, done) {
+    const arc = svg.querySelector('.rf-arc'), mk = svg.querySelector('.rf-marker'), txt = svg.querySelector('.rf-ringtext');
+    const len = +svg.dataset.len, c = +svg.dataset.c, r = +svg.dataset.r, f0 = +svg.dataset.f0, f1 = +svg.dataset.f1, m0 = +svg.dataset.ms0, m1 = +svg.dataset.ms1, dur = +svg.dataset.dur;
+    const t0 = performance.now(), ease = t => 1 - Math.pow(1 - t, 3);
+    const frame = now => {
+      const k = clamp((now - t0) / dur, 0, 1), e = ease(k), f = f0 + (f1 - f0) * e, ang = f * 360;
+      arc.setAttribute('stroke-dasharray', (len * f) + ' ' + len);
+      mk.setAttribute('transform', 'translate(' + (c + r * Math.sin(ang * Math.PI / 180)) + ' ' + (c - r * Math.cos(ang * Math.PI / 180)) + ') rotate(' + ang + ')');
+      if (txt) txt.textContent = fmtDur(m0 + (m1 - m0) * e);
+      if (k < 1) requestAnimationFrame(frame); else if (done) done();
+    };
+    requestAnimationFrame(frame);
+  }
+  function confetti(n) {
+    const host = root.querySelector('.rf-screen'); if (!host || S.settings.anim === false) return;
+    const cols = ['#7ed957', '#ffd23f', '#ff8a1f', '#f49bb4', '#7ab8ff'];
+    const box = document.createElement('div'); box.className = 'rf-confetti';
+    for (let i = 0; i < (n || 36); i++) {
+      const p = document.createElement('i');
+      p.style.cssText = 'left:' + (10 + Math.random() * 80) + '%;background:' + cols[i % cols.length] + ';--dx:' + ((Math.random() - 0.5) * 220).toFixed(0) + 'px;--r:' + (Math.random() * 720 - 360).toFixed(0) + 'deg;animation-delay:' + (Math.random() * 0.25).toFixed(2) + 's;animation-duration:' + (1.3 + Math.random() * 0.9).toFixed(2) + 's';
+      box.appendChild(p);
+    }
+    host.appendChild(box); setTimeout(() => box.remove(), 2600);
+  }
+
+  // ---------------------------------------------------------------- screens: splash, review, ring
+  const splashScreen = () => '<div class="rf-splash"><span class="rf-splash-ico">' + svgI('hourglass', 72) + '</span></div>';
+  const tagColors = ['#ffd23f', '#4c8bf5', '#9b9b98', '#7ed957', '#ff8a1f', '#f49bb4'];
+  const tagColor = t => tagColors[Math.max(0, S.tags.indexOf(t)) % tagColors.length];
+  function reviewScreen() {
+    const r = ui.review; if (!r) return homeScreen();
+    const rec = r.rec, tm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+    const chip = (c, id, v, label) => '<div class="rf-revchip"><i style="background:' + c + '"></i><div><b id="' + id + '">' + (v === null ? '--' : fmtDur(v)) + '</b><span>' + label + '</span></div></div>';
+    const night = /Night|Evening/.test(r.name) || new Date(rec.start).getHours() >= 17 || new Date(rec.start).getHours() < 5;
+    return '<div class="rf-review"><div class="rf-revhead"><div class="rf-dim2" style="justify-content:center">Total focus</div><div class="rf-huge">' + fmtDur(rec.focusMs) + '</div><div class="rf-dim" style="text-align:center">' + tm(rec.start) + ' - ' + tm(rec.end) + '</div></div>' +
+      '<div class="rf-revchips">' + chip('#7ed957', 'rfProd', r.prod, 'Productive') + chip('#ff8a1f', 'rfDist', r.dist, 'Distracting') + '</div>' +
+      '<label class="rf-field2"><span class="ic">' + svgI(night ? 'moon' : 'sun', 20) + '</span><input type="text" data-in="revName" maxlength="40" placeholder="Session name" value="' + esc(r.name) + '"></label>' +
+      '<label class="rf-field2"><span class="ic">' + svgI('menu', 18) + '</span><input type="text" data-in="revNote" maxlength="200" placeholder="What did you focus on? Add notes here" value="' + esc(r.note) + '"></label>' +
+      '<button class="rf-field2 tagrow" data-act="revTag"><span class="ic">' + svgI('note', 18) + '</span><span class="rf-grow">Tag</span><span class="rf-tagchip"><i style="background:' + tagColor(r.tag) + '"></i>' + esc(r.tag) + '</span>' + svgI('chev', 16) + '</button>' +
+      '<div class="rf-revfoot"><button class="rf-btn" data-act="saveReview">Save</button><button class="rf-linkbtn danger" data-act="deleteReview">Delete</button></div></div>';
+  }
+  function ringScreen() {
+    const g = ui.ring || { from: 0, to: 0, added: 0 }, goal = S.goalMin * MIN, pct = Math.round(g.to / goal * 100);
+    const head = pct >= 100 ? 'Daily goal reached!' : g.from === 0 ? 'Great start' : 'Keep going';
+    const sub = pct >= 100 ? 'You hit your ' + fmtDur(goal) + ' goal today' : pct + '% of today’s goal is done';
+    return '<div class="rf-ringscreen"><div class="rf-sumtop">' + fmtDur(g.added) + '</div>' +
+      bigRing(g.to / goal, 250, 34, fmtDur(g.to), 'Focus goal ' + fmtDur(goal), S.settings.anim === false ? null : { f0: g.from / goal, f1: g.to / goal, ms0: g.from, ms1: g.to, dur: 1700 }) +
+      '<div class="rf-ringmsg"><b>' + head + '</b><span>' + sub + '</span></div><div class="rf-ringbtn2"><button class="rf-btn" data-act="ringNext">Continue</button></div></div>';
+  }
+
+  // ---------------------------------------------------------------- first-run permission setup (permissions only)
+  const OB = [
+    { key: 'accessibility', icon: 'block', title: 'Allow blocking', label: 'Accessibility service', required: true, ok: () => perm.accessibility, open: 'openAccessibilitySettings',
+      text: 'Re-Focus needs the Accessibility service to see which app is open, so it can block the apps you choose while you focus. It never reads what you type.',
+      steps: ['Tap “Installed apps” (or “Downloaded apps”)', 'Tap “Re-Focus app blocker”', 'Turn on “Use Re-Focus app blocker”', 'Tap “Allow”'],
+      note: 'If the switch is greyed out: open App info, tap ⋮ (top right) and choose “Allow restricted settings”, then try again.', appInfo: true },
+    { key: 'usage', icon: 'chart', title: 'See your screen time', label: 'Usage access', required: true, ok: () => perm.usageAccess, open: 'openUsageAccessSettings',
+      text: 'Usage access lets Re-Focus show your screen time and stats and enforce daily app limits. It stays on this phone.',
+      steps: ['Find “Sheesh’s Phone” in the list', 'Tap it', 'Turn on “Permit usage access”'], note: '' },
+    { key: 'notif', icon: 'notif', title: 'Quiet blocked apps', label: 'Notification access', required: false, ok: () => perm.notificationListener, open: 'openNotificationListenerSettings',
+      text: 'Optional. Lets Re-Focus silence notifications from blocked apps while you focus. Only the app name is used, never the message.',
+      steps: ['Find “Sheesh’s Phone” in the list', 'Turn on notification access', 'Tap “Allow”'], note: '' },
+    { key: 'admin', icon: 'lock', title: 'Protect from uninstall', label: 'Device admin', required: false, ok: () => perm.deviceAdmin, open: 'requestDeviceAdmin',
+      text: 'Optional. While you focus, Android will not let Re-Focus be uninstalled. You can turn it off any time in Permissions.',
+      steps: ['Read the screen that opens', 'Tap “Activate this device admin app”'], note: '' },
+    { key: 'camera', icon: 'flip', title: 'Stamp your desk', label: 'Camera', required: false, ok: () => !!S.settings.cameraOk, open: 'camera',
+      text: 'Optional. The camera is only used to take the desk photo for your stamp after a session.',
+      steps: ['Tap “Allow” when Android asks'], note: '' }
+  ];
+  const obPending = () => OB.findIndex(o => !o.ok());
+  function onboardScreen() {
+    const ob = ui.ob || { i: 0 }, st = OB[ob.i];
+    const bar = '<div class="rf-obbar">' + OB.map((_, i) => '<i class="' + (i < ob.i ? 'done' : i === ob.i ? 'cur' : '') + '"></i>').join('') + '</div>';
+    if (!st) {
+      return '<div class="rf-ob">' + bar + '<div class="rf-obbody center"><span class="rf-obdone">' + svgI('check', 44) + '</span><h1>You’re all set</h1><p>Re-Focus is ready. You can change any of this later in Settings.</p>' +
+        '<div class="rf-card rf-obsum">' + OB.map(o => '<div class="rf-row sb"><span>' + o.label + '</span><b class="' + (o.ok() ? 'g' : 'd') + '">' + (o.ok() ? 'Allowed' : 'Skipped') + '</b></div>').join('') + '</div></div>' +
+        '<div class="rf-obfoot"><button class="rf-btn" data-act="obFinish">Start using Re-Focus</button></div></div>';
+    }
+    const ok = st.ok();
+    return '<div class="rf-ob">' + bar + '<div class="rf-obbody"><span class="rf-obico' + (ok ? ' ok' : '') + '">' + svgI(ok ? 'check' : st.icon, 34) + '</span><h1>' + st.title + '</h1><p>' + st.text + '</p>' +
+      '<div class="rf-card rf-obrow"><span>' + st.label + (st.required ? '' : ' <em>(optional)</em>') + '</span>' + (ok ? '<span class="rf-okpill">' + svgI('check', 14) + ' Allowed</span>' : '<button class="rf-allow" data-act="obAllow">Allow</button>') + '</div></div>' +
+      '<button class="rf-why2" data-act="obWhy">' + svgI('shield', 16) + ' Why these permissions? ' + svgI(ob.why ? 'down' : 'chev', 14) + '</button>' + (ob.why ? '<div class="rf-dim" style="padding:0 20px 10px">Android keeps these behind special switches so apps cannot get them silently. Re-Focus only uses them to block apps you pick, show your stats and protect your focus time. Nothing leaves your phone.</div>' : '') +
+      '<div class="rf-obfoot"><button class="rf-btn" data-act="obNext"' + (st.required && !ok ? ' disabled' : '') + '>' + (st.required && !ok ? 'Allow to continue' : 'Continue') + '</button>' + (!st.required && !ok ? '<button class="rf-linkbtn" data-act="obSkip">Skip for now</button>' : '') + '</div></div>';
+  }
+  function guideSheet(key) {
+    const st = OB.find(o => o.key === key) || OB[0];
+    return '<h3>How to allow it</h3><div class="rf-dim c" style="margin:4px 0 12px">' + st.label + '</div><div class="rf-steps">' + st.steps.map((t, i) => '<div class="rf-step"><b>' + (i + 1) + '</b><span>' + t + '</span></div>').join('') + '</div>' +
+      (st.note ? '<div class="rf-note">' + st.note + '</div>' : '') + (st.appInfo ? '<button class="rf-btn ghost" data-act="obAppInfo">Open App info</button>' : '') + '<button class="rf-btn" data-act="obGo" data-arg="' + st.key + '">Got it!</button>';
+  }
+
+  // ---------------------------------------------------------------- profile & settings
+  function profileName() {
+    if (S.profile.name) return S.profile.name;
+    try { const p = JSON.parse(localStorage.getItem(prefix + 'shytphone-rumi-home-profile-v1') || 'null'); if (p && p.userName) return p.userName; } catch (_) {}
+    return 'You';
+  }
+  function profileScreen() {
+    const total = totalFocusMs(S), ach = ACHIEVEMENTS.map(a => achievementState(a, S)), show = ach.filter(a => !a.done).sort((a, b) => b.frac - a.frac).slice(0, 2).concat(ach.filter(a => a.done).slice(-1)).slice(0, 3), rep = weeklyReport(S, Date.now());
+    const since = S.profile.since || (S.sessions[0] && S.sessions[0].start) || Date.now();
+    const badge = a => '<div class="rf-badge2 ' + (a.done ? 'done' : '') + '"><span class="hex">' + svgI(a.done ? 'check' : 'hourglass', 22) + '</span><b>' + a.name + '</b><div class="rf-pbar"><i style="width:' + Math.round(a.frac * 100) + '%"></i></div><em>' + achievementLabel(a) + '</em></div>';
+    return '<div class="rf-prohead"><button class="rf-back-btn" data-act="back" aria-label="Back">' + svgI('back', 22) + '</button><button class="rf-back-btn" data-act="settings" aria-label="Settings">' + svgI('menu', 20) + '</button><div class="rf-rumiwrap">' + rumi(150, 'happy') + '</div></div>' +
+      '<div class="rf-scroll"><div class="rf-pname"><h2>' + esc(profileName()) + '</h2><button class="rf-plain" data-act="editName" aria-label="Edit name">' + svgI('pencil', 16) + '</button></div><div class="rf-dim">Focusing since ' + new Date(since).toLocaleDateString([], { month: 'short', year: 'numeric' }) + '</div>' +
+      '<div class="rf-sech">Overview</div><div class="rf-card"><div class="rf-row"><span class="rf-bigico">' + svgI('hourglass', 22) + '</span><div><div class="rf-dim">Total Time Focused</div><b class="rf-med">' + fmtDur(total) + '</b></div></div><div class="rf-row" style="margin-top:12px;gap:8px"><div class="rf-mini2"><b>' + S.sessions.length + '</b><span>Sessions</span></div><div class="rf-mini2"><b>' + longestStreak(S) + '</b><span>Best streak</span></div><div class="rf-mini2"><b>' + S.stamps.length + '</b><span>Stamps</span></div></div></div>' +
+      '<div class="rf-sec"><h3>Your Achievements</h3><button class="rf-greenlink" data-act="achAll">View all</button></div><div class="rf-badges">' + show.map(badge).join('') + '</div>' +
+      '<div class="rf-sec"><h3>Weekly Reports</h3></div>' + (rep ? '<div class="rf-card"><div class="rf-row sb"><strong>' + new Date(rep.from).toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' – ' + new Date(rep.from + 6 * DAY).toLocaleDateString([], { day: 'numeric', month: 'short' }) + '</strong>' + (rep.change === null ? '' : '<span class="rf-vs">' + (rep.change >= 0 ? '↑ ' : '↓ ') + Math.abs(rep.change) + '%</span>') + '</div><div class="rf-row" style="margin-top:12px;gap:8px"><div class="rf-mini2"><b>' + fmtDur(rep.total) + '</b><span>Focused</span></div><div class="rf-mini2"><b>' + rep.sessions + '</b><span>Sessions</span></div><div class="rf-mini2"><b>' + rep.days + '</b><span>Active days</span></div></div>' + (rep.topTag ? '<div class="rf-dim" style="margin-top:10px">Top tag: ' + esc(rep.topTag) + (rep.bestDay ? ' · Best day: ' + new Date(rep.bestDay + 'T00:00:00').toLocaleDateString([], { weekday: 'long' }) + ' (' + fmtDur(rep.bestMs) + ')' : '') + '</div>' : '') + '</div>' :
+        '<div class="rf-card"><div class="rf-dim2" style="display:block;text-align:center;padding:8px">Your first weekly report will be available on ' + new Date(nextReportDate(S)).toLocaleDateString([], { month: 'short', day: 'numeric' }) + '</div></div>') + '</div>';
+  }
+  function settingsScreen() {
+    const row = (title, sub, act, value) => '<button class="rf-srow" data-act="' + act + '"><div class="rf-grow"><strong>' + title + '</strong>' + (sub ? '<div class="rf-dim">' + sub + '</div>' : '') + '</div>' + (value ? '<span class="rf-dim2">' + value + '</span>' : '') + svgI('chev', 16) + '</button>';
+    const tog = (title, sub, key) => '<div class="rf-srow"><div class="rf-grow"><strong>' + title + '</strong>' + (sub ? '<div class="rf-dim">' + sub + '</div>' : '') + '</div>' + sw(S.settings[key] !== false, 'setTog', key) + '</div>';
+    return top('Settings', true) + '<div class="rf-scroll"><div class="rf-sgroup">' + row('Permissions', 'Accessibility, usage, notifications, device admin', 'perms') + row('Run permission setup again', '', 'obRestart') + '</div>' +
+      '<div class="rf-sgroup">' + tog('Sound effects', 'Chimes, stamps and the camera shutter', 'sfx') + row('Focus music', 'Plays while a session runs', 'musicSheet', window.RefocusFX ? RefocusFX.musicName(S.settings.music) : 'Off') + tog('Alarm reminder sound', 'Plays with schedule alarm reminders', 'notifSound') + tog('Animations', 'Ring fills, stamp book and screen transitions', 'anim') + tog('Stamp photo after sessions', 'Offer the desk camera after you save a session', 'stamps') + '</div>' +
+      '<div class="rf-sgroup">' + row('Daily focus goal', '', 'goalSheet', fmtDur(S.goalMin * MIN)) + row('Stamp Book', S.stamps.length + ' stamps collected', 'book') + '</div>' +
+      '<div class="rf-sgroup">' + row('Share Re-Focus with a friend', '', 'shareApp') + '</div>' +
+      '<div class="rf-sgroup">' + '<button class="rf-srow danger" data-act="resetAsk"><div class="rf-grow"><strong>Reset Re-Focus data</strong><div class="rf-dim">Deletes sessions, schedules, stamps and settings</div></div>' + svgI('trash', 18) + '</button></div>' +
+      '<div class="rf-dim c" style="padding:14px">Re-Focus · part of Sheesh’s Phone</div></div>';
+  }
+
+  // ---------------------------------------------------------------- focus session (can't be exited while it runs)
+  function sessionScreen() {
+    const a = S.active; if (!a) return homeScreen();
+    const now = Date.now(), onBreak = a.breakUntil > now, phase = currentPhase(a, now), pBreak = phase && !phase.focus, brk = onBreak || pBreak;
+    const label = brk ? 'Break time' : a.mode === 'stopwatch' ? 'Stopwatch' : a.mode === 'pomodoro' ? 'Pomodoro ' + (phase?.round || 1) + '/' + (phase?.rounds || 1) : 'Timer';
+    const n = streak(), expr = ui.rumiHappy ? 'happy' : a.paused ? 'sleeping' : brk ? 'sleepy' : 'idle';
+    const bubble = a.paused ? 'You have paused the timer. Tap on the timer anytime to resume.' : QUOTES[(Math.floor(a.start / MIN) + (ui.q || 0)) % QUOTES.length];
+    const circle = a.paused ?
+      '<button class="rf-circle paused" data-act="pause"><div class="rf-tagbtn dim">' + esc(a.tag) + '</div><div class="rf-lbl">' + label + '</div><div class="rf-clock dim" id="rfClock">' + clockText(a, now) + '</div></button>' :
+      '<div class="rf-circle ' + (brk ? 'break' : '') + '">' + (brk ? '' : '<button class="rf-tagbtn" data-act="tagSheet">' + esc(a.tag) + ' ' + svgI('down', 14) + '</button>') + '<div class="rf-lbl">' + label + '</div><div class="rf-clock" id="rfClock">' + clockText(a, now) + '</div>' +
+      (brk || a.mode === 'pomodoro' ? '' : '<button class="rf-mini" data-act="takeBreak">Take a break</button>') + '</div>';
+    const buttons = onBreak ? '<button class="rf-pause" data-act="endBreak">End break time</button>' :
+      a.paused ? '<div class="rf-pauserow"><button class="rf-pause ghost" data-act="stopAsk">Stop Focus</button><button class="rf-pause solid" data-act="pause">Resume</button></div>' : '<button class="rf-pause" data-act="pause">Pause</button>';
+    return '<div class="rf-stage"><div class="rf-themebg">' + (window.RefocusFX ? RefocusFX.themeHtml(S.theme) : '') + '</div><div class="rf-shade"></div>' +
+      '<div class="rf-toppill"><span class="ico">' + svgI('note', 18) + '</span><span>' + (n ? 'Focus streak: ' + n + (n === 1 ? ' day' : ' days') : 'Start your streak today!') + '</span></div>' +
+      '<div class="rf-dots"><i class="on"></i><i></i></div>' + circle + '<div class="rf-bubble">' + esc(bubble) + '</div>' +
+      '<div class="rf-stage-bar"><button data-act="sessMenu" aria-label="Menu">' + svgI('menu', 20) + '</button><button class="rf-mascot" data-act="cheer" aria-label="Rumi">' + rumi(60, expr) + '</button><button data-act="blockedList" aria-label="Blocked apps">' + svgI(a.ultra.strict ? 'lock' : 'block', 20) + '</button></div>' +
+      buttons + '<button class="rf-allowed" data-act="allowedApps"><i></i>Open allowed apps</button></div>';
+  }
+
+  // ---------------------------------------------------------------- stamp book with the stamp-flying animation
+  const sealSvg = () => '<svg class="rf-sealsvg" viewBox="0 0 100 100"><defs><path id="rfSealPath" d="M50 50 m-35 0 a35 35 0 1 1 70 0 a35 35 0 1 1 -70 0"/></defs><circle cx="50" cy="50" r="47" fill="none" stroke="#2f9e44" stroke-width="3"/><circle cx="50" cy="50" r="42" fill="none" stroke="#2f9e44" stroke-width="1.2"/><circle cx="50" cy="50" r="24" fill="none" stroke="#2f9e44" stroke-width="1.2"/><text font-size="9.5" font-weight="700" fill="#2f9e44" letter-spacing="2.2"><textPath href="#rfSealPath" startOffset="0">CERTIFIED · RE-FOCUS · CERTIFIED · RE-FOCUS ·</textPath></text><g transform="translate(36 36) scale(1.2)" fill="none" stroke="#2f9e44" stroke-width="1.7" stroke-linecap="round"><path d="M7 3h10M7 21h10"/><path d="M8 3c0 5 4 6 4 9s-4 4-4 9M16 3c0 5-4 6-4 9s4 4 4 9"/></g></svg>';
+  const rubberSvg = () => '<svg class="rf-rubbersvg" viewBox="0 0 90 120"><defs><radialGradient id="rfWood" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#b5763f"/><stop offset=".6" stop-color="#7a4421"/><stop offset="1" stop-color="#4b2812"/></radialGradient></defs><rect x="36" y="58" width="18" height="46" rx="4" fill="#5a3216"/><ellipse cx="45" cy="104" rx="30" ry="9" fill="#2a1608"/><circle cx="45" cy="36" r="34" fill="url(#rfWood)"/><ellipse cx="34" cy="24" rx="12" ry="7" fill="#ffffff" opacity=".18"/></svg>';
+  function bookScreen() {
+    const days = bookDays(), key = ui.bookDay && days.includes(ui.bookDay) ? ui.bookDay : (days[days.length - 1] || dayKey(Date.now()));
+    const i = days.indexOf(key), stamps = S.stamps.filter(s => dayKey(s.date) === key), by = focusByDay(S, Date.now()), ms = by[key] || 0;
+    const prevKey = dayKey(addDays(new Date(key + 'T00:00:00').getTime(), -1)), prevMs = by[prevKey] || 0;
+    const msg = ms > prevMs ? 'You beat yesterday.' : ms ? 'Keep it steady.' : 'A fresh page.';
+    const slots = [[8, 8, -5], [52, 6, 4], [8, 40, 3], [50, 38, -4], [28, 66, 5], [60, 64, -3]];
+    const d = new Date(key + 'T00:00:00'), isToday = key === dayKey(Date.now());
+    const play = ui.bookPlay && !ui.bookPlay.done && ui.bookPlay.key === key ? ui.bookPlay : null;
+    const lines = S.sessions.filter(s => dayKey(s.start) === key).sort((a, b) => a.start - b.start).slice(-3);
+    return '<div class="rf-bookscreen"><button class="rf-back-btn abs" data-act="back" aria-label="Back">' + svgI('back', 22) + '</button>' +
+      (play ? '<div class="rf-flystamp"><img alt="" src="' + play.img + '"></div>' : '') +
+      '<div class="rf-book' + (play ? ' enter' : '') + '"><div class="rf-spine"></div><div class="rf-datetab">' + d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + '</div>' +
+      '<div class="rf-booklines">' + lines.map((s, n) => '<div class="rf-bookline" data-full="' + esc((s.name || sessionName(s.start)) + ' · ' + fmtDur(s.focusMs)) + '">' + (play ? '' : esc((s.name || sessionName(s.start)) + ' · ' + fmtDur(s.focusMs))) + '</div>').join('') + '</div>' +
+      stamps.map((s, n) => { const p = slots[n % slots.length], pend = play && play.id === s.id; return '<button class="rf-pasted' + (pend ? ' pending' : '') + '" data-act="stampOpts" data-arg="' + s.id + '" style="left:' + p[0] + '%;top:' + p[1] + '%;--rot:' + p[2] + 'deg;transform:rotate(' + p[2] + 'deg)"><img alt="Stamp" src="' + s.img + '"></button>'; }).join('') +
+      (stamps.length ? '<span class="rf-seal' + (play ? ' hidden' : '') + '">' + sealSvg() + '</span>' : '') + (play ? '<span class="rf-rubber">' + rubberSvg() + '</span>' : '') +
+      '<div class="rf-bookfoot"><div class="rf-dim2">' + (isToday ? 'Studied today' : 'Studied') + '</div><div class="rf-hl"><span>' + fmtDur(ms) + '</span></div><div class="rf-bookmsg">' + msg + '<br>Small gap, big habit.</div></div></div>' +
+      (play ? '<div class="rf-bookbtns" id="rfBookBtns"><button class="rf-btn" data-act="bookDone">Save</button><button class="rf-sharebtn" data-act="shareStamp" aria-label="Share">' + svgI('share', 20) + '</button></div>' :
+        '<div class="rf-booknav"><button data-act="bookShift" data-arg="-1"' + (i <= 0 ? ' disabled' : '') + '>' + svgI('back', 20) + '</button><span class="rf-dim2">' + (days.length ? (i + 1) + ' / ' + days.length : 'No pages yet') + '</span><button data-act="bookShift" data-arg="1"' + (i < 0 || i >= days.length - 1 ? ' disabled' : '') + '>' + svgI('chev', 20) + '</button></div>' +
+        (S.stamps.length ? '' : '<div class="rf-empty">After a focus session you can stamp your desk.</div>') + '<button class="rf-btn bookbtn" data-act="newStamp">Add a stamp</button>') + '</div>';
+  }
+  /** Timeline: book slides in, text types out, the stamp flies onto the page, the rubber stamp presses the seal. */
+  function playBook() {
+    const bp = ui.bookPlay; if (!bp || bp.running) return; bp.running = true;
+    const q = s => root.querySelector(s), later = (ms, fn) => setTimeout(() => { if (ui.view === 'book' && ui.bookPlay === bp) fn(); }, ms);
+    const finish = () => { bp.done = true; const b = q('#rfBookBtns'); if (b) b.classList.add('show'); };
+    if (S.settings.anim === false) { bp.done = true; render(); return; }
+    sfx('paper');
+    later(900, () => { // typewriter
+      q('.rf-booklines')?.querySelectorAll('.rf-bookline').forEach(el => { const full = el.dataset.full || ''; let k = 0; const iv = setInterval(() => { k++; el.textContent = full.slice(0, k); if (k % 3 === 0) sfx('tick'); if (k >= full.length) clearInterval(iv); }, 38); });
+    });
+    later(1900, () => { // stamp flies to its slot
+      const fly = q('.rf-flystamp'), slot = q('.rf-pasted.pending'), scr = q('.rf-bookscreen'); if (!fly || !slot || !scr) return;
+      const fr = fly.getBoundingClientRect(), sr = slot.getBoundingClientRect(), pr = scr.getBoundingClientRect();
+      fly.style.setProperty('--tx', (sr.left - fr.left) + 'px'); fly.style.setProperty('--ty', (sr.top - fr.top) + 'px'); fly.style.setProperty('--ts', (sr.width / fr.width).toFixed(3));
+      fly.classList.add('go'); sfx('whoosh');
+      setTimeout(() => { if (ui.view !== 'book') return; fly.remove(); slot.classList.remove('pending'); slot.classList.add('land'); sfx('stamp'); q('.rf-book')?.classList.add('rf-shake'); }, 780);
+    });
+    later(3100, () => { // rubber stamp presses the seal
+      const rub = q('.rf-rubber'), seal = q('.rf-seal'); if (!rub || !seal) return finish();
+      rub.classList.add('down');
+      setTimeout(() => { if (ui.view !== 'book') return; sfx('stamp'); seal.classList.remove('hidden'); seal.classList.add('pop'); q('.rf-book')?.classList.add('rf-shake'); }, 320);
+      setTimeout(() => { rub.classList.remove('down'); rub.classList.add('up'); }, 760);
+      setTimeout(finish, 1200);
+    });
+  }
+
+  // ---------------------------------------------------------------- extra sheets
+  Object.assign(ICONS, {
+    share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-4M8.2 13l7.6 4"/>',
+    music: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+    spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>'
+  });
+  const menuRow = (icon, title, value, act) => '<button class="rf-row2" data-act="' + act + '"><span class="rf-rowico">' + svgI(icon, 20) + '</span><span class="rf-grow">' + title + '</span><span class="rf-dim2">' + esc(value) + ' ' + svgI('chev', 16) + '</span></button>';
+  function sheetExtra(s) {
+    const FXr = window.RefocusFX;
+    switch (s.type) {
+      case 'sessMenu': return { inner: '<div class="rf-card rf-rows">' + menuRow('music', 'Music', FXr ? FXr.musicName(S.settings.music) : 'Off', 'musicSheet') + menuRow('spark', 'Themes', FXr ? FXr.themeName(S.theme) : '', 'themesSheet') + menuRow('block', 'Blocked Apps', S.blocked.length + ' Apps', 'blockedList') + '</div>' };
+      case 'themes': return { cls: 'tall', inner: '<h3>Themes</h3>' + ['Nature', 'Cozy'].map(g => '<div class="rf-label">' + g + '</div><div class="rf-themes">' + (FXr ? FXr.themes : []).filter(t => t.group === g).map(t => '<button class="' + (S.theme === t.id ? 'on' : '') + '" data-act="setTheme" data-arg="' + t.id + '"><span class="thumb">' + FXr.themeHtml(t.id) + '</span><span class="nm">' + t.name + '</span></button>').join('') + '</div>').join('') };
+      case 'music': return { inner: '<h3>Music</h3><div class="rf-dim c" style="margin:2px 0 8px">Plays while a focus session runs</div>' + (FXr ? FXr.musicList : []).map(([id, name]) => radio(S.settings.music === id, name, '', 'musicPick', id)).join('') };
+      case 'guide': return { inner: guideSheet(s.key) };
+      case 'pname': return { inner: '<h3 class="c">Your name</h3><input type="text" id="rfNameInput2" maxlength="24" placeholder="Enter username" value="' + esc(S.profile.name) + '"><button class="rf-btn" data-act="savePname">Save</button>' };
+      case 'ach': return { cls: 'tall', inner: '<h3>Achievements</h3>' + ACHIEVEMENTS.map(a => achievementState(a, S)).map(a => '<div class="rf-card rf-achrow"><span class="hex ' + (a.done ? 'done' : '') + '">' + svgI(a.done ? 'check' : 'hourglass', 20) + '</span><div class="rf-grow"><strong>' + a.name + '</strong><div class="rf-pbar"><i style="width:' + Math.round(a.frac * 100) + '%"></i></div><div class="rf-dim">' + achievementLabel(a) + '</div></div></div>').join('') };
+      case 'resetAsk': return { inner: '<h3 class="c">Delete all Re-Focus data?</h3><div class="rf-dim c" style="margin:6px 0 4px">Sessions, schedules, limits, stamps and settings on this phone will be erased. This can’t be undone.</div><button class="rf-btn danger" data-act="resetDo">Delete everything</button><button class="rf-linkbtn" data-act="closeSheet">Cancel</button>' };
+    }
+    return { inner: '' };
+  }
+
+  // ---------------------------------------------------------------- locking (a running session can't be exited, like Regain)
+  const locked = () => !!S.active;
+  function nudge() {
+    sfx('error'); const c = root.querySelector('.rf-circle'); if (c) { c.classList.remove('rf-shake'); void c.offsetWidth; c.classList.add('rf-shake'); }
+    toast('Stop focusing to leave the timer');
+  }
 
   // ---------------------------------------------------------------- camera & stamps
   let camStream = null, camFacing = 'environment', stampImg = null;
@@ -708,6 +969,7 @@
   function shoot() {
     const v = root.querySelector('#rfVideo'), fr = root.querySelector('#rfFrame');
     if (!v || !fr || !v.videoWidth) return toast('Camera is not ready yet');
+    sfx('shutter');
     const vr = v.getBoundingClientRect(), f = fr.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight;
     const sc = Math.max(vr.width / vw, vr.height / vh), ox = (vr.width - vw * sc) / 2, oy = (vr.height - vh * sc) / 2;
     const c = document.createElement('canvas'); c.width = 600; c.height = Math.round(600 * f.height / f.width);
@@ -731,11 +993,16 @@
   }
 
   // ---------------------------------------------------------------- render
-  const FULL = ['session', 'summary', 'cam', 'stampEdit', 'book'];
+  const FULL = ['session', 'cam', 'stampEdit', 'book', 'splash', 'review', 'ring', 'onboard', 'profile'];
   function screen() {
     switch (ui.view) {
       case 'session': return sessionScreen();
-      case 'summary': return summaryScreen();
+      case 'splash': return splashScreen();
+      case 'review': return reviewScreen();
+      case 'ring': return ringScreen();
+      case 'onboard': return onboardScreen();
+      case 'profile': return profileScreen();
+      case 'settings': return settingsScreen();
       case 'history': return historyScreen();
       case 'schedEdit': return schedEditScreen();
       case 'book': return bookScreen();
@@ -746,29 +1013,39 @@
     }
   }
   function render() {
+    const anim = S.settings.anim !== false, key = ui.view + '|' + (ui.view === 'home' ? ui.tab : '');
+    const enter = key !== ui.prevKey; ui.prevKey = key;
+    const sk = ui.sheet ? ui.sheet.type + ':' + ui.stack.length : '';
+    ui.sheetEnter = anim && !!sk && sk !== ui.prevSheet; if (sk && sk !== ui.prevSheet) sfx('open'); ui.prevSheet = sk;
     root.classList.toggle('rf-full', FULL.includes(ui.view));
     root.classList.toggle('rf-session', ui.view === 'session');
-    root.innerHTML = screen() + sheet() + previewLayer() + (ui.toast ? '<div class="rf-toast">' + esc(ui.toast) + '</div>' : '');
+    root.classList.toggle('rf-noanim', !anim);
+    root.innerHTML = '<div class="rf-screen' + (enter && anim ? ' rf-enter' : '') + '" data-view="' + ui.view + '">' + screen() + '</div>' + sheet() + previewLayer() + (ui.toast ? '<div class="rf-toast">' + esc(ui.toast) + '</div>' : '');
     afterRender();
   }
   function afterRender() {
     root.querySelectorAll?.('.rf-wheel').forEach(w => {
       const k = w.dataset.wheel, idx = k === 'h' ? ui.wheel.h : ui.wheel.m / 5; w.scrollTop = idx * 44;
     });
+    root.querySelectorAll?.('.rf-bigring[data-anim]').forEach(svg => animateRing(svg));
+    if (ui.view === 'ring' && !ui.ringSeen) {
+      ui.ringSeen = true; const g = ui.ring || {}, pct = (g.to || 0) / (S.goalMin * MIN);
+      if (S.settings.anim !== false) { setTimeout(() => { if (ui.view === 'ring') sfx('sparkle'); }, 250); if (pct >= 1) setTimeout(() => { if (ui.view === 'ring') confetti(46); }, 1500); }
+    }
     if (ui.view === 'cam') {
       const v = root.querySelector('#rfVideo');
       if (v && camStream) { v.srcObject = camStream; v.play?.(); } else startCamera();
     }
-    if (ui.view === 'summary' && !ui.sumTimer) ui.sumTimer = setTimeout(() => { ui.sumTimer = 0; if (ui.view === 'summary') nav('cam'); }, 2800);
+    if (ui.view === 'book' && ui.bookPlay && !ui.bookPlay.done) playBook();
     if (ui.sheet?.type === 'name') root.querySelector('#rfNameInput')?.focus();
+    if (ui.sheet?.type === 'pname') root.querySelector('#rfNameInput2')?.focus();
     if (ui.sheet?.type === 'sites' || ui.sheet?.type === 'allowedSites') root.querySelector('#rfSite')?.focus();
   }
-
   // ---------------------------------------------------------------- actions
   const nav = view => {
     if (view !== 'cam') stopCamera();
     clearTimeout(ui.sumTimer); ui.sumTimer = 0;
-    ui.view = view; ui.sheet = null; ui.stack = []; ui.preview = null; render();
+    ui.view = view; ui.sheet = null; ui.stack = []; ui.preview = null; ui.homeRingDone = false; if (view === 'ring') ui.ringSeen = false; render();
     root.querySelector('.rf-scroll')?.scrollTo?.(0, 0);
   };
   const setSheet = s => { ui.sheet = s; ui.stack = []; render(); };
@@ -787,13 +1064,27 @@
     await loadUsage(addDays(wk, -7), addDays(wk, 7)); render();
   }
   async function enterTab(tab) {
-    ui.tab = tab; ui.view = 'home'; ui.sheet = null; ui.stack = []; render();
+    ui.tab = tab; ui.view = 'home'; ui.sheet = null; ui.stack = []; if (tab === 'focus') ui.homeRingDone = false; render();
     if (tab === 'stats' || tab === 'focus' || tab === 'blocks') { await loadApps(); await loadUsage(addDays(startOfWeek(Date.now()), -7), Date.now()); render(); }
   }
   function applyAdmin() {
     if (!ui.wantAdmin || !perm.deviceAdmin) return;
     if (ui.wantAdmin === 'ultra') S.ultra.uninstallProtection = true; else S.protect.uninstall = true;
     ui.wantAdmin = null; save(); ui.sheet = null; ui.stack = []; render(); toast('Uninstall protection is on');
+  }
+  async function askCamera() {
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ video: true }); st.getTracks().forEach(t => t.stop());
+      S.settings.cameraOk = true; save(); ui.ob.waiting = true; onPermReturn();
+    } catch (_) { toast('Camera permission was not granted'); }
+  }
+  function onPermReturn() {
+    if (ui.view !== 'onboard' || !ui.ob || !ui.ob.waiting) return;
+    const st = OB[ui.ob.i];
+    if (st && st.ok()) {
+      ui.ob.waiting = false; sfx('success'); toast(st.label + ' allowed');
+      setTimeout(() => { if (ui.view === 'onboard' && OB[ui.ob.i] === st) { ui.ob.i++; render(); } }, 900);
+    }
   }
   function pickUpdate() {
     const l = root.querySelector('#rfPickList'); if (!l) return render();
@@ -834,21 +1125,20 @@
     },
     startNow() { if (S.ultra.strict && !permsOk() && needsBlocking()) toast('Blocking is not active, so strict mode only locks this screen.'); startSession(); ui.stack = []; },
     takeBreak, endBreak,
-    pause() {
-      const a = S.active; if (!a) return;
-      if (a.paused) { togglePause(); return setSheet(null); }
-      togglePause(); setSheet({ type: 'giveup' });
-    },
+    pause() { if (!S.active) return; togglePause(); setSheet(null); },
+    stopAsk() { setSheet({ type: 'giveup' }); },
     stayFocused() { if (S.active?.paused) togglePause(); setSheet(null); },
     stopNow() { setSheet(null); finishSession(false); },
     blockedList() { setSheet({ type: 'blocked' }); loadApps().then(render); },
     allowedApps() { setSheet({ type: 'allowed' }); loadApps().then(render); },
     launch(pkg) { native('launchApp', { pkg }); },
-    themes() { setSheet({ type: 'themes' }); },
-    setTheme(id) { S.theme = id; save(); setSheet(null); },
-    cheer() { ui.q = (ui.q || 0) + 1; render(); },
+    sessMenu() { setSheet({ type: 'sessMenu' }); },
+    themesSheet() { openSheet({ type: 'themes' }); },
+    musicSheet() { openSheet({ type: 'music' }); },
+    setTheme(id) { S.theme = id; save(); sfx('pop'); setSheet(null); },
+    cheer() { ui.q = (ui.q || 0) + 1; ui.rumiHappy = true; sfx('pop'); render(); setTimeout(() => { ui.rumiHappy = false; if (ui.view === 'session') render(); }, 1400); },
     tagSheet() { setSheet({ type: 'tags' }); },
-    setTag(t) { S.tag = t; if (S.active) S.active.tag = t; save(); setSheet(null); },
+    setTag(t) { if (ui.review && ui.view === 'review') { ui.review.tag = t; return setSheet(null); } S.tag = t; if (S.active) S.active.tag = t; save(); setSheet(null); if (S.active) toast('Tag updated'); },
     saveTag() { const v = (root.querySelector('#rfTagInput')?.value || '').trim(); if (v && !S.tags.includes(v)) S.tags.push(v); if (v) { S.tag = v; if (S.active) S.active.tag = v; save(); } setSheet(null); },
     // app picker
     pickApps() { ctxNow(); ui.pick = { sel: new Set(blockedOf()) }; ui.query = ''; openSheet({ type: 'apps' }); loadApps().then(render); },
@@ -933,18 +1223,58 @@
       if (k === 'uninstall' && !S.protect.uninstall && !perm.deviceAdmin) { ui.wantAdmin = 'protect'; return setSheet({ type: 'uninstall' }); }
       S.protect[k] = !S.protect[k]; save(); render();
     },
+    // review / ring
+    revTag() { openSheet({ type: 'tags' }); },
+    saveReview() {
+      const r = ui.review; if (!r) return;
+      const rec = { ...r.rec, name: (r.name || '').trim() || sessionName(r.rec.start), note: (r.note || '').trim(), tag: r.tag };
+      S.sessions.push(rec); save();
+      const to = todayFocus(), same = dayKey(rec.start) === dayKey(Date.now());
+      ui.ring = { from: same ? Math.max(0, to - rec.focusMs) : to, to, added: rec.focusMs }; ui.lastRec = rec; ui.review = null;
+      sfx('success'); nav('ring');
+    },
+    deleteReview() { ui.review = null; sfx('close'); ui.tab = 'focus'; nav('home'); toast('Session deleted'); },
+    // profile & settings
+    profile() { nav('profile'); },
+    settings() { nav('settings'); },
+    editName() { setSheet({ type: 'pname' }); },
+    savePname() { S.profile.name = (root.querySelector('#rfNameInput2')?.value || '').trim().slice(0, 24); save(); setSheet(null); },
+    achAll() { setSheet({ type: 'ach' }); },
+    setTog(k) { S.settings[k] = !(S.settings[k] !== false); applyFxConfig(); save(); render(); },
+    musicPick(id) {
+      S.settings.music = id; save(); applyFxConfig(); const m = musicApi(); if (!m) return render();
+      clearTimeout(ui.prevT); if (id === 'off') m.stop(); else { m.play(id); if (!S.active) ui.prevT = setTimeout(() => { if (!S.active) m.stop(); }, 5000); }
+      render();
+    },
+    async shareApp() { try { if (navigator.share) await navigator.share({ title: 'Re-Focus', text: 'I use Re-Focus to block distractions and study better.' }); else toast('Sharing isn’t available on this device'); } catch (_) {} },
+    resetAsk() { setSheet({ type: 'resetAsk' }); },
+    resetDo() { try { localStorage.removeItem(KEY); } catch (_) {} S = defaults(); S.onboarded = true; save(); musicApi()?.stop(); setSheet(null); ui.tab = 'focus'; nav('home'); toast('Re-Focus data deleted'); },
+    // first-run permission setup
+    obRestart() { ui.ob = { i: 0, why: false, waiting: false }; nav('onboard'); refreshStatus().then(() => { const p = obPending(); ui.ob.i = p < 0 ? OB.length : p; render(); }); },
+    obWhy() { ui.ob.why = !ui.ob.why; render(); },
+    obAllow() { setSheet({ type: 'guide', key: OB[ui.ob.i].key }); },
+    obAppInfo() { native('openAppSettings'); },
+    obGo(key) {
+      setSheet(null); ui.ob.waiting = true;
+      if (key === 'camera') return askCamera();
+      const st = OB.find(o => o.key === key); if (st) native(st.open);
+    },
+    obNext() { sfx('tap'); ui.ob.i++; ui.ob.waiting = false; render(); },
+    obSkip() { ui.ob.i++; ui.ob.waiting = false; render(); },
+    obFinish() { S.onboarded = true; save(); sfx('success'); ui.tab = 'focus'; nav('home'); },
     // stats
     statsMode(m) { ui.statsMode = m; render(); },
     statsFilter(f) { ui.statsFilter = f; render(); },
     statsShift(a) { ui.statsDate = addDays(ui.statsDate, dir(a) * (ui.statsMode === 'weekly' ? 7 : 1)); statsLoad(); },
     // stamps
-    book() { ui.bookDay = ''; nav('book'); },
+    book() { ui.bookDay = ''; ui.bookPlay = null; nav('book'); },
     bookShift(a) { const d = bookDays(), cur = ui.bookDay && d.includes(ui.bookDay) ? ui.bookDay : d[d.length - 1], i = d.indexOf(cur) + dir(a); if (i >= 0 && i < d.length) { ui.bookDay = d[i]; render(); } },
     stampOpts(id) { setSheet({ type: 'stampOpts', id }); },
     delStamp(id) { S.stamps = S.stamps.filter(x => x.id !== id); save(); setSheet(null); },
     newStamp() { ui.camErr = ''; nav('cam'); },
     toStamp() { ACT.newStamp(); },
-    camClose() { ui.summary = null; nav(ui.summary === null && S.active ? 'session' : 'home'); },
+    ringNext() { ui.summary = ui.lastRec || null; if (S.settings.stamps !== false) { ui.camErr = ''; nav('cam'); } else { ui.tab = 'focus'; nav('home'); } },
+    camClose() { ui.summary = null; ui.tab = 'focus'; nav('home'); },
     camFlip() { camFacing = camFacing === 'environment' ? 'user' : 'environment'; stopCamera(); startCamera(); },
     camPick() { camInput().click(); },
     shoot,
@@ -952,11 +1282,20 @@
     stampFilter(f) { ui.stamp.filter = f; ui.stamp.preview = makeStamp(stampImg, f, ui.stamp.border, stampLabel()); render(); },
     stampBorder(v) { ui.stamp.border = v === '1'; ui.stamp.preview = makeStamp(stampImg, ui.stamp.filter, ui.stamp.border, stampLabel()); render(); },
     saveStamp() {
-      const id = uid(), now = Date.now();
-      S.stamps.unshift({ id, date: now, img: ui.stamp.preview, minutes: Math.round((ui.summary?.focusMs || 0) / MIN) });
-      ui.stamp = null; stampImg = null; ui.summary = null; save();
-      ui.bookDay = dayKey(now); ui.fall = true; ui.fallId = id; nav('book');
-      setTimeout(() => { ui.fall = false; }, 1400);
+      const id = uid(), now = Date.now(), rec = ui.summary;
+      S.stamps.unshift({ id, date: now, img: ui.stamp.preview, minutes: Math.round((rec?.focusMs || 0) / MIN), title: rec?.name || sessionName(now) });
+      ui.stamp = null; stampImg = null; save();
+      ui.bookDay = dayKey(now); ui.bookPlay = { id, key: dayKey(now), img: S.stamps[0].img, done: false };
+      sfx('success'); nav('book');
+    },
+    bookDone() { ui.bookPlay = null; ui.summary = null; ui.tab = 'focus'; sfx('success'); nav('home'); },
+    async shareStamp() {
+      const st = S.stamps[0]; if (!st) return;
+      try {
+        if (!navigator.share) return toast('Sharing isn’t available on this device');
+        const blob = await (await fetch(st.img)).blob(), file = new File([blob], 'refocus-stamp.' + (blob.type.split('/')[1] || 'png'), { type: blob.type });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text: 'My Re-Focus stamp' }); else await navigator.share({ text: 'I focused ' + fmtDur(todayFocus()) + ' today with Re-Focus' });
+      } catch (_) {}
     },
     retake() { nav('cam'); },
     why() { ui.why = !ui.why; render(); },
@@ -971,19 +1310,32 @@
   function back() {
     if (ui.preview !== null && ui.preview !== undefined) { ui.preview = null; render(); return true; }
     if (ui.sheet) { if (ui.sheet.type === 'apps' && ui.pick) { ACT.pickDone(); return true; } closeSheet(); return true; }
-    const parents = { history: 'home', perms: 'home', summary: 'home', book: 'home', cam: 'home', stampEdit: 'cam', session: 'home', schedEdit: 'home' };
+    if (S.active) { nudge(); return true; }
+    if (ui.view === 'onboard') { if (ui.ob && ui.ob.i > 0) { ui.ob.i--; ui.ob.waiting = false; render(); } else toast('Finish setup to continue'); return true; }
+    if (ui.view === 'splash') return true;
+    if (ui.view === 'review') { toast('Save or delete this session'); return true; }
+    if (ui.view === 'ring') { ACT.ringNext(); return true; }
+    const parents = { history: 'home', perms: 'home', book: 'home', cam: 'home', stampEdit: 'cam', schedEdit: 'home', profile: 'home', settings: 'profile' };
     if (ui.view === 'schedEdit') { ui.tab = 'schedule'; ui.ctx = 'session'; }
     if (ui.view === 'cam') ui.summary = null;
+    if (ui.view === 'book') ui.bookPlay = null;
     if (parents[ui.view]) { nav(parents[ui.view]); return true; }
     return false;
   }
 
+  const QUIET = new Set(['noop', 'backdrop', 'pickToggle', 'shoot', 'pause', 'takeBreak', 'endBreak', 'startNow', 'saveReview', 'ringNext', 'saveStamp', 'bookDone', 'obGo', 'obNext', 'cheer', 'setTheme', 'deleteReview', 'obFinish']);
+  root.addEventListener('pointerdown', () => { try { window.RefocusFX?.unlock(); } catch (_) {} });
   root.addEventListener('click', ev => {
     const el = ev.target.closest?.('[data-act]'); if (!el || !root.contains(el)) return;
-    const fn = ACT[el.dataset.act]; if (typeof fn === 'function') fn(el.dataset.arg, el, ev);
+    const act = el.dataset.act;
+    if (el.classList?.contains('rf-switch') && el.tagName === 'BUTTON') sfx(el.classList.contains('on') ? 'off' : 'on'); else if (!QUIET.has(act)) sfx('tap');
+    const fn = ACT[act]; if (typeof fn === 'function') fn(el.dataset.arg, el, ev);
   });
   root.addEventListener('input', ev => {
-    const k = ev.target?.dataset?.in; if (k !== 'query') return;
+    const k = ev.target?.dataset?.in; if (!k) return;
+    if (k === 'revName' && ui.review) ui.review.name = ev.target.value;
+    if (k === 'revNote' && ui.review) ui.review.note = ev.target.value;
+    if (k !== 'query') return;
     ui.query = ev.target.value;
     if (ui.sheet?.type === 'apps' || ui.sheet?.type === 'limitApps') pickUpdate();
     else if (ui.view === 'home' && ui.tab === 'stats') { const m = statsModel(), l = root.querySelector('#rfStatList'); if (l) l.innerHTML = statList(m.list, m.weekly); }
@@ -1006,19 +1358,27 @@
 
   // ---------------------------------------------------------------- lifecycle
   function open() {
-    S = load();
-    ui.sheet = null; ui.stack = []; ui.view = S.active ? 'session' : 'home'; ui.tab = ui.tab || 'focus';
+    S = load(); applyFxConfig();
+    ui.sheet = null; ui.stack = []; ui.homeRingDone = false; ui.ringSeen = false;
+    ui.view = S.active ? 'session' : (S.onboarded ? 'home' : 'onboard');
+    if (ui.view === 'onboard') ui.ob = { i: 0, why: false, waiting: false };
     render();
     clearInterval(ticker); ticker = setInterval(tick, 1000);
-    refreshStatus().then(async () => { applyAdmin(); await loadApps(); await loadUsage(addDays(startOfWeek(Date.now()), -7), Date.now()); save(); render(); });
-    if (S.active) tick();
+    refreshStatus().then(async () => {
+      applyAdmin();
+      if (!S.onboarded && ui.view === 'onboard') {
+        if (!perm.native) { S.onboarded = true; save(); nav('home'); } else { const p = obPending(); ui.ob.i = p < 0 ? OB.length : p; render(); }
+      }
+      await loadApps(); await loadUsage(addDays(startOfWeek(Date.now()), -7), Date.now()); save(); if (ui.view !== 'cam') render();
+    });
+    if (S.active) { tick(); if (S.settings.music && S.settings.music !== 'off') musicApi()?.play(S.settings.music); }
   }
-  function close() { clearInterval(ticker); ticker = 0; stopCamera(); clearTimeout(ui.sumTimer); ui.sumTimer = 0; }
-  document.addEventListener?.('visibilitychange', () => { if (!document.hidden && !root.classList.contains('hidden')) refreshStatus().then(() => { applyAdmin(); if (ui.view !== 'cam') render(); }); });
+  function close() { clearInterval(ticker); ticker = 0; stopCamera(); clearTimeout(ui.sumTimer); ui.sumTimer = 0; if (!S.active) musicApi()?.stop(); }
+  document.addEventListener?.('visibilitychange', () => { if (!document.hidden && !root.classList.contains('hidden')) refreshStatus().then(() => { applyAdmin(); onPermReturn(); if (ui.view !== 'cam' && ui.view !== 'book') render(); }); });
   pushConfig();
 
   window.ShytphoneRefocus = {
-    open, close, back,
-    _test: { fmtDur, fmtClock, buildSession, sessionFocusMs, scheduleActiveAt, nextScheduleStart, buildNativeConfig, focusByDay, categoryTotals, normalize, niceScale, POSTERS: () => POSTERS, state: () => S }
+    open, close, back, locked, nudge,
+    _test: { fmtDur, fmtClock, buildSession, sessionFocusMs, scheduleActiveAt, nextScheduleStart, buildNativeConfig, focusByDay, categoryTotals, normalize, niceScale, POSTERS: () => POSTERS, sessionName, longestStreak, achievementState, ACHIEVEMENTS: () => ACHIEVEMENTS, weeklyReport, OB: () => OB, state: () => S }
   };
 })();

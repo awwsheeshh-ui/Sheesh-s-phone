@@ -23,6 +23,7 @@ function boot() {
   const dom = new JSDOM('<!doctype html><html><body><section class="app-view" id="refocusView"></section></body></html>',
     { url: 'https://shytphone.test/', runScripts: 'outside-only', pretendToBeVisual: true });
   const { window } = dom;
+  window.localStorage.setItem('shytphone:guest:shytphone-refocus-v1', JSON.stringify({ onboarded: true }));
   window.eval(read('web/js/refocus.js'));
   window.ShytphoneRefocus.open();
   const root = window.document.getElementById('refocusView');
@@ -38,27 +39,29 @@ test('every tab screen exposes the rows the landscape grid places', () => {
   const { root, tab, close } = boot();
   try {
     // focus home: mascot + CTA share the top row, ring and cards fill the body
-    assert.deepEqual(classes(root), ['rf-homehead', 'rf-scroll', 'rf-ctawrap', 'rf-nav']);
+    assert.deepEqual(classes(root.querySelector('.rf-screen')), ['rf-homehead', 'rf-scroll', 'rf-ctawrap', 'rf-nav']);
     for (const name of ['schedule', 'stats', 'blocks']) {
       tab(name);
-      assert.equal(direct(root, '.rf-nav').length, 1, `${name}: the rail is a direct child`);
-      assert.equal(direct(root, '.rf-scroll').length, 1, `${name}: the scroll area is a direct child`);
-      assert.equal(direct(root, '.rf-nav')[0].closest('.rf-scroll'), null, `${name}: the rail is never inside the scroll area`);
-      assert.equal(direct(root, '.rf-scroll')[0].querySelector('.rf-nav'), null, `${name}: the scroll area never contains the rail`);
+      const screen = root.querySelector('.rf-screen');
+      assert.equal(direct(screen, '.rf-nav').length, 1, `${name}: the rail is a screen row`);
+      assert.equal(direct(screen, '.rf-scroll').length, 1, `${name}: the scroll area is a screen row`);
+      assert.equal(direct(screen, '.rf-nav')[0].closest('.rf-scroll'), null, `${name}: the rail is never inside the scroll area`);
+      assert.equal(direct(screen, '.rf-scroll')[0].querySelector('.rf-nav'), null, `${name}: the scroll area never contains the rail`);
       // A nested toolbar would fall into an implicit grid row and reintroduce
       // the overlap this layout is fixing.
       const nestedToolbar = root.querySelector('.rf-scroll > .rf-top, .rf-scroll > .rf-homehead, .rf-scroll > .rf-ctawrap, .rf-scroll > .rf-utabs');
       assert.equal(nestedToolbar, null, `${name}: header/action rows stay outside the scroll area`);
     }
     tab('stats');
-    assert.ok(direct(root, '.rf-utabs').length === 1, 'stats keeps the Daily/Weekly strip as its own row');
+    assert.ok(direct(root.querySelector('.rf-screen'), '.rf-utabs').length === 1, 'stats keeps the Daily/Weekly strip as its own row');
     assert.equal(root.querySelector('.rf-scroll .rf-utabs'), null, 'the strip is not scrolled away with the content');
   } finally { close(); }
 });
 
 test('landscape turns the bottom tab bar into a left rail', () => {
   const block = landscapeBlock();
-  assert.match(block, /#refocusView:has\(> \.rf-nav\)\{[^}]*display:grid/, 'tab screens become a two-column grid');
+  assert.match(block, /#refocusView:has\(\.rf-nav\)\{[^}]*display:grid/, 'tab screens become a two-column grid');
+  assert.match(block, /#refocusView \.rf-screen:has\(\.rf-nav\)\{[^}]*display:contents/, 'animated screen wrapper does not break the grid');
   assert.match(block, /grid-template-areas:"rail top" "rail tabs" "rail body" "rail cta"/, 'header, tab strip, body and action rows are named');
   assert.match(block, /#refocusView \.rf-nav\{[^}]*grid-area:rail/, 'the tab bar is the rail');
   assert.match(block, /#refocusView \.rf-nav\{[^}]*flex-direction:column/, 'its buttons stack vertically');
@@ -74,10 +77,10 @@ test('landscape turns the bottom tab bar into a left rail', () => {
 
 test('landscape reflows focus home instead of stacking it', () => {
   const block = landscapeBlock();
-  assert.match(block, /#refocusView:has\(> \.rf-nav\):has\(> \.rf-homehead\)\{[^}]*grid-template-areas:"rail top" "rail body"/, 'home drops the separate action row');
-  assert.match(block, /#refocusView:has\(> \.rf-homehead\) \.rf-ctawrap\{[^}]*grid-area:top[^}]*justify-self:end/, 'the start-timer CTA moves into the header row');
-  assert.match(block, /#refocusView:has\(> \.rf-homehead\) \.rf-cta\{[^}]*width:auto/, 'the CTA shrinks to its content instead of overflowing');
-  assert.match(block, /#refocusView:has\(> \.rf-homehead\) \.rf-scroll\{[^}]*display:grid[^}]*grid-template-columns:minmax\(0,\.92fr\) minmax\(0,1\.08fr\)/, 'ring and cards sit side by side');
+  assert.match(block, /#refocusView:has\(\.rf-nav\):has\(\.rf-homehead\)\{[^}]*grid-template-areas:"rail top" "rail body"/, 'home drops the separate action row');
+  assert.match(block, /#refocusView:has\(\.rf-homehead\) \.rf-ctawrap\{[^}]*grid-area:top[^}]*justify-self:end/, 'the start-timer CTA moves into the header row');
+  assert.match(block, /#refocusView:has\(\.rf-homehead\) \.rf-cta\{[^}]*width:auto/, 'the CTA shrinks to its content instead of overflowing');
+  assert.match(block, /#refocusView:has\(\.rf-homehead\) \.rf-scroll\{[^}]*display:grid[^}]*grid-template-columns:minmax\(0,\.92fr\) minmax\(0,1\.08fr\)/, 'ring and cards sit side by side');
   assert.match(block, /#refocusView \.rf-ringbtn\{[^}]*grid-column:1/, 'the ring takes the left column');
 });
 

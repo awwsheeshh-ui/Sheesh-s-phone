@@ -14,6 +14,14 @@ Native enforcement: `Refocus*.kt` in `android/app/src/main/java/com/awwsheeshh/s
 - **Stats**: Daily / Weekly chart with axis, legend, vs-last-week, per-app list (tap to set Distracting / Productive / Others).
 - **Stamp Book**: in-app camera with dashed frame, filters, border / borderless, perforated stamps pasted into a book, page per day.
 
+## Update 2 additions
+- **First-run setup**: permissions only (Accessibility, Usage access, optional Notification access / Device admin / Camera) with a step guide per permission. Re-run any time from Settings.
+- **Sound** (`web/js/refocus-fx.js`, all synthesized, no audio files): UI taps and toggles, start / break / pause chimes, end-of-session bell, ring-fill sparkle, camera shutter, stamp thud. Focus music: Lofi Beats, Rain, Ocean, Forest, White and Brown noise.
+- **Animations**: screen and sheet transitions, home ring fill, session ring fill with count-up and confetti, stamp-book sequence (book slides in, text types, stamp flies onto the page, rubber stamp presses the seal).
+- **Session**: animated themes (Aurora, Starry night, Library, Forest morning, Sunset, Rainy window, Lofi city, Deep green), Rumi as the mascot, menu with Music / Themes / Blocked Apps, Pause shows Stop Focus + Resume. The timer screen cannot be left while a session runs (back and the launcher's close gestures are blocked).
+- **After a session**: Total-focus review (name, notes, tag, Save / Delete) -> ring fill -> stamp camera -> stamp editor -> stamp book.
+- **Profile and Settings**: Rumi profile, overview, achievements, weekly report; settings for permissions, sounds, music, animations, goal, reset. No premium anywhere.
+
 ## Permissions
 | Permission | Needed for |
 |---|---|
@@ -33,5 +41,5 @@ A 15 s tick also catches schedules starting, limits being hit, limit warnings an
 ## Known limits
 - Shorts / Reels / browser-URL detection relies on app-internal view ids (top of `RefocusAccessibilityService`); updates can break it.
 - Alarm reminders fire from the 15 s tick, so they appear when the phone is awake within 10 minutes of the start time.
-- Not built: Groups / friends, PRO / rewards, photo themes (themes are drawn with CSS), home-screen widget.
+- Not built: Groups / friends, rewards, photo themes (themes are drawn with CSS/SVG), home-screen widget.
 - Uninstall protection is Android device-admin only (it does not stop you disabling the accessibility service).
