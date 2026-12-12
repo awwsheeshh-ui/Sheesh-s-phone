@@ -54,6 +54,7 @@
 #nightmareView .nm-card.nm-master.is-on { border-color: rgba(169, 140, 255, 0.5); }
 #nightmareView .nm-card.nm-permission.is-ok { border-color: rgba(127, 214, 164, 0.32); }
 #nightmareView .nm-stack { display: block; }
+#nightmareView .nm-card { position: static; width: auto; max-height: none; overflow: visible; margin: 0 0 12px; transform: none; opacity: 1; visibility: visible; text-align: left; box-shadow: none; }
 #nightmareView .nm-stack strong { display: block; margin-bottom: 2px; }
 
 #nightmareView .nm-switch {
@@ -189,7 +190,11 @@
 .nm-scrim { position: absolute; inset: 0; background: rgba(5, 3, 10, 0.52); backdrop-filter: blur(4px); opacity: 0; transition: opacity 200ms ease; }
 .nm-gate.nm-in .nm-scrim { opacity: 1; }
 
-.nm-card {
+/* The bottom sheet is the gate's card. It is scoped to .nm-gate: an unscoped
+   .nm-card rule also matched the settings screen's sections and set
+   opacity: 0 / visibility: hidden on them, which is why NEETMARE → Access rules
+   looked empty while its header and button were still painted. */
+.nm-gate .nm-card {
   position: relative;
   width: min(520px, calc(100% - 24px));
   max-height: calc(100% - 24px);
@@ -282,6 +287,8 @@
 .nm-feedback.is-wrong strong { color: #ff8f9c; }
 .nm-feedback p { margin: 0; color: #cfc7e6; }
 .nm-expected { color: #9d97b5; }
+.nm-feedback-close { margin-top: 12px; }
+.nm-feedback-close .nm-primary { width: 100%; }
 
 .nm-durations { display: flex; flex-wrap: wrap; gap: 9px; justify-content: center; }
 .nm-chip {
@@ -294,6 +301,6 @@
 .nm-granted .nm-question { color: #7fd6a4; }
 
 @media (prefers-reduced-motion: reduce) {
-  .nm-card, .nm-scrim, #nightmareView .nm-switch, #nightmareView .nm-switch span, #nightmareToast { transition: none !important; }
+  .nm-gate .nm-card, #nightmareView .nm-card, .nm-scrim, #nightmareView .nm-switch, #nightmareView .nm-switch span, #nightmareToast { transition: none !important; }
   .nm-orbie.nm-hop .nm-orbie-art { animation: none; }
 }

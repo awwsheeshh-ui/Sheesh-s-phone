@@ -94,17 +94,37 @@ test('a correct answer shows the explanation, then the access lengths, then unlo
   assert.match(host.querySelector('.nm-question').textContent, /Unlocked for 10 min/);
 });
 
-test('a wrong answer invokes the native deny action after showing feedback', async t => {
+test('a wrong answer stays open until the reader closes it', async t => {
   const { window, host } = boot(t);
   let denies = 0;
   const { controller } = mountGate(window, host, { deny: () => { denies += 1; } });
   [...host.querySelectorAll('.nm-option')].find(b => b.dataset.option === 'A').click();
   host.querySelector('.nm-primary').click();
   assert.match(host.querySelector('.nm-feedback').textContent, /Not quite/);
-  await tick(window, 4000);
-  assert.equal(denies, 1, 'Android is told to leave the protected app after cooldown is recorded');
-  assert.ok(host.querySelector('.nm-gate'), 'native Activity remains responsible for dismissing its gate');
+  /* The explanation needs to be readable: nothing may close on a timer. */
+  await tick(window, 6000);
+  assert.equal(denies, 0, 'the native gate is not dismissed while the explanation is up');
+  assert.ok(host.querySelector('.nm-gate'), 'the card is still on screen');
+  const close = host.querySelector('.nm-feedback-close .nm-primary');
+  assert.ok(close, 'a close button waits below the explanation');
+  assert.equal(close.textContent, 'Close');
+  close.click();
+  assert.equal(denies, 1, 'closing tells Android to leave the protected app');
   controller.close();
+});
+
+test('the close button sits below the explanation, not over the question', async t => {
+  const { window, host } = boot(t);
+  mountGate(window, host);
+  [...host.querySelectorAll('.nm-option')].find(b => b.dataset.option === 'A').click();
+  host.querySelector('.nm-primary').click();
+  await tick(window, 1200);
+  const feedback = host.querySelector('.nm-feedback');
+  const explanation = feedback.querySelector('.nm-explanation');
+  const button = feedback.querySelector('.nm-feedback-close');
+  assert.ok(explanation, 'the explanation is shown');
+  assert.ok(button, 'the close button is inside the feedback block');
+  assert.equal(explanation.compareDocumentPosition(button) & 4, 4, 'the button follows the explanation in the document');
 });
 
 test('a wrong answer never unlocks, shows the right answer and starts the cooldown', async t => {
@@ -120,8 +140,9 @@ test('a wrong answer never unlocks, shows the right answer and starts the cooldo
   assert.equal(host.querySelectorAll('.nm-chip').length, 0, 'no access lengths on a wrong answer');
   await tick(window, 1600);
   assert.match(host.querySelector('.nm-question').textContent, /Try again in 10 min/);
-  await tick(window, 2400);
+  await tick(window, 4000);
   assert.deepEqual(calls.grants, []);
+  assert.ok(host.querySelector('.nm-gate'), 'the card waits for the reader instead of auto-closing');
 });
 
 test('answer buttons lock on submit so a double tap cannot submit twice', t => {

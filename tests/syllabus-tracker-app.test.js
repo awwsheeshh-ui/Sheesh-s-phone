@@ -240,12 +240,13 @@ test('the Shytstore catalog lists Syllabus Tracker independently', () => {
 });
 
 test('Shytstore shows per-app identity, updates with a changelog, and keeps progress', () => {
-  assert.match(appJs, /const StoreRoutes=\{'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare'\}/, 'remote apps map to their own in-phone route');
+  assert.match(appJs, /const StoreRoutes=\{'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare'/, 'remote apps map to their own in-phone route');
+  assert.match(appJs, /'syllabus-tracker':'records'/, 'the tracker stays one listing, joined to its Android build');
   assert.match(appJs, /const storeAppIcon=a=>a\?\.iconUrl/, 'a published logo is used when present');
   assert.match(appJs, /function storeUpdateSheet\(app,proceed\)/, 'changelog dialog exists');
-  assert.match(appJs, /app\.changelog/, 'changelog comes from the catalog');
-  assert.match(appJs, /if\(a\.installed\)\{storeUpdateSheet\(a,startInstall\);return\}/, 'updates always show the changelog first');
-  assert.match(appJs, /Only \$\{escapeHtml\(app\.title\)\} is updated/, 'the dialog states that nothing else is updated');
+  assert.match(appJs, /android\.changelog/, 'changelog comes from the catalog');
+  assert.match(appJs, /if\(android\.installed\)\{storeUpdateSheet\(listing,startInstall\);return\}/, 'updates always show the changelog first');
+  assert.match(appJs, /Only the Android app is updated/, 'the dialog states that nothing else is updated');
   assert.match(appJs, /function storeNeedsUpdate\(a\)\{/, 'one shared staleness check');
   assert.match(appJs, /!storeNeedsUpdate\(a\)/, 'up-to-date apps cannot be reinstalled');
   assert.match(appJs, /'Update on Android'|'Update'/, 'an update action appears when a newer version exists');

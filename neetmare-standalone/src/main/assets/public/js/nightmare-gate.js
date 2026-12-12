@@ -253,6 +253,30 @@
       if (result.explanation) feedback.append(node('p', 'nm-explanation', result.explanation));
     }
 
+    /* A wrong answer leaves the card open until the reader is done. The same
+       Close button is the only way out, besides Android's back gesture, which
+       the native gate already treats as giving up. */
+    function dismissAfterWrong() {
+      if (closed) return;
+      busy = true;
+      if (typeof o.deny === 'function') {
+        try { o.deny(); } catch (_) { close(); return; }
+      }
+      close();
+    }
+
+    function offerCloseButton() {
+      if (feedback.querySelector('.nm-feedback-close')) return;
+      const row = node('div', 'nm-feedback-close');
+      const button = node('button', 'nm-primary', 'Close');
+      button.type = 'button';
+      button.setAttribute('aria-label', 'Close the question');
+      button.addEventListener('click', dismissAfterWrong);
+      row.append(button);
+      feedback.append(row);
+      try { button.focus({ preventScroll: true }); } catch (_) { button.focus(); }
+    }
+
     function showDurations() {
       optionsHost.textContent = '';
       actions.classList.add('nm-hidden');
@@ -324,19 +348,15 @@
           later(700, () => { busy = false; showDurations(); });
         } else {
           say('answer_wrong');
-          later(500, () => say('cooldown_started'));
-          later(1500, () => {
-            const cooldown = Number(outcome.cooldownMinutes);
+          const cooldown = Number(outcome.cooldownMinutes);
+          later(400, () => say('cooldown_started'));
+          later(700, () => {
             if (cooldown > 0) heading.textContent = 'Try again in ' + cooldown + ' min';
             hint.textContent = o.appLabel + ' stays closed.';
             actions.classList.add('nm-hidden');
-            later(2200, () => {
-              if (typeof o.deny === 'function') {
-                try { o.deny(); } catch (_) { close(); }
-              } else {
-                close();
-              }
-            });
+            /* Nothing closes on a timer: the explanation is the whole point of
+               the gate, so the card waits for the reader. */
+            offerCloseButton();
           });
         }
       };
