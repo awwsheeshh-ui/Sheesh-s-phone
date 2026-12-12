@@ -492,7 +492,7 @@
       <section class="settings-card"><span class="settings-icon">◐</span><div><strong>Appearance</strong><small>Choose your app theme</small></div><button type="button" id="themeToggle" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></section>
       <h3 class="sc-settings-title">About &amp; Updates</h3>
       <section class="sc-settings-card updater-card" id="updaterCard">
-        <div class="updater-heading"><span class="updater-mark">✦</span><div><strong>Sheesh's Phone Updates</strong><small>Installed <b id="updateCurrentVersion">Checking…</b> · Latest <b id="updateLatestVersion">—</b></small></div></div>
+        <div class="updater-heading"><span class="updater-mark updater-mark-logo"><img src="/assets/sheesh-phone-logo.png" alt="" width="42" height="42" loading="lazy"></span><div><strong>Sheesh's Phone Updates</strong><small>Installed <b id="updateCurrentVersion">Checking…</b> · Latest <b id="updateLatestVersion">—</b></small></div></div>
         <p id="updateStatus" class="updater-status" role="status" aria-live="polite">Release checks contact GitHub only. Downloads are verified on this device.</p>
         <div class="updater-progress-wrap hidden" id="updateProgressWrap"><div class="updater-progress-label"><span id="updateProgressText">Preparing download…</span><b id="updateProgressPercent">0%</b></div><progress id="updateProgress" max="100" value="0"></progress><small id="updateByteProgress"></small></div>
         <div class="updater-actions"><button type="button" class="updater-primary" id="updateCheckButton">Check for Updates</button><button type="button" id="updateDownloadButton" class="hidden">Download Update</button><button type="button" id="updateCancelButton" class="hidden">Cancel Download</button><button type="button" id="updateRetryButton" class="hidden">Retry Download</button><button type="button" id="updateInstallButton" class="hidden">Install Update</button><button type="button" id="updateNotificationsButton">Enable notifications</button></div>
@@ -861,8 +861,10 @@
   <section class="app-view hidden" id="aboutView">
     <div class="about-wrap">
       <button class="back-btn" data-close>←</button>
-      <h2>About</h2>
-      <p>Sheesh's Phone — your standalone, offline-first personal digital space.</p>
+      <div class="about-brand"><img class="about-logo" src="/assets/sheesh-phone-logo.png" alt="Sheesh's Phone logo" width="96" height="96">
+        <h2>Sheesh's Phone</h2>
+      </div>
+      <p>Your standalone, offline-first personal digital space.</p>
     </div>
   </section>
 
