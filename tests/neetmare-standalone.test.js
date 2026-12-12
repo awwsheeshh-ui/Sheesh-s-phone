@@ -15,7 +15,10 @@ test('standalone NEETMARE is a separate GREY-only Android Shytstore app', async 
   assert.ok(app, 'NEETMARE remains the same Shytstore catalog item');
   assert.equal(app.platforms.internal.available, true, 'the Lyf system app remains available');
   assert.equal(app.platforms.android.packageName, 'com.awwsheeshh.neetmare');
-  assert.equal(app.platforms.android.available, false, 'Android is marked building until a signed APK is published');
+  assert.equal(app.platforms.android.available, true, 'the signed standalone APK is published in Shytstore');
+  assert.equal(app.platforms.android.status, 'available');
+  assert.match(app.platforms.android.apkUrl, /releases\/download\/neetmare-v1\.0\.0\/neetmare-android-v1\.0\.0\.apk$/);
+  assert.match(app.platforms.android.sha256, /^[a-f0-9]{64}$/);
   assert.match(read('.github/workflows/build-neetmare.yml'), /platforms\.android\.available=true/);
   assert.match(read('.github/workflows/build-neetmare.yml'), /Publish standalone NEETMARE .* in Shytstore/);
 

@@ -41,6 +41,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     sync: '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/>',
+    share: '<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
     down: '<path d="m6 9 6 6 6-6"/>',
     up: '<path d="m18 15-6-6-6 6"/>',
     back: '<path d="m15 18-6-6 6-6"/>',
@@ -147,6 +148,7 @@
     return value;
   }
   function callMusic(input, timeoutMs = 30000) {
+    if (window.MusicV2Standalone?.call) return window.MusicV2Standalone.call(input);
     return new Promise((resolve, reject) => {
       if (!tg?.Serverless?.call) { const e = new Error('Open Shytphone inside Telegram to access the Music server.'); e.code = 'TELEGRAM_WEBAPP_REQUIRED'; e.stage = 'client'; reject(e); return; }
       let settled = false;
@@ -433,9 +435,26 @@
     try {
       const result = await callMusic({ offset: append ? (offset ?? 0) : 0 });
       if (!Array.isArray(result?.items)) throw Object.assign(new Error(result?.diagnostic?.message || 'The Music endpoint did not return a track list.'), { code: result?.diagnostic?.code || 'INVALID_MUSIC_LIBRARY_RESPONSE', stage: result?.diagnostic?.stage || 'library' });
-      const incoming = result.items;
+      if (result.permissionRequired) {
+        tracks = []; offset = null;
+        diagnostic('ANDROID_AUDIO_PERMISSION_REQUIRED', 'media_store_permission', 'Allow Music and audio access so Music v2 can scan songs on this device.', { silent: true });
+        status('Allow Music and audio access to scan your device.', 'warning');
+        return;
+      }
+      let incoming = result.items;
+      let nextOffset = Number.isSafeInteger(result.nextOffset) ? result.nextOffset : null;
+      if (window.MusicV2Standalone) {
+        let pages = 0;
+        while (nextOffset !== null && pages++ < 100) {
+          const pageOffset = nextOffset;
+          const nextPage = await callMusic({ offset: pageOffset });
+          if (!Array.isArray(nextPage?.items) || nextPage.permissionRequired) break;
+          incoming = incoming.concat(nextPage.items);
+          nextOffset = Number.isSafeInteger(nextPage.nextOffset) && nextPage.nextOffset > pageOffset ? nextPage.nextOffset : null;
+        }
+      }
       tracks = append ? [...tracks, ...incoming.filter(x => !tracks.some(t => String(t.id) === String(x.id)))] : incoming;
-      offset = Number.isSafeInteger(result.nextOffset) ? result.nextOffset : null;
+      offset = nextOffset;
       const storage = result.storage || {};
       if (result.diagnostic?.code === 'MUSIC_DATABASE_READ_FAILED') {
         diagnostic(result.diagnostic.code, result.diagnostic.stage, result.diagnostic.message || 'Music database could not be queried.');
@@ -446,7 +465,7 @@
         status('Music index loaded, but Telegram storage access check failed.', 'warning');
       } else if (!tracks.length) {
         diagnostic('MUSIC_LIBRARY_EMPTY', 'library_query', 'No tracks are indexed in the local library.', { storageStatus: storage.status, storageAdmin: storage.isAdmin });
-        status(window.SheeshPlatform?.isStandalone ? 'No songs yet. Tap + to import audio files from your device.' : 'No tracks found. DM /music to the Shytphone bot, send audio, then /done.', 'warning');
+        status(window.MusicV2Standalone ? 'No audio found yet. Music v2 scans this device automatically after access is allowed.' : window.SheeshPlatform?.isStandalone ? 'No songs yet. Tap + to import audio files from your device.' : 'No tracks found. DM /music to the Shytphone bot, send audio, then /done.', 'warning');
       } else {
         status(plural(tracks.length, 'track') + ' in your library', 'info');
         if (storage.isAdmin === false) diagnostic('STORAGE_BOT_NOT_ADMIN', 'telegram_storage_access', 'The bot is not an administrator in its configured storage channel.', { storageStatus: storage.status });
@@ -680,7 +699,7 @@
     openSheet('<div class="mx-menu-track">' + cover(t.title, { size: 'md', h: hue((t.title || '') + (t.artist || '')) }) + '<div><strong>' + esc(t.title || 'Untitled') + '</strong><small>' + esc(t.artist || 'Unknown artist') + ' · ' + time(t.duration) + '</small></div></div>' +
       '<div class="mx-opts">' + opt('play-next', 'playNext', 'Play next', a) + opt('add-queue', 'addQueue', 'Add to queue', a) +
       opt('toggle-like', liked ? 'heartFill' : 'heart', liked ? 'Remove from Liked songs' : 'Add to Liked songs', a, liked ? 'pink' : '') +
-      opt('add-to-playlist', 'playlist', 'Add to playlist…', a) + opt('goto-album', 'album', 'Go to album', a) +
+      opt('add-to-playlist', 'playlist', 'Add to playlist…', a) + (window.MusicV2Standalone ? opt('share-track', 'share', 'Share audio file', a) : '') + opt('goto-album', 'album', 'Go to album', a) +
       (inPl ? opt('pl-remove', 'trash', 'Remove from this playlist', a, 'danger') : '') + '</div>');
   }
   function openAddToPlaylist(id) {
@@ -808,6 +827,21 @@
       case 'search-focus': setPage('songs'); setTimeout(() => $('mxSearch')?.focus(), 50); break;
       case 'more': if (offset !== null) load(true); break;
       case 'sync': closeSheet(); resync(); break;
+      case 'request-audio-access': {
+        closeSheet();
+        try {
+          const permission = await window.MusicV2Standalone?.requestAudioAccess?.();
+          if (permission?.granted) { status('Scanning music on this device…', 'loading'); await load(false); }
+          else status('Music access was not granted. You can allow it in Android Settings.', 'warning');
+        } catch (err) { status(err?.message || 'Could not request music access.', 'warning'); }
+        break;
+      }
+      case 'share-track': {
+        closeSheet();
+        try { await window.MusicV2Standalone?.shareTrack?.(id); status('Choose an app to share this audio file.', 'info'); }
+        catch (err) { status(err?.message || 'Could not share this track.', 'warning'); }
+        break;
+      }
       case 'import-music': {
         closeSheet();
         if (!window.SheeshPlatform?.importMusicFiles) break;
@@ -1005,4 +1039,7 @@
 
   applyVolume();
   renderAll();
+  if (window.MusicV2Standalone) document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !root.classList.contains('hidden')) load(false);
+  });
 })();

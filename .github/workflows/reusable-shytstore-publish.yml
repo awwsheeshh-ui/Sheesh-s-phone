@@ -222,32 +222,49 @@ jobs:
           MESSAGE: ${{ inputs.catalog-message }}
         run: |
           set -euo pipefail
-          MANIFEST_SHA="$(gh api "repos/${{ github.repository }}/contents/store/manifest.json" --jq .sha)"
           CHANGELOG_ARGS=()
           if [ -n "$CHANGELOG" ]; then
             CHANGELOG_ARGS=(--argjson changelog "$CHANGELOG")
           else
             CHANGELOG_ARGS=(--argjson changelog 'null')
           fi
-          jq --arg id "$APP_ID" --arg url "$APK_URL" --arg sha "$SHA256" \
-             --arg version "$VERSION" --argjson code "$VERSION_CODE" \
-             "${CHANGELOG_ARGS[@]}" --arg generated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
-            .generatedAt=$generated |
-            .apps |= map(if .id==$id then
-              .version=$version |
-              (if $changelog == null then . else .changelog=$changelog end) |
-              .platforms.internal.available=true |
-              .platforms.internal.status="available" |
-              .platforms.android.versionCode=$code |
-              .platforms.android.available=true |
-              .platforms.android.status="available" |
-              .platforms.android.apkUrl=$url |
-              .platforms.android.sha256=$sha
-            else . end)
-          ' store/manifest.json > "$RUNNER_TEMP/manifest.json"
-          CONTENT="$(base64 -w 0 "$RUNNER_TEMP/manifest.json")"
-          gh api --method PUT "repos/${{ github.repository }}/contents/store/manifest.json" \
-            -f message="$MESSAGE" \
-            -f sha="$MANIFEST_SHA" \
-            -f content="$CONTENT" >/dev/null
+          # Independent app releases can finish together. Re-fetch the latest
+          # catalog before every attempt so a retry never overwrites another
+          # app's just-published entry with a stale checkout copy.
+          UPDATED=false
+          for attempt in 1 2 3 4 5 6; do
+            gh api "repos/${{ github.repository }}/contents/store/manifest.json" > "$RUNNER_TEMP/manifest-response.json"
+            MANIFEST_SHA="$(jq -r '.sha' "$RUNNER_TEMP/manifest-response.json")"
+            jq -r '.content' "$RUNNER_TEMP/manifest-response.json" | base64 -d > "$RUNNER_TEMP/manifest-current.json"
+            jq --arg id "$APP_ID" --arg url "$APK_URL" --arg sha "$SHA256" \
+               --arg version "$VERSION" --argjson code "$VERSION_CODE" \
+               "${CHANGELOG_ARGS[@]}" --arg generated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
+              .generatedAt=$generated |
+              .apps |= map(if .id==$id then
+                .version=$version |
+                (if $changelog == null then . else .changelog=$changelog end) |
+                .platforms.internal.available=true |
+                .platforms.internal.status="available" |
+                .platforms.android.versionCode=$code |
+                .platforms.android.available=true |
+                .platforms.android.status="available" |
+                .platforms.android.apkUrl=$url |
+                .platforms.android.sha256=$sha
+              else . end)
+            ' "$RUNNER_TEMP/manifest-current.json" > "$RUNNER_TEMP/manifest.json"
+            CONTENT="$(base64 -w 0 "$RUNNER_TEMP/manifest.json")"
+            if gh api --method PUT "repos/${{ github.repository }}/contents/store/manifest.json" \
+              -f message="$MESSAGE" -f sha="$MANIFEST_SHA" -f content="$CONTENT" >/dev/null 2>"$RUNNER_TEMP/catalog-put-error.log"; then
+              UPDATED=true
+              break
+            fi
+            if [ "$attempt" -eq 6 ]; then
+              cat "$RUNNER_TEMP/catalog-put-error.log" >&2
+              echo "::error::Could not update the Shytstore catalog after six attempts."
+              exit 1
+            fi
+            echo "Catalog changed during publish; retrying update (attempt $((attempt + 1))/6)."
+            sleep 2
+          done
+          [ "$UPDATED" = true ] || exit 1
           echo "Catalog updated for $APP_ID $VERSION."

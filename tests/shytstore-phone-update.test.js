@@ -46,6 +46,8 @@ test('the catalog never lists the same app twice', () => {
   assert.match(nightmare[0].iconUrl, /neetmare-logo\.png$/, 'the Shytstore listing carries the new logo');
   assert.equal(nightmare[0].platforms.internal.available, true, 'the Lyf edition stays built in');
   assert.equal(nightmare[0].platforms.android.packageName, 'com.awwsheeshh.neetmare', 'Android is an independent package');
-  assert.equal(nightmare[0].platforms.android.available, false, 'Shytstore keeps the APK hidden until the signed release is published');
-  assert.equal(nightmare[0].platforms.android.status, 'building');
+  assert.equal(nightmare[0].platforms.android.available, true, 'Shytstore lists the published signed Android release');
+  assert.equal(nightmare[0].platforms.android.status, 'available');
+  assert.match(nightmare[0].platforms.android.apkUrl, /releases\/download\/neetmare-v1\.0\.0\/neetmare-android-v1\.0\.0\.apk$/);
+  assert.match(nightmare[0].platforms.android.sha256, /^[a-f0-9]{64}$/);
 });

@@ -1,0 +1,113 @@
+name: Build standalone Music v2 Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/index.html'
+      - 'web/**'
+      - 'web/js/music-v2.js'
+      - 'web/js/music-v2-standalone-adapter.js'
+      - 'web/css/standalone-apps.css'
+      - 'music-v2-standalone/**'
+      - 'tests/**'
+      - 'android/settings.gradle'
+      - 'android/build.gradle'
+      - 'android/variables.gradle'
+      - 'android/gradle.properties'
+      - 'android/gradle/wrapper/**'
+      - 'android/capacitor.settings.gradle'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-music-v2.yml'
+      - '.github/workflows/reusable-android-build.yml'
+      - '.github/workflows/reusable-shytstore-publish.yml'
+  pull_request:
+    paths:
+      - 'web/index.html'
+      - 'web/**'
+      - 'web/js/music-v2.js'
+      - 'web/js/music-v2-standalone-adapter.js'
+      - 'web/css/standalone-apps.css'
+      - 'music-v2-standalone/**'
+      - 'tests/**'
+      - 'android/settings.gradle'
+      - 'android/build.gradle'
+      - 'android/variables.gradle'
+      - 'android/gradle.properties'
+      - 'android/gradle/wrapper/**'
+      - 'android/capacitor.settings.gradle'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-music-v2.yml'
+      - '.github/workflows/reusable-android-build.yml'
+      - '.github/workflows/reusable-shytstore-publish.yml'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Build and publish signed APK (only publishes when run from main)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'music-v2-release' || format('music-v2-{0}', github.sha) }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    uses: ./.github/workflows/reusable-android-build.yml
+    permissions:
+      contents: read
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    with:
+      release: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.release) }}
+      sign: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.release) }}
+      gradle-tasks: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.release)) && ':music-v2-standalone:testDebugUnitTest :music-v2-standalone:assembleRelease' || ':music-v2-standalone:testDebugUnitTest :music-v2-standalone:assembleDebug' }}
+      gradle-props: '-PMUSIC_V2_VERSION_CODE=$MV_VERSION_CODE -PMUSIC_V2_VERSION_NAME=$MV_VERSION'
+      allow-missing-secrets: ${{ github.event_name != 'workflow_dispatch' || !inputs.release }}
+      fallback-gradle-tasks: ':music-v2-standalone:testDebugUnitTest :music-v2-standalone:assembleDebug'
+      run-repo-checks: true
+      pre-build-script: |
+        set -euo pipefail
+        VERSION="$(node -p "require('./music-v2-standalone/version.json').version")"
+        CODE="$(node -p "require('./music-v2-standalone/version.json').versionCode")"
+        echo "MV_VERSION=$VERSION" >> "$GITHUB_ENV"
+        echo "MV_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+        echo "APP_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
+        echo "APP_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+        echo "APP_CHANGELOG_JSON=$(node -p "JSON.stringify(require('./music-v2-standalone/version.json').changelog)")" >> "$GITHUB_ENV"
+        echo "Building Music v2 $VERSION ($CODE)"
+      apk-glob: 'music-v2-standalone/build/outputs/apk'
+      apk-package-name: 'com.awwsheeshh.musicv2'
+      apk-expected-label: 'Music v2'
+      apk-version-from-env: true
+      verify-apk-signature: true
+      artifact-name: 'music-v2-android-apk'
+
+  publish:
+    needs: build
+    if: needs.build.outputs.release-built == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/reusable-shytstore-publish.yml
+    permissions:
+      contents: write
+    with:
+      app-id: 'music-v2'
+      tag: 'music-v2-v${{ needs.build.outputs.version-name }}'
+      title: 'Music v2 ${{ needs.build.outputs.version-name }}'
+      artifact-name: 'music-v2-android-apk'
+      apk-name: 'music-v2-android-v${{ needs.build.outputs.version-name }}.apk'
+      version: ${{ needs.build.outputs.version-name }}
+      version-code: ${{ needs.build.outputs.version-code }}
+      sha256: ${{ needs.build.outputs.apk-sha256 }}
+      publish-checksum: true
+      changelog: ${{ needs.build.outputs.changelog }}
+      notes: "Standalone Android release of Music v2. Installs independently of Sheesh's Phone."
+      catalog-message: 'Publish Music v2 ${{ needs.build.outputs.version-name }} in Shytstore'
+      require-main: true

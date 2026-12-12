@@ -1814,6 +1814,21 @@
   function loadNotesFromCloud() {
     if (notesLoaded) return;
     const status = document.getElementById('notesStatus');
+    if (window.__SHEESH_STANDALONE_APP === 'notes') {
+      let saved = [];
+      try {
+        const raw = scopedStorage.getItem(notesBackupKey) ?? scopedStorage.getItem('shytphone-notes-v1');
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) saved = parsed;
+      } catch (_) {}
+      notes = saved;
+      notesLoaded = true;
+      notesCloudReady = false;
+      if (status) status.textContent = '';
+      document.getElementById('notesSecretBtn')?.classList.add('hidden');
+      renderNotes();
+      return;
+    }
     if (status) status.textContent = 'Loading your private notes…';
     callNotesEndpoint({ action: 'load' }, (error, result) => {
       if (error) {

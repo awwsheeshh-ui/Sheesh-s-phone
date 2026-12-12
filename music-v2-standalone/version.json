@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "versionCode": 1,
+  "changelog": [
+    "Standalone Music v2 Android edition.",
+    "Discover device audio after granting Android media access.",
+    "Play and share MP3, M4A, AAC, WAV, OGG, Opus, FLAC, and other Android-supported audio."
+  ]
+}
