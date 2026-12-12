@@ -5,6 +5,11 @@
       "route": "goals",
       "javascript": "web/js/goals.js",
       "stylesheet": "web/css/goals.css"
+    },
+    "manifest-it": {
+      "route": "manifest-it",
+      "javascript": "web/js/manifest-it.js",
+      "stylesheet": "web/css/manifest-it.css"
     }
   }
 }
