@@ -191,7 +191,17 @@
     const bubble = node('p', 'nm-dialogue');
     bubble.setAttribute('aria-live', 'polite');
     const appTag = node('p', 'nm-app', o.appLabel);
-    const heading = node('h1', 'nm-question', q ? q.question : 'No question available.');
+    /* A formatted question (table, statement pair, list) is a block of markup,
+       so it lives in a div announced as the card's heading instead of an h1. */
+    const shape = q && window.QuestionFormat ? window.QuestionFormat.classify(q.question) : 'plain';
+    const heading = shape === 'plain' ? node('h1', 'nm-question') : node('div', 'nm-question');
+    if (shape !== 'plain') {
+      heading.setAttribute('role', 'heading');
+      heading.setAttribute('aria-level', '1');
+    }
+    if (!q) heading.textContent = 'No question available.';
+    else if (shape !== 'plain') heading.innerHTML = window.QuestionFormat.html(q.question);
+    else heading.textContent = q.question;
     const hint = node('p', 'nm-hint', q ? (C ? C.TYPE_HINTS[q.type] || '' : '') : '');
     const optionsHost = node('div', 'nm-body');
     const feedback = node('div', 'nm-feedback');

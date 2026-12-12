@@ -9,6 +9,7 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const target = path.join(root, 'neetmare-standalone/src/main/assets/public');
 const files = [
+  ['web/js/question-format.js', 'js/question-format.js'],
   ['web/js/nightmare-core.js', 'js/nightmare-core.js'],
   ['web/js/nightmare-gate.js', 'js/nightmare-gate.js'],
   ['web/js/nightmare-gate-page.js', 'js/nightmare-gate-page.js'],
