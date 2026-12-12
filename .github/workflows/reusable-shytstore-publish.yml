@@ -143,7 +143,7 @@ jobs:
           set -euo pipefail
           echo "skip=false" >> "$GITHUB_OUTPUT"
           CURRENT="$(gh api "repos/${{ github.repository }}/contents/store/manifest.json" --jq .content | base64 -d \
-            | jq -r --arg id "$APP_ID" '.apps[] | select(.id == $id) | "\(.version)\t\(.platforms.android.sha256 // \"\")\t\(.platforms.android.apkUrl // \"\")"')"
+            | jq -r --arg id "$APP_ID" '.apps[] | select(.id == $id) | [.version, (.platforms.android.sha256 // ""), (.platforms.android.apkUrl // "")] | @tsv')"
           PUBLISHED_VERSION="${CURRENT%%$'\t'*}"
           REST="${CURRENT#*$'\t'}"
           PUBLISHED_SHA="${REST%%$'\t'*}"
