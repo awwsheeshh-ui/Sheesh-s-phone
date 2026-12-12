@@ -48,6 +48,8 @@ body.launcher-editing .page{transform:scale(.9) translateY(56px);transform-origi
 .le-mini .folder-art{display:block!important;background:#ffffff40!important}
 .le-new{border:2px dashed #ffffff40;display:grid;place-items:center;background:transparent}
 .le-new span{font-size:24px;line-height:1;opacity:.8}
+.le-tidy{width:auto!important;min-width:56px;padding:0 10px;border:1px solid #ffffff33;background:#ffffff12;font:650 11px/1 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#e7e1f7}
+.le-tidy:active{background:#ffffff22}
 .le-x{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#ff6b81;color:#fff;font:700 14px/20px system-ui;text-align:center}
 .le-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .le-actions button{border:0;background:transparent;color:#fff;display:grid;justify-items:center;gap:5px;padding:6px 0;font:600 11px system-ui,sans-serif;border-radius:14px;transition:opacity .2s,background .2s}
