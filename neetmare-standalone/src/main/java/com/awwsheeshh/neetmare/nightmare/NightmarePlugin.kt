@@ -38,6 +38,9 @@ class NightmarePlugin : Plugin() {
             result.put("packs", packs)
             result.put("access", NightmareStore.access(kv))
             result.put("history", NightmareStore.history(kv))
+            result.put("stats", NightmareStore.todayStats(kv, System.currentTimeMillis()))
+            result.put("retryQuestions", NightmareStore.retryQuestions(kv))
+            result.put("hasPasscode", NightmareStore.hasPasscode(kv))
             result.put("mascot", "grey")
             result.put("deviceAdmin", adminActive())
             val permission = JSObject()
@@ -55,6 +58,14 @@ class NightmarePlugin : Plugin() {
     fun saveSettings(call: PluginCall) {
         val incoming = call.getObject("settings") ?: run { call.reject("settings are required"); return }
         try {
+            val previous = NightmareStore.settings(kv)
+            val oldApps = previous.optJSONArray("protectedApps")?.toString() ?: "[]"
+            val newApps = incoming.optJSONArray("protectedApps")?.toString() ?: "[]"
+            val destructive = (previous.optBoolean("enabled", false) && !incoming.optBoolean("enabled", false)) || oldApps != newApps
+            val supplied = call.getString("passcode")
+            if (destructive && NightmareStore.hasPasscode(kv) && (supplied == null || !NightmareStore.verifyPasscode(kv, supplied))) {
+                call.reject("A passcode is required for that change."); return
+            }
             val saved = NightmareStore.saveSettings(kv, JSONObject(incoming.toString()))
             call.resolve(JSObject().put("settings", saved))
         } catch (e: Exception) {
@@ -64,6 +75,8 @@ class NightmarePlugin : Plugin() {
 
     @PluginMethod
     fun revokeAll(call: PluginCall) {
+        val supplied = call.getString("passcode")
+        if (NightmareStore.hasPasscode(kv) && (supplied == null || !NightmareStore.verifyPasscode(kv, supplied))) { call.reject("A passcode is required."); return }
         NightmareEngine.revokeAll(kv)
         call.resolve()
     }
@@ -149,7 +162,7 @@ class NightmarePlugin : Plugin() {
                     "Prevents NEETMARE from being uninstalled until you deactivate this protection in Android Settings."
                 )
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
+            getActivity().startActivity(intent)
             call.resolve(JSObject().put("opened", true))
         } catch (e: Exception) {
             call.reject(e.message ?: "Android did not open Device admin settings.")
@@ -159,6 +172,8 @@ class NightmarePlugin : Plugin() {
     @PluginMethod
     fun removeDeviceAdmin(call: PluginCall) {
         try {
+            val supplied = call.getString("passcode")
+            if (NightmareStore.hasPasscode(kv) && (supplied == null || !NightmareStore.verifyPasscode(kv, supplied))) { call.reject("A passcode is required."); return }
             val manager = context.getSystemService(android.content.Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
             manager.removeActiveAdmin(NightmareDeviceAdminReceiver.componentName(context))
             call.resolve(JSObject().put("deviceAdmin", adminActive()))
@@ -177,5 +192,41 @@ class NightmarePlugin : Plugin() {
         } catch (e: Exception) {
             call.reject(e.message ?: "Android did not open its accessibility settings.")
         }
+    }
+
+    @PluginMethod
+    fun setPasscode(call: PluginCall) {
+        val passcode = call.getString("passcode") ?: ""
+        val current = call.getString("currentPasscode")
+        if (NightmareStore.hasPasscode(kv) && (current == null || !NightmareStore.verifyPasscode(kv, current))) { call.reject("Current passcode is incorrect."); return }
+        if (!NightmareStore.setPasscode(kv, passcode)) { call.reject("Passcode must be 4-12 digits."); return }
+        call.resolve(JSObject().put("hasPasscode", true))
+    }
+
+    @PluginMethod
+    fun verifyPasscode(call: PluginCall) {
+        call.resolve(JSObject().put("valid", NightmareStore.verifyPasscode(kv, call.getString("passcode") ?: "")))
+    }
+
+    @PluginMethod
+    fun clearPasscode(call: PluginCall) {
+        if (NightmareStore.hasPasscode(kv) && !NightmareStore.verifyPasscode(kv, call.getString("passcode") ?: "")) { call.reject("Passcode is incorrect."); return }
+        kv.put(NightmareStore.KEY_PASSCODE_HASH, "")
+        kv.put(NightmareStore.KEY_PASSCODE_SALT, "")
+        call.resolve(JSObject().put("hasPasscode", false))
+    }
+
+    @PluginMethod
+    fun getRetryQuestions(call: PluginCall) {
+        call.resolve(JSObject().put("questions", NightmareStore.retryQuestions(kv)))
+    }
+
+    @PluginMethod
+    fun recordQuestionAttempt(call: PluginCall) {
+        val id = call.getString("questionId") ?: ""
+        val outcome = call.getString("outcome") ?: if (call.getBoolean("correct", false) == true) "correct" else "incorrect"
+        if (outcome !in setOf("correct", "incorrect", "gave-up")) { call.reject("Invalid outcome."); return }
+        NightmareStore.recordOutcome(kv, id, outcome, System.currentTimeMillis())
+        call.resolve(JSObject().put("stats", NightmareStore.questionStats(kv, id)).put("today", NightmareStore.todayStats(kv, System.currentTimeMillis())))
     }
 }

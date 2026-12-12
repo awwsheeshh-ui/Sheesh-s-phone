@@ -171,6 +171,7 @@
       mascot: 'blue',
       durations: [5, 10, 15, 30],
       customDuration: true,
+      questionStats: {},
       rng: Math.random,
       submit: () => ({ correct: false, expected: '', explanation: '' }),
       grant: () => {},
@@ -193,6 +194,7 @@
     const appTag = node('p', 'nm-app', o.appLabel);
     const heading = node('h1', 'nm-question', q ? q.question : 'No question available.');
     const hint = node('p', 'nm-hint', q ? (C ? C.TYPE_HINTS[q.type] || '' : '') : '');
+    const questionStats = node('p', 'nm-question-stats', q ? ('Correct: ' + Number(o.questionStats?.correct || 0) + ' · Incorrect: ' + Number(o.questionStats?.incorrect || 0)) : '');
     const optionsHost = node('div', 'nm-body');
     const feedback = node('div', 'nm-feedback');
     feedback.setAttribute('aria-live', 'assertive');
@@ -203,7 +205,7 @@
     giveUpButton.type = 'button';
     actions.append(submitButton, giveUpButton);
 
-    card.append(orbie.el, bubble, appTag, heading, hint, optionsHost, feedback, actions);
+    card.append(orbie.el, bubble, appTag, heading, questionStats, hint, optionsHost, feedback, actions);
     root.append(scrim, card);
     host.append(root);
     /* Only an actual gate may block the app underneath. */
@@ -318,6 +320,7 @@
         const outcome = res || { correct: false };
         const ok = !!outcome.correct;
         showFeedback(ok, outcome);
+        if (outcome.questionStats) questionStats.textContent = 'Correct: ' + Number(outcome.questionStats.correct || 0) + ' · Incorrect: ' + Number(outcome.questionStats.incorrect || 0);
         if (ok) {
           say('answer_correct');
           orbie.hop();

@@ -60,6 +60,7 @@
     appLabel: payload.appLabel || 'This app',
     mascot: payload.mascot,
     question,
+    questionStats: payload.questionStats || {},
     durations: Array.isArray(payload.durations) && payload.durations.length ? payload.durations : [5, 10, 15, 30],
     customDuration: payload.customDuration !== false,
     submit: answer => {

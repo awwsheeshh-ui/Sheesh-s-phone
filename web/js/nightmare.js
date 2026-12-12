@@ -24,7 +24,7 @@
     settings: C ? C.normalizeSettings({}) : { enabled: false, protectedApps: [], durations: [5, 10, 15, 30], cooldownMinutes: 10 },
     packs: [],
     access: { grants: {}, cooldowns: {} },
-    history: []
+    history: [], stats: { correct: 0, incorrect: 0, gaveUp: 0 }, retryQuestions: [], hasPasscode: false
   });
 
   let data = blank();
@@ -42,7 +42,7 @@
         settings: C.normalizeSettings(raw.settings),
         packs: Array.isArray(raw.packs) ? raw.packs : [],
         access: raw.access || { grants: {}, cooldowns: {} },
-        history: Array.isArray(raw.history) ? raw.history : []
+        history: Array.isArray(raw.history) ? raw.history : [], stats: raw.stats || { correct: 0, incorrect: 0, gaveUp: 0 }, retryQuestions: [], hasPasscode: false
       };
     } catch (_) { return blank(); }
   };
@@ -57,7 +57,7 @@
         settings: C.normalizeSettings(res?.settings),
         packs: Array.isArray(res?.packs) ? res.packs : [],
         access: res?.access || { grants: {}, cooldowns: {} },
-        history: Array.isArray(res?.history) ? res.history : []
+        history: Array.isArray(res?.history) ? res.history : [], stats: res?.stats || { correct: 0, incorrect: 0, gaveUp: 0 }, retryQuestions: Array.isArray(res?.retryQuestions) ? res.retryQuestions : [], hasPasscode: !!res?.hasPasscode
       };
       status = { native: true, permission: !!res?.permission?.accessibility, mascot: standaloneAndroid ? 'grey' : (res?.mascot || 'blue'), deviceAdmin: !!res?.deviceAdmin, available: !!res?.available };
     } catch (_) {
@@ -66,13 +66,25 @@
     }
   }
 
-  async function persist() {
+  async function persist(passcode) {
     const api = native();
     if (api?.saveSettings) {
-      try { await api.saveSettings({ settings: data.settings }); return true; } catch (_) { return false; }
+      try { await api.saveSettings(Object.assign({ settings: data.settings }, passcode ? { passcode } : {})); return true; } catch (_) { return false; }
     }
     writeLocal();
     return true;
+  }
+
+  function askPasscode(title, onValid) {
+    if (!status.native || !data.hasPasscode) { onValid(''); return; }
+    sheet(title || 'Passcode required', '<label class="nm-form">Passcode<input name="passcode" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12"></label>', async el => {
+      const value = el.querySelector('[name=passcode]').value.trim();
+      try {
+        const result = await native().verifyPasscode({ passcode: value });
+        if (!result?.valid) { toast('Incorrect passcode.'); return; }
+        el.remove(); onValid(value);
+      } catch (_) { toast('Could not verify passcode.'); }
+    }, 'Continue');
   }
 
   function head(title, sub, action) {
@@ -122,6 +134,8 @@
         row('Distracting apps', protectedCount ? protectedCount + ' selected' : 'Choose apps', 'apps') +
         row('Question packs', totalQuestions() ? totalQuestions() + ' questions · ' + packs + ' pack' + (packs === 1 ? '' : 's') : 'No questions yet', 'packs') +
         row('Access rules', s.durations.join('/') + ' min · ' + s.cooldownMinutes + ' min cooldown', 'rules') +
+        row('Stats & retry', Number(data.stats.correct || 0) + ' correct · ' + Number(data.stats.incorrect || 0) + ' incorrect today', 'stats') +
+        row('Passcode', data.hasPasscode ? 'Required for safety changes' : 'Not set · add one to protect settings', 'passcode') +
         row('Access history', data.history.length ? data.history.length + ' entries' : 'Nothing yet', 'history') +
       '</nav>' +
       (activeGrants.length ? '<p class="nm-muted nm-foot">Unlocked right now: ' + activeGrants.map(pkg => esc(labelFor(pkg)) + ' until ' + esc(C.fmtTime(data.access.grants[pkg]))).join(' · ') + '</p>' : '') +
@@ -129,11 +143,13 @@
 
     root.querySelector('[data-back]').onclick = () => { if (window.Shytphone?.showHome) window.Shytphone.showHome(); else root.classList.add('hidden'); };
     root.querySelector('[data-toggle-enable]').onclick = async () => {
-      data.settings.enabled = !data.settings.enabled;
-      const enabled = data.settings.enabled;
-      render();
-      if (!(await persist())) toast('NEETMARE could not save that setting. Try again.');
-      if (enabled && status.native && !status.permission) toast('NEETMARE is on, but Android still needs app-access permission.');
+      const next = !data.settings.enabled;
+      const apply = async passcode => {
+        data.settings.enabled = next; render();
+        if (!(await persist(passcode))) { data.settings.enabled = !next; render(); toast('NEETMARE could not save that setting.'); return; }
+        if (next && status.native && !status.permission) toast('NEETMARE is on, but Android still needs app-access permission.');
+      };
+      if (!next) askPasscode('Turn NEETMARE off', apply); else apply('');
     };
     root.querySelector('[data-grant-permission]')?.addEventListener('click', async () => {
       try { await native().openAccessibilitySettings(); } catch (_) { toast('Open Settings → Accessibility → NEETMARE.'); }
@@ -151,26 +167,26 @@
           } catch (_) { toast('Android did not enable Device admin.'); }
         }, 'Continue');
       } else {
-        sheet('Turn off anti-delete?', '<p class="nm-muted">Android will allow NEETMARE to be uninstalled again. Your question packs and settings are not removed.</p>', async el => {
+        askPasscode('Turn off anti-delete?', passcode => sheet('Turn off anti-delete?', '<p class="nm-muted">Android will allow NEETMARE to be uninstalled again. Your question packs and settings are not removed.</p>', async el => {
           try {
-            await api.removeDeviceAdmin();
+            await api.removeDeviceAdmin({ passcode });
             el.remove();
             await load();
             render();
             toast('Uninstall protection is off.');
           } catch (_) { toast('Could not turn off Device admin.'); }
-        }, 'Turn off');
+        }, 'Turn off'));
       }
     });
     root.querySelectorAll('[data-goto]').forEach(btn => { btn.onclick = () => { page = btn.dataset.goto; render(); }; });
     root.querySelector('[data-disable]').onclick = () => {
       sheet('Turn NEETMARE off?', '<p class="nm-muted">Every selected distracting app becomes open again and every current unlock ends immediately. Your packs and settings are kept.</p>', async () => {
-        data.settings.enabled = false;
-        data.settings.protectedApps = [];
-        data.access = { grants: {}, cooldowns: {} };
-        await persist();
-        try { await native()?.revokeAll?.(); } catch (_) {}
-        modal.remove(); render(); toast('NEETMARE is off.');
+        askPasscode('Turn NEETMARE off everywhere', async passcode => {
+          data.settings.enabled = false; data.settings.protectedApps = []; data.access = { grants: {}, cooldowns: {} };
+          await persist(passcode);
+          try { await native()?.revokeAll?.({ passcode }); } catch (_) {}
+          modal?.remove(); render(); toast('NEETMARE is off.');
+        });
       }, 'Turn off');
     };
   }
@@ -216,15 +232,18 @@
       btn.onclick = async () => {
         const pkg = btn.dataset.app;
         const set = new Set(data.settings.protectedApps);
-        if (set.has(pkg)) set.delete(pkg); else set.add(pkg);
-        data.settings.protectedApps = [...set];
-        const selected = set.has(pkg);
-        btn.classList.toggle('is-on', selected);
-        btn.setAttribute('aria-checked', String(selected));
-        btn.setAttribute('aria-label', (selected ? 'Stop treating ' : 'Mark ') + (appChoices.find(a => a.packageName === pkg)?.label || pkg) + ' as distracting');
-        const state = btn.closest('.nm-app-row')?.querySelector('.nm-app-state');
-        if (state) state.textContent = selected ? 'Questions on · selected' : 'Questions off · untouched';
-        if (!(await persist())) toast('Could not save the distracting-app selection. Try again.');
+        const apply = async passcode => {
+          if (set.has(pkg)) set.delete(pkg); else set.add(pkg);
+          data.settings.protectedApps = [...set];
+          const selected = set.has(pkg);
+          btn.classList.toggle('is-on', selected);
+          btn.setAttribute('aria-checked', String(selected));
+          btn.setAttribute('aria-label', (selected ? 'Stop treating ' : 'Mark ') + (appChoices.find(a => a.packageName === pkg)?.label || pkg) + ' as distracting');
+          const state = btn.closest('.nm-app-row')?.querySelector('.nm-app-state');
+          if (state) state.textContent = selected ? 'Questions on · selected' : 'Questions off · untouched';
+          if (!(await persist(passcode))) toast('Could not save the distracting-app selection. Try again.');
+        };
+        if (set.has(pkg)) askPasscode('Remove distracting app', apply); else apply('');
       };
     });
   }
@@ -441,6 +460,32 @@
     root.querySelector('[data-back]').onclick = () => { page = 'home'; render(); };
   }
 
+  function statsPage() {
+    page = 'stats';
+    const st = data.stats || {}, retry = data.retryQuestions || [];
+    root.innerHTML = head('Stats & retry', 'Your NEETMARE practice today', '') +
+      '<section class="nm-card nm-stack"><strong>Today</strong><div class="nm-chips"><span class="nm-chip is-static">Solved ' + (Number(st.correct || 0) + Number(st.incorrect || 0) + Number(st.gaveUp || 0)) + '</span><span class="nm-chip is-static">Correct ' + Number(st.correct || 0) + '</span><span class="nm-chip is-static">Incorrect ' + Number(st.incorrect || 0) + '</span><span class="nm-chip is-static">Gave up ' + Number(st.gaveUp || 0) + '</span></div></section><h2 class="nm-subtitle">Try again</h2>' +
+      (retry.length ? '<div class="nm-list">' + retry.map(q => '<div class="nm-pack"><strong>' + esc(q.question) + '</strong><small class="nm-muted">Correct: ' + Number(q.stats?.correct || 0) + ' · Incorrect: ' + Number(q.stats?.incorrect || 0) + ' · Last: ' + esc(q.stats?.lastOutcome || '') + '</small><button type="button" class="nm-action" data-retry="' + esc(q.id) + '">Attempt now</button></div>').join('') + '</div>' : '<p class="nm-empty">No incorrect or gave-up questions to retry yet.</p>');
+    root.querySelector('[data-back]').onclick = () => { page = 'home'; render(); };
+    root.querySelectorAll('[data-retry]').forEach(btn => btn.onclick = () => retryQuestion(retry.find(q => q.id === btn.dataset.retry)));
+  }
+
+  function retryQuestion(question) {
+    if (!question) return;
+    const host = document.createElement('div'); host.id = 'nightmareGateHost'; document.body.append(host);
+    window.NightmareGate.mount(host, { appLabel: 'NEETMARE retry', mascot: status.mascot, question, questionStats: question.stats || {}, durations: [1], customDuration: false,
+      submit: answer => { const result = C.evaluate(question, answer); native()?.recordQuestionAttempt?.({ questionId: question.id, outcome: result.correct ? 'correct' : 'incorrect' }); return result; },
+      grant: () => {}, giveUp: () => { native()?.recordQuestionAttempt?.({ questionId: question.id, outcome: 'gave-up' }); } });
+  }
+
+  function passcodePage() {
+    page = 'passcode';
+    root.innerHTML = head('Passcode', data.hasPasscode ? 'Safety controls are protected' : 'Protect safety controls', '') + '<section class="nm-card nm-stack"><strong>' + (data.hasPasscode ? 'Passcode is enabled' : 'No passcode set') + '</strong><p class="nm-muted">Without it, distracting apps cannot be removed and NEETMARE cannot be turned off from this screen.</p><button type="button" class="nm-action" data-passcode>' + (data.hasPasscode ? 'Change passcode' : 'Set passcode') + '</button>' + (data.hasPasscode ? '<button type="button" class="nm-link" data-clear-passcode>Remove passcode</button>' : '') + '</section>';
+    root.querySelector('[data-back]').onclick = () => { page = 'home'; render(); };
+    root.querySelector('[data-passcode]').onclick = () => { const html = (data.hasPasscode ? '<label class="nm-form">Current passcode<input name="current" type="password" inputmode="numeric" maxlength="12"></label>' : '') + '<label class="nm-form">New passcode<input name="next" type="password" inputmode="numeric" maxlength="12"></label><p class="nm-muted">Use 4–12 digits. It is stored only as a salted hash.</p>'; sheet('Set passcode', html, async el => { try { await native().setPasscode({ passcode: el.querySelector('[name=next]').value.trim(), ...(data.hasPasscode ? { currentPasscode: el.querySelector('[name=current]').value.trim() } : {}) }); await load(); modal.remove(); render(); toast('Passcode saved.'); } catch (e) { toast(e?.message || 'Could not save passcode.'); } }, 'Save'); };
+    root.querySelector('[data-clear-passcode]')?.addEventListener('click', () => askPasscode('Remove passcode', async passcode => { try { await native().clearPasscode({ passcode }); await load(); render(); toast('Passcode removed.'); } catch (_) { toast('Could not remove passcode.'); } }));
+  }
+
   /* --------------------------------------------------------------- preview -- */
 
   function previewGate() {
@@ -484,6 +529,8 @@
     if (page === 'rules') return rulesPage();
     if (page === 'packs') return packsPage();
     if (page === 'history') return historyPage();
+    if (page === 'stats') return statsPage();
+    if (page === 'passcode') return passcodePage();
     return home();
   }
 
@@ -493,6 +540,10 @@
     render();
     await load();
     render();
+    if (standaloneAndroid && status.native && !status.permission && !window.__neetmarePermissionPrompted) {
+      window.__neetmarePermissionPrompted = true;
+      sheet('Enable NEETMARE app access?', '<p class="nm-muted">NEETMARE needs Android Accessibility access to notice when a selected distracting app opens and place the question gate in front of it. It does not read app content.</p>', async el => { try { await native().openAccessibilitySettings(); el.remove(); } catch (_) { toast('Open Settings → Accessibility → NEETMARE.'); } }, 'Open Settings');
+    }
   }
 
   window.NightmareApp = {
