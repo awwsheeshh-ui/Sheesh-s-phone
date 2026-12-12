@@ -3,3 +3,9 @@ html.standalone-app body>.device{visibility:visible!important}html.standalone-ap
 html.standalone-app .device>:not(.app-view):not(#noteEditor){display:none!important}html.standalone-app .device>.app-view:not([data-standalone-target]){display:none!important}html.standalone-app .device>#noteEditor{display:none}html.standalone-app .device>#noteEditor:not(.hidden){display:flex!important}
 html.standalone-app #notesView #notesSecretBtn{display:none!important}
 html:not(.standalone-app) #v2_musicEmpty [data-act="request-audio-access"]{display:none!important}html.standalone-app #v2_musicEmpty [data-act="import-music"],html.standalone-app #v2_musicEmpty [data-act="import-music-folder"],html.standalone-app #v2_musicView [data-act="import-music"]{display:none!important}
+
+/* The floating companion (Rumi/Orbie) belongs to Sheesh's Phone, not to the
+   single-purpose standalone players: it used to sit on top of Music's artwork. */
+html.standalone-app #shy-companion,
+html.standalone-app .sc-fx,
+html.standalone-app #shy-companion *{display:none!important}

@@ -92,9 +92,50 @@
   const hue = s => { let h = 0; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
   const coverStyle = (seed, h) => { const a = h ?? hue(seed); return '--h1:' + a + ';--h2:' + ((a + 52) % 360); };
   const initials = s => String(s || '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '♪';
+  /* ---------- cover art ---------- */
+  /* Real album art from the device, cached per track. Covers paint the artwork
+     when it is known and fall back to the initials/glyph while it loads. */
+  const artCache = new Map();     // String(trackId) -> data URL ('' = no art)
+  const artPending = new Set();
+  const artSource = () => (window.MusicV2Standalone?.albumArt ? window.MusicV2Standalone : null);
+  const artOf = id => (id == null ? '' : (artCache.get(String(id)) || ''));
+  function paintArt(key, url) {
+    doc.querySelectorAll('[data-art-for="' + key + '"]').forEach(el => {
+      if (el.querySelector('.mx-art')) return;
+      el.querySelectorAll(':scope > b, :scope > svg').forEach(node => node.remove());
+      const img = doc.createElement('img');
+      img.className = 'mx-art'; img.alt = ''; img.decoding = 'async'; img.loading = 'lazy'; img.src = url;
+      el.insertBefore(img, el.firstChild);
+    });
+  }
+  function requestArt(id) {
+    const source = artSource();
+    if (!source || id == null) return;
+    const key = String(id);
+    if (artCache.has(key) || artPending.has(key)) return;
+    artPending.add(key);
+    Promise.resolve(source.albumArt(id)).then(url => {
+      artPending.delete(key);
+      artCache.set(key, url || '');
+      if (url) { paintArt(key, url); if (String(currentId) === key) refresh(); }
+    }).catch(() => { artPending.delete(key); artCache.set(key, ''); });
+  }
+  function hydrateArt() {
+    if (!artSource()) return;
+    const wanted = [...doc.querySelectorAll('[data-art-for]')]
+      .filter(el => !el.querySelector('.mx-art'))
+      .map(el => el.dataset.artFor)
+      .filter(key => key && !artCache.has(key) && !artPending.has(key));
+    [...new Set(wanted)].slice(0, 12).forEach(requestArt);
+  }
   function cover(seed, opts = {}) {
-    const { size = '', icon = 'music', h, label } = opts;
-    return '<span class="mx-cover ' + size + '" style="' + coverStyle(seed, h) + '">' + (label ? '<b>' + esc(label) + '</b>' : svg(icon, size === 'xl' ? 64 : size === 'lg' ? 34 : 18)) + '<i class="mx-eq" aria-hidden="true"><em></em><em></em><em></em></i></span>';
+    const { size = '', icon = 'music', h, label, artId = null } = opts;
+    const url = artOf(artId);
+    const inner = url
+      ? '<img class="mx-art" src="' + url + '" alt="" loading="lazy" decoding="async">'
+      : (label ? '<b>' + esc(label) + '</b>' : svg(icon, size === 'xl' ? 64 : size === 'lg' ? 34 : 18));
+    const attr = artId == null ? '' : ' data-art-for="' + String(artId) + '"';
+    return '<span class="mx-cover ' + size + '"' + attr + ' style="' + coverStyle(seed, h) + '">' + inner + '<i class="mx-eq" aria-hidden="true"><em></em><em></em><em></em></i></span>';
   }
 
   /* ---------- status + diagnostics ---------- */
@@ -480,7 +521,7 @@
   function rowHtml(t, ctx, extra = '') {
     const id = Number(t.id), on = id === Number(currentId);
     return '<div class="mx-row' + (on ? ' active' : '') + (on && !audio.paused ? ' playing' : '') + (id === loadingId ? ' loading' : '') + '" role="button" tabindex="0" data-act="play" data-id="' + id + '" data-ctx="' + esc(ctx) + '">' +
-      cover(t.artist || t.title, { h: hue((t.title || '') + (t.artist || '')) }) +
+      cover(t.artist || t.title, { h: hue((t.title || '') + (t.artist || '')), artId: t.id }) +
       '<span class="mx-row-copy"><strong>' + esc(t.title || 'Untitled track') + '</strong><small>' + (isLiked(id) ? '<span class="mx-liked-dot">' + svg('heartFill', 11) + '</span>' : '') + esc(t.artist || t.fileName || 'Unknown artist') + '</small></span>' +
       '<span class="mx-row-time">' + time(t.duration) + '</span>' + extra +
       '<button type="button" class="mx-icon-btn sm" data-act="track-menu" data-id="' + id + '" data-ctx="' + esc(ctx) + '" aria-label="More options for ' + esc(t.title || 'track') + '">' + svg('more', 18) + '</button></div>';
@@ -488,7 +529,7 @@
   function shelf(title, inner, seeAllPage) {
     return '<section class="mx-shelf"><div class="mx-shelf-head"><h3>' + esc(title) + '</h3>' + (seeAllPage ? '<button type="button" class="mx-link" data-act="go" data-page="' + seeAllPage + '">See all</button>' : '') + '</div>' + inner + '</section>';
   }
-  const albumCard = a => '<button type="button" class="mx-card" data-act="open-album" data-key="' + esc(a.key) + '">' + cover(a.name, { size: 'lg', label: a.key === '__singles' ? '' : initials(a.name), icon: 'album' }) + '<strong>' + esc(a.name) + '</strong><small>' + plural(a.tracks.length, 'song') + '</small></button>';
+  const albumCard = a => '<button type="button" class="mx-card" data-act="open-album" data-key="' + esc(a.key) + '">' + cover(a.name, { size: 'lg', label: a.key === '__singles' ? '' : initials(a.name), icon: 'album', artId: a.tracks[0]?.id }) + '<strong>' + esc(a.name) + '</strong><small>' + plural(a.tracks.length, 'song') + '</small></button>';
   const playlistCard = p => '<button type="button" class="mx-card" data-act="open-playlist" data-id="' + esc(p.id) + '">' + cover(p.name, { size: 'lg', h: plHue(p), icon: 'playlist' }) + '<strong>' + esc(p.name) + '</strong><small>' + plural(p.trackIds.length, 'song') + '</small></button>';
   const smartCard = k => { const s = smart[k], n = s.ids().length; return '<button type="button" class="mx-card" data-act="open-smart" data-key="' + k + '">' + cover(k, { size: 'lg', h: s.h, icon: s.icon }) + '<strong>' + s.name + '</strong><small>' + plural(n, 'song') + '</small></button>'; };
 
@@ -507,7 +548,7 @@
         '<button type="button" class="mx-tile" data-act="open-smart" data-key="top">' + cover('top', { h: 24, icon: 'fire' }) + '<span>Most played</span></button>' +
         '<button type="button" class="mx-tile accent" data-act="shuffle-all">' + cover('shuffle', { h: 268, icon: 'shuffle' }) + '<span>Shuffle all</span></button></div>';
       const rec = recent.map(byId).filter(Boolean).slice(0, 10);
-      if (rec.length) html += shelf('Jump back in', '<div class="mx-hscroll">' + rec.map(t => '<button type="button" class="mx-card" data-act="play" data-id="' + Number(t.id) + '" data-ctx="recent">' + cover(t.title, { size: 'lg', h: hue((t.title || '') + (t.artist || '')) }) + '<strong>' + esc(t.title || 'Untitled') + '</strong><small>' + esc(t.artist || 'Unknown artist') + '</small></button>').join('') + '</div>');
+      if (rec.length) html += shelf('Jump back in', '<div class="mx-hscroll">' + rec.map(t => '<button type="button" class="mx-card" data-act="play" data-id="' + Number(t.id) + '" data-ctx="recent">' + cover(t.title, { size: 'lg', h: hue((t.title || '') + (t.artist || '')), artId: t.id }) + '<strong>' + esc(t.title || 'Untitled') + '</strong><small>' + esc(t.artist || 'Unknown artist') + '</small></button>').join('') + '</div>');
       html += shelf('Your playlists', '<div class="mx-hscroll"><button type="button" class="mx-card new" data-act="new-playlist"><span class="mx-cover lg mx-new-cover">' + svg('plus', 34) + '</span><strong>New playlist</strong><small>Pick songs fast</small></button>' + playlists.map(playlistCard).join('') + '</div>', 'playlists');
       if (albums.length) html += shelf('Albums', '<div class="mx-hscroll">' + albums.slice(0, 12).map(albumCard).join('') + '</div>', 'albums');
       html += shelf('Fresh in your library', '<div class="mx-list">' + tracks.slice(0, 5).map(t => rowHtml(t, 'all')).join('') + '</div>', 'songs');
@@ -541,7 +582,7 @@
     if (type === 'album') {
       const a = albumMap().get(detail.key); if (!a) { goBack(); return; }
       name = a.name; ctx = 'album:' + a.key; ids = a.tracks.map(t => Number(t.id));
-      coverHtml = cover(a.name, { size: 'xl', label: a.key === '__singles' ? '' : initials(a.name), icon: 'album' });
+      coverHtml = cover(a.name, { size: 'xl', label: a.key === '__singles' ? '' : initials(a.name), icon: 'album', artId: a.tracks[0]?.id });
       meta = 'Album · ' + esc(a.artist);
     } else if (type === 'playlist') {
       pl = playlists.find(p => p.id === detail.key); if (!pl) { goBack(); return; }
@@ -593,6 +634,7 @@
     if (page === 'detail') renderDetail();
     if (page !== 'songs') renderSongs();
     refresh();
+    hydrateArt();
   }
   function setPage(p, keepScroll) {
     if (p !== 'detail') { detail = null; reorderMode = false; lastPage = p; }
@@ -617,7 +659,23 @@
     $('musicNowTitle').textContent = t?.title || 'Choose a song';
     $('musicNowArtist').textContent = t?.artist || (t ? 'Unknown artist' : 'Your music library');
     const art = $('musicArtwork');
-    if (art) { art.setAttribute('style', coverStyle('', h)); art.classList.toggle('is-playing', playing); art.classList.toggle('is-loading', loadingId != null); }
+    if (art) {
+      art.setAttribute('style', coverStyle('', h)); art.classList.toggle('is-playing', playing); art.classList.toggle('is-loading', loadingId != null);
+      const face = art.querySelector('.mx-art-face');
+      const url = t ? artOf(t.id) : '';
+      if (face) {
+        const img = face.querySelector('.mx-face-art');
+        if (url) {
+          if (img) { if (img.getAttribute('src') !== url) img.src = url; }
+          else { const big = doc.createElement('img'); big.className = 'mx-face-art'; big.alt = ''; big.src = url; face.appendChild(big); }
+          face.classList.add('has-art');
+        } else {
+          img?.remove();
+          face.classList.remove('has-art');
+          if (t) requestArt(t.id);
+        }
+      }
+    }
     setIcon($('musicPlay'), playing ? 'pause' : 'play', 30);
     $('musicPlay')?.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     const sh = $('musicShuffle'); if (sh) { sh.classList.toggle('on', shuffle); sh.setAttribute('aria-pressed', String(shuffle)); }
@@ -634,7 +692,17 @@
       mini.classList.toggle('hidden', !t);
       $('mxMiniTitle').textContent = t?.title || '';
       $('mxMiniArtist').textContent = loadingId != null ? 'Loading…' : (t?.artist || 'Unknown artist');
-      const mc = $('mxMiniCover'); if (mc) { mc.setAttribute('style', coverStyle('', h)); mc.classList.toggle('playing', playing); }
+      const mc = $('mxMiniCover');
+      if (mc) {
+        mc.setAttribute('style', coverStyle('', h)); mc.classList.toggle('playing', playing);
+        const url = t ? artOf(t.id) : '';
+        if (mc.dataset.art !== (url || '')) {
+          mc.dataset.art = url || '';
+          mc.style.backgroundImage = url ? 'url("' + url + '")' : '';
+          mc.classList.toggle('has-art', !!url);
+        }
+        if (t && !url) requestArt(t.id);
+      }
       setIcon($('mxMiniPlay'), playing ? 'pause' : 'play', 22);
       $('mxMiniPlay')?.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     }
@@ -683,6 +751,13 @@
     const sheet = $('mxSheet'), body = $('mxSheetBody'); if (!sheet || !body) return;
     body.className = 'mx-sheet-body ' + cls; body.innerHTML = '<span class="mx-grabber"></span>' + html;
     sheet.classList.remove('hidden'); requestAnimationFrame(() => sheet.classList.add('open'));
+    if (!sheet.dataset.backdropWired) {
+      sheet.dataset.backdropWired = '1';
+      // Tapping the dimmed area (anything that is not the panel) closes the sheet.
+      sheet.addEventListener('click', event => {
+        if (event.target === sheet || event.target.classList?.contains('mx-sheet-backdrop')) closeSheet();
+      });
+    }
   }
   function closeSheet() {
     const sheet = $('mxSheet'); if (!sheet) return;
@@ -696,7 +771,7 @@
     const t = byId(id); if (!t) return;
     const liked = isLiked(id), inPl = String(ctx || '').startsWith('playlist:');
     const a = 'data-id="' + Number(t.id) + '"';
-    openSheet('<div class="mx-menu-track">' + cover(t.title, { size: 'md', h: hue((t.title || '') + (t.artist || '')) }) + '<div><strong>' + esc(t.title || 'Untitled') + '</strong><small>' + esc(t.artist || 'Unknown artist') + ' · ' + time(t.duration) + '</small></div></div>' +
+    openSheet('<div class="mx-menu-track">' + cover(t.title, { size: 'md', h: hue((t.title || '') + (t.artist || '')), artId: t.id }) + '<div><strong>' + esc(t.title || 'Untitled') + '</strong><small>' + esc(t.artist || 'Unknown artist') + ' · ' + time(t.duration) + '</small></div></div>' +
       '<div class="mx-opts">' + opt('play-next', 'playNext', 'Play next', a) + opt('add-queue', 'addQueue', 'Add to queue', a) +
       opt('toggle-like', liked ? 'heartFill' : 'heart', liked ? 'Remove from Liked songs' : 'Add to Liked songs', a, liked ? 'pink' : '') +
       opt('add-to-playlist', 'playlist', 'Add to playlist…', a) + (window.MusicV2Standalone ? opt('share-track', 'share', 'Share audio file', a) : '') + opt('goto-album', 'album', 'Go to album', a) +
@@ -738,7 +813,7 @@
     if (!listOnly) { const sw = $('mxPickSwatches'); if (sw) sw.innerHTML = PALETTE.map(h => '<button type="button" class="mx-swatch' + (h === picker.hue ? ' on' : '') + '" style="' + coverStyle('', h) + '" data-act="picker-hue" data-h="' + h + '" aria-label="Colour ' + h + '"></button>').join(''); }
     $('mxPickOnly')?.classList.toggle('on', picker.onlySelected);
     const list = pickerVisible();
-    $('mxPickList').innerHTML = list.map(t => { const on = picker.selected.includes(Number(t.id)); return '<button type="button" class="mx-pick' + (on ? ' on' : '') + '" data-act="picker-toggle" data-id="' + Number(t.id) + '">' + cover(t.title, { h: hue((t.title || '') + (t.artist || '')) }) + '<span class="mx-row-copy"><strong>' + esc(t.title || 'Untitled') + '</strong><small>' + esc(t.artist || 'Unknown artist') + '</small></span><i class="mx-check">' + svg('check', 16) + '</i></button>'; }).join('') || '<p class="mx-muted-center">' + (tracks.length ? 'No songs match.' : 'Your library is empty.') + '</p>';
+    $('mxPickList').innerHTML = list.map(t => { const on = picker.selected.includes(Number(t.id)); return '<button type="button" class="mx-pick' + (on ? ' on' : '') + '" data-act="picker-toggle" data-id="' + Number(t.id) + '">' + cover(t.title, { h: hue((t.title || '') + (t.artist || '')), artId: t.id }) + '<span class="mx-row-copy"><strong>' + esc(t.title || 'Untitled') + '</strong><small>' + esc(t.artist || 'Unknown artist') + '</small></span><i class="mx-check">' + svg('check', 16) + '</i></button>'; }).join('') || '<p class="mx-muted-center">' + (tracks.length ? 'No songs match.' : 'Your library is empty.') + '</p>';
     updatePickerCount();
   }
   function updatePickerCount() { const el = $('mxPickCount'); if (el && picker) el.textContent = plural(picker.selected.length, 'song') + ' selected'; }
@@ -764,7 +839,7 @@
     openSheet(sheetHead('Up next', queueCtx ? 'Playing from ' + contextLabel(queueCtx) : '') +
       (t ? '<h4 class="mx-section-label">Now playing</h4><div class="mx-list">' + rowHtml(t, 'queue') + '</div>' : '') +
       '<div class="mx-queue-head"><h4 class="mx-section-label">Next · ' + upcoming.length + '</h4>' + (upcoming.length ? '<button type="button" class="mx-link" data-act="queue-clear">Clear</button>' : '') + '</div>' +
-      '<div class="mx-list">' + (upcoming.map((id, i) => { const s = byId(id); if (!s) return ''; const qi = cursor + 1 + i; return '<div class="mx-row" role="button" tabindex="0" data-act="queue-jump" data-index="' + qi + '">' + cover(s.title, { h: hue((s.title || '') + (s.artist || '')) }) + '<span class="mx-row-copy"><strong>' + esc(s.title || 'Untitled') + '</strong><small>' + esc(s.artist || 'Unknown artist') + '</small></span>' +
+      '<div class="mx-list">' + (upcoming.map((id, i) => { const s = byId(id); if (!s) return ''; const qi = cursor + 1 + i; return '<div class="mx-row" role="button" tabindex="0" data-act="queue-jump" data-index="' + qi + '">' + cover(s.title, { h: hue((s.title || '') + (s.artist || '')), artId: s.id }) + '<span class="mx-row-copy"><strong>' + esc(s.title || 'Untitled') + '</strong><small>' + esc(s.artist || 'Unknown artist') + '</small></span>' +
         '<button type="button" class="mx-icon-btn sm" data-act="queue-move" data-index="' + qi + '" ' + (i === 0 ? 'disabled' : '') + ' aria-label="Move up">' + svg('up', 17) + '</button><button type="button" class="mx-icon-btn sm danger" data-act="queue-remove" data-index="' + qi + '" aria-label="Remove from queue">' + svg('x', 17) + '</button></div>'; }).join('') || '<p class="mx-muted-center">Queue is empty' + (repeat === 'all' ? ' · repeat all will loop back to the start' : '') + '</p>') + '</div>', 'tall');
   }
   function openOptions() {

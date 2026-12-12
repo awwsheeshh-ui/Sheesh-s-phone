@@ -18,6 +18,16 @@
       if (!native?.requestAudioPermission) throw new Error('The Android audio permission bridge is not available.');
       return native.requestAudioPermission();
     },
+    async albumArt(trackId) {
+      const native = plugin();
+      if (!native?.albumArt) return '';
+      try {
+        const result = await native.albumArt({ trackId: Number(trackId) });
+        return typeof result?.dataUrl === 'string' ? result.dataUrl : '';
+      } catch (_) {
+        return '';
+      }
+    },
     async shareTrack(trackId) {
       const native = plugin();
       if (!native?.shareTrack) throw new Error('Sharing is not available in this build.');
@@ -35,6 +45,7 @@
       const native = plugin();
       if (!native) throw Object.assign(new Error('Music v2 could not connect to its Android media library.'), { code: 'MUSIC_NATIVE_BRIDGE_MISSING' });
       if (input.action === 'chunk') return native.readAudioChunk({ trackId: Number(input.trackId), offset: Number(input.offset) || 0, length: 512 * 1024 });
+      if (input.action === 'art') return native.albumArt({ trackId: Number(input.trackId) });
       if (input.action) throw new Error('Unsupported local music action: ' + input.action);
       return native.listMusic({ offset: Number(input.offset) || 0, limit: 500 });
     }
