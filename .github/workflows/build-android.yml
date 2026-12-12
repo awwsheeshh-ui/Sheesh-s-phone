@@ -23,6 +23,17 @@ on:
       - '.github/workflows/build-android.yml'
       - '.github/workflows/reusable-android-build.yml'
       - '.github/workflows/reusable-node-checks.yml'
+      # The Goals web module has its own Shytstore versioned release. Once the
+      # module loader is in the host, Goals-only commits must not publish a new
+      # Sheesh's Phone APK. Mixed commits still match their remaining paths.
+      - '!web/js/goals.js'
+      - '!web/css/goals.css'
+      - '!store/manifest.json'
+      - '!store/modules/**'
+      - '!tests/goals-detail.test.js'
+      - '!tests/shytstore-module-update.test.js'
+      - '!tests/syllabus-tracker-app.test.js'
+      - '!tests/syllabus-tracker-model.test.js'
   pull_request:
     paths:
       - 'web/**'
@@ -35,6 +46,14 @@ on:
       - '.github/workflows/build-android.yml'
       - '.github/workflows/reusable-android-build.yml'
       - '.github/workflows/reusable-node-checks.yml'
+      - '!web/js/goals.js'
+      - '!web/css/goals.css'
+      - '!store/manifest.json'
+      - '!store/modules/**'
+      - '!tests/goals-detail.test.js'
+      - '!tests/shytstore-module-update.test.js'
+      - '!tests/syllabus-tracker-app.test.js'
+      - '!tests/syllabus-tracker-model.test.js'
   workflow_dispatch:
     inputs:
       build_release:

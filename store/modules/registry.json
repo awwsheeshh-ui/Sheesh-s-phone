@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "modules": {
+    "goals": {
+      "route": "goals",
+      "javascript": "web/js/goals.js",
+      "stylesheet": "web/css/goals.css"
+    }
+  }
+}

@@ -2662,6 +2662,12 @@ body[data-theme="light"] #appStoreView{--st-bg:#101010;--st-surface:#1b1b1b;--st
 .store-update-fine{margin:0 0 16px;color:#8f8aa2;font-size:11px;line-height:1.5}
 .store-update-actions{display:flex;gap:8px;justify-content:flex-end}
 
+/* Keep category and bottom navigation out of the way while the search keyboard is open. */
+#appStoreView.is-searching .store-categories,
+#appStoreView.is-searching .store-bottom-nav{display:none!important}
+#appStoreView.is-searching .store-scroll{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+#appStoreView.is-searching .store-featured{margin-top:8px}
+
 /* Sheesh's Phone update row in Shytstore: the store never hid the phone's own
    update behind Settings. */
 #appStoreView .store-phone-update{

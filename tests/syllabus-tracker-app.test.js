@@ -90,7 +90,8 @@ test('applying a template never mutates the template or existing chapter tasks',
 test('Goals and To-do integration is wired through the existing public APIs', () => {
   assert.match(records, /window\.ShytphoneGoals/);
   assert.match(records, /window\.ShytphoneTodos/);
-  assert.match(records, /setProgressFromRumi/);
+  assert.match(records, /replaceProgressSources\?\.\(goal\.id,M\.goalSources\(db,goal\.id\)\)/);
+  assert.match(records, /function syncGoalSources\(\)/);
   assert.match(records, /\.update\?\.\(patch\.id,patch\.changes\)/);
   assert.match(records, /RumiIntegration/);
   assert.match(records, /integration\.subscribe/);
@@ -103,7 +104,7 @@ test('Goals and To-do integration is wired through the existing public APIs', ()
   assert.match(model, /function unlinkTodo\(/);
   // Links live on the entity, so repeated links replace instead of duplicating.
   assert.match(model, /link\.goal = \{ id, title: text\(goalTitle\) \}/);
-  assert.match(model, /link\.todo = \{ id, title: text\(todoTitle\) \}/);
+  assert.match(model, /link\.todo = \{ id, title: text\(todoTitle\), mode: mode === 'chapter-completion' \? mode : 'associated-task' \}/);
 });
 
 test('backup, export and import keep templates, defaults and links', () => {
@@ -211,7 +212,7 @@ test('the Syllabus Tracker workflow publishes only its own package and catalog e
   // Publishing the catalog must not trigger a Sheesh's Phone release: the phone
   // workflow lists its own inputs and store/manifest.json is not one of them.
   const phoneWorkflow = read('.github/workflows/build-android.yml');
-  assert.ok(!/store\/manifest\.json/.test(phoneWorkflow), 'catalog commits never force a phone release');
+  assert.ok(phoneWorkflow.includes("- '!store/manifest.json'"), 'catalog-only commits are explicitly excluded from the phone build');
 });
 
 test('the Shytstore catalog lists Syllabus Tracker independently', () => {

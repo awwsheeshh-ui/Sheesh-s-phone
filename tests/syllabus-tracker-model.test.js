@@ -139,6 +139,21 @@ test('applying a template creates independent task instances', () => {
   assert.equal(M.applyTemplateToChapter(chapter, empty).added, 0);
 });
 
+test('v3 link migration preserves Tracker records and treats legacy chapter To-dos as associations', () => {
+  const raw = legacyDb(), chapter = raw.syllabi[0].subjects[0].chapters[0];
+  chapter.link = { goal: { id: 'goal-legacy', title: 'Keep me' }, todo: { id: 'todo-legacy', title: 'Old linked task' } };
+  const db = M.normalizeDb(raw), migrated = db.syllabi[0].subjects[0].chapters[0];
+  assert.equal(db.schemaVersion, 3);
+  assert.equal(migrated.id, chapter.id);
+  assert.equal(migrated.subtasks[0].id, chapter.subtasks[0].id);
+  assert.equal(migrated.link.goal.id, 'goal-legacy');
+  assert.equal(migrated.link.todo.id, 'todo-legacy');
+  assert.equal(migrated.link.todo.mode, 'associated-task');
+  migrated.subtasks[0].done = false;
+  assert.deepEqual(M.applyTodoState(db, 'todo-legacy', true), []);
+  assert.equal(M.chapterComplete(migrated), false);
+});
+
 test('goal links drive goal progress from tracker state', () => {
   const db = M.normalizeDb(legacyDb());
   const chapter = db.syllabi[0].subjects[0].chapters[0];
@@ -174,7 +189,7 @@ test('two-way To-do sync is idempotent, reversible and loop-safe', () => {
   const db = M.normalizeDb(legacyDb());
   const chapter = db.syllabi[0].subjects[0].chapters[0];
   chapter.subtasks[0].done = false;
-  M.linkToTodo(chapter, 'todo-cell', 'Cell cycle tasks');
+  M.linkToTodo(chapter, 'todo-cell', 'Cell cycle tasks', 'chapter-completion');
 
   assert.equal(M.applyTodoState(db, 'todo-cell', false).length, 0, 'no change for an event that matches state');
 
@@ -207,10 +222,49 @@ test('two-way To-do sync is idempotent, reversible and loop-safe', () => {
   assert.deepEqual(M.applyTodoState(db, 'todo-unknown', true), []);
 });
 
+test('associated To-do is not a chapter completion task; stable sources dedupe and reverse', () => {
+  const db = M.normalizeDb(legacyDb());
+  const subject = db.syllabi[0].subjects[0], chapter = subject.chapters[0], task = chapter.subtasks[0];
+  task.done = false; chapter.manualComplete = false; chapter.subtasks.forEach(x => x.done = false);
+  M.linkToTodo(chapter, 'todo-study'); // association-only default
+  M.linkToTodo(task, 'todo-study');
+  assert.deepEqual(M.applyTodoState(db, 'todo-study', true).map(x => x.kind), ['task']);
+  assert.equal(task.done, true);
+  assert.equal(M.chapterComplete(chapter), false, 'task completion must not complete its chapter');
+  assert.deepEqual(M.applyTodoState(db, 'todo-study', true), [], 'repeat sync is a no-op');
+  assert.deepEqual(M.applyTodoState(db, 'todo-study', false).map(x => x.kind), ['task'], 'reopen reverses task completion');
+  assert.equal(task.done, false);
+
+  M.linkToGoal(subject, 'goal-x');
+  M.linkToGoal(chapter, 'goal-x');
+  M.linkToGoal(task, 'goal-x');
+  const refs = M.goalSources(db, 'goal-x');
+  assert.equal(refs.filter(x => x.ref === 'tracker:chapter:' + chapter.id).length, 1, 'subject and chapter links collapse to one stable source');
+  assert.equal(M.goalProgress(db, 'goal-x').total, 2, 'one chapter unit plus its explicitly linked task unit');
+  task.done = true;
+  const after = M.goalSources(db, 'goal-x');
+  assert.deepEqual(after.map(x => x.ref), refs.map(x => x.ref), 'completion changes state, not source identity');
+  assert.equal(M.goalProgress(db, 'goal-x').progress, 50, 'task completion contributes without claiming chapter completion');
+});
+
+test('only an explicitly assigned chapter completion To-do can complete a chapter', () => {
+  const db = M.normalizeDb(legacyDb());
+  const chapter = db.syllabi[0].subjects[0].chapters[0];
+  chapter.manualComplete = false; chapter.subtasks.forEach(x => x.done = false);
+  M.linkToTodo(chapter, 'todo-associated');
+  assert.deepEqual(M.applyTodoState(db, 'todo-associated', true), []);
+  assert.equal(M.chapterComplete(chapter), false);
+  M.linkToTodo(chapter, 'todo-explicit', 'Chapter final task', 'chapter-completion');
+  assert.equal(M.applyTodoState(db, 'todo-explicit', true).length, 1);
+  assert.equal(M.chapterComplete(chapter), true);
+  assert.equal(M.applyTodoState(db, 'todo-explicit', false).length, 1);
+  assert.equal(M.chapterComplete(chapter), false);
+});
+
 test('syncPlan bundles the To-do patch and the goal progress push', () => {
   const db = M.normalizeDb(legacyDb());
   const chapter = db.syllabi[0].subjects[0].chapters[0];
-  M.linkToTodo(chapter, 'todo-1');
+  M.linkToTodo(chapter, 'todo-1', '', 'chapter-completion');
   M.linkToGoal(chapter, 'goal-1', 'Complete Biology');
   chapter.subtasks[0].done = true;
 

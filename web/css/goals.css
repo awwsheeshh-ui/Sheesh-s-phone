@@ -442,3 +442,16 @@ body[data-theme="light"] #goalsView:after{background:linear-gradient(#ffffff00,#
 #goalsView .lg-roadmap-row button{display:grid;place-items:center;min-width:34px;min-height:34px;border:0;border-radius:10px;background:#ffffff0c}
 #goalsView .lg-roadmap-row button:active{background:#ffffff1c}
 #goalsView [data-task-date],#goalsView [data-task-priority],#goalsView [data-task-tag]{display:inline-flex;align-items:center;gap:6px}
+
+/* Goals 2.0: compact, touch-first nested planning and source visibility. */
+#goalsView .lg-floating-switch{gap:2px}
+#goalsView .lg-floating-switch button{min-width:0;padding-inline:5px;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+#goalsView .lg-connected-sources{margin-top:14px;padding:14px;border:1px solid rgba(255,255,255,.08);border-radius:18px;background:rgba(255,255,255,.025)}
+#goalsView .lg-connected-sources h4{margin:0 0 10px;font-size:13px;color:#eee9ff}
+#goalsView .lg-connected-sources>div{display:grid;grid-template-columns:18px minmax(0,1fr);gap:2px 8px;padding:9px 0;border-top:1px solid rgba(255,255,255,.06)}
+#goalsView .lg-connected-sources>div>span{grid-row:span 2;color:#bba8f5}
+#goalsView .lg-connected-sources>div>span.done{color:#72d7ac}
+#goalsView .lg-connected-sources b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#goalsView .lg-connected-sources small{font-size:10px;color:#9992ab;overflow-wrap:anywhere}
+#goalsView .lg-subtask-add select,#goalsView .lg-editor-field select{min-height:42px;padding:9px 12px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:#201d2b;color:#f5f1ff}
+@media(max-width:380px){#goalsView .lg-floating-switch button{font-size:10px;padding-inline:3px}}

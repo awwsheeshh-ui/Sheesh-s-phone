@@ -19,11 +19,22 @@ test('the launcher is real code, not a remote-code bootstrap', () => {
   assert.ok(launcher.includes('UNINSTALLED_KEY'), 'keeps the uninstalled-apps behaviour');
 });
 
-test('no JavaScript file in the app reaches out for executable code', () => {
+test('JavaScript modules do not bootstrap arbitrary remote scripts', () => {
   for (const name of readdirSync('web/js')) {
     if (!name.endsWith('.js')) continue;
     const source = read('web/js/' + name);
-    assert.equal(/raw\.githubusercontent\.com/.test(source), false, name + ' must not load remote source');
+    if (name === 'app.js') {
+      // The Shytstore updater downloads data packages, not executable script
+      // URLs. It accepts one fixed repository release path, hashes the bytes
+      // against the catalog, validates package identity, then caches the asset.
+      assert.match(source, /url\.hostname!=='raw\.githubusercontent\.com'/, 'only the dedicated module package host is accepted');
+      assert.match(source, /\/awwsheeshh-ui\/Sheesh-s-phone\/main\/store\/modules\/releases\//, 'module assets stay within the versioned package directory');
+      assert.ok(source.indexOf("window.crypto.subtle.digest('SHA-256'") < source.indexOf('localStorage.setItem(cacheKey'), 'the package is verified before caching');
+      assert.equal(/\beval\s*\(/.test(source), false, 'downloaded package source is not evaled');
+      assert.equal(/new\s+Function\s*\(/.test(source), false, 'downloaded package source is not dynamically compiled');
+    } else {
+      assert.equal(/raw\.githubusercontent\.com/.test(source), false, name + ' must not load remote source');
+    }
   }
 });
 
