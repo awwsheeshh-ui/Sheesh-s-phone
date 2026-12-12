@@ -31,4 +31,5 @@ NOT YET VERIFIED / DELIVERED
 
 PATCH / PR
 - A focused patch is provided separately as `GOALS_2.patch` after final diff capture.
-- PR status should be reported only after the branch push and PR creation are confirmed; do not infer it from a successful local test run.
+- Branch pushed successfully. PR #114 is open: https://github.com/awwsheeshh-ui/Sheesh-s-phone/pull/114
+- Screenshot and multi-device/Android follow-ups above remain outstanding; the PR description records these limitations.
