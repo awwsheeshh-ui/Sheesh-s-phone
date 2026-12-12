@@ -1,0 +1,8 @@
+{
+  "version": "1.0.0",
+  "versionCode": 1,
+  "changelog": [
+    "Standalone Notes Android edition.",
+    "Rich-text editing, search, archive, pinned notes, and local on-device storage."
+  ]
+}
