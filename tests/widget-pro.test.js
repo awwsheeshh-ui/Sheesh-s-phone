@@ -231,3 +231,34 @@ test('the countdown widget is a real, wired-up AppWidget', () => {
   assert.ok(!read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/TodoWidgetProvider.kt').includes('WidgetPainter'),
     'the To-Do provider renders with the layout it ships');
 });
+
+test('Widget Pro is reachable from the home grid and draws its gallery', () => {
+  const html = read('web/index.html');
+  const app = read('web/js/app.js');
+
+  // Static wiring: the tile is in the grid, the CSS and the script are in the page.
+  assert.equal(html.split('data-open="widgetPro"').length - 1, 1, 'one Widget Pro tile on the home grid');
+  assert.ok(/<link rel="stylesheet" href="\/css\/widget-pro\.css">/.test(html), 'widget-pro.css is linked');
+  assert.ok(/<script src="\/js\/widget-pro\.js"><\/script>/.test(html), 'widget-pro.js is loaded up front');
+  const widgetsAt = html.indexOf('data-open="widgets"');
+  const wpAt = html.indexOf('data-open="widgetPro"');
+  assert.ok(wpAt > widgetsAt && wpAt - widgetsAt < 1400, 'it sits next to Widgets in the grid');
+  // Clicks are delegated, so a tile added after app.js booted still opens.
+  assert.ok(!/querySelectorAll\('\[data-open\]'\)\.forEach/.test(app), 'no one-shot binding that misses late tiles');
+  assert.match(app, /addEventListener\('click', \(event\) => \{\s*\n?\s*const btn = event\.target\.closest\?\.\('\[data-open\]'\)/);
+
+  // Behaviour: opening it paints the gallery of designs.
+  const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://shytphone.test/', runScripts: 'outside-only', pretendToBeVisual: true });
+  activeDoms.add(dom);
+  const { window } = dom;
+  window.eval(read('web/js/widget-pro.js'));
+  assert.ok(window.ShytphoneWidgetPro, 'the screen registers itself');
+  window.ShytphoneWidgetPro.open();
+  const view = window.document.getElementById('widgetProView');
+  assert.ok(view, 'opening it creates the screen');
+  assert.equal(view.classList.contains('hidden'), false, 'and shows it');
+  assert.equal(view.querySelectorAll('[data-todo-design]').length, 8, 'eight to-do designs');
+  assert.equal(view.querySelectorAll('[data-cd-design]').length, 5, 'five countdown designs');
+  assert.ok(view.querySelector('#wpApply'), 'with an Apply to Home Screen action');
+  assert.ok(view.textContent.includes('Widget Pro'), 'and the screen is branded');
+});
