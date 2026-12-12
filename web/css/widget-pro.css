@@ -372,3 +372,55 @@
   font-size: 12px;
   line-height: 1.35;
 }
+
+/* Countdown list: one chip per countdown, each pinning its own widget. */
+.wp-countdown-list {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 10px;
+  margin-bottom: 4px;
+  scrollbar-width: none;
+}
+.wp-countdown-list::-webkit-scrollbar { display: none; }
+.wp-cd-chip {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  padding: 9px 14px;
+  border-radius: 14px;
+  border: 1px solid #ffffff1f;
+  background: #ffffff0d;
+  color: #e9e6f5;
+  font: 600 12px system-ui, -apple-system, sans-serif;
+  min-width: 96px;
+  text-align: left;
+}
+.wp-cd-chip span {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wp-cd-chip small { font-weight: 500; font-size: 11px; color: #a49fb8; }
+.wp-cd-chip.selected {
+  border-color: #c7b8f3;
+  background: #c7b8f320;
+  color: #ffffff;
+}
+.wp-cd-chip.selected small { color: #cfc6ea; }
+.wp-cd-new { color: #c7b8f3; border-style: dashed; justify-content: center; }
+.wp-cd-chip:active { transform: scale(0.97); }
+.wp-cd-remove {
+  margin-top: 10px;
+  width: 100%;
+  padding: 11px;
+  border-radius: 12px;
+  border: 1px solid #ff7a7a45;
+  background: #ff7a7a12;
+  color: #ff9d9d;
+  font: 600 12px system-ui, -apple-system, sans-serif;
+}
+.wp-cd-remove[hidden] { display: none; }

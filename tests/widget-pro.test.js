@@ -121,8 +121,9 @@ test('Widget Pro puts the widget back on the home screen and reports it honestly
   assert.equal(d.querySelector('#wpApply').textContent, 'Added ✓');
   assert.ok(calls.saveState.length >= 1, 'the native widget gets the new state');
   const pushed = JSON.parse(calls.saveState[calls.saveState.length - 1].data);
-  assert.equal(Array.isArray(pushed.items), true);
-  assert.ok(pushed.color, 'the design colour travels with it');
+  assert.equal(Array.isArray(pushed.items), true, 'the payload is a list of designs');
+  assert.ok(pushed.items[0].color, 'the design colour travels with it');
+  assert.ok(pushed.items[0].layout, 'and the design itself');
   dom.window.close();
 });
 
@@ -159,8 +160,9 @@ test('the countdown panel pins a countdown widget with its own item id', async (
   const { window, dom, calls } = makeLauncher();
   const d = window.document;
   window.ShytphoneWidgetPro.open();
-  const button = d.querySelector('#wpPinCountdown');
-  assert.ok(button, 'the countdown panel offers a pin button');
+  d.querySelector('[data-wp-tab="countdown"]').click();
+  const button = d.querySelector('#wpPin');
+  assert.ok(button, 'the panel offers a pin button');
   button.click();
   await new Promise(resolve => setTimeout(resolve, 20));
 
@@ -261,4 +263,94 @@ test('Widget Pro is reachable from the home grid and draws its gallery', () => {
   assert.equal(view.querySelectorAll('[data-cd-design]').length, 5, 'five countdown designs');
   assert.ok(view.querySelector('#wpApply'), 'with an Apply to Home Screen action');
   assert.ok(view.textContent.includes('Widget Pro'), 'and the screen is branded');
+});
+
+const tick = (ms = 25) => new Promise(resolve => setTimeout(resolve, ms));
+
+test('two countdowns pin two different widgets, and the pin button follows the tab', async () => {
+  const { window, dom, calls } = makeLauncher({ readyMs: 20 });
+  const d = window.document;
+  window.ShytphoneWidgetPro.open();
+
+  assert.match(d.querySelector('#wpPin').textContent, /to-do/i, 'the To-Do tab pins the To-Do design');
+  d.querySelector('[data-wp-tab="countdown"]').click();
+  assert.match(d.querySelector('#wpPin').textContent, /countdown/i, 'and the countdown tab pins a countdown — not a To-Do');
+
+  // A second countdown, then pin the active one.
+  d.querySelector('[data-cd-new]').click();
+  const state = window.ShytphoneWidgetPro.countdowns();
+  assert.equal(state.items.length, 2, 'a second countdown exists');
+  d.querySelector('#wpPin').click();
+  await tick();
+
+  // Pin the first countdown as well.
+  d.querySelector(`[data-cd-id="${state.items[0].id}"]`).click();
+  d.querySelector('#wpPin').click();
+  await tick();
+
+  assert.equal(calls.pin.length, 2, 'two pin requests');
+  assert.deepEqual(calls.pin.map(c => c.type), ['countdown', 'countdown'], 'both are countdown widgets');
+  assert.equal(calls.pin[0].item, state.items[1].id, 'the new countdown is pinned by its own id');
+  assert.equal(calls.pin[1].item, state.items[0].id, 'the first countdown pins its own widget');
+  assert.notEqual(calls.pin[0].item, calls.pin[1].item, 'they are not the same widget twice');
+
+  const snapshot = JSON.parse(calls.saveState[calls.saveState.length - 1].countdown);
+  assert.equal(snapshot.items.length, 2, 'both countdowns travel to the native side');
+  assert.ok(snapshot.items.every(item => item.id && item.date), 'each with its own id and date');
+  dom.window.close();
+});
+
+test('pinning two To-Do designs freezes two different snapshots', async () => {
+  const { window, dom, calls } = makeLauncher({ readyMs: 20 });
+  const d = window.document;
+  window.ShytphoneWidgetPro.open();
+
+  d.querySelector('[data-todo-design="sticky-portrait"]').click();
+  d.querySelector('#wpPin').click();
+  await tick();
+  d.querySelector('[data-todo-design="modern-dark"]').click();
+  d.querySelector('#wpPin').click();
+  await tick();
+
+  assert.equal(calls.pin.length, 2, 'two pin requests');
+  assert.deepEqual(calls.pin.map(c => c.type), ['todo', 'todo']);
+  assert.notEqual(calls.pin[0].item, calls.pin[1].item, 'each widget keeps its own design');
+
+  const payload = JSON.parse(calls.saveState[calls.saveState.length - 1].data);
+  const layouts = payload.items.map(item => item.layout);
+  assert.ok(layouts.includes('sticky-portrait'), 'the sticky design is stored');
+  assert.ok(layouts.includes('modern-dark'), 'the dark design is stored as well');
+  assert.ok(payload.items.every(item => item.id), 'every snapshot has an id a widget can bind to');
+  dom.window.close();
+});
+
+test('the To-Do widget binds each placed widget to its own design', () => {
+  const provider = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/TodoWidgetProvider.kt');
+  assert.match(provider, /private const val KEY_BINDS = "todo_binds"/, 'widget ids remember their design');
+  assert.match(provider, /fun bind\(context: Context, widgetId: Int, itemId: String\)/);
+  assert.match(provider, /internal fun itemFor\(context: Context, widgetId: Int\): JSONObject/);
+  assert.match(provider, /internal fun palette\(layout: String, accentHex: String\): Palette/, 'designs become drawable colours');
+  for (const design of ['sticky-portrait', 'checklist', 'glass', 'modern-dark', 'soft-gradient', 'compact']) {
+    assert.ok(provider.includes(`"${design}"`), `the ${design} design has its own palette`);
+  }
+  assert.match(provider, /setBackgroundColor/, 'the palette reaches the widget');
+  assert.match(provider, /fun onDeleted\(context: Context, appWidgetIds: IntArray\)[\s\S]{0,120}unbind/, 'deleting a widget forgets its binding');
+
+  const receiver = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/WidgetPinReceiver.kt');
+  assert.match(receiver, /TodoWidgetProvider\.bind\(context, widgetId, itemId\)/, 'placing a To-Do widget binds the design');
+  assert.match(receiver, /CountdownWidgetProvider\.bind\(context, widgetId, itemId\)/, 'and a countdown widget binds the countdown');
+
+  const plugin = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshWidgetPlugin.kt');
+  assert.match(plugin, /fun nextRequestCode\(countdown: Boolean\): Int/, 'every pin gets its own request code');
+  assert.match(plugin, /nextRequestCode\(type == "countdown"\)/, 'so two pins cannot overwrite each other');
+});
+
+test('folder icons are not cropped inside the folder tile', () => {
+  const css = read('web/css/launcher-edit.css');
+  const grid = read('web/css/app.css');
+  // The home-icon rule pins every .app-icon svg to 33px!important, which used to
+  // render a 33px logo inside a 20px folder cell.
+  assert.match(grid, /\.app-icon \.app-art svg\{width:33px!important/, 'the rule that caused the crop is still there');
+  assert.match(css, /\.app-grid>\.launcher-folder \.folder-art \.fm \.app-art>svg\{width:60%!important/, 'the folder rule outranks it');
+  assert.match(css, /\.app-grid>\.launcher-folder \.folder-art \.fm\{overflow:hidden/, 'and the cell clips instead of spilling');
 });
