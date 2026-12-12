@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-12T04:24:59Z",
+  "generatedAt": "2026-12-12T04:25:29Z",
   "apps": [
     {
       "id": "re-focus",
@@ -98,9 +98,8 @@
       "screenshots": [],
       "changelog": [
         "Standalone Music v2 Android edition.",
-        "Find and play device audio after granting media access.",
-        "Share audio tracks from your library.",
-        "Supports Android MediaStore audio formats and common music codecs."
+        "Discover device audio after granting Android media access.",
+        "Play and share MP3, M4A, AAC, WAV, OGG, Opus, FLAC, and other Android-supported audio."
       ],
       "platforms": {
         "internal": {
@@ -109,13 +108,13 @@
           "packageUrl": null
         },
         "android": {
-          "available": false,
-          "status": "coming_soon",
+          "available": true,
+          "status": "available",
           "packageName": "com.awwsheeshh.musicv2",
           "versionCode": 1,
           "minSdk": 24,
-          "apkUrl": null,
-          "sha256": null
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/music-v2-v1.0.0/music-v2-android-v1.0.0.apk",
+          "sha256": "76e86b9af035b699e2d1d92fd3e2bb514a75f035c0eb4d5b6774641b3ad09214"
         }
       }
     },
