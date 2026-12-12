@@ -257,6 +257,7 @@ class AppPreferencesBackupModule(gateway: BackupDataGateway) : BaseJsonBackupMod
         "shytphone-widget-todo",
         "shytphone-countdown",
         "shytphone-clock-widget",
+        "shytphone-widget-gallery",
         "shytphone-removed-home-apps",
         "shytphone-browser-bookmarks",
         "shytphone-recent-apps",

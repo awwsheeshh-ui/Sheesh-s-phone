@@ -87,7 +87,7 @@ test('widgets and folders take part in overflow recovery, in order', () => {
   const { window, dom } = boot();
   const { grid } = stubOverflow(window, { perItem: 90 });
   const widget = window.document.createElement('div');
-  widget.className = 'home-todo-widget';
+  widget.className = 'home-gw-widget';
   widget.dataset.launcherId = 'widget-todo';
   grid.appendChild(widget);
   const folder = window.document.createElement('button');
@@ -311,7 +311,7 @@ test('tidy packs a scattered home screen back into the pages it needs', () => {
   try {
     const { capacity } = stubPages(window);
     const { document } = window;
-    const items = [...document.querySelectorAll('.app-grid > *')].filter(el => el.matches('.app-icon,.launcher-folder,.home-todo-widget'));
+    const items = [...document.querySelectorAll('.app-grid > *')].filter(el => el.matches('.app-icon,.launcher-folder,.home-gw-widget'));
     // Scatter: a couple of apps per page across the pages, which is what a short
     // viewport used to leave behind.
     while (document.querySelectorAll('.pages > .page').length < 3) {
@@ -336,7 +336,7 @@ test('a layout the launcher split itself is packed back on the next boot', () =>
   try {
     stubPages(window);
     const { document } = window;
-    const items = [...document.querySelectorAll('.app-grid > *')].filter(el => el.matches('.app-icon,.launcher-folder,.home-todo-widget'));
+    const items = [...document.querySelectorAll('.app-grid > *')].filter(el => el.matches('.app-icon,.launcher-folder,.home-gw-widget'));
     order = allIds(window);
     // Everything on page 0: the launcher has to split it, which is the machine
     // made layout that used to stick around for good.

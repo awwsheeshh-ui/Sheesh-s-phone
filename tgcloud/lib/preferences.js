@@ -1,6 +1,6 @@
 export const PREFERENCE_KEYS = [
   'shytphone-launcher-layout-v3', 'shytphone-widget-todo-v2',
-  'shytphone-countdown-v1', 'shytphone-clock-widget-v1',
+  'shytphone-countdown-v1', 'shytphone-clock-widget-v1', 'shytphone-widget-gallery-instances-v1', 'shytphone-widget-gallery-designs-v1', 'shytphone-widget-gallery-prefs-v1', 'shytphone-widget-gallery-migrated-v1',
   'shytphone-removed-home-apps-v1', 'shytphone-browser-bookmarks-v1',
   'shytphone-recent-apps-v1', 'shytphone-notes-view-mode-v1',
   'shytphone-rumi-daily-v1',

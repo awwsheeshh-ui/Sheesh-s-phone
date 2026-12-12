@@ -16,7 +16,7 @@ export function projectionData(feature, snapshot) {
       const source = snapshot && typeof snapshot === 'object' ? snapshot : {};
       let bookmarks=[];
       try { bookmarks=array(JSON.parse(source['shytphone-browser-bookmarks-v1'] || '[]')); } catch (_) {}
-      const widgetKeys=['shytphone-launcher-layout-v3','shytphone-widget-todo-v2','shytphone-countdown-v1','shytphone-clock-widget-v1','shytphone-removed-home-apps-v1'];
+      const widgetKeys=['shytphone-launcher-layout-v3','shytphone-widget-todo-v2','shytphone-countdown-v1','shytphone-clock-widget-v1','shytphone-widget-gallery-instances-v1','shytphone-widget-gallery-designs-v1','shytphone-widget-gallery-prefs-v1','shytphone-widget-gallery-migrated-v1','shytphone-removed-home-apps-v1'];
       const widgets=widgetKeys.filter(key=>typeof source[key]==='string').map(key=>({id:key, value:source[key]}));
       return { userBookmarks: bookmarks, userWidgets: widgets };
     }

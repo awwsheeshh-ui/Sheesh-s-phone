@@ -18,7 +18,7 @@ function makeApp({initial={},call,plugins={}}={}) {
     cb(null,defaults[name]||{ok:true});
   })}}};
   window.confirm=()=>true;window.alert=()=>{};window.prompt=()=>null;window.Capacitor={Plugins:plugins};
-  for(const file of ['launcher','app','music','goals','preferences'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
+  for(const file of ['widget-gallery/registry','widget-gallery/data','widget-gallery/render','widget-gallery/render-connected','widget-gallery/runtime','widget-gallery/home','widget-gallery/ui','launcher','app','music','goals','preferences'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
   return {dom,window,errors};
 }
 
@@ -244,13 +244,15 @@ test('To-Do drafts open without creating an untitled task and can be saved and e
   assert.equal(errors.length,0);dom.window.close();
 });
 
-test('To-Do widget opens a draft and existing untitled tasks can be renamed',()=>{
+test('existing untitled tasks can be renamed and a Widget Gallery to-do widget can add tasks',()=>{
   const prefix='shytphone:user:123:',key=prefix+'shytphone-todos-v1';const old=[{id:'old',title:'',notes:'',completed:false,subtasks:[],listId:'personal'}];
   const {dom,window,errors}=makeApp({initial:{[key]:JSON.stringify(old)}});const d=window.document;
   d.querySelector('[data-open="todo"]').click();d.querySelector('.todo-item-body').click();
   d.querySelector('#taskTitle').value='Recovered task';d.querySelector('#taskSave').click();assert.equal(JSON.parse(window.localStorage.getItem(key))[0].title,'Recovered task');
-  window.SheeshCloseApp();d.querySelector('#htwAdd').click();assert.equal(d.querySelector('#taskEditor').classList.contains('hidden'),false);assert.equal(JSON.parse(window.localStorage.getItem(key)).length,1);
-  d.querySelector('#taskTitle').value='Widget task';d.querySelector('#taskSave').click();assert.equal(JSON.parse(window.localStorage.getItem(key)).length,2);
+  window.SheeshCloseApp();
+  // The home To-Do widget now belongs to Widget Gallery; adding from it goes through the To-Do app's own API.
+  assert.equal(window.WidgetGallery.data.act('todo','add','Widget task'),true);
+  const saved=JSON.parse(window.localStorage.getItem(key));assert.equal(saved.length,2);assert.ok(saved.some(t=>t.title==='Widget task'));
   assert.equal(errors.length,0);dom.window.close();
 });
 

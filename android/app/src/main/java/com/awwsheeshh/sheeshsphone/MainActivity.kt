@@ -44,6 +44,15 @@ class MainActivity : BridgeActivity() {
         dispatchSheeshNotesIntent(intent)
         dispatchShytLyfTodoIntent(intent)
         dispatchSharedImagesIntent(intent)
+        dispatchWidgetRoute(intent)
+    }
+
+    /** A tap on a Widget Gallery launcher widget asks the web app to open the matching screen. */
+    private fun dispatchWidgetRoute(intent: android.content.Intent?) {
+        val route = intent?.getStringExtra("sheeshWidgetRoute")?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,32}")) } ?: return
+        intent.removeExtra("sheeshWidgetRoute")
+        val view = bridge?.webView ?: return
+        view.postDelayed({ view.evaluateJavascript("window.ShytphoneOpenApp&&window.ShytphoneOpenApp('$route')", null) }, 900)
     }
 
     private fun dispatchSharedImagesIntent(intent: android.content.Intent?) {
@@ -135,6 +144,7 @@ class MainActivity : BridgeActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        dispatchWidgetRoute(intent)
         setIntent(intent)
         dispatchSharedImagesIntent(intent)
         dispatchRumiReminderIntent(intent)
