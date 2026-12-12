@@ -82,11 +82,24 @@ class MusicLibraryPlugin : Plugin() {
                     MediaStore.Audio.Media.MIME_TYPE
                 )
                 val selection = if (Build.VERSION.SDK_INT >= 29) "${MediaStore.MediaColumns.IS_PENDING}=0" else null
-                val sort = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC LIMIT $limit OFFSET $offset"
+                // MediaStore splices this string into ORDER BY, so it may only be a
+                // sort expression. "LIMIT 100 OFFSET 0" there makes SQLite reject the
+                // whole query ("Invalid token LIMIT"), which is what left the library
+                // empty. Page through the ordered cursor instead.
+                val sort = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
+                var total = 0
                 context.contentResolver.query(collection, projection, selection, null, sort)?.use { cursor ->
-                    while (cursor.moveToNext()) items.put(trackJson(cursor))
+                    total = cursor.count
+                    if (offset < total) {
+                        cursor.moveToPosition(offset - 1)   // -1 for the first page: a no-op
+                        var taken = 0
+                        while (taken < limit && cursor.moveToNext()) {
+                            items.put(trackJson(cursor))
+                            taken++
+                        }
+                    }
                 } ?: throw IllegalStateException("Android could not read the audio library.")
-                val next: Any = if (items.length() == limit) offset + items.length() else org.json.JSONObject.NULL
+                val next: Any = if (offset + items.length() < total) offset + items.length() else org.json.JSONObject.NULL
                 call.resolve(JSObject()
                     .put("items", items)
                     .put("nextOffset", next)
