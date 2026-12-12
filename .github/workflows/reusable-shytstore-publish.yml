@@ -143,23 +143,29 @@ jobs:
           set -euo pipefail
           echo "skip=false" >> "$GITHUB_OUTPUT"
           CURRENT="$(gh api "repos/${{ github.repository }}/contents/store/manifest.json" --jq .content | base64 -d \
-            | jq -r --arg id "$APP_ID" '.apps[] | select(.id == $id) | "\(.version)\t\(.platforms.android.sha256 // "")"')"
+            | jq -r --arg id "$APP_ID" '.apps[] | select(.id == $id) | "\(.version)\t\(.platforms.android.sha256 // \"\")\t\(.platforms.android.apkUrl // \"\")"')"
           PUBLISHED_VERSION="${CURRENT%%$'\t'*}"
-          PUBLISHED_SHA="${CURRENT#*$'\t'}"
-          if [ "$PUBLISHED_VERSION" != "$VERSION" ]; then
-            echo "${APP_ID} catalog has ${PUBLISHED_VERSION:-nothing}; publishing ${VERSION}."
+          REST="${CURRENT#*$'\t'}"
+          PUBLISHED_SHA="${REST%%$'\t'*}"
+          PUBLISHED_URL="${REST#*$'\t'}"
+          if [ "$PUBLISHED_VERSION" = "$VERSION" ] && [ -n "$PUBLISHED_SHA" ] && [ -n "$PUBLISHED_URL" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### ${APP_ID} ${VERSION} is already published"
+              echo ""
+              echo "The catalog already lists a published APK for this version, so no release asset or catalog entry was rewritten."
+              if [ -n "$SHA256" ] && [ "$SHA256" != "$PUBLISHED_SHA" ]; then
+                echo ""
+                echo "::warning::The freshly built APK differs from the published one (${PUBLISHED_SHA}). Bump the version to publish a new build."
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "skip=true" >> "$GITHUB_OUTPUT"
-          {
-            echo "### ${APP_ID} ${VERSION} is already published"
-            echo ""
-            echo "The catalog already lists this version, so no release asset and no catalog entry were rewritten."
-            if [ -n "$SHA256" ] && [ "$SHA256" != "$PUBLISHED_SHA" ]; then
-              echo ""
-              echo "::warning::The freshly built APK differs from the published one (${PUBLISHED_SHA:-no digest recorded}). Bump the version to publish a new build."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$PUBLISHED_VERSION" = "$VERSION" ]; then
+            echo "${APP_ID} catalog entry is still pending its signed APK; completing ${VERSION} publication."
+          else
+            echo "${APP_ID} catalog has ${PUBLISHED_VERSION:-nothing}; publishing ${VERSION}."
+          fi
 
       - name: Publish the app's own release
         id: release

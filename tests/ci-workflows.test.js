@@ -221,6 +221,8 @@ test('the publisher never rewrites an already published version', () => {
   const guard = steps.find(step => step.id === 'guard');
   assert.ok(guard, 'a catalog guard step runs before publishing');
   assert.match(source, /already published/, 'the guard explains itself in the step summary');
+  assert.match(source, /\[ -n "\$PUBLISHED_SHA" \] && \[ -n "\$PUBLISHED_URL" \]/, 'only an entry with a real checksum and APK URL counts as published');
+  assert.match(source, /pending its signed APK/, 'a catalog placeholder is still publishable at the same version');
   const guardIndex = steps.indexOf(guard);
   const releaseIndex = steps.findIndex(step => step.id === 'release');
   const catalogIndex = steps.findIndex(step => /Update the Shytstore catalog/.test(step.name));
