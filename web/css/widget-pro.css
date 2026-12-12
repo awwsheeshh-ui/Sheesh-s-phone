@@ -363,6 +363,8 @@
   font-weight: 650;
 }
 .wp-pin:active { transform: scale(.98); }
+/* The countdown panel offers its own pin button, inside the scrolling panel. */
+.wp-panel .wp-pin { width: 100%; margin-top: 12px; font-size: 14px; }
 .wp-footer-status {
   margin: 0;
   min-height: 16px;

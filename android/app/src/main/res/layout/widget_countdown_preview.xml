@@ -1,15 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical"
     android:padding="14dp"
-    android:background="@drawable/widget_todo_bg">
+    android:gravity="center_vertical"
+    android:background="@drawable/widget_countdown_bg">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/widget_countdown_title"
         android:textColor="#f7f3ff"
-        android:textSize="16sp"
-        android:textStyle="bold" />
-</FrameLayout>
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:maxLines="1"
+        android:ellipsize="end" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="@string/widget_countdown_preview_value"
+        android:textColor="#e889b0"
+        android:textSize="30sp"
+        android:textStyle="bold"
+        android:maxLines="1" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="@string/widget_countdown_days_to_go"
+        android:textColor="#cbbfe6"
+        android:textSize="12sp"
+        android:maxLines="1" />
+</LinearLayout>

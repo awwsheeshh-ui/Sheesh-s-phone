@@ -85,10 +85,26 @@
       items: todayTasks()
     };
   }
+  /* The countdown widget draws the item it was pinned for, so the snapshot keeps
+     an id per countdown; the native side binds one widget to one id. */
+  function countdownState() {
+    return {
+      items: [{
+        id: 'countdown-main',
+        title: String(countdown.title || 'My countdown'),
+        date: String(countdown.date || ''),
+        color: countdown.color || '#e889b0',
+        style: countdown.style || 'classic'
+      }]
+    };
+  }
   function pushNativeWidgetState() {
     const plugin = window.Capacitor?.Plugins?.SheeshWidgets;
     if (!plugin?.saveState) return Promise.resolve(null);
-    return Promise.resolve(plugin.saveState({ data: JSON.stringify(widgetState()) })).catch(() => null);
+    return Promise.resolve(plugin.saveState({
+      data: JSON.stringify(widgetState()),
+      countdown: JSON.stringify(countdownState())
+    })).catch(() => null);
   }
   function setFooterStatus(text) {
     const el = document.querySelector('#widgetProView .wp-footer-status') || (() => {
@@ -102,12 +118,12 @@
     })();
     if (el) el.textContent = text || '';
   }
-  async function pinToAndroidHome() {
+  async function pinToAndroidHome(type = 'todo') {
     const plugin = window.Capacitor?.Plugins?.SheeshWidgets;
     if (!plugin?.pin) { setFooterStatus('Open Sheesh’s Phone on Android to pin this widget.'); return; }
     await pushNativeWidgetState();
     try {
-      const res = await plugin.pin({ type: 'todo' });
+      const res = await plugin.pin({ type, item: type === 'countdown' ? 'countdown-main' : '' });
       if (res?.requested) setFooterStatus('Look at your home screen to place the widget.');
       else if (res?.supported === false) setFooterStatus('This launcher can’t pin widgets. Long-press your home screen → Widgets → Sheesh’s Phone.');
       else setFooterStatus('Your launcher didn’t show the pin dialog. Add it from your home screen’s widget list.');
@@ -155,6 +171,7 @@
           <p class="wp-lead">Countdown designs with size and accent colour. All free.</p>
           <div class="wp-design-grid" id="wpCountdownGrid"></div>
           <div class="wp-controls" id="wpCountdownControls"></div>
+          <button class="wp-pin" id="wpPinCountdown" type="button">Add countdown to Android home screen</button>
         </section>
       </div>
       <div class="wp-footer">
@@ -183,7 +200,8 @@
     renderTodoControls(root);
     renderCountdownControls(root);
 
-    root.querySelector('#wpPin')?.addEventListener('click', () => { pinToAndroidHome(); });
+    root.querySelector('#wpPin')?.addEventListener('click', () => { pinToAndroidHome('todo'); });
+    root.querySelector('#wpPinCountdown')?.addEventListener('click', () => { pinToAndroidHome('countdown'); });
     root.querySelector('#wpApply')?.addEventListener('click', () => {
       // A widget that was removed from the home grid stays removed unless we
       // explicitly put it back — that is what "applied but I see nothing" was.
