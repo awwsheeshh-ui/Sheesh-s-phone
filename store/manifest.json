@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-12T18:35:57.560Z",
+  "generatedAt": "2026-12-12T19:33:41Z",
   "apps": [
     {
       "id": "re-focus",
       "name": "Re-Focus",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "category": "Productivity",
       "description": "Standalone focus timer, schedules, app blocking, usage statistics and Stamp Book. Distributed as an independent Android application.",
       "iconUrl": null,
@@ -20,12 +20,18 @@
           "available": true,
           "status": "available",
           "packageName": "com.awwsheeshh.refocus",
-          "versionCode": 2,
+          "versionCode": 3,
           "minSdk": 24,
-          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/re-focus-v1.0.1/re-focus-android-v1.0.1.apk",
-          "sha256": "78367e47552b24423b4b868cd76d330985f5aa4a5ae351c13b8cc2fcd037325a"
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/re-focus-v1.1.0/re-focus-android-v1.1.0.apk",
+          "sha256": "168c80a2b006362739bec303bf51491d3dc5077e045d608228669acf3c23d8da"
         }
-      }
+      },
+      "changelog": [
+        "Synthesized sound effects, focus music and animated session themes — no audio or image files added.",
+        "Regain-style session names, achievements, streaks and a weekly report.",
+        "First run is a permissions-only setup; a running focus session can no longer be left by accident.",
+        "Stamp photos after a session, and delete a finished session you do not want to keep."
+      ]
     },
     {
       "id": "syllabus-tracker",
