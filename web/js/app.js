@@ -1803,7 +1803,13 @@
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
   window.SheeshCloseApp = closeApp;
-  document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => openApp(btn.dataset.open)));
+  // Delegated so icons that appear later (launcher rebuilds, Widget Pro injected
+  // from a loader) still open their app instead of doing nothing.
+  document.addEventListener('click', (event) => {
+    const btn = event.target.closest?.('[data-open]');
+    if (!btn) return;
+    openApp(btn.dataset.open);
+  });
   document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', closeApp));
   function navigateBack() {
     if (window.ShytphoneLauncherEdit?.back()) return true;
