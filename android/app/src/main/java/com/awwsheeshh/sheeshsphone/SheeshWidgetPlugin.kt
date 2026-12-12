@@ -60,7 +60,9 @@ class SheeshWidgetPlugin : Plugin() {
         // it to bind that widget to the countdown the user picked.
         val callback = PendingIntent.getBroadcast(
             context,
-            if (type == "countdown") 2 else 1,
+            // A fresh request code per pin: reusing one PendingIntent would hand the
+            // second widget the first widget's design.
+            nextRequestCode(type == "countdown"),
             Intent(context, WidgetPinReceiver::class.java).apply {
                 putExtra(WidgetPinReceiver.EXTRA_TYPE, type)
                 putExtra(WidgetPinReceiver.EXTRA_ITEM, item)
@@ -73,6 +75,14 @@ class SheeshWidgetPlugin : Plugin() {
             false
         }
         call.resolve(JSObject().put("requested", requested).put("supported", true))
+    }
+
+    /** Type in the high bits, a rotating counter low, so every pin is its own intent. */
+    private fun nextRequestCode(countdown: Boolean): Int {
+        val prefs = context.getSharedPreferences(TodoWidgetProvider.PREFS, Context.MODE_PRIVATE)
+        val seq = (prefs.getInt("pin_seq", 0) + 1) and 0xFFFF
+        prefs.edit().putInt("pin_seq", seq).apply()
+        return ((if (countdown) 2 else 1) shl 16) or seq
     }
 
     @PluginMethod

@@ -5,7 +5,9 @@
  */
 (() => {
   const TODO_STYLE_KEY = 'shytphone-widget-todo-v2';
-  const COUNTDOWN_KEY = 'shytphone-countdown-v1';
+  const COUNTDOWN_KEY = 'shytphone-countdown-v1';        // the in-app home widget's single countdown
+  const COUNTDOWNS_KEY = 'shytphone-countdowns-v1';      // the list Widget Pro pins from
+  const TODO_WIDGETS_KEY = 'shytphone-todo-widgets-v1';  // frozen designs behind pinned widgets
 
   const TODO_DESIGNS = [
     { id: 'standard', name: 'Classic Card', desc: 'Soft gradient card. Full color, opacity & size control.', preview: 'classic' },
@@ -59,8 +61,50 @@
     return `rgba(${r},${g},${b},${alpha ?? 1})`;
   }
 
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   let todoStyle = read(TODO_STYLE_KEY, DEFAULT_TODO);
-  let countdown = read(COUNTDOWN_KEY, DEFAULT_COUNTDOWN);
+
+  /* Countdowns are a list: each one can go to its own Android widget, so "Ring,
+     12 days" and "Minimal, 400 days" can sit side by side. The active one is
+     mirrored into the legacy single key the in-app home widget already reads. */
+  function newId(prefix) {
+    return prefix + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  }
+  function normalizeCountdown(item) {
+    return { ...DEFAULT_COUNTDOWN, ...(item || {}), id: (item && item.id) || 'countdown-main' };
+  }
+  function loadCountdowns() {
+    try {
+      const raw = localStorage.getItem(scopedKey(COUNTDOWNS_KEY));
+      const saved = raw ? JSON.parse(raw) : null;
+      if (saved && Array.isArray(saved.items) && saved.items.length) {
+        const items = saved.items.map(normalizeCountdown);
+        const activeId = items.some(i => i.id === saved.activeId) ? saved.activeId : items[0].id;
+        return { items, activeId };
+      }
+    } catch (_) {}
+    const legacy = normalizeCountdown({ ...read(COUNTDOWN_KEY, DEFAULT_COUNTDOWN), id: 'countdown-main' });
+    return { items: [legacy], activeId: legacy.id };
+  }
+  let countdowns = loadCountdowns();
+  const activeCountdown = () => countdowns.items.find(i => i.id === countdowns.activeId) || countdowns.items[0];
+  let countdown = activeCountdown();
+  let activeTab = 'todo';
+
+  /* Pinning a To-Do design freezes it. Otherwise every widget reads the same
+     snapshot, which is why every widget used to look identical. */
+  function loadTodoWidgets() {
+    try {
+      const raw = localStorage.getItem(scopedKey(TODO_WIDGETS_KEY));
+      const saved = raw ? JSON.parse(raw) : null;
+      if (saved && Array.isArray(saved.items)) return { items: saved.items };
+    } catch (_) {}
+    return { items: [] };
+  }
+  let todoWidgets = loadTodoWidgets();
 
   /* The native widget can't read WebView storage, so the state is pushed to the
      Android side (SharedPreferences) whenever a design is applied. */
@@ -77,33 +121,37 @@
     };
     return list.filter(keep).slice(0, 5).map(t => ({ title: String(t.title || 'Task'), done: !!t.completed }));
   }
-  function widgetState() {
+  function liveTodoItem() {
     return {
+      id: 'todo-live',
       title: 'Today',
       color: todoStyle.bg || '#e889b0',
+      alpha: todoStyle.alpha ?? 1,
+      radius: todoStyle.radius || 20,
+      size: todoStyle.size || 'medium',
       layout: todoStyle.layout || 'standard',
       items: todayTasks()
     };
   }
-  /* The countdown widget draws the item it was pinned for, so the snapshot keeps
-     an id per countdown; the native side binds one widget to one id. */
-  function countdownState() {
-    return {
-      items: [{
-        id: 'countdown-main',
-        title: String(countdown.title || 'My countdown'),
-        date: String(countdown.date || ''),
-        color: countdown.color || '#e889b0',
-        style: countdown.style || 'classic'
-      }]
-    };
-  }
+  /* Both widgets draw the item they were pinned for, so the payload carries a
+     list: the native side binds each placed widget to one id. */
   function pushNativeWidgetState() {
     const plugin = window.Capacitor?.Plugins?.SheeshWidgets;
     if (!plugin?.saveState) return Promise.resolve(null);
+    const data = { items: [liveTodoItem(), ...todoWidgets.items] };
+    const countdownPayload = {
+      items: countdowns.items.map(cd => ({
+        id: cd.id,
+        title: String(cd.title || 'My countdown'),
+        date: String(cd.date || ''),
+        color: cd.color || '#e889b0',
+        style: cd.style || 'classic',
+        size: cd.size || 'medium'
+      }))
+    };
     return Promise.resolve(plugin.saveState({
-      data: JSON.stringify(widgetState()),
-      countdown: JSON.stringify(countdownState())
+      data: JSON.stringify(data),
+      countdown: JSON.stringify(countdownPayload)
     })).catch(() => null);
   }
   function setFooterStatus(text) {
@@ -121,9 +169,21 @@
   async function pinToAndroidHome(type = 'todo') {
     const plugin = window.Capacitor?.Plugins?.SheeshWidgets;
     if (!plugin?.pin) { setFooterStatus('Open Sheesh’s Phone on Android to pin this widget.'); return; }
+    let item = '';
+    if (type === 'countdown') {
+      item = countdown.id;                       // this countdown, not always the first one
+      syncCountdown();
+    } else {
+      // Freeze the design on screen right now so this widget keeps it.
+      const snapshot = { ...liveTodoItem(), id: newId('todo') };
+      todoWidgets.items.push(snapshot);
+      if (todoWidgets.items.length > 12) todoWidgets.items = todoWidgets.items.slice(-12);
+      write(TODO_WIDGETS_KEY, { items: todoWidgets.items });
+      item = snapshot.id;
+    }
     await pushNativeWidgetState();
     try {
-      const res = await plugin.pin({ type, item: type === 'countdown' ? 'countdown-main' : '' });
+      const res = await plugin.pin({ type, item });
       if (res?.requested) setFooterStatus('Look at your home screen to place the widget.');
       else if (res?.supported === false) setFooterStatus('This launcher can’t pin widgets. Long-press your home screen → Widgets → Sheesh’s Phone.');
       else setFooterStatus('Your launcher didn’t show the pin dialog. Add it from your home screen’s widget list.');
@@ -137,15 +197,23 @@
     window.dispatchEvent(new CustomEvent('shytphone-widget-style-changed', { detail: { type: 'todo', style: todoStyle } }));
   }
 
-  function applyCountdownToHome() {
-    write(COUNTDOWN_KEY, countdown);
+  /* Saves the list and mirrors the active countdown into the legacy key. */
+  function syncCountdown() {
+    countdown = activeCountdown();
+    try {
+      write(COUNTDOWNS_KEY, { items: countdowns.items, activeId: countdowns.activeId });
+      write(COUNTDOWN_KEY, { ...countdown });
+    } catch (_) {}
     window.dispatchEvent(new CustomEvent('shytphone-widget-style-changed', { detail: { type: 'countdown', style: countdown } }));
   }
 
-  function daysLeft() {
-    const target = new Date(countdown.date).getTime();
-    return Math.max(0, Math.ceil((target - Date.now()) / 86400000));
+  function applyCountdownToHome() { syncCountdown(); }
+
+  function daysFor(item) {
+    const target = new Date(item.date).getTime();
+    return Number.isNaN(target) ? 0 : Math.max(0, Math.ceil((target - Date.now()) / 86400000));
   }
+  function daysLeft() { return daysFor(countdown); }
 
   function renderGallery(root) {
     if (!root) return;
@@ -168,23 +236,28 @@
           <div class="wp-controls" id="wpTodoControls"></div>
         </section>
         <section class="wp-panel" data-wp-panel="countdown">
-          <p class="wp-lead">Countdown designs with size and accent colour. All free.</p>
+          <p class="wp-lead">Each countdown gets its own home-screen widget — pick one, or add another.</p>
+          <div class="wp-countdown-list" id="wpCountdownList"></div>
           <div class="wp-design-grid" id="wpCountdownGrid"></div>
           <div class="wp-controls" id="wpCountdownControls"></div>
-          <button class="wp-pin" id="wpPinCountdown" type="button">Add countdown to Android home screen</button>
         </section>
       </div>
       <div class="wp-footer">
         <button class="wp-apply" id="wpApply">Apply to Home Screen</button>
-        <button class="wp-pin" id="wpPin" type="button">Add to Android home screen</button>
+        <button class="wp-pin" id="wpPin" type="button">Add this to-do design to Android home screen</button>
         <p class="wp-footer-status" role="status" aria-live="polite"></p>
       </div>
     `;
 
     root.querySelectorAll('[data-wp-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
+        activeTab = btn.dataset.wpTab === 'countdown' ? 'countdown' : 'todo';
         root.querySelectorAll('.wp-tab').forEach(b => b.classList.toggle('active', b === btn));
-        root.querySelectorAll('.wp-panel').forEach(p => p.classList.toggle('active', p.dataset.wpPanel === btn.dataset.wpTab));
+        root.querySelectorAll('.wp-panel').forEach(p => p.classList.toggle('active', p.dataset.wpPanel === activeTab));
+        // One pin button, and it always pins the tab you are looking at.
+        root.querySelector('#wpPin').textContent = activeTab === 'countdown'
+          ? 'Add this countdown to Android home screen'
+          : 'Add this to-do design to Android home screen';
       });
     });
 
@@ -195,13 +268,15 @@
       else document.querySelectorAll('.app-view').forEach(v => v.classList.add('hidden'));
     });
 
+    activeTab = 'todo';
+    countdown = activeCountdown();
     renderTodoDesigns(root);
     renderCountdownDesigns(root);
     renderTodoControls(root);
+    renderCountdownList(root);
     renderCountdownControls(root);
 
-    root.querySelector('#wpPin')?.addEventListener('click', () => { pinToAndroidHome('todo'); });
-    root.querySelector('#wpPinCountdown')?.addEventListener('click', () => { pinToAndroidHome('countdown'); });
+    root.querySelector('#wpPin')?.addEventListener('click', () => { pinToAndroidHome(activeTab); });
     root.querySelector('#wpApply')?.addEventListener('click', () => {
       // A widget that was removed from the home grid stays removed unless we
       // explicitly put it back — that is what "applied but I see nothing" was.
@@ -335,7 +410,48 @@
       card.addEventListener('click', () => {
         countdown.style = card.dataset.cdDesign;
         grid.querySelectorAll('.wp-card').forEach(c => c.classList.toggle('selected', c === card));
+        syncCountdown();
       });
+    });
+  }
+
+  /* The strip of countdowns. Without it there was only ever one item to pin,
+     so every widget showed the same countdown. */
+  function renderCountdownList(root) {
+    const host = root.querySelector('#wpCountdownList');
+    if (!host) return;
+    host.innerHTML = countdowns.items.map(cd => `
+      <button type="button" class="wp-cd-chip ${cd.id === countdowns.activeId ? 'selected' : ''}" data-cd-id="${escapeHtml(cd.id)}">
+        <span>${escapeHtml(cd.title || 'Countdown')}</span><small>${daysFor(cd)} days</small>
+      </button>
+    `).join('') + '<button type="button" class="wp-cd-chip wp-cd-new" data-cd-new>+ New countdown</button>';
+
+    host.querySelectorAll('[data-cd-id]').forEach(chip => {
+      chip.addEventListener('click', () => {
+        countdowns.activeId = chip.dataset.cdId;
+        countdown = activeCountdown();
+        syncCountdown();
+        renderCountdownList(root);
+        renderCountdownDesigns(root);
+        renderCountdownControls(root);
+      });
+    });
+    host.querySelector('[data-cd-new]')?.addEventListener('click', () => {
+      const item = normalizeCountdown({
+        id: newId('countdown'),
+        title: 'Countdown ' + (countdowns.items.length + 1),
+        date: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 16),
+        style: countdown.style || 'classic',
+        color: countdown.color || '#e889b0'
+      });
+      countdowns.items.push(item);
+      countdowns.activeId = item.id;
+      countdown = item;
+      syncCountdown();
+      renderCountdownList(root);
+      renderCountdownDesigns(root);
+      renderCountdownControls(root);
+      setFooterStatus('Added “' + item.title + '”. Tune it, then add it to your home screen.');
     });
   }
 
@@ -355,19 +471,39 @@
           </select>
         </label>
       </div>
+      <button type="button" class="wp-cd-remove" id="wpCdRemove" ${countdowns.items.length < 2 ? 'hidden' : ''}>Remove this countdown</button>
     `;
 
     host.querySelector('#wpCdTitle')?.addEventListener('input', e => { countdown.title = e.target.value; });
+    host.querySelector('#wpCdTitle')?.addEventListener('change', () => {
+      syncCountdown();
+      renderCountdownList(host.closest('.wp-view') || root);
+    });
     host.querySelector('#wpCdDate')?.addEventListener('change', e => {
       countdown.date = e.target.value;
       const d = daysLeft();
       root.querySelectorAll('.wp-cd-days').forEach(el => { el.textContent = d; });
+      syncCountdown();
+      renderCountdownList(root);
     });
     host.querySelector('#wpCdColor')?.addEventListener('input', e => {
       countdown.color = e.target.value;
       root.querySelectorAll('.wp-cd-preview').forEach(p => { p.style.setProperty('--accent', countdown.color); });
     });
-    host.querySelector('#wpCdSize')?.addEventListener('change', e => { countdown.size = e.target.value; });
+    host.querySelector('#wpCdColor')?.addEventListener('change', () => syncCountdown());
+    host.querySelector('#wpCdSize')?.addEventListener('change', e => { countdown.size = e.target.value; syncCountdown(); });
+    host.querySelector('#wpCdRemove')?.addEventListener('click', () => {
+      if (countdowns.items.length < 2) return;
+      const gone = countdown.title || 'Countdown';
+      countdowns.items = countdowns.items.filter(cd => cd.id !== countdowns.activeId);
+      countdowns.activeId = countdowns.items[0].id;
+      countdown = activeCountdown();
+      syncCountdown();
+      renderCountdownList(root);
+      renderCountdownDesigns(root);
+      renderCountdownControls(root);
+      setFooterStatus('Removed “' + gone + '”. A widget already on your home screen keeps showing it until you remove the widget.');
+    });
   }
 
   function openWidgetPro() {
@@ -383,11 +519,18 @@
       if (v !== view) v.classList.add('hidden');
     });
     todoStyle = read(TODO_STYLE_KEY, DEFAULT_TODO);
-    countdown = read(COUNTDOWN_KEY, DEFAULT_COUNTDOWN);
+    countdowns = loadCountdowns();
+    countdown = activeCountdown();
+    todoWidgets = loadTodoWidgets();
     renderGallery(view);
   }
 
-  window.ShytphoneWidgetPro = { open: openWidgetPro };
+  window.ShytphoneWidgetPro = {
+    open: openWidgetPro,
+    pin: pinToAndroidHome,
+    countdowns: () => countdowns,
+    todoWidgets: () => todoWidgets
+  };
 
   document.addEventListener('click', e => {
     const btn = e.target.closest('[data-open="widgetPro"], [data-open="widget-pro"]');

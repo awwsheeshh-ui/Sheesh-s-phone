@@ -16,7 +16,10 @@
 .folder-art[data-p="2"]{grid-template-columns:repeat(3,1fr);gap:3px;padding:6px 5px}
 .folder-art .fm{display:block;aspect-ratio:1;min-width:0}
 .folder-art .fm .app-art{width:100%!important;height:100%!important;border-radius:26%!important;box-shadow:none!important;border:0!important}
-.folder-art .fm .app-art>svg{width:60%;height:60%}
+/* The home-icon rule forces 33px!important on every .app-icon svg, which made a
+   20px folder cell show a cropped corner of the icon. Beat it explicitly. */
+.app-grid>.launcher-folder .folder-art .fm .app-art>svg{width:60%!important;height:60%!important;stroke-width:1.7!important}
+.app-grid>.launcher-folder .folder-art .fm{overflow:hidden;border-radius:7px}
 .app-grid>.launcher-folder[data-size="L"] .folder-art{padding:12px;gap:8px}
 
 /* page dots */
