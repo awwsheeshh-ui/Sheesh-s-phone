@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-12T04:05:52Z",
+  "generatedAt": "2026-12-12T14:36:23.252Z",
   "apps": [
     {
       "id": "re-focus",
@@ -171,6 +171,41 @@
           "status": "coming_soon",
           "packageName": "com.awwsheeshh.notes",
           "versionCode": 1,
+          "minSdk": 24,
+          "apkUrl": null,
+          "sha256": null
+        }
+      }
+    },
+    {
+      "id": "goals",
+      "name": "Goals",
+      "version": "2.0.0",
+      "category": "Productivity",
+      "description": "Turn goals into clear actions with nested subgoals, connected Tracker progress, and completion achievements.",
+      "iconUrl": null,
+      "screenshots": [],
+      "changelog": [
+        "Organize each Goal into Overview, Subgoals, Tasks, and Achievements.",
+        "Connect Syllabus Tracker subjects, chapters, and tasks with recalculated progress.",
+        "Update Goals independently through Shytstore; your Goals and Tracker records stay in place."
+      ],
+      "platforms": {
+        "internal": {
+          "available": true,
+          "status": "available",
+          "module": {
+            "id": "goals",
+            "version": "2.0.0",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/goals-v2.0.0.json",
+            "sha256": "fe8cc4629fcbc9dbd65e3d2013f18d908c9d5c33266a9ceed354c23ea443a8b3"
+          }
+        },
+        "android": {
+          "available": false,
+          "status": "coming_soon",
+          "packageName": "",
+          "versionCode": 0,
           "minSdk": 24,
           "apkUrl": null,
           "sha256": null

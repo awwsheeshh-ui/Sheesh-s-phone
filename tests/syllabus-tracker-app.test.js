@@ -212,7 +212,7 @@ test('the Syllabus Tracker workflow publishes only its own package and catalog e
   // Publishing the catalog must not trigger a Sheesh's Phone release: the phone
   // workflow lists its own inputs and store/manifest.json is not one of them.
   const phoneWorkflow = read('.github/workflows/build-android.yml');
-  assert.ok(!/store\/manifest\.json/.test(phoneWorkflow), 'catalog commits never force a phone release');
+  assert.ok(phoneWorkflow.includes("- '!store/manifest.json'"), 'catalog-only commits are explicitly excluded from the phone build');
 });
 
 test('the Shytstore catalog lists Syllabus Tracker independently', () => {

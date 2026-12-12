@@ -1,0 +1,114 @@
+name: Publish Shytstore internal modules
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'store/modules/releases/**'
+  pull_request:
+    paths:
+      - 'web/js/goals.js'
+      - 'web/css/goals.css'
+      - 'web/js/shytstore-module-loader.js'
+      - 'web/js/app.js'
+      - 'web/index.html'
+      - 'store/modules/**'
+      - 'store/manifest.json'
+      - 'scripts/package-shytstore-module.mjs'
+      - '.github/workflows/publish-shytstore-modules.yml'
+      - 'tests/goals-detail.test.js'
+      - 'tests/shytstore-module-update.test.js'
+  workflow_dispatch:
+    inputs:
+      module_id:
+        description: Shytstore module ID from the catalog
+        type: string
+        required: true
+      version:
+        description: Exact semver package version to publish
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shytstore-module-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Check every registered release package against its source and catalog digest
+        run: |
+          set -euo pipefail
+          for package in store/modules/releases/*.json; do
+            [ -f "$package" ] || continue
+            module_id="$(node -p "JSON.parse(require('fs').readFileSync('$package','utf8')).appId")"
+            version="$(node -p "JSON.parse(require('fs').readFileSync('$package','utf8')).version")"
+            node scripts/package-shytstore-module.mjs "$module_id" "$version" --check
+          done
+      - name: Run repository tests
+        run: npm test
+      - name: Run repository checks
+        run: npm run check
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Select module package(s)
+        id: packages
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          MODULE_ID: ${{ inputs.module_id }}
+          MODULE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then
+            [[ "$MODULE_ID" =~ ^[a-z0-9][a-z0-9-]*$ ]]
+            [[ "$MODULE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            package="store/modules/releases/${MODULE_ID}-v${MODULE_VERSION}.json"
+            test -f "$package"
+            echo "$package" >> "$RUNNER_TEMP/shytstore-modules.txt"
+          else
+            git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" -- 'store/modules/releases/*.json' > "$RUNNER_TEMP/changed-modules.txt"
+            while IFS= read -r package; do [ -f "$package" ] && echo "$package" >> "$RUNNER_TEMP/shytstore-modules.txt"; done < "$RUNNER_TEMP/changed-modules.txt"
+          fi
+          test -s "$RUNNER_TEMP/shytstore-modules.txt"
+      - name: Publish versioned module Release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r package; do
+            module_id="$(node -p "JSON.parse(require('fs').readFileSync('$package','utf8')).appId")"
+            version="$(node -p "JSON.parse(require('fs').readFileSync('$package','utf8')).version")"
+            name="$(node -p "JSON.parse(require('fs').readFileSync('store/manifest.json','utf8')).apps.find(a=>a.id==='$module_id').name")"
+            tag="${module_id}-v${version}"
+            node scripts/package-shytstore-module.mjs "$module_id" "$version" --check
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "Release $tag already exists; published module versions are immutable." >&2
+              exit 1
+            fi
+            gh release create "$tag" "$package" --title "$name $version" --notes "Shytstore in-phone module update for $name $version. Verified package; no phone APK replacement is included in this release." --latest=false
+          done < "$RUNNER_TEMP/shytstore-modules.txt"
