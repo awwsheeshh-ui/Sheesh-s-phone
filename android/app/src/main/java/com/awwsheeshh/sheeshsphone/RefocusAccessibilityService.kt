@@ -73,7 +73,7 @@ class RefocusAccessibilityService : AccessibilityService() {
                     }
                 }
                 RefocusEngine.dueReminder(this@RefocusAccessibilityService, now)?.let { (name, poster) ->
-                    try { startActivity(RefocusReminderActivity.intentFor(this@RefocusAccessibilityService, name, poster)) } catch (_: Exception) {}
+                    try { startActivity(RefocusReminderActivity.intentFor(this@RefocusAccessibilityService, name, poster, RefocusEngine.config(this@RefocusAccessibilityService).optBoolean("alarmSound", true))) } catch (_: Exception) {}
                 }
             }
             handler.postDelayed(this, TICK_MS)

@@ -22,6 +22,7 @@ class RefocusReminderActivity : Activity() {
     companion object {
         private const val X_NAME = "name"
         private const val X_POSTER = "poster"
+        private const val X_SOUND = "sound"
         // Same order as POSTERS in web/js/refocus.js.
         private val QUOTES = listOf(
             "Keep going, you know you're gonna make it.", "Bro, go study!!", "TIME TO PROVE THEM WRONG",
@@ -36,10 +37,10 @@ class RefocusReminderActivity : Activity() {
             intArrayOf(Color.parseColor("#cfcfcf"), Color.parseColor("#8c8c8c"))
         )
 
-        fun intentFor(ctx: Context, name: String, poster: Int): Intent =
+        fun intentFor(ctx: Context, name: String, poster: Int, sound: Boolean = true): Intent =
             Intent(ctx, RefocusReminderActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(X_NAME, name).putExtra(X_POSTER, poster)
+                .putExtra(X_NAME, name).putExtra(X_POSTER, poster).putExtra(X_SOUND, sound)
     }
 
     private var ringtone: Ringtone? = null
@@ -100,6 +101,7 @@ class RefocusReminderActivity : Activity() {
         col.addView(pill("Dismiss", false) { finish() })
         setContentView(col)
 
+        if (!intent.getBooleanExtra(X_SOUND, true)) return
         try {
             ringtone = RingtoneManager.getRingtone(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
             ringtone?.play()
