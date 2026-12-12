@@ -29,6 +29,7 @@ class NightmarePlugin : Plugin() {
     @PluginMethod
     fun getStatus(call: PluginCall) {
         try {
+            NightmareBundledPacks.installMissing(context, kv, System.currentTimeMillis())
             val settings = NightmareStore.settings(kv)
             val packs = JSONArray()
             NightmareStore.packs(kv).forEach { packs.put(it) }

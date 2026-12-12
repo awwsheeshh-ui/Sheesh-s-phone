@@ -154,3 +154,80 @@ test('the Android side ships a real home-screen AppWidget', () => {
   assert.ok(existsSync('android/app/src/main/res/xml/widget_todo_info.xml'));
   assert.match(read('android/app/src/main/res/xml/widget_todo_info.xml'), /android:widgetCategory="home_screen"/);
 });
+
+test('the countdown panel pins a countdown widget with its own item id', async () => {
+  const { window, dom, calls } = makeLauncher();
+  const d = window.document;
+  window.ShytphoneWidgetPro.open();
+  const button = d.querySelector('#wpPinCountdown');
+  assert.ok(button, 'the countdown panel offers a pin button');
+  button.click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+
+  assert.equal(calls.pin.length, 1, 'the pin request reaches the native plugin');
+  assert.equal(calls.pin[0].type, 'countdown', 'it asks for the countdown widget, not the To-Do one');
+  assert.equal(calls.pin[0].item, 'countdown-main', 'the widget is bound to the id of the countdown');
+  const snapshot = calls.saveState[calls.saveState.length - 1];
+  assert.ok(snapshot.countdown, 'the countdown snapshot travels with the To-Do one');
+  const parsed = JSON.parse(snapshot.countdown);
+  assert.equal(parsed.items[0].id, 'countdown-main');
+  assert.ok(parsed.items[0].date, 'the date the widget counts down to is included');
+  dom.window.close();
+});
+
+test('the countdown widget is a real, wired-up AppWidget', () => {
+  const java = file => read(`android/app/src/main/java/com/awwsheeshh/sheeshsphone/${file}`);
+  const math = java('CountdownMath.kt');
+  assert.ok(!/placeholder/i.test(math), 'CountdownMath is arithmetic, not a stub');
+  assert.match(math, /fun target\(/, 'a date string becomes an instant');
+  assert.match(math, /fun remaining\(/, 'the time left is computed');
+
+  const provider = java('CountdownWidgetProvider.kt');
+  assert.match(provider, /class CountdownWidgetProvider : AppWidgetProvider\(\)/);
+  assert.match(provider, /fun bind\(context: Context, widgetId: Int, itemId: String\)/, 'one widget can be bound to one countdown');
+  assert.match(provider, /R\.layout\.widget_countdown/);
+  assert.match(provider, /CountdownMath\.remaining\(/);
+
+  // Every id the provider writes exists in the layout it inflates.
+  const layout = read('android/app/src/main/res/layout/widget_countdown.xml');
+  for (const id of new Set([...provider.matchAll(/R\.id\.(\w+)/g)].map(match => match[1]))) {
+    assert.ok(layout.includes(`@+id/${id}`), `widget_countdown.xml is missing ${id}`);
+  }
+  // Every string the layout, provider and provider-info ask for is declared.
+  const strings = read('android/app/src/main/res/values/strings.xml');
+  const info = read('android/app/src/main/res/xml/widget_countdown_info.xml');
+  const referenced = new Set([...(layout + provider + info).matchAll(/@string\/(\w+)|R\.string\.(\w+)/g)].map(match => match[1] || match[2]));
+  for (const name of referenced) {
+    assert.ok(strings.includes(`name="${name}"`), `strings.xml is missing ${name}`);
+  }
+  for (const drawable of new Set([...layout.matchAll(/@drawable\/(\w+)/g)].map(match => match[1]))) {
+    assert.ok(existsSync(`android/app/src/main/res/drawable/${drawable}.xml`), `drawable ${drawable} is missing`);
+  }
+
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  assert.match(manifest, /android:name="\.CountdownWidgetProvider"[\s\S]{0,400}APPWIDGET_UPDATE/, 'the launcher can find the countdown widget');
+  assert.match(manifest, /android:resource="@xml\/widget_countdown_info"/);
+  assert.match(manifest, /android:name="\.WidgetPinReceiver"/, 'the pin callback has a receiver');
+
+  const plugin = java('SheeshWidgetPlugin.kt');
+  assert.match(plugin, /CountdownWidgetProvider::class\.java/, 'the plugin can pin the countdown widget');
+  assert.match(plugin, /WidgetPinReceiver\.EXTRA_ITEM/, 'the picked countdown travels with the pin request');
+  assert.match(plugin, /CountdownWidgetProvider\.KEY_STATE/, 'the countdown snapshot is stored where the provider reads it');
+  assert.match(java('WidgetPinReceiver.kt'), /CountdownWidgetProvider\.bind/, 'placing the widget binds it to its countdown');
+
+  // The break this repair fixed: providers must not call a renderer that is
+  // not in the tree.
+  const sources = ['TodoWidgetProvider.kt', 'CountdownWidgetProvider.kt', 'WidgetPinReceiver.kt']
+    .map(file => [file, java(file)]);
+  for (const [file, source] of sources) {
+    for (const match of source.matchAll(/\b([A-Z]\w*(?:Painter|Renderer|Factory|Manager))\b/g)) {
+      const symbol = match[1];
+      if (['AppWidgetManager', 'PendingIntent'].includes(symbol)) continue;
+      const declared = existsSync(`android/app/src/main/java/com/awwsheeshh/sheeshsphone/${symbol}.kt`)
+        || sources.some(([, text]) => new RegExp(`(?:object|class|interface) ${symbol}\\b`).test(text));
+      assert.ok(declared, `${file} uses ${symbol}, which does not exist`);
+    }
+  }
+  assert.ok(!read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/TodoWidgetProvider.kt').includes('WidgetPainter'),
+    'the To-Do provider renders with the layout it ships');
+});

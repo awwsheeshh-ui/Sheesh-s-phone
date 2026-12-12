@@ -33,28 +33,28 @@ test('the Games tab is replaced by a New feed', () => {
 
 test('new apps and pending updates feed New, and leave it once obtained', () => {
   assert.match(storeJs, /function storeIsNew\(a\)\{/, 'one shared answer to "is this new?"');
-  assert.match(storeJs, /if\(storeModuleNeedsUpdate\(a\)\|\|storeNeedsUpdate\(a\)\)return true;/, 'module and Android updates both show up immediately');
-  assert.match(storeJs, /storeNewPrefs\(\)\.fresh\.includes\(a\.androidId\|\|a\.id\)/, 'a newly added, not-yet-downloaded app shows up too');
-  assert.match(storeJs, /if\(!a\|\|\(!a\.external&&!a\.moduleUpdate\)\)return false;/, 'downloadable apps and versioned in-phone modules take part');
+  assert.match(storeJs, /if\(storeModuleNeedsUpdate\(a\)\|\|storeNeedsUpdate\(a\)\)return true;/, 'module and Android updates show up immediately');
+  assert.match(storeJs, /storeNewPrefs\(\)\.fresh\.includes\(android\?\.id\|\|a\.moduleUpdate\.id\)/, 'new Android editions and modules show up too');
+  assert.match(storeJs, /if\(!android&&!a\?\.moduleUpdate\)return false;/, 'only downloadable Android apps and versioned modules take part');
   // First successful refresh with apps is the baseline: nothing already listed is new.
   assert.match(storeJs, /prefs\.seeded=true;prefs\.known=ids\.slice\(\);prefs\.fresh=\[\];changed=true;/);
   // Apps that appear later become fresh.
   assert.match(storeJs, /ids\.forEach\(id=>\{if\(!prefs\.known\.includes\(id\)\)\{prefs\.known\.push\(id\);prefs\.fresh\.push\(id\);changed=true\}\}\)/);
   // Downloaded apps are pruned on every catalog refresh…
-  assert.match(storeJs, /reconcileStoreNew\(mapped\.map\(app=>app\.androidId\),new Set\(mapped\.filter\(app=>\(app\.androidInstalled&&!storeNeedsUpdate\(app\)\)\|\|\(app\.moduleUpdate&&!storeModuleNeedsUpdate\(app\)\)\)\.map\(app=>app\.androidId\)\)\)/);
+  assert.match(storeJs, /reconcileStoreNew\(mapped\.map\(app=>app\.id\),new Set\(mapped\.filter\(app=>\(app\.installed&&!storeNeedsUpdate\(app\)\)\|\|\(app\.moduleUpdate&&!storeModuleNeedsUpdate\(app\)\)\)\.map\(app=>app\.id\)\)\)/);
   // …the moment Android confirms the install…
-  assert.match(storeJs, /if\(result\?\.installed\)\{dropFromStoreNew\(app\.androidId\|\|app\.id\)/);
+  assert.match(storeJs, /if\(result\?\.installed\)\{dropFromStoreNew\(android\.id\)/);
   // …and when the in-phone target is installed from the detail page.
-  assert.match(storeJs, /if\(phoneApp\.external\)dropFromStoreNew\(phoneApp\.androidId\|\|phoneApp\.id\)/);
+  assert.match(storeJs, /if\(obtained\)dropFromStoreNew\(storeAndroid\(obtained\)\.id\)/);
   // The feed survives restarts as UI state only.
   assert.match(storeJs, /const storeNewKey='shytstore\.new\.v1'/);
   assert.match(storeJs, /localStorage\.setItem\(storeNewKey/);
 });
 
 test('an app with a pending update lists consumer-facing notes on its info page', () => {
-  assert.match(storeJs, /const whatsNew=\(a\.moduleUpdate&&storeModuleNeedsUpdate\(a\)\)\|\|\(a\.external&&storeNeedsUpdate\(a\)\)/, 'the section only appears when a module or Android update is waiting');
-  assert.match(storeJs, /What’s new in v\$\{escapeHtml\(a\.moduleUpdate\?\.version\|\|a\.version\|\|''\)\}/, 'it names the version being installed');
-  assert.match(storeJs, /\(\(a\.changelog&&a\.changelog\.length\)\?a\.changelog:\['Bug fixes and improvements\.'\]\)/, 'published notes with a plain fallback');
+  assert.match(storeJs, /const whatsNew=storeModuleNeedsUpdate\(a\)\|\|storeNeedsUpdate\(a\)/, 'the section only appears when a module or Android update is waiting');
+  assert.match(storeJs, /What’s new in v\$\{escapeHtml\(a\.moduleUpdate\?\.version\|\|android\.version\|\|''\)\}/, 'it names the version being installed');
+  assert.match(storeJs, /a\.moduleCatalog\?\.changelog\|\|a\.changelog/, 'module update notes come from its Shytstore catalog entry');
   assert.match(storeJs, /\n\s+whatsNew\+/, 'the section is rendered on the page');
   assert.match(storeJs, /store-detail-section store-whatnew/, 'the section has its own hook');
 });

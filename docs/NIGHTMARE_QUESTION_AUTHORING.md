@@ -73,7 +73,27 @@ a ready-to-copy pack lives at
 - Never put HTML, scripts, JSONPath or any executable string in a pack. The
   validator rejects unknown fields, and the renderers only ever set text.
 
-## 4. Template
+## 4. Question shapes the gate understands
+
+Write the question the way the paper prints it — plain text is enough. The gate
+reads the shape and lays it out; no extra fields are needed and nothing is
+rewritten on disk.
+
+| Shape | Write it like | The card shows |
+| --- | --- | --- |
+| Match the columns | `Match List-I with List-II. List-I A. Family B. Genus List-II I. Sapindales II. Dicotyledonae` | a bordered table, `Column I` / `Column II` headers, lettered and roman keys |
+| Column notes | `List - I (Types of Stamens) … List - II (Example) …` | the note under each column heading |
+| Codes below | `Column-I: a. Family; b. Order Column-II: (i) Diptera; (ii) Arthropoda` | the same table with the code list under it |
+| Assertion / Reason | `Assertion A : … Reason R : …` | one labelled box per statement |
+| Statement I / II | `Statement I: … Statement II: …` | one labelled box per statement |
+| Lettered set | `Read the following statements: (a) … (b) … (c) …` | a list with the keys on the left |
+
+Layout is presentation only: the words in `question`, `options` and
+`explanation` are what a reader sees, character for character. `tests/question-format.test.js`
+checks that every shipped question keeps its words, so a shape that is not
+understood still renders as one readable paragraph instead of losing text.
+
+## 5. Template
 
 ```json
 {
@@ -106,7 +126,7 @@ a ready-to-copy pack lives at
 }
 ```
 
-## 5. What the tests will catch
+## 6. What the tests will catch
 
 - A pack that does not match the schema (unknown field, missing field, bad enum).
 - A wrong `correct_answers` value for the type.

@@ -1,8 +1,10 @@
 package com.awwsheeshh.sheeshsphone
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -21,15 +23,17 @@ class SheeshWidgetPlugin : Plugin() {
     @PluginMethod
     fun saveState(call: PluginCall) {
         val data = call.getString("data")
-        if (data == null) {
+        val countdown = call.getString("countdown")
+        if (data == null && countdown == null) {
             call.reject("Missing widget data")
             return
         }
-        context.getSharedPreferences(TodoWidgetProvider.PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(TodoWidgetProvider.KEY_TODO, data)
-            .apply()
-        TodoWidgetProvider.refreshAll(context)
+        val editor = context.getSharedPreferences(TodoWidgetProvider.PREFS, Context.MODE_PRIVATE).edit()
+        if (data != null) editor.putString(TodoWidgetProvider.KEY_TODO, data)
+        if (countdown != null) editor.putString(CountdownWidgetProvider.KEY_STATE, countdown)
+        editor.apply()
+        if (data != null) TodoWidgetProvider.refreshAll(context)
+        if (countdown != null) CountdownWidgetProvider.refreshAll(context)
         call.resolve(JSObject().put("ok", true))
     }
 
@@ -45,9 +49,26 @@ class SheeshWidgetPlugin : Plugin() {
             call.resolve(JSObject().put("requested", false).put("supported", false))
             return
         }
-        val provider = ComponentName(context, TodoWidgetProvider::class.java)
+        val type = (call.getString("type") ?: "todo").lowercase()
+        val item = call.getString("item") ?: ""
+        val provider = ComponentName(
+            context,
+            if (type == "countdown") CountdownWidgetProvider::class.java else TodoWidgetProvider::class.java
+        )
+        // The success callback is what the launcher fires once the widget is on
+        // the home screen, and it hands us the new widget id; the receiver uses
+        // it to bind that widget to the countdown the user picked.
+        val callback = PendingIntent.getBroadcast(
+            context,
+            if (type == "countdown") 2 else 1,
+            Intent(context, WidgetPinReceiver::class.java).apply {
+                putExtra(WidgetPinReceiver.EXTRA_TYPE, type)
+                putExtra(WidgetPinReceiver.EXTRA_ITEM, item)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val requested = try {
-            manager.requestPinAppWidget(provider, null, null)
+            manager.requestPinAppWidget(provider, null, callback)
         } catch (_: Exception) {
             false
         }
@@ -57,6 +78,7 @@ class SheeshWidgetPlugin : Plugin() {
     @PluginMethod
     fun refresh(call: PluginCall) {
         TodoWidgetProvider.refreshAll(context)
+        CountdownWidgetProvider.refreshAll(context)
         call.resolve(JSObject().put("ok", true))
     }
 
@@ -64,6 +86,12 @@ class SheeshWidgetPlugin : Plugin() {
     fun isPresent(call: PluginCall) {
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(ComponentName(context, TodoWidgetProvider::class.java))
-        call.resolve(JSObject().put("pinned", ids.isNotEmpty()).put("count", ids.size))
+        val countdowns = manager.getAppWidgetIds(ComponentName(context, CountdownWidgetProvider::class.java))
+        call.resolve(
+            JSObject()
+                .put("pinned", ids.isNotEmpty())
+                .put("count", ids.size)
+                .put("countdown", countdowns.size)
+        )
     }
 }

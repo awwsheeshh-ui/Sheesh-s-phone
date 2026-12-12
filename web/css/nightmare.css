@@ -54,6 +54,7 @@
 #nightmareView .nm-card.nm-master.is-on { border-color: rgba(169, 140, 255, 0.5); }
 #nightmareView .nm-card.nm-permission.is-ok { border-color: rgba(127, 214, 164, 0.32); }
 #nightmareView .nm-stack { display: block; }
+#nightmareView .nm-card { position: static; width: auto; max-height: none; overflow: visible; margin: 0 0 12px; transform: none; opacity: 1; visibility: visible; text-align: left; box-shadow: none; }
 #nightmareView .nm-stack strong { display: block; margin-bottom: 2px; }
 
 #nightmareView .nm-switch {
@@ -189,7 +190,11 @@
 .nm-scrim { position: absolute; inset: 0; background: rgba(5, 3, 10, 0.52); backdrop-filter: blur(4px); opacity: 0; transition: opacity 200ms ease; }
 .nm-gate.nm-in .nm-scrim { opacity: 1; }
 
-.nm-card {
+/* The bottom sheet is the gate's card. It is scoped to .nm-gate: an unscoped
+   .nm-card rule also matched the settings screen's sections and set
+   opacity: 0 / visibility: hidden on them, which is why NEETMARE → Access rules
+   looked empty while its header and button were still painted. */
+.nm-gate .nm-card {
   position: relative;
   width: min(520px, calc(100% - 24px));
   max-height: calc(100% - 24px);
@@ -232,6 +237,29 @@
   margin: 0 0 6px; font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #8d86a8;
 }
 .nm-question { margin: 0 0 6px; font-size: 18px; line-height: 1.35; font-weight: 600; }
+
+/* Match-the-column questions read as a table, not as a paragraph. */
+.nm-question .nm-stem { margin: 0 0 10px; }
+.nm-question .nm-stem:last-child { margin-bottom: 0; }
+.nm-question .nm-tail { margin: 10px 0 0; font-size: 13px; line-height: 1.4; font-weight: 500; color: #b6afcd; }
+.nm-qtable {
+  margin: 0; border: 1px solid #3a3357; border-radius: 14px; overflow: hidden;
+  background: #1b1630; text-align: left; font-size: 13.5px; font-weight: 500; line-height: 1.35;
+}
+.nm-qhead, .nm-qrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.nm-qhead span, .nm-qrow span { padding: 9px 11px; overflow-wrap: anywhere; }
+.nm-qhead { background: #241d3c; font-size: 10.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: #a99ed0; }
+.nm-qhead i { font-style: normal; text-transform: none; letter-spacing: 0; color: #857aad; }
+.nm-qhead span + span, .nm-qrow span + span { border-left: 1px solid #342c50; }
+.nm-qrow + .nm-qrow span { border-top: 1px solid #2b2442; }
+.nm-qrow:nth-child(odd) { background: rgba(255, 255, 255, 0.02); }
+.nm-qmark { font-weight: 800; color: #a98cff; }
+.nm-qlist { margin: 0; text-align: left; }
+.nm-qlist .nm-qitem { padding: 7px 0; font-size: 14px; line-height: 1.4; font-weight: 500; }
+.nm-qlist .nm-qitem + .nm-qitem { border-top: 1px solid #2b2442; }
+.nm-qbox { border: 1px solid #3a3357; border-radius: 12px; padding: 9px 11px; margin-top: 8px; text-align: left; background: #1b1630; }
+.nm-qbox strong { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: #a99ed0; }
+.nm-qbox p { margin: 5px 0 0; font-size: 14px; font-weight: 500; line-height: 1.4; }
 .nm-hint { margin: 0 0 14px; font-size: 12.5px; color: #8d86a8; }
 .nm-subtitle { margin: 4px 0 12px; font-size: 15px; }
 
@@ -282,6 +310,8 @@
 .nm-feedback.is-wrong strong { color: #ff8f9c; }
 .nm-feedback p { margin: 0; color: #cfc7e6; }
 .nm-expected { color: #9d97b5; }
+.nm-feedback-close { margin-top: 12px; }
+.nm-feedback-close .nm-primary { width: 100%; }
 
 .nm-durations { display: flex; flex-wrap: wrap; gap: 9px; justify-content: center; }
 .nm-chip {
@@ -294,6 +324,6 @@
 .nm-granted .nm-question { color: #7fd6a4; }
 
 @media (prefers-reduced-motion: reduce) {
-  .nm-card, .nm-scrim, #nightmareView .nm-switch, #nightmareView .nm-switch span, #nightmareToast { transition: none !important; }
+  .nm-gate .nm-card, #nightmareView .nm-card, .nm-scrim, #nightmareView .nm-switch, #nightmareView .nm-switch span, #nightmareToast { transition: none !important; }
   .nm-orbie.nm-hop .nm-orbie-art { animation: none; }
 }

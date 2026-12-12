@@ -9,6 +9,13 @@
       "version": 1,
       "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/question-packs/neet-biology-starter.json",
       "sha256": "45fe344aad6d004429e2d423727568564d213fbf5a9eb02cedfc0447d4750ab6"
+    },
+    {
+      "pack_id": "neet-biology-pyq-2005-2026",
+      "pack_name": "NEET Biology PYQs · 2005–2026",
+      "version": 1,
+      "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/question-packs/neet-biology-pyq-2005-2026.json",
+      "sha256": "e584356923fb9a88d900c640e715d7f6e333ed3da690761344bebb09de4af1e3"
     }
   ]
 }

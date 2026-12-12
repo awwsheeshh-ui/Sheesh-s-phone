@@ -56,7 +56,7 @@ test('the catalog maps a built-in app module to a verified Shytstore update with
   const cacheWriteAt = app.indexOf('localStorage.setItem(cacheKey', digestCompareAt);
   assert.ok(digestAt >= 0 && digestCompareAt > digestAt && cacheWriteAt > digestCompareAt, 'the cache is written only after the downloaded bytes pass SHA-256 verification');
   assert.match(app, /credentials:'omit',redirect:'error'/, 'module fetching omits credentials and refuses redirects');
-  assert.match(app, /Only \$\{escapeHtml\(app\.title\)\} is updated/);
+  assert.match(app, /Only the Android app is updated|Only '\+app\.title\+' is updated/, 'the confirmation distinguishes the app update from the host phone update');
   assert.match(loader, /document\.write/);
   const workflow = await read('.github/workflows/publish-shytstore-modules.yml');
   assert.match(workflow, /github\.ref == 'refs\/heads\/main'/, 'only merged main packages can publish');

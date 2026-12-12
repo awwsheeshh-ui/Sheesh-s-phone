@@ -282,9 +282,9 @@ test('real DOM: Shyt Store lists built-in apps and reinstalls a removed home sho
   d.querySelector('[data-store-detail="'+notes.id+'"]').click();
   assert.equal(d.getElementById('appStoreView').classList.contains('is-detail'),true);
   assert.match(d.getElementById('storeDetail').textContent,/Private by design/);
-  assert.match(d.getElementById('storeDetail').textContent,/Download in Sheesh’s Phone/);
-  assert.match(d.getElementById('storeDetail').textContent,/Android version not available/);
-  d.querySelector('[data-store-internal="notes"]').click();
+  assert.match(d.getElementById('storeDetail').textContent,/Install in Sheesh’s phone/);
+  assert.match(d.getElementById('storeDetail').textContent,/Android version unavailable/);
+  d.querySelector('[data-store-action="'+notes.id+'"]').click();
   assert.equal(shortcut.hidden,false);
   d.querySelector('[data-open="appstore"]').click();
   d.querySelector('[data-store-detail="'+notes.id+'"]').click();
@@ -302,17 +302,47 @@ test('real DOM: Android editions merge into the phone app and unavailable downlo
   try{
     d.querySelector('[data-open="appstore"]').click();
     await new Promise(resolve=>setTimeout(resolve,20));
+    const search=d.getElementById('storeSearch');search.value='Notes';search.dispatchEvent(new window.Event('input',{bubbles:true}));
     const notes=window.ShytphoneLauncher.apps().find(app=>app.route==='notes');
     const rows=[...d.querySelectorAll('.store-app-row')].filter(row=>row.querySelector('.store-app-main')?.dataset.storeDetail===notes.id);
     assert.equal(rows.length,1,'Notes appears once, with the Android edition merged');
     rows[0].querySelector('.store-app-main').click();
     const detail=d.getElementById('storeDetail');
-    const phone=detail.querySelector('[data-store-internal="notes"]');
+    const phone=detail.querySelector('[data-store-action]');
     const android=detail.querySelector('.store-primary-android');
-    assert.equal(phone.textContent,'Download in Sheesh’s Phone');
+    assert.equal(phone.textContent,'Open app');
     assert.equal(phone.disabled,false);
-    assert.equal(android.textContent,'Android version not available');
+    assert.equal(android.textContent,'Android version unavailable');
     assert.equal(android.disabled,true);
+    assert.equal(errors.length,0,errors.map(error=>error.message).join('; '));
+  }finally{dom.window.close()}
+});
+
+test('real DOM: Goals stays one built-in listing and offers its Shytstore module package',async()=>{
+  const manifest={schemaVersion:1,apps:[{id:'goals',name:'Goals',category:'Productivity',description:'Goals 2.0',changelog:['Tracker-linked progress and achievements.'],platforms:{internal:{available:true,status:'available',module:{id:'goals',version:'2.0.0',url:'https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/goals-v2.0.0.json',sha256:'a'.repeat(64)}},android:{available:false,status:'coming_soon',packageName:'',versionCode:0,apkUrl:null,sha256:null}}}]};
+  const {dom,window,errors}=makeApp({plugins:{Shytstore:{async refreshCatalog(){return {manifest}},async getInstalledState(){return {installed:false}}}}});
+  window.ShytstoreModuleRuntime={getVersion:()=> '2.0.0'};
+  const d=window.document;
+  try{
+    d.querySelector('[data-open="appstore"]').click();
+    await new Promise(resolve=>setTimeout(resolve,20));
+    const search=d.getElementById('storeSearch');search.value='Goals';search.dispatchEvent(new window.Event('input',{bubbles:true}));
+    const rows=[...d.querySelectorAll('.store-app-row')].filter(row=>row.textContent.includes('Goals'));
+    assert.equal(rows.length,1,'Goals is not duplicated as a standalone app');
+    rows[0].querySelector('.store-app-main').click();
+    const detail=d.getElementById('storeDetail');
+    const update=detail.querySelector('[data-store-module-update]');
+    assert.ok(update,'the built-in Goals detail page exposes the module update');
+    assert.match(detail.textContent,/SHYTPHONE · MODULE/);
+    assert.match(detail.textContent,/What’s new in v2.0.0/);
+    assert.match(detail.textContent,/Tracker-linked progress and achievements/);
+    update.click();
+    const sheet=d.querySelector('.store-update-sheet');
+    assert.ok(sheet,'the published changelog is confirmed before download');
+    assert.match(sheet.textContent,/Only Goals is updated/);
+    assert.match(sheet.textContent,/Sheesh’s Phone is not updated/);
+    sheet.querySelector('[data-update-cancel]').click();
+    assert.equal(d.querySelector('.store-update-sheet'),null);
     assert.equal(errors.length,0,errors.map(error=>error.message).join('; '));
   }finally{dom.window.close()}
 });

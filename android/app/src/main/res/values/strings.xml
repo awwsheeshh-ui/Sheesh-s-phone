@@ -13,5 +13,14 @@
     <string name="widget_todo_title">Today</string>
     <string name="widget_todo_empty">No tasks for today</string>
     <string name="widget_todo_description">Your Sheesh\'s Phone To-Do list on the home screen.</string>
+    <string name="widget_countdown_title">Countdown</string>
+    <string name="widget_countdown_description">The countdown you set in Widget Pro, on your home screen. Tap it to change the date.</string>
+    <string name="widget_countdown_value_placeholder">—</string>
+    <string name="widget_countdown_preview_value">128</string>
+    <string name="widget_countdown_days_to_go">days to go</string>
+    <string name="widget_countdown_day_to_go">day to go</string>
+    <string name="widget_countdown_left_today">left today</string>
+    <string name="widget_countdown_started">already started</string>
+    <string name="widget_countdown_unknown">date not set</string>
     <string name="nightmare_accessibility_description">NEETMARE asks one question before the apps you chose open. It only sees which app came to the front — never text, passwords, messages or screen content.</string>
 </resources>

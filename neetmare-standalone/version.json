@@ -1,10 +1,9 @@
 {
-  "version": "1.0.0",
-  "versionCode": 1,
+  "version": "1.0.2",
+  "versionCode": 3,
   "changelog": [
-    "Standalone Android NEETMARE with selected-app questions and per-app timed access.",
-    "GREY is the fixed companion; switching to Lyf's other Orbies is not included.",
-    "Optional Android Device admin uninstall protection is available as Anti-delete mode.",
-    "Standalone question-pack data and app settings are separate from Sheesh's Phone."
+    "Match-the-column questions now appear as a two-column table with lettered and roman keys instead of one long paragraph.",
+    "Assertion–Reason, Statement I/II and lettered statement sets get their own labelled blocks.",
+    "After a wrong answer the question card waits for you to close it, so the explanation can be read."
   ]
 }
