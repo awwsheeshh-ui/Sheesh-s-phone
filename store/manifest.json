@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-12T04:25:29Z",
+  "generatedAt": "2026-12-12T04:25:33Z",
   "apps": [
     {
       "id": "re-focus",
@@ -157,7 +157,7 @@
       "screenshots": [],
       "changelog": [
         "Standalone Notes Android edition.",
-        "Rich-text notes with search, archive, pinning, and local storage."
+        "Rich-text editing, search, archive, pinned notes, and local on-device storage."
       ],
       "platforms": {
         "internal": {
@@ -166,13 +166,13 @@
           "packageUrl": null
         },
         "android": {
-          "available": false,
-          "status": "coming_soon",
+          "available": true,
+          "status": "available",
           "packageName": "com.awwsheeshh.notes",
           "versionCode": 1,
           "minSdk": 24,
-          "apkUrl": null,
-          "sha256": null
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/notes-v1.0.0/notes-android-v1.0.0.apk",
+          "sha256": "fdc6c14de2cd8b83ea9f5a5f915f22c0c30c41f4317d0a9be2824da6d4f85cff"
         }
       }
     }
