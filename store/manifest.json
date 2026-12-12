@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-12T04:05:52Z",
+  "generatedAt": "2026-12-12T04:24:59Z",
   "apps": [
     {
       "id": "re-focus",
@@ -129,7 +129,7 @@
       "screenshots": [],
       "changelog": [
         "Standalone Toolbox Android edition.",
-        "PDF compression and image tools process files on your device."
+        "Compress PDFs and resize or compress images using on-device processing."
       ],
       "platforms": {
         "internal": {
@@ -138,13 +138,13 @@
           "packageUrl": null
         },
         "android": {
-          "available": false,
-          "status": "coming_soon",
+          "available": true,
+          "status": "available",
           "packageName": "com.awwsheeshh.toolbox",
           "versionCode": 1,
           "minSdk": 24,
-          "apkUrl": null,
-          "sha256": null
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/toolbox-v1.0.0/toolbox-android-v1.0.0.apk",
+          "sha256": "dff53141d80162b512af79fe02efef8f50a84c6633a9c1c1f3b5b3cf79ce6155"
         }
       }
     },
