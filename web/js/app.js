@@ -1298,7 +1298,9 @@
   };
   const storeIcon=(route,cls)=>'<svg viewBox="0 0 24 24" aria-hidden="true"'+(cls?' class="'+cls+'"':'')+'>'+(storeIcons[route]||storeIcons.fallback)+'</svg>';
   const storeAppIcon=a=>a?.iconUrl?'<img class="store-app-logo" src="'+escapeHtml(a.iconUrl)+'" alt="" loading="lazy">':storeIcon(a.route);
-  const StoreRoutes={'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare'};
+  /* Catalog IDs map onto the existing in-phone app, so Android editions enrich
+     one listing instead of creating a second Shytstore card. */
+  const StoreRoutes={'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare','music-v2':'musicV2','toolbox':'toolbox','notes':'notes'};
   const storeCatalog={
     gallery:{category:'Personal',tone:['#70d7c0','#278c91'],tagline:'A private home for your photos.',description:'Keep your personal photos together, browse them in a calm grid, and sync your gallery with your Shytphone bot.',highlights:['Calm, browsable photo grid','Syncs with your Shytphone bot','All your photos in one place']},
     journal2:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'New',tagline:'A journal you flip through day by day.',description:'Covers with your own text, a default page for every journal, and pages that open on this week\'s Monday with a real page turn.',highlights:['Cover designs with custom text','One default page for every new day','Page number and day on every page']},
@@ -1311,6 +1313,8 @@
     todo:{category:'Productivity',tone:['#83e2b0','#359b7e'],tagline:'A clear plan for what comes next.',description:'Organize tasks by list, set priorities and due dates, track subtasks and keep today in view.',highlights:['Lists, priorities and due dates','Subtasks for bigger jobs','Keep today in view on your home screen']},
     widgets:{category:'Utilities',tone:['#c3a9ff','#7657d2'],tagline:'Shape the home screen around you.',description:'Add, arrange and personalize useful home-screen widgets, from your To-Do list to clocks.',highlights:['Add and arrange widgets','To-Do and clock widgets','Personalize every size and style']},
     music:{category:'Personal',tone:['#e1b7ff','#8959c6'],tagline:'Your own music library and player.',description:'Save songs from your bot chat, build a personal library and play them inside Shytphone.',highlights:['Save songs from your bot chat','A personal music library','Built-in player']},
+    musicV2:{category:'Personal',tone:['#c3a4ff','#623dc5'],tagline:'A standalone music player for your device.',description:'Find and play audio stored on your Android device, then share tracks from your library.',highlights:['Scans device music after permission','Plays common audio formats','Share tracks from your library']},
+    toolbox:{category:'Utilities',tone:['#c3a4ff','#623dc5'],tagline:'Everyday tools for your files.',description:'Compress PDFs, resize images, and reduce image file sizes on your device.',highlights:['Compress PDFs on-device','Resize images to exact dimensions','Compress images locally']},
     about:{category:'Utilities',tone:['#b7c5d8','#657c9e'],tagline:'A small corner for Shytphone.',description:'Learn about the phone and explore the built-in tools and experiences.',highlights:['Learn about your Shytphone','Explore built-in tools','A quick tour of the experience']},
     browser:{category:'Utilities',tone:['#8be0e8','#348cb6'],tagline:'A quick window to the web.',description:'Open a website or search from inside your phone.',highlights:['Open any website','Search without leaving the phone','No app switching']},
     calculator:{category:'Utilities',tone:['#a7caff','#557ac4'],tagline:'Everyday maths, close at hand.',description:'A simple calculator for quick sums and small calculations.',highlights:['Quick sums and small calculations','Clean, simple keypad','Always one tap away']},
@@ -1328,12 +1332,26 @@
   let storeFilter='All',storeQuery='',storeSelected=null,storeToastTimer=0;
   let remoteStoreApps=[],storeRefreshing=false,storeLastRefresh=0;
   const storeTone=a=>'--a:'+a.tone[0]+';--b:'+a.tone[1];
-  function storeApps(){return (window.ShytphoneLauncher?.apps?.()||[]).filter(a=>a.route!=='appstore').map(a=>({...storeFallback,...a,...(storeCatalog[a.route]||{})})).concat(remoteStoreApps)}
+  function storeApps(){
+    const local=(window.ShytphoneLauncher?.apps?.()||[]).filter(a=>a.route!=='appstore').map(a=>({...storeFallback,...a,...(storeCatalog[a.route]||{})}));
+    const byRoute=new Map(local.map(app=>[app.route,app]));
+    const standalone=[];
+    remoteStoreApps.forEach(android=>{
+      const existing=byRoute.get(android.route);
+      if(!existing){standalone.push(android);return}
+      Object.assign(existing,android,{
+        id:existing.id,route:existing.route,installed:existing.installed,onHome:existing.onHome,
+        internalAvailable:android.internalAvailable,
+        tagline:android.internalAvailable?'Available in Sheesh’s Phone and Android':android.tagline
+      });
+    });
+    return local.concat(standalone);
+  }
   function storeStatus(a){
     if(a.external){
-      if(!a.available)return ['Coming soon','off'];
-      if(a.installed&&!storeNeedsUpdate(a))return ['Installed on Android · v'+(a.installedVersionName||a.installedVersionCode),''];
-      if(a.installed)return ['Update available',''];
+      if(!a.available)return ['Android version not available','off'];
+      if(a.androidInstalled&&!storeNeedsUpdate(a))return ['Installed on Android · v'+(a.installedVersionName||a.installedVersionCode),''];
+      if(a.androidInstalled)return ['Update available',''];
       return ['Available for Android',''];
     }
     return a.installed?(a.onHome?['On your home screen','']:['Not on your home screen','off']):['Uninstalled','off'];
@@ -1341,12 +1359,12 @@
   /* Update means a newer version, or the same version with different bytes —
      the case where a rebuild was previously offered nothing at all. */
   function storeNeedsUpdate(a){
-    if(!a||!a.external||!a.available||!a.installed)return false;
+    if(!a||!a.external||!a.available||!a.androidInstalled)return false;
     if(a.installedVersionCode<a.versionCode)return true;
     return a.installedVersionCode===a.versionCode&&!!a.installedSha&&!!a.sha256&&a.installedSha!==a.sha256;
   }
   function storeActionLabel(a){
-    if(a.external){if(!a.available)return 'Coming soon';return a.installed?(storeNeedsUpdate(a)?'Update to v'+(a.version||''):'Installed'):'Install on Android'}
+    if(a.external){if(!a.available)return 'Android version not available';return a.androidInstalled?(storeNeedsUpdate(a)?'Update to v'+(a.version||''):'Installed'):'Download in Android'}
     return a.installed?(a.onHome?'Open':'Add'):'Reinstall';
   }
   /* The New feed replaces the old Games section: catalog apps that were added
@@ -1388,7 +1406,7 @@
   function storeIsNew(a){
     if(!a||!a.external)return false;
     if(storeNeedsUpdate(a))return true;
-    return storeNewPrefs().fresh.includes(a.id);
+    return storeNewPrefs().fresh.includes(a.androidId||a.id);
   }
   async function refreshRemoteStore({silent=false}={}){
     if(storeRefreshing)return;
@@ -1411,16 +1429,16 @@
         const route=StoreRoutes[app.id]||app.id;
         const catalogEntry=storeCatalog[route]||{};
         mapped.push({
-          id:'remote:'+app.id,route,title:app.name,category:app.category||catalogEntry.category||'Utilities',
+          id:'remote:'+app.id,androidId:'remote:'+app.id,route,title:app.name,category:app.category||catalogEntry.category||'Utilities',
           tone:catalogEntry.tone||['#a6ea6f','#2f7d3a'],badge:available?'Android app':'Android edition',
           iconUrl:typeof app.iconUrl==='string'?app.iconUrl:'',
           changelog:Array.isArray(app.changelog)?app.changelog.map(String).slice(0,12):(typeof app.changelog==='string'&&app.changelog.trim()?[app.changelog.trim()]:[]),
-          internalAvailable:app.platforms?.internal?.available===true,
+          internalAvailable:app.platforms?.internal?.available===true&&(window.ShytphoneLauncher?.apps?.()||[]).some(local=>local.route===route),
           tagline:'Standalone Android app · v'+(app.version||''),
           description:app.description||'Install this app independently on Android.',
           highlights:['Installs as a separate Android application','Independent app data and update lifecycle','Does not require Sheesh’s Phone to run'],
           external:true,available,version:app.version||'',versionCode:Number(target.versionCode||0),packageName:target.packageName||'',
-          apkUrl:target.apkUrl||'',sha256:(target.sha256||'').toLowerCase(),installed:false,installedVersionCode:0
+          apkUrl:target.apkUrl||'',sha256:(target.sha256||'').toLowerCase(),androidInstalled:false,installedVersionCode:0
         });
       }
       if(nativeStore?.getInstalledState){
@@ -1428,13 +1446,13 @@
           if(!app.packageName)return;
           try{
             const state=await nativeStore.getInstalledState({packageName:app.packageName});
-            app.installed=!!state?.installed;
+            app.androidInstalled=!!state?.installed;
             app.installedVersionCode=Number(state?.versionCode||0);
             app.installedVersionName=String(state?.versionName||'')||app.installedVersionName||'';
             /* A rebuilt app keeps its version number but not its bytes. Hashing the
                installed APK only in that case keeps a same-version republish from
                being reported as "Installed" with no way to update. */
-            if(app.installed&&app.versionCode>0&&app.installedVersionCode===app.versionCode&&app.sha256){
+            if(app.androidInstalled&&app.versionCode>0&&app.installedVersionCode===app.versionCode&&app.sha256){
               const exact=await nativeStore.getInstalledState({packageName:app.packageName,sha256:true});
               app.installedSha=String(exact?.sha256||'').toLowerCase();
             }
@@ -1442,7 +1460,7 @@
         }));
       }
       remoteStoreApps=mapped;storeLastRefresh=Date.now();
-      reconcileStoreNew(mapped.map(app=>app.id),new Set(mapped.filter(app=>app.installed).map(app=>app.id)));
+      reconcileStoreNew(mapped.map(app=>app.androidId),new Set(mapped.filter(app=>app.androidInstalled).map(app=>app.androidId)));
       if(!silent)storeToast('Shytstore is up to date');
     }catch(error){
       if(!silent)storeToast('Could not refresh: '+(error?.message||'check your connection'));
@@ -1462,7 +1480,7 @@
     if(!installer?.getInstallStatus)return;
     const next=()=>setTimeout(()=>pollStoreInstall(sessionId,action,app,attempt+1),attempt<3?900:1500);
     const handle=result=>{
-      if(result?.installed){dropFromStoreNew(app.id);storeToast(app.title+' updated to v'+(result.versionName||app.version||''));storeSelected=null;renderStore();refreshRemoteStore({silent:true});return}
+      if(result?.installed){dropFromStoreNew(app.androidId||app.id);storeToast(app.title+' updated to v'+(result.versionName||app.version||''));storeSelected=null;renderStore();refreshRemoteStore({silent:true});return}
       if(result?.failed){storeToast('Update failed: '+(result.message||'Android rejected the package.')+' — the previously installed version keeps working.');storeSelected=null;renderStore();return}
       if(attempt>90){storeToast('Android is still installing '+app.title+'. Check your notification shade.');renderStore();return}
       if(action?.isConnected)action.textContent=attempt<2?'Waiting for confirmation…':'Installing…';
@@ -1475,7 +1493,7 @@
     document.querySelector('.store-update-sheet')?.remove();
     const sheet=document.createElement('div');
     sheet.className='store-update-sheet';
-    const from=app.installed?'v'+(app.installedVersionName||app.installedVersionCode||'installed'):'not installed';
+    const from=app.androidInstalled?'v'+(app.installedVersionName||app.installedVersionCode||'installed'):'not installed';
     sheet.innerHTML=`<section class="store-update-card" role="dialog" aria-modal="true" aria-labelledby="storeUpdateTitle"><h3 id="storeUpdateTitle">Update ${escapeHtml(app.title)}</h3><p class="store-update-meta">${escapeHtml(from)} → <strong>v${escapeHtml(app.version||'')}</strong></p><ul class="store-update-notes">${(app.changelog&&app.changelog.length?app.changelog:['Bug fixes and improvements.']).map(line=>'<li>'+escapeHtml(line)+'</li>').join('')}</ul><p class="store-update-fine">Only ${escapeHtml(app.title)} is updated. Your saved data, templates and links stay in place, and Sheesh’s Phone is not updated.</p><div class="store-update-actions"><button type="button" class="store-secondary" data-update-cancel>Cancel</button><button type="button" class="store-primary" data-update-confirm>Update to v${escapeHtml(app.version||'')}</button></div></section>`;
     document.body.append(sheet);
     const close=()=>sheet.remove();
@@ -1485,21 +1503,23 @@
   }
   function storeRow(a){
     const [status,off]=storeStatus(a);
-    return `<article class="store-app-row"><button type="button" class="store-app-main" data-store-detail="${a.id}"><span class="store-app-icon" style="${storeTone(a)}">${storeAppIcon(a)}</span><span class="store-app-copy"><strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.tagline)}</small><em><i class="store-dot ${off}"></i>${status}</em></span></button><button type="button" class="store-app-action ${(a.installed&&a.onHome)||a.external&&a.installed?'installed':''}" data-store-action="${a.id}" ${a.external&&(!a.available||(a.installed&&!storeNeedsUpdate(a)))?'disabled':''}>${storeActionLabel(a)}</button></article>`;
+    return `<article class="store-app-row"><button type="button" class="store-app-main" data-store-detail="${a.id}"><span class="store-app-icon" style="${storeTone(a)}">${storeAppIcon(a)}</span><span class="store-app-copy"><strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.tagline)}</small><em><i class="store-dot ${off}"></i>${status}</em></span></button><button type="button" class="store-app-action" data-store-detail="${a.id}" aria-label="View ${escapeHtml(a.title)} details">Details</button></article>`;
   }
   function storeDetailHtml(a){
     const [status,off]=storeStatus(a);
     const manage=a.external?`<div class="store-detail-section"><h3>Installation</h3><div class="store-card store-detail-facts"><div><strong>Android version</strong><span>${escapeHtml(a.version||'Not published')}</span></div><div><strong>Package</strong><span>${escapeHtml(a.packageName||'Pending')}</span></div><div><strong>Install source</strong><span>Verified APK from the official Sheesh’s Phone repository</span></div></div></div>`:a.installed?`<div class="store-detail-section"><h3>Manage</h3><div class="store-card store-manage">${a.onHome?`<button type="button" class="store-remove" data-store-remove="${a.id}">Remove from home screen</button>`:''}<button type="button" class="store-uninstall" data-store-uninstall="${a.id}">Uninstall app</button></div></div>`:'';
-    const actions=a.external
-      ?`<button type="button" class="store-primary store-primary-internal" data-store-internal="${a.route}" ${a.internalAvailable?'':'disabled'}>Install in Sheesh’s phone</button><button type="button" class="store-secondary store-primary-android" data-store-action="${a.id}" ${!a.available||(a.installed&&!storeNeedsUpdate(a))?'disabled':''}>${!a.available?'Coming soon':a.installed&&!storeNeedsUpdate(a)?'Installed':a.installed?'Update to v'+(a.version||''):'Install in your phone (Android)'}</button>`
-      :`<button type="button" class="store-primary" data-store-action="${a.id}">${a.installed?(a.onHome?'Open app':'Add to home screen'):'Install in Sheesh’s phone'}</button>`;
+    const phoneAvailable=!a.external||a.internalAvailable;
+    const actions=`<button type="button" class="store-primary store-primary-internal" data-store-internal="${a.route}" ${phoneAvailable?'':'disabled'}>${phoneAvailable?'Download in Sheesh’s Phone':'Sheesh’s Phone version not available'}</button>`+
+      (a.external
+        ?`<button type="button" class="store-secondary store-primary-android" data-store-action="${a.id}" ${!a.available||(a.androidInstalled&&!storeNeedsUpdate(a))?'disabled':''}>${!a.available?'Android version not available':a.androidInstalled&&!storeNeedsUpdate(a)?'Installed on Android':a.androidInstalled?'Update in Android to v'+(a.version||''):'Download in Android'}</button>`
+        :`<button type="button" class="store-secondary store-primary-android" disabled>Android version not available</button>`);
     /* Only when an update is waiting: the published notes, in plain consumer
        language, so the page says what is new before anything is downloaded. */
     const whatsNew=a.external&&storeNeedsUpdate(a)
       ?`<div class="store-detail-section store-whatnew"><h3>What’s new in v${escapeHtml(a.version||'')}</h3><ul class="store-card store-highlights">${((a.changelog&&a.changelog.length)?a.changelog:['Bug fixes and improvements.']).map(line=>'<li>'+escapeHtml(line)+'</li>').join('')}</ul></div>`
       :'';
     return `<header class="store-detail-top"><button type="button" data-store-back aria-label="Back to store">‹</button><span>APP DETAILS</span><button type="button" data-store-back aria-label="Close details">×</button></header>`+
-    `<div class="store-detail-body" style="${storeTone(a)}"><div class="store-hero"><span class="store-detail-icon">${storeAppIcon(a)}</span><span class="store-category-label">${escapeHtml(a.category)} · ${a.external?'ANDROID':'SHYTPHONE'}</span><h2>${escapeHtml(a.title)}</h2><p class="store-detail-tagline">${escapeHtml(a.tagline)}</p><span class="store-status"><i class="store-dot ${off}"></i>${status}</span></div>`+
+    `<div class="store-detail-body" style="${storeTone(a)}"><div class="store-hero"><span class="store-detail-icon">${storeAppIcon(a)}</span><span class="store-category-label">${escapeHtml(a.category)} · ${a.external?(a.internalAvailable?'ANDROID + SHYTPHONE':'ANDROID'):'SHYTPHONE'}</span><h2>${escapeHtml(a.title)}</h2><p class="store-detail-tagline">${escapeHtml(a.tagline)}</p><span class="store-status"><i class="store-dot ${off}"></i>${status}</span></div>`+
     `<div class="store-detail-actions">${actions}</div>`+
     whatsNew+
     `<div class="store-detail-section"><h3>About</h3><p class="store-detail-description">${escapeHtml(a.description)}</p></div>`+
@@ -1507,51 +1527,20 @@
     `<div class="store-detail-section"><h3>Good to know</h3><div class="store-card store-detail-facts"><div><strong>${a.external?'Standalone Android app':'Built in'}</strong><span>${a.external?'Runs independently of Sheesh’s Phone':'Designed for Sheesh’s Phone'}</span></div><div><strong>Private by design</strong><span>${a.external?'Uses its own Android app storage':'Uses the phone app’s local storage'}</span></div><div><strong>Separate lifecycle</strong><span>${a.external?'Install and update without updating Sheesh’s Phone':'Managed by the phone launcher'}</span></div></div></div>`+
     manage+`</div>`;
   }
-  /* Sheesh's Phone itself is not in the catalog (it is the catalog), so its own
-     update used to live only in Settings while the store showed none at all.
-     This row makes it explicit: the installed build, the newer one, and a button
-     that opens the same verified update sheet. */
-  let storePhoneUpdateState=null,storePhoneUpdateBusy=false;
-  async function renderStorePhoneUpdate(box){
-    if(!box)return;
-    const api=updater();
-    if(!api){box.hidden=true;return}
-    let state=storePhoneUpdateState;
-    if(!state){try{state=storePhoneUpdateState=await api.getState()}catch(_){box.hidden=true;return}}
-    if(!state){box.hidden=true;return}
-    const installed=state.installedVersionName||'this build';
-    const latest=state.latestVersionName||'—';
-    box.hidden=false;
-    if(state.updateAvailable){
-      box.classList.add('is-available');
-      box.innerHTML=`<div class="store-phone-update-copy"><span class="store-phone-update-tag">Sheesh’s Phone update</span><strong>v${escapeHtml(installed)} → v${escapeHtml(latest)}</strong><small>${state.critical?'Important update · ':''}Updates the phone app itself. Your apps, packs and data stay put.</small></div><button type="button" class="store-primary store-phone-update-action" data-phone-update>Update</button>`;
-    }else{
-      box.classList.remove('is-available');
-      box.innerHTML=`<div class="store-phone-update-copy"><span class="store-phone-update-tag">Sheesh’s Phone</span><strong>v${escapeHtml(installed)}${state.lastSuccessfulCheck?' · up to date':' · not checked yet'}</strong><small>${state.lastSuccessfulCheck?new Date(state.lastSuccessfulCheck).toLocaleString():'Check GitHub for a newer stable build.'}</small></div><button type="button" class="store-secondary store-phone-update-action" data-phone-check ${storePhoneUpdateBusy?'disabled':''}>${storePhoneUpdateBusy?'Checking…':'Check for updates'}</button>`;
-    }
-    const update=box.querySelector('[data-phone-update]');
-    if(update)update.onclick=async()=>{try{const fresh=await api.getState();storePhoneUpdateState=fresh;showUpdateDialog(fresh)}catch(e){storeToast(e?.message||'The update service is unavailable in this build.')}};
-    const check=box.querySelector('[data-phone-check]');
-    if(check)check.onclick=async()=>{
-      if(storePhoneUpdateBusy)return;
-      storePhoneUpdateBusy=true;renderStorePhoneUpdate(box);
-      try{const result=await api.checkForUpdates();storePhoneUpdateState=await api.getState();storePhoneUpdateBusy=false;renderStorePhoneUpdate(box);if(result?.updateAvailable)showUpdateDialog(storePhoneUpdateState);else storeToast('Sheesh’s Phone is up to date.')}
-      catch(e){storePhoneUpdateBusy=false;renderStorePhoneUpdate(box);storeToast(e?.message||'Could not check for updates.')}
-    };
-  }
 
   function renderStore(){
     if(!appStoreView)return;
     const el=id=>document.getElementById(id);
     const cats=el('storeCategories'),list=el('storeList'),featured=el('storeFeatured'),detail=el('storeDetail');
     if(!cats||!list||!featured||!detail)return;
-    renderStorePhoneUpdate(el('storePhoneUpdate'));
+    const search=el('storeSearch');
+    appStoreView.classList.toggle('is-searching',!!storeQuery.trim()||document.activeElement===search);
     const apps=storeApps(),q=storeQuery.trim().toLowerCase();
-    const inFilter=(a,c)=>c==='All'||(c==='Installed'?a.installed:c==='New'?storeIsNew(a):a.category===c);
+    const inFilter=(a,c)=>c==='All'||(c==='Installed'?a.installed||a.androidInstalled:c==='New'?storeIsNew(a):a.category===c);
     cats.innerHTML=storeFilters.map(c=>`<button type="button" data-store-category="${c}" class="${storeFilter===c?'active':''}" aria-pressed="${storeFilter===c}">${c}<i>${apps.filter(a=>inFilter(a,c)).length}</i></button>`).join('');
     appStoreView.querySelectorAll('[data-store-nav]').forEach(button=>button.classList.toggle('active',button.dataset.storeNav===(storeFilter==='Installed'?'you':storeFilter==='New'?'new':'apps')));
     const found=apps.filter(a=>inFilter(a,storeFilter)&&(!q||(a.title+' '+a.category+' '+a.tagline+' '+a.description).toLowerCase().includes(q)));
-    const localApps=apps.filter(a=>!a.external),onHome=localApps.filter(a=>a.onHome).length,sub=el('storeSubtitle');
+    const localApps=apps.filter(a=>!a.external||a.internalAvailable),onHome=localApps.filter(a=>a.onHome).length,sub=el('storeSubtitle');
     if(sub)sub.textContent=localApps.length?onHome+' of '+localApps.length+' built-in apps on your home screen':'Browse standalone Android apps and built-in experiences.';
     const clear=el('storeSearchClear');if(clear)clear.hidden=!storeQuery;
     const picks=q||storeFilter!=='All'?[]:storeFeaturedRoutes.map(r=>apps.find(a=>a.route===r)).filter(Boolean);
@@ -1581,9 +1570,9 @@
     const internal=t.closest('[data-store-internal]');
     if(internal){
       const route=internal.dataset.storeInternal;
-      if(!route||!window.ShytphoneLauncher?.install(route)){storeToast('This app is not available inside Sheesh’s Phone yet.');return}
-      const obtained=storeApps().find(x=>x.external&&x.route===route);
-      if(obtained)dropFromStoreNew(obtained.id);
+      const phoneApp=storeApps().find(x=>x.route===route);
+      if(!route||!phoneApp||!window.ShytphoneLauncher?.install(phoneApp.id)){storeToast('This app is not available inside Sheesh’s Phone yet.');return}
+      if(phoneApp.external)dropFromStoreNew(phoneApp.androidId||phoneApp.id);
       storeSelected=null;renderStore();closeApp();openApp(route);return;
     }
     const action=t.closest('[data-store-action]');
@@ -1593,15 +1582,15 @@
         const installer=window.Capacitor?.Plugins?.Shytstore;
         if(!installer?.installApk){storeToast('Android installer is unavailable in this build.');return}
         const startInstall=()=>{
-          action.disabled=true;action.textContent=a.installed?'Updating…':'Preparing…';
+          action.disabled=true;action.textContent=a.androidInstalled?'Updating…':'Preparing…';
           installer.installApk({url:a.apkUrl,sha256:a.sha256,packageName:a.packageName,versionCode:a.versionCode}).then(result=>{
-            if(result?.permissionRequired){storeToast('Allow Shytstore to install apps, then tap '+(a.installed?'Update':'Install')+' again.');action.disabled=false;action.textContent=storeActionLabel(a);return}
-            if(result?.sessionStarted){storeToast(a.installed?'Updating '+a.title+' to v'+a.version+'.':'Android is asking you to confirm this install.');pollStoreInstall(result.sessionId,action,a);return}
+            if(result?.permissionRequired){storeToast('Allow Shytstore to install apps, then tap '+(a.androidInstalled?'Update':'Download')+' again.');action.disabled=false;action.textContent=storeActionLabel(a);return}
+            if(result?.sessionStarted){storeToast(a.androidInstalled?'Updating '+a.title+' to v'+a.version+'.':'Android is asking you to confirm this install.');pollStoreInstall(result.sessionId,action,a);return}
             if(result?.installerLaunched){storeToast('Android installer opened. Confirm installation there.');return}
             storeToast('Android installer was not opened.');renderStore();
           }).catch(error=>{storeToast(error?.message||'APK installation failed.');renderStore()});
         };
-        if(a.installed){storeUpdateSheet(a,startInstall);return}
+        if(a.androidInstalled){storeUpdateSheet(a,startInstall);return}
         startInstall();
         return;
       }
@@ -1617,7 +1606,10 @@
     if(t.closest('#storeSearchClear')){storeQuery='';const s=document.getElementById('storeSearch');if(s){s.value='';s.focus()}renderStore();return}
     const item=t.closest('[data-store-detail]');if(item){storeSelected=item.dataset.storeDetail;renderStore();const d=document.getElementById('storeDetail');if(d)d.scrollTop=0}
   });
-  document.getElementById('storeSearch')?.addEventListener('input',e=>{storeQuery=e.target.value;renderStore()});
+  const storeSearchInput=document.getElementById('storeSearch');
+  storeSearchInput?.addEventListener('focus',()=>appStoreView?.classList.add('is-searching'));
+  storeSearchInput?.addEventListener('blur',()=>appStoreView?.classList.toggle('is-searching',!!storeQuery.trim()));
+  storeSearchInput?.addEventListener('input',e=>{storeQuery=e.target.value;renderStore()});
   appStoreView?.addEventListener('keydown',e=>{if(e.key==='Escape'&&storeSelected){e.stopPropagation();storeSelected=null;renderStore()}});
 
   const rumiPending = new Map();

@@ -27,9 +27,9 @@ test('standalone apps never become the latest release that the phone updater rea
 
 test('ShytStore exposes both installation destinations for cross-platform apps', () => {
   assert.match(storeJs, /data-store-internal/);
-  assert.match(storeJs, /Install in Sheesh’s phone/);
-  assert.match(storeJs, /Install in your phone \(Android\)/);
-  assert.match(storeJs, /window\.ShytphoneLauncher\?\.install\(route\)/);
+  assert.match(storeJs, /Download in Sheesh’s Phone/);
+  assert.match(storeJs, /Download in Android/);
+  assert.match(storeJs, /window\.ShytphoneLauncher\?\.install\(phoneApp\.id\)/);
   assert.match(storeJs, /installer\.installApk/);
   assert.match(storeHtml, /class="store-bottom-nav"/);
   assert.match(storeJs, /data-store-nav/);

@@ -34,18 +34,18 @@ test('the Games tab is replaced by a New feed', () => {
 test('new apps and pending updates feed New, and leave it once obtained', () => {
   assert.match(storeJs, /function storeIsNew\(a\)\{/, 'one shared answer to "is this new?"');
   assert.match(storeJs, /if\(storeNeedsUpdate\(a\)\)return true;/, 'an app with an update waiting shows up immediately');
-  assert.match(storeJs, /storeNewPrefs\(\)\.fresh\.includes\(a\.id\)/, 'a newly added, not-yet-downloaded app shows up too');
+  assert.match(storeJs, /storeNewPrefs\(\)\.fresh\.includes\(a\.androidId\|\|a\.id\)/, 'a newly added, not-yet-downloaded app shows up too');
   assert.match(storeJs, /if\(!a\|\|!a\.external\)return false;/, 'only downloadable apps take part');
   // First successful refresh with apps is the baseline: nothing already listed is new.
   assert.match(storeJs, /prefs\.seeded=true;prefs\.known=ids\.slice\(\);prefs\.fresh=\[\];changed=true;/);
   // Apps that appear later become fresh.
   assert.match(storeJs, /ids\.forEach\(id=>\{if\(!prefs\.known\.includes\(id\)\)\{prefs\.known\.push\(id\);prefs\.fresh\.push\(id\);changed=true\}\}\)/);
   // Downloaded apps are pruned on every catalog refresh…
-  assert.match(storeJs, /reconcileStoreNew\(mapped\.map\(app=>app\.id\),new Set\(mapped\.filter\(app=>app\.installed\)\.map\(app=>app\.id\)\)\)/);
+  assert.match(storeJs, /reconcileStoreNew\(mapped\.map\(app=>app\.androidId\),new Set\(mapped\.filter\(app=>app\.androidInstalled\)\.map\(app=>app\.androidId\)\)\)/);
   // …the moment Android confirms the install…
-  assert.match(storeJs, /if\(result\?\.installed\)\{dropFromStoreNew\(app\.id\)/);
+  assert.match(storeJs, /if\(result\?\.installed\)\{dropFromStoreNew\(app\.androidId\|\|app\.id\)/);
   // …and when the in-phone target is installed from the detail page.
-  assert.match(storeJs, /if\(obtained\)dropFromStoreNew\(obtained\.id\)/);
+  assert.match(storeJs, /if\(phoneApp\.external\)dropFromStoreNew\(phoneApp\.androidId\|\|phoneApp\.id\)/);
   // The feed survives restarts as UI state only.
   assert.match(storeJs, /const storeNewKey='shytstore\.new\.v1'/);
   assert.match(storeJs, /localStorage\.setItem\(storeNewKey/);

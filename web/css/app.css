@@ -2648,17 +2648,8 @@ body[data-theme="light"] #appStoreView{--st-bg:#101010;--st-surface:#1b1b1b;--st
 .store-update-fine{margin:0 0 16px;color:#8f8aa2;font-size:11px;line-height:1.5}
 .store-update-actions{display:flex;gap:8px;justify-content:flex-end}
 
-/* Sheesh's Phone update row in Shytstore: the store never hid the phone's own
-   update behind Settings. */
-#appStoreView .store-phone-update{
-  display:flex;align-items:center;gap:14px;justify-content:space-between;
-  margin:10px 0 4px;padding:14px 16px;border-radius:18px;
-  background:#15121d;border:1px solid #262233;
-}
-#appStoreView .store-phone-update[hidden]{display:none}
-#appStoreView .store-phone-update.is-available{border-color:#3b3357;background:linear-gradient(180deg,#1b1728,#14111d)}
-#appStoreView .store-phone-update-copy{display:grid;gap:3px;min-width:0}
-#appStoreView .store-phone-update-tag{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:#9a92b4}
-#appStoreView .store-phone-update-copy strong{font-size:14.5px;color:#f2eefb}
-#appStoreView .store-phone-update-copy small{font-size:12px;color:#9a92b4;line-height:1.35}
-#appStoreView .store-phone-update-action{flex:none;white-space:nowrap}
+/* Keep category and bottom navigation out of the way while the search keyboard is open. */
+#appStoreView.is-searching .store-categories,
+#appStoreView.is-searching .store-bottom-nav{display:none!important}
+#appStoreView.is-searching .store-scroll{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+#appStoreView.is-searching .store-featured{margin-top:8px}

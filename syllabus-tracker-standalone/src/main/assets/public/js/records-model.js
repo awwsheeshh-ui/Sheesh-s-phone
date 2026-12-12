@@ -17,7 +17,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const SCHEMA_VERSION = 2;
+  const SCHEMA_VERSION = 3;
   const STORAGE_KEY = 'progress-records-v1';
   const SUBJECTS = ['biology', 'chemistry', 'physics', 'custom'];
   const SUBJECT_LABELS = { biology: 'Biology', chemistry: 'Chemistry', physics: 'Physics', custom: 'Custom' };
@@ -195,11 +195,12 @@
     return link.goal;
   }
 
-  function linkToTodo(entity, todoId, todoTitle = '') {
+  function linkToTodo(entity, todoId, todoTitle = '', mode = 'associated-task') {
     const id = text(todoId);
     if (!id) return null;
     const link = ensureLink(entity);
-    link.todo = { id, title: text(todoTitle) };
+    // Existing links migrate as associations, never as implicit chapter completion.
+    link.todo = { id, title: text(todoTitle), mode: mode === 'chapter-completion' ? mode : 'associated-task' };
     return link.todo;
   }
 
@@ -231,28 +232,29 @@
   }
 
   /** Entities whose completion changed, described for a goal progress push. */
-  function goalProgress(db, goalId) {
-    const id = text(goalId);
-    if (!id) return null;
-    let total = 0;
-    let done = 0;
-    eachEntity(db, (entity, kind) => {
+  function goalSources(db, goalId) {
+    const id = text(goalId), sources = new Map();
+    if (!id) return [];
+    eachEntity(db, (entity, kind, syllabus, parent) => {
       if (entity?.link?.goal?.id !== id) return;
-      total += 1;
       if (kind === 'subject') {
-        // A subject link tracks its chapters: progress is completed chapters.
-        const chapters = list(entity.chapters);
-        total -= 1;
-        total += chapters.length;
-        done += chapters.filter(chapter => chapterComplete(chapter)).length;
+        // A subject is a container: chapter records are the units, never both.
+        for (const chapter of list(entity.chapters)) sources.set('tracker:chapter:' + chapter.id, { ref: 'tracker:chapter:' + chapter.id, title: entity.name + ' · ' + chapter.name, done: chapterComplete(chapter) });
       } else if (kind === 'chapter') {
-        if (chapterComplete(entity)) done += 1;
-      } else if (entity.done) {
-        done += 1;
+        // Prefer the chapter source if both its subject and chapter are linked.
+        sources.set('tracker:chapter:' + entity.id, { ref: 'tracker:chapter:' + entity.id, title: entity.name, done: chapterComplete(entity) });
+      } else {
+        sources.set('tracker:task:' + entity.id, { ref: 'tracker:task:' + entity.id, title: entity.name, done: !!entity.done });
       }
     });
-    if (!total) return null;
-    return { goalId: id, total, done, progress: Math.round((done / total) * 100) };
+    return [...sources.values()];
+  }
+
+  function goalProgress(db, goalId) {
+    const id = text(goalId), sources = goalSources(db, id);
+    if (!id || !sources.length) return null;
+    const done = sources.filter(source => source.done).length;
+    return { goalId: id, total: sources.length, done, progress: Math.round((done / sources.length) * 100) };
   }
 
   function linkedTodos(db) {
@@ -274,17 +276,19 @@
     const entities = linkedTodos(db).get(text(todoId)) || [];
     const changed = [];
     for (const entity of entities) {
-      const was = entity.subtasks ? !!entity.manualComplete || (entity.subtasks.length > 0 && entity.subtasks.every(task => task.done)) : !!entity.done;
+      const isChapter = Array.isArray(entity.subtasks);
+      // A generic association is contextual only. Whole-chapter completion is
+      // opt-in via the explicit chapter-completion link mode.
+      if (isChapter && entity.link?.todo?.mode !== 'chapter-completion') continue;
+      const was = isChapter ? chapterComplete(entity) : !!entity.done;
       if (was === !!completed) continue;
-      if (entity.subtasks) {
-        // A chapter/subject todo mirrors the whole unit: completing it completes
-        // every task instance, reopening it reopens them.
+      if (isChapter) {
         entity.manualComplete = !!completed;
         if (list(entity.subtasks).length) for (const task of entity.subtasks) setTaskDone(task, !!completed, at);
-      } else {
-        setTaskDone(entity, !!completed, at);
-      }
-      changed.push({ id: entity.id, name: text(entity.name), completed: !!completed, kind: entity.subtasks ? 'chapter' : 'task' });
+        entity.events = list(entity.events);
+        entity.events.push({ done: !!completed, at, source: 'todo:' + text(todoId) });
+      } else {setTaskDone(entity, !!completed, at);entity.todoLinkedCompletionOnly=true;}
+      changed.push({ id: entity.id, name: text(entity.name), completed: !!completed, kind: isChapter ? 'chapter' : 'task' });
     }
     return changed;
   }
@@ -301,10 +305,8 @@
   function todoPatchFor(entity) {
     const todoId = entity?.link?.todo?.id;
     if (!todoId) return null;
-    if (list(entity.subtasks).length) {
-      const completed = entity.subtasks.every(task => task.done);
-      return { id: todoId, changes: { completed } };
-    }
+    if (Array.isArray(entity.subtasks) && entity.link?.todo?.mode !== 'chapter-completion') return null;
+    if (list(entity.subtasks).length) return { id: todoId, changes: { completed: chapterComplete(entity) } };
     return { id: todoId, changes: { completed: !!entity.done } };
   }
 
@@ -326,7 +328,7 @@
 
   function normalizeDb(raw) {
     const source = isObject(raw) ? raw : {};
-    return {
+    const db = {
       schemaVersion: SCHEMA_VERSION,
       trackers: list(source.trackers),
       syllabi: list(source.syllabi),
@@ -335,6 +337,14 @@
       templates: normalizeTemplates(source.templates),
       subjectDefaults: normalizeDefaults(source.subjectDefaults)
     };
+    // Additive v3 migration: old links remain attached and retain IDs, but a
+    // chapter To-do is no longer assumed to mean whole-chapter completion.
+    eachEntity(db, entity => {
+      if (isObject(entity?.link?.todo) && !['associated-task', 'chapter-completion'].includes(entity.link.todo.mode)) {
+        entity.link.todo.mode = 'associated-task';
+      }
+    });
+    return db;
   }
 
   /** True when normalizeDb would add fields a stored record does not carry yet. */
@@ -447,7 +457,7 @@
   function chapterComplete(chapter) {
     if (!isObject(chapter)) return false;
     const tasks = list(chapter.subtasks);
-    return !!chapter.manualComplete || (tasks.length > 0 && tasks.every(task => task.done));
+    return !!chapter.manualComplete || (tasks.length > 0 && tasks.every(task => task.done && !task.todoLinkedCompletionOnly));
   }
 
   return {
@@ -475,6 +485,7 @@
     unlinkGoal,
     unlinkTodo,
     goalProgress,
+    goalSources,
     linkedGoals,
     linkedTodos,
     applyTodoState,

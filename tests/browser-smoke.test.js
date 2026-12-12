@@ -6,7 +6,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 const activeDoms=new Set();
 afterEach(()=>{for(const dom of activeDoms){dom.window.close();activeDoms.delete(dom)}});
 
-function makeApp({initial={},call}={}) {
+function makeApp({initial={},call,plugins={}}={}) {
   const errors=[];
   const virtualConsole=new VirtualConsole();virtualConsole.on('jsdomError',err=>errors.push(err));
   const dom=new JSDOM(readFileSync('web/index.html','utf8'),{url:'https://shytphone.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole});
@@ -17,7 +17,7 @@ function makeApp({initial={},call}={}) {
     const defaults={preferences:{data:null,revision:0},goals:{goals:[],tasks:[],revision:0},todos:{data:null,revision:0},notes:{notes:[],updatedAt:0},journal:{entries:[],updatedAt:0},shytlyf:{data:null,updatedAt:0}};
     cb(null,defaults[name]||{ok:true});
   })}}};
-  window.confirm=()=>true;window.alert=()=>{};window.prompt=()=>null;
+  window.confirm=()=>true;window.alert=()=>{};window.prompt=()=>null;window.Capacitor={Plugins:plugins};
   for(const file of ['launcher','app','music','goals','preferences'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
   return {dom,window,errors};
 }
@@ -279,18 +279,43 @@ test('real DOM: Shyt Store lists built-in apps and reinstalls a removed home sho
   assert.equal(shortcut.hidden,true);
   d.querySelector('[data-open="appstore"]').click();
   assert.match(d.getElementById('storeList').textContent,/Notes/);
-  const get=d.querySelector('[data-store-action="'+notes.id+'"]');assert.notEqual(get.textContent,'Open');get.click();
-  assert.equal(shortcut.hidden,false);
-  assert.equal(d.querySelector('[data-store-action="'+notes.id+'"]').textContent,'Open');
   d.querySelector('[data-store-detail="'+notes.id+'"]').click();
   assert.equal(d.getElementById('appStoreView').classList.contains('is-detail'),true);
   assert.match(d.getElementById('storeDetail').textContent,/Private by design/);
+  assert.match(d.getElementById('storeDetail').textContent,/Download in Sheesh’s Phone/);
+  assert.match(d.getElementById('storeDetail').textContent,/Android version not available/);
+  d.querySelector('[data-store-internal="notes"]').click();
+  assert.equal(shortcut.hidden,false);
+  d.querySelector('[data-open="appstore"]').click();
+  d.querySelector('[data-store-detail="'+notes.id+'"]').click();
   d.querySelector('[data-store-back]').click();
   assert.equal(d.getElementById('appStoreView').classList.contains('is-detail'),false);
   assert.equal(errors.length,0);
   }finally{dom.window.close()}
 });
 
+
+test('real DOM: Android editions merge into the phone app and unavailable downloads stay disabled',async()=>{
+  const manifest={schemaVersion:1,apps:[{id:'notes',name:'Notes',category:'Productivity',description:'Notes for Android.',iconUrl:null,changelog:[],platforms:{internal:{available:true},android:{available:false,status:'coming_soon',packageName:'com.awwsheeshh.notes',versionCode:1,apkUrl:null,sha256:null}}}]};
+  const {dom,window,errors}=makeApp({plugins:{Shytstore:{async refreshCatalog(){return {manifest}},async getInstalledState(){return {installed:false}}}}});
+  const d=window.document;
+  try{
+    d.querySelector('[data-open="appstore"]').click();
+    await new Promise(resolve=>setTimeout(resolve,20));
+    const notes=window.ShytphoneLauncher.apps().find(app=>app.route==='notes');
+    const rows=[...d.querySelectorAll('.store-app-row')].filter(row=>row.querySelector('.store-app-main')?.dataset.storeDetail===notes.id);
+    assert.equal(rows.length,1,'Notes appears once, with the Android edition merged');
+    rows[0].querySelector('.store-app-main').click();
+    const detail=d.getElementById('storeDetail');
+    const phone=detail.querySelector('[data-store-internal="notes"]');
+    const android=detail.querySelector('.store-primary-android');
+    assert.equal(phone.textContent,'Download in Sheesh’s Phone');
+    assert.equal(phone.disabled,false);
+    assert.equal(android.textContent,'Android version not available');
+    assert.equal(android.disabled,true);
+    assert.equal(errors.length,0,errors.map(error=>error.message).join('; '));
+  }finally{dom.window.close()}
+});
 
 test('Notes: long-press selection supports bulk deleting multiple notes',()=>{
   const notes=[{id:'one',title:'First',content:'A'},{id:'two',title:'Second',content:'B'},{id:'three',title:'Third',content:'C'}];

@@ -1,0 +1,34 @@
+GOALS 2.0 — IMPLEMENTATION / TESTING LOG
+Date: 2026-12-11 UTC
+Branch: arena/20624264-sheesh-s-phone
+
+IMPLEMENTED
+- Extended the existing Goals app with Overview, Subgoals, Tasks, and Achievements sections; retained its current detail shell, existing task flow, local/cloud Goal save path, and embedded Shyt Lyf lifecycle.
+- Added editable, nested, reorderable subgoals and Goal-task-to-subgoal assignment. Goal task records stay in the existing account-scoped Goal task collection.
+- Added a stable source contribution snapshot API for Tracker-linked Goal records. Tracker subjects expand to chapter units; the subject/chapter duplicate collapses by the chapter's stable ID. Goal progress is recalculated from equal-weight active units: milestones, top-level subgoals (including their child tasks), unassigned Goal tasks, and linked Tracker sources. Completed source history is retained while a source reopens; a stable completion key prevents repeat sync from duplicating achievements.
+- Connected Tracker saves and To-Do events to refresh Goal source snapshots. The event path is state-based and idempotent; reopening removes the completion contribution instead of accumulating negative/incremental deltas.
+- Added Tracker link modes. A regular To-Do association is contextual and cannot mark a chapter complete; only the explicit “This To-do is the chapter completion task” mode can complete/reopen a whole chapter. To-Do completion on a Tracker subtask is marked as task-only until the Tracker task itself is explicitly completed, preventing an accidental chapter roll-up.
+- Bumped Tracker model schema to v3. Existing Tracker/To-Do/Goal IDs, histories, and entities are retained. Legacy chapter To-Do links migrate additively to association-only mode; users can explicitly opt into chapter completion afterward.
+- Kept the standalone Tracker JS assets in sync with the integrated app.
+
+ARCHITECTURE / DEDUPLICATION
+- Tracker is authoritative for Tracker records and publishes a full current source snapshot, not a progress delta. Goal tasks and milestones remain authoritative in the existing Goals/To-Do records.
+- `tracker:chapter:<chapter-id>` and `tracker:task:<task-id>` are stable source references. Source maps collapse repeated references and progress is recomputed from current `done` states.
+- A first completion creates one durable achievement keyed by `complete:<source-ref>`. Reopen/recomplete changes live progress but does not create duplicate achievements for the same source.
+- Existing Goal cloud snapshots include the added progress source and achievement fields automatically. Existing account-scoped Goal and Tracker local-storage keys are unchanged.
+
+TESTING
+- `npm test`: PASS — 608 tests, 608 passed, 0 failed.
+- Targeted Goal/Tracker/standalone run: PASS — 35 tests, 35 passed.
+- `npm run check`: PASS.
+- `git diff --check`: PASS.
+- Coverage added for schema-v3 migration and record-ID preservation, associated-vs-explicit chapter completion, Tracker/To-Do completion and reopening, duplicate source references, stable source IDs, Goal detail sections, progress reversal, and duplicate-achievement prevention.
+
+NOT YET VERIFIED / DELIVERED
+- Four actual rendered screenshots (Overview, Subgoals, Tasks, Achievements) are not included. This workspace exposes a live web preview but no browser screenshot/capture tool, so no synthetic image is being passed off as a screenshot. The preview server is available on port 4173.
+- Tracker records themselves use the existing account-scoped local storage; this change did not introduce a new cross-device Tracker cloud endpoint. Derived Goal source/progress state is saved through the existing Goal sync. A real multi-device cloud round-trip remains a manual integration check.
+- Android-native rendering and live To-Do/Tracker event flows should be checked in the target runtime in addition to the passing automated suite.
+
+PATCH / PR
+- A focused patch is provided separately as `GOALS_2.patch` after final diff capture.
+- PR status should be reported only after the branch push and PR creation are confirmed; do not infer it from a successful local test run.

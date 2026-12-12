@@ -10,7 +10,7 @@ let db=blankDb(),page='home',tid=null,rid=null,sid=null,subid=null,cid=null,mark
 /* Same account-scoped `progress-records-v1` key as before: the model only adds
    templates, subject defaults and link metadata next to the existing data. */
 try{const raw=JSON.parse(localStorage.getItem(key)||'{}');db=M?M.normalizeDb(raw):Object.assign(blankDb(),raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{});}catch(_){}
-const save=()=>localStorage.setItem(key,JSON.stringify(db)),t=()=>db.trackers.find(x=>x.id===tid),r=()=>t()?.records.find(x=>x.id===rid);
+const save=()=>{localStorage.setItem(key,JSON.stringify(db));syncGoalSources()},t=()=>db.trackers.find(x=>x.id===tid),r=()=>t()?.records.find(x=>x.id===rid);
 const date=d=>d?new Date(d+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'No date';
 const metrics=x=>(x.fields||[]).filter(f=>f.type==='number');
 function head(title,sub,action=''){return '<header class="rc-top"><button class="rc-back" data-back>‹</button><div><h1>'+esc(title)+'</h1><p class="rc-muted">'+esc(sub||'')+'</p></div>'+action+'</header>'}
@@ -106,7 +106,7 @@ sheet('Edit record',body,m=>{const f=m.querySelector('form');q.title=f.elements.
 // SYLLABUS TRACKER — stored separately from custom progress trackers.
 const subjectsOf=x=>Array.isArray(x.subjects)?x.subjects:[];
 const allChapters=x=>x.mode==='subjects'?subjectsOf(x).flatMap(a=>a.chapters||[]):(x.chapters||[]);
-const chapterDone=c=>!!c.manualComplete||((c.subtasks||[]).length>0&&(c.subtasks||[]).every(q=>q.done));
+const chapterDone=c=>!!c.manualComplete||((c.subtasks||[]).length>0&&(c.subtasks||[]).every(q=>q.done&&!q.todoLinkedCompletionOnly));
 function syllabusCounts(x){const a=allChapters(x);return {total:a.length,done:a.filter(chapterDone).length,partial:a.filter(c=>!chapterDone(c)&&(c.subtasks||[]).some(q=>q.done)).length}}
 const syllabus=()=>db.syllabi.find(x=>x.id===sid),subject=()=>subjectsOf(syllabus()||{}).find(x=>x.id===subid),chapter=()=>{const x=syllabus();return x?.mode==='subjects'?subject()?.chapters?.find(q=>q.id===cid):x?.chapters?.find(q=>q.id===cid)};
 function completionEvent(c,was){const now=chapterDone(c);if(now!==was){c.events=c.events||[];c.events.push({done:now,at:new Date().toISOString()})}}
@@ -155,7 +155,7 @@ root.innerHTML=head(c.name,'Chapter details','<button class="rc-action" data-cha
 '<div class="rc-panel"><div class="rc-section"><strong>Links</strong><span class="rc-muted">'+(c.link?.goal||c.link?.todo?'Synced':(window.ShytphoneGoals||window.ShytphoneTodos?'Not linked':'Open Sheesh’s Phone to link'))+'</span></div>'+linkRows(c,'chapter')+'<button class="rc-action rc-wide" data-chapter-link>Link this chapter to a Goal or To-do</button></div>'+
 '<div class="rc-panel"><div class="rc-section"><strong>Chapter completion</strong><span class="rc-muted">'+(complete?'Completed':'Incomplete')+'</span></div><button class="rc-action rc-wide" data-manual>'+ (c.manualComplete?'Remove manual completion':'Mark chapter complete manually')+'</button></div>'+
 '<div class="rc-panel"><strong>Completion history</strong>'+(events.length?events.map(e=>'<div class="rc-history"><span>'+(e.done?'Chapter completed':'Chapter reopened')+'</span><small>'+esc(new Date(e.at).toLocaleString())+'</small></div>').join(''):'<p class="rc-muted">No chapter completion events yet.</p>')+'</div>';
-root.querySelector('[data-back]').onclick=()=>{page=x.mode==='subjects'?'syllabusSubject':'syllabus';render()};root.querySelector('[data-chapter-edit]').onclick=()=>editChapter(x,c);root.querySelector('[data-add-task]').onclick=()=>addTaskSheet(c);root.querySelectorAll('[data-toggle-task]').forEach(b=>b.onclick=()=>{const q=tasks.find(z=>z.id===b.dataset.toggleTask),was=chapterDone(c);q.done=!q.done;q.history=q.history||[];q.history.push({done:q.done,at:new Date().toISOString()});completionEvent(c,was);save();pushSync(q);pushSync(c);render()});root.querySelector('[data-manual]').onclick=()=>{const was=chapterDone(c);c.manualComplete=!c.manualComplete;completionEvent(c,was);save();pushSync(c);render()};root.querySelector('[data-chapter-link]').onclick=()=>linkSheet(c,'chapter');root.querySelectorAll('[data-task-link]').forEach(b=>b.onclick=()=>{const q=tasks.find(z=>z.id===b.dataset.taskLink);if(q)linkSheet(q,'task')});root.querySelectorAll('[data-task-edit]').forEach(b=>b.onclick=()=>editTask(c,b.dataset.taskEdit))
+root.querySelector('[data-back]').onclick=()=>{page=x.mode==='subjects'?'syllabusSubject':'syllabus';render()};root.querySelector('[data-chapter-edit]').onclick=()=>editChapter(x,c);root.querySelector('[data-add-task]').onclick=()=>addTaskSheet(c);root.querySelectorAll('[data-toggle-task]').forEach(b=>b.onclick=()=>{const q=tasks.find(z=>z.id===b.dataset.toggleTask),was=chapterDone(c);q.done=!q.done;q.todoLinkedCompletionOnly=false;q.history=q.history||[];q.history.push({done:q.done,at:new Date().toISOString()});completionEvent(c,was);save();pushSync(q);pushSync(c);render()});root.querySelector('[data-manual]').onclick=()=>{const was=chapterDone(c);c.manualComplete=!c.manualComplete;completionEvent(c,was);save();pushSync(c);render()};root.querySelector('[data-chapter-link]').onclick=()=>linkSheet(c,'chapter');root.querySelectorAll('[data-task-link]').forEach(b=>b.onclick=()=>{const q=tasks.find(z=>z.id===b.dataset.taskLink);if(q)linkSheet(q,'task')});root.querySelectorAll('[data-task-edit]').forEach(b=>b.onclick=()=>editTask(c,b.dataset.taskEdit))
 }
 function editChapter(x,c){const body='<form class="rc-form"><label>Chapter name<input name="name" value="'+esc(c.name)+'"></label><button type="button" class="rc-action" data-delete-chapter>Delete chapter</button></form>';sheet('Edit chapter',body,m=>{c.name=m.querySelector('[name=name]').value.trim()||c.name;save();modal.remove();render()});modal.querySelector('[data-delete-chapter]').onclick=()=>{if(confirm('Delete this chapter and its completion history?')){if(x.mode==='subjects'){const a=subject();a.chapters=a.chapters.filter(q=>q.id!==c.id);page='syllabusSubject'}else{x.chapters=x.chapters.filter(q=>q.id!==c.id);page='syllabus'}save();modal.remove();render()}}}
 function addTask(c){addTaskSheet(c)}
@@ -408,33 +408,40 @@ if(!goals.length&&!todos.length&&!window.ShytphoneTodos?.create){sheet('Links', 
 const body='<form class="rc-form">'+
 '<label>Goal<select name="goal"><option value="">No Goal link</option>'+goalOpts+'</select></label>'+
 '<label>To-do item<select name="todo"><option value="">No To-do link</option>'+todoOpts+'</select></label>'+
+(label==='chapter'?'<label>To-do behavior<select name="todoMode"><option value="associated-task" '+(entity.link?.todo?.mode!=='chapter-completion'?'selected':'')+'>Association only — never completes the chapter</option><option value="chapter-completion" '+(entity.link?.todo?.mode==='chapter-completion'?'selected':'')+'>This To-do is the chapter completion task</option></select></label>':'')+
 (window.ShytphoneTodos?.create?'<label class="rc-check-row"><input type="checkbox" name="createTodo"> Create a To-do for this '+esc(label)+' if none is linked</label>':'')+
-'<p class="rc-muted">Completing the tracker item updates its To-do and the linked Goal. Completing the To-do completes the tracker item.</p></form>';
+'<p class="rc-muted">Task associations remain separate from chapter completion. Only the explicit “chapter completion task” mode can complete or reopen the whole chapter.</p></form>';
 sheet('Links · '+esc(entity.name||label),body,m=>{
 const goalId=m.querySelector('[name=goal]').value,goal=goals.find(g=>g.id===goalId);
 if(goal)M.linkToGoal(entity,goal.id,goal.title);else M.unlinkGoal(entity);
 const todoId=m.querySelector('[name=todo]').value,todo=todos.find(t=>t.id===todoId);
-if(todo)M.linkToTodo(entity,todo.id,todo.title);else if(!todoId&&m.querySelector('[name=createTodo]')?.checked){
+if(todo)M.linkToTodo(entity,todo.id,todo.title,m.querySelector('[name=todoMode]')?.value||'associated-task');else if(!todoId&&m.querySelector('[name=createTodo]')?.checked){
   const created=window.ShytphoneTodos?.create?.({title:entity.name||('Syllabus Tracker · '+label),completed:false,subtasks:[]});
-  if(created?.id)M.linkToTodo(entity,created.id,created.title||entity.name||label)}
+  if(created?.id)M.linkToTodo(entity,created.id,created.title||entity.name||label,m.querySelector('[name=todoMode]')?.value||'associated-task')}
 else if(!todoId)M.unlinkTodo(entity);
 save();pushSync(entity);modal.remove();render()})
 }
 
 /* ------------------------------------------------------------- sync bridge */
 
+function syncGoalSources(){
+if(!M)return;
+const goals=window.ShytphoneGoals;
+for(const goal of goals?.list?.()||[]){try{goals.replaceProgressSources?.(goal.id,M.goalSources(db,goal.id))}catch(_){}}
+}
 function pushSync(entity){
 if(!entity||!M)return;
-const plan=M.syncPlan(db,entity),todos=window.ShytphoneTodos,goals=window.ShytphoneGoals;
+const plan=M.syncPlan(db,entity),todos=window.ShytphoneTodos;
 for(const patch of plan.todos){try{todos?.update?.(patch.id,patch.changes)}catch(_){}}
-for(const goal of plan.goals){try{goals?.setProgressFromRumi?.(goal.goalId,goal.progress)}catch(_){}}
+syncGoalSources();
 }
 
 /* To-do → tracker. ShytphoneTodos.update publishes task events; applying them is
    idempotent, so the tracker → To-do write above cannot bounce back. */
 function initSync(){
 const integration=window.RumiIntegration;
-if(!integration?.subscribe||!M)return;
+if(!integration?.subscribe){window.addEventListener('load',initSync,{once:true});return}
+if(!M)return;
 try{integration.subscribe(event=>{
  if(!event||typeof event.type!=='string')return;
  if(event.type!=='task.completed'&&event.type!=='task.updated'&&event.type!=='task.created')return;
@@ -442,11 +449,10 @@ try{integration.subscribe(event=>{
  const changed=M.applyTodoState(db,task.id,!!task.completed);
  if(!changed.length)return;
  save();
- const goals=new Set();
- for(const item of changed){M.eachEntity(db,(entity)=>{if(entity?.link?.goal?.id)goals.add(entity.link.goal.id)})}
- for(const id of goals){const progress=M.goalProgress(db,id);if(progress)try{window.ShytphoneGoals?.setProgressFromRumi?.(id,progress.progress)}catch(_){}}
+ syncGoalSources();
  if(page==='syllabusChapter'||page==='syllabusSubject'||page==='syllabus')render();
 })}catch(_){}
+syncGoalSources();
 }
 
 /* ------------------------------------------------------------ data import */

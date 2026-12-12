@@ -90,7 +90,8 @@ test('applying a template never mutates the template or existing chapter tasks',
 test('Goals and To-do integration is wired through the existing public APIs', () => {
   assert.match(records, /window\.ShytphoneGoals/);
   assert.match(records, /window\.ShytphoneTodos/);
-  assert.match(records, /setProgressFromRumi/);
+  assert.match(records, /replaceProgressSources/);
+  assert.match(model, /function goalSources\(/);
   assert.match(records, /\.update\?\.\(patch\.id,patch\.changes\)/);
   assert.match(records, /RumiIntegration/);
   assert.match(records, /integration\.subscribe/);
@@ -103,7 +104,7 @@ test('Goals and To-do integration is wired through the existing public APIs', ()
   assert.match(model, /function unlinkTodo\(/);
   // Links live on the entity, so repeated links replace instead of duplicating.
   assert.match(model, /link\.goal = \{ id, title: text\(goalTitle\) \}/);
-  assert.match(model, /link\.todo = \{ id, title: text\(todoTitle\) \}/);
+  assert.match(model, /link\.todo = \{ id, title: text\(todoTitle\), mode:/);
 });
 
 test('backup, export and import keep templates, defaults and links', () => {
@@ -240,11 +241,11 @@ test('the Shytstore catalog lists Syllabus Tracker independently', () => {
 });
 
 test('Shytstore shows per-app identity, updates with a changelog, and keeps progress', () => {
-  assert.match(appJs, /const StoreRoutes=\{'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare'\}/, 'remote apps map to their own in-phone route');
+  assert.match(appJs, /const StoreRoutes=\{'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare','music-v2':'musicV2','toolbox':'toolbox','notes':'notes'\}/, 'remote app editions map to their matching in-phone app');
   assert.match(appJs, /const storeAppIcon=a=>a\?\.iconUrl/, 'a published logo is used when present');
   assert.match(appJs, /function storeUpdateSheet\(app,proceed\)/, 'changelog dialog exists');
   assert.match(appJs, /app\.changelog/, 'changelog comes from the catalog');
-  assert.match(appJs, /if\(a\.installed\)\{storeUpdateSheet\(a,startInstall\);return\}/, 'updates always show the changelog first');
+  assert.match(appJs, /if\(a\.androidInstalled\)\{storeUpdateSheet\(a,startInstall\);return\}/, 'Android app updates always show the changelog first');
   assert.match(appJs, /Only \$\{escapeHtml\(app\.title\)\} is updated/, 'the dialog states that nothing else is updated');
   assert.match(appJs, /function storeNeedsUpdate\(a\)\{/, 'one shared staleness check');
   assert.match(appJs, /!storeNeedsUpdate\(a\)/, 'up-to-date apps cannot be reinstalled');
