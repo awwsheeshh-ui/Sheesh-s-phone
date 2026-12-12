@@ -16,6 +16,10 @@
     removeItem:key=>{localStorage.removeItem(accountScope+key);notifyPrefChanged(key)}
   };
   const LAYOUT_KEY='shytphone-launcher-layout-v3';
+  /* Snapshot of the layout the launcher wrote while splitting pages. If the
+     saved layout is still exactly this, no human changed it since, and the
+     pages may be packed back together when they no longer need splitting. */
+  const AUTO_SPLIT_KEY='shytphone-launcher-autosplit-v1';
   const TODO_STYLE_KEY='shytphone-widget-todo-v2';
   const COUNTDOWN_KEY='shytphone-countdown-v1';
   const CLOCK_KEY='shytphone-clock-widget-v1';
@@ -53,6 +57,17 @@
       && !el.classList.contains('in-folder')
       && !el.classList.contains('launcher-placeholder');
   }
+  /* A page only splits when the grid is over by more than three quarters of a
+     row. A few pixels of rounding (or one sliver of a row) used to be enough to
+     move an app off the page on every boot, which is how a neat home screen
+     turned into a dozen pages over time. */
+  function rowHeight(grid){
+    const row=[...grid.children].find(el=>movableItem(el));
+    const box=row?.getBoundingClientRect?.();
+    const height=box?.height||0;
+    if(height>=40)return height;
+    return 82;
+  }
   function pageOverflows(grid){
     const page=grid?.closest('.page');
     if(!page)return false;
@@ -62,10 +77,24 @@
     // those as overflow is what persisted a reduced-height layout.
     if(inner<=0||page.clientHeight<120)return false;
     const measured=grid.scrollHeight||Math.ceil(grid.getBoundingClientRect().height)||0;
-    return measured>inner+4;
+    const slack=Math.max(24,Math.round(rowHeight(grid)*0.75));
+    return measured>inner+slack;
   }
+  /* The viewport has to be at its tallest for this orientation and quiet for a
+     moment before any page is measured: a boot that happens while the system
+     bars, insets or the keyboard are still settling reports a short page, and a
+     short page looks "overfull" to any measurement. */
+  let maxViewportH=window.innerHeight,maxViewportW=window.innerWidth,lastViewportChangeAt=0;
+  function viewportSettled(){
+    if(keyboardShrunk())return false;
+    if(document.visibilityState==='hidden')return false;
+    if(Date.now()-lastViewportChangeAt<420)return false;
+    return window.innerHeight>=maxViewportH-2;
+  }
+  function nextFrame(fn){requestAnimationFrame(()=>requestAnimationFrame(fn))}
+  const MAX_AUTO_PAGES=8;
   function rebalanceOverflowPages(){
-    if(keyboardShrunk())return 0;
+    if(!viewportSettled())return 0;
     let moved=0;
     for(let i=0;i<grids.length&&moved<500;i++){
       const grid=grids[i];
@@ -74,14 +103,65 @@
         // page full of widgets could never be relieved.
         const candidate=[...grid.children].reverse().find(movableItem);
         if(!candidate)break;
-        if(i===grids.length-1&&!window.ShytphoneLauncherEdit?.addPage())break;
+        if(i===grids.length-1){
+          if(grids.length>=MAX_AUTO_PAGES)break;
+          if(!window.ShytphoneLauncherEdit?.addPage())break;
+        }
         // Insert in front so transferred items keep their original order.
         grids[i+1].insertBefore(candidate,grids[i+1].firstChild||null);
         moved++;
       }
     }
-    if(moved)saveLayout();
+    if(moved)saveAutoLayout();
     return moved;
+  }
+  /* Pack every movable item into as few pages as the current height allows.
+     This is the repair for a home screen that was split while the viewport was
+     short: items keep their order, empty tail pages go away, and nothing is
+     created that a page cannot hold. */
+  function compactPages(){
+    if(!viewportSettled())return 0;
+    const items=[...document.querySelectorAll('.app-grid > *')].filter(movableItem);
+    if(items.length<2)return 0;
+    const before=grids.length;
+    items.forEach(el=>el.remove());
+    try{
+      let grid=grids[0];
+      for(const el of items){
+        grid.appendChild(el);
+        if(!pageOverflows(grid))continue;
+        grid.removeChild(el);
+        let next=grids[grids.indexOf(grid)+1];
+        if(!next){
+          if(grids.length>=MAX_AUTO_PAGES||!window.ShytphoneLauncherEdit?.addPage()){grid.appendChild(el);continue}
+          next=grids[grids.length-1];
+        }
+        next.appendChild(el);
+        grid=next;
+      }
+    }catch(_){
+      // Never lose an app because a measurement failed half-way.
+      const stray=items.filter(el=>!el.isConnected);
+      stray.forEach(el=>grids[0].appendChild(el));
+    }
+    // Drop the empty pages the pack left behind (never the first one).
+    for(let i=grids.length-1;i>0;i--){
+      if(grids[i].children.length)break;
+      pages[i]?.remove();
+      grids.splice(i,1);
+      pages.splice(i,1);
+    }
+    if(activePage>grids.length-1)setPage(grids.length-1);
+    const after=grids.length;
+    saveAutoLayout();
+    return Math.max(0,before-after);
+  }
+  function saveAutoLayout(){
+    saveLayout();
+    try{localStorage.setItem(AUTO_SPLIT_KEY,JSON.stringify(read(LAYOUT_KEY,null)))}catch(_){}
+  }
+  function layoutWasAutoSplit(){
+    try{return JSON.stringify(read(LAYOUT_KEY,null))===localStorage.getItem(AUTO_SPLIT_KEY)}catch(_){return false}
   }
   function placeOnLastPage(item){
     let grid=grids[grids.length-1];
@@ -442,6 +522,7 @@
   window.ShytphoneLauncher={
   apps:()=>[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].map(el=>({id:itemId(el),route:el.dataset.open,title:el.querySelector('b')?.textContent||el.dataset.open,installed:!uninstalledApps.has(itemId(el)),onHome:!el.hidden&&!uninstalledApps.has(itemId(el)),protected:isProtected(el)})),
     rebalance(){return rebalanceOverflowPages()},
+    tidy(){const packed=compactPages();rebalanceOverflowPages();return packed},
     install(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el)return false;uninstalledApps.delete(id);el.hidden=false;el.style.display='';el.removeAttribute('aria-hidden');el.classList.remove('in-folder');removedHomeItems.delete(id);write(UNINSTALLED_KEY,[...uninstalledApps]);write(REMOVED_KEY,[...removedHomeItems]);placeOnLastPage(el);rebalanceOverflowPages();setPage(grids.length-1);return true},
     remove(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el||isProtected(el))return false;el.hidden=true;el.style.display='none';removedHomeItems.add(id);write(REMOVED_KEY,[...removedHomeItems]);saveLayout();return true},
     uninstall(id){const el=[...document.querySelectorAll('.app-grid>.app-icon[data-open]')].find(node=>itemId(node)===id);if(!el||isProtected(el))return false;el.hidden=true;el.style.display='none';removedHomeItems.add(id);uninstalledApps.add(id);write(REMOVED_KEY,[...removedHomeItems]);write(UNINSTALLED_KEY,[...uninstalledApps]);saveLayout();return true}
@@ -592,6 +673,7 @@
   const launcherEditCore={grids,pages,read,write,saveLayout,setPage,
     getPage:()=>activePage,itemId,closeItemMenu,
     rebalance:()=>rebalanceOverflowPages(),
+    tidy:()=>{const packed=compactPages();rebalanceOverflowPages();return packed},
     openManager:(t,el)=>openManager(t,el),LAYOUT_KEY};
   window.ShytphoneLauncherEdit?.init(launcherEditCore);
   restoreLayout();
@@ -607,6 +689,7 @@
     clock(){const w=ensureClock();if(!w.isConnected)placeOnLastPage(w);rebalanceOverflowPages();return w},
     present(id){return !!document.getElementById(id)?.isConnected},
     rebalance(){return rebalanceOverflowPages()},
+    tidy(){const packed=compactPages();rebalanceOverflowPages();return packed},
     refresh(){styleTodo();const c=document.getElementById('homeCountdownWidget');if(c)updateCountdown(c);window.ShytphoneHomeTodo?.render?.()}
   };
   /* Widget Pro edits the same storage keys; re-apply them live so a picked
@@ -626,17 +709,24 @@
      instead of on the first frame, and never while the keyboard has the viewport
      shortened. A page that already fits is left exactly as the user left it. */
   function settleRebalance(){
-    const run=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>rebalanceOverflowPages()));
+    const run=()=>nextFrame(()=>{
+      const autoSplit=layoutWasAutoSplit();
+      if(autoSplit)compactPages();          // put the pages back in order first
+      rebalanceOverflowPages();             // then split only what still needs it
+    });
     if(document.fonts?.ready)document.fonts.ready.then(run).catch(run); else run();
+    // Insets and system bars can settle later than the first paint.
+    setTimeout(()=>{if(!document.querySelector('.app-grid'))return;run()},900);
   }
   settleRebalance();
-  let rebalanceTimer=0,lastViewportW=window.innerWidth,lastViewportH=window.innerHeight;
+  let rebalanceTimer=0;
   window.addEventListener('resize',()=>{
     const w=window.innerWidth,h=window.innerHeight;
-    const heightShrank=h<lastViewportH-60;
-    lastViewportW=w;lastViewportH=h;
+    lastViewportChangeAt=Date.now();
+    if(Math.abs(w-maxViewportW)>40){maxViewportW=w;maxViewportH=h}   // rotation
+    else if(h>maxViewportH)maxViewportH=h;
     clearTimeout(rebalanceTimer);
-    if(keyboardShrunk()||heightShrank)return;   // keyboard, not a real layout change
-    rebalanceTimer=setTimeout(()=>{rebalanceOverflowPages();},200);
+    // Wait for the tallest, quietest viewport before measuring anything again.
+    rebalanceTimer=setTimeout(()=>{rebalanceOverflowPages()},500);
   },{passive:true});
 })();

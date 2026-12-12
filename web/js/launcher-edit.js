@@ -43,6 +43,15 @@
     if (core.getPage() >= core.grids.length) core.setPage(core.grids.length - 1);
     renderDots(); if (editing) renderStrip();
   }
+  /* Repair for a home screen that was split while its viewport was short: pack
+     the apps back into as few pages as the current height holds, in order. */
+  function tidyPages() {
+    clearSelection(); closeMenu();
+    const packed = core.tidy?.() || 0;
+    trim(); renderStrip(); renderDots(); saveAndRecover();
+    hap('light');
+    flash(packed ? 'Pages tidied' : 'Pages already tidy');
+  }
   function renderDots() {
     const vp = document.getElementById('viewport'); if (!vp) return;
     let d = $('.launcher-dots', vp); if (!d) { d = document.createElement('div'); d.className = 'launcher-dots'; vp.appendChild(d); }
@@ -250,7 +259,7 @@
   function renderStrip() {
     const strip = $('.le-strip'); if (!strip) return;
     const cell = el => el.matches('.home-todo-widget,.home-countdown-widget,.home-clock-widget') ? '<i class="w"></i>' : `<i>${$('.app-art', el)?.outerHTML || ''}</i>`;
-    strip.innerHTML = core.grids.map((g, i) => `<button type="button" class="le-thumb ${i === core.getPage() ? 'on' : ''}" data-i="${i}" role="listitem" aria-label="Page ${i + 1}"><span class="le-mini">${shown(g).slice(0, 16).map(cell).join('')}</span>${i > 0 && !shown(g).length ? '<span class="le-x" data-del aria-label="Delete empty page">×</span>' : ''}</button>`).join('') + '<button type="button" class="le-thumb le-new" data-new aria-label="Add page"><span>+</span></button>';
+    strip.innerHTML = core.grids.map((g, i) => `<button type="button" class="le-thumb ${i === core.getPage() ? 'on' : ''}" data-i="${i}" role="listitem" aria-label="Page ${i + 1}"><span class="le-mini">${shown(g).slice(0, 16).map(cell).join('')}</span>${i > 0 && !shown(g).length ? '<span class="le-x" data-del aria-label="Delete empty page">×</span>' : ''}</button>`).join('') + '<button type="button" class="le-thumb le-new" data-new aria-label="Add page"><span>+</span></button>' + '<button type="button" class="le-thumb le-tidy" data-tidy aria-label="Tidy pages" title="Tidy pages">Tidy</button>';
   }
   function syncStrip() {
     const at = core.getPage();
@@ -319,6 +328,8 @@
     document.addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; if (editing && window.__shytphoneDragging) { const t = document.elementFromPoint(ptr.x, ptr.y)?.closest('.le-thumb'); document.querySelectorAll('.le-thumb.drop').forEach(x => x !== t && x.classList.remove('drop')); t?.classList.add('drop'); } }, true);
     document.addEventListener('pointerup', () => document.querySelectorAll('.le-thumb.drop').forEach(x => x.classList.remove('drop')), true);
     document.addEventListener('click', e => {
+      const tidy = e.target.closest('[data-tidy]');
+      if (tidy) { e.preventDefault(); tidyPages(); return; }
       const item = e.target.closest(ITEM); if (!item) return;
       if (editing) { e.preventDefault(); e.stopImmediatePropagation(); toggle(item); return; }
       if (isFolder(item)) { e.preventDefault(); e.stopImmediatePropagation(); openFolder(item); }
@@ -353,7 +364,7 @@
       });
       wire(); renderDots();
     },
-    addPage, trim, dropTarget, dropOn, afterMove, decorateMenu, menu, groupApps, addToFolder,
+    addPage, trim, tidy: tidyPages, dropTarget, dropOn, afterMove, decorateMenu, menu, groupApps, addToFolder,
     back() { if (popup) { closePopup(); return true; } if (menuEl) { closeMenu(); return true; } if (editing) { exitEdit(); return true; } return false; },
     isEditing: () => editing,
     enter: enterEdit, exit: exitEdit

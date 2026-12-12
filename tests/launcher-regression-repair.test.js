@@ -224,3 +224,157 @@ test('the Journal caret is revealed without hijacking the page', () => {
   assert.match(editor, /input\.addEventListener\('focus', revealCaret, \{ once: true \}\)/, 'focus still triggers the reveal');
   assert.match(editor, /setTimeout\(revealCaret, 260\)/, 'the delayed pass is kept');
 });
+
+/* Multi-page stub: every page reports the same height, and a grid's scroll
+   height grows with the items on it, so "does this page fit?" has a real answer
+   in a room without a layout engine. */
+function stubPages(window, { pageHeight = 600, rowHeight = 82, perItem = 24, padding = [8, 90] } = {}) {
+  const proto = window.HTMLElement.prototype;
+  const inner = pageHeight - padding[0] - padding[1];
+  const slack = Math.max(24, Math.round(rowHeight * 0.75));
+  Object.defineProperty(proto, 'clientHeight', { configurable: true, get() { return pageHeight; } });
+  Object.defineProperty(proto, 'getBoundingClientRect', {
+    configurable: true,
+    value() { return { height: rowHeight, width: 60, top: 0, left: 0, right: 60, bottom: rowHeight }; }
+  });
+  Object.defineProperty(proto, 'scrollHeight', {
+    configurable: true,
+    get() {
+      if (!this.classList?.contains('app-grid')) return pageHeight;
+      return [...this.children].filter(el => !el.hidden).length * perItem;
+    }
+  });
+  window.getComputedStyle = () => ({ paddingTop: padding[0] + 'px', paddingBottom: padding[1] + 'px' });
+  return { inner, rowHeight, perItem, capacity: Math.floor((inner + slack) / perItem) };
+}
+
+const gridIds = grid => [...grid.children].map(el => el.dataset.launcherId || el.id);
+const allIds = window => [...window.document.querySelectorAll('.app-grid > *')]
+  .filter(el => !el.hidden && !/launcher-(placeholder|ghost)/.test(el.className))
+  .map(el => el.dataset.launcherId || el.id);
+
+test('a page that is over by less than a row is left alone', () => {
+  const { window, dom } = boot();
+  try {
+    const { inner } = stubPages(window);
+    const grid = window.document.querySelector('.pages > .page .app-grid');
+    // A sliver of overflow: the grid is 40px too tall, less than three quarters
+    // of a row. The old rule (inner + 4px) moved an app off the page for this.
+    Object.defineProperty(grid, 'scrollHeight', { configurable: true, get: () => inner + 40 });
+    const before = gridIds(grid);
+    const pages = window.document.querySelectorAll('.pages > .page').length;
+    assert.equal(window.ShytphoneLauncher.rebalance(), 0, 'a sliver does not start a new page');
+    assert.deepEqual(gridIds(grid), before, 'the order is untouched');
+    assert.equal(window.document.querySelectorAll('.pages > .page').length, pages, 'no page was added');
+  } finally { dom.window.close(); }
+});
+
+test('a page that is genuinely overfull still splits, in order', () => {
+  const { window, dom } = boot();
+  try {
+    const { capacity, inner } = stubPages(window);
+    const grid = window.document.querySelector('.pages > .page .app-grid');
+    // Make page 0 genuinely overfull: two rows worth of extra apps.
+    while (grid.children.length * 24 <= inner + 100) {
+      const probe = window.document.createElement('div');
+      probe.className = 'app-icon'; probe.dataset.launcherId = 'probe-' + grid.children.length;
+      grid.appendChild(probe);
+    }
+    const before = allIds(window);
+    const moved = window.ShytphoneLauncher.rebalance();
+    assert.ok(moved > 0, 'the overflow is relieved');
+    const left = gridIds(grid).length;
+    assert.ok(left <= capacity, `page 0 keeps only what fits (${left} <= ${capacity})`);
+    assert.deepEqual(allIds(window), before, 'the apps keep their order across pages');
+  } finally { dom.window.close(); }
+});
+
+test('a viewport shorter than the tallest seen never triggers a split', () => {
+  const { window, dom } = boot();
+  try {
+    stubPages(window);
+    const { document } = window;
+    const tall = window.innerHeight;
+    // Pretend the system bars are still settling: shorter than the tallest height.
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: tall - 240 });
+    window.dispatchEvent(new window.Event('resize'));
+    const grid = document.querySelector('.pages > .page .app-grid');
+    const before = gridIds(grid);
+    assert.equal(window.ShytphoneLauncher.rebalance(), 0, 'a temporarily short viewport is not a layout verdict');
+    assert.deepEqual(gridIds(grid), before);
+    assert.equal(document.querySelectorAll('.pages > .page').length, 2);
+  } finally { dom.window.close(); }
+});
+
+test('tidy packs a scattered home screen back into the pages it needs', () => {
+  const { window, dom } = boot();
+  try {
+    const { capacity } = stubPages(window);
+    const { document } = window;
+    const items = [...document.querySelectorAll('.app-grid > *')].filter(el => el.matches('.app-icon,.launcher-folder,.home-todo-widget'));
+    // Scatter: a couple of apps per page across the pages, which is what a short
+    // viewport used to leave behind.
+    while (document.querySelectorAll('.pages > .page').length < 3) {
+      if (!window.ShytphoneLauncherEdit.addPage()) break;
+    }
+    const grids = [...document.querySelectorAll('.app-grid')];
+    items.forEach((el, i) => grids[i % grids.length].appendChild(el));
+    assert.equal(document.querySelectorAll('.pages > .page').length, 3, 'the scattered layout is the starting point');
+    const order = allIds(window);
+
+    window.ShytphoneHomeWidgets.tidy();
+    const needed = Math.ceil(items.length / capacity);
+    assert.equal(document.querySelectorAll('.pages > .page').length, needed, `packed into the ${needed} pages these apps need`);
+    assert.deepEqual(allIds(window), order, 'every app is still there, in its original order');
+  } finally { dom.window.close(); }
+});
+
+test('a layout the launcher split itself is packed back on the next boot', () => {
+  const { window, dom } = boot();
+  let layout;
+  let order;
+  try {
+    stubPages(window);
+    const { document } = window;
+    const items = [...document.querySelectorAll('.app-grid > *')].filter(el => el.matches('.app-icon,.launcher-folder,.home-todo-widget'));
+    order = allIds(window);
+    // Everything on page 0: the launcher has to split it, which is the machine
+    // made layout that used to stick around for good.
+    const first = document.querySelector('.app-grid');
+    items.forEach(el => first.appendChild(el));
+    assert.ok(window.ShytphoneLauncher.rebalance() > 0, 'the launcher split the page');
+    layout = JSON.parse(window.localStorage.getItem(LAYOUT_KEY));
+    assert.ok(Array.isArray(layout) && layout.length >= 2, 'the launcher saved the layout it made');
+    assert.ok(window.localStorage.getItem('shytphone-launcher-autosplit-v1'), 'and stamped it as its own');
+  } finally { dom.window.close(); }
+
+  const next = boot({ layout });
+  try {
+    stubPages(next.window);
+    assert.equal(next.window.ShytphoneHomeWidgets.tidy() >= 0, true);
+    assert.deepEqual(allIds(next.window), order, 'same apps, same order');
+    const pages = next.window.document.querySelectorAll('.pages > .page').length;
+    assert.ok(pages <= layout.length, 'the pack did not add pages');
+  } finally { next.dom.window.close(); }
+});
+
+test('the home screen can heal itself and the user can ask for it', () => {
+  const launcher = read('web/js/launcher.js');
+  const edit = read('web/js/launcher-edit.js');
+  // Nothing is measured until the viewport is at its tallest and quiet.
+  assert.match(launcher, /function viewportSettled\(\)/, 'there is a viewport gate');
+  assert.match(launcher, /window\.innerHeight>=maxViewportH-2/, 'a shorter-than-tallest viewport is not trusted');
+  assert.match(launcher, /Date\.now\(\)-lastViewportChangeAt<420/, 'a viewport that just changed is not trusted');
+  assert.match(launcher, /const moved=rebalanceOverflowPages\(\);\n|if\(!viewportSettled\(\)\)return 0;/, 'rebalancing goes through the gate');
+  // A sliver of overflow is not a reason to move an app.
+  assert.match(launcher, /const slack=Math\.max\(24,Math\.round\(rowHeight\(grid\)\*0\.75\)\)/, 'overflow needs to beat three quarters of a row');
+  // A layout the launcher produced is stamped, and packed back when it is still untouched.
+  assert.match(launcher, /AUTO_SPLIT_KEY/, 'machine-made layouts are marked');
+  assert.match(launcher, /if\(autoSplit\)compactPages\(\)/, 'the boot repair runs before any new split');
+  // The repair is reachable from the edit strip and from the launcher API.
+  assert.match(edit, /data-tidy/, 'the page strip has a tidy button');
+  assert.match(edit, /function tidyPages\(\)/, 'the button has a handler');
+  assert.match(edit, /tidy: tidyPages/, 'edit mode exposes it');
+  assert.match(launcher, /tidy\(\)\{const packed=compactPages\(\)/, 'the launcher API can tidy too');
+  assert.match(launcher, /MAX_AUTO_PAGES=8/, 'splitting cannot grow pages without a ceiling');
+});
