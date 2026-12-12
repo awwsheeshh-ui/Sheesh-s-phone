@@ -80,12 +80,20 @@ object NightmareEngine {
         NightmareStore.saveAccess(kv, access)
     }
 
-    fun log(kv: NightmareKv, pkg: String, label: String, result: String, at: Long, minutes: Int = 0) {
+    fun log(kv: NightmareKv, pkg: String, label: String, result: String, at: Long, minutes: Int = 0, questionId: String = "") {
         NightmareStore.record(kv, JSONObject()
             .put("pkg", pkg)
             .put("label", label)
             .put("result", result)
             .put("at", at)
-            .put("minutes", minutes))
+            .put("minutes", minutes)
+            .put("questionId", questionId))
+        val outcome = when (result) {
+            "wrong" -> "incorrect"
+            "gave-up" -> "gave-up"
+            "correct" -> "correct"
+            else -> ""
+        }
+        if (outcome.isNotEmpty()) NightmareStore.recordOutcome(kv, questionId, outcome, at)
     }
 }

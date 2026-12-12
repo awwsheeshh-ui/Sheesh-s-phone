@@ -2,6 +2,8 @@ package com.awwsheeshh.neetmare.nightmare
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
+import java.security.SecureRandom
 
 /**
  * Tiny key/value seam so the store runs on SharedPreferences on the phone and on
@@ -24,6 +26,9 @@ object NightmareStore {
     const val KEY_ACCESS = "nightmare.access"
     const val KEY_HISTORY = "nightmare.history"
     const val KEY_SEEN = "nightmare.seen"
+    const val KEY_STATS = "nightmare.stats"
+    const val KEY_PASSCODE_SALT = "nightmare.passcode.salt"
+    const val KEY_PASSCODE_HASH = "nightmare.passcode.hash"
 
     const val SETTINGS_VERSION = 1
     const val ACCESS_VERSION = 1
@@ -31,6 +36,28 @@ object NightmareStore {
     val DEFAULT_DURATIONS = listOf(5, 10, 15, 30)
     private const val MAX_HISTORY = 400
     private const val MAX_SEEN = 300
+    private const val MAX_RETRY_IDS = 400
+
+    fun hasPasscode(kv: NightmareKv): Boolean = !kv.get(KEY_PASSCODE_HASH).isNullOrBlank()
+
+    private fun digest(salt: String, passcode: String): String = MessageDigest.getInstance("SHA-256")
+        .digest((salt + ":" + passcode).toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+
+    fun setPasscode(kv: NightmareKv, passcode: String): Boolean {
+        if (!passcode.matches(Regex("\\d{4,12}"))) return false
+        val saltBytes = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val salt = saltBytes.joinToString("") { "%02x".format(it) }
+        kv.put(KEY_PASSCODE_SALT, salt)
+        kv.put(KEY_PASSCODE_HASH, digest(salt, passcode))
+        return true
+    }
+
+    fun verifyPasscode(kv: NightmareKv, passcode: String): Boolean {
+        val salt = kv.get(KEY_PASSCODE_SALT) ?: return false
+        val expected = kv.get(KEY_PASSCODE_HASH) ?: return false
+        return MessageDigest.isEqual(expected.toByteArray(), digest(salt, passcode).toByteArray())
+    }
 
     private fun read(kv: NightmareKv, key: String): JSONObject? = try {
         kv.get(key)?.let { JSONObject(it) }
@@ -179,6 +206,60 @@ object NightmareStore {
             out.put(list.opt(i))
         }
         kv.put(KEY_HISTORY, out.toString())
+    }
+
+    /** Compact counters used by the home screen and retry list. */
+    fun stats(kv: NightmareKv): JSONObject = read(kv, KEY_STATS) ?: JSONObject()
+        .put("version", 1)
+        .put("days", JSONObject())
+        .put("questions", JSONObject())
+
+    fun recordOutcome(kv: NightmareKv, questionId: String, outcome: String, at: Long) {
+        if (questionId.isBlank() || outcome !in setOf("correct", "incorrect", "gave-up")) return
+        val root = stats(kv)
+        val dayKey = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(at))
+        val days = root.optJSONObject("days") ?: JSONObject()
+        val day = days.optJSONObject(dayKey) ?: JSONObject().put("correct", 0).put("incorrect", 0).put("gave-up", 0)
+        day.put(outcome, day.optInt(outcome, 0) + 1)
+        days.put(dayKey, day)
+        val questions = root.optJSONObject("questions") ?: JSONObject()
+        val q = questions.optJSONObject(questionId) ?: JSONObject().put("correct", 0).put("incorrect", 0).put("gave-up", 0)
+        q.put(outcome, q.optInt(outcome, 0) + 1).put("lastOutcome", outcome).put("lastAt", at)
+        questions.put(questionId, q)
+        val keys = questions.keys().asSequence().toList()
+        if (keys.size > MAX_RETRY_IDS) {
+            keys.sortedByDescending { questions.optJSONObject(it)?.optLong("lastAt", 0L) ?: 0L }
+                .drop(MAX_RETRY_IDS).forEach { questions.remove(it) }
+        }
+        root.put("days", days).put("questions", questions)
+        kv.put(KEY_STATS, root.toString())
+    }
+
+    fun todayStats(kv: NightmareKv, now: Long): JSONObject {
+        val key = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(now))
+        val day = stats(kv).optJSONObject("days")?.optJSONObject(key) ?: JSONObject()
+        return JSONObject().put("date", key).put("correct", day.optInt("correct", 0))
+            .put("incorrect", day.optInt("incorrect", 0)).put("gaveUp", day.optInt("gave-up", 0))
+    }
+
+    fun questionStats(kv: NightmareKv, questionId: String): JSONObject {
+        val q = stats(kv).optJSONObject("questions")?.optJSONObject(questionId) ?: JSONObject()
+        return JSONObject().put("correct", q.optInt("correct", 0))
+            .put("incorrect", q.optInt("incorrect", 0)).put("gaveUp", q.optInt("gave-up", 0))
+            .put("lastOutcome", q.optString("lastOutcome", "")).put("lastAt", q.optLong("lastAt", 0L))
+    }
+
+    fun retryQuestions(kv: NightmareKv): JSONArray {
+        val root = stats(kv).optJSONObject("questions") ?: return JSONArray()
+        val all = activeQuestions(kv).associateBy { it.optString("id") }
+        val out = JSONArray()
+        root.keys().asSequence().mapNotNull { id ->
+            val stat = root.optJSONObject(id) ?: return@mapNotNull null
+            if (stat.optString("lastOutcome") !in setOf("incorrect", "gave-up")) return@mapNotNull null
+            all[id]?.let { JSONObject(it.toString()).put("stats", questionStats(kv, id)) }
+        }.sortedByDescending { it.optJSONObject("stats")?.optLong("lastAt", 0L) ?: 0L }
+            .forEach { out.put(it) }
+        return out
     }
 
     /* -------------------------------------------------- seen question ring ---- */

@@ -28,6 +28,7 @@ class NightmareGateActivity : Activity() {
     companion object {
         @Volatile var isShowing = false
         private const val X_PKG = "pkg"
+        private const val X_QUESTION = "questionId"
 
         fun intentFor(ctx: Context, pkg: String): Intent =
             Intent(ctx, NightmareGateActivity::class.java)
@@ -42,6 +43,7 @@ class NightmareGateActivity : Activity() {
     private var question: JSONObject? = null
     private var cooldownUntil = 0L
     private var finished = false
+    private var retryQuestionId = ""
 
     private fun appLabel(pkg: String): String = try {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
@@ -54,6 +56,7 @@ class NightmareGateActivity : Activity() {
         isShowing = true
         kv = NightmarePrefs(this)
         targetPkg = intent?.getStringExtra(X_PKG) ?: ""
+        retryQuestionId = intent?.getStringExtra(X_QUESTION) ?: ""
         if (targetPkg.isEmpty()) { finishQuietly(); return }
         label = appLabel(targetPkg)
         window.setBackgroundDrawableResource(android.R.color.transparent)
@@ -64,10 +67,9 @@ class NightmareGateActivity : Activity() {
         val decision = NightmareEngine.decide(kv, targetPkg, now)
         cooldownUntil = decision.cooldownUntil
         if (decision.reason == "question") {
-            question = NightmareBank.select(
-                NightmareBank.activeQuestions(NightmareStore.packs(kv)),
-                recent = NightmareStore.recentlySeen(kv)
-            )
+            val active = NightmareBank.activeQuestions(NightmareStore.packs(kv))
+            question = if (retryQuestionId.isNotBlank()) active.firstOrNull { it.optString("id") == retryQuestionId }
+                ?: NightmareBank.select(active, recent = NightmareStore.recentlySeen(kv))
             question?.let { NightmareStore.markSeen(kv, it.optString("id"), now) }
         }
 
@@ -115,7 +117,7 @@ class NightmareGateActivity : Activity() {
 
     private fun giveUp() {
         if (finished) return
-        NightmareEngine.log(kv, targetPkg, label, "gave-up", System.currentTimeMillis())
+        NightmareEngine.log(kv, targetPkg, label, "gave-up", System.currentTimeMillis(), questionId = question?.optString("id", "") ?: "")
         finishToHome()
     }
 
@@ -139,6 +141,7 @@ class NightmareGateActivity : Activity() {
                 .put("cooldownMinutes", settings.optInt("cooldownMinutes", 10))
                 .put("cooldownUntil", cooldownUntil)
                 .put("question", question ?: JSONObject.NULL)
+                .put("questionStats", question?.let { NightmareStore.questionStats(kv, it.optString("id")) } ?: JSONObject())
             return out.toString()
         }
 
@@ -149,12 +152,14 @@ class NightmareGateActivity : Activity() {
             val answer = NightmareBank.parseSubmittedAnswer(answerJson)
             val result = NightmareBank.evaluate(q, answer)
             val now = System.currentTimeMillis()
-            if (!result.optBoolean("correct", false)) {
+            val correct = result.optBoolean("correct", false)
+            if (!correct) {
                 val minutes = NightmareStore.settings(kv).optInt("cooldownMinutes", 10)
                 NightmareEngine.startCooldown(kv, targetPkg, minutes, now)
-                NightmareEngine.log(kv, targetPkg, label, "wrong", now)
+                NightmareEngine.log(kv, targetPkg, label, "wrong", now, questionId = q.optString("id", ""))
                 result.put("cooldownMinutes", minutes)
-            }
+            } else NightmareEngine.log(kv, targetPkg, label, "correct", now, questionId = q.optString("id", ""))
+            result.put("questionStats", NightmareStore.questionStats(kv, q.optString("id", "")))
             return result.toString()
         }
 

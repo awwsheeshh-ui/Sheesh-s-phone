@@ -246,6 +246,40 @@ class NightmareUnitTest {
     }
 
     @Test
+    fun outcomesProduceTodayCountersAndRetryQuestions() {
+        val kv = MapKv()
+        NightmareStore.importPack(kv, examplePack, "manual", 1L)
+        val question = NightmareStore.activeQuestions(kv).first()
+        val id = question.getString("id")
+        val now = 1_700_000_000_000L
+        NightmareStore.recordOutcome(kv, id, "incorrect", now)
+        NightmareStore.recordOutcome(kv, id, "gave-up", now)
+        NightmareStore.recordOutcome(kv, id, "correct", now)
+        val today = NightmareStore.todayStats(kv, now)
+        assertEquals(1, today.getInt("correct"))
+        assertEquals(1, today.getInt("incorrect"))
+        assertEquals(1, today.getInt("gaveUp"))
+        assertEquals(1, NightmareStore.questionStats(kv, id).getInt("correct"))
+        assertTrue("latest non-success keeps a retry candidate", NightmareStore.retryQuestions(kv).length() == 0)
+        NightmareStore.recordOutcome(kv, id, "incorrect", now + 1)
+        assertEquals(1, NightmareStore.retryQuestions(kv).length())
+        assertEquals(id, NightmareStore.retryQuestions(kv).getJSONObject(0).getString("id"))
+    }
+
+    @Test
+    fun passcodeIsSaltedAndOnlyTheRightValueVerifies() {
+        val kv = MapKv()
+        assertFalse(NightmareStore.hasPasscode(kv))
+        assertTrue(NightmareStore.setPasscode(kv, "2468"))
+        assertTrue(NightmareStore.hasPasscode(kv))
+        assertFalse(NightmareStore.verifyPasscode(kv, "0000"))
+        assertTrue(NightmareStore.verifyPasscode(kv, "2468"))
+        assertFalse(NightmareStore.setPasscode(kv, "12ab"))
+        assertTrue(kv.get(NightmareStore.KEY_PASSCODE_HASH)!!.isNotEmpty())
+        assertFalse(kv.get(NightmareStore.KEY_PASSCODE_HASH)!!.contains("2468"))
+    }
+
+    @Test
     fun questionChoiceAvoidsRecentIdsAndHonoursFilters() {
         val kv = MapKv()
         NightmareStore.importPack(kv, examplePack, "manual", 1)
