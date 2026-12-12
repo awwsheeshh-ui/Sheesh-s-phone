@@ -317,3 +317,11 @@
 
 @media (min-width:520px){#v2_musicView .mx-hscroll{grid-auto-columns:150px}}
 @media (prefers-reduced-motion:reduce){#v2_musicView *{animation:none!important;transition:none!important}}
+/* Real cover art from the device. The image sits inside the existing cover so
+   the gradient/initials stay as the placeholder while art loads. */
+#v2_musicView .mx-cover .mx-art{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+#v2_musicView .mx-cover .mx-art+.mx-eq{z-index:2}
+#v2_musicView .mx-art-face .mx-face-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+#v2_musicView .mx-art-face.has-art::after{background:linear-gradient(#0000 60%,#0006)}
+#v2_musicView .mx-mini-cover.has-art{background-size:cover!important;background-position:center!important}
+#v2_musicView .mx-mini-cover.has-art .mx-i{display:none}

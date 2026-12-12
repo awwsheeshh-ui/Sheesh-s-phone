@@ -6,6 +6,9 @@ import android.content.Intent
 import android.content.ClipData
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -18,6 +21,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import java.io.ByteArrayOutputStream
 import java.io.FileInputStream
 import java.util.concurrent.Executors
 
@@ -33,6 +37,30 @@ class MusicLibraryPlugin : Plugin() {
     private val io = Executors.newSingleThreadExecutor()
     private val audioPermissionAlias: String
         get() = if (Build.VERSION.SDK_INT >= 33) "audio" else "legacyAudio"
+
+    /* Capacitor's PluginCall.getLong() only accepts a Long, but a JavaScript
+       number arrives as Integer or Double, so getLong() answered null for every
+       track id ("Missing audio track ID.") and for every page offset. Read the
+       value and coerce it instead. */
+    private fun PluginCall.numberArg(name: String): Double? {
+        val value = data?.opt(name) ?: return null
+        return when (value) {
+            is Number -> value.toDouble()
+            is String -> value.trim().toDoubleOrNull()
+            else -> null
+        }
+    }
+
+    private fun PluginCall.longArg(name: String, fallback: Long? = null): Long? =
+        numberArg(name)?.toLong() ?: fallback
+
+    private fun PluginCall.intArg(name: String, fallback: Int? = null): Int? =
+        numberArg(name)?.toInt() ?: fallback
+
+    /** Album art data URLs, newest last. Cover art is small and read off the UI thread. */
+    private val artCache = object : LinkedHashMap<String, String>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 48
+    }
 
     private fun hasAudioPermission(): Boolean {
         val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -65,8 +93,8 @@ class MusicLibraryPlugin : Plugin() {
             call.resolve(JSObject().put("items", org.json.JSONArray()).put("nextOffset", org.json.JSONObject.NULL).put("permissionRequired", true))
             return
         }
-        val offset = (call.getInt("offset") ?: 0).coerceAtLeast(0)
-        val limit = (call.getInt("limit") ?: 100).coerceIn(1, 500)
+        val offset = (call.intArg("offset") ?: 0).coerceAtLeast(0)
+        val limit = (call.intArg("limit") ?: 100).coerceIn(1, 500)
         io.execute {
             try {
                 val items = org.json.JSONArray()
@@ -79,7 +107,8 @@ class MusicLibraryPlugin : Plugin() {
                     MediaStore.Audio.Media.DURATION,
                     MediaStore.Audio.Media.DISPLAY_NAME,
                     MediaStore.Audio.Media.SIZE,
-                    MediaStore.Audio.Media.MIME_TYPE
+                    MediaStore.Audio.Media.MIME_TYPE,
+                    MediaStore.Audio.Media.ALBUM_ID
                 )
                 val selection = if (Build.VERSION.SDK_INT >= 29) "${MediaStore.MediaColumns.IS_PENDING}=0" else null
                 // MediaStore splices this string into ORDER BY, so it may only be a
@@ -124,8 +153,10 @@ class MusicLibraryPlugin : Plugin() {
             ?: mimeFromName(rawName)
         val album = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)).orEmpty()
             .takeUnless { it.equals("<unknown>", true) }.orEmpty()
+        val albumId = runCatching { cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)) }.getOrDefault(0L)
         return JSObject()
             .put("id", id)
+            .put("albumId", albumId)
             .put("title", title)
             .put("artist", artist)
             .put("album", album)
@@ -138,9 +169,9 @@ class MusicLibraryPlugin : Plugin() {
     @PluginMethod
     fun readAudioChunk(call: PluginCall) {
         if (!hasAudioPermission()) return call.reject("Allow Music and audio access to play this file.")
-        val id = call.getLong("trackId") ?: return call.reject("Missing audio track ID.")
-        val offset = (call.getLong("offset") ?: 0L).coerceAtLeast(0L)
-        val length = (call.getInt("length") ?: 512 * 1024).coerceIn(32 * 1024, 2 * 1024 * 1024)
+        val id = call.longArg("trackId") ?: return call.reject("Missing audio track ID.")
+        val offset = (call.longArg("offset") ?: 0L).coerceAtLeast(0L)
+        val length = (call.intArg("length") ?: 512 * 1024).coerceIn(32 * 1024, 2 * 1024 * 1024)
         io.execute {
             try {
                 val uri = ContentUris.withAppendedId(audioCollection(), id)
@@ -190,7 +221,7 @@ class MusicLibraryPlugin : Plugin() {
     @PluginMethod
     fun shareTrack(call: PluginCall) {
         if (!hasAudioPermission()) return call.reject("Allow Music and audio access before sharing audio.")
-        val id = call.getLong("trackId") ?: return call.reject("Missing audio track ID.")
+        val id = call.longArg("trackId") ?: return call.reject("Missing audio track ID.")
         try {
             val uri = ContentUris.withAppendedId(audioCollection(), id)
             val mime = context.contentResolver.getType(uri) ?: "audio/*"
@@ -209,6 +240,90 @@ class MusicLibraryPlugin : Plugin() {
         } catch (error: Exception) {
             call.reject(error.message ?: "Could not share this audio file.")
         }
+    }
+
+    /**
+     * Cover art for one track: the album's artwork when Android has one, otherwise
+     * the picture embedded in the file. Returned as a JPEG data URL so the player
+     * can show real covers instead of the title's first letter.
+     */
+    @PluginMethod
+    fun albumArt(call: PluginCall) {
+        if (!hasAudioPermission()) return call.reject("Allow Music and audio access to load cover art.")
+        val id = call.longArg("trackId") ?: return call.reject("Missing audio track ID.")
+        val key = id.toString()
+        artCache[key]?.let { cached ->
+            call.resolve(JSObject().put("dataUrl", cached).put("key", key))
+            return
+        }
+        io.execute {
+            val dataUrl = try {
+                val uri = ContentUris.withAppendedId(audioCollection(), id)
+                val albumId = queryAlbumId(uri)
+                val raw = (if (albumId > 0) readAlbumArt(albumId) else null) ?: readEmbeddedArt(uri)
+                raw?.let { encodeArt(it) }
+            } catch (_: Exception) {
+                null
+            }
+            if (dataUrl != null) artCache[key] = dataUrl
+            call.resolve(
+                JSObject()
+                    .put("dataUrl", dataUrl ?: org.json.JSONObject.NULL)
+                    .put("key", key)
+            )
+        }
+    }
+
+    private fun queryAlbumId(uri: Uri): Long =
+        context.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media.ALBUM_ID), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getLong(0).coerceAtLeast(0L) else 0L
+        } ?: 0L
+
+    private fun readAlbumArt(albumId: Long): ByteArray? = try {
+        val uri = ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), albumId)
+        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun readEmbeddedArt(uri: Uri): ByteArray? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, uri)
+            retriever.embeddedPicture
+        } catch (_: Exception) {
+            null
+        } finally {
+            try { retriever.release() } catch (_: Exception) {}
+        }
+    }
+
+    /** Decode, shrink to a thumbnail and re-encode so the bridge stays small. */
+    private fun encodeArt(raw: ByteArray): String? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(raw, 0, raw.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 360 && bounds.outHeight / (sample * 2) >= 360) sample *= 2
+        val bitmap = BitmapFactory.decodeByteArray(raw, 0, raw.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: return null
+        val widest = maxOf(bitmap.width, bitmap.height).coerceAtLeast(1)
+        val scaled = if (widest > 360) {
+            val ratio = 360f / widest
+            Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * ratio).toInt().coerceAtLeast(1),
+                (bitmap.height * ratio).toInt().coerceAtLeast(1),
+                true
+            )
+        } else {
+            bitmap
+        }
+        val out = ByteArrayOutputStream()
+        scaled.compress(Bitmap.CompressFormat.JPEG, 86, out)
+        if (scaled !== bitmap) scaled.recycle()
+        bitmap.recycle()
+        return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
     }
 
     private fun mimeFromName(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {

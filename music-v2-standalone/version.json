@@ -1,11 +1,12 @@
 {
-  "version": "1.0.1",
-  "versionCode": 2,
+  "version": "1.0.2",
+  "versionCode": 3,
   "changelog": [
+    "Fix: songs play again. The native bridge read the track id with Capacitor's getLong(), which only accepts a Long — a JavaScript number arrives as Integer/Double, so every play request failed with \"Missing audio track ID\".",
+    "Album and track covers now come from the file's own artwork (album art or embedded picture) instead of the first letter.",
+    "The track menu closes when you tap outside it, and the system back button closes the menu or the player instead of quitting the app.",
+    "The floating Orbie no longer drifts over the player.",
     "Fix: the music library now loads. Android rejected the page query with \"Invalid token LIMIT\" because the limit was sent as part of the sort order; the scan now pages through the media cursor instead.",
-    "New app icon and Shytstore artwork.",
-    "Standalone Music v2 Android edition.",
-    "Discover device audio after granting Android media access.",
-    "Play and share MP3, M4A, AAC, WAV, OGG, Opus, FLAC, and other Android-supported audio."
+    "New app icon and Shytstore artwork."
   ]
 }

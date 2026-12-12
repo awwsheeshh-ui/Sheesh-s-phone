@@ -44,8 +44,8 @@ test('a failed library scan is reported, not swallowed', () => {
 
 test('the standalone build was bumped so Shytstore picks the fix up', () => {
   const version = JSON.parse(read('music-v2-standalone/version.json'));
-  assert.equal(version.version, '1.0.1');
-  assert.equal(version.versionCode, 2);
+  assert.equal(version.version, '1.0.2');
+  assert.equal(version.versionCode, 3);
   assert.ok(version.changelog.some(line => /library now loads/i.test(line)), 'the changelog tells the user what changed');
   // The publish workflow reads this file, so bumping it is the release trigger.
   assert.match(read('.github/workflows/build-music-v2.yml'), /music-v2-standalone\/version\.json/);
