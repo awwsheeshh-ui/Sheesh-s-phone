@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-12T13:43:34Z",
+  "generatedAt": "2026-12-12T17:50:59Z",
   "apps": [
     {
       "id": "re-focus",
@@ -90,12 +90,14 @@
     {
       "id": "music-v2",
       "name": "Music v2",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "Music",
       "description": "Standalone offline-first music player that scans audio on your Android device after you grant media access. Plays common audio formats and lets you share tracks.",
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/music-v2-logo.svg",
       "screenshots": [],
       "changelog": [
+        "Fix: the music library now loads. Android rejected the page query with \"Invalid token LIMIT\" because the limit was sent as part of the sort order; the scan now pages through the media cursor instead.",
+        "New app icon and Shytstore artwork.",
         "Standalone Music v2 Android edition.",
         "Discover device audio after granting Android media access.",
         "Play and share MP3, M4A, AAC, WAV, OGG, Opus, FLAC, and other Android-supported audio."
@@ -110,10 +112,10 @@
           "available": true,
           "status": "available",
           "packageName": "com.awwsheeshh.musicv2",
-          "versionCode": 1,
+          "versionCode": 2,
           "minSdk": 24,
-          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/music-v2-v1.0.0/music-v2-android-v1.0.0.apk",
-          "sha256": "76e86b9af035b699e2d1d92fd3e2bb514a75f035c0eb4d5b6774641b3ad09214"
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/music-v2-v1.0.1/music-v2-android-v1.0.1.apk",
+          "sha256": "4e8d1cf2a856842ba8dd91deb751d46ed31ccf3cdbf5bf997b87a2f6da7c68a4"
         }
       }
     },
