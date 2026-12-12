@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-12T12:08:31Z",
+  "generatedAt": "2026-12-12T13:43:34Z",
   "apps": [
     {
       "id": "re-focus",
@@ -60,15 +60,15 @@
     {
       "id": "nightmare",
       "name": "NEETMARE",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "category": "Productivity",
       "description": "An always-on question gate for the apps you choose. The standalone Android edition installs from Shytstore without a Sheesh's Phone update, uses GREY as its fixed companion and includes optional Android uninstall protection. Data-only NEET Biology packs update through Shytstore.",
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/neetmare-logo.png",
       "screenshots": [],
       "changelog": [
-        "NEET Biology PYQs 2005–2026 are bundled and available immediately on first launch.",
-        "Bundled question packs install atomically and never replace a pack imported manually.",
-        "The standalone app continues to receive compatible question-pack updates from Shytstore."
+        "Match-the-column questions now appear as a two-column table with lettered and roman keys instead of one long paragraph.",
+        "Assertion–Reason, Statement I/II and lettered statement sets get their own labelled blocks.",
+        "After a wrong answer the question card waits for you to close it, so the explanation can be read."
       ],
       "platforms": {
         "internal": {
@@ -80,10 +80,10 @@
           "available": true,
           "status": "available",
           "packageName": "com.awwsheeshh.neetmare",
-          "versionCode": 2,
+          "versionCode": 3,
           "minSdk": 24,
-          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/neetmare-v1.0.1/neetmare-android-v1.0.1.apk",
-          "sha256": "6446a2e5349bf3b993dc6978466645fd8368588423dbc92f05f2c39db53c7690"
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/neetmare-v1.0.2/neetmare-android-v1.0.2.apk",
+          "sha256": "70aff147c1fcfa08d1583a6f839e5c9c064f1414e1739bb1d3a7fdb7d2dda8d7"
         }
       }
     },
