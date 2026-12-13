@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T18:10:00.000Z",
+  "generatedAt": "2026-12-13T18:15:00.000Z",
   "apps": [
     {
       "id": "re-focus",
@@ -278,7 +278,7 @@
             "id": "lyf-pro",
             "version": "1.0.3",
             "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.0.3.json",
-            "sha256": "8d4a71990921c678dd086cae6a03aafb57d1da28da356a7f9e00a68d666f10f3"
+            "sha256": "8505163a31b919beb2a25f47ffe13a81bd1452790595d96754ab7c28398c92ac"
           }
         },
         "android": {
