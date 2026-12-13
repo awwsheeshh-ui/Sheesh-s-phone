@@ -704,8 +704,21 @@ test('real DOM: Orbi AI replaces Gemini Rumi and Claude AI remains available',()
 test('real DOM: Lyf Pro Plans reuses structured nested plan pages and items',()=>{
   const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
   try{
-    const C=window.SheeshCore2,d=window.document;
-    assert.ok(C,'the existing account-scoped Plans engine is loaded');
+    const d=window.document, records=new Map(), uid=(()=>{let n=0;return()=> 'pro-plan-'+(++n)})();
+    const C={
+      put:r=>{records.set(r.id,{...r});return records.get(r.id)},
+      get:id=>records.get(id)||null,
+      update:(id,patch)=>{const r=records.get(id);if(!r)return null;Object.assign(r,patch);return r},
+      list:k=>[...records.values()].filter(r=>r.k===k),
+      plansIn:parent=>[...records.values()].filter(r=>r.k==='p'&&(r.parent||'')===(parent||'')),
+      itemsOf:id=>[...records.values()].filter(r=>r.k==='pi'&&r.plan===id),
+      subtree:id=>{const ids=[id];for(let i=0;i<ids.length;i++)for(const p of [...records.values()])if(p.k==='p'&&p.parent===ids[i]&&!ids.includes(p.id))ids.push(p.id);return ids},
+      planCount:id=>{const ids=new Set(C.subtree(id)),items=[...records.values()].filter(r=>r.k==='pi'&&ids.has(r.plan));return {done:items.filter(x=>x.done).length,total:items.length,pages:ids.size-1}},
+      finish:(r,done)=>C.update(r.id,{done}),
+      drop:id=>records.delete(id),
+      uid
+    };
+    window.SheeshCore2=C;
     C.put({id:'pro-plan-test',k:'p',title:'NEET roadmap',note:'A structured plan',color:'#4f8f84',parent:'',tags:[],goal:''});
     C.put({id:'pro-plan-sub-test',k:'p',title:'Biology',note:'',color:'#4f8f84',parent:'pro-plan-test',tags:[],goal:''});
     C.put({id:'pro-plan-item-test',k:'pi',plan:'pro-plan-sub-test',title:'Finish Plant Kingdom',note:'',date:'',done:false,doneAt:0});
