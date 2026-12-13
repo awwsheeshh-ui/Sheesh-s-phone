@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T17:32:00.000Z",
+  "generatedAt": "2026-12-13T18:00:00.000Z",
   "apps": [
     {
       "id": "re-focus",
@@ -258,15 +258,17 @@
     {
       "id": "lyf-pro",
       "name": "Sheesh's Lyf Pro",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "category": "Productivity",
       "description": "One place for the life you are actually building: goals, habits, to-dos and syllabus progress, read from the apps that already own that data.",
       "iconUrl": null,
       "screenshots": [],
       "changelog": [
-        "Goal details now have dedicated Overview and goal-specific Tasks views with a persistent add action.",
-        "Today is focused on today's work; main navigation now includes To-do and Plans instead of a Syllabus page.",
-        "Goal sections are grouped into distinct cards and new goals reopen from their canonical saved record."
+        "Goal details now have a dedicated Overview / goal-specific Tasks switcher and persistent add action.",
+        "Today no longer shows Active goals; main navigation uses To-do and Plans instead of a Syllabus page.",
+        "Roadmap, linked To-do, Habits, Trackers and Achievements are separated into distinct cards.",
+        "Link existing Syllabus content, Marks, custom progress trackers and Revision Backlog; create a new tracker from the Tracker app.",
+        "Newly created goals reopen from their canonical saved record."
       ],
       "platforms": {
         "internal": {
@@ -274,9 +276,9 @@
           "status": "available",
           "module": {
             "id": "lyf-pro",
-            "version": "1.0.2",
-            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.0.2.json",
-            "sha256": "bae305ee8a451367f271e5d40eb1a34043d218d39c6ab2a94cbb7253ff340451"
+            "version": "1.0.3",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.0.3.json",
+            "sha256": "961af100c5e0188f6e4c445e9552776bcced431c924038d5bfb0906b5d46331d"
           }
         },
         "android": {
