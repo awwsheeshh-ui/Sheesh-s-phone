@@ -699,3 +699,24 @@ test('real DOM: Orbi AI replaces Gemini Rumi and Claude AI remains available',()
   orbiIcon.click();
   assert.equal(d.getElementById('rumiHubView').classList.contains('hidden'),false);
 });
+
+
+test('real DOM: Lyf Pro Plans reuses structured nested plan pages and items',()=>{
+  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
+  try{
+    const C=window.SheeshCore2,d=window.document;
+    assert.ok(C,'the existing account-scoped Plans engine is loaded');
+    C.put({id:'pro-plan-test',k:'p',title:'NEET roadmap',note:'A structured plan',color:'#4f8f84',parent:'',tags:[],goal:''});
+    C.put({id:'pro-plan-sub-test',k:'p',title:'Biology',note:'',color:'#4f8f84',parent:'pro-plan-test',tags:[],goal:''});
+    C.put({id:'pro-plan-item-test',k:'pi',plan:'pro-plan-sub-test',title:'Finish Plant Kingdom',note:'',date:'',done:false,doneAt:0});
+    d.querySelector('[data-open="sheeshLyfPro"]').click();
+    d.querySelector('#lyfProView [data-act="tab"][data-tab="plans"]').click();
+    d.querySelector('#lyfProView [data-act="plan-open"][data-id="pro-plan-test"]').click();
+    assert.ok([...d.querySelectorAll('#lyfProView .lp-sec-h h2')].some(x=>x.textContent==='Subpages'));
+    assert.ok([...d.querySelectorAll('#lyfProView .lp-sec-h h2')].some(x=>x.textContent==='Items'));
+    d.querySelector('#lyfProView [data-act="plan-open"][data-id="pro-plan-sub-test"]').click();
+    d.querySelector('#lyfProView [data-act="plan-item-toggle"][data-id="pro-plan-item-test"]').click();
+    assert.equal(C.get('pro-plan-item-test').done,true);
+    assert.equal(errors.length,0,errors.map(error=>error.message).join('; '));
+  }finally{dom.window.close()}
+});
