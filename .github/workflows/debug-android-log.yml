@@ -1,0 +1,45 @@
+# TEMPORARY diagnostic workflow: builds the phone app and uploads the Gradle log
+# as an artifact so the failure can be read outside the Actions UI.
+name: Debug · Android build log
+
+on:
+  workflow_dispatch:
+
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Ensure Android SDK 34 and Build Tools
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMGR="$(command -v sdkmanager || echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SDKMGR" --licenses > /dev/null || true
+          "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Build (log captured)
+        run: |
+          cd android
+          set +e
+          ./gradlew :app:assembleDebug :app:compileDebugKotlin --no-daemon --console=plain --stacktrace > /tmp/gradle.log 2>&1
+          code=$?
+          echo "gradle exit=$code" >> /tmp/gradle.log
+          grep -nE "^e: |^w: .*deprecat|error:|FAILURE:|What went wrong|Caused by" /tmp/gradle.log | head -300
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gradle-log
+          path: /tmp/gradle.log
