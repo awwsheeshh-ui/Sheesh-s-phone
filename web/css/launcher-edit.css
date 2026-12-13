@@ -65,8 +65,8 @@ body.launcher-editing .page{transform:scale(.9) translateY(56px);transform-origi
 @keyframes le-up-out{to{opacity:0;transform:translateY(40px)}}
 
 /* selection badge */
-body.launcher-editing .app-grid>.app-icon::after,body.launcher-editing .app-grid>.home-todo-widget::after,body.launcher-editing .app-grid>.home-countdown-widget::after,body.launcher-editing .app-grid>.home-clock-widget::after{content:"";position:absolute;top:2px;right:calc(50% - 36px);width:18px;height:18px;border-radius:50%;border:1.6px solid #ffffffcc;background:#0007;box-sizing:border-box;z-index:3;transition:background .15s,transform .15s}
-body.launcher-editing .app-grid>.home-todo-widget::after,body.launcher-editing .app-grid>.home-countdown-widget::after,body.launcher-editing .app-grid>.home-clock-widget::after{right:8px;top:8px}
+body.launcher-editing .app-grid>.app-icon::after,body.launcher-editing .app-grid>.home-gw-widget::after{content:"";position:absolute;top:2px;right:calc(50% - 36px);width:18px;height:18px;border-radius:50%;border:1.6px solid #ffffffcc;background:#0007;box-sizing:border-box;z-index:3;transition:background .15s,transform .15s}
+body.launcher-editing .app-grid>.home-gw-widget::after{right:8px;top:8px}
 body.launcher-editing .app-grid>.app-icon[data-size="L"]::after{right:10px;top:8px}
 body.launcher-editing .app-grid>.le-selected::after{background:#2ec4b6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.7 2.7L12 5.6' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;border-color:#2ec4b6;transform:scale(1.08)}
 body.launcher-editing .app-grid>.le-selected{filter:brightness(1.05)}

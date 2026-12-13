@@ -163,7 +163,6 @@
 
 // --- Widget Pro loader (PR #58) ---
 (function loadWidgetPro() {
-  if (window.ShytphoneWidgetPro) return;
   function inject(src, cb) {
     if (document.querySelector('script[src="' + src + '"]')) { cb && cb(); return; }
     const s = document.createElement('script');
@@ -171,11 +170,4 @@
     s.onload = () => cb && cb();
     document.head.appendChild(s);
   }
-  if (!document.querySelector('link[href*="widget-pro.css"]')) {
-    const l = document.createElement('link');
-    l.rel = 'stylesheet';
-    l.href = '/css/widget-pro.css';
-    document.head.appendChild(l);
-  }
-  inject('/js/widget-pro.js', () => inject('/js/widget-pro-bootstrap.js'));
 })();

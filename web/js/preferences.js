@@ -3,7 +3,7 @@
   const tg=window.Telegram?.WebApp;
   const userId=Number(tg?.initDataUnsafe?.user?.id)||0;
   const prefix=userId>0?'shytphone:user:'+userId+':':'shytphone:guest:';
-  const keys=['shytphone-launcher-layout-v3','shytphone-widget-todo-v2','shytphone-countdown-v1','shytphone-clock-widget-v1','shytphone-removed-home-apps-v1','shytphone-browser-bookmarks-v1','shytphone-recent-apps-v1','shytphone-notes-view-mode-v1','shytphone-rumi-daily-v1'];
+  const keys=['shytphone-launcher-layout-v3','shytphone-widget-todo-v2','shytphone-countdown-v1','shytphone-clock-widget-v1','shytphone-widget-gallery-instances-v1','shytphone-widget-gallery-designs-v1','shytphone-widget-gallery-prefs-v1','shytphone-widget-gallery-migrated-v1','shytphone-removed-home-apps-v1','shytphone-browser-bookmarks-v1','shytphone-recent-apps-v1','shytphone-notes-view-mode-v1','shytphone-rumi-daily-v1'];
   const metaKey=prefix+'shytphone-preferences-sync-v1';
   const backupKey=prefix+'shytphone-preferences-backup-v1';
   let meta;try{meta=JSON.parse(localStorage.getItem(metaKey)||'null')}catch(_){meta=null}
@@ -22,7 +22,7 @@
   function conflict(){
     conflicted=true;
     const msg='Preferences changed on another device. Your settings remain on this device and were not overwritten.';
-    console.warn(msg);document.getElementById('preferencesSyncResolve')?.classList.remove('hidden');try{tg?.showAlert?.(msg+' Open Widgets to resolve it.')}catch(_){}
+    console.warn(msg);document.getElementById('preferencesSyncResolve')?.classList.remove('hidden');try{tg?.showAlert?.(msg+' Open Widget Gallery to resolve it.')}catch(_){}
   }
   function flush(){
     if(timer){clearTimeout(timer);timer=null}
