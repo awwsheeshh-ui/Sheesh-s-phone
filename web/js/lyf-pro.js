@@ -178,7 +178,7 @@
   }
   function goalCoverPosition(g) {
     const value = String(g?.bannerPosition || '50% 50%');
-    return /^(?:100|\\d{1,2})% (?:100|\\d{1,2})%$/.test(value) ? value : '50% 50%';
+    return /^(?:100|\d{1,2})% (?:100|\d{1,2})%$/.test(value) ? value : '50% 50%';
   }
   function goalThumb(g) {
     const src = goalCoverSrc(g);
