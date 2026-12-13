@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T11:10:21Z",
+  "generatedAt": "2026-12-13T11:11:29Z",
   "apps": [
     {
       "id": "re-focus",
@@ -89,7 +89,7 @@
           "versionCode": 3,
           "minSdk": 24,
           "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/neetmare-v1.0.2/neetmare-android-v1.0.2.apk",
-          "sha256": "70aff147c1fcfa08d1583a6f839e5c9c064f1414e1739bb1d3a7fdb7d2dda8d7"
+          "sha256": "4145bec6e7d77a098d3a551398f7d69c5a0e44833a1ea8e19a6d811dcba2ffe2"
         }
       }
     },
@@ -301,7 +301,9 @@
       "iconUrl": null,
       "screenshots": [],
       "changelog": [
-        "Initial standalone Android release."
+        "Shared task, habit, goal, project, life area, calendar, notes and insights features across both editions.",
+        "Standalone Android storage and notifications, plus integrated Sheesh's Phone snapshots and backup support.",
+        "Versioned JSON export and import move data between editions."
       ],
       "platforms": {
         "internal": {
@@ -315,13 +317,13 @@
           }
         },
         "android": {
-          "available": true,
-          "status": "available",
+          "available": false,
+          "status": "building",
           "packageName": "com.awwsheeshh.griply",
           "versionCode": 1,
           "minSdk": 24,
-          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/griply-v1.0.0/griply-android-v1.0.0.apk",
-          "sha256": "bc6a9a82a4f6ada5747fd543a472167c9d48dc3bfb5329e2638f7578e7690654"
+          "apkUrl": null,
+          "sha256": null
         }
       }
     }
