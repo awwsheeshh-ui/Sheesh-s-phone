@@ -232,11 +232,11 @@
   }
 
   function viewPlans() {
-    const planItems = todos().filter(t => /(?:^|\\n)Plan:/i.test(String(t.notes || '')) || t.planId || t.planTitle);
+    const planItems = todos().filter(t => /(?:^|\n)Plan:/i.test(String(t.notes || '')) || t.planId || t.planTitle);
     const groups = new Map();
     planItems.forEach(t => {
-      const match = String(t.notes || '').match(/(?:^|\\n)Plan:\\s*([^\\n]+)/i);
-      const name = String(t.planTitle || match?.[1] || 'My plans').replace(/\\s*›\\s*.*/, '').trim() || 'My plans';
+      const match = String(t.notes || '').match(/(?:^|\n)Plan:\s*([^\n]+)/i);
+      const name = String(t.planTitle || match?.[1] || 'My plans').replace(/\s*›\s*.*/, '').trim() || 'My plans';
       if (!groups.has(name)) groups.set(name, []);
       groups.get(name).push(t);
     });
