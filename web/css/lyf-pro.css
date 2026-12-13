@@ -231,3 +231,5 @@ body:not([data-theme="light"]) #lyfProView{--lp-bg:#0e1514;--lp-surface:#16201e;
 #lyfProView .lp-plan-card{margin-bottom:12px}
 #lyfProView .lp-plan-items{margin-top:10px}
 #lyfProView .lp-main{padding-bottom:130px}
+
+#lyfProView .lp-picker-title{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--lp-ink2);margin:16px 0 8px}
