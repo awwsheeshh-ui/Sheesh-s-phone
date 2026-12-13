@@ -11,7 +11,7 @@ const entry = catalog.apps.find(app => app.id === 'lyf-pro');
 test("Sheesh's Lyf Pro is listed as an available offline Shyt Store app", () => {
   assert.ok(entry, 'catalog record exists');
   assert.equal(entry.name, "Sheesh's Lyf Pro");
-  assert.equal(entry.version, '1.0.1');
+  assert.equal(entry.version, '1.0.2');
   assert.equal(entry.platforms.internal.available, true);
   assert.equal(entry.platforms.internal.module.id, 'lyf-pro');
   assert.equal(entry.platforms.android.available, false, 'no separate Android APK is advertised');
@@ -19,7 +19,7 @@ test("Sheesh's Lyf Pro is listed as an available offline Shyt Store app", () => 
 });
 
 test("Sheesh's Lyf Pro module bundles the engine before the UI and matches the catalog digest", () => {
-  const modulePath = 'store/modules/releases/lyf-pro-v1.0.1.json';
+  const modulePath = `store/modules/releases/lyf-pro-v${entry.version}.json`;
   const bytes = fs.readFileSync(new URL(`../${modulePath}`, import.meta.url));
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   assert.equal(sha256, entry.platforms.internal.module.sha256);
@@ -35,7 +35,7 @@ test("Sheesh's Lyf Pro module bundles the engine before the UI and matches the c
 
   const bundle = JSON.parse(bytes.toString('utf8'));
   assert.equal(bundle.appId, 'lyf-pro');
-  assert.equal(bundle.version, '1.0.1');
+  assert.equal(bundle.version, entry.version);
   assert.ok(bundle.assets.js.indexOf('SheeshLyfProCore') < bundle.assets.js.indexOf('SheeshLyfPro ='), 'core ships before the UI controller');
   assert.match(bundle.assets.js, /lyfProView/);
   assert.match(bundle.assets.css, /#lyfProView/);

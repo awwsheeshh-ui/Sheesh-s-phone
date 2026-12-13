@@ -485,7 +485,10 @@ test('real DOM: Lyf Pro Goal details compute task, habit, and Tracker completion
     window.ShytphoneGoals.upsertTask(goal.id,{id:'task-pending',title:'Practice questions',done:false});
     assert.equal(window.ShytphoneRecords.setGoalLink('subject','subject-1',goal.id,goal.title),true);
     window.document.querySelector('[data-open="sheeshLyfPro"]').click();
-    window.document.querySelector('[data-act="open-goal"][data-id="progress-goal"]').click();
+    // Active goals intentionally no longer appear on Today; open the dedicated Goals tab.
+    assert.equal(window.document.querySelector('#lyfProView [data-act="tab"][data-tab="goals"]')?.textContent.trim(), 'Goals');
+    window.document.querySelector('#lyfProView [data-act="tab"][data-tab="goals"]').click();
+    window.document.querySelector('#lyfProView [data-act="open-goal"][data-id="progress-goal"]').click();
     const metrics=[...window.document.querySelectorAll('#lyfProView .lp-summary .lp-metrics > div')];
     assert.equal(metrics[0].querySelector('b').textContent,'50%');
     assert.equal(metrics[0].querySelector('small').textContent,'2/4 units');
