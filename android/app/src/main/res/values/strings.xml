@@ -10,17 +10,21 @@
     <string name="rumi_device_admin_description">Optional Device Administrator permission used only when you tap Lock Phone in Rumi\'s Radial Toolkit.</string>
     <!-- Optional Google Cloud OAuth 2.0 Web/Android Client ID for Google Drive appDataFolder backup. Leave empty to use offline local backups only. -->
     <string name="sheesh_google_drive_client_id"></string>
-    <string name="widget_todo_title">Today</string>
-    <string name="widget_todo_empty">No tasks for today</string>
-    <string name="widget_todo_description">Your Sheesh\'s Phone To-Do list on the home screen.</string>
-    <string name="widget_countdown_title">Countdown</string>
-    <string name="widget_countdown_description">The countdown you set in Widget Pro, on your home screen. Tap it to change the date.</string>
-    <string name="widget_countdown_value_placeholder">—</string>
-    <string name="widget_countdown_preview_value">128</string>
     <string name="widget_countdown_days_to_go">days to go</string>
     <string name="widget_countdown_day_to_go">day to go</string>
     <string name="widget_countdown_left_today">left today</string>
     <string name="widget_countdown_started">already started</string>
     <string name="widget_countdown_unknown">date not set</string>
     <string name="nightmare_accessibility_description">NEETMARE asks one question before the apps you chose open. It only sees which app came to the front — never text, passwords, messages or screen content.</string>
+
+    <string name="gw_label_small">Widget Gallery · Small</string>
+    <string name="gw_label_medium">Widget Gallery · Medium</string>
+    <string name="gw_label_large">Widget Gallery · Large</string>
+    <string name="gw_label_todo_classic">To-do (classic)</string>
+    <string name="gw_label_countdown_classic">Countdown (classic)</string>
+    <string name="gw_desc_small">Any Widget Gallery design as a compact 2x2 widget. Choose the design when you add it.</string>
+    <string name="gw_desc_medium">Any Widget Gallery design as a wide 4x2 widget. Choose the design when you add it.</string>
+    <string name="gw_desc_large">Any Widget Gallery design as a large 4x4 widget. Choose the design when you add it.</string>
+    <string name="gw_desc_legacy">Earlier Widgets / Widget Pro widget. Tap it to pick a Widget Gallery design.</string>
+    <string name="gw_content_description">Widget Gallery widget</string>
 </resources>

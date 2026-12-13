@@ -30,7 +30,7 @@ Sheesh Backup Engine is the permanent, modular, offline-first backup and restore
 ## Built-In Registered Modules (15)
 | Module ID | Priority | Covers |
 |---|---:|---|
-| `app_preferences` | 10 | `preferences` snapshot, launcher layout, widgets, bookmarks, theme UI, notification shade, local profile, Omnitrix PBKDF2 security record |
+| `app_preferences` | 10 | `preferences` snapshot, launcher layout, Widget Gallery instances/designs/favourites/recents (`shytphone-widget-gallery-*`), bookmarks, theme UI, notification shade, local profile, Omnitrix PBKDF2 security record |
 | `notes` | 20 | `notes` snapshot, legacy KV keys, Secret Notes PBKDF2 PIN record |
 | `todos` | 25 | `todos` snapshot |
 | `goals` | 30 | `goals` snapshot, `shytphone-goals-v1`, `shytphone-goal-tasks-v1` |

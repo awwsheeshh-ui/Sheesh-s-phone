@@ -5,7 +5,7 @@
 (() => {
   'use strict';
   const FOLDERS_KEY = 'shytphone-launcher-folders-v1', SIZES_KEY = 'shytphone-launcher-sizes-v1';
-  const ITEM = '.app-grid>.app-icon,.app-grid>.home-todo-widget,.app-grid>.home-countdown-widget,.app-grid>.home-clock-widget';
+  const ITEM = '.app-grid>.app-icon,.app-grid>.home-gw-widget';
   let core = null, editing = false, folders = {}, sizes = {}, pressTimer = null, press = null, popup = null, menuEl = null;
   const selected = new Set();
   const ptr = {x: 0, y: 0};
@@ -258,7 +258,7 @@
   }
   function renderStrip() {
     const strip = $('.le-strip'); if (!strip) return;
-    const cell = el => el.matches('.home-todo-widget,.home-countdown-widget,.home-clock-widget') ? '<i class="w"></i>' : `<i>${$('.app-art', el)?.outerHTML || ''}</i>`;
+    const cell = el => el.matches('.home-gw-widget') ? '<i class="w"></i>' : `<i>${$('.app-art', el)?.outerHTML || ''}</i>`;
     strip.innerHTML = core.grids.map((g, i) => `<button type="button" class="le-thumb ${i === core.getPage() ? 'on' : ''}" data-i="${i}" role="listitem" aria-label="Page ${i + 1}"><span class="le-mini">${shown(g).slice(0, 16).map(cell).join('')}</span>${i > 0 && !shown(g).length ? '<span class="le-x" data-del aria-label="Delete empty page">×</span>' : ''}</button>`).join('') + '<button type="button" class="le-thumb le-new" data-new aria-label="Add page"><span>+</span></button>' + '<button type="button" class="le-thumb le-tidy" data-tidy aria-label="Tidy pages" title="Tidy pages">Tidy</button>';
   }
   function syncStrip() {
@@ -270,6 +270,7 @@
     [...selected].forEach(el => {
       if (isFolder(el)) ungroup(el);
       else if (isApp(el)) window.ShytphoneLauncher?.remove(idOf(el));
+      else if (el.classList.contains('home-gw-widget') && window.WidgetGallery?.home) { window.WidgetGallery.home.remove(el); }
       else { el.remove(); }
     });
     clearSelection(); save(); renderStrip(); hap('light');
