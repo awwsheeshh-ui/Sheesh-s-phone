@@ -172,9 +172,23 @@
       <button class="lp-row-main" data-act="todo-edit" data-id="${esc(t.id)}"><strong>${esc(t.title || 'Untitled')}</strong><small>${t.completed ? 'Done' : dueLabel(t.due)}${t.priority && t.priority !== 'none' ? ' · ' + esc(t.priority) : ''}${(t.subtasks || []).length ? ' · ' + t.subtasks.filter(s => s.done).length + '/' + t.subtasks.length : ''}</small></button>${g}
       ${opts.order ? `<span class="lp-order"><button data-act="todo-move" data-id="${esc(t.id)}" data-dir="-1" aria-label="Move up">${I.up}</button><button data-act="todo-move" data-id="${esc(t.id)}" data-dir="1" aria-label="Move down">${I.down}</button></span>` : ''}</div>`;
   }
+  function goalCoverSrc(g) {
+    const value = String(g?.banner || g?.image || '').trim();
+    return /^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(value) ? value : '';
+  }
+  function goalCoverPosition(g) {
+    const value = String(g?.bannerPosition || '50% 50%');
+    return /^(?:100|\\d{1,2})% (?:100|\\d{1,2})%$/.test(value) ? value : '50% 50%';
+  }
+  function goalThumb(g) {
+    const src = goalCoverSrc(g);
+    return src
+      ? `<span class="lp-goal-thumb"><img src="${src}" alt="" style="object-position:${goalCoverPosition(g)}"></span>`
+      : `<span class="lp-goal-thumb fallback" style="--accent:${esc(g.color || COLORS[0])}"><span>${esc(g.icon || '✦')}</span></span>`;
+  }
   function goalCard(g) {
-    const b = goalBreakdown(g);
-    return `<button class="lp-card lp-goal" data-act="open-goal" data-id="${esc(g.id)}" style="--accent:${esc(g.color || COLORS[0])}">${ring(g.progress, 58, 6, g.color || 'var(--lp-brand)')}<span class="lp-goal-t"><strong>${esc(g.title)}</strong><small>${esc(g.area || 'Goal')} · ${g.targetDate ? dueLabel(g.targetDate) : 'No deadline'}</small><span class="lp-chips">${b.tasks != null ? `<em>Tasks ${b.tasks}%</em>` : ''}${b.consistency != null ? `<em>Habits ${b.consistency}%</em>` : ''}${b.streak ? `<em>${I.flame} ${b.streak}</em>` : ''}</span></span></button>`;
+    const b = goalBreakdown(g), progress = Math.max(0, Math.min(100, Number(g.progress) || 0));
+    return `<button class="lp-card lp-goal" data-act="open-goal" data-id="${esc(g.id)}" style="--accent:${esc(g.color || COLORS[0])}">${goalThumb(g)}<span class="lp-goal-body"><span class="lp-goal-t"><strong>${esc(g.title)}</strong><small>${esc(g.area || 'Goal')} · ${g.targetDate ? dueLabel(g.targetDate) : 'No deadline'}</small><span class="lp-chips">${b.tasks != null ? `<em>Tasks ${b.tasks}%</em>` : ''}${b.consistency != null ? `<em>Habits ${b.consistency}%</em>` : ''}${b.streak ? `<em>${I.flame} ${b.streak}</em>` : ''}</span></span><span class="lp-goal-progress"><span class="lp-goal-progress-label"><small>Progress</small><b>${progress}%</b></span><span class="lp-goal-track"><i style="width:${progress}%"></i></span></span></span></button>`;
   }
 
   function viewToday() {
@@ -245,8 +259,14 @@
     const linkRows = links.map(l => `<div class="lp-row sm"><span class="lp-kind">${l.kind === 'subject' ? 'Subject' : l.kind === 'chapter' ? 'Chapter' : 'Task'}</span><span class="lp-row-main"><strong>${esc(l.name)}</strong><small>${l.kind === 'subject' ? l.done + '/' + l.chapters + ' chapters · includes future chapters' : esc(l.parent) + (l.covered ? ' · already covered by subject' : '')}</small></span><button class="lp-mini" data-act="unlink-tracker" data-kind="${l.kind}" data-id="${esc(l.id)}" aria-label="Unlink ${esc(l.name)}">${I.link}</button></div>`).join('');
     const habitRows = hs.map(h => { const s = stats(h); return `<div class="lp-row sm"><button class="lp-row-main" data-act="open-habit" data-id="${esc(h.id)}"><strong>${esc(h.title)}</strong><small>${s.completed}/${s.scheduled} occurrences · ${s.consistency == null ? 'not started' : s.consistency + '%'} · ${s.streak} streak</small></button><button class="lp-mini" data-act="unlink-habit" data-id="${esc(h.id)}" aria-label="Unlink ${esc(h.title)}">${I.link}</button></div>`; }).join('');
     const ach = (g.achievements || []).slice().reverse().map(a => `<div class="lp-ach"><span>★</span><div><strong>${esc(a.title)}</strong><small>${esc((a.at || '').slice(0, 10))}</small></div></div>`).join('');
-    return `<header class="lp-head back"><button class="lp-icon-btn" data-act="back" aria-label="Back">${I.back}</button><div><span class="lp-eyebrow">${esc(g.area || 'Goal')}</span><h1>${esc(g.title)}</h1></div><div class="lp-head-r"><button class="lp-icon-btn" data-act="edit-goal" aria-label="Edit goal">${I.edit}</button><button class="lp-icon-btn" data-act="del-goal" aria-label="Delete goal">${I.trash}</button></div></header>
-    <section class="lp-card lp-summary" style="--accent:${esc(color)}">${ring(g.progress, 96, 9, color)}<div class="lp-metrics"><div><b>${b.tasks == null ? '—' : b.tasks + '%'}</b><span>Task completion</span><small>${b.unitsDone || 0}/${b.unitsTotal || 0} units</small></div><div><b>${b.consistency == null ? '—' : b.consistency + '%'}</b><span>Habit consistency</span><small>${b.completed || 0}/${b.scheduled || 0} occurrences</small></div><div><b>${b.streak || 0}</b><span>Best live streak</span><small>${b.missed || 0} missed</small></div></div>${g.why ? `<p class="lp-why">${esc(g.why)}</p>` : ''}<small class="lp-muted">${g.targetDate ? 'Target ' + dueLabel(g.targetDate) : 'No deadline'}${g.progressSourceMode || hs.length ? '' : ' · manual progress'}</small></section>
+    const coverSrc = goalCoverSrc(g), cover = coverSrc
+      ? `<img class="lp-goal-detail-cover" src="${coverSrc}" alt="${esc(g.title)} cover" style="object-position:${goalCoverPosition(g)}">`
+      : `<div class="lp-goal-detail-cover fallback" style="--accent:${esc(color)}"><span>${esc(g.icon || '✦')}</span></div>`;
+    const overallProgress = Math.max(0, Math.min(100, Number(g.progress) || 0));
+    return `<header class="lp-head back lp-goal-actions"><button class="lp-icon-btn" data-act="back" aria-label="Back">${I.back}</button><div class="lp-head-r"><button class="lp-icon-btn" data-act="edit-goal" aria-label="Edit goal">${I.edit}</button><button class="lp-icon-btn" data-act="del-goal" aria-label="Delete goal">${I.trash}</button></div></header>
+    ${cover}
+    <section class="lp-goal-intro"><span class="lp-eyebrow">${esc(g.area || 'Goal')}</span><h1>${esc(g.title)}</h1><div class="lp-goal-meta"><span>${g.impact ? 'Impact · ' + esc(g.impact) : ''}</span><span>${g.targetDate ? 'Deadline · ' + dueLabel(g.targetDate) : 'No deadline'}</span></div></section>
+    <section class="lp-card lp-summary" style="--accent:${esc(color)}"><div class="lp-big-progress"><div class="lp-big-progress-label"><strong>Overall progress</strong><b>${overallProgress}%</b></div><div class="lp-big-track"><i style="width:${overallProgress}%"></i></div></div><div class="lp-metrics"><div><b>${b.tasks == null ? '—' : b.tasks + '%'}</b><span>Task completion</span><small>${b.unitsDone || 0}/${b.unitsTotal || 0} units</small></div><div><b>${b.consistency == null ? '—' : b.consistency + '%'}</b><span>Habit consistency</span><small>${b.completed || 0}/${b.scheduled || 0} occurrences</small></div><div><b>${b.streak || 0}</b><span>Best live streak</span><small>${b.missed || 0} missed</small></div></div>${g.why ? `<p class="lp-why">${esc(g.why)}</p>` : ''}<small class="lp-muted">${g.targetDate ? 'Target ' + dueLabel(g.targetDate) : 'No deadline'}${g.progressSourceMode || hs.length ? '' : ' · manual progress'}</small></section>
     <section class="lp-card"><div class="lp-card-h"><strong>Progress over time</strong></div>${lineChart(g.progressHistory, color)}</section>
     <section class="lp-sec"><div class="lp-sec-h"><h2>Roadmap</h2><span><button data-act="add-ms">+ Milestone</button><button data-act="add-sub" data-parent="">+ Subgoal</button><button data-act="add-gtask" data-sub="">+ Task</button></span></div>${msRows}${tops.map(s => subNode(s, 0)).join('')}${plain.filter(x => !x.subgoalId).map(gtRow).join('')}${!msRows && !tops.length && !plain.length ? '<p class="lp-muted pad">Break this goal into milestones, subgoals and tasks.</p>' : ''}</section>
     <section class="lp-sec"><div class="lp-sec-h"><h2>Linked tasks</h2><span><button data-act="link-todo">Link</button><button data-act="new-todo" data-goal="${esc(g.id)}">+ New</button></span></div>${todoTasks.map(gtRow).join('') || '<p class="lp-muted pad">To-Do tasks linked here count toward progress.</p>'}</section>
