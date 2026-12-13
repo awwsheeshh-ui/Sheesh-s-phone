@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T10:18:24.250Z",
+  "generatedAt": "2026-12-13T11:10:21Z",
   "apps": [
     {
       "id": "re-focus",
@@ -301,9 +301,7 @@
       "iconUrl": null,
       "screenshots": [],
       "changelog": [
-        "Shared task, habit, goal, project, life area, calendar, notes and insights features across both editions.",
-        "Standalone Android storage and notifications, plus integrated Sheesh's Phone snapshots and backup support.",
-        "Versioned JSON export and import move data between editions."
+        "Initial standalone Android release."
       ],
       "platforms": {
         "internal": {
@@ -317,13 +315,13 @@
           }
         },
         "android": {
-          "available": false,
-          "status": "building",
+          "available": true,
+          "status": "available",
           "packageName": "com.awwsheeshh.griply",
           "versionCode": 1,
           "minSdk": 24,
-          "apkUrl": null,
-          "sha256": null
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/griply-v1.0.0/griply-android-v1.0.0.apk",
+          "sha256": "bc6a9a82a4f6ada5747fd543a472167c9d48dc3bfb5329e2638f7578e7690654"
         }
       }
     }
