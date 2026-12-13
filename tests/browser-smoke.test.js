@@ -485,7 +485,10 @@ test('real DOM: Lyf Pro Goal details compute task, habit, and Tracker completion
     window.ShytphoneGoals.upsertTask(goal.id,{id:'task-pending',title:'Practice questions',done:false});
     assert.equal(window.ShytphoneRecords.setGoalLink('subject','subject-1',goal.id,goal.title),true);
     window.document.querySelector('[data-open="sheeshLyfPro"]').click();
-    window.document.querySelector('[data-act="open-goal"][data-id="progress-goal"]').click();
+    // Active goals intentionally no longer appear on Today; open the dedicated Goals tab.
+    assert.equal(window.document.querySelector('#lyfProView [data-act="tab"][data-tab="goals"]')?.textContent.trim(), 'Goals');
+    window.document.querySelector('#lyfProView [data-act="tab"][data-tab="goals"]').click();
+    window.document.querySelector('#lyfProView [data-act="open-goal"][data-id="progress-goal"]').click();
     const metrics=[...window.document.querySelectorAll('#lyfProView .lp-summary .lp-metrics > div')];
     assert.equal(metrics[0].querySelector('b').textContent,'50%');
     assert.equal(metrics[0].querySelector('small').textContent,'2/4 units');
@@ -695,4 +698,38 @@ test('real DOM: Orbi AI replaces Gemini Rumi and Claude AI remains available',()
   assert.equal(d.getElementById('claudeRumiView').classList.contains('hidden'),true);
   orbiIcon.click();
   assert.equal(d.getElementById('rumiHubView').classList.contains('hidden'),false);
+});
+
+
+test('real DOM: Lyf Pro Plans reuses structured nested plan pages and items',()=>{
+  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
+  try{
+    const d=window.document, records=new Map(), uid=(()=>{let n=0;return()=> 'pro-plan-'+(++n)})();
+    const C={
+      put:r=>{records.set(r.id,{...r});return records.get(r.id)},
+      get:id=>records.get(id)||null,
+      update:(id,patch)=>{const r=records.get(id);if(!r)return null;Object.assign(r,patch);return r},
+      list:k=>[...records.values()].filter(r=>r.k===k),
+      plansIn:parent=>[...records.values()].filter(r=>r.k==='p'&&(r.parent||'')===(parent||'')),
+      itemsOf:id=>[...records.values()].filter(r=>r.k==='pi'&&r.plan===id),
+      subtree:id=>{const ids=[id];for(let i=0;i<ids.length;i++)for(const p of [...records.values()])if(p.k==='p'&&p.parent===ids[i]&&!ids.includes(p.id))ids.push(p.id);return ids},
+      planCount:id=>{const ids=new Set(C.subtree(id)),items=[...records.values()].filter(r=>r.k==='pi'&&ids.has(r.plan));return {done:items.filter(x=>x.done).length,total:items.length,pages:ids.size-1}},
+      finish:(r,done)=>C.update(r.id,{done}),
+      drop:id=>records.delete(id),
+      uid
+    };
+    window.SheeshCore2=C;
+    C.put({id:'pro-plan-test',k:'p',title:'NEET roadmap',note:'A structured plan',color:'#4f8f84',parent:'',tags:[],goal:''});
+    C.put({id:'pro-plan-sub-test',k:'p',title:'Biology',note:'',color:'#4f8f84',parent:'pro-plan-test',tags:[],goal:''});
+    C.put({id:'pro-plan-item-test',k:'pi',plan:'pro-plan-sub-test',title:'Finish Plant Kingdom',note:'',date:'',done:false,doneAt:0});
+    d.querySelector('[data-open="sheeshLyfPro"]').click();
+    d.querySelector('#lyfProView [data-act="tab"][data-tab="plans"]').click();
+    d.querySelector('#lyfProView [data-act="plan-open"][data-id="pro-plan-test"]').click();
+    assert.ok([...d.querySelectorAll('#lyfProView .lp-sec-h h2')].some(x=>x.textContent==='Subpages'));
+    assert.ok([...d.querySelectorAll('#lyfProView .lp-sec-h h2')].some(x=>x.textContent==='Items'));
+    d.querySelector('#lyfProView [data-act="plan-open"][data-id="pro-plan-sub-test"]').click();
+    d.querySelector('#lyfProView [data-act="plan-item-toggle"][data-id="pro-plan-item-test"]').click();
+    assert.equal(C.get('pro-plan-item-test').done,true);
+    assert.equal(errors.length,0,errors.map(error=>error.message).join('; '));
+  }finally{dom.window.close()}
 });

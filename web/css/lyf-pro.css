@@ -217,3 +217,24 @@ body:not([data-theme="light"]) #lyfProView{--lp-bg:#0e1514;--lp-surface:#16201e;
 #lyfProView .lp-big-track{height:10px}
 #lyfProView .lp-summary .lp-metrics{padding-top:14px;border-top:1px solid var(--lp-line)}
 @media(max-width:380px){#lyfProView .lp-goal-thumb{width:64px;height:64px;flex-basis:64px}#lyfProView .lp-goal{gap:10px;padding:12px!important}#lyfProView .lp-goal-detail-cover{height:180px}}
+
+/* Goal detail workspace and contextual navigation */
+#lyfProView .lp-section-card{padding:14px;margin:0 0 12px;border-radius:20px}
+#lyfProView .lp-section-card .lp-sec-h{margin:0 0 10px}
+#lyfProView .lp-section-card .lp-sec-h h2{font-size:17px}
+#lyfProView .lp-section-card .lp-muted.pad{padding:8px 2px 2px}
+#lyfProView .lp-goal-dock{position:absolute;z-index:7;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(340px,calc(100% - 76px));display:flex;align-items:center;gap:4px;padding:5px;border:1px solid var(--lp-line);border-radius:999px;background:color-mix(in srgb,var(--lp-surface) 92%,transparent);backdrop-filter:blur(18px);box-shadow:0 10px 32px #0005}
+#lyfProView .lp-goal-dock button{flex:1;min-width:0;border:0;background:transparent;border-radius:999px;padding:10px 8px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:700;color:var(--lp-ink2)}
+#lyfProView .lp-goal-dock button.on{background:var(--lp-surface2);color:var(--lp-ink)}
+#lyfProView .lp-goal-dock .lp-goal-add{flex:0 0 48px;width:48px;height:48px;padding:0;border-radius:50%;background:var(--lp-brand);color:var(--lp-brand-ink);font-size:22px}
+#lyfProView .lp-goal-task-list{margin-bottom:12px}
+#lyfProView .lp-plan-card{margin-bottom:12px}
+#lyfProView .lp-plan-items{margin-top:10px}
+#lyfProView .lp-main{padding-bottom:130px}
+
+#lyfProView .lp-picker-title{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--lp-ink2);margin:16px 0 8px}
+
+#lyfProView .lp-plan-card{display:block;width:100%;text-align:left;margin:0 0 12px;padding:16px;border-radius:20px}
+#lyfProView .lp-plan-card .lp-card-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#lyfProView .lp-plan-card .lp-muted{margin:8px 0 0}
+#lyfProView .lp-plan-sub{width:100%;text-align:left}
