@@ -49,7 +49,7 @@
   const sfx = { task: () => tone([587, 784]), habit: () => tone([523, 659], { len: 0.2 }), milestone: () => tone([523, 659, 784], { step: 0.1, len: 0.22 }), confirm: () => tone([440], { len: 0.12 }), achievement: () => tone([523, 659, 784, 1047], { step: 0.11, len: 0.3, gain: 0.04 }) };
 
   /* ------------------------------------------------------------------ state */
-  const state = { tab: 'today', goalId: '', habitId: '', goalPane: 'overview', todoView: 'today', period: 30, open: false, stack: [], expanded: new Set(), toast: '' };
+  const state = { tab: 'today', goalId: '', habitId: '', goalPane: 'overview', planId: '', todoView: 'today', period: 30, open: false, stack: [], expanded: new Set(), toast: '' };
   let sheetEl = null;
 
   function toast(message, kind = '') {
@@ -240,21 +240,25 @@
   }
 
   function viewPlans() {
-    const planItems = todos().filter(t => /(?:^|\n)Plan:/i.test(String(t.notes || '')) || t.planId || t.planTitle);
-    const groups = new Map();
-    planItems.forEach(t => {
-      const match = String(t.notes || '').match(/(?:^|\n)Plan:\s*([^\n]+)/i);
-      const name = String(t.planTitle || match?.[1] || 'My plans').replace(/\s*›\s*.*/, '').trim() || 'My plans';
-      if (!groups.has(name)) groups.set(name, []);
-      groups.get(name).push(t);
-    });
-    const cards = [...groups.entries()].map(([name, rows]) => {
-      const done = rows.filter(t => t.completed).length, pct = Math.round(done / rows.length * 100);
-      return `<section class="lp-card lp-plan-card"><div class="lp-card-h"><strong>${esc(name)}</strong><small>${done}/${rows.length} steps complete</small></div>${bar(pct)}<div class="lp-plan-items">${rows.map(t => todoRow(t)).join('')}</div></section>`;
-    }).join('');
-    return head('Plans', 'Your bigger picture', soundBtn() + closeBtn() + `<button class="lp-icon-btn solid" data-act="new-plan-item" aria-label="Add plan step">${I.plus}</button>`) +
-      `<p class="lp-note">A place for the bigger picture. Break plans into To-do steps, then connect the work to goals, habits and trackers.</p>` +
-      (cards || empty('Make a plan', 'Start with a plan name and its first step.', '<button class="lp-btn" data-act="new-plan-item">Create plan step</button>'));
+    const C = window.SheeshCore2;
+    if (!C) return head('Plans', 'Your bigger picture', soundBtn() + closeBtn()) + empty('Plans unavailable', 'The Plans data engine is not loaded in this session.');
+    const p = state.planId ? C.get(state.planId) : null;
+    if (state.planId && !p) state.planId = '';
+    if (!state.planId) {
+      const plans = C.plansIn('').sort((a, b) => (a.u || 0) - (b.u || 0));
+      const cards = plans.map(x => { const n = C.planCount(x.id), pct = n.total ? Math.round(n.done / n.total * 100) : 0; return '<button class="lp-card lp-plan-card" data-act="plan-open" data-id="' + esc(x.id) + '"><div class="lp-card-h"><strong>' + esc(x.title) + '</strong><small>' + (n.total ? n.done + '/' + n.total + ' items' : 'No items yet') + '</small></div>' + (n.total ? bar(pct) : '') + '<p class="lp-muted">' + (n.pages ? n.pages + ' subpages' : 'Plan the bigger things') + '</p></button>'; }).join('');
+      return head('Plans', 'Your bigger picture', soundBtn() + closeBtn() + '<button class="lp-icon-btn solid" data-act="plan-new" aria-label="New plan">' + I.plus + '</button>') + '<p class="lp-note">Create pages for projects, trips, ambitions and bucket lists. Each plan can hold items and nested subpages.</p>' + (cards || empty('Plan the bigger things', 'Make a page for a project, a trip or something you want to experience.', '<button class="lp-btn" data-act="plan-new">Add a plan</button>'));
+    }
+    const n = C.planCount(p.id), items = C.itemsOf(p.id).sort((a, b) => (Number(a.done) - Number(b.done)) || (a.u || 0) - (b.u || 0)), subs = C.plansIn(p.id), tasks = C.list('task').filter(x => x.plan === p.id), parent = p.parent ? C.get(p.parent) : null;
+    const itemRows = items.map(x => '<div class="lp-row sm ' + (x.done ? 'is-done' : '') + '"><button class="lp-check sq ' + (x.done ? 'on' : '') + '" data-act="plan-item-toggle" data-id="' + esc(x.id) + '" aria-label="Toggle item">' + I.check + '</button><button class="lp-row-main" data-act="plan-item-edit" data-id="' + esc(x.id) + '"><strong>' + esc(x.title) + '</strong><small>' + (x.date ? dueLabel(x.date) : 'Plan item') + '</small></button></div>').join('');
+    const subRows = subs.map(x => { const q = C.planCount(x.id); return '<button class="lp-row sm lp-plan-sub" data-act="plan-open" data-id="' + esc(x.id) + '"><span class="lp-row-main"><strong>' + esc(x.title) + '</strong><small>' + (q.total ? q.done + '/' + q.total + ' items' : 'Subpage') + '</small></span>' + I.chev + '</button>'; }).join('');
+    const taskRows = tasks.map(x => '<div class="lp-row sm ' + (x.done ? 'is-done' : '') + '"><button class="lp-check sq ' + (x.done ? 'on' : '') + '" data-act="plan-task-toggle" data-id="' + esc(x.id) + '">' + I.check + '</button><span class="lp-row-main"><strong>' + esc(x.title) + '</strong><small>To-do task</small></span></div>').join('');
+    return '<header class="lp-head back"><button class="lp-icon-btn" data-act="plan-back" aria-label="Back">' + I.back + '</button><div><span class="lp-eyebrow">' + esc(parent ? parent.title : 'Plans') + '</span><h1>' + esc(p.title) + '</h1></div><div class="lp-head-r"><button class="lp-icon-btn" data-act="plan-edit" aria-label="Edit plan">' + I.edit + '</button><button class="lp-icon-btn" data-act="plan-delete" aria-label="Delete plan">' + I.trash + '</button></div></header>' +
+      (p.note ? '<p class="lp-note">' + esc(p.note) + '</p>' : '') +
+      '<section class="lp-card lp-summary"><div class="lp-big-progress"><div class="lp-big-progress-label"><strong>Plan progress</strong><b>' + (n.total ? Math.round(n.done / n.total * 100) : 0) + '%</b></div>' + bar(n.total ? Math.round(n.done / n.total * 100) : 0) + '</div><small class="lp-muted">' + n.done + ' of ' + n.total + ' items done' + (n.pages ? ' · across ' + n.pages + ' subpages' : '') + '</small></section>' +
+      '<section class="lp-sec lp-card lp-section-card"><div class="lp-sec-h"><h2>Subpages</h2><button data-act="plan-new-sub">+ Add subpage</button></div>' + (subRows || '<p class="lp-muted pad">Break this plan into pages, like Places or Things to try.</p>') + '</section>' +
+      '<section class="lp-sec lp-card lp-section-card"><div class="lp-sec-h"><h2>Items</h2><button data-act="plan-add-item">+ Add item</button></div>' + (itemRows || '<p class="lp-muted pad">Add the things you want to do, collect or experience.</p>') + '</section>' +
+      (taskRows ? '<section class="lp-sec lp-card lp-section-card"><div class="lp-sec-h"><h2>Tasks in this plan</h2></div>' + taskRows + '</section>' : '');
   }
 
   function viewGoal(g) {
@@ -459,7 +463,16 @@
     'link-subject-pick': d => sheet('Link subject to a goal', field('Goal', `<select name="g">${goalOptions(tree().find(x => x.subject?.id === d.id)?.subject?.goal?.id, 'No goal (unlink)')}</select>`) + '<p class="lp-note">Every chapter in this subject — including chapters you add later — counts toward the goal.</p>', f => { const v = new FormData(f).get('g'), g = v && goalById(v); R().setGoalLink('subject', d.id, v || '', g?.title || ''); G().recalculate(); sfx.confirm(); render(); }),
     'unlink-tracker': d => { R().setGoalLink(d.kind, d.id, ''); G().recalculate(); toast('Unlinked — Tracker data kept'); render(); },
     'new-todo': d => todoSheet(null, { goalId: d.goal || state.goalId, due: state.tab === 'tasks' && state.todoView === 'today' ? today() : '' }),
-    'new-plan-item': () => sheet('New plan step', field('Plan name', '<input name="plan" required maxlength="100" placeholder="e.g. NEET preparation">') + field('Step', '<input name="title" required maxlength="160" placeholder="e.g. Finish Plant Kingdom">') + field('Due', '<input type="date" name="due">'), f => { const d = new FormData(f), plan = String(d.get('plan') || '').trim(), title = String(d.get('title') || '').trim(); if (!plan || !title) return false; const saved = T().create({ title, due: d.get('due') || '', notes: 'Plan: ' + plan, priority: 'none', completed: false }); if (!saved) return false; toast('Plan step added'); render(); }),
+        'plan-open': d => { state.planId = d.id; render(); },
+    'plan-back': () => { const C = window.SheeshCore2, p = C?.get(state.planId); state.planId = p?.parent || ''; render(); },
+    'plan-new': () => sheet('New plan', field('Name', '<input name="title" required maxlength="140" placeholder="e.g. NEET 2027">') + field('Description', '<textarea name="note" rows="3" maxlength="500" placeholder="What is this plan for?"></textarea>'), f => { const C = window.SheeshCore2, d = new FormData(f), title = String(d.get('title') || '').trim(); if (!C || !title) return false; const p = C.put({ id: C.uid(), k: 'p', title, note: String(d.get('note') || '').trim(), color: '#4f8f84', parent: '', tags: [], goal: '' }); state.planId = p.id; toast('Plan created'); render(); }),
+    'plan-new-sub': () => { const C = window.SheeshCore2, parent = C?.get(state.planId); if (!C || !parent) return; sheet('New subpage', field('Name', '<input name="title" required maxlength="140">') + field('Description', '<textarea name="note" rows="2" maxlength="500"></textarea>'), f => { const d = new FormData(f), title = String(d.get('title') || '').trim(); if (!title) return false; C.put({ id: C.uid(), k: 'p', title, note: String(d.get('note') || '').trim(), color: parent.color || '#4f8f84', parent: parent.id, tags: [], goal: parent.goal || '' }); toast('Subpage added'); render(); }); },
+    'plan-add-item': () => { const C = window.SheeshCore2, p = C?.get(state.planId); if (!C || !p) return; sheet('Add plan item', field('Item', '<input name="title" required maxlength="140" placeholder="e.g. Finish revision schedule">') + field('Notes', '<textarea name="note" rows="2" maxlength="1000"></textarea>') + field('Date', '<input type="date" name="date">'), f => { const d = new FormData(f), title = String(d.get('title') || '').trim(); if (!title) return false; C.put({ id: C.uid(), k: 'pi', plan: p.id, title, note: String(d.get('note') || '').trim(), date: String(d.get('date') || ''), done: false, doneAt: 0 }); toast('Item added'); render(); }); },
+    'plan-item-toggle': d => { const C = window.SheeshCore2, item = C?.get(d.id); if (!C || !item) return; C.finish(item, !item.done); render(); },
+    'plan-task-toggle': d => { const C = window.SheeshCore2, task = C?.get(d.id); if (!C || !task) return; C.finish(task, !task.done); render(); },
+    'plan-item-edit': d => { const C = window.SheeshCore2, item = C?.get(d.id); if (!C || !item) return; sheet('Edit plan item', field('Item', '<input name="title" required maxlength="140" value="' + esc(item.title) + '">') + field('Notes', '<textarea name="note" rows="2" maxlength="1000">' + esc(item.note || '') + '</textarea>') + field('Date', '<input type="date" name="date" value="' + esc(item.date || '') + '">'), f => { const x = new FormData(f), title = String(x.get('title') || '').trim(); if (!title) return false; C.update(item.id, { title, note: String(x.get('note') || ''), date: String(x.get('date') || '') }); render(); }); },
+    'plan-edit': () => { const C = window.SheeshCore2, p = C?.get(state.planId); if (!C || !p) return; sheet('Edit plan', field('Name', '<input name="title" required maxlength="140" value="' + esc(p.title) + '">') + field('Description', '<textarea name="note" rows="3" maxlength="500">' + esc(p.note || '') + '</textarea>'), f => { const d = new FormData(f), title = String(d.get('title') || '').trim(); if (!title) return false; C.update(p.id, { title, note: String(d.get('note') || '') }); render(); }); },
+    'plan-delete': () => { const C = window.SheeshCore2, p = C?.get(state.planId); if (!C || !p || !confirm('Delete this plan and its subpages and items?')) return; const ids = C.subtree(p.id); for (const id of ids) { C.itemsOf(id).forEach(x => C.drop(x.id)); C.list('task').filter(x => x.plan === id).forEach(x => C.drop(x.id)); } ids.reverse().forEach(id => C.drop(id)); state.planId = p.parent || ''; toast('Plan deleted'); render(); },
     'todo-edit': d => { const t = todoById(d.id); if (t) todoSheet(t); },
     'todo-toggle': d => { const t = todoById(d.id); if (t && setTodoDone(t, !t.completed)) render(); },
     'todo-delete': d => { const t = todoById(d.id); if (!t || !confirm('Delete this task?')) return; todoTrackerLink(t.id) && R()?.setTodoLink?.(todoTrackerLink(t.id).kind, todoTrackerLink(t.id).id, '', '', ''); G().linkTodo(t.id, ''); T().remove(t.id); closeSheet(); toast('Task deleted'); render(); },
