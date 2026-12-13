@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T11:11:29Z",
+  "generatedAt": "2026-12-13T17:30:00.000Z",
   "apps": [
     {
       "id": "re-focus",
@@ -258,17 +258,15 @@
     {
       "id": "lyf-pro",
       "name": "Sheesh's Lyf Pro",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "category": "Productivity",
       "description": "One place for the life you are actually building: goals, habits, to-dos and syllabus progress, read from the apps that already own that data.",
       "iconUrl": null,
       "screenshots": [],
       "changelog": [
-        "Goal cards now use image thumbnails with horizontal progress bars; goal details use a large cover image and a clearer progress-first layout.",
-        "See Goals, Habits, To-Do and Syllabus Tracker progress on one screen instead of four.",
-        "Habit schedules, streaks and consistency come from one shared engine, so every app agrees.",
-        "Your existing Sheesh's Lyf and Sheesh's Lyf 2 records are migrated once; the originals stay untouched.",
-        "Updates arrive through Shytstore without replacing Sheesh's Phone."
+        "Goal details now have dedicated Overview and goal-specific Tasks views with a persistent add action.",
+        "Today is focused on today's work; main navigation now includes To-do and Plans instead of a Syllabus page.",
+        "Goal sections are grouped into distinct cards and new goals reopen from their canonical saved record."
       ],
       "platforms": {
         "internal": {
@@ -276,9 +274,9 @@
           "status": "available",
           "module": {
             "id": "lyf-pro",
-            "version": "1.0.1",
-            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.0.1.json",
-            "sha256": "093762226824ace855984ffd31a3476c0ad97be9bacbdb5b7d5bcc58dcbe332c"
+            "version": "1.0.2",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.0.2.json",
+            "sha256": "e81711df14badbae7b4852241fd3610484a67b0a94b23b997eaba2d92ddb4597"
           }
         },
         "android": {
