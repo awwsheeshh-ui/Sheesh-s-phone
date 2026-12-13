@@ -5,6 +5,9 @@ name: Debug · Android build log
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   log:
     runs-on: ubuntu-latest
@@ -36,8 +39,19 @@ jobs:
           ./gradlew :app:assembleDebug :app:compileDebugKotlin --no-daemon --console=plain --stacktrace > /tmp/gradle.log 2>&1
           code=$?
           echo "gradle exit=$code" >> /tmp/gradle.log
-          grep -nE "^e: |^w: .*deprecat|error:|FAILURE:|What went wrong|Caused by" /tmp/gradle.log | head -300
+          echo "$code" > /tmp/gradle-exit
+          grep -nE "^e: |error:|FAILURE:|What went wrong|Caused by" /tmp/gradle.log | head -300
           exit 0
+      - name: Push the log back to the branch when the build failed
+        if: always()
+        run: |
+          code="$(cat /tmp/gradle-exit 2>/dev/null || echo unknown)"
+          [ "$code" = "0" ] && exit 0
+          cp /tmp/gradle.log build-failure.log
+          git config user.name "sheesh-ci"; git config user.email "ci@sheeshphone.local"
+          git add -f build-failure.log
+          git commit -m "ci: android build log (exit $code)"
+          git push origin HEAD:arena/c4c7cb42-sheesh-s-phone
       - uses: actions/upload-artifact@v4
         if: always()
         with:
