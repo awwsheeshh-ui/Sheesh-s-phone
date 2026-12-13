@@ -10,6 +10,14 @@
       "route": "manifest-it",
       "javascript": "web/js/manifest-it.js",
       "stylesheet": "web/css/manifest-it.css"
+    },
+    "lyf-pro": {
+      "route": "sheeshLyfPro",
+      "javascript": [
+        "web/js/lyf-pro-core.js",
+        "web/js/lyf-pro.js"
+      ],
+      "stylesheet": "web/css/lyf-pro.css"
     }
   }
 }

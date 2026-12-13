@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="/css/refocus-pro.css">
 <link rel="stylesheet" href="/css/sheesh-lyf.css">
 <link rel="stylesheet" href="/css/sheesh-lyf2.css">
+<link rel="stylesheet" href="/css/lyf-pro.css">
 <link rel="stylesheet" href="/css/music.css">
 <link rel="stylesheet" href="/css/music-v2.css">
 <link rel="stylesheet" href="/css/companion.css">
@@ -65,6 +66,7 @@
           <button class="app-icon" data-open="journal2"><span class="app-art journal-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M24 14c-4.5-3.2-10-4-16-3.2V37c6-.8 11.5 0 16 3.2 4.5-3.2 10-4 16-3.2V10.8c-6-.8-11.5 0-16 3.2z" fill="#fff"/><path d="M24 14v26" stroke="#00000030" stroke-width="1.6"/><path d="M11 18h8M11 23h8M29 18h8M29 23h8" stroke="#00000030" stroke-width="1.6" stroke-linecap="round"/><circle cx="37" cy="11" r="7" fill="#c9764f"/><text x="37" y="14.6" font-size="10" font-weight="800" text-anchor="middle" fill="#fff" font-family="system-ui,sans-serif">2</text></svg></span><b>Journal 2</b></button>
           <button class="app-icon" data-open="sheeshLyf"><span class="app-art sheesh-lyf-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="15" r="7" fill="#ffd24d" stroke="none"/><path d="M24 40V28M24 32c0-6-4-8-10-8 0 6 4 8 10 8zM24 30c0-5 3-7 9-7 0 5-3 7-9 7z"/></svg></span><b>Sheesh's Lyf</b></button>
           <button class="app-icon" data-open="sheeshLyf2"><span class="app-art sheesh-lyf2-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="30" height="30" rx="8"/><path d="M17 24.5l5 5 9-10"/></svg></span><b>Sheesh's Lyf 2</b></button>
+          <button class="app-icon" data-open="sheeshLyfPro" data-launcher-id="app:sheeshLyfPro" aria-label="Open Sheesh's Lyf Pro"><span class="app-art lyf-pro-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="17"/><path d="M13 29c5-8 13-11 22-11M15 34c4-5 10-8 18-9M16 15c4 2 8 5 11 9"/><circle cx="33" cy="14" r="3" fill="currentColor" stroke="none"/></svg></span><b>Sheesh's Lyf Pro</b></button>
           <button class="app-icon" data-open="notes">
             <span class="app-art notes-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M11 6h19l8 8v26a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill="#fff"/><path d="M30 6v8h8z" fill="#00000030"/><path d="M15 22h18M15 28h18M15 34h11" stroke="#00000030" stroke-width="2.4" stroke-linecap="round"/></svg></span><b>Notes</b>
           </button>
@@ -1146,6 +1148,7 @@
 
   <section class="app-view hidden" id="sheeshLyfView" aria-label="Sheesh's Lyf"></section>
   <section class="app-view hidden" id="sheeshLyf2View" aria-label="Sheesh's Lyf 2"></section>
+  <section class="app-view hidden" id="lyfProView" aria-label="Sheesh's Lyf Pro"></section>
   <section class="app-view hidden" id="claudeRumiView" aria-label="Claude AI"></section>
 </main>
 <script src="/js/keyboard-shell.js"></script>
@@ -1172,13 +1175,15 @@
 <script src="/js/sheesh-lyf.js"></script>
 <script src="/js/sheesh-lyf2-core.js"></script>
 <script src="/js/sheesh-lyf2.js"></script>
-<script src="/js/shytstore-module-loader.js" data-module-id="goals" data-bundled-version="2.0.0" data-fallback="/js/goals.js"></script>
+<script src="/js/shytstore-module-loader.js" data-module-id="goals" data-bundled-version="2.0.1" data-fallback="/js/goals.js"></script>
 <script src="/js/shytstore-module-loader.js" data-module-id="manifest-it" data-bundled-version="1.0.0" data-fallback="/js/manifest-it.js"></script>
 <script src="/js/refocus-fx.js"></script>
 <script src="/js/refocus.js"></script>
 <script src="/js/refocus-pro.js"></script>
 <script src="/js/records-model.js"></script>
 <script src="/js/records.js"></script>
+<script src="/js/lyf-pro-core.js"></script>
+<script src="/js/shytstore-module-loader.js" data-module-id="lyf-pro" data-bundled-version="1.0.0" data-fallback="/js/lyf-pro.js"></script>
 <script src="/js/preferences.js"></script>
 <script src="/js/notification-shade.js"></script>
 <script src="/js/access.js"></script>
@@ -1215,4 +1220,3 @@
 <script src="/js/gallery-pro-app.js"></script>
 </body>
 </html>
-

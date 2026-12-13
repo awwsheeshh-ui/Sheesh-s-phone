@@ -14,8 +14,12 @@ const readJson = async file => JSON.parse(await readFile(path.join(root, file), 
 const registry = await readJson('store/modules/registry.json');
 const config = registry.modules?.[moduleId];
 if (!config) throw new Error(`No Shytstore module configuration for ${moduleId}`);
+/* A module may be one script or several (an engine plus its UI). Several are
+   concatenated in registry order into the single payload the loader evals. */
+const jsSources = Array.isArray(config.javascript) ? config.javascript : [config.javascript];
+if (!jsSources.length || jsSources.some(f => typeof f !== 'string' || !f)) throw new Error(`Invalid javascript list for ${moduleId}`);
 const [js, css] = await Promise.all([
-  readFile(path.join(root, config.javascript), 'utf8'),
+  Promise.all(jsSources.map(f => readFile(path.join(root, f), 'utf8'))).then(parts => parts.join('\n')),
   readFile(path.join(root, config.stylesheet), 'utf8')
 ]);
 const packageData = { schemaVersion: 1, appId: moduleId, version, assets: { js, css } };

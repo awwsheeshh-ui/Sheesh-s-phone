@@ -63,5 +63,8 @@ test('the catalog maps a built-in app module to a verified Shytstore update with
   assert.match(workflow, /--latest=false/, 'module releases cannot become the phone APK updater’s latest release');
   assert.match(workflow, /already exists; published module versions are immutable/, 'published module versions cannot be replaced');
   assert.match(await read('web/index.html'), /shytstore-module-loader\.js/);
-  assert.ok((await readdir(new URL('store/modules/releases/', root))).includes('goals-v2.0.0.json'));
+  // One package per module: the catalog points at the current version only,
+  // and the verify job compiles every file it finds in this directory.
+  const goalsVersion = JSON.parse(await read('store/manifest.json')).apps.find(app => app.id === 'goals').platforms.internal.module.version;
+  assert.ok((await readdir(new URL('store/modules/releases/', root))).includes(`goals-v${goalsVersion}.json`));
 });

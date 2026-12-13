@@ -71,23 +71,28 @@
       renderHome();
     });
   }
-  function loadGoals(){
-    if(syncLoaded){flushGoals();return}
-    if(syncLoading||!tg?.Serverless?.call)return;
+  const goalsReadyWaiters=[];
+  function settleGoalsReady(ok){for(const done of goalsReadyWaiters.splice(0))try{done(!!ok)}catch(_){}}
+  function loadGoals(done){
+    if(syncLoaded){flushGoals();done?.(!syncConflict);return}
+    if(done)goalsReadyWaiters.push(done);
+    if(syncLoading)return;
+    if(!tg?.Serverless?.call){settleGoalsReady(true);return}
     syncLoading=true;
     callGoals({action:'load'},(error,result)=>{
       syncLoading=false;
-      if(error||!Array.isArray(result?.goals)||!Array.isArray(result?.tasks)||!Number.isSafeInteger(result?.revision)){console.warn('Goals load failed',error||result);return}
+      if(error||!Array.isArray(result?.goals)||!Array.isArray(result?.tasks)||!Number.isSafeInteger(result?.revision)){console.warn('Goals load failed',error||result);settleGoalsReady(false);return}
       syncLoaded=true;
       if(syncDirty){
-        if(syncRevision!==result.revision){warnConflict();return}
-        flushGoals();return;
+        if(syncRevision!==result.revision){warnConflict();settleGoalsReady(false);return}
+        flushGoals();settleGoalsReady(true);return;
       }
-      if(root.querySelector('[data-goals-back]')){syncLoaded=false;return}
+      if(root.querySelector('[data-goals-back]')){syncLoaded=false;settleGoalsReady(false);return}
       syncRevision=result.revision;
       goals=result.goals;tasks=result.tasks;goalEventSnapshot=new Map(goals.map(g=>[g.id,{progress:Number(g.progress)||0,done:!!g.done,milestones:new Map((g.milestones||[]).map(m=>[m.id,!!m.done]))}]));
       localStorage.setItem(key,JSON.stringify(goals));localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks));persistSync();
       if(!root.classList.contains('hidden')&&!root.querySelector('[data-goals-back]'))renderHome();
+      settleGoalsReady(true);
     });
   }
   function flushGoals(){
@@ -369,5 +374,66 @@
     root.querySelectorAll('[data-subtask-plus]').forEach(b=>b.addEventListener('click',()=>{const form=b.closest('[data-sublist]')?.querySelector('[data-inline-add]');if(form){form.hidden=false;form.querySelector('input').focus();b.hidden=true}}));
     root.querySelectorAll('[data-inline-add]').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();const t=tasks.find(x=>x.id===form.dataset.inlineAdd),title=form.elements.title.value.trim();if(!t||!title)return;t.subtasks=Array.isArray(t.subtasks)?t.subtasks:[];t.subtasks.push({id:uid(),title,done:false});updateTaskCompletion(t);expandedTasks.add(t.id);save();renderDetail(g,'tasks')}));
   }
+
+  // Lyf Pro works through the canonical Goals store so its edits participate in
+  // the same local persistence, cloud conflict handling, and contribution model.
+  const cloneGoalValue=value=>JSON.parse(JSON.stringify(value));
+  const findGoalTask=id=>tasks.find(t=>t.id===id);
+  const api={
+    all:()=>goals.map(cloneGoalValue),
+    get:id=>{const g=goals.find(x=>x.id===id);return g?cloneGoalValue(g):null},
+    whenReady:done=>loadGoals(done),
+    upsert(partial={}){
+      const title=String(partial.title||'').trim().slice(0,140);if(!title)return null;
+      let g=partial.id&&goals.find(x=>x.id===partial.id);
+      if(g)Object.assign(g,partial,{title});
+      else{g={id:String(partial.id||uid()),title,why:'',area:'Personal development',impact:'Medium',startDate:'',targetDate:'',icon:'',banner:'',bannerPosition:'50% 50%',color:colors[0],progress:0,done:false,created:Date.now(),milestones:[],subgoals:[],progressHistory:[],metric:null,...partial,title};goals.unshift(g)}
+      g.milestones=Array.isArray(g.milestones)?g.milestones:[];g.subgoals=Array.isArray(g.subgoals)?g.subgoals:[];g.progressHistory=Array.isArray(g.progressHistory)?g.progressHistory:[];
+      save();return cloneGoalValue(g);
+    },
+    remove(id){if(!goals.some(g=>g.id===id))return false;goals=goals.filter(g=>g.id!==id);tasks=tasks.filter(t=>t.goalId!==id);save();return true},
+    listTasks:goalId=>tasks.filter(t=>t.goalId===goalId).map(cloneGoalValue),
+    upsertTask(goalId,partial={}){
+      const g=goals.find(x=>x.id===goalId);if(!g)return null;
+      const title=String(partial.title||findGoalTask(partial.id)?.title||'').trim().slice(0,160);
+      let t=partial.id&&findGoalTask(partial.id);
+      if(t)Object.assign(t,partial,{goalId,title:title||t.title});
+      else{if(!title)return null;t={id:String(partial.id||uid()),title,done:false,subtasks:[],goalId,...partial,goalId};tasks.unshift(t)}
+      t.subtasks=Array.isArray(t.subtasks)?t.subtasks:[];updateTaskCompletion(t);save();return cloneGoalValue(t);
+    },
+    removeTask(id){const before=tasks.length;tasks=tasks.filter(t=>t.id!==id);if(before===tasks.length)return false;save();return true},
+    upsertMilestone(goalId,partial={}){
+      const g=goals.find(x=>x.id===goalId);if(!g)return null;g.milestones=Array.isArray(g.milestones)?g.milestones:[];
+      const title=String(partial.title||g.milestones.find(x=>x.id===partial.id)?.title||'').trim().slice(0,140);if(!title)return null;
+      let m=partial.id&&g.milestones.find(x=>x.id===partial.id);
+      if(m)Object.assign(m,partial,{title});else{m={id:String(partial.id||uid()),title,date:'',done:false,...partial,title};g.milestones.push(m)}
+      updateMilestoneProgress(g,false);save();return cloneGoalValue(m);
+    },
+    removeMilestone(goalId,id){const g=goals.find(x=>x.id===goalId);if(!g)return false;const before=(g.milestones||[]).length;g.milestones=(g.milestones||[]).filter(x=>x.id!==id);if(before===g.milestones.length)return false;updateMilestoneProgress(g,false);save();return true},
+    upsertSubgoal(goalId,partial={}){
+      const g=goals.find(x=>x.id===goalId);if(!g)return null;g.subgoals=Array.isArray(g.subgoals)?g.subgoals:[];
+      const title=String(partial.title||g.subgoals.find(x=>x.id===partial.id)?.title||'').trim().slice(0,140);if(!title)return null;
+      let s=partial.id&&g.subgoals.find(x=>x.id===partial.id);
+      if(s)Object.assign(s,partial,{title});else{s={id:String(partial.id||uid()),title,parentId:'',done:false,...partial,title};g.subgoals.push(s)}
+      save();return cloneGoalValue(s);
+    },
+    removeSubgoal(goalId,id){
+      const g=goals.find(x=>x.id===goalId);if(!g)return false;const all=g.subgoals||[];if(!all.some(x=>x.id===id))return false;
+      const remove=new Set([id]);let changed=true;while(changed){changed=false;for(const s of all)if(s.parentId&&remove.has(s.parentId)&&!remove.has(s.id)){remove.add(s.id);changed=true}}
+      g.subgoals=all.filter(s=>!remove.has(s.id));for(const t of goalTasks(g))if(remove.has(t.subgoalId))t.subgoalId='';save();return true;
+    },
+    recalculate(){save();return true},
+    legacyHabitLinks:()=>tasks.filter(t=>!t.habitId&&/^Habit\s*:/i.test(String(t.title||''))).map(cloneGoalValue),
+    linkHabit(habitId,goalId,title,done){
+      if(habitId==null){const before=tasks.length;tasks=tasks.filter(t=>t.habitId||!/^Habit\s*:/i.test(String(t.title||'')));if(tasks.length!==before)save();return}
+      const id='habit:'+habitId;let t=tasks.find(x=>x.habitId===habitId);
+      if(!goalId){if(t){tasks=tasks.filter(x=>x!==t);save()}return}
+      if(!goals.some(g=>g.id===goalId))return false;
+      if(!t){t={id,habitId,title:'Habit: '+String(title||''),goalId,done:!!done,subtasks:[],date:''};tasks.unshift(t)}
+      else{t.title='Habit: '+String(title||'');t.goalId=goalId;t.done=!!done}
+      save();return true;
+    }
+  };
+  Object.assign(window.ShytphoneGoals,api);
 
 })();
