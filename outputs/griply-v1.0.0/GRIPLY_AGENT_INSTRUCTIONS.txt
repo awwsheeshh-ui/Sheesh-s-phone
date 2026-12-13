@@ -5,24 +5,26 @@ Feature branch: feature/griply-dual-version
 Application ID: com.awwsheeshh.griply
 Standalone version: 1.0.0 (versionCode 1)
 
-STATUS AT TIME OF WRITING
+VERIFIED STATUS
 
 - `npm run check` passed.
 - `npm test` passed: 677 tests, 0 failures.
 - `node --test tests/griply.test.js` passed: 10 Griply tests, 0 failures.
 - `node scripts/package-shytstore-module.mjs griply 1.0.0 --check` passed. Package SHA-256: 48883d98d174090e6b2c7fa4ed907da07a40b83305c17b45190e192a314522d4.
 - `npm run cap:sync` completed successfully and generated the Android Cordova Gradle support files. Optional telemetry sharing was declined.
-- `git diff --check` reported no whitespace errors.
-- The standalone Gradle task was attempted. Configuration now reaches the app modules but fails before tests or APK assembly because the sandbox has no Android SDK: `SDK location not found. Define a valid SDK location with an ANDROID_HOME environment variable or by setting the sdk.dir path in .../android/local.properties`.
-- An Android APK build, APK signature inspection, installation, and device test have not been verified. The Android SDK package installation requires accepting Google's SDK license. No APK is included in the output directory unless a later build step succeeds.
+- `git diff --check` reported no source whitespace errors.
+- GitHub Actions run 49098101137 passed the standalone Griply unit-test and debug-APK build tasks. Its APK identity step verified package `com.awwsheeshh.griply` and label `Griply`.
+- The CI debug APK is saved as `outputs/griply-v1.0.0/griply-android-v1.0.0-debug.apk`. It is 6,206,336 bytes and has SHA-256 `ef49b0795e2006caa948fd466d5c1ff94ed11e65789473297626abdf4a0a097a`. The ZIP archive integrity check passed.
+- The delivered APK is a debug build, not a release-signed APK. A local `apksigner` certificate check and Android device installation/runtime test have not been performed.
+- A local Gradle build was attempted but stopped before Android tasks because this sandbox has no SDK: `SDK location not found. Define a valid SDK location with an ANDROID_HOME environment variable or by setting the sdk.dir path in .../android/local.properties`.
 
 WHAT WAS IMPLEMENTED
 
 Griply shares one versioned JavaScript domain model and interface between two editions. The shared schema is version 1 and includes tasks, habits, goals, projects, life areas, events, notes, tags, and settings. Domain operations include validated imports, revision-aware persistence, recurring tasks, scheduled habits and streaks, and goal progress.
 
-The standalone edition is an Android application hosted in a WebView. It has its own package identity, manifest, launcher resources, offline-bundled web assets, native snapshot bridge, Android-private SharedPreferences storage, revision conflict checks, notification permission handling, and scheduled reminder notifications. Its native preferences are app-private but are not separately encrypted by Griply.
+The standalone edition is an Android application hosted in a WebView. It has its own package identity, manifest, launcher resources, offline-bundled web assets, native snapshot bridge, Android-private SharedPreferences storage, revision conflict checks, notification permission handling, and scheduled reminder notifications. Its native preferences are app-private but are not separately encrypted by Griply itself.
 
-The inbuilt edition is mounted inside Sheesh's Phone's existing launcher and lifecycle. It uses the shared app snapshots and native backup framework. A versioned BackupModule is registered, and backup documentation and unit tests are updated. The standalone and inbuilt editions use compatible JSON data. Moving data between editions is a deliberate export/import operation; automatic cross-install synchronization is not configured.
+The inbuilt edition is mounted inside Sheesh's Phone's existing launcher and lifecycle. It uses the shared app snapshots and native backup framework. A versioned BackupModule is registered, and backup documentation and unit tests are updated. Both editions use compatible JSON data. Moving data between editions is a deliberate export/import operation; automatic cross-install synchronization is not configured.
 
 The supplied Griply APK was preserved and statically inspected as a reference. It was not installed or run. No proprietary application code was copied. This implementation targets broad feature coverage rather than verified runtime parity with the reference.
 
@@ -39,7 +41,7 @@ MODIFIED FILES
 - `tests/griply.test.js` — domain, packaging, and dual-edition registration tests.
 - `web/index.html`, `web/js/app.js`, `web/js/platform-bridge.js` — inbuilt launcher, navigation, lifecycle, and platform bridge integration.
 - `web/js/griply-core.js`, `web/js/griply-app.js`, `web/css/griply.css` — shared domain, user interface, and styles.
-- `outputs/griply-v1.0.0/` — requested delivery artifacts.
+- `outputs/griply-v1.0.0/` — patch, build information, instructions, and CI debug APK.
 
 BUILD AND TEST INSTRUCTIONS
 
@@ -51,18 +53,19 @@ BUILD AND TEST INSTRUCTIONS
    `./android/gradlew -p android :griply-standalone:testDebugUnitTest :griply-standalone:assembleDebug`
 6. Test the inbuilt Android host separately with:
    `./android/gradlew -p android :app:testDebugUnitTest`
-7. A release build requires a release signing key. The standalone Gradle module reads `SHEESH_KEYSTORE_PATH`, `SHEESH_KEYSTORE_PASSWORD`, `SHEESH_KEY_ALIAS`, and `SHEESH_KEY_PASSWORD`; supply these through a protected local environment or the configured CI secrets. Do not commit the keystore or passwords. Build with:
+7. A release build requires a release signing key. The standalone Gradle module reads `SHEESH_KEYSTORE_PATH`, `SHEESH_KEYSTORE_PASSWORD`, `SHEESH_KEY_ALIAS`, and `SHEESH_KEY_PASSWORD`; supply these through a protected local environment or configured CI secrets. Do not commit the keystore or passwords. Build with:
    `./android/gradlew -p android :griply-standalone:assembleRelease -PGRIPLY_VERSION_NAME=1.0.0 -PGRIPLY_VERSION_CODE=1`
-8. Inspect the resulting APK with Android SDK tools (`apkanalyzer`, `aapt`, or `apkanalyzer manifest application-id`; `apksigner verify --print-certs`) and install it on a compatible device or emulator before calling it verified. Compare the package name, version, signing certificate, permissions, and install/update behavior.
+8. Verify a release APK with Android SDK tools (`apkanalyzer`, `aapt`, and `apksigner verify --print-certs`) and install it on a compatible device or emulator before calling it release-verified. Compare package name, version, signing certificate, permissions, and install/update behavior.
 9. Test the integrated edition separately in Sheesh's Phone. Create records, restart the app, verify persistence and backup/restore, and exercise export/import against the standalone edition. These device-level tests have not been performed in this sandbox.
+10. The complete patch was generated with zero context. Apply it using `git apply --unidiff-zero outputs/griply-v1.0.0/GRIPLY_1.0.0.patch`.
 
 The workflow `.github/workflows/build-griply.yml` runs repository checks and a standalone debug build/test for pull requests. Its release and publish path is gated to `main` and depends on the repository's Android signing secrets and required checks.
 
 KNOWN LIMITATIONS
 
-- No standalone APK has been built or signed in this environment. Do not treat any existing APK, including the supplied reference, as the Griply release artifact.
-- The Android SDK is absent, and no release signing keystore is present. Do not claim a signed release until the build and `apksigner` verification succeed.
-- No emulator, `adb`, or physical Android device test was available. JavaScript and repository checks are not substitutes for Android runtime verification.
+- A CI-built debug APK is included. It is not the requested release-signed APK. Do not present it as a production release.
+- The local Android SDK and release signing keystore are absent. A local build stops at SDK discovery. No release certificate was inspected.
+- No emulator, `adb`, or physical Android device test was available. CI build success and JavaScript checks do not establish Android runtime behavior.
 - The reference APK was statically inspected only. Its widgets, account services, and all proprietary behavior were not reproduced or validated.
 - Cross-edition data movement is manual JSON export/import. There is no automatic cloud synchronization between the two installations.
 - The standalone native snapshot uses app-private SharedPreferences and is not encrypted by Griply itself.

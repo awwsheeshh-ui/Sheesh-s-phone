@@ -1,0 +1,21 @@
+GRIPLY ANDROID BUILD INFORMATION
+
+App name: Griply
+Application ID: com.awwsheeshh.griply
+Version name: 1.0.0
+Version code: 1
+Build variant: debug
+Artifact: griply-android-v1.0.0-debug.apk
+
+Build source: GitHub Actions, workflow run 49098101137
+Workflow URL: https://github.com/awwsheeshh-ui/Sheesh-s-phone/actions/runs/49098101137
+Source commit: a7c8a52f6ea61ca0115a5fcfe775b184a1f46dce
+Gradle tasks: :griply-standalone:testDebugUnitTest :griply-standalone:assembleDebug
+CI result: success
+CI identity check: passed for application ID com.awwsheeshh.griply and label Griply
+
+File size: 6,206,336 bytes
+SHA-256: ef49b0795e2006caa948fd466d5c1ff94ed11e65789473297626abdf4a0a097a
+Archive integrity: `unzip -t` passed.
+
+Signing and runtime status: This is a Gradle debug-variant APK, not a release-signed APK. A local apksigner certificate inspection and an Android device installation/runtime test have not been performed. Do not distribute it as a production release.
