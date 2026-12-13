@@ -511,7 +511,6 @@ function setTodoLink(kind,id,todoId,todoTitle='',mode='associated-task'){
  save();pushSync(entity);return true;
 }
 function open(){root.classList.remove('hidden');page='home';render()}
-function openCreate(){root.classList.remove('hidden');page='typePicker';render()}
 function close(){modal?.remove();root.classList.add('hidden')}
-window.ShytphoneRecords={open,openCreate,close,home,exportData,importData,summary:()=>(M?M.summarize(db):null),trackerTree,goalLinks,goalProgress,listLinkableTrackers,setGoalLink,setTodoLink};initSync();render();
+window.ShytphoneRecords={open,close,home,exportData,importData,summary:()=>(M?M.summarize(db):null),trackerTree,goalLinks,goalProgress,setGoalLink,setTodoLink};initSync();render();
 })();

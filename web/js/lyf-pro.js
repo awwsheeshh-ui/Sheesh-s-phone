@@ -101,6 +101,14 @@
   const habitsOfGoal = id => habits().filter(h => h.goalId === id);
   const stats = (h, period = 'all') => core.habitStats(h, today(), period);
   const tree = () => R()?.trackerTree?.() || [];
+  function listLinkableTrackers() {
+    let db = {};
+    try { db = JSON.parse(localStorage.getItem(scope + 'progress-records-v1') || '{}') || {}; } catch (_) {}
+    const custom = (Array.isArray(db.trackers) ? db.trackers : []).map(x => ({ kind: 'custom', id: x.id, name: x.name || 'Custom Progress Tracker', detail: (x.records || []).length + ' records' }));
+    custom.unshift({ kind: 'marks', id: 'marks', name: 'Marks Tracker', detail: (Array.isArray(db.marksTests) ? db.marksTests.length : 0) + ' tests' });
+    if (Array.isArray(db.revisionItems) && db.revisionItems.length) custom.push({ kind: 'revision', id: 'revision', name: 'Revision Backlog', detail: db.revisionItems.filter(x => x.status !== 'revised').length + ' topics to revise' });
+    return custom;
+  }
   const trackerLinks = goalId => R()?.goalLinks?.(goalId) || [];
   function goalBreakdown(g) {
     const tasks = (G()?.listTasks?.(g.id) || []).filter(task => !task.habitId);
@@ -385,7 +393,7 @@
   }
 
   function trackerPicker(goal) {
-    const groups = tree(), generic = R()?.listLinkableTrackers?.() || [];
+    const groups = tree(), generic = listLinkableTrackers();
     const linked = new Set((goal.linkedTrackers || []).map(x => x.kind + ':' + x.id));
     const state0 = e => e.goal && e.goal.id === goal.id ? 'on' : e.goal ? 'other' : '';
     const btn = (kind, e, label) => { const s = state0(e); return '<button type="button" class="lp-pick ' + s + '" data-act="tracker-toggle" data-kind="' + kind + '" data-id="' + esc(e.id) + '">' + (s === 'on' ? I.check : I.plus) + '<span>' + esc(label) + '</span>' + (s === 'other' ? '<em>moves from ' + esc(e.goal.title || 'another goal') + '</em>' : '') + '</button>'; };
@@ -445,9 +453,9 @@
     'habit-create-for-goal': () => { const gid = state.goalId; habitSheet(null, { goalId: gid }, () => {}); },
     'link-tracker': () => trackerPicker(G().get(state.goalId)),
     'tracker-toggle': d => { const g = G().get(state.goalId), cur = trackerLinks(g.id).some(l => l.kind === d.kind && l.id === d.id); R().setGoalLink(d.kind, d.id, cur ? '' : g.id, g.title); sfx.confirm(); G().recalculate(); trackerPicker(G().get(g.id)); render(); },
-    'tracker-general-toggle': d => { const g = G().get(state.goalId), current = g.linkedTrackers || [], exists = current.some(x => x.kind === d.kind && x.id === d.id), info = R()?.listLinkableTrackers?.().find(x => x.kind === d.kind && x.id === d.id), linkedTrackers = exists ? current.filter(x => !(x.kind === d.kind && x.id === d.id)) : info ? [...current, info] : current; G().upsert({ id: g.id, linkedTrackers }); sfx.confirm(); trackerPicker(G().get(g.id)); render(); },
+    'tracker-general-toggle': d => { const g = G().get(state.goalId), current = g.linkedTrackers || [], exists = current.some(x => x.kind === d.kind && x.id === d.id), info = listLinkableTrackers().find(x => x.kind === d.kind && x.id === d.id), linkedTrackers = exists ? current.filter(x => !(x.kind === d.kind && x.id === d.id)) : info ? [...current, info] : current; G().upsert({ id: g.id, linkedTrackers }); sfx.confirm(); trackerPicker(G().get(g.id)); render(); },
     'unlink-general-tracker': d => { const g = G().get(state.goalId); G().upsert({ id: g.id, linkedTrackers: (g.linkedTrackers || []).filter(x => !(x.kind === d.kind && x.id === d.id)) }); toast('Tracker unlinked — its data is kept'); render(); },
-    'create-tracker': () => { closeSheet(); window.ShytphoneOpenApp?.('records'); setTimeout(() => R()?.openCreate?.(), 120); },
+    'create-tracker': () => { closeSheet(); toast('Opening Tracker — tap + to create a tracker, then return here to link it'); window.ShytphoneOpenApp?.('records'); },
     'link-subject-pick': d => sheet('Link subject to a goal', field('Goal', `<select name="g">${goalOptions(tree().find(x => x.subject?.id === d.id)?.subject?.goal?.id, 'No goal (unlink)')}</select>`) + '<p class="lp-note">Every chapter in this subject — including chapters you add later — counts toward the goal.</p>', f => { const v = new FormData(f).get('g'), g = v && goalById(v); R().setGoalLink('subject', d.id, v || '', g?.title || ''); G().recalculate(); sfx.confirm(); render(); }),
     'unlink-tracker': d => { R().setGoalLink(d.kind, d.id, ''); G().recalculate(); toast('Unlinked — Tracker data kept'); render(); },
     'new-todo': d => todoSheet(null, { goalId: d.goal || state.goalId, due: state.tab === 'tasks' && state.todoView === 'today' ? today() : '' }),
