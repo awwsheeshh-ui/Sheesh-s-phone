@@ -9,7 +9,7 @@ import java.io.File
 
 /**
  * Clean abstraction over Sheesh's Phone persistent stores (SQLite snapshots, KV store,
- * media tables, PIN hashes, and Rumi native SharedPreferences) so all 16 built-in
+ * media tables, PIN hashes, Griply snapshots, and Rumi native SharedPreferences) so all 18 built-in
  * BackupModules work identically in production Android and JVM unit tests.
  */
 interface BackupDataGateway {
@@ -70,6 +70,7 @@ object BackupBuiltinRegistrar {
         "sheeshlyf" to "life_trackers",
         "sheeshlyf2" to "life_trackers",
         "music_playlists" to "playlists",
+        "griply" to "griply",
         "preferences" to "app_preferences"
     )
 
@@ -84,10 +85,14 @@ object BackupBuiltinRegistrar {
         "music_library",
         "playlists",
         "gallery",
+        "griply",
         "rumi_config",
         "rumi_customizations",
         "rumi_toolkit",
-        "rumi_daily_reports"
+        "rumi_daily_reports",
+        "rumi_ai_diagnostics",
+        "rumi_memory",
+        "rumi2_state"
     )
 
     fun registerAll(
@@ -105,6 +110,7 @@ object BackupBuiltinRegistrar {
         registry.register(MusicLibraryBackupModule(gateway))
         registry.register(PlaylistsBackupModule(gateway))
         registry.register(GalleryBackupModule(gateway))
+        registry.register(GriplyBackupModule(gateway))
         registry.register(RumiConfigBackupModule(gateway))
         registry.register(RumiCustomizationsBackupModule(gateway))
         registry.register(RumiToolkitBackupModule(gateway))
@@ -117,6 +123,7 @@ object BackupBuiltinRegistrar {
         migrationManager.registerStep(NotesV0ToV1MigrationStep())
         migrationManager.registerStep(TodosV0ToV1MigrationStep())
         migrationManager.registerStep(RumiToolkitV0ToV1MigrationStep())
+        migrationManager.registerStep(GriplyV0ToV1MigrationStep())
     }
 }
 
@@ -998,4 +1005,3 @@ class RumiMemoryBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(
             warnings = if (ok) emptyList() else listOf("Rumi memory backup could not be applied."))
     }
 }
-

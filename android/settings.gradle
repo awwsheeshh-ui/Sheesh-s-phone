@@ -25,3 +25,5 @@ include ':toolbox-standalone'
 project(':toolbox-standalone').projectDir = new File('../toolbox-standalone')
 include ':notes-standalone'
 project(':notes-standalone').projectDir = new File('../notes-standalone')
+include ':griply-standalone'
+project(':griply-standalone').projectDir = new File('../griply-standalone')

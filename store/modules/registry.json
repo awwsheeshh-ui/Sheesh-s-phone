@@ -18,6 +18,14 @@
         "web/js/lyf-pro.js"
       ],
       "stylesheet": "web/css/lyf-pro.css"
+    },
+    "griply": {
+      "route": "griply",
+      "javascript": [
+        "web/js/griply-core.js",
+        "web/js/griply-app.js"
+      ],
+      "stylesheet": "web/css/griply.css"
     }
   }
 }

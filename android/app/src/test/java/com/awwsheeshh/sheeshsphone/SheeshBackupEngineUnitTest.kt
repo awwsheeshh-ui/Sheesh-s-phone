@@ -32,6 +32,7 @@ import com.awwsheeshh.sheeshsphone.backup.DriveAuthStatus
 import com.awwsheeshh.sheeshsphone.backup.DriveRemoteFile
 import com.awwsheeshh.sheeshsphone.backup.DriveRestClient
 import com.awwsheeshh.sheeshsphone.backup.GoogleDriveBackupProvider
+import com.awwsheeshh.sheeshsphone.backup.GriplyBackupModule
 import com.awwsheeshh.sheeshsphone.backup.InMemoryDeviceKeyProvider
 import com.awwsheeshh.sheeshsphone.backup.LocalBackupProvider
 import com.awwsheeshh.sheeshsphone.backup.ModuleSchemaStateStore
@@ -260,6 +261,26 @@ class SheeshBackupEngineUnitTest {
         return TestHarness(root, gateway, registry, migrationManager, metaStore, unknownStore, schemaStore, localProvider, engine, clock)
     }
 
+    private fun griplyPayload(taskTitle: String = "Prepare weekly plan"): String = JSONObject()
+        .put("schemaVersion", 1)
+        .put("data", JSONObject()
+            .put("tasks", JSONArray().put(JSONObject().put("id", "task-01").put("title", taskTitle).put("done", false)))
+            .put("habits", JSONArray().put(JSONObject().put("id", "habit-02").put("name", "Read")))
+            .put("goals", JSONArray().put(JSONObject().put("id", "goal-03").put("title", "Finish project")))
+            .put("projects", JSONArray().put(JSONObject().put("id", "project-04").put("name", "Home")))
+            .put("lifeAreas", JSONArray().put(JSONObject().put("id", "area-05").put("name", "Health")))
+            .put("events", JSONArray().put(JSONObject().put("id", "event-06").put("title", "Review")))
+            .put("notes", JSONArray().put(JSONObject().put("id", "note-07").put("text", "Keep going")))
+            .put("tags", JSONArray().put(JSONObject().put("id", "tag-08").put("name", "important")))
+            .put("settings", JSONObject().put("weekStartsOn", "monday").put("theme", "dark")))
+        .toString()
+
+    private fun griplyManifestEntry(schemaVersion: Int = 1) = BackupModuleManifestEntry(
+        moduleId = "griply", moduleVersion = 1, schemaVersion = schemaVersion, required = false,
+        priority = 32, dependencies = emptyList(), recordCount = 0, payloadFile = "modules/griply.json",
+        payloadSha256 = "", payloadSizeBytes = 0L, fingerprint = ""
+    )
+
     private fun seedRealisticUserData(h: TestHarness) {
         val scope = "shytphone:user:1:"
         h.gateway.putSnapshot(scope, "notes", """[{"id":"n1","title":"Secret Idea","content":"hello","secret":true}]""", 3)
@@ -307,6 +328,117 @@ class SheeshBackupEngineUnitTest {
             coveredStoreMappings = BackupBuiltinRegistrar.COVERED_SNAPSHOT_FEATURES
         )
         assertEquals(listOf("new_unregistered_feature"), missing)
+    }
+
+    @Test
+    fun griplyExportRestoreRoundTripPreservesIdsAndRepeatedRestoreIsIdempotent() {
+        val h = buildHarness()
+        val scope = "shytphone:user:1:"
+        h.gateway.putSnapshot(scope, "griply", griplyPayload(), 7)
+        val module = h.registry.get("griply") as GriplyBackupModule
+        val payload = module.exportData(BackupExportContext(scope, "test", false, tempFolder.newFolder()))
+        assertEquals("griply", payload.moduleId)
+        assertTrue(module.validatePayload(payload, griplyManifestEntry()).valid)
+
+        val target = InMemoryBackupGateway()
+        val targetModule = GriplyBackupModule(target)
+        val context = BackupImportContext(scope, "test", false, tempFolder.newFolder(), tempFolder.newFolder(), true)
+        val first = targetModule.importData(context, payload)
+        val restoredJson = target.getSnapshot(scope, "griply")!!.data!!
+        val restoredData = JSONObject(restoredJson).getJSONObject("data")
+        assertTrue(first.success)
+        assertEquals("task-01", restoredData.getJSONArray("tasks").getJSONObject(0).getString("id"))
+        assertEquals("habit-02", restoredData.getJSONArray("habits").getJSONObject(0).getString("id"))
+        assertEquals("goal-03", restoredData.getJSONArray("goals").getJSONObject(0).getString("id"))
+
+        val second = targetModule.importData(context, payload)
+        assertTrue(second.success)
+        assertEquals(restoredJson, target.getSnapshot(scope, "griply")!!.data)
+        assertEquals(1, target.snapshots.size)
+    }
+
+    @Test
+    fun griplyV0MigrationWrapsLegacyCollectionsWithoutDroppingFields() {
+        val h = buildHarness()
+        val module = h.registry.get("griply")!!
+        val legacy = JSONObject()
+            .put("tasks", JSONArray().put(JSONObject().put("id", "legacy-task").put("title", "Keep me")))
+            .put("settings", JSONObject().put("weekStartsOn", "sunday"))
+            .put("legacyExtension", JSONObject().put("custom", true))
+            .toString()
+        assertTrue(module.validatePayload(BackupModulePayload("griply", 1, 0, legacy, 1), griplyManifestEntry(0)).valid)
+        val migration = h.migrationManager.migrateToTarget(module, BackupModulePayload("griply", 1, 0, legacy, 1))
+        assertTrue(migration.error ?: "", migration.success)
+        assertEquals(1, migration.toSchemaVersion)
+        val migrated = JSONObject(migration.payload.dataJson)
+        assertEquals(1, migrated.getInt("schemaVersion"))
+        val data = migrated.getJSONObject("data")
+        assertEquals("legacy-task", data.getJSONArray("tasks").getJSONObject(0).getString("id"))
+        assertEquals(true, data.getJSONObject("legacyExtension").getBoolean("custom"))
+        assertEquals(0, data.getJSONArray("habits").length())
+        assertTrue(module.validatePayload(migration.payload, griplyManifestEntry()).valid)
+
+        val context = BackupImportContext("shytphone:user:1:", "test", false, tempFolder.newFolder(), tempFolder.newFolder(), true)
+        assertTrue(module.importData(context, migration.payload).success)
+        assertEquals("legacy-task", JSONObject(h.gateway.getSnapshot(context.scope, "griply")!!.data!!)
+            .getJSONObject("data").getJSONArray("tasks").getJSONObject(0).getString("id"))
+    }
+
+    @Test
+    fun griplyCorruptOrWrongSchemaPayloadsAreRejectedWithoutChangingStoredSnapshot() {
+        val h = buildHarness()
+        val scope = "shytphone:user:1:"
+        val existing = griplyPayload("Keep current data")
+        h.gateway.putSnapshot(scope, "griply", existing, 4)
+        val module = h.registry.get("griply")!!
+        val badPayloads = listOf(
+            "{not-json",
+            """{"schemaVersion":2,"data":{}}""",
+            """{"schemaVersion":1,"data":{"tasks":{},"habits":[],"goals":[],"projects":[],"lifeAreas":[],"events":[],"notes":[],"tags":[],"settings":{}}}""",
+            """{"schemaVersion":1,"data":{"tasks":[],"habits":[],"goals":[],"projects":[],"lifeAreas":[],"events":[],"notes":[],"tags":[]}}"""
+        )
+        badPayloads.forEach { raw ->
+            val payload = BackupModulePayload("griply", 1, 1, raw)
+            assertFalse("Corrupt Griply payload should be rejected: $raw", module.validatePayload(payload, griplyManifestEntry()).valid)
+            val result = module.importData(
+                BackupImportContext(scope, "test", false, tempFolder.newFolder(), tempFolder.newFolder(), true), payload
+            )
+            assertFalse(result.success)
+            assertEquals(existing, h.gateway.getSnapshot(scope, "griply")!!.data)
+        }
+    }
+
+    @Test
+    fun griplyDefaultsAreSafeAndFingerprintsDriveIncrementalDetection() {
+        val h = buildHarness()
+        val scope = "shytphone:user:1:"
+        val module = h.registry.get("griply") as GriplyBackupModule
+        val importContext = BackupImportContext(scope, "test", false, tempFolder.newFolder(), tempFolder.newFolder(), true)
+        assertTrue(module.initializeDefaultState(importContext).success)
+        val defaults = JSONObject(h.gateway.getSnapshot(scope, "griply")!!.data!!).getJSONObject("data")
+        assertEquals(0, defaults.getJSONArray("tasks").length())
+        val live = griplyPayload("Do not erase")
+        h.gateway.putSnapshot(scope, "griply", live, 2)
+        module.initializeDefaultState(importContext)
+        assertTrue(h.gateway.getSnapshot(scope, "griply")!!.data!!.contains("Do not erase"))
+
+        val exportContext = BackupExportContext(scope, "test", false, tempFolder.newFolder())
+        val fingerprint = module.computeFingerprint(exportContext)
+        // Reordering object keys and adding whitespace does not change the state fingerprint.
+        val equivalent = JSONObject().put("data", JSONObject(live).getJSONObject("data")).put("schemaVersion", 1)
+        h.gateway.putSnapshot(scope, "griply", " { ${JSONObject.quote("data")}: ${equivalent.getJSONObject("data")}, \"schemaVersion\": 1 } ", 3)
+        assertEquals(fingerprint, module.computeFingerprint(exportContext))
+
+        val base = h.engine.createBackup(BackupCreateOptions(backupType = BackupType.INCREMENTAL))
+        assertTrue(base.error ?: "", base.success)
+        val unchanged = h.engine.createBackup(BackupCreateOptions(backupType = BackupType.INCREMENTAL))
+        assertTrue(unchanged.skippedUnchanged)
+        h.gateway.putSnapshot(scope, "griply", griplyPayload("Changed task"), 4)
+        assertTrue(fingerprint != module.computeFingerprint(exportContext))
+        val delta = h.engine.createBackup(BackupCreateOptions(backupType = BackupType.INCREMENTAL))
+        assertTrue(delta.error ?: "", delta.success)
+        assertEquals("included", delta.manifest!!.modules["griply"]!!.incrementalState)
+        assertEquals("unchanged", delta.manifest!!.modules["notes"]!!.incrementalState)
     }
 
     @Test
@@ -362,7 +494,7 @@ class SheeshBackupEngineUnitTest {
         val createRes = h.engine.createBackup(BackupCreateOptions(description = "Full test", backupType = BackupType.FULL))
         assertTrue(createRes.success)
         val backupId = createRes.manifest!!.backupId
-        assertEquals(17, createRes.manifest!!.modules.size)
+        assertEquals(18, createRes.manifest!!.modules.size)
         assertEquals(2, createRes.manifest!!.files.size)
 
         // SAF export + import stream round-trip
@@ -760,4 +892,3 @@ class SheeshBackupEngineUnitTest {
         assertFalse(h2.engine.driveProvider!!.isAvailable())
     }
 }
-
