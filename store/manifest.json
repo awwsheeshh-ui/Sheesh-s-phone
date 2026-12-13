@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T08:05:01.922Z",
+  "generatedAt": "2026-12-13T08:32:13.121Z",
   "apps": [
     {
       "id": "re-focus",
@@ -242,6 +242,42 @@
             "version": "1.0.0",
             "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/manifest-it-v1.0.0.json",
             "sha256": "5db0e3776f4a157a74de1a090a5059efb9efb97802e3d02250eaca9b837465c5"
+          }
+        },
+        "android": {
+          "available": false,
+          "status": "unavailable",
+          "packageName": "",
+          "versionCode": 0,
+          "minSdk": 24,
+          "apkUrl": null,
+          "sha256": null
+        }
+      }
+    },
+    {
+      "id": "lyf-pro",
+      "name": "Sheesh's Lyf Pro",
+      "version": "1.0.0",
+      "category": "Productivity",
+      "description": "One place for the life you are actually building: goals, habits, to-dos and syllabus progress, read from the apps that already own that data.",
+      "iconUrl": null,
+      "screenshots": [],
+      "changelog": [
+        "See Goals, Habits, To-Do and Syllabus Tracker progress on one screen instead of four.",
+        "Habit schedules, streaks and consistency come from one shared engine, so every app agrees.",
+        "Your existing Sheesh's Lyf and Sheesh's Lyf 2 records are migrated once; the originals stay untouched.",
+        "Updates arrive through Shytstore without replacing Sheesh's Phone."
+      ],
+      "platforms": {
+        "internal": {
+          "available": true,
+          "status": "available",
+          "module": {
+            "id": "lyf-pro",
+            "version": "1.0.0",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.0.0.json",
+            "sha256": "35046d9f44b829af49731897983a16cbe1ceb632edccea081223c660007983f0"
           }
         },
         "android": {
