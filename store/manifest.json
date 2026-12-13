@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T08:32:13.121Z",
+  "generatedAt": "2026-12-13T09:30:00.000Z",
   "apps": [
     {
       "id": "re-focus",
@@ -258,12 +258,13 @@
     {
       "id": "lyf-pro",
       "name": "Sheesh's Lyf Pro",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "Productivity",
       "description": "One place for the life you are actually building: goals, habits, to-dos and syllabus progress, read from the apps that already own that data.",
       "iconUrl": null,
       "screenshots": [],
       "changelog": [
+        "Goal cards now use image thumbnails with horizontal progress bars; goal details use a large cover image and a clearer progress-first layout.",
         "See Goals, Habits, To-Do and Syllabus Tracker progress on one screen instead of four.",
         "Habit schedules, streaks and consistency come from one shared engine, so every app agrees.",
         "Your existing Sheesh's Lyf and Sheesh's Lyf 2 records are migrated once; the originals stay untouched.",
@@ -275,9 +276,9 @@
           "status": "available",
           "module": {
             "id": "lyf-pro",
-            "version": "1.0.0",
-            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.0.0.json",
-            "sha256": "35046d9f44b829af49731897983a16cbe1ceb632edccea081223c660007983f0"
+            "version": "1.0.1",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.0.1.json",
+            "sha256": "6b18429ec9f156b524ed0c854bb4420d52baebd3003a7050ef69ee11afcdd073"
           }
         },
         "android": {
