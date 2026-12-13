@@ -62,6 +62,7 @@
   const claudeRumiView=document.getElementById('claudeRumiView');
   const sheeshLyfView = document.getElementById('sheeshLyfView');
   const sheeshLyf2View = document.getElementById('sheeshLyf2View');
+  const lyfProView = document.getElementById('lyfProView');
   const todoView = document.getElementById('todoView');
   const widgetGalleryView = document.getElementById('widgetGalleryView');
   const calculatorView = document.getElementById('calculatorView');
@@ -1775,9 +1776,9 @@
     if (name !== 'manifest-it') window.ManifestIt?.close?.();
     if (name !== 'orbiAi') window.ShytphonePreviousApp = name;
     window.ShytphoneActiveApp = name;
-    unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();
+    unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();window.SheeshLyfPro?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
+    [galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
     // subscribed behind another view it became a second executor for tool calls
     // the chat was already answering, and two tool-result turns desynced the
     // conversation. Leaving any view drops it; the hub re-opens it per page.
@@ -1796,6 +1797,7 @@
     if (name !== 'sheeshLyf') window.SheeshLyf?.close();
     if (name !== 'sheeshLyf2') window.SheeshLyf2?.close();
     if (name === 'sheeshLyf2') { try { window.ShytphoneClaudeJournal?.close(); } catch (_) {} sheeshLyf2View?.classList.remove('hidden'); window.SheeshLyf2?.open(); }
+    if (name === 'sheeshLyfPro') { lyfProView?.classList.remove('hidden'); window.SheeshLyfPro?.open?.(); }
     if (name === 'sheeshLyf') { try { window.ShytphoneClaudeJournal?.close(); } catch (_) {} sheeshLyfView?.classList.remove('hidden'); window.SheeshLyf?.open(); }
     // 'widgets' / 'widgetPro' are the retired apps; old shortcuts and recents land in Widget Gallery.
     if (name === 'widgetGallery' || name === 'widgets' || name === 'widgetPro' || name === 'widget-pro') { widgetGalleryView?.classList.remove('hidden'); window.WidgetGallery?.ui?.open(); }
@@ -1838,6 +1840,7 @@
     if(galleryMeta.albumId==='__trash__'){galleryMeta.albumId='all';saveGalleryMeta()}gallerySelection.clear();document.getElementById('galleryTrashLock')?.classList.add('hidden');document.getElementById('gallerySheetBackdrop')?.classList.add('hidden');
     try { window.SheeshLyf?.close(); } catch (_) {}
     try { window.SheeshLyf2?.close(); } catch (_) {}
+    try { window.SheeshLyfPro?.close?.(); } catch (_) {}
     try { window.ShytphoneClaudeJournal?.close(); } catch (_) {}
     try { window.ShytphoneJournal2?.close(); } catch (_) {}
     try { window.ShytphoneRecords?.close?.(); } catch (_) {}
@@ -1849,7 +1852,7 @@
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));    try { window.RumiAi?.close?.(); } catch (_) {}
+    [galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));    try { window.RumiAi?.close?.(); } catch (_) {}
     try { window.ClaudeRumiApp?.close?.(); } catch (_) {}
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
@@ -1878,6 +1881,7 @@
     if(storeDet&&!storeDet.classList.contains('hidden')){storeDet.classList.add('hidden');return true}
     if (sheeshLyfView && !sheeshLyfView.classList.contains('hidden') && window.SheeshLyf?.back()) return true;
     if (sheeshLyf2View && !sheeshLyf2View.classList.contains('hidden') && window.SheeshLyf2?.back()) return true;
+    if (lyfProView && !lyfProView.classList.contains('hidden') && window.SheeshLyfPro?.back?.()) return true;
     if (musicView && !musicView.classList.contains('hidden') && window.ShytphoneMusic?.back?.()) return true;
     if (musicV2View && !musicV2View.classList.contains('hidden') && window.ShytphoneMusicV2?.back?.()) return true;
     if (claudeJournalView && !claudeJournalView.classList.contains('hidden') && window.ShytphoneClaudeJournal?.back?.()) return true;
@@ -1890,7 +1894,7 @@
     if (refocusView && !refocusView.classList.contains('hidden') && window.ShytphoneRefocus?.back?.()) return true;
     if (refocusProView && !refocusProView.classList.contains('hidden') && window.RefocusPro?.back?.()) return true;
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].some(v=>v&&!v.classList.contains('hidden'));    if(!anyOpen)return false;
+    const anyOpen=[galleryView, galleryProView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].some(v=>v&&!v.classList.contains('hidden'));    if(!anyOpen)return false;
     closeApp();
     return true;
   }
@@ -2503,6 +2507,8 @@
   let todoRevision=Number.isSafeInteger(todoSyncMeta?.revision)?todoSyncMeta.revision:0;
   let todoDirty=todoSyncMeta?!!todoSyncMeta.dirty:(!!todos.length||JSON.stringify(todoLists)!==JSON.stringify(DEFAULT_LISTS));
   let todoCloudLoaded=false,todoCloudLoading=false,todoCloudBusy=false,todoConflict=false,todoGeneration=0,todoTimer=null;
+  const todoReadyWaiters=[];
+  function settleTodoReady(ok){for(const done of todoReadyWaiters.splice(0))try{done(!!ok)}catch(_){}}
   function todoMeta(){scopedStorage.setItem(todoSyncKey,JSON.stringify({revision:todoRevision,dirty:todoDirty}))}
   function callTodos(input,callback){
     if(!tg?.Serverless?.call){callback(new Error('Telegram unavailable'));return}
@@ -2530,16 +2536,19 @@
   document.getElementById('todoSyncResolve')?.addEventListener('click',resolveTodoConflict);
   showSyncBackup('todoSyncBackup','shytphone-todos-conflict-backup-v1');
   document.getElementById('todoSyncBackup')?.addEventListener('click',()=>downloadSyncBackup('todos','shytphone-todos-conflict-backup-v1'));
-  function loadTodosCloud(){
-    if(todoCloudLoaded){flushTodosCloud();return}if(todoCloudLoading||!tg?.Serverless?.call)return;
+  function loadTodosCloud(done){
+    if(todoCloudLoaded){flushTodosCloud();done?.(!todoConflict);return}
+    if(done)todoReadyWaiters.push(done);
+    if(todoCloudLoading)return;
+    if(!tg?.Serverless?.call){settleTodoReady(true);return}
     todoCloudLoading=true;callTodos({action:'load'},(error,result)=>{
       todoCloudLoading=false;
-      if(error||!result||!Number.isSafeInteger(result.revision)){console.warn('To-Do load failed',error||result);return}
+      if(error||!result||!Number.isSafeInteger(result.revision)){console.warn('To-Do load failed',error||result);settleTodoReady(false);return}
       todoCloudLoaded=true;
-      if(todoDirty){if(todoRevision!==result.revision){todoWarnConflict();return}flushTodosCloud();return}
-      if(currentTaskId){todoCloudLoaded=false;return}
-      if(result.data){if(!Array.isArray(result.data.todos)||!Array.isArray(result.data.lists)){todoCloudLoaded=false;return}todos=result.data.todos;todoLists=result.data.lists;scopedStorage.setItem(TODO_KEY,JSON.stringify(todos));scopedStorage.setItem(LISTS_KEY,JSON.stringify(todoLists))}
-      todoRevision=result.revision;todoMeta();renderTodos();
+      if(todoDirty){if(todoRevision!==result.revision){todoWarnConflict();settleTodoReady(false);return}flushTodosCloud();settleTodoReady(true);return}
+      if(currentTaskId){todoCloudLoaded=false;settleTodoReady(false);return}
+      if(result.data){if(!Array.isArray(result.data.todos)||!Array.isArray(result.data.lists)){todoCloudLoaded=false;settleTodoReady(false);return}todos=result.data.todos;todoLists=result.data.lists;scopedStorage.setItem(TODO_KEY,JSON.stringify(todos));scopedStorage.setItem(LISTS_KEY,JSON.stringify(todoLists))}
+      todoRevision=result.revision;todoMeta();renderTodos();settleTodoReady(true);
     });
   }
   function flushTodosCloud(){
@@ -2586,7 +2595,7 @@
     const task=createTask({...partial,rumiRequestId:key,createdBy:'rumi'});
     return todos.some(t=>t.id===task.id&&t.rumiRequestId===key)?{ok:true,created:true,task:{...task}}:{ok:false,error:'local_save_failed'};
   }
-  window.ShytphoneTodos={list:()=>todos.map(t=>({...t,subtasks:(t.subtasks||[]).map(x=>({...x}))})),create:partial=>createTask(partial),createFromRumi:createTodoFromRumi,update:(id,changes)=>updateTask(id,changes),open:()=>openApp('todo'),removeFromRumi:(id)=>{const t=todos.find(x=>x.id===id);if(!t)return {ok:false,error:'not_found'};const snapshot=JSON.parse(JSON.stringify(t));deleteTask(id);return {ok:true,task:snapshot}},restoreFromRumi:(task)=>{if(!task||typeof task.id!=='string')return {ok:false,error:'invalid'};if(todos.some(x=>x.id===task.id))return {ok:true,restored:false};todos.unshift({...task,updated:Date.now()});saveTodos();return {ok:true,restored:true}}};
+  window.ShytphoneTodos={list:()=>todos.map(t=>({...t,subtasks:(t.subtasks||[]).map(x=>({...x}))})),create:partial=>createTask(partial),createFromRumi:createTodoFromRumi,update:(id,changes)=>updateTask(id,changes),remove:id=>{if(!todos.some(t=>t.id===id))return false;deleteTask(id);return true},ensureLoaded:done=>loadTodosCloud(done),open:()=>openApp('todo'),removeFromRumi:(id)=>{const t=todos.find(x=>x.id===id);if(!t)return {ok:false,error:'not_found'};const snapshot=JSON.parse(JSON.stringify(t));deleteTask(id);return {ok:true,task:snapshot}},restoreFromRumi:(task)=>{if(!task||typeof task.id!=='string')return {ok:false,error:'invalid'};if(todos.some(x=>x.id===task.id))return {ok:true,restored:false};todos.unshift({...task,updated:Date.now()});saveTodos();return {ok:true,restored:true}}};
   function createNextRecurringTask(task){
     const repeat=task.repeat||'none';if(repeat==='none')return;
     const next=new Date((task.due||todayStr())+'T12:00:00');
@@ -2854,15 +2863,23 @@
       }
     });
   });
-  function loadShytLyfFromCloud(){
+  let lyfLoading=false;const lyfReadyWaiters=[];
+  function settleLyfReady(ok){for(const done of lyfReadyWaiters.splice(0))try{done(!!ok)}catch(_){}}
+  function loadShytLyfFromCloud(done){
+    if(lyfLoaded){done?.(true);return}
+    if(done)lyfReadyWaiters.push(done);
+    if(lyfLoading)return;
+    if(!tg?.Serverless?.call){settleLyfReady(true);return}
+    lyfLoading=true;
     const panel=document.getElementById('lyfPanel');if(panel)panel.innerHTML='<div class="lyf-empty">Loading your private journey…</div>';
     callLyfEndpoint({action:'load'},(error,result)=>{
-      if(error){console.warn('Shyt Lyf cloud load failed',error);if(panel)panel.innerHTML='<div class="lyf-empty">Could not load your journey. Check your connection and reopen Shyt Lyf to retry.</div>';return}
+      lyfLoading=false;
+      if(error){console.warn('Shyt Lyf cloud load failed',error);if(panel)panel.innerHTML='<div class="lyf-empty">Could not load your journey. Check your connection and reopen Shyt Lyf to retry.</div>';settleLyfReady(false);return}
       const remoteVersion=Number.isSafeInteger(result?.updatedAt)?result.updatedAt:0;
       if(lyfDirty){
         lyfLoaded=true;
-        if(lyfVersion!==remoteVersion){lyfCloudReady=false;document.getElementById('lyfSyncResolve')?.classList.remove('hidden');renderShytLyf();const msg='Shyt Lyf changed on another device. Your unsynced copy is kept on this device.';console.warn(msg);try{tg?.showAlert?.(msg)}catch(_){};return}
-        lyfCloudReady=true;renderShytLyf();flushLyfToCloud();return;
+        if(lyfVersion!==remoteVersion){lyfCloudReady=false;document.getElementById('lyfSyncResolve')?.classList.remove('hidden');renderShytLyf();const msg='Shyt Lyf changed on another device. Your unsynced copy is kept on this device.';console.warn(msg);try{tg?.showAlert?.(msg)}catch(_){};settleLyfReady(false);return}
+        lyfCloudReady=true;renderShytLyf();flushLyfToCloud();settleLyfReady(true);return;
       }
       lyfVersion=remoteVersion;lyfCloudReady=true;saveLyfMeta();
       if(result?.data&&typeof result.data==='object'){
@@ -2871,6 +2888,7 @@
       }
       lyfLoaded=true;renderShytLyf();
       if(!result?.data&&scopedStorage.getItem(LYF_KEY)){lyfDirty=true;saveLyfMeta();flushLyfToCloud()}
+      settleLyfReady(true);
     });
   }
   function flushLyfToCloud(){
@@ -3147,6 +3165,32 @@
   /* Habits live in Shyt Lyf; Widget Gallery marks them through this API so the in-memory state, cloud sync and linked goals stay consistent. */
   window.ShytphoneHabits = {
     list: () => lyfData.habits.map(h => JSON.parse(JSON.stringify(h))),
+    get: id => { const h=lyfData.habits.find(x=>x.id===id);return h?JSON.parse(JSON.stringify(h)):null; },
+    ensureLoaded: done => loadShytLyfFromCloud(done),
+    upsert(partial={}) {
+      const title=String(partial.title||'').trim().slice(0,80);if(!title)return null;
+      const existing=lyfData.habits.find(x=>x.id===partial.id),id=existing?.id||String(partial.id||uid());
+      const saved={...(existing||{}),...partial,id,title,entries:Array.isArray(partial.entries)?partial.entries:(existing?.entries||[])};
+      if(existing)Object.assign(existing,saved);else lyfData.habits.unshift(saved);
+      if(saved.goalId&&window.ShytphoneGoals?.linkHabit)window.ShytphoneGoals.linkHabit(id,saved.goalId,saved.title,habitDone(saved));
+      lyfSave();try{renderShytLyf()}catch(_){};return JSON.parse(JSON.stringify(saved));
+    },
+    remove(id) {
+      const i=lyfData.habits.findIndex(x=>x.id===id);if(i<0)return false;
+      lyfData.habits.splice(i,1);window.ShytphoneGoals?.linkHabit?.(id,'');lyfSave();try{renderShytLyf()}catch(_){};return true;
+    },
+    setGoal(id,goalId) {
+      const h=lyfData.habits.find(x=>x.id===id);if(!h)return false;
+      const goal=(window.ShytphoneGoals?.all?.()||[]).find(g=>g.id===goalId);
+      h.goalId=goal?goal.id:'';window.ShytphoneGoals?.linkHabit?.(h.id,h.goalId,h.title,habitDone(h));lyfSave();try{renderShytLyf()}catch(_){};return true;
+    },
+    setEntry(id,date,done,value) {
+      const h=lyfData.habits.find(x=>x.id===id);if(!h||!/^\d{4}-\d{2}-\d{2}$/.test(String(date)))return false;
+      const entries=h.entries||(h.entries=[]),i=entries.findIndex(x=>x.date===date),record={date,done:!!done,value:value==null?(done?1:0):Math.max(0,Number(value)||0)};
+      if(i>=0)entries[i]=record;else entries.push(record);
+      if(h.goalId)window.ShytphoneGoals?.linkHabit?.(h.id,h.goalId,h.title,habitDone(h));
+      lyfSave();try{renderShytLyf()}catch(_){};return true;
+    },
     toggleToday(id) {
       const h = lyfData.habits.find(x => x.id === id); if (!h) return false;
       const today = lyfToday(), entries = h.entries || (h.entries = []), i = entries.findIndex(x => x.date === today), wasDone = habitDone(h);
@@ -3264,4 +3308,3 @@
   try { renderHomeWidget(); } catch(_) {}
   try { renderNotes(); } catch(_) {}
 })();
-

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-12T19:33:41Z",
+  "generatedAt": "2026-12-13T08:05:01.922Z",
   "apps": [
     {
       "id": "re-focus",
@@ -195,6 +195,7 @@
       "changelog": [
         "Organize each Goal into Overview, Subgoals, Tasks, and Achievements.",
         "Connect Syllabus Tracker subjects, chapters, and tasks with recalculated progress.",
+        "Shared Goals data and CRUD hooks keep Lyf Pro changes in the same account store.",
         "Update Goals independently through Shytstore; your Goals and Tracker records stay in place."
       ],
       "platforms": {
@@ -203,9 +204,9 @@
           "status": "available",
           "module": {
             "id": "goals",
-            "version": "2.0.0",
-            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/goals-v2.0.0.json",
-            "sha256": "fe8cc4629fcbc9dbd65e3d2013f18d908c9d5c33266a9ceed354c23ea443a8b3"
+            "version": "2.0.1",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/goals-v2.0.1.json",
+            "sha256": "020d79f66a4d4e8adcad164e123c55ca7c5ecb3cb2bd014a2a539bacf54ac1c7"
           }
         },
         "android": {

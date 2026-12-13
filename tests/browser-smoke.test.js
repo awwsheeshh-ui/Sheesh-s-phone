@@ -18,7 +18,7 @@ function makeApp({initial={},call,plugins={}}={}) {
     cb(null,defaults[name]||{ok:true});
   })}}};
   window.confirm=()=>true;window.alert=()=>{};window.prompt=()=>null;window.Capacitor={Plugins:plugins};
-  for(const file of ['widget-gallery/registry','widget-gallery/data','widget-gallery/render','widget-gallery/render-connected','widget-gallery/runtime','widget-gallery/home','widget-gallery/ui','launcher','app','music','goals','preferences'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
+  for(const file of ['widget-gallery/registry','widget-gallery/data','widget-gallery/render','widget-gallery/render-connected','widget-gallery/runtime','widget-gallery/home','widget-gallery/ui','launcher','app','music','goals','preferences','records-model','records','lyf-pro-core','lyf-pro'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
   return {dom,window,errors};
 }
 
@@ -427,6 +427,74 @@ test('real DOM: Plans opens a proper creation page and saves structured fields',
   assert.match(d.getElementById('lyfPanel').textContent,/Revise plant kingdom/);
   assert.match(d.getElementById('lyfPanel').textContent,/45 min/);
   assert.equal(data.plan.length,1);assert.equal(data.plan[0].goalId,'g1');assert.equal(errors.length,0);dom.window.close();
+});
+
+test('real DOM: Lyf Pro hydrates shared stores, migrates legacy data once, and links to Records',()=>{
+  const prefix='shytphone:user:123:';
+  const legacy=[
+    {id:'g1',k:'g',title:'Migrated goal',steps:[{title:'First step'}]},
+    {id:'h1',k:'h',title:'Morning walk',goal:'g1',days:[0,1,2,3,4,5,6],start:'2025-01-01'},
+    {id:'t1',k:'t',title:'Goal task',goal:'g1',done:false}
+  ];
+  const records={schemaVersion:3,trackers:[],syllabi:[{id:'s1',name:'Biology',mode:'subjects',subjects:[{id:'subject-1',name:'Biology',chapters:[{id:'chapter-1',name:'Cells',subtasks:[{id:'task-1',name:'Review notes',done:false}]}]}]}],revisionItems:[],marksTests:[],templates:[],subjectDefaults:{}};
+  const {dom,window,errors}=makeApp({initial:{[prefix+'sheesh-lyf-v1']:JSON.stringify(legacy),[prefix+'progress-records-v1']:JSON.stringify(records)}});
+  try{
+    window.document.querySelector('[data-open="sheeshLyfPro"]').click();
+    const goals=JSON.parse(window.localStorage.getItem(prefix+'shytphone-goals-v1'));
+    const goal=goals.find(g=>g.id==='mig-l1-g1');assert.ok(goal);assert.equal(goal.title,'Migrated goal');
+    const goalTasks=JSON.parse(window.localStorage.getItem(prefix+'shytphone-goal-tasks-v1'));
+    assert.ok(goalTasks.some(t=>t.id==='mig-l1-t1'&&t.goalId===goal.id));
+    assert.ok(window.ShytphoneHabits.get('mig-l1-h1'));
+    assert.equal(window.localStorage.getItem(prefix+'sheesh-lyf-v1'),JSON.stringify(legacy),'legacy source remains untouched');
+    assert.ok(JSON.parse(window.localStorage.getItem(prefix+'sheesh-lyf-pro-v1')).migrated.l1);
+    assert.equal(window.ShytphoneRecords.trackerTree()[0].chapters[0].id,'chapter-1');
+    assert.equal(window.ShytphoneRecords.setGoalLink('chapter','chapter-1',goal.id,goal.title),true);
+    const savedRecords=JSON.parse(window.localStorage.getItem(prefix+'progress-records-v1'));
+    assert.equal(savedRecords.syllabi[0].subjects[0].chapters[0].link.goal.id,goal.id);
+    assert.ok(window.ShytphoneGoals.get(goal.id));
+    assert.equal(errors.length,0,errors.map(error=>error.message).join('; '));
+  }finally{dom.window.close()}
+});
+
+test('real DOM: Lyf Pro preserves user Goal tasks whose titles resemble legacy Habit links',()=>{
+  const {dom,window,errors}=makeApp();
+  try{
+    window.ShytphoneGoals.upsert({id:'keep-goal',title:'Keep this task'});
+    window.ShytphoneGoals.upsertTask('keep-goal',{id:'manual-habit-task',title:'Habit: Plan my week'});
+    assert.equal(window.ShytphoneGoals.legacyHabitLinks().some(task=>task.id==='manual-habit-task'),true);
+    window.document.querySelector('[data-open="sheeshLyfPro"]').click();
+    assert.ok(window.ShytphoneGoals.listTasks('keep-goal').some(task=>task.id==='manual-habit-task'));
+    assert.equal(errors.length,0,errors.map(error=>error.message).join('; '));
+  }finally{dom.window.close()}
+});
+
+test('real DOM: Lyf Pro Goal details compute task, habit, and Tracker completion counts',()=>{
+  const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+  const prefix='shytphone:user:123:';
+  const lyf={vision:'',goals:[],habits:[{id:'daily-reading',title:'Read daily',goalId:'progress-goal',trackType:'boolean',startDate:today,schedule:{repeat:'daily'},entries:[{date:today,done:true,value:1}]}],plan:[],journal:[],events:[],checkins:[],settings:{}};
+  const records={schemaVersion:3,trackers:[],syllabi:[{id:'syllabus-1',name:'Biology',mode:'subjects',subjects:[{id:'subject-1',name:'Biology',chapters:[{id:'chapter-done',name:'Cells',subtasks:[{id:'task-done',name:'Review',done:true}]},{id:'chapter-open',name:'Genetics',subtasks:[{id:'task-open',name:'Practice',done:false}]}]}]}],revisionItems:[],marksTests:[],templates:[],subjectDefaults:{}};
+  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-shyt-lyf-v1']:JSON.stringify(lyf),[prefix+'progress-records-v1']:JSON.stringify(records)},call(name,input,cb){
+    if(name==='shytlyf')cb(null,{data:lyf,updatedAt:0});
+    else if(name==='goals'&&input.action==='load')cb(null,{goals:[],tasks:[],revision:0});
+    else if(name==='preferences')cb(null,{data:null,revision:0});
+    else cb(null,{ok:true});
+  }});
+  try{
+    const goal=window.ShytphoneGoals.upsert({id:'progress-goal',title:'Study biology'});
+    window.ShytphoneGoals.upsertTask(goal.id,{id:'task-finished',title:'Read notes',done:true});
+    window.ShytphoneGoals.upsertTask(goal.id,{id:'task-pending',title:'Practice questions',done:false});
+    assert.equal(window.ShytphoneRecords.setGoalLink('subject','subject-1',goal.id,goal.title),true);
+    window.document.querySelector('[data-open="sheeshLyfPro"]').click();
+    window.document.querySelector('[data-act="open-goal"][data-id="progress-goal"]').click();
+    const metrics=[...window.document.querySelectorAll('#lyfProView .lp-summary .lp-metrics > div')];
+    assert.equal(metrics[0].querySelector('b').textContent,'50%');
+    assert.equal(metrics[0].querySelector('small').textContent,'2/4 units');
+    assert.equal(metrics[1].querySelector('b').textContent,'100%');
+    assert.equal(metrics[1].querySelector('small').textContent,'1/1 occurrences');
+    const subjectRow=[...window.document.querySelectorAll('#lyfProView .lp-kind')].find(node=>node.textContent==='Subject')?.closest('.lp-row');
+    assert.ok(subjectRow);assert.match(subjectRow.querySelector('small').textContent,/1\/2 chapters/);
+    assert.equal(errors.length,0,errors.map(error=>error.message).join('; '));
+  }finally{dom.window.close()}
 });
 
 test('real DOM: Music opens its player screen and reports an empty private library',async()=>{

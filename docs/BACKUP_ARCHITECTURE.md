@@ -35,7 +35,7 @@ Sheesh Backup Engine is the permanent, modular, offline-first backup and restore
 | `todos` | 25 | `todos` snapshot |
 | `goals` | 30 | `goals` snapshot, `shytphone-goals-v1`, `shytphone-goal-tasks-v1` |
 | `journals` | 35 | `claude_journal` and `claude_journal2` (Journal 2) snapshots, `journal_media` rows + binary files |
-| `life_trackers` | 40 | `shytlyf`, `sheeshlyf`, `sheeshlyf2` snapshots + KV keys |
+| `life_trackers` | 40 | `shytlyf`, `sheeshlyf`, `sheeshlyf2` snapshots + Lyf Pro preferences (`sheesh-lyf-pro-v1`) and related Lyf KV keys |
 | `records` | 45 | `progress-records-v1` Syllabus Tracker (syllabus, templates, subject defaults, Goal/To-do links) + legacy `shytphone-records-v1` custom trackers |
 | `music_library` | 50 | `media_items(kind="music")`, playback prefs + audio files |
 | `playlists` | 55 | `music_playlists` snapshot (depends on `music_library`) |

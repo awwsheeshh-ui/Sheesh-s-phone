@@ -485,7 +485,32 @@ if(fileButton)fileButton.onclick=()=>{const input=document.createElement('input'
  input.click()};
 }
 
+function trackerEntity(entity){return {...entity,goal:entity?.link?.goal?{...entity.link.goal}:null,todo:entity?.link?.todo?{...entity.link.todo}:null}}
+function trackerTree(){
+ if(!M)return [];
+ const chapterNode=chapter=>({id:chapter.id,name:chapter.name||'Untitled chapter',done:M.chapterComplete(chapter),goal:chapter.link?.goal?{...chapter.link.goal}:null,todo:chapter.link?.todo?{...chapter.link.todo}:null,tasks:(Array.isArray(chapter.subtasks)?chapter.subtasks:[]).map(task=>({id:task.id,name:task.name||'Untitled task',done:!!task.done,goal:task.link?.goal?{...task.link.goal}:null,todo:task.link?.todo?{...task.link.todo}:null}))});
+ const groups=[];
+ for(const syllabus of db.syllabi){
+  if(syllabus.mode==='subjects'){
+   for(const subject of Array.isArray(syllabus.subjects)?syllabus.subjects:[]){const chapters=(subject.chapters||[]).map(chapterNode);groups.push({syllabusName:syllabus.name||'Syllabus',subject:trackerEntity(subject),chapters,done:chapters.filter(c=>c.done).length,total:chapters.length})}
+  }else{const chapters=(syllabus.chapters||[]).map(chapterNode);groups.push({syllabusName:syllabus.name||'Syllabus',subject:null,chapters,done:chapters.filter(c=>c.done).length,total:chapters.length})}
+ }
+ return groups;
+}
+function findTrackerEntity(kind,id){let found=null;M?.eachEntity(db,(entity,type)=>{if(type===kind&&entity.id===id)found=entity});return found}
+function goalLinks(goalId){const links=[];if(!M||!goalId)return links;M.eachEntity(db,(entity,kind)=>{if(entity?.link?.goal?.id===goalId){const link={kind,id:entity.id,name:entity.name||'Tracker item',goal:{...entity.link.goal}};if(kind==='subject'){const chapters=Array.isArray(entity.chapters)?entity.chapters:[];link.done=chapters.filter(chapter=>M.chapterComplete(chapter)).length;link.chapters=chapters.length}links.push(link)}});return links}
+function goalProgress(goalId){return M&&goalId?M.goalProgress(db,goalId):null}
+function setGoalLink(kind,id,goalId,goalTitle=''){
+ if(!M||!['subject','chapter','task'].includes(kind))return false;const entity=findTrackerEntity(kind,id);if(!entity)return false;
+ if(goalId){const goal=(window.ShytphoneGoals?.all?.()||[]).find(g=>g.id===goalId);if(!goal)return false;M.linkToGoal(entity,goal.id,goalTitle||goal.title)}else M.unlinkGoal(entity);
+ save();return true;
+}
+function setTodoLink(kind,id,todoId,todoTitle='',mode='associated-task'){
+ if(!M||!['chapter','task'].includes(kind))return false;const entity=findTrackerEntity(kind,id);if(!entity)return false;
+ if(todoId){const todo=window.ShytphoneTodos?.list?.().find(t=>t.id===todoId);if(!todo)return false;M.linkToTodo(entity,todoId,todoTitle||todo.title,mode)}else M.unlinkTodo(entity);
+ save();pushSync(entity);return true;
+}
 function open(){root.classList.remove('hidden');page='home';render()}
 function close(){modal?.remove();root.classList.add('hidden')}
-window.ShytphoneRecords={open,close,home,exportData,importData,summary:()=>(M?M.summarize(db):null)};initSync();render();
+window.ShytphoneRecords={open,close,home,exportData,importData,summary:()=>(M?M.summarize(db):null),trackerTree,goalLinks,goalProgress,setGoalLink,setTodoLink};initSync();render();
 })();
