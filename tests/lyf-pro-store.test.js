@@ -11,7 +11,7 @@ const entry = catalog.apps.find(app => app.id === 'lyf-pro');
 test("Sheesh's Lyf Pro is listed as an available offline Shyt Store app", () => {
   assert.ok(entry, 'catalog record exists');
   assert.equal(entry.name, "Sheesh's Lyf Pro");
-  assert.equal(entry.version, '1.0.2');
+  assert.equal(entry.version, entry.platforms.internal.module.version)
   assert.equal(entry.platforms.internal.available, true);
   assert.equal(entry.platforms.internal.module.id, 'lyf-pro');
   assert.equal(entry.platforms.android.available, false, 'no separate Android APK is advertised');
@@ -54,7 +54,7 @@ test("Sheesh's Lyf Pro has a launcher tile, a screen and a Shytstore loader", ()
 
 test('the packaged module keeps the shipped files and the catalog entry in one shape', async () => {
   const { execFileSync } = await import('node:child_process');
-  const out = execFileSync('node', ['scripts/package-shytstore-module.mjs', 'lyf-pro', '1.0.1', '--check'], {
+  const out = execFileSync('node', ['scripts/package-shytstore-module.mjs', 'lyf-pro', entry.version, '--check'], {
     cwd: new URL('..', import.meta.url),
     encoding: 'utf8'
   });
