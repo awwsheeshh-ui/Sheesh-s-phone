@@ -182,7 +182,10 @@ abstract class GalleryWidgetProvider : AppWidgetProvider() {
         // Launcher backup/restore hands widgets new ids: carry the bindings over.
         for (i in oldWidgetIds.indices) {
             val inst = GalleryWidgetStore.instanceIdFor(context, oldWidgetIds[i]) ?: continue
-            GalleryWidgetStore.bind(context, newWidgetIds.getOrElse(i) { continue }, inst)
+            // `continue` inside getOrElse's lambda is an experimental Kotlin feature,
+            // so look the id up first and skip the pair when the launcher dropped it.
+            val next = newWidgetIds.getOrNull(i) ?: continue
+            GalleryWidgetStore.bind(context, next, inst)
             GalleryWidgetStore.unbind(context, oldWidgetIds[i])
         }
     }
