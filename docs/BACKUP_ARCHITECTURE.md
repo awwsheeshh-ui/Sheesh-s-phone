@@ -22,18 +22,19 @@ Sheesh Backup Engine is the permanent, modular, offline-first backup and restore
 - `BackupStorageProvider.kt` — Provider contract (`listBackups`, `saveBackup`, `resolveBackupFile`, `deleteBackup`, `getDependentBackupIds`).
 - `LocalBackupProvider.kt` — App-private `filesDir/backups` storage + Android SAF stream import/export.
 - `GoogleDriveBackupProvider.kt` — Optional Google Drive REST v3 provider restricted strictly to hidden `appDataFolder` (`https://www.googleapis.com/auth/drive.appdata`).
-- `BackupModulesBuiltin.kt` — All 13 registered built-in modules covering every persistent Sheesh's Phone feature.
+- `BackupModulesBuiltin.kt` — All 18 registered built-in modules covering every persistent Sheesh's Phone feature.
 - `AndroidBackupGateway.kt` — Production adapters over `SheeshDatabaseHelper`, `RumiPreferences`, `RumiToolkitPreferences`, and `AndroidDriveAuthClient`.
 - `BackupScheduler.kt` — WorkManager `SheeshAutoBackupWorker` supporting `MANUAL`, `DAILY`, and `WEEKLY` schedules with Wi-Fi / charging / battery constraints.
 - `SheeshBackupPlugin.kt` — Capacitor 6 plugin bridge (`window.SheeshPlatform.backup`).
 
-## Built-In Registered Modules (15)
+## Built-In Registered Modules (18)
 | Module ID | Priority | Covers |
 |---|---:|---|
 | `app_preferences` | 10 | `preferences` snapshot, launcher layout, Widget Gallery instances/designs/favourites/recents (`shytphone-widget-gallery-*`), bookmarks, theme UI, notification shade, local profile, Omnitrix PBKDF2 security record |
 | `notes` | 20 | `notes` snapshot, legacy KV keys, Secret Notes PBKDF2 PIN record |
 | `todos` | 25 | `todos` snapshot |
 | `goals` | 30 | `goals` snapshot, `shytphone-goals-v1`, `shytphone-goal-tasks-v1` |
+| `griply` | 32 | `griply` snapshot: schema-versioned tasks, habits, goals, projects, life areas, events, notes, tags and settings |
 | `journals` | 35 | `claude_journal` and `claude_journal2` (Journal 2) snapshots, `journal_media` rows + binary files |
 | `life_trackers` | 40 | `shytlyf`, `sheeshlyf`, `sheeshlyf2` snapshots + Lyf Pro preferences (`sheesh-lyf-pro-v1`) and related Lyf KV keys |
 | `records` | 45 | `progress-records-v1` Syllabus Tracker (syllabus, templates, subject defaults, Goal/To-do links) + legacy `shytphone-records-v1` custom trackers |
@@ -45,6 +46,8 @@ Sheesh Backup Engine is the permanent, modular, offline-first backup and restore
 | `rumi_toolkit` | 80 | Rumi Radial Toolkit 6-slot configuration & open gesture (depends on `rumi_config`) |
 | `rumi_daily_reports` | 85 | Rumi Daily check-in snapshots & pending reports (per account) |
 | `rumi_ai_diagnostics` | 90 | Rumi local-AI acceptance report & diagnostics — phase results, SoC/backend, latency, memory, battery. The 2.59 GB model file is never backed up; `passed` is recomputed from the phases on save and import, and imported reports are flagged `restoredFromBackup` so they cannot verify a device that never ran the gate. See `docs/RUMI_LOCAL_AI.md` |
+| `rumi2_state` | 92 | Rumi 2.0 companion state from `rumi2.db` (memory, alarms and sessions); excludes private memories and large model binaries |
+| `rumi_memory` | 95 | Ordinary Rumi memories and consent switches; private/sensitive memories and device-only state are excluded |
 
 ## Archive Layout (`.sheeshbackup`)
 ```text
@@ -70,4 +73,3 @@ See `docs/RUMI_MEMORY.md`.
 ## Rumi mascot selection
 
 The `rumi_customizations` payload carries an additive optional `active_mascot` (`rumi` | `blue`) key. Missing or unknown values keep/fall back to Rumi, so schema version 1 is unchanged. See `docs/BLUE_MASCOT.md`.
-

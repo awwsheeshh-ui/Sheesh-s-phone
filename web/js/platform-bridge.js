@@ -749,6 +749,24 @@
       }
     }
 
+    if (endpoint === 'griply') {
+      if (input?.action === 'load') {
+        const snap = await loadFeatureSnapshot('griply');
+        return { data: snap.data, revision: snap.revision, updatedAt: snap.updatedAt || 0 };
+      }
+      if (input?.action === 'save') {
+        const data = input?.data;
+        const validator = window.GriplyCore?.validateDocument;
+        if (typeof validator !== 'function') return { ok: false, error: 'Griply data validator is unavailable.' };
+        const validation = validator(data);
+        if (!validation.ok) return { ok: false, error: validation.error || 'Invalid Griply data.' };
+        const res = await saveFeatureSnapshot('griply', data, input.revision ?? null, null);
+        return res.ok
+          ? { ok: true, revision: res.revision, updatedAt: res.updatedAt }
+          : { ok: false, conflict: !!res.conflict, revision: res.revision, updatedAt: res.updatedAt };
+      }
+    }
+
     if (endpoint === 'goals') {
       if (input?.action === 'load') {
         const snap = await loadFeatureSnapshot('goals');
@@ -1931,4 +1949,3 @@
     callLocal: dispatchLocalServerless
   };
 })();
-

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T09:30:00.000Z",
+  "generatedAt": "2026-12-13T10:18:24.250Z",
   "apps": [
     {
       "id": "re-focus",
@@ -286,6 +286,41 @@
           "status": "unavailable",
           "packageName": "",
           "versionCode": 0,
+          "minSdk": 24,
+          "apkUrl": null,
+          "sha256": null
+        }
+      }
+    },
+    {
+      "id": "griply",
+      "name": "Griply",
+      "version": "1.0.0",
+      "category": "Productivity",
+      "description": "Plan tasks, habits, goals, projects and events in one offline-first workspace with exportable data and native reminders.",
+      "iconUrl": null,
+      "screenshots": [],
+      "changelog": [
+        "Shared task, habit, goal, project, life area, calendar, notes and insights features across both editions.",
+        "Standalone Android storage and notifications, plus integrated Sheesh's Phone snapshots and backup support.",
+        "Versioned JSON export and import move data between editions."
+      ],
+      "platforms": {
+        "internal": {
+          "available": true,
+          "status": "available",
+          "module": {
+            "id": "griply",
+            "version": "1.0.0",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/griply-v1.0.0.json",
+            "sha256": "48883d98d174090e6b2c7fa4ed907da07a40b83305c17b45190e192a314522d4"
+          }
+        },
+        "android": {
+          "available": false,
+          "status": "building",
+          "packageName": "com.awwsheeshh.griply",
+          "versionCode": 1,
           "minSdk": 24,
           "apkUrl": null,
           "sha256": null

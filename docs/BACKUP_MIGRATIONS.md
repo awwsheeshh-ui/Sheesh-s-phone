@@ -4,7 +4,7 @@
 1. **`backup_format`** (Archive container version, currently `1`, supported `1..1`):
    - Governs the ZIP container layout, `manifest.json` structure, checksums, and encryption envelope.
    - Archives with `backup_format > MAX_SUPPORTED_FORMAT_VERSION` are rejected safely with a clear prompt to update the app before any data is touched.
-2. **Per-module `schema_version`** (Currently `1` for all 16 built-in modules, including `rumi_memory`):
+2. **Per-module `schema_version`** (Currently `1` for all 18 registered built-in modules, including `griply`, `rumi2_state`, and `rumi_memory`):
    - Governs the JSON structure inside `modules/<moduleId>.json`.
    - Upgraded sequentially step-by-step (`v0 -> v1 -> v2 -> v3`) by `BackupMigrationManager`.
 
@@ -20,6 +20,11 @@
   - Media rows deduplicate by `content_hash` / stable `id` (`upsertMediaRecordFromBackup`).
   - Snapshots and KV keys upsert atomically inside `SheeshDatabaseHelper.runInTransaction`.
   - Repeated restores of the same backup do not create duplicate records.
+
+## Griply (`griply`, schema 1)
+- Griply snapshots use a JSON envelope with `schemaVersion: 1` and a `data` object containing the eight record arrays (`tasks`, `habits`, `goals`, `projects`, `lifeAreas`, `events`, `notes`, `tags`) and a `settings` object.
+- V0 backups are migrated by wrapping existing top-level collections (or an existing `data` object) in the V1 envelope. Missing known collections receive empty defaults; unknown fields and record IDs are retained.
+- Migration transforms only the staged backup payload. It does not rewrite or reset the existing `app_snapshots` row. Import validates the complete schema before writing, and missing-module initialization only creates defaults when no Griply snapshot already exists.
 
 ## Adding a Schema Migration Step
 1. Increment `schemaVersion` on the target `BackupModule` (e.g. `1 -> 2`).

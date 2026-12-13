@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/css/journal2.css">
 <link rel="stylesheet" href="/css/launcher-edit.css">
 <link rel="stylesheet" href="/css/goals.css">
+<link rel="stylesheet" href="/css/griply.css">
 <link rel="stylesheet" href="/css/manifest-it.css">
 <link rel="stylesheet" href="/css/refocus.css">
 <link rel="stylesheet" href="/css/refocus-pro.css">
@@ -97,6 +98,7 @@
               </svg>
             </span><b>To-Do</b>
           </button>
+          <button class="app-icon" data-open="griply" data-launcher-id="app:griply" aria-label="Open Griply"><span class="app-art griply-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" aria-hidden="true"><rect x="5" y="5" width="38" height="38" rx="12" fill="#101820"/><path d="M34 16.5A13.5 13.5 0 1 0 35.5 25H26.5" stroke="#55d6a5" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>Griply</b></button>
           <button class="app-icon" data-open="widgetGallery" data-launcher-id="app:widgetGallery"><span class="app-art widgetgallery-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><rect x="5" y="5" width="21" height="21" rx="6" fill="#fff"/><rect x="30" y="5" width="13" height="21" rx="6" fill="#fff" opacity=".6"/><rect x="5" y="30" width="13" height="13" rx="6" fill="#fff" opacity=".6"/><circle cx="31" cy="36" r="7" fill="none" stroke="#fff" stroke-width="3.6" stroke-dasharray="30 44" stroke-linecap="round"/></svg></span><b>Widget Gallery</b></button>
 
         </div>
@@ -154,6 +156,7 @@
   </section>
 
   <section class="app-view hidden" id="widgetGalleryView" aria-label="Widget Gallery"></section>
+  <section class="app-view hidden" id="griplyView" aria-label="Griply"></section>
 
   <!-- APP VIEWS -->
   <section class="app-view hidden" id="toolboxView" aria-label="Toolbox">
@@ -1162,6 +1165,8 @@
 <script src="/js/launcher-edit.js"></script>
 <script src="/js/launcher.js"></script>
 <script src="/js/app.js"></script>
+<script src="/js/griply-core.js"></script>
+<script src="/js/griply-app.js"></script>
 <script src="/js/toolbox.js"></script>
 <script src="/js/music.js"></script>
 <script src="/js/music-v2.js"></script>

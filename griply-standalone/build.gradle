@@ -1,0 +1,45 @@
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+
+android {
+    namespace "com.awwsheeshh.griply"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.awwsheeshh.griply"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode (project.findProperty('GRIPLY_VERSION_CODE')?.toString()?.toInteger() ?: 1)
+        versionName (project.findProperty('GRIPLY_VERSION_NAME')?.toString() ?: '1.0.0')
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+    testOptions { unitTests.returnDefaultValues = true }
+    signingConfigs {
+        release {
+            def ks = System.getenv('SHEESH_KEYSTORE_PATH'); def kp = System.getenv('SHEESH_KEYSTORE_PASSWORD')
+            def alias = System.getenv('SHEESH_KEY_ALIAS'); def keyp = System.getenv('SHEESH_KEY_PASSWORD')
+            if (ks && kp && alias && keyp && file(ks).exists()) { storeFile file(ks); storePassword kp; keyAlias alias; keyPassword keyp }
+        }
+    }
+    buildTypes {
+        release {
+            if (System.getenv('SHEESH_KEYSTORE_PATH') && System.getenv('SHEESH_KEYSTORE_PASSWORD') && System.getenv('SHEESH_KEY_ALIAS') && System.getenv('SHEESH_KEY_PASSWORD')) signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    testImplementation "junit:junit:$junitVersion"
+}
+
+def griplyWebDir = rootProject.file('../griply-standalone/src/main/assets/public')
+tasks.register('prepareGriplyWeb', Sync) {
+    from rootProject.file('../web')
+    into griplyWebDir
+    exclude '**/.DS_Store'
+}
+tasks.configureEach { if (name.startsWith('pre') && name.endsWith('Build')) dependsOn('prepareGriplyWeb') }
