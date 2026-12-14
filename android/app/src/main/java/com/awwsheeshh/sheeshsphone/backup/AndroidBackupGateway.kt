@@ -209,6 +209,41 @@ class AndroidBackupGateway(
         return n
     }
 
+    override fun exportRumiRuntimeAttachments(): List<BackupAttachmentSpec> {
+        return listOf(File(context.filesDir, "rumi2-models"), File(context.filesDir, "rumi-ai")).flatMap { root ->
+            if (!root.exists()) emptyList() else root.walkTopDown().filter { it.isFile }.map { file ->
+                val relative = file.relativeTo(context.filesDir).invariantSeparatorsPath
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                file.inputStream().buffered().use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
+                }
+                BackupAttachmentSpec(
+                    relativePath = "rumi-runtime/$relative",
+                    sourceFile = file,
+                    mimeType = "application/octet-stream",
+                    sha256 = digest.digest().joinToString("") { "%02x".format(it) },
+                    sizeBytes = file.length()
+                )
+            }.toList()
+        }
+    }
+
+    override fun restoreRumiRuntimeFiles(extractedRoot: File): Boolean {
+        if (!extractedRoot.exists()) return true
+        extractedRoot.walkTopDown().filter { it.isFile }.forEach { source ->
+            val relative = source.relativeTo(extractedRoot).invariantSeparatorsPath
+            require(relative.split('/').none { it == ".." }) { "Unsafe Rumi runtime path" }
+            val target = File(context.filesDir, relative)
+            require(target.canonicalPath.startsWith(context.filesDir.canonicalPath + File.separator)) {
+                "Rumi runtime path escaped app storage"
+            }
+            target.parentFile?.mkdirs()
+            source.copyTo(target, overwrite = true)
+        }
+        return true
+    }
+
     override fun exportRumiMemoryJson(): JSONObject {
         val memories = JSONArray(db.loadDocs("memories"))
         // Private and sensitive memories/settings are protected by the archive encryption layer.
