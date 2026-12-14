@@ -238,3 +238,40 @@ body:not([data-theme="light"]) #lyfProView{--lp-bg:#0e1514;--lp-surface:#16201e;
 #lyfProView .lp-plan-card .lp-card-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #lyfProView .lp-plan-card .lp-muted{margin:8px 0 0}
 #lyfProView .lp-plan-sub{width:100%;text-align:left}
+
+/* goal detail: success metric + goal information cards */
+#lyfProView .lp-metric{padding:6px 2px 10px}
+#lyfProView .lp-metric-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 8px}
+#lyfProView .lp-metric-top b{font-size:15px}
+#lyfProView .lp-metric-top span{font-size:13px;color:var(--lp-ink2)}
+#lyfProView .lp-metric-top span strong{font-size:18px;color:var(--lp-ink)}
+#lyfProView .lp-metric-derived{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 0;border-top:1px solid var(--lp-line);text-align:center}
+#lyfProView .lp-metric-derived b{display:block;font-size:17px}
+#lyfProView .lp-metric-derived span{display:block;font-size:11px;color:var(--lp-ink2)}
+#lyfProView .lp-metric-derived small{font-size:10px;color:var(--lp-ink2)}
+#lyfProView .lp-info{display:grid;gap:2px}
+#lyfProView .lp-info-row{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-top:1px solid var(--lp-line);font-size:13px}
+#lyfProView .lp-info-row:first-child{border-top:0}
+#lyfProView .lp-info-row span{color:var(--lp-ink2);flex:0 0 38%}
+#lyfProView .lp-info-row b{font-weight:600;text-align:right;word-break:break-word}
+#lyfProView .lp-row .lp-bar{margin-top:6px}
+
+/* calendar */
+#lyfProView .lp-cal-head,#lyfProView .lp-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#lyfProView .lp-cal-head{margin:0 0 6px}
+#lyfProView .lp-cal-head span{text-align:center;font-size:11px;color:var(--lp-ink2);font-weight:700}
+#lyfProView .lp-cal-cell{position:relative;aspect-ratio:1;border:1px solid transparent;border-radius:12px;background:color-mix(in srgb,var(--lp-surface2) 70%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;color:var(--lp-ink);padding:0}
+#lyfProView .lp-cal-cell.void{background:none;border:0;pointer-events:none}
+#lyfProView .lp-cal-cell.today{border-color:var(--lp-brand);font-weight:800}
+#lyfProView .lp-cal-cell.tick{background:color-mix(in srgb,var(--lp-brand) 14%,transparent)}
+#lyfProView .lp-cal-dots{display:flex;gap:2px;height:5px}
+#lyfProView .lp-cal .dot,#lyfProView .lp-cal-legend .dot{width:5px;height:5px;border-radius:50%;display:inline-block;background:var(--lp-brand)}
+#lyfProView .lp-cal .dot.habit,#lyfProView .lp-cal-legend .dot.habit{background:#0f766e}
+#lyfProView .lp-cal .dot.task,#lyfProView .lp-cal-legend .dot.task{background:#c2410c}
+#lyfProView .lp-cal .dot.goal,#lyfProView .lp-cal-legend .dot.goal{background:#6d28d9}
+#lyfProView .lp-cal-legend{display:flex;gap:12px;justify-content:center;font-size:11px;color:var(--lp-ink2);margin-top:10px}
+#lyfProView .lp-cal-legend span{display:inline-flex;align-items:center;gap:5px}
+#lyfProView .lp-hero.wide{margin-bottom:12px}
+#lyfProView .lp-hero.wide .lp-hero-stat{flex:1;flex-direction:column;align-items:flex-start;gap:2px}
+#lyfProView .lp-hero.wide .lp-hero-stat b{font-size:24px}
+#lyfProView .lp-hero.wide .lp-hero-stat span:last-child{font-size:12px;opacity:.85}

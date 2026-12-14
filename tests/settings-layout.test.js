@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
-const CSS_FILES = ['app.css', 'shyt-lyf-redesign.css', 'journal.css', 'goals.css', 'refocus.css', 'sheesh-lyf.css', 'sheesh-lyf2.css', 'music.css', 'music-v2.css', 'companion.css', 'rumi-home.css', 'rumi-daily.css'];
+const CSS_FILES = ['app.css', 'shyt-lyf-redesign.css', 'journal.css', 'goals.css', 'refocus.css', 'lyf-pro.css', 'music.css', 'music-v2.css', 'companion.css', 'rumi-home.css', 'rumi-daily.css'];
 const css = CSS_FILES.map(f => readFileSync(`web/css/${f}`, 'utf8')).join('\n');
 const html = readFileSync('web/index.html', 'utf8');
 

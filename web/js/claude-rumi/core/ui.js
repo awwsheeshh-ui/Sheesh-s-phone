@@ -83,7 +83,7 @@ export function mountRumi2UI(root, rumi, { native = null, modelRegistry = null, 
         <button type="button" class="r2-app-pill" data-r2-openapp="todo">✓ To-do</button>
         <button type="button" class="r2-app-pill" data-r2-openapp="goals">◎ Goals</button>
         <button type="button" class="r2-app-pill" data-r2-openapp="claudeJournal">📔 Journal</button>
-        <button type="button" class="r2-app-pill" data-r2-openapp="sheeshLyf2">🌱 Habits</button>
+        <button type="button" class="r2-app-pill" data-r2-openapp="sheeshLyfPro">🌱 Habits</button>
       </div>
       <div class="r2-chat" id="r2Log" role="log" aria-live="polite">
         ${state.messages.length ? '' : `

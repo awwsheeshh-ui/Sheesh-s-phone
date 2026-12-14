@@ -38,7 +38,7 @@
   const daily = () => window.RumiIntegration;
   const adapters = {
     memory,
-    todos: window.ShytphoneTodos, goals: window.ShytphoneGoals, habits: window.SheeshCore, journal: window.ShytphoneClaudeJournal,
+    todos: window.ShytphoneTodos, goals: window.ShytphoneGoals, habits: window.ShytphoneHabits, journal: window.ShytphoneClaudeJournal,
     study: { start: m => daily()?.startFocus?.(m), stop: () => daily()?.stopFocus?.(), active: () => daily()?.getState?.().focus?.active || null },
     nudges: {
       pause: m => { policySettings.pausedUntil = nowMs() + m * 60000; savePolicy(); },
@@ -49,7 +49,7 @@
     reminderCapability: async () => { try { const r = await companion()?.getReminderCapability?.(); if (r?.ok) { reminderCap = r; return r; } } catch (_) {} return null; }
   };
   // Late-bound adapters: these globals may load after this file.
-  const live = () => { adapters.todos = window.ShytphoneTodos; adapters.goals = window.ShytphoneGoals; adapters.habits = window.SheeshCore; adapters.journal = window.ShytphoneClaudeJournal; };
+  const live = () => { adapters.todos = window.ShytphoneTodos; adapters.goals = window.ShytphoneGoals; adapters.habits = window.ShytphoneHabits; adapters.journal = window.ShytphoneClaudeJournal; };
   const actions = A.createActionEngine({ adapters, persistence });
   const outbox = O.createOutbox({ persistence });
   const chat = C.createChat({ memory, actions, intents: I, ai: platform()?.rumiAi, providers, persistence, getProfile: () => window.RumiHome?.getProfile?.() || {}, onChange: () => { if (tab === 'chat') renderMessages(); } });
@@ -106,9 +106,9 @@
     const snap = { v: 1, at: Date.now(), openTasks: [], habits: [], goals: [], memories: [], study: {}, policy: null };
     try { snap.openTasks = (window.ShytphoneTodos?.list?.() || []).filter(t => !t.done).slice(0, 40).map(t => ({ title: String(t.title || '').slice(0, 80), due: t.remindAt || t.due || null })); } catch (_) {}
     try {
-      const C = window.SheeshCore, day = C?.ymd?.();
-      snap.habits = (C?.list?.('h') || []).slice(0, 30).map(h => ({ title: String(h.title || '').slice(0, 60), doneToday: !!C?.done?.(h.id, day), streak: C?.streak?.(h.id) || 0 }));
-      snap.goals = (C?.list?.('g') || []).slice(0, 20).map(g => ({ title: String(g.title || '').slice(0, 60), done: !!g.done }));
+      const H = window.ShytphoneHabits, day = H?.ymd?.();
+      snap.habits = (H?.list?.() || []).slice(0, 30).map(h => ({ title: String(h.title || '').slice(0, 60), doneToday: !!H?.done?.(h.id, day), streak: H?.streak?.(h.id) || 0 }));
+      snap.goals = (window.ShytphoneGoals?.list?.() || []).slice(0, 20).map(g => ({ title: String(g.title || '').slice(0, 60), done: !!g.done }));
     } catch (_) {}
     try { snap.memories = memory.list({ includePrivate: false }).slice(0, 40).map(m => ({ text: String(m.text).slice(0, 140), pinned: !!m.pinned })); } catch (_) {}
     try { const st = window.RumiIntegration?.getState?.(); snap.study = { focusActive: !!st?.focus?.active, sessionsToday: Number(st?.focus?.sessionsToday || 0), minutesToday: Number(st?.focus?.minutesToday || 0) }; } catch (_) {}
@@ -201,7 +201,7 @@
   }
   function uiAction(id) { if (id === 'open_tasks') window.ShytphoneTodos?.open?.(); else if (id === 'open_memory') { tab = 'memory'; render(); } else if (id === 'open_chat') { tab = 'chat'; render(); } }
   function renderChat() {
-    host.querySelector('#rcBody').innerHTML = '<div class="rc-app-strip" aria-label="Original Sheesh\'s Phone apps"><button type="button" class="rc-app-pill" data-rc-app="todo">✓ To-do</button><button type="button" class="rc-app-pill" data-rc-app="goals">◎ Goals</button><button type="button" class="rc-app-pill" data-rc-app="claudeJournal">📔 Journal</button><button type="button" class="rc-app-pill" data-rc-app="sheeshLyf2">🌱 Habits</button></div><div class="rc-msgs" id="rcMsgs"></div>';
+    host.querySelector('#rcBody').innerHTML = '<div class="rc-app-strip" aria-label="Original Sheesh\'s Phone apps"><button type="button" class="rc-app-pill" data-rc-app="todo">✓ To-do</button><button type="button" class="rc-app-pill" data-rc-app="goals">◎ Goals</button><button type="button" class="rc-app-pill" data-rc-app="claudeJournal">📔 Journal</button><button type="button" class="rc-app-pill" data-rc-app="sheeshLyfPro">🌱 Habits</button></div><div class="rc-msgs" id="rcMsgs"></div>';
     host.querySelectorAll('[data-rc-app]').forEach(b => b.onclick = () => { window.RumiEcosystem?.apps?.open?.(b.dataset.rcApp) || window.ShytphoneOpenApp?.(b.dataset.rcApp); });
     const config = providers?.configurations?.() || {}, current = providers?.selected?.() || { provider: 'local' };
     host.querySelector('#rcFoot').innerHTML = `<div class="orbi-model-row"><label for="orbiModelSelect">Model</label><select id="orbiModelSelect"><option value="local" ${current.provider === 'local' ? 'selected' : ''}>On-device · LiteRT-LM</option>${Object.entries(providers?.PROVIDERS || {}).map(([id, p]) => `<option value="${id}" ${current.provider === id ? 'selected' : ''} ${config[id]?.model ? '' : 'disabled'}>${esc(p.label)} · ${esc(config[id]?.model || 'configure in AI Settings')}</option>`).join('')}</select><button type="button" class="rc-btn" id="orbiSettingsBtn">Settings</button></div><small class="orbi-source">${current.provider === 'local' ? 'Runs on this device' : `Cloud provider · ${esc(current.model || 'model not set')}`}</small><div class="rc-compose"><textarea id="rcInput" rows="2" maxlength="1000" placeholder="Message an Orbie…"></textarea><button type="button" class="rc-btn primary" id="rcSend">Send</button><button type="button" class="rc-btn" id="orbiStop" hidden>Stop</button></div>`;

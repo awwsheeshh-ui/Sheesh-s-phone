@@ -8,7 +8,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 const active = new Set();
 afterEach(() => { for (const d of active) { d.window.close(); active.delete(d); } });
 
-const SCRIPTS = ['launcher', 'app', 'notification-shade', 'companion-art', 'rumi-wardrobe-art', 'companion-brain', 'companion', 'rumi-home', 'rumi-daily-core', 'rumi-daily'];
+const SCRIPTS = ['launcher', 'app', 'notification-shade', 'companion-art', 'rumi-wardrobe-art', 'companion-brain', 'companion', 'rumi-home', 'rumi-daily-core', 'rumi-daily', 'lyf-pro-core', 'lyf-pro'];
 
 /** Boots the real index.html. `native: true` simulates the Android app. */
 function boot({ native = false, userId = 123, shortcut = { ok: true, supported: true }, status = {} } = {}) {
@@ -76,17 +76,15 @@ test('Android: the floating Rumi is the only Rumi — no in-app character is ren
   await window.RumiHome.ready();
 });
 
-test('opening and closing Sheesh\'s Lyf never spawns another Rumi', async () => {
+test('opening and closing Sheesh\'s Lyf Pro never spawns another Rumi', async () => {
   const { window, errors } = boot({ native: true });
   const d = window.document;
   const countRumi = () => d.querySelectorAll('#shy-companion, [id^="shy-companion"], .sc-character').length;
-  d.querySelector('[data-open="sheeshLyf"]').click();
-  assert.equal(d.getElementById('sheeshLyfView').classList.contains('hidden'), false, 'Sheesh\'s Lyf opened');
-  assert.equal(countRumi(), 0, 'no Rumi is created inside Sheesh\'s Lyf');
+  d.querySelector('[data-open="sheeshLyfPro"]').click();
+  assert.equal(d.getElementById('lyfProView').classList.contains('hidden'), false, 'Sheesh\'s Lyf Pro opened');
+  assert.equal(countRumi(), 0, 'no Rumi is created inside Sheesh\'s Lyf Pro');
   window.SheeshCloseApp();
-  assert.equal(countRumi(), 0, 'closing Sheesh\'s Lyf does not leave a Rumi behind');
-  d.querySelector('[data-open="sheeshLyf2"]').click();
-  window.SheeshCloseApp();
+  assert.equal(countRumi(), 0, 'closing Sheesh\'s Lyf Pro does not leave a Rumi behind');
   d.querySelector('[data-open="rumiHome"]').click();
   window.SheeshCloseApp();
   assert.equal(countRumi(), 0, 'no view ever spawns a second Rumi');
@@ -235,7 +233,7 @@ test('web-only builds keep the in-app companion as their single Rumi', async () 
   const d = window.document;
   assert.equal(d.querySelectorAll('#shy-companion').length, 1);
   assert.equal(window.ShytphoneCompanion.native, undefined);
-  d.querySelector('[data-open="sheeshLyf"]').click();
-  assert.equal(d.querySelectorAll('#shy-companion').length, 1, 'still exactly one Rumi with Sheesh\'s Lyf open');
+  d.querySelector('[data-open="sheeshLyfPro"]').click();
+  assert.equal(d.querySelectorAll('#shy-companion').length, 1, 'still exactly one Rumi with Sheesh\'s Lyf Pro open');
   await window.RumiHome.ready();
 });

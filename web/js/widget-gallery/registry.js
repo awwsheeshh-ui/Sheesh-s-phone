@@ -57,7 +57,7 @@
   /* ------------------------------------------------------------ widget types */
   const TYPES = {
     todo: { id: 'todo', label: 'To-do', kind: 'connected', app: 'todo', appLabel: 'To-Do', blurb: 'Your real tasks. View, complete and add without opening the app.' },
-    habit: { id: 'habit', label: 'Habits', kind: 'connected', app: 'sheeshLyf', appLabel: 'Shyt Lyf', blurb: 'Today’s habits from Shyt Lyf. Tap to mark complete.' },
+    habit: { id: 'habit', label: 'Habits', kind: 'connected', app: 'sheeshLyfPro', appLabel: "Sheesh's Lyf Pro", blurb: 'Today’s habits from Sheesh’s Lyf Pro. Tap to mark complete.' },
     goal: { id: 'goal', label: 'Goals', kind: 'connected', app: 'goals', appLabel: 'Goals', blurb: 'Selected goals with progress, milestones and achievements.' },
     syllabus: { id: 'syllabus', label: 'Syllabus', kind: 'connected', app: 'records', appLabel: 'Syllabus Tracker', blurb: 'Biology, Physics and Chemistry progress from Syllabus Tracker.' },
     countdown: { id: 'countdown', label: 'Countdown', kind: 'independent', blurb: 'Days remaining to the dates that matter.' },

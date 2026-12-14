@@ -36,8 +36,7 @@
 | `music` | Music (v1) | `web/js/music.js`, `web/css/music.css` | Home/Songs/Albums/Playlists, queue, shuffle, repeat, speed, sleep timer, MediaSession, diagnostics | **Broken offline** — requires `tg.Serverless.call('music')` chunk downloads |
 | `musicV2` | Music v2 | `web/js/music-v2.js`, `web/css/music-v2.css` | Vinyl artwork player, multi-select playlist builder, color palettes, prefetch, volume/mute, MediaSession | **Broken offline** — requires `tg.Serverless.call('music')` |
 | `journal` | Journal (Notebook Studio) | `web/js/claude-journal.js`, `web/js/claude-journal-editor.js`, `web/js/claude-journal-assets.js`, `web/css/journal.css` | Multi-book notebooks, templates, paper styles, stickers, shapes, freehand drawing, rich text, images, JSON/MD export | **Partial** — falls back to `localStorage` if `load` fails, but media upload/sync expects `tg.Serverless` |
-| `sheeshLyf` | Sheesh's Lyf | `web/js/sheesh-lyf-core.js`, `web/js/sheesh-lyf.js`, `web/css/sheesh-lyf.css` | Live sky background, garden habits (6 plant growth stages), goals, focus timer, mood diary, SVG postcard export, Shyt Lyf importer | **Works locally**, syncs via `tg.Serverless('sheeshlyf')` when available |
-| `sheeshLyf2` | Sheesh's Lyf 2 | `web/js/sheesh-lyf2-core.js`, `web/js/sheesh-lyf2.js`, `web/css/sheesh-lyf2.css` | Unified tasks, habits, goals, nested subpage plans, global tags, Shyt Lyf importer, JSON export | **Works locally**, syncs via `tg.Serverless('sheeshlyf2')` when available |
+| `sheeshLyfPro` | Sheesh's Lyf Pro | `web/js/lyf-pro-core.js`, `web/js/lyf-pro.js`, `web/css/lyf-pro.css` | To-do, Calendar, Habits, Goals and Insights over the existing Goals / Shyt Lyf habits / To-Do / Syllabus Tracker stores; redesigned goal detail with successes metrics and linked activities; one-time migration of the retired Sheesh's Lyf 1 & 2 records | **Works locally**; updates ship through Shytstore (`lyf-pro` module) |
 | `notes` | Notes (+ Secret Notes) | `web/js/app.js` | Grid/list view, search, pin, archive, undo/redo, rich-text formatting, inline resizable images, Secret Notes 4-digit PIN lock | **Blocked on load** — `loadNotesFromCloud()` requires `tg.Serverless('notes')` and `note_settings` |
 | `appstore` | Shyt Store | `web/js/app.js` | Catalog search, category filters, featured cards, app details, add/remove home icon, uninstall/reinstall | **Works offline** (`localStorage` via `ShytphoneLauncher`) |
 | `settings` | Settings | `web/js/app.js`, `web/js/companion.js`, `web/js/access.js` | Dark/light theme toggle, auto-hide nav toggle, Rumi companion settings, Owner workspace login | **Works offline** except Owner workspace login |
@@ -67,7 +66,7 @@
    - `web/index.html:17` and `web/omnitrix-lockscreen.html:8`: `<script src="https://telegram.org/js/telegram-web-app.js"></script>` (blocks or fails offline).
 2. **`window.Telegram.WebApp` APIs used**:
    - `tg.ready()`, `tg.expand()` (`app.js:15`)
-   - `tg.initDataUnsafe.user.id` (used for storage scoping `shytphone:user:<id>:` vs `shytphone:guest:` across `app.js`, `launcher.js`, `preferences.js`, `notification-shade.js`, `goals.js`, `records.js`, `claude-journal.js`, `sheesh-lyf-core.js`, `sheesh-lyf2-core.js`, `companion.js`)
+   - `tg.initDataUnsafe.user.id` (used for storage scoping `shytphone:user:<id>:` vs `shytphone:guest:` across `app.js`, `launcher.js`, `preferences.js`, `notification-shade.js`, `goals.js`, `records.js`, `claude-journal.js`, `lyf-pro.js`, `companion.js`)
    - `tg.BackButton.show()`, `hide()`, `onClick()` (`app.js`, `goals.js`)
    - `tg.HapticFeedback.impactOccurred('light')` (`companion.js:389`)
    - `tg.openLink(url)` (`app.js`, `claude-journal-editor.js`)
@@ -78,9 +77,8 @@
      - `note_settings` (`app.js`) — Secret Notes PBKDF2 PIN
      - `todos` (`app.js`) — optional cloud sync over localStorage
      - `goals` (`goals.js`) — optional cloud sync over localStorage
-     - `shytlyf` (`app.js`, `sheesh-lyf-core.js`, `sheesh-lyf2-core.js`) — blocks Shyt Lyf initial load if unavailable
-     - `sheeshlyf` (`sheesh-lyf-core.js`) — optional cloud sync
-     - `sheeshlyf2` (`sheesh-lyf2-core.js`) — optional cloud sync
+     - `shytlyf` (`app.js`) — blocks Shyt Lyf initial load if unavailable
+     - `sheeshlyf` & `sheeshlyf2` — **retained for backup/restore only**: their apps were removed in the Lyf Pro consolidation, but the Android backup module, `platform-bridge.js` and `tests/offline-standalone.test.js` still read those snapshots so old data can be recovered
      - `claude_journal` (`claude-journal.js`) — falls back to local device copy on error
      - `journal_media` (`claude-journal.js`) — uploads/loads journal images from TG channel; falls back to inline `src` if unavailable
      - `gallery` & `gallery_delete` (`app.js`) — requires TG storage channel
@@ -101,7 +99,7 @@
   - To-Do: `shytphone-todos-v1`, `shytphone-todo-lists-v1`, `shytphone-todos-sync-v1`, `shytphone-todos-conflict-backup-v1`
   - Goals: `shytphone-goals-v1`, `shytphone-goal-tasks-v1`, `shytphone-goals-sync-v1`, `shytphone-goals-conflict-backup-v1`
   - Shyt Lyf: `shytphone-shyt-lyf-v1`, `shytphone-shyt-lyf-sync-v1`, `shytphone-shyt-lyf-conflict-backup-v1`
-  - Sheesh's Lyf / 2: `sheesh-lyf-v1`, `sheesh-lyf-dirty-v1`, `sheesh-lyf-timer-v1`, `sheesh-lyf2-v1`, `sheesh-lyf2-dirty-v1`
+  - Retired Sheesh's Lyf / Lyf 2 (read-only migration sources for Lyf Pro): `sheesh-lyf-v1`, `sheesh-lyf-dirty-v1`, `sheesh-lyf-timer-v1`, `sheesh-lyf2-v1`, `sheesh-lyf2-dirty-v1`
   - Journal: `shytphone-claude-journal-local-v1`, `shytphone-claude-journal-conflict-backup-v1`
   - Records: `progress-records-v1`
   - Browser: `shytphone-browser-history-v1`, `shytphone-browser-bookmarks-v1`
@@ -117,7 +115,7 @@
 1. `https://telegram.org/js/telegram-web-app.js` in `web/index.html` and `web/omnitrix-lockscreen.html`.
 2. `https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Rubik+Glitch&display=swap` in `web/omnitrix-lockscreen.html`.
 3. `https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4` in `web/omnitrix-lockscreen.html` (**unused** — zero Tailwind utility classes exist in `omnitrix-lockscreen.html`).
-4. `@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap');` in `web/css/sheesh-lyf.css`.
+4. `@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap');` — no longer imported (removed with `web/css/sheesh-lyf.css`).
 5. Browser quicklinks (`google.com`, `wikipedia.org`, `youtube.com`) in `web/index.html` and `web/js/app.js` (legitimate online Browser app feature — must show graceful offline state when offline).
 
 ### 3.4 Internet-Required vs Offline-Capable Features
@@ -129,7 +127,7 @@
   - Launcher, Widgets, Shyt Store, Settings, Tools/About, Recent Apps, Simulated Notification Shade, Rumi Companion
   - Notes & Secret Notes
   - To-Do & Home To-Do Widget
-  - Goals, Shyt Lyf, Sheesh's Lyf, Sheesh's Lyf 2, Records (Syllabus, Marks, Revision Backlog, Custom Trackers)
+  - Goals, Shyt Lyf, Sheesh's Lyf Pro, Records (Syllabus, Marks, Revision Backlog, Custom Trackers)
   - Journal (Notebook Studio) including local image attachment & file storage
   - Gallery (importing/viewing/deleting local & SAF-picked photos in app-private storage)
   - Music & Music v2 (importing/managing/playing local & SAF-picked audio files, playlists, MediaSession)

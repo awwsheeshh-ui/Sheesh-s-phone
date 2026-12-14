@@ -6,6 +6,24 @@
   let embedded=false;
   const tg=window.Telegram?.WebApp;
   const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  /* Ids arrive from three places: this build (strings), older builds and the
+     Goals cloud function (numbers), and Lyf Pro's migration (strings). Every
+     lookup used to compare them with ===, so a single numeric id from the
+     cloud made that goal impossible to open, edit or delete. Ids are strings
+     everywhere now, and the API also compares loosely for outside callers. */
+  const sid=v=>v==null?'':String(v);
+  const sameId=(a,b)=>sid(a)===sid(b);
+  function normalizeIds(list){
+    return (Array.isArray(list)?list:[]).map(g=>{
+      const out={...g,id:sid(g.id)||uid()};
+      out.milestones=(g.milestones||[]).map(m=>({...m,id:sid(m.id)||uid()}));
+      out.subgoals=(g.subgoals||[]).map(x=>({...x,id:sid(x.id)||uid(),parentId:sid(x.parentId)}));
+      return out;
+    });
+  }
+  function normalizeTaskIds(list){
+    return (Array.isArray(list)?list:[]).map(t=>({...t,id:sid(t.id)||uid(),goalId:sid(t.goalId),subgoalId:sid(t.subgoalId),todoId:sid(t.todoId)}));
+  }
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const userId=Number(tg?.initDataUnsafe?.user?.id)||0;
   const prefix=userId?'shytphone:user:'+userId+':':'shytphone:guest:';
@@ -23,8 +41,10 @@
     goals=Array.isArray(legacy.goals)?legacy.goals.map(g=>({...g,progressHistory:Array.isArray(g.progressHistory)?g.progressHistory:[]})):[];
     localStorage.setItem(key,JSON.stringify(goals));
   }
+  goals=normalizeIds(goals);
   let tasks=read(prefix+'shytphone-goal-tasks-v1',null);
   if(!Array.isArray(tasks)){tasks=Array.isArray(legacy.plan)?legacy.plan.filter(t=>t.goalId).map(t=>({id:t.id||uid(),title:t.title||'Untitled task',date:t.date||'',done:!!t.done,goalId:t.goalId})):[];localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks));}
+  tasks=normalizeTaskIds(tasks);
   let selectedArea='';
   let currentGoal=null;
   let currentTab='overview';
@@ -89,7 +109,7 @@
       }
       if(root.querySelector('[data-goals-back]')){syncLoaded=false;settleGoalsReady(false);return}
       syncRevision=result.revision;
-      goals=result.goals;tasks=result.tasks;goalEventSnapshot=new Map(goals.map(g=>[g.id,{progress:Number(g.progress)||0,done:!!g.done,milestones:new Map((g.milestones||[]).map(m=>[m.id,!!m.done]))}]));
+      goals=normalizeIds(result.goals);tasks=normalizeTaskIds(result.tasks);goalEventSnapshot=new Map(goals.map(g=>[g.id,{progress:Number(g.progress)||0,done:!!g.done,milestones:new Map((g.milestones||[]).map(m=>[m.id,!!m.done]))}]));
       localStorage.setItem(key,JSON.stringify(goals));localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks));persistSync();
       if(!root.classList.contains('hidden')&&!root.querySelector('[data-goals-back]'))renderHome();
       settleGoalsReady(true);
@@ -157,7 +177,7 @@
     if(units.length){g.progress=Math.round(units.filter(x=>x.done).length/units.length*100);g.done=g.progress===100}
   }
   function replaceProgressSources(goalId, sources){
-    const g=goals.find(x=>x.id===goalId);if(!g)return {ok:false,error:'not_found'};
+    const g=goals.find(x=>sameId(x.id,goalId));if(!g)return {ok:false,error:'not_found'};
     const previous={...(g.progressSources||{})},next=Object.fromEntries(Object.entries(previous).filter(([ref])=>!ref.startsWith('tracker:')));
     for(const source of Array.isArray(sources)?sources:[]){const ref=String(source?.ref||'').slice(0,200);if(ref)next[ref]={ref,title:String(source.title||'Tracker activity').slice(0,140),done:!!source.done}}
     if(g.progressSourceMode&&JSON.stringify(previous)===JSON.stringify(next))return {ok:true,changed:false,progress:pct(g)};
@@ -169,7 +189,7 @@
   const remaining=g=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(g.targetDate||'')))return 'No deadline';const date=new Date(g.targetDate+'T12:00:00'),now=new Date();if(!Number.isFinite(date.getTime()))return 'No deadline';const n=Math.round((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);return n<0?'Overdue':n===0?'Due today':n===1?'1 day left':n+' days left'};
   const goalTasks=g=>tasks.filter(t=>t.goalId===g.id);
   const todoApi=()=>window.ShytphoneTodos;
-  window.ShytphoneGoals={open,close,back,renderInto(container){if(!container)return;embedded=true;container.replaceChildren(root);root.classList.remove('hidden');renderHome();loadGoals()},unmountEmbedded(){if(!embedded)return;embedded=false;root.classList.add('hidden');rootAnchor.parentNode?.insertBefore(root,rootAnchor.nextSibling)},list:()=>goals.map(g=>({id:g.id,title:g.title})),createFromRumi:(partial,requestId)=>{const key=String(requestId||'').slice(0,100);if(!key)return {ok:false,error:'request_id_required'};const existing=goals.find(g=>g.rumiRequestId===key);if(existing)return {ok:true,created:false,goal:{id:existing.id,title:existing.title}};const title=String(partial?.title||'').trim().slice(0,140);if(!title)return {ok:false,error:'title_required'};const g={id:uid(),title,why:'',area:'Personal development',impact:'High',startDate:'',targetDate:String(partial?.targetDate||''),icon:'',banner:'',bannerPosition:50,color:'#8b5cf6',progress:0,done:false,created:Date.now(),milestones:[],subgoals:[],progressHistory:[],metric:null,rumiRequestId:key,createdBy:'rumi'};goals.unshift(g);save();return {ok:true,created:true,goal:{id:g.id,title:g.title}}},removeFromRumi:(id)=>{const g=goals.find(x=>x.id===id);if(!g)return {ok:false,error:'not_found'};const snapshot=JSON.parse(JSON.stringify(g));goals=goals.filter(x=>x.id!==id);save();return {ok:true,goal:snapshot}},setProgressFromRumi:(id,progress)=>{const g=goals.find(x=>x.id===id);if(!g)return {ok:false,error:'not_found'};const previous=Number(g.progress)||0;if(g.progressSourceMode)return {ok:true,previous,progress:g.progress};g.progress=Math.max(0,Math.min(100,Math.round(Number(progress)||0)));save();return {ok:true,previous,progress:g.progress}},replaceProgressSources,progressModel:'Tracker-linked sources use equal weight; duplicate stable source references collapse, and reopening changes their state rather than adding progress. If no sources have been synced yet, existing manual/legacy progress remains unchanged.',dailySnapshot:()=>goals.map(g=>({id:g.id,title:g.title,progress:Number(g.progress)||0,targetDate:g.targetDate||'',done:!!g.done,milestones:(g.milestones||[]).map(m=>({id:m.id,title:m.title,done:!!m.done}))})),linkHabit:(habitId,goalId,title,done)=>{const id='habit:'+habitId;let task=tasks.find(t=>t.habitId===habitId);if(!goalId){tasks=tasks.filter(t=>t.habitId!==habitId);save();return}if(!task){task={id,habitId,title:'Habit: '+title,goalId,done:!!done,subtasks:[],date:''};tasks.unshift(task)}else{task.title='Habit: '+title;task.goalId=goalId;task.done=!!done}save()},linkTodo:(todoId,goalId)=>{const todo=todoApi()?.list?.().find(t=>t.id===todoId);tasks=tasks.filter(t=>t.todoId!==todoId);if(todo&&goalId)tasks.unshift({id:todoId,todoId,title:todo.title,description:todo.notes||'',date:todo.due||'',done:!!todo.completed,goalId,subtasks:(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))});save()}};
+  window.ShytphoneGoals={open,close,back,renderInto(container){if(!container)return;embedded=true;container.replaceChildren(root);root.classList.remove('hidden');renderHome();loadGoals()},unmountEmbedded(){if(!embedded)return;embedded=false;root.classList.add('hidden');rootAnchor.parentNode?.insertBefore(root,rootAnchor.nextSibling)},list:()=>goals.map(g=>({id:g.id,title:g.title})),createFromRumi:(partial,requestId)=>{const key=String(requestId||'').slice(0,100);if(!key)return {ok:false,error:'request_id_required'};const existing=goals.find(g=>g.rumiRequestId===key);if(existing)return {ok:true,created:false,goal:{id:existing.id,title:existing.title}};const title=String(partial?.title||'').trim().slice(0,140);if(!title)return {ok:false,error:'title_required'};const g={id:uid(),title,why:'',area:'Personal development',impact:'High',startDate:'',targetDate:String(partial?.targetDate||''),icon:'',banner:'',bannerPosition:50,color:'#8b5cf6',progress:0,done:false,created:Date.now(),milestones:[],subgoals:[],progressHistory:[],metric:null,rumiRequestId:key,createdBy:'rumi'};goals.unshift(g);save();return {ok:true,created:true,goal:{id:g.id,title:g.title}}},removeFromRumi:(id)=>{const g=goals.find(x=>sameId(x.id,id));if(!g)return {ok:false,error:'not_found'};const snapshot=JSON.parse(JSON.stringify(g));goals=goals.filter(x=>!sameId(x.id,id));save();return {ok:true,goal:snapshot}},setProgressFromRumi:(id,progress)=>{const g=goals.find(x=>sameId(x.id,id));if(!g)return {ok:false,error:'not_found'};const previous=Number(g.progress)||0;if(g.progressSourceMode)return {ok:true,previous,progress:g.progress};g.progress=Math.max(0,Math.min(100,Math.round(Number(progress)||0)));save();return {ok:true,previous,progress:g.progress}},replaceProgressSources,progressModel:'Tracker-linked sources use equal weight; duplicate stable source references collapse, and reopening changes their state rather than adding progress. If no sources have been synced yet, existing manual/legacy progress remains unchanged.',dailySnapshot:()=>goals.map(g=>({id:g.id,title:g.title,progress:Number(g.progress)||0,targetDate:g.targetDate||'',done:!!g.done,milestones:(g.milestones||[]).map(m=>({id:m.id,title:m.title,done:!!m.done}))})),linkHabit:(habitId,goalId,title,done)=>{const id='habit:'+habitId;let task=tasks.find(t=>t.habitId===habitId);if(!goalId){tasks=tasks.filter(t=>t.habitId!==habitId);save();return}if(!task){task={id,habitId,title:'Habit: '+title,goalId,done:!!done,subtasks:[],date:''};tasks.unshift(task)}else{task.title='Habit: '+title;task.goalId=goalId;task.done=!!done}save()},linkTodo:(todoId,goalId)=>{const todo=todoApi()?.list?.().find(t=>t.id===todoId);tasks=tasks.filter(t=>t.todoId!==todoId);if(todo&&goalId)tasks.unshift({id:todoId,todoId,title:todo.title,description:todo.notes||'',date:todo.due||'',done:!!todo.completed,goalId,subtasks:(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))});save()}};
   function open(){renderHome();root.classList.remove('hidden');loadGoals();try{tg?.BackButton?.show()}catch(_){}}
   function back(){
     const overlay=root.querySelector('.lg-task-backdrop');
@@ -255,7 +275,7 @@
     layer.querySelector('[data-task-date]').addEventListener('click',()=>openTaskPicker(layer,'date',form));
     layer.querySelector('[data-task-priority]').addEventListener('click',()=>openTaskPicker(layer,'priority',form));
     layer.querySelector('[data-task-tag]').addEventListener('click',()=>openTaskPicker(layer,'tag',form));
-    form.addEventListener('submit',e=>{e.preventDefault();const d=new FormData(form),title=String(d.get('title')||'').trim(),existing=String(d.get('existingTodo')||'');if(!existing&&!title){form.elements.title.focus();return}let todo;if(existing){todo=todoApi()?.list?.().find(x=>x.id===existing);if(!todo)return;todoApi()?.update(existing,{goalId:g.id});}else{if(!title)return;todo=todoApi()?.create({title,notes:String(d.get('description')||''),due:String(d.get('date')||''),completed:false,goalId:g.id,subtasks:[]})||{id:uid(),title,done:false,goalId:g.id,subtasks:[]};}tasks.unshift({id:todo.id,todoId:todo.id,title:todo.title,description:todo.notes||'',date:todo.due||'',priority:String(d.get('priority')||'Normal'),tag:String(d.get('tag')||''),done:!!todo.completed,goalId:g.id,subgoalId:String(d.get('subgoalId')||''),subtasks:(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))});save();close();renderDetail(g,'tasks')});
+    form.addEventListener('submit',e=>{e.preventDefault();const d=new FormData(form),title=String(d.get('title')||'').trim(),existing=String(d.get('existingTodo')||'');if(!existing&&!title){form.elements.title.focus();return}let todo;if(existing){todo=todoApi()?.list?.().find(x=>sameId(x.id,existing));if(!todo)return;todoApi()?.update(existing,{goalId:g.id});}else{if(!title)return;todo=todoApi()?.create({title,notes:String(d.get('description')||''),due:String(d.get('date')||''),completed:false,goalId:g.id,subtasks:[]})||{id:uid(),title,done:false,goalId:g.id,subtasks:[]};}tasks.unshift({id:todo.id,todoId:todo.id,title:todo.title,description:todo.notes||'',date:todo.due||'',priority:String(d.get('priority')||'Normal'),tag:String(d.get('tag')||''),done:!!todo.completed,goalId:g.id,subgoalId:String(d.get('subgoalId')||''),subtasks:(todo.subtasks||[]).map(x=>({id:x.id||uid(),title:x.text||x.title,done:!!x.done}))});save();close();renderDetail(g,'tasks')});
   }
   function renderGoalTask(g,t){
     t.subtasks=Array.isArray(t.subtasks)?t.subtasks:[];
@@ -381,44 +401,44 @@
   const findGoalTask=id=>tasks.find(t=>t.id===id);
   const api={
     all:()=>goals.map(cloneGoalValue),
-    get:id=>{const g=goals.find(x=>x.id===id);return g?cloneGoalValue(g):null},
+    get:id=>{const g=goals.find(x=>sameId(x.id,id));return g?cloneGoalValue(g):null},
     whenReady:done=>loadGoals(done),
     upsert(partial={}){
       const title=String(partial.title||'').trim().slice(0,140);if(!title)return null;
-      let g=partial.id&&goals.find(x=>x.id===partial.id);
+      let g=partial.id&&goals.find(x=>sameId(x.id,partial.id));
       if(g)Object.assign(g,partial,{title});
-      else{g={id:String(partial.id||uid()),title,why:'',area:'Personal development',impact:'Medium',startDate:'',targetDate:'',icon:'',banner:'',bannerPosition:'50% 50%',color:colors[0],progress:0,done:false,created:Date.now(),milestones:[],subgoals:[],progressHistory:[],metric:null,...partial,title};goals.unshift(g)}
+      else{g={title,why:'',area:'Personal development',impact:'Medium',startDate:'',targetDate:'',icon:'',banner:'',bannerPosition:'50% 50%',color:colors[0],progress:0,done:false,created:Date.now(),milestones:[],subgoals:[],progressHistory:[],metric:null,...partial,title};g.id=String(partial.id||g.id||uid());goals.unshift(g)}
       g.milestones=Array.isArray(g.milestones)?g.milestones:[];g.subgoals=Array.isArray(g.subgoals)?g.subgoals:[];g.progressHistory=Array.isArray(g.progressHistory)?g.progressHistory:[];
       save();return cloneGoalValue(g);
     },
-    remove(id){if(!goals.some(g=>g.id===id))return false;goals=goals.filter(g=>g.id!==id);tasks=tasks.filter(t=>t.goalId!==id);save();return true},
-    listTasks:goalId=>tasks.filter(t=>t.goalId===goalId).map(cloneGoalValue),
+    remove(id){if(!goals.some(g=>sameId(g.id,id)))return false;goals=goals.filter(g=>!sameId(g.id,id));tasks=tasks.filter(t=>!sameId(t.goalId,id));save();return true},
+    listTasks:goalId=>tasks.filter(t=>sameId(t.goalId,goalId)).map(cloneGoalValue),
     upsertTask(goalId,partial={}){
-      const g=goals.find(x=>x.id===goalId);if(!g)return null;
+      const g=goals.find(x=>sameId(x.id,goalId));if(!g)return null;
       const title=String(partial.title||findGoalTask(partial.id)?.title||'').trim().slice(0,160);
       let t=partial.id&&findGoalTask(partial.id);
       if(t)Object.assign(t,partial,{goalId,title:title||t.title});
-      else{if(!title)return null;t={id:String(partial.id||uid()),title,done:false,subtasks:[],goalId,...partial,goalId};tasks.unshift(t)}
+      else{if(!title)return null;t={title,done:false,subtasks:[],goalId,...partial,goalId};t.id=String(partial.id||t.id||uid());tasks.unshift(t)}
       t.subtasks=Array.isArray(t.subtasks)?t.subtasks:[];updateTaskCompletion(t);save();return cloneGoalValue(t);
     },
     removeTask(id){const before=tasks.length;tasks=tasks.filter(t=>t.id!==id);if(before===tasks.length)return false;save();return true},
     upsertMilestone(goalId,partial={}){
-      const g=goals.find(x=>x.id===goalId);if(!g)return null;g.milestones=Array.isArray(g.milestones)?g.milestones:[];
+      const g=goals.find(x=>sameId(x.id,goalId));if(!g)return null;g.milestones=Array.isArray(g.milestones)?g.milestones:[];
       const title=String(partial.title||g.milestones.find(x=>x.id===partial.id)?.title||'').trim().slice(0,140);if(!title)return null;
       let m=partial.id&&g.milestones.find(x=>x.id===partial.id);
-      if(m)Object.assign(m,partial,{title});else{m={id:String(partial.id||uid()),title,date:'',done:false,...partial,title};g.milestones.push(m)}
+      if(m)Object.assign(m,partial,{title});else{m={title,date:'',done:false,...partial,title};m.id=String(partial.id||m.id||uid());g.milestones.push(m)}
       updateMilestoneProgress(g,false);save();return cloneGoalValue(m);
     },
-    removeMilestone(goalId,id){const g=goals.find(x=>x.id===goalId);if(!g)return false;const before=(g.milestones||[]).length;g.milestones=(g.milestones||[]).filter(x=>x.id!==id);if(before===g.milestones.length)return false;updateMilestoneProgress(g,false);save();return true},
+    removeMilestone(goalId,id){const g=goals.find(x=>sameId(x.id,goalId));if(!g)return false;const before=(g.milestones||[]).length;g.milestones=(g.milestones||[]).filter(x=>x.id!==id);if(before===g.milestones.length)return false;updateMilestoneProgress(g,false);save();return true},
     upsertSubgoal(goalId,partial={}){
-      const g=goals.find(x=>x.id===goalId);if(!g)return null;g.subgoals=Array.isArray(g.subgoals)?g.subgoals:[];
+      const g=goals.find(x=>sameId(x.id,goalId));if(!g)return null;g.subgoals=Array.isArray(g.subgoals)?g.subgoals:[];
       const title=String(partial.title||g.subgoals.find(x=>x.id===partial.id)?.title||'').trim().slice(0,140);if(!title)return null;
       let s=partial.id&&g.subgoals.find(x=>x.id===partial.id);
-      if(s)Object.assign(s,partial,{title});else{s={id:String(partial.id||uid()),title,parentId:'',done:false,...partial,title};g.subgoals.push(s)}
+      if(s)Object.assign(s,partial,{title});else{s={title,parentId:'',done:false,...partial,title};s.id=String(partial.id||s.id||uid());g.subgoals.push(s)}
       save();return cloneGoalValue(s);
     },
     removeSubgoal(goalId,id){
-      const g=goals.find(x=>x.id===goalId);if(!g)return false;const all=g.subgoals||[];if(!all.some(x=>x.id===id))return false;
+      const g=goals.find(x=>sameId(x.id,goalId));if(!g)return false;const all=g.subgoals||[];if(!all.some(x=>x.id===id))return false;
       const remove=new Set([id]);let changed=true;while(changed){changed=false;for(const s of all)if(s.parentId&&remove.has(s.parentId)&&!remove.has(s.id)){remove.add(s.id);changed=true}}
       g.subgoals=all.filter(s=>!remove.has(s.id));for(const t of goalTasks(g))if(remove.has(t.subgoalId))t.subgoalId='';save();return true;
     },
@@ -428,7 +448,7 @@
       if(habitId==null){const before=tasks.length;tasks=tasks.filter(t=>t.habitId||!/^Habit\s*:/i.test(String(t.title||'')));if(tasks.length!==before)save();return}
       const id='habit:'+habitId;let t=tasks.find(x=>x.habitId===habitId);
       if(!goalId){if(t){tasks=tasks.filter(x=>x!==t);save()}return}
-      if(!goals.some(g=>g.id===goalId))return false;
+      if(!goals.some(g=>sameId(g.id,goalId)))return false;
       if(!t){t={id,habitId,title:'Habit: '+String(title||''),goalId,done:!!done,subtasks:[],date:''};tasks.unshift(t)}
       else{t.title='Habit: '+String(title||'');t.goalId=goalId;t.done=!!done}
       save();return true;

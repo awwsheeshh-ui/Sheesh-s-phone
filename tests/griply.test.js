@@ -104,7 +104,8 @@ test('ShytStore package bytes, catalog checksum and module metadata agree', () =
   assert.equal(app.platforms.internal.module.sha256, digest);
   assert.equal(app.platforms.internal.module.url, 'https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/griply-v1.0.0.json');
   assert.equal(app.platforms.internal.available, true);
-  assert.equal(app.platforms.android.available, false);
+  assert.equal(app.platforms.android.available, true, 'the standalone APK is advertised');
+  assert.match(String(app.platforms.android.apkUrl), /griply-v1\.0\.0\/griply-android-v1\.0\.0\.apk$/);
   assert.match(module.assets.js, /window\.GriplyCore/);
 });
 

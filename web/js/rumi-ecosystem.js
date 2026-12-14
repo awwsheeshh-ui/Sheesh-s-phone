@@ -134,76 +134,65 @@
       },
 
       habits: {
-        _core: () => win?.ShytphoneSheeshLyf2?.listHabits ? null : (win?.SheeshCore2 || win?.SheeshCore || null),
-        available: () => Boolean(win?.ShytphoneSheeshLyf2?.listHabits || win?.SheeshCore2?.list || win?.SheeshCore?.list),
+        // Habits live in Shyt Lyf's engine (window.ShytphoneHabits); Lyf Pro reads and
+        // writes the same store, so Orbies stay in sync with the only habits app that
+        // ships now that Sheesh's Lyf / Lyf 2 are retired.
+        _core: () => win?.ShytphoneHabits || null,
+        available: () => Boolean(win?.ShytphoneHabits?.list),
         list: () => safeCall(() => {
-          if (win?.ShytphoneSheeshLyf2?.listHabits) return win.ShytphoneSheeshLyf2.listHabits() || [];
-          const C = win?.SheeshCore2 || win?.SheeshCore;
-          if (!C?.list) return [];
-          const today = C.ymd?.() || new Date().toISOString().slice(0, 10);
-          return (C.list('h') || []).map(h => ({
+          const H = win?.ShytphoneHabits, core = win?.SheeshLyfProCore;
+          if (!H?.list) return [];
+          const t = core?.ymd?.() || new Date().toISOString().slice(0, 10);
+          return (H.list() || []).map(h => ({
             ...h,
-            doneToday: Boolean(C.done?.(h, today) || C.done?.(h.id, today)),
-            streak: Number(C.streak?.(h.id) || 0)
+            doneToday: core?.habitDone ? core.habitDone(h, t) : !!(h.entries || []).some(e => e.date === t && e.done),
+            streak: Number(core?.habitStats ? core.habitStats(h, t).streak : 0) || 0
           }));
         }, []),
         create: (payload, actionId) => safeCall(() => {
-          if (win?.ShytphoneSheeshLyf2?.createHabitFromRumi) {
-            const res = win.ShytphoneSheeshLyf2.createHabitFromRumi(payload, actionId);
-            if (res?.ok) emit('app:habits:changed', { action: 'create', habit: res.habit });
-            return res;
-          }
-          const C = win?.SheeshCore2 || win?.SheeshCore;
-          if (!C?.put) return { ok: false, error: 'habits_unavailable' };
+          const H = win?.ShytphoneHabits;
+          if (!H?.upsert) return { ok: false, error: 'habits_unavailable' };
           const id = 'h:rumi-' + String(actionId || Date.now().toString(36)).replace(/[^a-z0-9]/gi, '').slice(-16);
-          const existing = C.get?.(id);
+          const existing = H.get?.(id);
           if (existing) return { ok: true, created: false, habit: existing };
-          const count = (C.list?.('h') || []).length;
-          const habit = {
+          const days = Array.isArray(payload?.days) ? payload.days.map(Number).filter(n => n >= 0 && n <= 6) : [];
+          const habit = H.upsert({
             id,
-            k: 'h',
             title: String(payload?.title || '').trim(),
-            plant: count % 5,
-            color: '#8b5cf6',
-            days: Array.isArray(payload?.days) ? payload.days : [],
+            schedule: { repeat: days.length ? 'weekly' : 'daily', days, monthDays: [] },
+            priority: 'Normal',
+            startDate: win?.SheeshLyfProCore?.ymd?.() || new Date().toISOString().slice(0, 10),
+            trackType: 'boolean',
             target: Number(payload?.target || 1),
             unit: '',
-            start: C.ymd?.() || new Date().toISOString().slice(0, 10),
-            order: Date.now(),
-            goal: '',
+            tag: '',
+            goalId: '',
+            color: '#8b5cf6',
             rumiReminderEnabled: true,
             rumiReminderTime: payload?.time || '20:00'
-          };
-          C.put(habit);
+          });
+          if (!habit) return { ok: false, error: 'title_required' };
           emit('app:habits:changed', { action: 'create', habit });
           return { ok: true, created: true, habit };
         }, { ok: false, error: 'habits_error' }),
         checkin: (id, dateStr) => safeCall(() => {
-          if (win?.ShytphoneSheeshLyf2?.checkinHabitFromRumi) {
-            const res = win.ShytphoneSheeshLyf2.checkinHabitFromRumi(id, dateStr);
-            if (res?.ok) emit('app:habits:changed', { action: 'checkin', id });
-            return res;
-          }
-          const C = win?.SheeshCore2 || win?.SheeshCore;
-          if (!C?.setLog) return { ok: false, error: 'habits_unavailable' };
-          const h = C.get?.(id);
+          const H = win?.ShytphoneHabits;
+          if (!H?.setEntry) return { ok: false, error: 'habits_unavailable' };
+          const h = H.get?.(id);
           if (!h) return { ok: false, error: 'not_found' };
-          const day = dateStr || C.ymd?.() || new Date().toISOString().slice(0, 10);
-          C.setLog(h.id, day, C.target?.(h) || 1);
+          const day = dateStr || win?.SheeshLyfProCore?.ymd?.() || new Date().toISOString().slice(0, 10);
+          H.setEntry(h.id, day, true, null);
           emit('app:habits:changed', { action: 'checkin', id });
           return { ok: true };
         }, { ok: false }),
         remove: (id) => safeCall(() => {
-          if (win?.ShytphoneSheeshLyf2?.removeHabitFromRumi) {
-            return win.ShytphoneSheeshLyf2.removeHabitFromRumi(id);
-          }
-          const C = win?.SheeshCore2 || win?.SheeshCore;
-          if (!C?.del) return { ok: false };
-          C.del(id);
+          const H = win?.ShytphoneHabits;
+          if (!H?.remove) return { ok: false, error: 'habits_unavailable' };
+          if (!H.remove(id)) return { ok: false, error: 'not_found' };
           emit('app:habits:changed', { action: 'remove', id });
           return { ok: true };
         }, { ok: false }),
-        open: () => apps.open('sheeshLyf2')
+        open: () => apps.open('sheeshLyfPro')
       },
 
       journal: {

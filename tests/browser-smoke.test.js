@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { JSDOM, VirtualConsole } from 'jsdom';
 
 const activeDoms=new Set();
@@ -496,6 +496,26 @@ test('real DOM: Lyf Pro Goal details compute task, habit, and Tracker completion
     assert.equal(metrics[1].querySelector('small').textContent,'1/1 occurrences');
     const subjectRow=[...window.document.querySelectorAll('#lyfProView .lp-kind')].find(node=>node.textContent==='Subject')?.closest('.lp-row');
     assert.ok(subjectRow);assert.match(subjectRow.querySelector('small').textContent,/1\/2 chapters/);
+    // Required redesign pieces: horizontal bar, actions above the cover, and the
+    // Success metric / Goal information cards sitting as their own blocks.
+    const detail=window.document.getElementById('lyfProView');
+    assert.ok(detail.querySelector('.lp-big-track'),'overall progress is a horizontal bar');
+    assert.equal(detail.querySelector('.lp-goal-actions + .lp-goal-detail-cover, .lp-goal-actions ~ .lp-goal-detail-cover')!==null,true,'cover follows the action row');
+    for(const label of ['Success metric','Goal information','Roadmap','Achievements','Habits','Trackers']){
+      assert.ok(detail.textContent.includes(label),label+' section present');
+    }
+    assert.match(detail.querySelector('.lp-info').textContent,/Progress source/);
+    assert.equal(window.ShytphoneGoals.get('progress-goal').metric,null,'no metric until the user adds one');
+    window.document.querySelector('#lyfProView [data-act="edit-metric"]').click();
+    const metricForm=[...window.document.querySelectorAll('#lyfProView form.lp-sheet')].pop();
+    metricForm.elements.label.value='Chapters';
+    metricForm.elements.current.value='3';
+    metricForm.elements.target.value='12';
+    metricForm.elements.unit.value='chapters';
+    metricForm.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+    const savedMetric=window.ShytphoneGoals.get('progress-goal').metric;
+    assert.deepEqual([savedMetric.label,savedMetric.unit,savedMetric.current,savedMetric.target],['Chapters','chapters',3,12]);
+    assert.match(window.document.querySelector('#lyfProView .lp-metric').textContent,/3 \/ 12 chapters/);
     assert.equal(errors.length,0,errors.map(error=>error.message).join('; '));
   }finally{dom.window.close()}
 });
@@ -601,27 +621,26 @@ test('real DOM: Music loads large tracks (>8MB) via fileUrl fetch without reject
   assert.equal(errors.length,0);dom.window.close();
 });
 
-test('real DOM: Sheesh Lyf 1 & 2 expose root Exit buttons and clean back navigation',()=>{
+test('the retired Sheesh Lyf and Sheesh Lyf 2 apps are gone and Lyf Pro is the only successor',()=>{
+  for(const file of ['web/js/sheesh-lyf.js','web/js/sheesh-lyf-core.js','web/js/sheesh-lyf2.js','web/js/sheesh-lyf2-core.js','web/css/sheesh-lyf.css','web/css/sheesh-lyf2.css'])assert.equal(existsSync(file),false,file+' deleted');
+  const html=readFileSync('web/index.html','utf8');
+  assert.doesNotMatch(html,/sheesh-lyf\.css|sheesh-lyf2\.css|js\/sheesh-lyf|sheeshLyfView|sheeshLyf2View|data-open="sheeshLyf"|data-open="sheeshLyf2"/);
+  assert.equal(html.split('data-open="sheeshLyfPro"').length-1,1,'one Lyf Pro tile');
   const {dom,window,errors}=makeApp();
-  // Load sheesh-lyf-core / sheesh-lyf / sheesh-lyf2-core / sheesh-lyf2 in script order
-  for(const file of ['sheesh-lyf-core','sheesh-lyf','sheesh-lyf2-core','sheesh-lyf2']){
-    window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
-  }
-  const d=window.document;
-  d.querySelector('[data-open="sheeshLyf"]').click();
-  assert.equal(d.getElementById('sheeshLyfView').classList.contains('hidden'),false);
-  const exit1=d.querySelector('#sheeshLyfView [data-a="exit"]');
-  assert.ok(exit1,'Sheesh Lyf 1 renders a root Exit button');
-  exit1.click();
-  assert.equal(d.getElementById('sheeshLyfView').classList.contains('hidden'),true);
-
-  d.querySelector('[data-open="sheeshLyf2"]').click();
-  assert.equal(d.getElementById('sheeshLyf2View').classList.contains('hidden'),false);
-  const exit2=d.querySelector('#sheeshLyf2View [data-a="exit"]');
-  assert.ok(exit2,'Sheesh Lyf 2 renders a root Exit button');
-  exit2.click();
-  assert.equal(d.getElementById('sheeshLyf2View').classList.contains('hidden'),true);
-  assert.equal(errors.length,0);dom.window.close();
+  try{
+    const d=window.document;
+    assert.equal(d.querySelector('[data-open="sheeshLyf"]'),null);
+    assert.equal(d.querySelector('[data-open="sheeshLyf2"]'),null);
+    assert.equal(d.getElementById('sheeshLyfView'),null);
+    assert.equal(d.getElementById('sheeshLyf2View'),null);
+    assert.equal(window.ShytphoneSheeshLyf2,undefined);
+    assert.equal(window.SheeshCore,undefined);
+    d.querySelector('[data-open="sheeshLyfPro"]').click();
+    assert.equal(d.getElementById('lyfProView').classList.contains('hidden'),false,'Lyf Pro still opens');
+    const tabs=[...d.querySelectorAll('#lyfProView .lp-dock button')].map(b=>b.textContent.trim());
+    assert.deepEqual(tabs,['To-do','Calendar','Habits','Goals','Insights'],'required Pro navigation');
+    assert.equal(errors.length,0,errors.map(e=>e.message).join('; '));
+  }finally{dom.window.close()}
 });
 
 test('Rumi report saves a visible Journal page once and remains idempotent on retry',()=>{
@@ -723,6 +742,8 @@ test('real DOM: Lyf Pro Plans reuses structured nested plan pages and items',()=
     C.put({id:'pro-plan-sub-test',k:'p',title:'Biology',note:'',color:'#4f8f84',parent:'pro-plan-test',tags:[],goal:''});
     C.put({id:'pro-plan-item-test',k:'pi',plan:'pro-plan-sub-test',title:'Finish Plant Kingdom',note:'',date:'',done:false,doneAt:0});
     d.querySelector('[data-open="sheeshLyfPro"]').click();
+    // Plans is no longer a dock tab; it is one tap away from Insights.
+    d.querySelector('#lyfProView [data-act="tab"][data-tab="insights"]').click();
     d.querySelector('#lyfProView [data-act="tab"][data-tab="plans"]').click();
     d.querySelector('#lyfProView [data-act="plan-open"][data-id="pro-plan-test"]').click();
     assert.ok([...d.querySelectorAll('#lyfProView .lp-sec-h h2')].some(x=>x.textContent==='Subpages'));

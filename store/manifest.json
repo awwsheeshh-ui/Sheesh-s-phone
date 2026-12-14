@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T17:50:45Z",
+  "generatedAt": "2026-12-14T06:31:57.213Z",
   "apps": [
     {
       "id": "re-focus",
@@ -187,15 +187,15 @@
     {
       "id": "goals",
       "name": "Goals",
-      "version": "2.0.0",
+      "version": "2.0.2",
       "category": "Productivity",
       "description": "Turn goals into clear actions with nested subgoals, connected Tracker progress, and completion achievements.",
       "iconUrl": null,
       "screenshots": [],
       "changelog": [
+        "Goal ids are normalised, so every goal opens, edits and deletes — including goals created by older builds or synced from the cloud.",
         "Organize each Goal into Overview, Subgoals, Tasks, and Achievements.",
         "Connect Syllabus Tracker subjects, chapters, and tasks with recalculated progress.",
-        "Shared Goals data and CRUD hooks keep Lyf Pro changes in the same account store.",
         "Update Goals independently through Shytstore; your Goals and Tracker records stay in place."
       ],
       "platforms": {
@@ -204,9 +204,9 @@
           "status": "available",
           "module": {
             "id": "goals",
-            "version": "2.0.1",
-            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/goals-v2.0.1.json",
-            "sha256": "020d79f66a4d4e8adcad164e123c55ca7c5ecb3cb2bd014a2a539bacf54ac1c7"
+            "version": "2.0.2",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/goals-v2.0.2.json",
+            "sha256": "6efd7ec89378efa03b68434426bbadfb6aaa62696c9acb116c72752252bf126d"
           }
         },
         "android": {
@@ -258,17 +258,17 @@
     {
       "id": "lyf-pro",
       "name": "Sheesh's Lyf Pro",
-      "version": "1.0.3",
+      "version": "1.1.0",
       "category": "Productivity",
-      "description": "One place for the life you are actually building: goals, habits, to-dos and syllabus progress, read from the apps that already own that data.",
+      "description": "The only home for the life you are building: to-dos, a calendar, habits, goals and insights, read from the apps that already own that data.",
       "iconUrl": null,
       "screenshots": [],
       "changelog": [
-        "Goal details now have a dedicated Overview / goal-specific Tasks switcher and persistent add action.",
-        "Today no longer shows Active goals; main navigation uses To-do and Plans instead of a Syllabus page.",
-        "Roadmap, linked To-do, Habits, Trackers and Achievements are separated into distinct cards.",
-        "Link existing Syllabus content, Marks, custom progress trackers and Revision Backlog; create a new tracker from the Tracker app.",
-        "Newly created goals reopen from their canonical saved record."
+        "New main navigation: To-do, Calendar, Habits, Goals and Insights (Plans stays one tap away from Insights).",
+        "Goal details add a Success metric and Goal information card on top of the redesigned cover, actions and horizontal progress bar.",
+        "Every goal opens again — including goals created in older builds or synced from the cloud — and new goals open the moment they are created.",
+        "Sheesh's Lyf and Sheesh's Lyf 2 are retired; their records are still migrated once and the originals stay untouched.",
+        "Updates arrive through Shytstore without replacing Sheesh's Phone."
       ],
       "platforms": {
         "internal": {
@@ -276,9 +276,9 @@
           "status": "available",
           "module": {
             "id": "lyf-pro",
-            "version": "1.0.3",
-            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.0.3.json",
-            "sha256": "8505163a31b919beb2a25f47ffe13a81bd1452790595d96754ab7c28398c92ac"
+            "version": "1.1.0",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.1.0.json",
+            "sha256": "9d856a25b72e837f6a836695bcd82de570530cf4404494cf7b58e183ecabebba"
           }
         },
         "android": {
