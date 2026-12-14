@@ -1709,7 +1709,7 @@
       const p = getBackupPlugin();
       if (!p?.uploadBackupToDrive) throw new Error('Available in Android app');
       return await p.uploadBackupToDrive({ backupId });
-    }
+    },
     async signInCloud(email, password) {
       const p = getBackupPlugin();
       if (!p?.signInCloud) throw new Error('Cloud backup is available in the Android app');
