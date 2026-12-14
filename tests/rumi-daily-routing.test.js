@@ -80,7 +80,7 @@ test('opening the daily check-in shows its own screen, never Sheesh\'s Lyf', asy
   const d = window.document;
   await window.RumiIntegration.openView();
   assert.equal(shown(window, 'rumiDailyView'), true, 'the daily view is the screen');
-  assert.equal(shown(window, 'sheeshLyfView'), false, "Sheesh's Lyf must stay closed");
+  assert.equal(shown(window, 'lyfProView'), false, "Sheesh's Lyf Pro must stay closed");
   assert.equal(shown(window, 'rumiDailyChat'), true, 'the conversation fills the view');
   const chat = d.getElementById('rumiDailyChat');
   assert.ok(chat.closest('#rumiDailyView'), 'the conversation lives inside its own view');
@@ -91,7 +91,7 @@ test('reminder and toolkit routes land on the daily screen', async () => {
   const { window } = boot();
   window.dispatchEvent(new window.CustomEvent('rumi:open-daily', { detail: { route: 'checkin' } }));
   assert.equal(shown(window, 'rumiDailyView'), true, 'check-in route opens the daily view');
-  assert.equal(shown(window, 'sheeshLyfView'), false, 'no Lyf detour');
+  assert.equal(shown(window, 'lyfProView'), false, 'no Lyf detour');
   assert.equal(shown(window, 'rumiDailyChat'), true, 'the check-in conversation is up');
 });
 
@@ -99,7 +99,7 @@ test('the pending native route opens the daily screen on cold start', async () =
   const { window, errors } = boot({ native: true, pendingRoute: 'checkin' });
   assert.equal(window.__pendingRumiRoute, undefined, 'the pending route is consumed');
   assert.equal(shown(window, 'rumiDailyView'), true, 'cold start lands on the daily view');
-  assert.equal(shown(window, 'sheeshLyfView'), false, 'no Lyf detour on cold start');
+  assert.equal(shown(window, 'lyfProView'), false, 'no Lyf detour on cold start');
   assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
 });
 

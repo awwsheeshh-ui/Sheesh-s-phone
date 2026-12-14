@@ -6,7 +6,7 @@ export function createHostBridge(win) {
   const eco = () => win?.RumiEcosystem?.apps || null;
   const todos = () => (win?.ShytphoneTodos && typeof win.ShytphoneTodos.list === 'function' ? win.ShytphoneTodos : null);
   const goals = () => (win?.ShytphoneGoals && typeof win.ShytphoneGoals.dailySnapshot === 'function' ? win.ShytphoneGoals : null);
-  const habitsCore = () => (win?.SheeshCore2 || win?.SheeshCore || null);
+  const habitsCore = () => (win?.ShytphoneHabits && typeof win.ShytphoneHabits.list === 'function' ? win.ShytphoneHabits : null);
   const journal = () => (win?.ShytphoneClaudeJournal && typeof win.ShytphoneClaudeJournal.createRumiNote === 'function' ? win.ShytphoneClaudeJournal : null);
   const safe = (fn, fallback) => { try { return fn(); } catch (_) { return fallback; } };
   const pad = (n) => String(n).padStart(2, '0');

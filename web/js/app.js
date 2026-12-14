@@ -61,8 +61,6 @@
   const rumiChatView=document.getElementById('rumiChatView');
   const rumiHubView=document.getElementById('rumiHubView');
   const claudeRumiView=document.getElementById('claudeRumiView');
-  const sheeshLyfView = document.getElementById('sheeshLyfView');
-  const sheeshLyf2View = document.getElementById('sheeshLyf2View');
   const lyfProView = document.getElementById('lyfProView');
   const todoView = document.getElementById('todoView');
   const widgetGalleryView = document.getElementById('widgetGalleryView');
@@ -1280,8 +1278,6 @@
     galleryPro:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
     journal:'<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19l-4 1z"/><path d="m14 7 3 3"/>',
     journal2:'<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19l-4 1z"/><path d="m14 7 3 3"/><path d="M16 16h4l-4 4h4"/>',
-    sheeshLyf:'<path d="M12 21v-9"/><path d="M12 13c0-4-3-6-7-6 0 4 3 6 7 6z"/><path d="M12 11c0-3 2-5 6-5 0 3-2 5-6 5z"/>',
-    sheeshLyf2:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.5 2.5 4.5-5"/>',
     notes:'<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
     settings:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
     todo:'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
@@ -1309,8 +1305,6 @@
     journal2:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'New',tagline:'A journal you flip through day by day.',description:'Covers with your own text, a default page for every journal, and pages that open on this week\'s Monday with a real page turn.',highlights:['Cover designs with custom text','One default page for every new day','Page number and day on every page']},
     galleryPro:{category:'Personal',tone:['#2dd4bf','#0f172a'],badge:'Alt',tagline:'Photos and albums, dark and clean.',description:'Date-grouped photos, albums, favourites and a simple editor over the same shared Gallery media.',highlights:['Dense four-column photo grid','Albums and favourites','Same private media as Gallery']},
     journal:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'Creative',tagline:'Paper, stickers and your own pages.',description:'Design journal pages with paper styles, templates, stickers, shapes, drawing, text and photos.',highlights:['Paper styles and page templates','Stickers, shapes and drawing','Add text and photos to any page']},
-    sheeshLyf:{category:'Personal',tone:['#6a63d8','#ff9e7a'],badge:'Featured',tagline:'Grow your days like a garden.',description:'Plan your day under a live sky, grow habits as plants, break goals into steps, focus until sunset and keep a mood diary.',highlights:['A live sky that follows your day','Habits that grow as plants','Focus until sunset and a mood diary']},
-    sheeshLyf2:{category:'Personal',tone:['#0d7c7a','#17a3a0'],tagline:'Tasks, habits, goals and plans in one place.',description:'A planner where tasks, habits, goals and plans link together. Plans can have subpages, and tags work across everything.',highlights:['Today brings tasks, habits and goals together','Plans with subpages, like a bucket list','Tags across everything']},
     notes:{category:'Productivity',tone:['#ffd77f','#df8d43'],tagline:'Save thoughts before they disappear.',description:'Create searchable notes, organize your ideas, archive older pages and pick up where you left off.',highlights:['Fast, searchable notes','Organize ideas and archive old pages','Pick up exactly where you left off']},
     settings:{category:'Utilities',tone:['#a6a5ff','#6157c9'],tagline:'Make Shytphone feel like yours.',description:'Choose your appearance and control how phone navigation behaves while you scroll.',highlights:['Light and dark appearance','Control how navigation behaves','Applied across the whole phone']},
     todo:{category:'Productivity',tone:['#83e2b0','#359b7e'],tagline:'A clear plan for what comes next.',description:'Organize tasks by list, set priorities and due dates, track subtasks and keep today in view.',highlights:['Lists, priorities and due dates','Subtasks for bigger jobs','Keep today in view on your home screen']},
@@ -1330,7 +1324,7 @@
   };
   const storeFallback={category:'Utilities',tone:['#9ee7d8','#378f83'],tagline:'A Shytphone app.',description:'A built-in experience, made for Shytphone.',highlights:['Built for Shytphone']};
   const storeFilters=['All','New','Productivity','Personal','Utilities','Installed'];
-  const storeFeaturedRoutes=['shytlyf','sheeshLyf','journal','goals'];
+  const storeFeaturedRoutes=['shytlyf','goals'];
   let storeFilter='All',storeQuery='',storeSelected=null,storeToastTimer=0;
   let remoteStoreApps=[],storeRefreshing=false,storeLastRefresh=0;
   const storeTone=a=>'--a:'+a.tone[0]+';--b:'+a.tone[1];
@@ -1780,7 +1774,7 @@
     window.ShytphoneActiveApp = name;
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();window.SheeshLyfPro?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
+    [galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
     // subscribed behind another view it became a second executor for tool calls
     // the chat was already answering, and two tool-result turns desynced the
     // conversation. Leaving any view drops it; the hub re-opens it per page.
@@ -1797,11 +1791,7 @@
     if (name !== 'journal2') { try { window.ShytphoneJournal2?.close(); } catch (_) {} }
     if (name === 'journal') { claudeJournalView?.classList.remove('hidden'); window.ShytphoneClaudeJournal?.open(); }
     if (name === 'journal2') { journal2View?.classList.remove('hidden'); window.ShytphoneJournal2?.open(); }
-    if (name !== 'sheeshLyf') window.SheeshLyf?.close();
-    if (name !== 'sheeshLyf2') window.SheeshLyf2?.close();
-    if (name === 'sheeshLyf2') { try { window.ShytphoneClaudeJournal?.close(); } catch (_) {} sheeshLyf2View?.classList.remove('hidden'); window.SheeshLyf2?.open(); }
     if (name === 'sheeshLyfPro') { lyfProView?.classList.remove('hidden'); window.SheeshLyfPro?.open?.(); }
-    if (name === 'sheeshLyf') { try { window.ShytphoneClaudeJournal?.close(); } catch (_) {} sheeshLyfView?.classList.remove('hidden'); window.SheeshLyf?.open(); }
     // 'widgets' / 'widgetPro' are the retired apps; old shortcuts and recents land in Widget Gallery.
     if (name === 'widgetGallery' || name === 'widgets' || name === 'widgetPro' || name === 'widget-pro') { widgetGalleryView?.classList.remove('hidden'); window.WidgetGallery?.ui?.open(); }
     if (name === 'calculator') calculatorView?.classList.remove('hidden');
@@ -1841,8 +1831,6 @@
   function closeApp() {
     if (window.ShytphoneRefocus?.locked?.()) { try { window.ShytphoneRefocus.nudge(); } catch (_) {} return; }
     if(galleryMeta.albumId==='__trash__'){galleryMeta.albumId='all';saveGalleryMeta()}gallerySelection.clear();document.getElementById('galleryTrashLock')?.classList.add('hidden');document.getElementById('gallerySheetBackdrop')?.classList.add('hidden');
-    try { window.SheeshLyf?.close(); } catch (_) {}
-    try { window.SheeshLyf2?.close(); } catch (_) {}
     try { window.SheeshLyfPro?.close?.(); } catch (_) {}
     try { window.ShytphoneClaudeJournal?.close(); } catch (_) {}
     try { window.ShytphoneJournal2?.close(); } catch (_) {}
@@ -1856,7 +1844,7 @@
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));    try { window.RumiAi?.close?.(); } catch (_) {}
+    [galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));    try { window.RumiAi?.close?.(); } catch (_) {}
     try { window.ClaudeRumiApp?.close?.(); } catch (_) {}
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
@@ -1883,8 +1871,6 @@
     if(viewer&&!viewer.classList.contains('hidden')){viewer.classList.add('hidden');return true}
     const storeDet=document.getElementById('storeDetail');
     if(storeDet&&!storeDet.classList.contains('hidden')){storeDet.classList.add('hidden');return true}
-    if (sheeshLyfView && !sheeshLyfView.classList.contains('hidden') && window.SheeshLyf?.back()) return true;
-    if (sheeshLyf2View && !sheeshLyf2View.classList.contains('hidden') && window.SheeshLyf2?.back()) return true;
     if (lyfProView && !lyfProView.classList.contains('hidden') && window.SheeshLyfPro?.back?.()) return true;
     if (musicView && !musicView.classList.contains('hidden') && window.ShytphoneMusic?.back?.()) return true;
     if (musicV2View && !musicV2View.classList.contains('hidden') && window.ShytphoneMusicV2?.back?.()) return true;
@@ -1899,7 +1885,7 @@
     if (refocusView && !refocusView.classList.contains('hidden') && window.ShytphoneRefocus?.back?.()) return true;
     if (refocusProView && !refocusProView.classList.contains('hidden') && window.RefocusPro?.back?.()) return true;
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, sheeshLyfView, sheeshLyf2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].some(v=>v&&!v.classList.contains('hidden'));    if(!anyOpen)return false;
+    const anyOpen=[galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].some(v=>v&&!v.classList.contains('hidden'));    if(!anyOpen)return false;
     closeApp();
     return true;
   }
@@ -3168,7 +3154,16 @@
     return true;
   };
   /* Habits live in Shyt Lyf; Widget Gallery marks them through this API so the in-memory state, cloud sync and linked goals stay consistent. */
+  /* Single habits contract for the whole phone. Sheesh's Lyf and Lyf 2 used to own
+     window.SheeshCore; both are retired, so every consumer (Lyf Pro, Widget Gallery,
+     Orbies) talks to this one API, backed by the same Shyt Lyf store as before. */
   window.ShytphoneHabits = {
+    ymd: () => lyfToday(),
+    done: (habitOrId, date) => { const h = habitOrId && typeof habitOrId === 'object' ? habitOrId : lyfData.habits.find(x => x.id === habitOrId); return h ? habitDone(h, date || lyfToday()) : false; },
+    scheduled: (habitOrId, date) => { const h = habitOrId && typeof habitOrId === 'object' ? habitOrId : lyfData.habits.find(x => x.id === habitOrId); return h ? habitScheduled(h, date || lyfToday()) : false; },
+    target: habitOrId => { const h = habitOrId && typeof habitOrId === 'object' ? habitOrId : lyfData.habits.find(x => x.id === habitOrId); return Number(h?.target || 1); },
+    streak: id => { const h = lyfData.habits.find(x => x.id === id); return h && window.SheeshLyfProCore?.habitStats ? Number(window.SheeshLyfProCore.habitStats(h, lyfToday()).streak || 0) : 0; },
+    on: cb => { const fn = () => { try { cb(); } catch (_) {} }; window.addEventListener('shytphone-data-changed', fn); return () => window.removeEventListener('shytphone-data-changed', fn); },
     list: () => lyfData.habits.map(h => JSON.parse(JSON.stringify(h))),
     get: id => { const h=lyfData.habits.find(x=>x.id===id);return h?JSON.parse(JSON.stringify(h)):null; },
     ensureLoaded: done => loadShytLyfFromCloud(done),

@@ -1,0 +1,214 @@
+SHEESH'S LYF PRO CONSOLIDATION — IMPLEMENTATION SUMMARY
+=======================================================
+Branch: arena/c4c7cb42-sheesh-s-phone
+Base:   main @ 7371d94 (after the parallel Lyf Pro workspace redesign, Plans and
+        Griply 1.0.0 landed). This work is rebased on top of that redesign and
+        keeps it: the Plans pages, the goal cover/action row and the goal
+        Overview/Tasks panes are all still there.
+
+1. WHAT WAS REMOVED
+-------------------
+Sheesh's Lyf and Sheesh's Lyf 2 are gone from the product, not just hidden.
+
+Deleted files
+  web/js/sheesh-lyf.js
+  web/js/sheesh-lyf-core.js
+  web/js/sheesh-lyf2.js
+  web/js/sheesh-lyf2-core.js
+  web/css/sheesh-lyf.css
+  web/css/sheesh-lyf2.css
+  tests/sheesh-lyf.test.js
+  tests/sheesh-lyf2.test.js
+
+web/index.html
+  - stylesheet links for both legacy apps removed
+  - launcher tiles data-open="sheeshLyf" and data-open="sheeshLyf2" removed
+  - views #sheeshLyfView and #sheeshLyf2View removed
+  - the four legacy <script> tags removed
+  - "Sheesh's Lyf Pro" remains the single tile for this family
+
+web/js/app.js
+  - sheeshLyfView / sheeshLyf2View element handles and every view-list entry
+  - store icon paths and store catalogue entries for both apps
+  - open/close/back routing branches (only sheeshLyfPro remains)
+  - featured-store routes reduced to ['shytlyf','goals']
+  - stale window.SheeshLyf / window.SheeshLyf2 close hooks
+
+Stale references elsewhere (no ghost icons, no dead pills)
+  - rumi-chat-ui.js, rumi-chat.js, claude-rumi/core/ui.js: "Habits" pills now open
+    sheeshLyfPro instead of the deleted sheeshLyf2 route
+  - rumi-daily.js: habit reminders/route handling target sheeshLyfPro; habit list
+    actions call window.SheeshLyfPro.show('habits')
+  - rumi-ecosystem.js: the habits adapter (list/create/check-in/remove/open) now
+    uses window.ShytphoneHabits + SheeshLyfProCore instead of the deleted
+    window.ShytphoneSheeshLyf2 / SheeshCore, and opens sheeshLyfPro
+  - claude-rumi/core/host.js and rumi-chat-ui.js context sync use ShytphoneHabits
+    and ShytphoneGoals (no window.SheeshCore anywhere)
+  - widget-gallery/data.js + registry.js: habit widget route/app label point at
+    Sheesh's Lyf Pro
+
+Deliberately KEPT (shared code, still used)
+  - web/js/app.js Shyt Lyf habit engine (LYF_KEY, lyfData, window.ShytphoneHabits)
+    because Lyf Pro's Habits tab, the Widget Gallery and Orbies read it
+  - web/css/shyt-lyf-redesign.css and the separate "Shyt Lyf" (shytLyfView) app
+  - unmountLyfTodo() — the To-Do app still embeds there
+  - tgcloud/endpoints/sheeshlyf.js and sheeshlyf2.js: NOT confirmed unused.
+    Android BackupModulesBuiltin.kt, web/js/platform-bridge.js and
+    tests/offline-standalone.test.js still read those snapshots, so removing them
+    would put old user data out of reach. Documented in docs/MIGRATION_AUDIT.md.
+
+2. ROOT CAUSE OF "NEWER GOALS DO NOT OPEN" (two separate defects)
+-----------------------------------------------------------------
+(a) New goals were saved with id: undefined. In web/js/goals.js upsert() the
+    generated id was placed before the "...partial" spread, and the caller
+    (Lyf Pro's goal sheet, the Goals create form) passes id: undefined for new
+    records, so the spread overwrote the id. The goal rendered in the list, but
+    state.goalId became falsy, so the detail never opened. Fixed by assigning
+    the id AFTER the spread in upsert / upsertTask / upsertMilestone /
+    upsertSubgoal, plus a guard in Lyf Pro's goal sheet that refuses to
+    navigate to a record without an id.
+
+(b) Numeric ids could not be resolved. Goal ids come from this build (strings),
+    older builds and the Goals cloud function (numbers) and Lyf Pro's migration
+    (strings), while every lookup used ===. A goal loaded from the cloud with a
+    numeric id listed fine but could never be opened, edited or deleted. Fixed
+    by normalising every id (goals, milestones, subgoals, tasks, goalId,
+    subgoalId, todoId) to a string on load from localStorage, from the legacy
+    migration and from the cloud load, and by making the public API compare
+    loosely (sameId) for outside callers: get, upsert, remove, listTasks,
+    upsertTask, milestones, subgoals, linkTodo/linkHabit,
+    replaceProgressSources, removeFromRumi, setProgressFromRumi.
+
+Nothing was hidden or deleted to work around the bug: both records stay.
+
+3. LYF PRO NAVIGATION (required order)
+--------------------------------------
+Dock is now: To-do | Calendar | Habits | Goals | Insights
+(Plans, added on main just before this branch rebased, stays fully working: it
+is one tap away from an Insights card and from the Plans view itself, so no
+feature was dropped and the required five-tab navigation is what ships.)
+  - To-do: previous task view with Today / Upcoming / Completed segments
+  - Calendar: new month grid with To-Do, habit and goal-deadline markers, month
+    navigation, "Today" jump and a next-7-days agenda; tapping a day opens a
+    sheet with that day's To-Dos, habits (check-in works from the sheet) and
+    goal deadlines
+  - Habits: unchanged
+  - Goals: unchanged list, new detail (below)
+  - Insights: new — average goal progress, habit consistency, To-Dos completed
+    in 30 days, syllabus chapters, per-goal and per-habit bars, tracker card and
+    the Plans entry point
+The Syllabus Tracker view is still reachable (Insights card and the tracker
+links) but is no longer a dock tab. Old tab names ('tasks', 'today',
+'tracker', 'plans') still resolve so nothing that calls SheeshLyfPro.show()
+breaks, and the dock highlights Insights while Plans is open.
+
+4. GOAL DETAIL REDESIGN (Griply-style, no Griply branding)
+----------------------------------------------------------
+Header (keeps the cover + action row that main landed, no ring anywhere)
+  - action row ABOVE the cover: back, edit, delete
+  - cover image (goal banner with its crop position) or colour/icon fallback
+  - title, life area, impact/deadline meta, visible progress % and a
+    HORIZONTAL progress bar fed by the linked-activity breakdown
+Sections, each its own spaced card
+  A. Achievements — unlocked list with dates, empty state copy
+  B. Roadmap — milestones, subgoals with nested subgoals, expand/collapse,
+     goal tasks, completion toggles, add/edit/delete
+  C. Success metric — new target vs current (label, unit, current, target),
+     bar + percentage, update / remove; plus derived task completion, habit
+     consistency and best streak, and the existing progress-over-time chart.
+     Stored in the goal's existing `metric` field; it is a yardstick only and
+     never feeds overall progress, so nothing is double counted.
+  D. Linked activities — Linked To-do, Habits and Trackers (syllabus + Marks /
+     revision / custom trackers) each in their own block with their
+     contribution, link/add buttons and unlink controls
+  E. Goal information — purpose/description, start, deadline + due label,
+     priority, tags (life area), created date, progress source (automatic vs
+     manual/mixed)
+Progress engine untouched: the equal-weight unit model (milestones + subgoals +
+goal tasks + tracker records) blended with habit consistency stays as shipped,
+so goals, tracker and to-dos still agree and reopening an activity lowers
+progress instead of adding it.
+
+5. SHYTSTORE
+------------
+  - Catalogue held exactly one listing for this family before and after the
+    change (goals + lyf-pro + manifest-it are the only internal modules).
+  - lyf-pro: version 1.0.3 -> 1.1.0, description and changelog rewritten for
+    the new navigation, the Success metric / Goal information cards and the
+    retirement of the legacy apps.
+  - goals: version 2.0.2 (was listing 2.0.0 / module 2.0.1 — the mismatch is
+    fixed) and repackaged so installs actually receive the goal-id fix; the
+    source of truth for the digest is scripts/package-shytstore-module.mjs.
+  - store/modules/releases/lyf-pro-v1.0.3.json and goals-v2.0.1.json were
+    deleted; lyf-pro-v1.1.0.json (9d856a25b72e837f6a836695bcd82de570530cf4404494cf7b58e183ecabebba)
+    and goals-v2.0.2.json (6efd7ec89378efa03b68434426bbadfb6aaa62696c9acb116c72752252bf126d)
+    are generated by the script, so one fresh package per module remains and
+    the publish-shytstore-modules verify loop stays green.
+  - Installations discover the update through the existing loader: the module
+    version/digest in store/manifest.json changes, the loader verifies the
+    package by SHA-256 and evals it before app integrations, so the new files
+    really are delivered without reinstalling Sheesh's Phone. App releases stay
+    independent of the phone APK version.
+  - Data migration is unchanged and idempotent: planMigration() reads
+    sheesh-lyf-v1 / sheesh-lyf2-v1 once, newOnly() prevents duplicates and the
+    legacy keys are never deleted.
+
+6. TESTS
+--------
+Added tests/lyf-pro-consolidation.test.js (5 tests)
+  - numeric goal ids from older builds and the cloud stay openable, editable
+    and deletable (get/upsert/remove + Goals app detail)
+  - goals loaded from the cloud with numeric ids open in Lyf Pro and keep their
+    linked tasks
+  - a goal created inside Lyf Pro opens immediately, edits, saves a success
+    metric round-trip and deletes
+  - the five sections render with the required order; calendar day sheet opens
+  - no legacy files, tiles, views, scripts or extra store listings remain
+
+Updated (behaviour changed, not just selectors)
+  tests/browser-smoke.test.js   — goal-detail assertions now check the header
+                                  bar, the metric-derived counts and the five
+                                  sections; the retired-app test became a
+                                  removal + navigation test
+  tests/rumi-unification.test.js, tests/rumi-apps-open.test.js,
+  tests/rumi-daily-routing.test.js — Rumi no longer references the deleted
+                                  views; they assert Lyf Pro instead
+  tests/settings-layout.test.js — CSS list reads lyf-pro.css instead of the
+                                  deleted legacy stylesheets
+  tests/lyf-pro-store.test.js   — 1.1.0 paths and version
+  tests/shytstore-module-update.test.js — unchanged behaviour, still green
+
+Results
+  npm run check ............ clean
+  npm test ................. 671 tests, 671 pass, 0 fail
+  (main arrived with a stale Griply assertion: the catalogue advertises the
+  Griply standalone APK while tests/griply.test.js still demanded
+  android.available === false. Updated to match the shipped release so the
+  required checks can go green; verified separately in tests/griply.test.js.)
+  packaging --check for every file in store/modules/releases ... 3/3 match
+  fresh-data run and existing-data run (seeded numeric + string ids, legacy
+  Lyf records, tracker links) both verified in the jsdom suites above.
+
+7. FILES CHANGED
+----------------
+Deleted: web/js/sheesh-lyf.js, web/js/sheesh-lyf-core.js, web/js/sheesh-lyf2.js,
+         web/js/sheesh-lyf2-core.js, web/css/sheesh-lyf.css,
+         web/css/sheesh-lyf2.css, tests/sheesh-lyf.test.js,
+         tests/sheesh-lyf2.test.js, store/modules/releases/lyf-pro-v1.0.3.json,
+         store/modules/releases/goals-v2.0.1.json
+Added:   tests/lyf-pro-consolidation.test.js,
+         store/modules/releases/lyf-pro-v1.1.0.json,
+         store/modules/releases/goals-v2.0.2.json,
+         LYF_PRO_CONSOLIDATION_SUMMARY.txt
+Updated: web/index.html, web/js/app.js, web/js/goals.js, web/js/lyf-pro.js,
+         web/css/lyf-pro.css, web/js/rumi-chat-ui.js, web/js/rumi-chat.js,
+         web/js/rumi-ecosystem.js, web/js/rumi-daily.js,
+         web/js/claude-rumi/core/host.js, web/js/claude-rumi/core/ui.js,
+         web/js/widget-gallery/data.js, web/js/widget-gallery/registry.js,
+         store/manifest.json, tests/browser-smoke.test.js,
+         tests/rumi-unification.test.js, tests/rumi-apps-open.test.js,
+         tests/rumi-daily-routing.test.js, tests/settings-layout.test.js,
+         tests/lyf-pro-store.test.js, tests/griply.test.js (stale APK assertion),
+         docs/MIGRATION_AUDIT.md
+Not touched: the separate Goals app's behaviour and UI, every other app, the
+shared Habits engine, the To-Do app, and the Pro data model/architecture.

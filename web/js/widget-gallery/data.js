@@ -284,7 +284,7 @@
     return false;
   }
   function openSource(type) {
-    const route = { todo: 'todo', habit: 'sheeshLyf', goal: 'goals', syllabus: 'records' }[type];
+    const route = { todo: 'todo', habit: 'sheeshLyfPro', goal: 'goals', syllabus: 'records' }[type];
     if (route && root.ShytphoneOpenApp) { root.ShytphoneOpenApp(route); return true; }
     return false;
   }

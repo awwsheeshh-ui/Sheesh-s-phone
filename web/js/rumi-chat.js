@@ -189,7 +189,7 @@
       if (selected && selected.provider !== 'local') {
         const recalled = memory ? memory.retrieve(userText) : { items: [], label: '' };
         const contextApp = String(window.ShytphonePreviousApp || window.ShytphoneActiveApp || 'home');
-        const contextLabels = { todo: 'To-do', goals: 'Goals', sheeshLyf2: 'Habits', journal: 'Journal', rumiHome: 'Orbies', home: 'Home' };
+        const contextLabels = { todo: 'To-do', goals: 'Goals', sheeshLyfPro: 'Habits', journal: 'Journal', rumiHome: 'Orbies', home: 'Home' };
         const turn = composeTurn({ userText, memories: recalled.items, profile: getProfile() || {}, now: new Date(now()), sessionSummary: summary, contextSummary: `Recently active app: ${contextLabels[contextApp] || contextApp}.` });
         const previous = messages.filter(m => m.id !== rumiMsg.id).slice(0, -1).slice(-40).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
         rumiMsg.text = ''; rumiMsg.meta = { type: 'ai', streaming: true, source: 'cloud', provider: selected.provider, model: selected.model, provided: turn.provided, providedLabel: turn.provided.length ? turn.label : '' };
@@ -233,7 +233,7 @@
       let contextSummary = '';
       try {
         const active = String(window.ShytphonePreviousApp || '');
-        const labels = { todo: 'To-do', goals: 'Goals', sheeshLyf2: 'Habits', journal: 'Journal', rumiHome: 'Orbies' };
+        const labels = { todo: 'To-do', goals: 'Goals', sheeshLyfPro: 'Habits', journal: 'Journal', rumiHome: 'Orbies' };
         if (labels[active]) contextSummary = `Recently active app: ${labels[active]}.`;
       } catch (_) {}
       try {
