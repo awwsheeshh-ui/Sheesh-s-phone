@@ -104,6 +104,9 @@ class Rumi2BackupModule(
                 }
             }
         }
+        if (androidContext == null && context.restoreMediaFiles) {
+            gateway.restoreRumiRuntimeFiles(File(context.extractedFilesDir, "rumi-runtime"))
+        }
         return BackupModuleImportResult(moduleId, success = true, restoredCount = restored)
     }
 
