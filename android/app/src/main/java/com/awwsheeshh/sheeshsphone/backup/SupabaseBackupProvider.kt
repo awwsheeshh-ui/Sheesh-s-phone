@@ -70,7 +70,7 @@ class SupabaseBackupProvider(
     }
 
     fun currentEmail(): String = session?.email.orEmpty()
-    fun isSignedIn(): Boolean = session?.let { it.expiresAt > System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(30) } == true
+    fun isSignedIn(): Boolean = runCatching { requireSession(); true }.getOrDefault(false)
 
     private fun acceptSession(json: JSONObject): Session {
         val user = json.optJSONObject("user") ?: throw BackupProviderException("Supabase did not return a user.")
