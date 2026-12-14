@@ -244,3 +244,49 @@ Update path for existing installs: the Shytstore loader compares the installed
 module version with store/manifest.json, downloads the versioned package, checks
 its SHA-256 against the catalog and evals it before app integrations — so users
 get the new Pro and Goals files without reinstalling Sheesh's Phone.
+
+9. FOLLOW-UP: "Could not save that goal" + duplicate goals that never open (2026-12-14)
+-----------------------------------------------------------------------------------
+Report: saving a goal in Lyf Pro showed "Could not save that goal", several identical
+"hi" goals appeared after repeated taps, and none of them would open.
+
+Real cause: the Shytstore loader prefers a cached module unless the bundled version
+of the app is NEWER (`useCache = valid && !newer(bundledVersion, cached.version)`).
+web/index.html still advertised data-bundled-version="2.0.1" for Goals and "1.0.3"
+for Lyf Pro while the shipped files already contained the id fix, so the phone kept
+running its stale 2.0.1 Goals module, whose upsert() still saved goals with
+id: undefined. That is why the previous fix did not reach the device: the code was
+correct on the server and in the bundle, but the loader never used it. Repeated
+taps then made one id-less copy per tap, and Pro's new guard correctly refused to
+navigate into a record without an id.
+
+Fixes
+  - web/index.html: goals data-bundled-version 2.0.1 -> 2.0.3, lyf-pro 1.0.3 -> 1.1.1.
+    Before the next page boot the bundled (fixed) module now wins over a stale cache,
+    even before the Shytstore update check runs.
+  - Lyf Pro owns the goal id: goalSheet() generates the id itself and passes it to
+    upsert, then re-fetches the record by that id if the Goals module returns an
+    id-less clone. Creation therefore works against old and new modules.
+  - Idempotent save: the sheet refuses a second submit while one is in flight, so a
+    double tap can no longer create twins.
+  - goals.js repair pass on every load (local copy and cloud copy):
+      * goals, milestones, subgoals and tasks saved without an id get one, so they
+        open, edit and delete normally;
+      * copies that are indistinguishable (same title/purpose/area/priority/dates/
+        colour/milestone and subgoal counts, no achievements, no progress history,
+        no linked tasks, created within the same 5-second window) collapse into one.
+        A goal created later, or one with any work attached, always survives.
+  - save() also back-fills an id as a last line of defence, so no new id-less record
+    can ever be written.
+
+Regression tests added (tests/lyf-pro-consolidation.test.js)
+  - a triple-tapped Save creates exactly one goal and opens it
+  - creation survives a Goals module that returns id: undefined (simulated stale cache)
+  - id-less goals are repaired and accidental copies merged, while later/real goals
+    survive and open in the Goals app
+  - every Shytstore module script tag must advertise the packaged module version, so
+    the bundled-version drift that caused this can never happen silently again
+
+Versions: Goals 2.0.3 (0c941846156b8524a716fb24f9c80d12886047af858ca4be67d55bbdf5a6149d)
+          Lyf Pro 1.1.1 (f95501a99e823a80d0e0c85d8cddef09799fe6f8cd72f7ce3186fd94c688fba8)
+Checks: npm run check clean; npm test 675/675.

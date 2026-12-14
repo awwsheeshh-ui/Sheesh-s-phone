@@ -171,3 +171,84 @@ test('the retired Sheesh Lyf apps leave no files, tiles, views, scripts or store
   assert.equal(lyfEntries.length, 1, 'exactly one Lyf listing in Shytstore');
   assert.equal(lyfEntries[0].id, 'lyf-pro');
 });
+
+/* --------------------------------------------------- duplicate / stale-module */
+test('a double-tapped Save creates exactly one goal and opens it', () => {
+  const { dom, window, errors } = makeApp();
+  const d = window.document;
+  try {
+    d.querySelector('[data-open="sheeshLyfPro"]').click();
+    d.querySelector('#lyfProView .lp-dock [data-tab="goals"]').click();
+    d.querySelector('#lyfProView [data-act="new-goal"]').click();
+    const form = latestSheet(d);
+    form.elements.title.value = 'hi';
+    const submit = () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    submit(); submit(); submit();                       // three taps, one goal
+    const saved = window.ShytphoneGoals.all().filter(g => g.title === 'hi');
+    assert.equal(saved.length, 1, 'one goal despite repeated taps');
+    assert.equal(typeof saved[0].id, 'string');
+    assert.equal(saved[0].id.length > 0, true, 'the saved goal has a usable id');
+    assert.match(d.getElementById('lyfProView').querySelector('.lp-goal-intro h1').textContent, /hi/, 'the new goal opens');
+    assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
+  } finally { dom.window.close(); }
+});
+
+test('goal creation survives a Goals module that drops the generated id (stale cache)', () => {
+  const { dom, window, errors } = makeApp();
+  const d = window.document;
+  try {
+    const realUpsert = window.ShytphoneGoals.upsert.bind(window.ShytphoneGoals);
+    // Old cached modules returned the goal with id: undefined while still saving it.
+    window.ShytphoneGoals.upsert = partial => { realUpsert(partial); return { ...partial, id: undefined }; };
+    d.querySelector('[data-open="sheeshLyfPro"]').click();
+    d.querySelector('#lyfProView .lp-dock [data-tab="goals"]').click();
+    d.querySelector('#lyfProView [data-act="new-goal"]').click();
+    const form = latestSheet(d);
+    form.elements.title.value = 'Survives stale cache';
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    const saved = window.ShytphoneGoals.all().find(g => g.title === 'Survives stale cache');
+    assert.ok(saved && saved.id, 'goal saved with its own id');
+    assert.match(d.getElementById('lyfProView').querySelector('.lp-goal-intro h1').textContent, /Survives stale cache/, 'the goal still opens');
+    assert.doesNotMatch(d.getElementById('lyfProView').textContent, /Could not save that goal/);
+    assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
+  } finally { dom.window.close(); }
+});
+
+test('goals saved without an id, and accidental double-submit copies, are repaired on load', () => {
+  const created = 1765000000000;
+  const broken = [
+    { ...goal(undefined, 'hi'), why: 'bi', created },
+    { ...goal(undefined, 'hi'), why: 'bi', created },
+    { ...goal(undefined, 'hi'), why: 'bi', created: created + 1200 },
+    { ...goal(undefined, 'hi'), why: 'bi', created: created + 600000 },   // a separate goal, much later
+    { ...goal('kept-id', 'Kept'), created: created + 900000 }
+  ].map(({ id, ...rest }) => (id === undefined ? rest : { id, ...rest }));
+  const { dom, window, errors } = makeApp({ initial: seed(broken) });
+  try {
+    const listed = window.ShytphoneGoals.all();
+    assert.equal(listed.every(g => typeof g.id === 'string' && g.id.length > 0), true, 'every goal now has an id');
+    const his = listed.filter(g => g.title === 'hi');
+    assert.equal(his.length, 2, 'three accidental copies collapse to one, the later separate goal survives');
+    assert.ok(listed.some(g => g.id === 'kept-id'), 'untouched goals keep their id');
+    // and they open
+    const d = window.document;
+    d.querySelector('[data-open="goals"]').click();
+    const card = [...d.querySelectorAll('#goalsView [data-goal-open]')].find(c => c.dataset.goalOpen === his[0].id);
+    assert.ok(card, 'repaired goal is listed');
+    card.click();
+    assert.match(d.getElementById('goalsView').textContent, /hi/);
+    assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
+  } finally { dom.window.close(); }
+});
+
+test('every Shytstore module script advertises the packaged version, so a stale cache cannot win', () => {
+  const html = readFileSync('web/index.html', 'utf8');
+  const manifest = JSON.parse(readFileSync('store/manifest.json', 'utf8'));
+  const tags = [...html.matchAll(/data-module-id="([^"]+)"\s+data-bundled-version="([^"]+)"/g)];
+  assert.ok(tags.length >= 3, 'module script tags are present');
+  for (const [, id, version] of tags) {
+    const app = manifest.apps.find(item => item.id === id);
+    assert.ok(app, id + ' is in the catalog');
+    assert.equal(version, app.platforms.internal.module.version, id + ' bundled version matches the packaged module (bump both together)');
+  }
+});

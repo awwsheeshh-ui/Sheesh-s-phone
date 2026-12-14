@@ -21,6 +21,26 @@
       return out;
     });
   }
+  /* Records saved by builds before the id fix can be missing an id entirely, and a
+     double-tapped Save used to create several identical copies. Repair on read so
+     nothing is lost: every goal gets an id (so it opens), and copies that are
+     indistinguishable - same text, colour and creation window, with no children or
+     history of their own - collapse into the first one. A genuinely separate goal
+     always has its own timestamp or its own work attached, so it survives. */
+  const goalSignature = g => JSON.stringify([String(g.title || ''), String(g.why || ''), String(g.area || ''), String(g.impact || ''), String(g.startDate || ''), String(g.targetDate || ''), String(g.color || ''), (g.milestones || []).length, (g.subgoals || []).length, (g.achievements || []).length, (g.progressHistory || []).length]);
+  function repairGoals(list, taskList){
+    const out = [], bySignature = new Map();
+    for (const raw of Array.isArray(list) ? list : []) {
+      const g = { ...raw };
+      if (!g.id) g.id = String(uid());
+      const hasWork = !!g.progressSourceMode || !!g.done || Number(g.progress) > 0 || (taskList || []).some(t => sameId(t.goalId, g.id));
+      const key = goalSignature(g) + '|' + Math.round((Number(g.created) || 0) / 5000);
+      if (!hasWork && bySignature.has(key)) continue;
+      if (!hasWork) bySignature.set(key, g);
+      out.push(g);
+    }
+    return { goals: out, changed: out.length !== (Array.isArray(list) ? list.length : 0) };
+  }
   function normalizeTaskIds(list){
     return (Array.isArray(list)?list:[]).map(t=>({...t,id:sid(t.id)||uid(),goalId:sid(t.goalId),subgoalId:sid(t.subgoalId),todoId:sid(t.todoId)}));
   }
@@ -45,6 +65,7 @@
   let tasks=read(prefix+'shytphone-goal-tasks-v1',null);
   if(!Array.isArray(tasks)){tasks=Array.isArray(legacy.plan)?legacy.plan.filter(t=>t.goalId).map(t=>({id:t.id||uid(),title:t.title||'Untitled task',date:t.date||'',done:!!t.done,goalId:t.goalId})):[];localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks));}
   tasks=normalizeTaskIds(tasks);
+  { const repaired=repairGoals(goals,tasks); goals=repaired.goals; if(repaired.changed){try{localStorage.setItem(key,JSON.stringify(goals))}catch(_){}} }
   let selectedArea='';
   let currentGoal=null;
   let currentTab='overview';
@@ -109,7 +130,7 @@
       }
       if(root.querySelector('[data-goals-back]')){syncLoaded=false;settleGoalsReady(false);return}
       syncRevision=result.revision;
-      goals=normalizeIds(result.goals);tasks=normalizeTaskIds(result.tasks);goalEventSnapshot=new Map(goals.map(g=>[g.id,{progress:Number(g.progress)||0,done:!!g.done,milestones:new Map((g.milestones||[]).map(m=>[m.id,!!m.done]))}]));
+      tasks=normalizeTaskIds(result.tasks);({goals}=repairGoals(normalizeIds(result.goals),tasks));goalEventSnapshot=new Map(goals.map(g=>[g.id,{progress:Number(g.progress)||0,done:!!g.done,milestones:new Map((g.milestones||[]).map(m=>[m.id,!!m.done]))}]));
       localStorage.setItem(key,JSON.stringify(goals));localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks));persistSync();
       if(!root.classList.contains('hidden')&&!root.querySelector('[data-goals-back]'))renderHome();
       settleGoalsReady(true);
@@ -158,6 +179,7 @@
     }
   }
   const save=()=>{
+    for(const g of goals)if(!g.id)g.id=String(uid());
     rebuildGoalContributions();
     publishGoalChanges();
     localStorage.setItem(key,JSON.stringify(goals));localStorage.setItem(prefix+'shytphone-goal-tasks-v1',JSON.stringify(tasks));

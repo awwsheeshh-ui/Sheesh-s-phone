@@ -429,10 +429,23 @@
   const swatches = (cur, name = 'color') => `<div class="lp-swatches">${COLORS.map(c => `<label><input type="radio" name="${name}" value="${c}" ${c === cur ? 'checked' : ''}><i style="background:${c}"></i></label>`).join('')}</div>`;
   const goalOptions = (cur, none = 'No goal') => `<option value="">${esc(none)}</option>` + goals().map(g => `<option value="${esc(g.id)}" ${g.id === cur ? 'selected' : ''}>${esc(g.title)}</option>`).join('');
 
+  const newGoalId = () => 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
   function goalSheet(g, after) {
     sheet(g ? 'Edit goal' : 'New goal', field('Title', `<input name="title" required maxlength="140" value="${esc(g?.title || '')}" placeholder="e.g. Complete Biology">`) + field('Why it matters', `<textarea name="why" rows="2" maxlength="400">${esc(g?.why || '')}</textarea>`) +
       `<div class="lp-two">${field('Area', `<select name="area">${AREAS.map(a => `<option ${a === (g?.area || 'Personal development') ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>`)}${field('Priority', `<select name="impact">${['Low', 'Medium', 'High'].map(a => `<option ${a === (g?.impact || 'Medium') ? 'selected' : ''}>${a}</option>`).join('')}</select>`)}</div><div class="lp-two">${field('Start', `<input type="date" name="startDate" value="${esc(g?.startDate || '')}">`)}${field('Deadline', `<input type="date" name="targetDate" value="${esc(g?.targetDate || '')}">`)}</div>` + field('Colour', swatches(g?.color || COLORS[0])),
-      f => { const d = new FormData(f), saved = G().upsert({ id: g?.id, title: d.get('title'), why: d.get('why'), area: d.get('area'), impact: d.get('impact'), startDate: d.get('startDate'), targetDate: d.get('targetDate'), color: d.get('color') }); if (!saved?.id) { toast('Could not save that goal', 'warn'); return false; } sfx.confirm(); after?.(saved); render(); });
+      f => {
+        /* Own the id here instead of trusting the Goals module: an older cached
+           module used to drop the generated id, which created goals that could
+           never open. A second tap on Save reuses the same request and is ignored. */
+        if (f.dataset.saving === '1') return false;
+        f.dataset.saving = '1';
+        const d = new FormData(f), id = g?.id || newGoalId();
+        const saved = G().upsert({ id, title: d.get('title'), why: d.get('why'), area: d.get('area'), impact: d.get('impact'), startDate: d.get('startDate'), targetDate: d.get('targetDate'), color: d.get('color') });
+        const stored = (saved && saved.id) ? saved : (G()?.get?.(id) || null);
+        if (!stored?.id) { f.dataset.saving = ''; toast('Could not save that goal', 'warn'); return false; }
+        sfx.confirm(); after?.(stored); render();
+      });
   }
 
   function habitSheet(h, preset = {}, after) {
@@ -508,7 +521,7 @@
     back: () => { back(); },
     'sheet-close': closeSheet,
     'open-tracker': () => window.ShytphoneOpenApp?.('records'),
-    'open-goal': d => { state.stack.push({ g: state.goalId, h: state.habitId, t: state.tab }); state.goalId = d.id; state.goalPane = 'overview'; state.habitId = ''; closeSheet(); render(); },
+    'open-goal': d => { if (!d.id || d.id === 'undefined' || d.id === 'null') { toast('That goal is being repaired — reopen Lyf Pro', 'warn'); return; } state.stack.push({ g: state.goalId, h: state.habitId, t: state.tab }); state.goalId = d.id; state.goalPane = 'overview'; state.habitId = ''; closeSheet(); render(); },
     'open-habit': d => { state.stack.push({ g: state.goalId, h: state.habitId, t: state.tab }); state.habitId = d.id; state.goalId = ''; closeSheet(); render(); },
     fold: d => { state.expanded.has(d.id) ? state.expanded.delete(d.id) : state.expanded.add(d.id); render(); },
     period: d => { state.period = d.v === 'all' ? 'all' : Number(d.v); render(); },
