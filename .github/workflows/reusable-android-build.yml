@@ -310,8 +310,12 @@ jobs:
               echo '...'
               tail -n 40 "$RUNNER_TEMP/gradle-build.log"
               echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::Gradle build failed. The cause is summarised on this run's summary page."
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::group::Gradle failure details"
+            grep -nE 'What went wrong|Caused by|^e: |> Task .* FAILED|FAILURE' "$RUNNER_TEMP/gradle-build.log" | head -n 80 || true
+            tail -n 100 "$RUNNER_TEMP/gradle-build.log"
+            echo "::endgroup::"
+            echo "::error::Gradle build failed. See the Gradle failure details above."
             exit "$rc"
           fi
           echo "release-built=${RELEASE_BUILT:-false}" >> "$GITHUB_OUTPUT"
