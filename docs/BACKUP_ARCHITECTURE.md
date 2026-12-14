@@ -46,7 +46,7 @@ Sheesh Backup Engine is the permanent, modular, offline-first backup and restore
 | `rumi_toolkit` | 80 | Rumi Radial Toolkit 6-slot configuration & open gesture (depends on `rumi_config`) |
 | `rumi_daily_reports` | 85 | Rumi Daily check-in snapshots & pending reports (per account) |
 | `rumi_ai_diagnostics` | 90 | Rumi local-AI diagnostics and model/runtime assets, including local model binaries and their metadata; imported diagnostics remain marked as restored and cannot attest to a device-specific acceptance run. |
-| `rumi2_state` | 92 | All Rumi 2.0 companion state from `rumi2.db`, including private memories, alarms, sessions and companion-owned persisted files. |
+| `rumi2_state` | 92 | All Rumi 2.0 companion state from `rumi2.db`, including private memories, alarms, sessions and companion-owned persisted files; app-private `rumi2-models/` and `rumi-ai/` model/runtime trees are exported as checksummed encrypted attachments and restored to app-private storage. |
 | `rumi_memory` | 95 | All Rumi memories, private/sensitive memories, review inbox, chat, outbox, nudge state, consent switches and device-only persisted state. |
 
 ## Archive Layout (`.sheeshbackup`)
@@ -65,7 +65,7 @@ archive.sheeshbackup (ZIP)
 
 ## Complete-data and future-feature contract
 
-Cloud Backup is a full workspace snapshot, not a curated export. It must include every persistent app-owned data source, including private/secret stores and all media/attachment bytes. The previous Rumi-private exclusions and local-AI model omission are retired for cloud full backups. The encrypted archive must be portable across devices; Android Keystore-only encryption is not acceptable for a cloud backup. Secret content and private companion state are encrypted before upload. Authentication tokens and hardware-bound secrets are never copied as plaintext; restore must re-authenticate/re-provision them while retaining all restorable configuration and clearly reporting the action.
+Cloud Backup is a full workspace snapshot, not a curated export. It must include every persistent app-owned data source, including private/secret stores and all media/attachment bytes. The previous Rumi-private exclusions and local-AI model omission are retired: Rumi 2.0 private memories are exported/restored, Rumi 1.0 private/sensitive memories and settings are no longer filtered, and both `rumi2-models/` and `rumi-ai/` file trees are captured as archive attachments. The Android platform backup-rule XMLs no longer exclude these paths. The encrypted archive must be portable across devices; Android Keystore-only encryption is not acceptable for a cloud backup. Secret content and private companion state are encrypted before upload. Authentication tokens and hardware-bound secrets are never copied as plaintext; restore must re-authenticate/re-provision them while retaining all restorable configuration and clearly reporting the action.
 
 Future apps are automatically included by a mandatory app-data registration contract: each feature declares its persistent stores, attachment roots and export/import adapter in the central registry. The build/CI coverage audit must fail if a persistent store is discovered without an adapter. Cloud full backup must fail closed and list missing stores rather than report success with omissions. New app modules must be picked up by registry discovery without a manual cloud-provider allowlist. Unknown future module payloads must be preserved losslessly when restoring on older app versions.
 
