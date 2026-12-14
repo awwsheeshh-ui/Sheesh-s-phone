@@ -2,6 +2,13 @@
 
 Sheesh Backup Engine is the permanent, modular, offline-first backup and restore subsystem for **Sheesh's Phone** (`com.awwsheeshh.sheeshsphone`, Capacitor 6 + Kotlin Android).
 
+## Supabase Cloud Project Configuration
+- Project URL: `https://brodixnlinnprfhfqjys.supabase.co`.
+- Client key: Supabase publishable key, stored in `SupabaseBackupConfig.kt`; it is public client configuration, not a secret.
+- Private bucket: `sheesh-cloud-backups`; metadata table: `public.sheesh_cloud_backups`.
+- Cloud authorization must always use a signed-in Supabase Auth user and owner-scoped RLS. Never embed a service-role key in the app.
+- Supabase email/password authentication is optional and should only be prompted when the user starts a cloud backup or restore action; it must not gate app launch.
+
 ## Goals & Guarantees
 - **100% Offline-First:** Local backups, encrypted archives, restoration, inspection, and SAF import/export work completely offline with zero network dependency.
 - **Complete workspace coverage:** A full backup MUST include every user-created or user-configured persistent datum owned by every installed Sheesh's Phone app/feature, including private/secret stores, app-private files, media binaries, databases, preferences, progress, links, relationships, caches that contain user state, companion state, and future app data. No privacy-category exclusions, no `selectedModules` filtering in the Cloud Backup full-snapshot flow, and no silent omission. OS credentials/tokens that cannot safely migrate must be re-authenticated on the destination device; their non-secret configuration and account association must still be included. Regenerable installation artifacts may be rebuilt only when they are byte-for-byte reproducible and not user data; this must be explicitly identified in the restore report.
