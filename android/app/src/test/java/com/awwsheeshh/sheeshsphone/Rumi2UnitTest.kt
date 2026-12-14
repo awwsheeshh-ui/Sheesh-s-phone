@@ -85,6 +85,7 @@ class Rumi2UnitTest {
         }
 
         val mod = Rumi2BackupModule(gateway)
+        assertTrue("Rumi private companion state is mandatory for full backups", mod.required)
         val tmpDir = File(System.getProperty("java.io.tmpdir"))
         val payload = mod.exportData(BackupExportContext("default", "1.0.0", false, tmpDir))
         val entry = BackupModuleManifestEntry(
