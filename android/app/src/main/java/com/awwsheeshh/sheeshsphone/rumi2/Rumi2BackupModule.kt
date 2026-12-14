@@ -36,25 +36,7 @@ class Rumi2BackupModule(
         val count = (dataObj.optJSONArray("memories")?.length() ?: 0) +
             (dataObj.optJSONArray("alarms")?.length() ?: 0) +
             (dataObj.optJSONArray("sessions")?.length() ?: 0)
-        val attachments = androidContext?.let { ctx ->
-            listOf(File(ctx.filesDir, "rumi2-models"), File(ctx.filesDir, "rumi-ai")).flatMap { root ->
-                if (!root.exists()) emptyList() else root.walkTopDown().filter { it.isFile }.map { file ->
-                    val relative = file.relativeTo(ctx.filesDir).invariantSeparatorsPath
-                    val digest = MessageDigest.getInstance("SHA-256")
-                    file.inputStream().buffered().use { input ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
-                    }
-                    BackupAttachmentSpec(
-                        relativePath = "rumi-runtime/$relative",
-                        sourceFile = file,
-                        mimeType = "application/octet-stream",
-                        sha256 = digest.digest().joinToString("") { "%02x".format(it) },
-                        sizeBytes = file.length()
-                    )
-                }.toList()
-            }
-        }.orEmpty()
+        val attachments = gateway.exportRumiRuntimeAttachments()
         return BackupModulePayload(
             moduleId = moduleId,
             moduleVersion = moduleVersion,
