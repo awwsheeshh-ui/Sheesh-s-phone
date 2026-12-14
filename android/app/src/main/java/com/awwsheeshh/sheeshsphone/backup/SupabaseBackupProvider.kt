@@ -7,6 +7,14 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Supabase REST/Storage provider. The archive is already encrypted by BackupEngine
@@ -29,12 +37,7 @@ class SupabaseBackupProvider(
     )
 
     private val prefs = context.getSharedPreferences("sheesh_supabase_session", Context.MODE_PRIVATE)
-    @Volatile private var session: Session? = null
-
-    init {
-        // Tokens are deliberately not restored from plaintext preferences.
-        // Sign-in is requested again after process restart until encrypted token storage is wired.
-    }
+    @Volatile private var session: Session? = loadEncryptedSession()
 
     fun signIn(email: String, password: String): Session {
         require(email.isNotBlank() && password.isNotEmpty()) { "Email and password are required." }
@@ -80,7 +83,7 @@ class SupabaseBackupProvider(
         return Session(
             token, refresh, userId, user.optString("email"),
             System.currentTimeMillis() + json.optLong("expires_in", 3600L) * 1000L
-        ).also { session = it }
+        ).also { session = it; saveEncryptedSession(it) }
     }
 
     override fun isAvailable(): Boolean = isSignedIn()
@@ -203,8 +206,54 @@ class SupabaseBackupProvider(
         moduleCount = m.modules.size, recordCount = m.totalRecordCount(), sha256 = sha, remoteId = path
     )
 
-    private fun requireSession(): Session = session?.takeIf { isSignedIn() }
-        ?: throw BackupProviderException("Sign in to your Supabase account to use cloud backups.")
+    private fun requireSession(): Session {
+        val current = session ?: throw BackupProviderException("Sign in to your Supabase account to use cloud backups.")
+        if (current.expiresAt > System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(45)) return current
+        return try {
+            val refreshed = request(
+                "POST", "/auth/v1/token?grant_type=refresh_token",
+                JSONObject().put("refresh_token", current.refreshToken), authenticated = false
+            )
+            acceptSession(refreshed as JSONObject)
+        } catch (t: Throwable) {
+            session = null
+            prefs.edit().remove("session").apply()
+            throw BackupProviderException("Your cloud session expired. Sign in again to continue.", t)
+        }
+    }
+
+    private fun loadEncryptedSession(): Session? = runCatching {
+        val packed = prefs.getString("session", null) ?: return null
+        val bytes = Base64.decode(packed, Base64.NO_WRAP)
+        val iv = bytes.copyOfRange(0, 12)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+        val json = JSONObject(String(cipher.doFinal(bytes.copyOfRange(12, bytes.size)), Charsets.UTF_8))
+        Session(json.getString("access"), json.getString("refresh"), json.getString("user"),
+            json.optString("email"), json.getLong("expires"))
+    }.getOrNull()
+
+    private fun saveEncryptedSession(value: Session) {
+        val json = JSONObject().put("access", value.accessToken).put("refresh", value.refreshToken)
+            .put("user", value.userId).put("email", value.email).put("expires", value.expiresAt)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.iv + cipher.doFinal(json.toString().toByteArray(Charsets.UTF_8))
+        prefs.edit().putString("session", Base64.encodeToString(encrypted, Base64.NO_WRAP)).apply()
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey("sheesh_supabase_session_v1", null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(
+            "sheesh_supabase_session_v1",
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true).build())
+        return generator.generateKey()
+    }
 
     private fun request(
         method: String, path: String, body: Any?, authenticated: Boolean,
