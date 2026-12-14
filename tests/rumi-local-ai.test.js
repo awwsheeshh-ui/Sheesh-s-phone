@@ -113,9 +113,12 @@ test('the model lives in app-private storage outside the APK and outside backups
   assert.ok(manifest.includes('android:fullBackupContent="@xml/rumi_ai_full_backup"'), 'pre-31 backup rule wired');
   assert.ok(existsSync('android/app/src/main/res/xml/rumi_ai_backup_rules.xml'), 'backup rules exist');
   assert.ok(existsSync('android/app/src/main/res/xml/rumi_ai_full_backup.xml'), 'full backup rules exist');
+  // The workspace backup captures model files as encrypted, checksummed attachments.
   for (const file of ['android/app/src/main/res/xml/rumi_ai_backup_rules.xml', 'android/app/src/main/res/xml/rumi_ai_full_backup.xml']) {
-    assert.ok(read(file).includes('rumi-ai'), `${file} excludes the model directory`);
+    assert.equal(/<exclude[^>]+rumi-ai/.test(read(file)), false, `${file} must not exclude the model directory`);
   }
+  const backupGateway = read('android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/AndroidBackupGateway.kt');
+  assert.ok(backupGateway.includes('File(context.filesDir, "rumi-ai")'), 'workspace backup captures the Rumi 1.0 model/runtime directory');
 });
 
 test('inference runs on a dedicated background thread with a single resource owner', () => {
