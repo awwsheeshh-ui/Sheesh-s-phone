@@ -40,6 +40,9 @@ on public.sheesh_cloud_backups for delete
 to authenticated
 using (owner_id = (select auth.uid()));
 
+-- Explicit table grants are required separately from RLS policies.
+grant select, insert, delete on table public.sheesh_cloud_backups to authenticated;
+
 insert into storage.buckets (id, name, public)
 values ('sheesh-cloud-backups', 'sheesh-cloud-backups', false)
 on conflict (id) do update set public = false;
