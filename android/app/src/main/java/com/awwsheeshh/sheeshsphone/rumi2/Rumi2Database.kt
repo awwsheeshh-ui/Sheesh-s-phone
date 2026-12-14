@@ -362,7 +362,7 @@ class Rumi2Database(context: Context) : SQLiteOpenHelper(
     // ---- Backup Export / Import ----
     fun exportForBackup(): JSONObject = JSONObject().apply {
         put("schemaVersion", 1)
-        put("memories", listMemories(includePrivate = false))
+        put("memories", listMemories(includePrivate = true))
         put("sessions", listSessions(100))
         put("alarms", listAlarms())
         put("settings", allSettingsJson())
@@ -407,7 +407,7 @@ class Rumi2Database(context: Context) : SQLiteOpenHelper(
         db.beginTransaction()
         try {
             if (replaceMode) {
-                db.delete("memories", "privacy != 'private'", null)
+                db.delete("memories", null, null)
                 db.delete("sessions", null, null)
                 db.delete("messages", null, null)
                 db.delete("alarms", null, null)
@@ -416,7 +416,7 @@ class Rumi2Database(context: Context) : SQLiteOpenHelper(
             val mems = obj.optJSONArray("memories") ?: JSONArray()
             for (i in 0 until mems.length()) {
                 val m = mems.optJSONObject(i) ?: continue
-                if (m.optString("privacy", "normal") == "private") continue
+                // Private memories are included in the encrypted archive.
                 upsertMemory(m)
                 count++
             }
