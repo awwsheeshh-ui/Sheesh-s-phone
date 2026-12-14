@@ -10,9 +10,7 @@ import com.awwsheeshh.sheeshsphone.backup.BackupModule
 import com.awwsheeshh.sheeshsphone.backup.BackupModuleImportResult
 import com.awwsheeshh.sheeshsphone.backup.BackupModuleManifestEntry
 import com.awwsheeshh.sheeshsphone.backup.BackupModulePayload
-import com.awwsheeshh.sheeshsphone.backup.BackupAttachmentSpec
 import java.io.File
-import java.security.MessageDigest
 import com.awwsheeshh.sheeshsphone.backup.BackupValidationResult
 import org.json.JSONObject
 
@@ -33,9 +31,8 @@ class Rumi2BackupModule(
             ?: gateway.exportRumi2StateJson()
         if (!dataObj.has("schemaVersion")) dataObj.put("schemaVersion", schemaVersion)
         val json = dataObj.toString()
-        val count = (dataObj.optJSONArray("memories")?.length() ?: 0) +
-            (dataObj.optJSONArray("alarms")?.length() ?: 0) +
-            (dataObj.optJSONArray("sessions")?.length() ?: 0)
+        val count = listOf("memories", "alarms", "sessions", "messages", "activityLog", "nudgeHistory")
+            .sumOf { dataObj.optJSONArray(it)?.length() ?: 0 }
         val attachments = gateway.exportRumiRuntimeAttachments()
         return BackupModulePayload(
             moduleId = moduleId,
