@@ -298,27 +298,32 @@ jobs:
             TASKS="$FALLBACK_TASKS"
             echo "Signing was requested but unavailable; building: $TASKS"
           fi
-          ./gradlew $TASKS ${{ inputs.gradle-props }} --no-daemon --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1
+          LOG="$RUNNER_TEMP/gradle-build.log"
+          # --console=plain keeps the log linear and greppable; the file is the source
+          # of truth for the failure report below and for the uploaded artifact.
+          ./gradlew $TASKS ${{ inputs.gradle-props }} --no-daemon --stacktrace --console=plain > "$LOG" 2>&1
           rc=$?
           if [ "$rc" -ne 0 ]; then
-            # Logs are the only place a failure is actionable, and a raw Gradle log
-            # is thousands of lines: surface the cause on the run summary as well.
-            {
-              echo '## Gradle build failed'
-              echo '```'
-              grep -nE 'What went wrong|Caused by|^e: |> Task .* FAILED|FAILURE' "$RUNNER_TEMP/gradle-build.log" | head -n 25 || true
-              echo '...'
-              tail -n 40 "$RUNNER_TEMP/gradle-build.log"
-              echo '```'
-            } | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::group::Gradle failure details"
-            grep -nE 'What went wrong|Caused by|^e: |> Task .* FAILED|FAILURE' "$RUNNER_TEMP/gradle-build.log" | head -n 80 || true
-            tail -n 100 "$RUNNER_TEMP/gradle-build.log"
-            echo "::endgroup::"
-            echo "::error::Gradle build failed. See the Gradle failure details above."
+            # Report, then exit with Gradle's own code: the reporter never decides
+            # whether the build passed, and it is allowed to fail without masking rc.
+            bash .github/scripts/report-gradle-failure.sh "$LOG" "$rc" || true
+            echo "gradle-log=$LOG" >> "$GITHUB_OUTPUT"
             exit "$rc"
           fi
           echo "release-built=${RELEASE_BUILT:-false}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Gradle log
+        if: failure() && steps.build.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-build-log-${{ github.job }}
+          # Only the redacted copy is uploaded; the raw log stays on the runner.
+          path: |
+            ${{ runner.temp }}/gradle-build.redacted.log
+            android/app/build/reports/tests
+            android/app/build/test-results
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Remove temporary keystore
         if: always()

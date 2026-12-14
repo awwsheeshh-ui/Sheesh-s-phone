@@ -41,7 +41,7 @@ class SupabaseBackupProvider(
 
     fun signIn(email: String, password: String): Session {
         require(email.isNotBlank() && password.isNotEmpty()) { "Email and password are required." }
-        val response = request(
+        val response = requestObject(
             "POST", "/auth/v1/token?grant_type=password",
             JSONObject().put("email", email.trim()).put("password", password),
             authenticated = false
@@ -51,7 +51,7 @@ class SupabaseBackupProvider(
 
     fun signUp(email: String, password: String): Session {
         require(email.isNotBlank() && password.length >= 8) { "Use a valid email and a password of at least 8 characters." }
-        val response = request(
+        val response = requestObject(
             "POST", "/auth/v1/signup",
             JSONObject().put("email", email.trim()).put("password", password),
             authenticated = false
@@ -230,11 +230,10 @@ class SupabaseBackupProvider(
         val current = session ?: throw BackupProviderException("Sign in to your Supabase account to use cloud backups.")
         if (current.expiresAt > System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(45)) return current
         return try {
-            val refreshed = request(
+            acceptSession(requestObject(
                 "POST", "/auth/v1/token?grant_type=refresh_token",
                 JSONObject().put("refresh_token", current.refreshToken), authenticated = false
-            )
-            acceptSession(refreshed as JSONObject)
+            ))
         } catch (t: Throwable) {
             session = null
             prefs.edit().remove("session").apply()
@@ -295,6 +294,12 @@ class SupabaseBackupProvider(
         }
         return conn.useResponse()
     }
+
+    private fun requestObject(
+        method: String, path: String, body: Any?, authenticated: Boolean,
+        extraHeaders: Map<String, String> = emptyMap()
+    ): JSONObject = request(method, path, body, authenticated, extraHeaders) as? JSONObject
+        ?: throw BackupProviderException("Supabase returned an unexpected response.")
 
     private fun requestBytes(method: String, path: String, body: ByteArray?, contentType: String?, upsert: Boolean = false): ByteArray {
         val conn = (URL(SupabaseBackupConfig.PROJECT_URL + path).openConnection() as HttpURLConnection).apply {
