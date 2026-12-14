@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-14T06:31:57.213Z",
+  "generatedAt": "2026-12-14T13:44:08.769Z",
   "apps": [
     {
       "id": "re-focus",
@@ -187,12 +187,13 @@
     {
       "id": "goals",
       "name": "Goals",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "category": "Productivity",
       "description": "Turn goals into clear actions with nested subgoals, connected Tracker progress, and completion achievements.",
       "iconUrl": null,
       "screenshots": [],
       "changelog": [
+        "Goals saved by older builds that lost their id are repaired on load, so they open again; accidental double-tap copies are merged.",
         "Goal ids are normalised, so every goal opens, edits and deletes — including goals created by older builds or synced from the cloud.",
         "Organize each Goal into Overview, Subgoals, Tasks, and Achievements.",
         "Connect Syllabus Tracker subjects, chapters, and tasks with recalculated progress.",
@@ -204,9 +205,9 @@
           "status": "available",
           "module": {
             "id": "goals",
-            "version": "2.0.2",
-            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/goals-v2.0.2.json",
-            "sha256": "6efd7ec89378efa03b68434426bbadfb6aaa62696c9acb116c72752252bf126d"
+            "version": "2.0.3",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/goals-v2.0.3.json",
+            "sha256": "0c941846156b8524a716fb24f9c80d12886047af858ca4be67d55bbdf5a6149d"
           }
         },
         "android": {
@@ -258,12 +259,13 @@
     {
       "id": "lyf-pro",
       "name": "Sheesh's Lyf Pro",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "category": "Productivity",
       "description": "The only home for the life you are building: to-dos, a calendar, habits, goals and insights, read from the apps that already own that data.",
       "iconUrl": null,
       "screenshots": [],
       "changelog": [
+        "Creating a goal is now idempotent: the id is owned by Lyf Pro, a double-tap never makes duplicates, and the goal opens immediately.",
         "New main navigation: To-do, Calendar, Habits, Goals and Insights (Plans stays one tap away from Insights).",
         "Goal details add a Success metric and Goal information card on top of the redesigned cover, actions and horizontal progress bar.",
         "Every goal opens again — including goals created in older builds or synced from the cloud — and new goals open the moment they are created.",
@@ -276,9 +278,9 @@
           "status": "available",
           "module": {
             "id": "lyf-pro",
-            "version": "1.1.0",
-            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.1.0.json",
-            "sha256": "9d856a25b72e837f6a836695bcd82de570530cf4404494cf7b58e183ecabebba"
+            "version": "1.1.1",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.1.1.json",
+            "sha256": "f95501a99e823a80d0e0c85d8cddef09799fe6f8cd72f7ce3186fd94c688fba8"
           }
         },
         "android": {
