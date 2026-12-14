@@ -124,7 +124,7 @@ class SupabaseBackupProvider(
             request("POST", "/rest/v1/${SupabaseBackupConfig.METADATA_TABLE}", JSONArray().put(row), true,
                 mapOf("Prefer" to "return=minimal"))
         } catch (t: Throwable) {
-            runCatching { request("DELETE", "/storage/v1/object/${SupabaseBackupConfig.STORAGE_BUCKET}/$storagePath", null, true) }
+            runCatching { request("POST", "/storage/v1/object/remove/${SupabaseBackupConfig.STORAGE_BUCKET}", JSONObject().put("prefixes", JSONArray().put(storagePath)), true) }
             throw t
         }
         return descriptor(manifest, fileName, bytes.size.toLong(), sha, storagePath)
@@ -165,7 +165,7 @@ class SupabaseBackupProvider(
         }
         if (forceDeleteDependents) dependents.forEach { deleteBackup(it, true) }
         val path = row.getString("storage_path")
-        request("DELETE", "/storage/v1/object/${SupabaseBackupConfig.STORAGE_BUCKET}/$path", null, true)
+        request("POST", "/storage/v1/object/remove/${SupabaseBackupConfig.STORAGE_BUCKET}", JSONObject().put("prefixes", JSONArray().put(path)), true)
         request("DELETE", "/rest/v1/${SupabaseBackupConfig.METADATA_TABLE}?backup_id=eq.$backupId", null, true)
         return true
     }
