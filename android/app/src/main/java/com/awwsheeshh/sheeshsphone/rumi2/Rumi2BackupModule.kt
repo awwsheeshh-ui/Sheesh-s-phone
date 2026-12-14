@@ -107,6 +107,21 @@ class Rumi2BackupModule(
             Rumi2AlarmManager.rearmAll(it)
             n
         } ?: gateway.importRumi2StateJson(obj, context.isFullRestore)
+        if (androidContext != null && context.restoreMediaFiles) {
+            val root = File(context.extractedFilesDir, "rumi-runtime")
+            if (root.exists()) {
+                root.walkTopDown().filter { it.isFile }.forEach { source ->
+                    val relative = source.relativeTo(root).invariantSeparatorsPath
+                    require(relative.split('/').none { it == ".." }) { "Unsafe Rumi runtime path" }
+                    val target = File(androidContext.filesDir, relative)
+                    require(target.canonicalPath.startsWith(androidContext.filesDir.canonicalPath + File.separator)) {
+                        "Rumi runtime path escaped app storage"
+                    }
+                    target.parentFile?.mkdirs()
+                    source.copyTo(target, overwrite = true)
+                }
+            }
+        }
         return BackupModuleImportResult(moduleId, success = true, restoredCount = restored)
     }
 
