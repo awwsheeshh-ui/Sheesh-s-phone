@@ -121,8 +121,8 @@ class SheeshBackupPlugin : Plugin() {
                 }
                 var uploadedDrive = false
                 var driveError = ""
-                val uploadedCloud = uploadToCloud && manifest != null && !res.skippedUnchanged
                 val manifest = res.manifest
+                val uploadedCloud = uploadToCloud && manifest != null && !res.skippedUnchanged
                 if (uploadToDrive && manifest != null && !res.skippedUnchanged) {
                     runCatching {
                         engine.uploadLocalBackupToDrive(manifest.backupId)
