@@ -42,7 +42,9 @@ interface BackupDataGateway {
     fun exportRumiMemoryJson(): JSONObject = JSONObject()
     fun importRumiMemoryJson(obj: JSONObject): Boolean = true
     fun exportRumi2StateJson(): JSONObject = JSONObject()
-    fun importRumi2StateJson(obj: JSONObject, replaceMode: Boolean = false): Int = 0 // no-op for gateways without Rumi memory storage (test fakes); AndroidBackupGateway overrides
+    fun importRumi2StateJson(obj: JSONObject, replaceMode: Boolean = false): Int = 0
+    fun exportRumiRuntimeAttachments(): List<BackupAttachmentSpec> = emptyList()
+    fun restoreRumiRuntimeFiles(extractedRoot: File): Boolean = true
 }
 
 data class OmnitrixSecurityBackupRecord(

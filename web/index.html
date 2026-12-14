@@ -555,6 +555,27 @@
         </div>
       </section>
 
+      <section class="sc-settings-card" id="backupCloudCard">
+        <div class="backup-head-row">
+          <div><strong>Supabase Cloud Backup</strong><small id="backupCloudStatus">Optional · Sign in only when you use cloud backup</small></div>
+          <span class="rumi-perm-pill" id="backupCloudPill">Not connected</span>
+        </div>
+        <label class="backup-cloud-field">Email<input id="backupCloudEmail" type="email" autocomplete="email" placeholder="Your email address"></label>
+        <label class="backup-cloud-field">Supabase account password<input id="backupCloudAccountPassword" type="password" autocomplete="current-password" placeholder="Account password"></label>
+        <div class="sc-btn-row">
+          <button type="button" id="backupCloudSignInBtn">Sign in</button>
+          <button type="button" id="backupCloudSignUpBtn">Create account</button>
+          <button type="button" id="backupCloudSignOutBtn">Sign out</button>
+        </div>
+        <p class="backup-cloud-note">Your account password is used only for Supabase sign-in. Your separate backup encryption password protects the archive and is required to restore it on another device.</p>
+        <div class="sc-btn-row">
+          <button type="button" id="backupCloudCreateBtn">Create encrypted cloud backup</button>
+          <button type="button" id="backupCloudRefreshBtn">Refresh cloud backups</button>
+        </div>
+        <div class="backup-list" id="backupCloudRestoreList"></div>
+        <p class="backup-cloud-note" id="backupCloudMessage" aria-live="polite"></p>
+      </section>
+
       <section class="sc-settings-card" id="backupDriveCard">
         <div class="backup-head-row">
           <div>
@@ -1180,6 +1201,8 @@
 <script src="/js/lyf-pro-core.js"></script>
 <script src="/js/shytstore-module-loader.js" data-module-id="lyf-pro" data-bundled-version="1.1.1" data-fallback="/js/lyf-pro.js"></script>
 <script src="/js/preferences.js"></script>
+<script src="/js/cloud-backup-ui.js"></script>
+
 <script src="/js/notification-shade.js"></script>
 <script src="/js/access.js"></script>
 <script src="/js/companion-art.js"></script>

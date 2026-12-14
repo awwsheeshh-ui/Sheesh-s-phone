@@ -10,13 +10,11 @@ import com.awwsheeshh.sheeshsphone.backup.BackupModule
 import com.awwsheeshh.sheeshsphone.backup.BackupModuleImportResult
 import com.awwsheeshh.sheeshsphone.backup.BackupModuleManifestEntry
 import com.awwsheeshh.sheeshsphone.backup.BackupModulePayload
+import java.io.File
 import com.awwsheeshh.sheeshsphone.backup.BackupValidationResult
 import org.json.JSONObject
 
-/**
- * Mandatory BackupModule for Rumi 2.0 persistent state (`rumi2.db`, excluding private memories
- * and large model binaries).
- */
+/** Complete Rumi 2.0 state, including private memories and local model/runtime assets. */
 class Rumi2BackupModule(
     private val gateway: BackupDataGateway,
     private val androidContext: Context? = null
@@ -26,22 +24,23 @@ class Rumi2BackupModule(
     override val moduleVersion: Int = 1
     override val schemaVersion: Int = 1
     override val priority: Int = 92
-    override val required: Boolean = false
+    override val required: Boolean = true
 
     override fun exportData(context: BackupExportContext): BackupModulePayload {
         val dataObj = androidContext?.let { Rumi2Database.getInstance(it).exportForBackup() }
             ?: gateway.exportRumi2StateJson()
         if (!dataObj.has("schemaVersion")) dataObj.put("schemaVersion", schemaVersion)
         val json = dataObj.toString()
-        val count = (dataObj.optJSONArray("memories")?.length() ?: 0) +
-            (dataObj.optJSONArray("alarms")?.length() ?: 0) +
-            (dataObj.optJSONArray("sessions")?.length() ?: 0)
+        val count = listOf("memories", "alarms", "sessions", "messages", "activityLog", "nudgeHistory")
+            .sumOf { dataObj.optJSONArray(it)?.length() ?: 0 }
+        val attachments = gateway.exportRumiRuntimeAttachments()
         return BackupModulePayload(
             moduleId = moduleId,
             moduleVersion = moduleVersion,
             schemaVersion = schemaVersion,
             dataJson = json,
-            recordCount = count
+            recordCount = count,
+            attachments = attachments
         )
     }
 
@@ -87,9 +86,31 @@ class Rumi2BackupModule(
             Rumi2AlarmManager.rearmAll(it)
             n
         } ?: gateway.importRumi2StateJson(obj, context.isFullRestore)
+        if (androidContext != null && context.restoreMediaFiles) {
+            val root = File(context.extractedFilesDir, "rumi-runtime")
+            if (root.exists()) {
+                root.walkTopDown().filter { it.isFile }.forEach { source ->
+                    val relative = source.relativeTo(root).invariantSeparatorsPath
+                    require(relative.split('/').none { it == ".." }) { "Unsafe Rumi runtime path" }
+                    val target = File(androidContext.filesDir, relative)
+                    require(target.canonicalPath.startsWith(androidContext.filesDir.canonicalPath + File.separator)) {
+                        "Rumi runtime path escaped app storage"
+                    }
+                    target.parentFile?.mkdirs()
+                    source.copyTo(target, overwrite = true)
+                }
+            }
+        }
+        if (androidContext == null && context.restoreMediaFiles) {
+            gateway.restoreRumiRuntimeFiles(File(context.extractedFilesDir, "rumi-runtime"))
+        }
         return BackupModuleImportResult(moduleId, success = true, restoredCount = restored)
     }
 
-    override fun computeFingerprint(context: BackupExportContext): String =
-        BackupEncryptionManager.sha256Hex(exportData(context).dataJson)
+    override fun computeFingerprint(context: BackupExportContext): String {
+        val payload = exportData(context)
+        val files = payload.attachments.sortedBy { it.relativePath }
+            .joinToString("|") { "${it.relativePath}:${it.sizeBytes}:${it.sha256}" }
+        return BackupEncryptionManager.sha256Hex(payload.dataJson + "|" + files)
+    }
 }
