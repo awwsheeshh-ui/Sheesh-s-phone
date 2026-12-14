@@ -1,5 +1,23 @@
 # Widget Gallery
 
+> **V2 (this revision).** The gallery UI, every widget renderer and the editor were rebuilt; the instance store,
+> data adapters, home integration and Android bridge were kept and extended. What changed:
+>
+> * **Fitting model** – `render.js` measures everything in "units" (1 unit = 1 cqmin × font scale × size scale). The widget height is
+>   always 100 cqmin, so each design knows its vertical budget (`c.ah`) and uses `fitList` to choose how many rows fit. Gallery
+>   previews are `WG.mount()` of the real renderer inside a stage with the exact aspect ratio of the size (`registry.SIZES[*].aspect`),
+>   so previews cannot be cropped or distorted. Small / Medium / Large have different layouts and densities (`k`: 1 / 1 / 0.8).
+> * **Two-colour model** – `style.primary` (header / accent surface) + `style.bg` (content surface), plus text, accent, header text and
+>   icon colour (auto-contrast unless overridden). 12 two-colour palettes, custom pickers, contrast warnings with a one-tap fix.
+> * **Per-widget editor tabs** – `registry.TABS` / option `tab` fields generate the editor (To-do: Style · Layout · Content · Colours ·
+>   Background · Advanced; Analog: Clock Face · Hands · Dial · Colours · Background · Advanced; Goals/Habits/Syllabus: … Progress …).
+> * **To-do** – header with title, **+** (quick-add sheet: title, date, priority, list → `ShytphoneTodos.create`), **refresh**
+>   (`ShytphoneTodos.ensureLoaded`, i.e. a real sync, with spinner + "updated" message) and **settings** (opens that instance's editor).
+>   Six designs: Clean List, Editorial Checklist, Compact Cards, Minimal Daily, Calendar Tasks, Progress Focus.
+> * **Config version 2** – `engine.migrate()` upgrades stored V1 configs (px → unit lengths, accent → primary) on load; existing instances,
+>   saved designs and legacy-migrated widgets keep their colours, content and toggles. Design ids are unchanged (6 new ones were added).
+> * **Android** – `engine.toNative()` maps V2 designs/colours to the native Canvas renderer (`design.native`). See limitations.
+
 Widget Gallery replaces the old **Widgets** and **Widget Pro** apps. It is the single place to discover a
 widget design, customise it with a live preview, save it, and install it either on the Sheesh's Phone home
 screen or on the real Android launcher.
