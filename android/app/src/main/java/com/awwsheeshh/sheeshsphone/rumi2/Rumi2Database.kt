@@ -183,7 +183,7 @@ class Rumi2Database(context: Context) : SQLiteOpenHelper(
         writableDatabase.insertWithOnConflict("sessions", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
-    fun listSessions(limit: Int = 30): JSONArray {
+    fun listSessions(limit: Int = Int.MAX_VALUE): JSONArray {
         val arr = JSONArray()
         readableDatabase.query("sessions", null, null, null, null, null, "updated_at DESC", "$limit").use { c ->
             while (c.moveToNext()) {
@@ -232,6 +232,24 @@ class Rumi2Database(context: Context) : SQLiteOpenHelper(
                     put("createdAt", c.getLong(c.getColumnIndexOrThrow("created_at")))
                 })
             }
+        }
+        return arr
+    }
+
+    /** Export every message, without the UI's per-session history pagination limit. */
+    fun listAllMessages(): JSONArray {
+        val arr = JSONArray()
+        readableDatabase.query("messages", null, null, null, null, null, "created_at ASC").use { c ->
+            while (c.moveToNext()) arr.put(JSONObject().apply {
+                put("id", c.getString(c.getColumnIndexOrThrow("id")))
+                put("sessionId", c.getString(c.getColumnIndexOrThrow("session_id")))
+                put("role", c.getString(c.getColumnIndexOrThrow("role")))
+                put("text", c.getString(c.getColumnIndexOrThrow("text")))
+                put("intent", c.getString(c.getColumnIndexOrThrow("intent")))
+                put("toolCalls", runCatching { JSONArray(c.getString(c.getColumnIndexOrThrow("tool_calls_json"))) }.getOrElse { JSONArray() })
+                put("verified", c.getInt(c.getColumnIndexOrThrow("verified")) == 1)
+                put("createdAt", c.getLong(c.getColumnIndexOrThrow("created_at")))
+            })
         }
         return arr
     }
@@ -321,6 +339,33 @@ class Rumi2Database(context: Context) : SQLiteOpenHelper(
         return arr
     }
 
+    fun listNudgeHistory(): JSONArray {
+        val arr = JSONArray()
+        readableDatabase.query("nudge_history", null, null, null, null, null, "created_at ASC").use { c ->
+            while (c.moveToNext()) arr.put(JSONObject().apply {
+                put("id", c.getString(c.getColumnIndexOrThrow("id")))
+                put("category", c.getString(c.getColumnIndexOrThrow("category")))
+                put("message", c.getString(c.getColumnIndexOrThrow("message")))
+                put("reason", c.getString(c.getColumnIndexOrThrow("reason")))
+                put("actionTaken", c.getString(c.getColumnIndexOrThrow("action_taken")))
+                put("createdAt", c.getLong(c.getColumnIndexOrThrow("created_at")))
+            })
+        }
+        return arr
+    }
+
+    private fun upsertNudge(entry: JSONObject) {
+        val cv = ContentValues().apply {
+            put("id", entry.getString("id"))
+            put("category", entry.optString("category", "general"))
+            put("message", entry.optString("message", ""))
+            put("reason", entry.optString("reason", ""))
+            put("action_taken", entry.optString("actionTaken", ""))
+            put("created_at", entry.optLong("createdAt", System.currentTimeMillis()))
+        }
+        writableDatabase.insertWithOnConflict("nudge_history", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
     // ---- Settings ----
     fun getSetting(key: String, defaultValue: String = ""): String {
         readableDatabase.query("settings", arrayOf("value"), "key = ?", arrayOf(key), null, null, null).use { c ->
@@ -363,8 +408,11 @@ class Rumi2Database(context: Context) : SQLiteOpenHelper(
     fun exportForBackup(): JSONObject = JSONObject().apply {
         put("schemaVersion", 1)
         put("memories", listMemories(includePrivate = true))
-        put("sessions", listSessions(100))
+        put("sessions", listSessions())
+        put("messages", listAllMessages())
         put("alarms", listAlarms())
+        put("activityLog", listActivity(Int.MAX_VALUE))
+        put("nudgeHistory", listNudgeHistory())
         put("settings", allSettingsJson())
     }
 
@@ -375,7 +423,10 @@ class Rumi2Database(context: Context) : SQLiteOpenHelper(
         }
         if (obj.has("memories") && obj.optJSONArray("memories") == null) errors.add("memories must be a JSON array")
         if (obj.has("sessions") && obj.optJSONArray("sessions") == null) errors.add("sessions must be a JSON array")
+        if (obj.has("messages") && obj.optJSONArray("messages") == null) errors.add("messages must be a JSON array")
         if (obj.has("alarms") && obj.optJSONArray("alarms") == null) errors.add("alarms must be a JSON array")
+        if (obj.has("activityLog") && obj.optJSONArray("activityLog") == null) errors.add("activityLog must be a JSON array")
+        if (obj.has("nudgeHistory") && obj.optJSONArray("nudgeHistory") == null) errors.add("nudgeHistory must be a JSON array")
         if (obj.has("settings") && obj.optJSONObject("settings") == null) errors.add("settings must be a JSON object")
         val mems = obj.optJSONArray("memories")
         if (mems != null) {
@@ -393,8 +444,8 @@ class Rumi2Database(context: Context) : SQLiteOpenHelper(
     /**
      * Transactional restore of Rumi 2.0 state.
      * - Validates payload before touching the database.
-     * - `replaceMode = true` (Full Restore): clears existing non-private memories, sessions,
-     *   messages, alarms, and settings before importing (preserving local `privacy = 'private'` memories).
+     * - Full restore replaces all persisted Rumi 2.0 tables, including private memories,
+     *   messages, activity, nudges, alarms, and settings.
      * - `replaceMode = false` (Merge): upserts backup records while retaining existing records.
      */
     fun importFromBackup(obj: JSONObject, replaceMode: Boolean = false): Int {
@@ -411,6 +462,8 @@ class Rumi2Database(context: Context) : SQLiteOpenHelper(
                 db.delete("sessions", null, null)
                 db.delete("messages", null, null)
                 db.delete("alarms", null, null)
+                db.delete("activity_log", null, null)
+                db.delete("nudge_history", null, null)
                 db.delete("settings", null, null)
             }
             val mems = obj.optJSONArray("memories") ?: JSONArray()
@@ -424,10 +477,14 @@ class Rumi2Database(context: Context) : SQLiteOpenHelper(
             for (i in 0 until sess.length()) {
                 sess.optJSONObject(i)?.let { upsertSession(it); count++ }
             }
+            val messages = obj.optJSONArray("messages") ?: JSONArray()
+            for (i in 0 until messages.length()) messages.optJSONObject(i)?.let { saveMessage(it); count++ }
             val alarms = obj.optJSONArray("alarms") ?: JSONArray()
-            for (i in 0 until alarms.length()) {
-                alarms.optJSONObject(i)?.let { upsertAlarm(it); count++ }
-            }
+            for (i in 0 until alarms.length()) alarms.optJSONObject(i)?.let { upsertAlarm(it); count++ }
+            val activity = obj.optJSONArray("activityLog") ?: JSONArray()
+            for (i in 0 until activity.length()) activity.optJSONObject(i)?.let { logActivity(it); count++ }
+            val nudges = obj.optJSONArray("nudgeHistory") ?: JSONArray()
+            for (i in 0 until nudges.length()) nudges.optJSONObject(i)?.let { upsertNudge(it); count++ }
             val settings = obj.optJSONObject("settings") ?: JSONObject()
             val keys = settings.keys()
             while (keys.hasNext()) {
