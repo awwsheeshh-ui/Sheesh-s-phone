@@ -143,13 +143,20 @@ class SupabaseBackupProvider(
 
     override fun resolveBackupFile(backupId: String, workDir: File): File {
         val row = metadataRow(backupId)
-        val path = row.getString("storage_path")
+        val path = validatedStoragePath(row, backupId)
         val bytes = requestBytes("GET", "/storage/v1/object/${SupabaseBackupConfig.STORAGE_BUCKET}/$path", null, null)
         val expected = row.getString("sha256")
-        if (BackupEncryptionManager.sha256Hex(bytes) != expected) {
+        if (!expected.matches(Regex("^[a-fA-F0-9]{64}$")) || BackupEncryptionManager.sha256Hex(bytes) != expected) {
             throw BackupProviderException("Cloud backup checksum verification failed.")
         }
-        val file = File(workDir, row.getString("file_name"))
+        val fileName = row.optString("file_name")
+        if (!fileName.matches(Regex("^sheesh_(full|incremental)_[0-9]+_[A-Za-z0-9_-]+\\.sheeshbackup$"))) {
+            throw BackupProviderException("Cloud backup metadata contains an invalid file name.")
+        }
+        val file = File(workDir.canonicalFile, fileName)
+        if (file.parentFile?.canonicalPath != workDir.canonicalPath) {
+            throw BackupProviderException("Cloud backup file path is invalid.")
+        }
         file.parentFile?.mkdirs()
         file.writeBytes(bytes)
         val (manifest, _) = serializer.inspectManifestOnly(file)
@@ -164,7 +171,7 @@ class SupabaseBackupProvider(
             throw BackupProviderException("This backup is required by ${dependents.size} incremental backup(s). Delete the chain together.")
         }
         if (forceDeleteDependents) dependents.forEach { deleteBackup(it, true) }
-        val path = row.getString("storage_path")
+        val path = validatedStoragePath(row, backupId)
         request("DELETE", "/storage/v1/object/${SupabaseBackupConfig.STORAGE_BUCKET}", JSONObject().put("prefixes", JSONArray().put(path)), true)
         request("DELETE", "/rest/v1/${SupabaseBackupConfig.METADATA_TABLE}?backup_id=eq.$backupId", null, true)
         return true
@@ -172,6 +179,19 @@ class SupabaseBackupProvider(
 
     override fun getDependentBackupIds(backupId: String): List<String> =
         listBackups().filter { it.backupId != backupId && (it.baseBackupId == backupId || it.parentBackupId == backupId) }.map { it.backupId }
+
+    private fun validatedStoragePath(row: JSONObject, backupId: String): String {
+        if (!backupId.matches(Regex("^bk_[0-9]+_[A-Za-z0-9_-]+$"))) {
+            throw BackupProviderException("Cloud backup ID is invalid.")
+        }
+        val userId = requireSession().userId
+        val expected = "$userId/$backupId.sheeshbackup"
+        val actual = row.optString("storage_path")
+        if (actual != expected) {
+            throw BackupProviderException("Cloud backup metadata points outside your account's backup folder.")
+        }
+        return expected
+    }
 
     private fun metadataRow(id: String): JSONObject {
         val user = requireSession()
