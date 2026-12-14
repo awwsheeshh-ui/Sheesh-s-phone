@@ -404,7 +404,14 @@ class SheeshBackupPlugin : Plugin() {
 
     @PluginMethod
     fun getCloudStatus(call: PluginCall) {
-        call.resolve(JSObject().put("ok", true).put("connected", cloudProvider.isSignedIn()).put("email", cloudProvider.currentEmail()))
+        executor.execute {
+            try {
+                val connected = cloudProvider.isSignedIn()
+                call.resolve(JSObject().put("ok", true).put("connected", connected).put("email", if (connected) cloudProvider.currentEmail() else ""))
+            } catch (t: Throwable) {
+                call.resolve(JSObject().put("ok", true).put("connected", false).put("email", "").put("message", t.message ?: "Cloud session unavailable"))
+            }
+        }
     }
 
     @PluginMethod
