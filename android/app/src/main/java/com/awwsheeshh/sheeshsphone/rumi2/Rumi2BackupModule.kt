@@ -110,6 +110,10 @@ class Rumi2BackupModule(
         return BackupModuleImportResult(moduleId, success = true, restoredCount = restored)
     }
 
-    override fun computeFingerprint(context: BackupExportContext): String =
-        BackupEncryptionManager.sha256Hex(exportData(context).dataJson)
+    override fun computeFingerprint(context: BackupExportContext): String {
+        val payload = exportData(context)
+        val files = payload.attachments.sortedBy { it.relativePath }
+            .joinToString("|") { "${it.relativePath}:${it.sizeBytes}:${it.sha256}" }
+        return BackupEncryptionManager.sha256Hex(payload.dataJson + "|" + files)
+    }
 }
