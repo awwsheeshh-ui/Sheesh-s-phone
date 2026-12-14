@@ -10,13 +10,13 @@ import com.awwsheeshh.sheeshsphone.backup.BackupModule
 import com.awwsheeshh.sheeshsphone.backup.BackupModuleImportResult
 import com.awwsheeshh.sheeshsphone.backup.BackupModuleManifestEntry
 import com.awwsheeshh.sheeshsphone.backup.BackupModulePayload
+import com.awwsheeshh.sheeshsphone.backup.BackupAttachmentSpec
+import java.io.File
+import java.security.MessageDigest
 import com.awwsheeshh.sheeshsphone.backup.BackupValidationResult
 import org.json.JSONObject
 
-/**
- * Mandatory BackupModule for Rumi 2.0 persistent state (`rumi2.db`, excluding private memories
- * and large model binaries).
- */
+/** Complete Rumi 2.0 state, including private memories and local model/runtime assets. */
 class Rumi2BackupModule(
     private val gateway: BackupDataGateway,
     private val androidContext: Context? = null
@@ -26,7 +26,7 @@ class Rumi2BackupModule(
     override val moduleVersion: Int = 1
     override val schemaVersion: Int = 1
     override val priority: Int = 92
-    override val required: Boolean = false
+    override val required: Boolean = true
 
     override fun exportData(context: BackupExportContext): BackupModulePayload {
         val dataObj = androidContext?.let { Rumi2Database.getInstance(it).exportForBackup() }
@@ -36,12 +36,32 @@ class Rumi2BackupModule(
         val count = (dataObj.optJSONArray("memories")?.length() ?: 0) +
             (dataObj.optJSONArray("alarms")?.length() ?: 0) +
             (dataObj.optJSONArray("sessions")?.length() ?: 0)
+        val attachments = androidContext?.let { ctx ->
+            listOf(File(ctx.filesDir, "rumi2-models"), File(ctx.filesDir, "rumi-ai")).flatMap { root ->
+                if (!root.exists()) emptyList() else root.walkTopDown().filter { it.isFile }.map { file ->
+                    val relative = file.relativeTo(ctx.filesDir).invariantSeparatorsPath
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    file.inputStream().buffered().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
+                    }
+                    BackupAttachmentSpec(
+                        relativePath = "rumi-runtime/$relative",
+                        sourceFile = file,
+                        mimeType = "application/octet-stream",
+                        sha256 = digest.digest().joinToString("") { "%02x".format(it) },
+                        sizeBytes = file.length()
+                    )
+                }.toList()
+            }
+        }.orEmpty()
         return BackupModulePayload(
             moduleId = moduleId,
             moduleVersion = moduleVersion,
             schemaVersion = schemaVersion,
             dataJson = json,
-            recordCount = count
+            recordCount = count,
+            attachments = attachments
         )
     }
 
