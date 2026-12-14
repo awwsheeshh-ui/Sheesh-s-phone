@@ -211,10 +211,9 @@ class AndroidBackupGateway(
 
     override fun exportRumiMemoryJson(): JSONObject {
         val memories = JSONArray(db.loadDocs("memories"))
-        val safe = JSONArray()
-        for (i in 0 until memories.length()) memories.optJSONObject(i)?.takeIf { !it.optBoolean("private", false) && !it.optBoolean("sensitive", false) }?.let { safe.put(it) }
-        return JSONObject().put("schema", 1).put("memories", safe)
-            .put("settings", com.awwsheeshh.sheeshsphone.RumiCollections.backupSafeSettings(JSONObject(db.loadDocs("settings"))))
+        // Private and sensitive memories/settings are protected by the archive encryption layer.
+        return JSONObject().put("schema", 1).put("memories", memories)
+            .put("settings", JSONObject(db.loadDocs("settings")))
     }
 
     override fun importRumiMemoryJson(obj: JSONObject): Boolean {
