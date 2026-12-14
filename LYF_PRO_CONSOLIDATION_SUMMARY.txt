@@ -212,3 +212,35 @@ Updated: web/index.html, web/js/app.js, web/js/goals.js, web/js/lyf-pro.js,
          docs/MIGRATION_AUDIT.md
 Not touched: the separate Goals app's behaviour and UI, every other app, the
 shared Habits engine, the To-Do app, and the Pro data model/architecture.
+
+8. DELIVERY VERIFIED (after merge)
+----------------------------------
+PR #131  merged into main at 2026-12-14T06:50:37Z, merge commit 77e9095.
+Required checks at merge: ci-gate pass, validate/node-checks pass, verify pass,
+build/android-build pass (4 editions), verify-and-build-debug pass.
+
+Post-merge workflows on 77e9095 (all successful):
+  Build Sheesh's Phone Android APK        success
+  Publish Shytstore internal modules      success
+  Build standalone Toolbox Android APK    success
+  Build standalone Notes Android APK      success
+  Build standalone Griply Android APK     success
+  Build standalone Music v2 Android APK   success
+
+Phone release:  Sheesh's Phone v1.1.429 (Latest, 2026-12-14T06:58:43Z) with
+                sheeshs-phone-release.apk, .sha256, CHANGELOG.md, release-metadata.json
+
+Shytstore releases now available (separate from the phone update):
+  lyf-pro-v1.1.0  -> lyf-pro-v1.1.0.json   matches catalog digest 9d856a25...  (130,572 bytes)
+  goals-v2.0.2    -> goals-v2.0.2.json     matches catalog digest 6efd7ec8...  (125,757 bytes)
+
+Delivered-file proof (fetched from main through the API, not just the version string):
+  lyf-pro package contains the Calendar and Insights tabs, the Success metric and
+  Goal information cards, Plans is still present, and no SheeshLyf2 code remains.
+  goals package contains the id normalisation, sameId lookups and the id-after-
+  spread fix that makes every goal open.
+
+Update path for existing installs: the Shytstore loader compares the installed
+module version with store/manifest.json, downloads the versioned package, checks
+its SHA-256 against the catalog and evals it before app integrations — so users
+get the new Pro and Goals files without reinstalling Sheesh's Phone.
