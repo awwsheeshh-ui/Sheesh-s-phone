@@ -1710,6 +1710,26 @@
       if (!p?.uploadBackupToDrive) throw new Error('Available in Android app');
       return await p.uploadBackupToDrive({ backupId });
     }
+    async signInCloud(email, password) {
+      const p = getBackupPlugin();
+      if (!p?.signInCloud) throw new Error('Cloud backup is available in the Android app');
+      return await p.signInCloud({ email, password });
+    },
+    async signUpCloud(email, password) {
+      const p = getBackupPlugin();
+      if (!p?.signUpCloud) throw new Error('Cloud backup is available in the Android app');
+      return await p.signUpCloud({ email, password });
+    },
+    async signOutCloud() {
+      const p = getBackupPlugin();
+      if (!p?.signOutCloud) return { ok: false };
+      return await p.signOutCloud();
+    },
+    async getCloudStatus() {
+      const p = getBackupPlugin();
+      if (!p?.getCloudStatus) return { ok: false, connected: false };
+      return await p.getCloudStatus();
+    }
   };
 
   // ---- 12. Rumi local AI (LiteRT-LM, on-device) --------------------------
