@@ -3203,7 +3203,7 @@
       lyfSave();try{renderShytLyf()}catch(_){};return true;
     },
     clearEntry(id,date) {
-      const h=lyfData.habits.find(x=>x.id===id);if(!h||!/^d{4}-d{2}-d{2}$/.test(String(date)))return false;
+      const h=lyfData.habits.find(x=>x.id===id);if(!h||!/^\d{4}-\d{2}-\d{2}$/.test(String(date)))return false;
       const entries=h.entries||(h.entries=[]),i=entries.findIndex(x=>x.date===date);if(i<0)return true;
       entries.splice(i,1);
       if(h.goalId)window.ShytphoneGoals?.linkHabit?.(h.id,h.goalId,h.title,habitDone(h));
