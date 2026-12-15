@@ -172,7 +172,7 @@
       const act = hit.dataset.gw, id = hit.dataset.id;
       const safe = rec.opts.interactive === 'safe';   // editor preview: header actions work, task taps don't change real data
       if (act === 'todo-toggle' || act === 'habit-toggle') { if (safe) { flash('Preview — tap tasks on your home screen widget'); return; } data.act(v.cfg.type, 'toggle', id); drawRec(rec); Android.schedulePush(); }
-      else if (act === 'todo-add') quickAdd(v.cfg).then(r => { if (r) { const ok = data.act('todo', 'add', r.title, r); drawRec(rec); Android.schedulePush(); flash(ok ? 'Task added' : 'Could not add the task'); } });
+      else if (act === 'todo-add') { data.openSource('todo'); root.setTimeout(() => root.document?.getElementById('todoFab')?.click(), 140); flash('Opening To-do editor'); }
       else if (act === 'todo-refresh') refreshRec(rec);
       else if (act === 'todo-settings') { if (rec.opts.onSettings) rec.opts.onSettings(); else if (WG.ui && WG.ui.editInstance && v.id) WG.ui.editInstance(v.id); }
       else if (act === 'quote-fav' && rec.opts.onConfig) { const next = engine.clone(v.cfg); const q = next.opts.quotes.find(x => x.id === id); if (q) { q.fav = !q.fav; rec.opts.onConfig(next); drawRec(rec); } }
