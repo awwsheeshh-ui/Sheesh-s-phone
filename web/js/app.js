@@ -1409,7 +1409,7 @@
       if(!ids.length)return;
       prefs.seeded=true;prefs.known=ids.slice();prefs.fresh=[];changed=true;
     }else{
-      ids.forEach(id=>{if(!prefs.known.includes(id)){prefs.known.push(id);prefs.fresh.push(id);changed=true}});
+      ids.forEach(id=>{if(!prefs.known.includes(id)){prefs.known.push(id);prefs.fresh.unshift(id);changed=true}});
     }
     const kept=prefs.fresh.filter(id=>!installedIds.has(id));
     if(kept.length!==prefs.fresh.length){prefs.fresh=kept;changed=true}

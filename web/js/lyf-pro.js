@@ -979,10 +979,12 @@
       sheet('Settings', `<p class="lp-eyebrow">Interaction Preferences</p><h3 class="lp-set-h">Swipe Gestures</h3>
         <label class="lp-toggle"><input type="checkbox" name="todo" ${c.todo ? 'checked' : ''}><span><strong>To-do swipe gestures</strong><small>Swipe task rows to change their status.</small></span></label>
         <label class="lp-toggle"><input type="checkbox" name="goal" ${c.goal ? 'checked' : ''}><span><strong>Goal swipe gestures</strong><small>Goal tasks, milestones and goal cards.</small></span></label>
+        <label class="lp-toggle"><input type="checkbox" name="habit" ${c.habit ? 'checked' : ''}><span><strong>Habit swipe gestures</strong><small>Swipe right to complete or left to mark incomplete. Unmarked habits count as incomplete.</small></span></label>
+        <label class="lp-toggle"><input type="checkbox" name="sound" ${prefs.sound ? 'checked' : ''}><span><strong>Sound effects</strong><small>One app-wide sound setting for every Lyf Pro page.</small></span></label>
         ${field('Swipe right →', `<select name="right">${opt(c.right)}</select>`)}${field('← Swipe left', `<select name="left">${opt(c.left)}</select>`)}
         <p class="lp-muted">Defaults: swipe right marks complete, swipe left marks incomplete. Every change can be undone from the toast, and the check buttons always work (Alt + ← / → on a focused row also runs these actions).</p>
         <button type="button" class="lp-btn ghost" data-act="swipe-reset">Restore defaults</button>`,
-        f => { const x = new FormData(f); prefs.swipe = { todo: x.get('todo') === 'on', goal: x.get('goal') === 'on', right: String(x.get('right')), left: String(x.get('left')) }; savePrefs(); toast('Swipe gestures saved'); render(); });
+        f => { const x = new FormData(f); prefs.swipe = { todo: x.get('todo') === 'on', habit: x.get('habit') === 'on', goal: x.get('goal') === 'on', right: String(x.get('right')), left: String(x.get('left')) }; prefs.sound = x.get('sound') === 'on'; savePrefs(); toast('Settings saved'); render(); });
     },
     'swipe-reset': () => { delete prefs.swipe; savePrefs(); closeSheet(); toast('Swipe gestures reset'); render(); },
     'goal-complete': () => { const g = G().get(state.goalId); if (!g) return; const next = !g.done; if (swipeSet('goal', g.id, next)) { next ? sfx.milestone() : sfx.confirm(); toast(next ? 'Goal completed' : 'Goal reopened', '', { label: 'Undo', fn: () => { swipeSet('goal', g.id, !next); render(); } }); render(); } else toast(GOAL_DERIVED, 'warn'); },
