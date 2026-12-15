@@ -915,13 +915,15 @@
   function swipeApply(kind, id, action) {
     if (action === 'none') return false;
     const cur = swipeState(kind, id); if (cur == null) return false;
+    const habitWasMarked = kind === 'habit' && (H()?.get?.(id)?.entries || []).some(x => x.date === today());
+    const restore = () => kind === 'habit' && !habitWasMarked ? H()?.clearEntry?.(id, today()) : swipeSet(kind, id, cur);
     const target = action === 'toggle' ? !cur : action === 'complete';
-    if (target === cur) { if (kind === 'habit' && action === 'incomplete') { const h = H()?.get?.(id), marked = (h?.entries || []).some(x => x.date === today()); if (h && !marked && H()?.setEntry?.(id, today(), false, 0)) { render(); toast('Habit marked incomplete'); return true; } } toast(swipeNoun(kind) + (cur ? ' is already complete' : ' is already active')); return false; }
+    if (target === cur) { if (kind === 'habit' && action === 'incomplete' && !habitWasMarked && H()?.setEntry?.(id, today(), false, 0)) { render(); toast('Habit marked incomplete', '', { label: 'Undo', fn: () => { if (H()?.clearEntry?.(id, today())) render(); } }); return true; } toast(swipeNoun(kind) + (cur ? ' is already complete' : ' is already active')); return false; }
     if (!swipeSet(kind, id, target)) { if (kind === 'goal') toast(GOAL_DERIVED, 'warn'); return false; }
     state.flash = { kind, id, done: target };
     target ? sfx.task() : sfx.confirm();
     render(); setTimeout(() => { state.flash = null; }, 700);
-    toast(swipeNoun(kind) + (target ? ' completed' : ' marked incomplete'), '', { label: 'Undo', fn: () => { if (swipeSet(kind, id, cur)) { state.flash = { kind, id, done: cur }; render(); setTimeout(() => { state.flash = null; }, 700); } } });
+    toast(swipeNoun(kind) + (target ? ' completed' : ' marked incomplete'), '', { label: 'Undo', fn: () => { if (restore()) { state.flash = { kind, id, done: cur }; render(); setTimeout(() => { state.flash = null; }, 700); } } });
     return true;
   }
   const goalDoneBtn = g => `<button class="lp-icon-btn ${g.done ? 'on' : ''}" data-act="goal-complete" aria-label="${g.done ? 'Reopen goal' : 'Mark goal complete'}" title="${g.done ? 'Reopen goal' : 'Mark goal complete'}">${g.done ? '↺' : I.check}</button>`;

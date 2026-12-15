@@ -96,6 +96,10 @@ test('habits support complete, explicit incomplete and unmarked states through s
     assert.equal(window.ShytphoneHabits.get(h.id).entries.length, 0, 'unmarked stays distinct from an explicit incomplete mark');
     swipe(window, row, 160);
     assert.equal(window.ShytphoneHabits.done(h.id, date), true, 'swipe right completes the habit');
+    d.querySelector('#lyfProView .lp-toast .lp-toast-act').click();
+    assert.equal(window.ShytphoneHabits.get(h.id).entries.length, 0, 'undo restores the original unmarked state');
+    const restored = d.querySelector(`#lyfProView .lp-swipe[data-swipe="habit"][data-sid="${h.id}"]`);
+    swipe(window, restored, 160);
     const completed = d.querySelector(`#lyfProView .lp-swipe[data-swipe="habit"][data-sid="${h.id}"]`);
     swipe(window, completed, -160);
     const reopened = window.ShytphoneHabits.get(h.id);
