@@ -48,15 +48,26 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Check every registered release package against its source and catalog digest
+      - name: Check current Shytstore module packages against source and catalog digest
         run: |
           set -euo pipefail
-          for package in store/modules/releases/*.json; do
-            [ -f "$package" ] || continue
-            module_id="$(node -p "JSON.parse(require('fs').readFileSync('$package','utf8')).appId")"
-            version="$(node -p "JSON.parse(require('fs').readFileSync('$package','utf8')).version")"
-            node scripts/package-shytstore-module.mjs "$module_id" "$version" --check
-          done
+          # Published historical versions are immutable snapshots. Source files evolve,
+          # so only the version currently advertised in the catalog can be rebuilt
+          # byte-for-byte from today's source tree.
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          const manifest = JSON.parse(fs.readFileSync('store/manifest.json', 'utf8'));
+          for (const app of manifest.apps || []) {
+            if (app.platforms?.internal?.available !== true) continue;
+            const module = app.platforms.internal.module;
+            if (!module) continue;
+            const packagePath = `store/modules/releases/${module.id}-v${module.version}.json`;
+            if (!fs.existsSync(packagePath)) throw new Error(`Missing current Shytstore package: ${packagePath}`);
+            console.log(`Verifying current module ${module.id} ${module.version}`);
+            execFileSync(process.execPath, ['scripts/package-shytstore-module.mjs', module.id, module.version, '--check'], { stdio: 'inherit' });
+          }
+          NODE
       - name: Run repository tests
         run: npm test
       - name: Run repository checks
