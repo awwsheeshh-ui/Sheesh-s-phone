@@ -267,28 +267,368 @@
       <section class="lp-sec"><div class="lp-sec-h"><h2>Next 7 days</h2><span><button data-act="tab" data-tab="todo">Open To-do</button></span></div>${agenda.join('') || '<p class="lp-muted pad">Nothing scheduled yet. Add a To-Do or a habit and it will show up here.</p>'}</section>`;
   }
 
+  /* ================================================================= insights */
+  /*
+   * Insights is an analytics dashboard over the same stores the rest of Lyf Pro
+   * uses. All numbers come from SheeshLyfProCore.insights.buildInsights (pure,
+   * unit-tested). This section only draws: dependency-free inline SVG + CSS
+   * animation. Motion plays when Insights is entered or the range/category
+   * changes — never on a background data refresh (`ins.play` is consumed by the
+   * render that uses it) — and is replaced by the final state when the user
+   * prefers reduced motion.
+   */
+  const INS = core.insights;
+  const ins = { range: 30, cat: 'all', goal: 'all', sel: {}, play: { all: true }, shown: false, tweens: [] };
+  let insModel = null, storesReady = false, lastInsightsKey = '';
+  const reduceMotion = () => { try { return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } };
+  const CAT_CLASS = { task: 'c-task', habit: 'c-habit', syllabus: 'c-syl', goal: 'c-goal' };
+  const CAT_NAME = INS.CAT_LABEL, CAT_SHORT = { ...INS.CAT_LABEL, goal: 'Goals' };
+  const fmtD = s => { if (!core.isDate(s)) return ''; const d = new Date(s + 'T12:00:00'); return d.toLocaleDateString([], d.getFullYear() === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' }); };
+  const fmtRange = (a, b) => a === b ? fmtD(a) : fmtD(a) + ' – ' + fmtD(b);
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const rangeName = r => r.all ? 'all time' : (r.requestedDays + ' days');
+
+  function readTrackerDb() { try { const db = JSON.parse(localStorage.getItem(scope + 'progress-records-v1') || '{}'); return db && typeof db === 'object' ? db : {}; } catch (_) { return {}; } }
+  function buildInsightsModel() {
+    const gs = goals();
+    const goalTasks = gs.flatMap(g => (G()?.listTasks?.(g.id) || []).map(t => ({ ...t, goalId: g.id })));
+    const input = { today: today(), range: ins.range, todos: todos(), habits: habits(), goals: gs, goalTasks, trackerGroups: tree(), trackerEvents: INS.trackerEventsFromDb(readTrackerDb()) };
+    let model = core.insights.buildInsights(input);
+    if (!model.ranges.includes(model.range.key)) { ins.range = model.ranges.includes(30) ? 30 : 7; model = core.insights.buildInsights({ ...input, range: ins.range }); }
+    return model;
+  }
+
+  /* ---- chart primitives ---- */
+  const niceAxis = max => {
+    if (max <= 4) { const top = max <= 2 ? 2 : 4; return { top, step: top <= 2 ? 1 : 1 }; }
+    const raw = max / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 5, 10].map(m => m * mag).find(s => s >= raw);
+    return { top: step * Math.ceil(max / step), step };
+  };
+  const CH = { W: 320, pl: 34, pr: 10, pt: 12, pb: 28 };
+  function plot(H, axis, yLabel, tickFmt = v => v) {
+    const w = CH.W - CH.pl - CH.pr, h = H - CH.pt - CH.pb;
+    const X = (i, n) => CH.pl + (n <= 1 ? w / 2 : i * w / (n - 1)), Y = v => CH.pt + h - (Math.max(0, Math.min(axis.top, v)) / axis.top) * h;
+    const grid = []; for (let v = 0; v <= axis.top + 1e-9; v += axis.step) grid.push(`<line class="ins-grid" x1="${CH.pl}" x2="${CH.W - CH.pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="ins-tick" x="${CH.pl - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${esc(tickFmt(v))}</text>`);
+    const title = !yLabel ? '' : `<text class="ins-axis-t" transform="translate(9 ${(CH.pt + h / 2).toFixed(0)}) rotate(-90)" text-anchor="middle">${esc(yLabel)}</text>`;
+    return { w, h, X, Y, base: CH.pt + h, html: grid.join('') + title };
+  }
+  function xLabels(items, labelOf, band) {
+    const n = items.length, every = Math.max(1, Math.ceil(n / 4)), out = [];
+    items.forEach((it, i) => { if (i % every === 0 || (i === n - 1 && n > 1 && i % every >= every * 0.8)) { out.push(`<text class="ins-tick" x="${it.x.toFixed(1)}" y="${CH.pt + band + 16}" text-anchor="${i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle'}">${esc(labelOf(i))}</text>`); } });
+    return out.join('');
+  }
+  const bucketLabel = b => (b.from === b.to ? fmtD(b.from) : fmtD(b.from) + '–' + fmtD(b.to));
+  const hit = (chart, i, label, inner) => `<g class="ins-pt ${ins.sel[chart] != null && String(ins.sel[chart]) === String(i) ? 'sel' : ''}" data-act="ins-pt" data-chart="${chart}" data-i="${esc(i)}" tabindex="0" role="button" aria-label="${esc(label)}">${inner}</g>`;
+  const tipBox = (chart, text) => `<div class="ins-tip" data-tip="${chart}" aria-live="polite">${text}</div>`;
+  const legendItem = (cat, text) => `<span class="ins-lg ${CAT_CLASS[cat]}"><svg viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" rx="3" fill="url(#ins-p-${cat})"/></svg>${esc(text || CAT_NAME[cat])}</span>`;
+  const chartEmpty = (title, text) => `<div class="ins-empty"><svg viewBox="0 0 120 36" aria-hidden="true"><path d="M2 30h116" class="ins-empty-base"/><path d="M2 30 L118 30" class="ins-empty-dash"/></svg><strong>${esc(title)}</strong><p>${esc(text)}</p></div>`;
+  const secHead = (title, sub, extra = '') => `<div class="ins-h"><div><h2>${esc(title)}</h2><small>${esc(sub)}</small></div>${extra}</div>`;
+  const patternDefs = () => `<svg class="ins-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+    <pattern id="ins-p-task" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" style="fill:var(--ins-task)"/></pattern>
+    <pattern id="ins-p-habit" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--ins-habit)"/><rect width="2.4" height="6" style="fill:var(--ins-pat)"/></pattern>
+    <pattern id="ins-p-syllabus" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" style="fill:var(--ins-syl)"/><circle cx="3" cy="3" r="1.3" style="fill:var(--ins-pat)"/></pattern>
+    <pattern id="ins-p-goal" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" style="fill:var(--ins-goal)"/><path d="M0 0L6 6M6 0L0 6" style="stroke:var(--ins-pat);stroke-width:1"/></pattern>
+    <pattern id="ins-p-good" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" style="fill:var(--ins-task)"/></pattern>
+    <pattern id="ins-p-late" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--ins-goal)"/><rect width="2.4" height="6" style="fill:var(--ins-pat)"/></pattern>
+    <pattern id="ins-p-bad" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" style="fill:var(--ins-bad)"/><path d="M0 0L6 6M6 0L0 6" style="stroke:var(--ins-pat);stroke-width:1"/></pattern>
+    <pattern id="ins-p-open" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" style="fill:var(--ins-syl)"/><circle cx="3" cy="3" r="1.3" style="fill:var(--ins-pat)"/></pattern>
+    <pattern id="ins-p-none" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" style="fill:var(--ins-mute)"/></pattern>
+  </defs></svg>`;
+
+  /* ---- 1. overview ---- */
+  function deltaChip(d, range, label) {
+    if (range.all) return `<span class="ins-delta none" title="Comparison needs a fixed range">No comparison for all time</span>`;
+    if (!d.available) return `<span class="ins-delta none" title="${esc(d.reason)}">Not enough data yet</span>`;
+    const arrow = d.direction === 'up' ? '▲' : d.direction === 'down' ? '▼' : '＝', sign = d.diff > 0 ? '+' : d.diff < 0 ? '−' : '±';
+    const text = d.direction === 'flat' ? 'No change' : arrow + ' ' + sign + Math.abs(d.diff) + d.unit;
+    return `<span class="ins-delta ${d.direction}" title="${esc(label)}"><b>${text}</b> vs ${esc(label)}</span>`;
+  }
+  function metricCard(key, label, value, suffix, sub, chip, barPct, wide) {
+    const has = value != null;
+    return `<article class="ins-metric ${wide ? 'wide' : ''}" style="--d:${['goals', 'habits', 'tasks', 'syllabus', 'streaks'].indexOf(key) * 70}ms"><small class="ins-m-l">${esc(label)}</small>
+      <b class="ins-m-v" ${has ? `data-count="${value}" data-suffix="${suffix}"` : ''} aria-label="${has ? value + (suffix === '%' ? ' percent' : '') : 'no data'}">${has ? value + suffix : '—'}</b>
+      ${barPct != null ? `<span class="ins-bar" role="img" aria-label="${barPct}% filled"><i style="--w:${barPct}%"></i></span>` : ''}
+      <span class="ins-m-s">${sub}</span>${chip}</article>`;
+  }
+  function overview(m) {
+    const r = m.range, mt = m.metrics, prevLbl = m.prevPeriod ? fmtRange(m.prevPeriod.from, m.prevPeriod.to) : '';
+    const prevEnd = m.prevPeriod ? 'end of ' + fmtD(m.prevPeriod.to) : '';
+    const s = mt.streaks;
+    return `<section class="ins-metrics" aria-label="Key metrics for ${esc(fmtRange(r.from, r.to))}">
+      ${metricCard('goals', 'Goal progress', mt.goals.value, '%', mt.goals.count ? 'Average of ' + plural(mt.goals.count, 'goal') : 'No goals yet', deltaChip(mt.goals.delta, r, prevEnd), mt.goals.value)}
+      ${metricCard('habits', 'Habit consistency', mt.habits.value, '%', mt.habits.scheduled ? mt.habits.completed + ' of ' + plural(mt.habits.scheduled, 'scheduled day') + ' done' : 'No scheduled days in this period', deltaChip(mt.habits.delta, r, prevLbl), mt.habits.value)}
+      ${metricCard('tasks', 'Tasks completed', mt.tasks.value, '', fmtRange(r.from, r.to), deltaChip(mt.tasks.delta, r, prevLbl), null)}
+      ${metricCard('syllabus', 'Syllabus', mt.syllabus.total ? mt.syllabus.value : null, '%', mt.syllabus.total ? mt.syllabus.done + '/' + mt.syllabus.total + ' chapters · ' + mt.syllabus.inRange + ' dated this period' : 'No Tracker chapters yet', deltaChip(mt.syllabus.delta, r, prevLbl), mt.syllabus.total ? mt.syllabus.value : null)}
+      ${metricCard('streaks', 'Active streak', s.habit ? s.habit.streak : (m.habits.rows.length ? 0 : null), s.habit ? (s.habit.streak === 1 ? ' day' : ' in a row') : '', (s.habit ? esc(s.habit.title) + ' · ' : '') + (s.bestEver ? 'best ever ' + s.bestEver + '<br>' : '') + '★ ' + s.achievements + ' achievement' + (s.achievements === 1 ? '' : 's') + ' this period · ' + s.achievementsTotal + ' total', deltaChip(s.achievementsDelta, r, prevLbl), null, true)}
+    </section>`;
+  }
+
+  /* ---- 2. activity trend ---- */
+  function activityChart(m, play) {
+    const a = m.activity, cat = ins.cat === 'all' || a.cats.includes(ins.cat) ? ins.cat : 'all', bk = a.buckets, n = bk.length;
+    if (!a.cats.length) return chartEmpty('No dated activity yet', 'Completed To-Dos, habit check-ins, Tracker chapters and goal milestones appear here day by day.');
+    const val = b => cat === 'all' ? b.total : b[cat], max = Math.max(1, ...bk.map(val)), axis = niceAxis(max), H = 190;
+    const p = plot(H, axis, a.bucketSize > 1 ? 'Completed per week' : 'Completed per day');
+    const band = p.w / n, bw = Math.max(3, Math.min(26, band * 0.68));
+    const items = bk.map((b, i) => ({ x: CH.pl + band * i + band / 2 }));
+    let body = '';
+    if (cat === 'all') {
+      body = bk.map((b, i) => {
+        let y = p.base, segs = '';
+        for (const c of INS.CATS) { const h = (b[c] / axis.top) * p.h; if (!b[c]) continue; y -= h; segs += `<rect class="ins-seg" x="${(items[i].x - bw / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" fill="url(#ins-p-${c})"/>`; }
+        return hit('activity', i, bucketLabel(b) + ': ' + b.total + ' completed', `<rect class="ins-hit" x="${(items[i].x - band / 2).toFixed(1)}" y="${CH.pt}" width="${band.toFixed(1)}" height="${p.h}"/><g class="ins-bar-g" style="--i:${i};--n:${n}">${segs}</g>`);
+      }).join('');
+    } else {
+      const pts = bk.map((b, i) => [items[i].x, p.Y(val(b))]), line = pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
+      body = `<path class="ins-area ${CAT_CLASS[cat]}" d="${line} L${pts[n - 1][0].toFixed(1)} ${p.base} L${pts[0][0].toFixed(1)} ${p.base}Z"/><path class="ins-line ${CAT_CLASS[cat]}" d="${line}" pathLength="1"/>` +
+        bk.map((b, i) => hit('activity', i, bucketLabel(b) + ': ' + val(b) + ' ' + CAT_NAME[cat], `<circle class="ins-hit" cx="${pts[i][0].toFixed(1)}" cy="${pts[i][1].toFixed(1)}" r="14"/><circle class="ins-dot ${CAT_CLASS[cat]}" cx="${pts[i][0].toFixed(1)}" cy="${pts[i][1].toFixed(1)}" r="3.4" style="--i:${i}"/>`)).join('');
+    }
+    const chips = ['all', ...a.cats].map(c => `<button class="${cat === c ? 'on' : ''}" data-act="ins-cat" data-v="${c}" aria-pressed="${cat === c}">${c === 'all' ? 'All' : CAT_SHORT[c]}</button>`).join('');
+    const legend = (cat === 'all' ? a.cats : [cat]).map(c => legendItem(c, CAT_NAME[c] + ' · ' + a.totals[c])).join('');
+    const sel = ins.sel.activity;
+    return `<div class="lp-seg sm ins-chips" role="group" aria-label="Activity category">${chips}</div>
+      <svg class="ins-svg" viewBox="0 0 ${CH.W} ${H}" role="group" aria-label="${esc((cat === 'all' ? 'All activity' : CAT_NAME[cat]) + ' ' + (a.bucketSize > 1 ? 'per week' : 'per day') + ', ' + fmtRange(m.range.from, m.range.to))}">${p.html}${body}${xLabels(items, i => bucketLabel(bk[i]).split('–')[0], p.h)}</svg>
+      <div class="ins-legend">${legend}</div>${tipBox('activity', sel != null && bk[sel] ? activityTip(bk[sel], cat) : `<b>${a.total}</b> completed in ${esc(fmtRange(m.range.from, m.range.to))} · tap a ${a.bucketSize > 1 ? 'bar for that week' : 'bar for that day'}`)}`;
+  }
+  function activityTip(b, cat) {
+    const parts = (cat === 'all' ? INS.CATS : [cat]).map(c => `${CAT_NAME[c]} <b>${b[c]}</b>`).join(' · ');
+    return `<b>${esc(bucketLabel(b))}</b> — ${parts}${cat === 'all' ? ' · Total <b>' + b.total + '</b>' : ''}`;
+  }
+
+  /* ---- 3. heatmap ---- */
+  function heatmap(m) {
+    const h = m.heat, weeks = []; for (let i = 0; i < h.cells.length; i += 7) weeks.push(h.cells.slice(i, i + 7));
+    if (!m.activity.cats.length) return chartEmpty('No activity recorded yet', 'Each day lights up as you complete To-Dos, habits, Tracker chapters or goal milestones.');
+    const big = weeks.length <= 14, months = weeks.map((w, i) => { const mo = new Date(w[0].date + 'T12:00:00').getMonth(), pm = i ? new Date(weeks[i - 1][0].date + 'T12:00:00').getMonth() : -1; return mo !== pm ? new Date(w[0].date + 'T12:00:00').toLocaleDateString([], { month: 'short' }) : ''; });
+    const cols = weeks.map((w, wi) => `<span class="ins-hw" style="--w:${wi}"><i class="ins-hm">${esc(months[wi])}</i>${w.map(c => `<button class="ins-hc l${c.level} ${c.inRange ? '' : 'out'} ${c.date === m.today ? 'today' : ''} ${ins.sel.day === c.date ? 'sel' : ''}" data-act="ins-day" data-date="${c.date}" aria-label="${esc(fmtD(c.date) + ': ' + c.total + ' completed' + (c.inRange ? '' : ' (outside selected range)'))}" aria-pressed="${ins.sel.day === c.date}">${big && c.total ? c.total : ''}</button>`).join('')}</span>`).join('');
+    const th = h.thresholds.map(t => `<span class="ins-hl"><i class="ins-hc l${t.level}"></i>${t.max == null ? (t.level === 0 ? '0' : '—') : t.min === t.max ? t.min : t.min + '–' + t.max}</span>`).join('');
+    const sel = ins.sel.day && h.cells.find(c => c.date === ins.sel.day);
+    return `<div class="ins-heat-wrap"><span class="ins-hd" aria-hidden="true"><i></i><i></i><i>M</i><i></i><i>W</i><i></i><i>F</i><i></i></span><div class="ins-heat" style="--cols:${weeks.length}">${cols}</div></div>
+      <div class="ins-legend ins-hlegend"><span class="ins-hl-t">Less</span>${th}<span class="ins-hl-t">More</span></div>
+      <small class="ins-cap"><b>${h.activeDays}</b> active ${h.activeDays === 1 ? 'day' : 'days'} in ${esc(fmtRange(m.range.from, m.range.to))} · each square = items completed that day (numbers shown in the legend)</small>${tipBox('day', sel ? dayTip(sel) : 'Tap a day to see what was completed.')}`;
+  }
+  const dayTip = c => `<b>${esc(fmtD(c.date))}</b> — ${c.total ? INS.CATS.filter(k => c[k]).map(k => CAT_NAME[k] + ' <b>' + c[k] + '</b>').join(' · ') : 'no recorded activity'}`;
+
+  /* ---- 4. goals ---- */
+  const DASH = ['', '6 4', '2 4', '10 3 2 3', '1 5', '8 4 2 4'];
+  const goalColor = (g, i) => (g.color || COLORS[i % COLORS.length]);
+  function goalsChart(m) {
+    const gi = m.goals, withTrend = gi.rows.filter(r => r.hasTrend);
+    if (!gi.rows.length) return chartEmpty('No goals yet', 'Create a goal and its progress history will be charted here.');
+    if (!withTrend.length) return chartEmpty('Progress history is still building', `A line needs at least two recorded progress changes. ${plural(gi.rows.length, 'goal')} so far — complete milestones, tasks or Tracker chapters to start the trend.`);
+    const chosen = ins.goal !== 'all' && withTrend.some(r => r.id === ins.goal) ? ins.goal : 'all', shown = (chosen === 'all' ? withTrend.slice(0, 6) : withTrend.filter(r => r.id === chosen));
+    const n = shown[0].series.length, H = 190, p = plot(H, { top: 100, step: 25 }, '', v => v + '%');
+    const xs = shown[0].series.map((s, i) => ({ x: p.X(i, n) }));
+    const draw = shown.map((r, k) => {
+      const idx = withTrend.indexOf(r), col = goalColor(r, idx), pts = r.series.map((s, i) => s.value == null ? null : [xs[i].x, p.Y(s.value), s.value, s]);
+      const segs = pts.filter(Boolean); if (!segs.length) return '';
+      const line = segs.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
+      const area = shown.length === 1 ? `<path class="ins-area" style="fill:${col}" d="${line} L${segs[segs.length - 1][0].toFixed(1)} ${p.base} L${segs[0][0].toFixed(1)} ${p.base}Z"/>` : '';
+      const dash = DASH[idx % DASH.length];
+      return area + `<path class="ins-line ${dash ? 'dashed' : ''}" style="stroke:${col}" ${dash ? `stroke-dasharray="${dash}"` : 'pathLength="1"'} d="${line}"/>` +
+        (shown.length === 1 || n <= 12 ? segs.map(q => hit('goals', pts.indexOf(q) + ':' + r.id, `${r.title} ${q[3].to ? fmtD(q[3].to) : ''}: ${q[2]}%`, `<circle class="ins-hit" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="12"/><circle class="ins-dot" style="fill:${col};--i:${pts.indexOf(q)}" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.2"/>`)).join('') : '');
+    }).join('');
+    const chips = `<button class="${chosen === 'all' ? 'on' : ''}" data-act="ins-goal" data-id="all" aria-pressed="${chosen === 'all'}">All goals</button>` + withTrend.map((r, i) => `<button class="${chosen === r.id ? 'on' : ''}" data-act="ins-goal" data-id="${esc(r.id)}" aria-pressed="${chosen === r.id}"><svg viewBox="0 0 22 6" aria-hidden="true"><path d="M1 3h20" stroke="${goalColor(r, i)}" stroke-width="2.4" stroke-dasharray="${DASH[i % DASH.length]}" stroke-linecap="round"/></svg>${esc(r.title)}</button>`).join('');
+    const selKey = ins.sel.goals, tip = selKey && typeof selKey === 'string' ? goalTip(m, selKey) : '';
+    const missing = gi.rows.length - withTrend.length;
+    return `<div class="ins-scroll-chips" role="group" aria-label="Goal to inspect">${chips}</div>
+      <svg class="ins-svg" viewBox="0 0 ${CH.W} ${H}" role="group" aria-label="Goal progress over time, ${esc(fmtRange(m.range.from, m.range.to))}">${p.html}${draw}${xLabels(xs, i => bucketLabel(shown[0].series[i]).split('–')[0], p.h)}</svg>
+      ${tipBox('goals', tip || `Tap a point for the recorded progress.${chosen === 'all' && withTrend.length > 6 ? ' Showing the first 6 goals — pick one above.' : ''}`)}
+      <small class="ins-cap">Progress is the recorded value at the end of each ${m.activity.bucketSize > 1 ? 'week' : 'day'}; it holds until the next recorded change. Axis runs 0–100%.${missing ? ' ' + plural(missing, 'goal') + ' without two recorded changes ' + (missing === 1 ? 'is' : 'are') + ' not charted.' : ''}</small>`;
+  }
+  function goalTip(m, key) {
+    const [i, id] = [Number(key.split(':')[0]), key.slice(key.indexOf(':') + 1)], r = m.goals.rows.find(x => x.id === id), s = r && r.series[i];
+    return s && s.value != null ? `<b>${esc(r.title)}</b> — ${s.value}% at ${esc(fmtD(s.to))}` : '';
+  }
+  function goalRowsHtml(m) {
+    const rows = m.goals.rows.slice().sort((a, b) => b.progress - a.progress).slice(0, 8);
+    return rows.map((r, i) => {
+      const g = goalById(r.id); if (!g) return '';
+      const chg = m.range.all ? '<em class="ins-chg none">All time</em>' : r.change == null ? '<em class="ins-chg none">No trend yet</em>' : `<em class="ins-chg ${r.change > 0 ? 'up' : r.change < 0 ? 'down' : 'flat'}">${r.change > 0 ? '▲ +' + r.change : r.change < 0 ? '▼ −' + Math.abs(r.change) : '＝ 0'} pts</em>`;
+      const vals = r.series.map(s => s.value), ok = vals.filter(v => v != null).length >= 2;
+      return `<button class="ins-row" data-act="open-goal" data-id="${esc(r.id)}" style="--accent:${esc(r.color || COLORS[0])};--d:${i * 60}ms" aria-label="${esc(r.title)}, ${r.progress}% complete. Open goal">
+        <span class="ins-thumb">${goalThumb(g)}</span><span class="ins-row-b"><strong>${esc(r.title)}</strong><span class="ins-bar" role="img" aria-label="${r.progress}% complete"><i style="--w:${r.progress}%;background:${esc(r.color || 'var(--lp-brand)')}"></i></span><small>${esc(r.area || 'Goal')} · ${chg}</small></span>
+        <span class="ins-row-r"><b>${r.progress}%</b>${ok ? spark(vals.map(v => v == null ? null : v), 100, r.color || 'var(--lp-brand)') : ''}</span></button>`;
+    }).join('');
+  }
+  function spark(vals, max, color) {
+    const W = 56, H = 22, n = vals.length, pts = vals.map((v, i) => v == null ? null : [n <= 1 ? W / 2 : 2 + i * (W - 4) / (n - 1), H - 2 - (Math.min(v, max) / max) * (H - 4)]).filter(Boolean);
+    if (pts.length < 2) return '';
+    return `<svg class="ins-spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ')}" pathLength="1" style="stroke:${color}"/></svg>`;
+  }
+
+  /* ---- 5. habits ---- */
+  function habitsChart(m) {
+    const hb = m.habits, bk = hb.buckets, any = bk.some(b => b.scheduled > 0);
+    if (!hb.rows.length) return chartEmpty('No habits yet', 'Create a habit and its daily and weekly consistency will be charted here.');
+    if (!any) return chartEmpty('No scheduled habit days in this range', 'Consistency is completed ÷ scheduled occurrences, so it appears once a habit has a scheduled day.');
+    const n = bk.length, H = 180, p = plot(H, { top: 100, step: 25 }, '', v => v + '%');
+    const items = bk.map((b, i) => ({ x: p.X(i, n) })), pts = bk.map((b, i) => b.consistency == null ? null : [items[i].x, p.Y(b.consistency), b]);
+    const segs = pts.filter(Boolean), line = segs.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
+    const dots = segs.map(q => hit('habits', bk.indexOf(q[2]), bucketLabel(q[2]) + ': ' + q[2].consistency + '% consistent', `<circle class="ins-hit" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="12"/><circle class="ins-dot c-habit" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.4" style="--i:${bk.indexOf(q[2])}"/>`)).join('');
+    const sel = ins.sel.habits, st = hb.topStreak;
+    return `<svg class="ins-svg" viewBox="0 0 ${CH.W} ${H}" role="group" aria-label="Habit consistency, ${esc(fmtRange(m.range.from, m.range.to))}">${p.html}<path class="ins-area c-habit" d="${line} L${segs[segs.length - 1][0].toFixed(1)} ${p.base} L${segs[0][0].toFixed(1)} ${p.base}Z"/><path class="ins-line c-habit" d="${line}" pathLength="1"/>${dots}${xLabels(items, i => bucketLabel(bk[i]).split('–')[0], p.h)}</svg>
+      <div class="ins-legend">${legendItem('habit', 'Consistency · ' + (hb.consistency == null ? '—' : hb.consistency + '%'))}${st ? `<span class="ins-lg">${I.flame} Streak ${st.streak} · ${esc(st.title)}</span>` : ''}${hb.bestEver ? `<span class="ins-lg">★ Best ever ${hb.bestEver}</span>` : ''}</div>
+      ${tipBox('habits', sel != null && bk[sel] ? habitTip(bk[sel]) : 'Tap a point: completed ÷ scheduled for that ' + (m.activity.bucketSize > 1 ? 'week' : 'day') + '.')}`;
+  }
+  const habitTip = b => b.scheduled ? `<b>${esc(bucketLabel(b))}</b> — <b>${b.consistency}%</b> (${b.completed} of ${b.scheduled} done)${b.perfectDays ? ' · ' + plural(b.perfectDays, 'perfect day') : ''}` : `<b>${esc(bucketLabel(b))}</b> — nothing scheduled`;
+  function habitRowsHtml(m) {
+    const rows = m.habits.rows.filter(r => r.consistency != null).sort((a, b) => b.consistency - a.consistency).slice(0, 8);
+    return rows.map((r, i) => {
+      const vals = r.spark.map(s => s.consistency), ok = vals.filter(v => v != null).length >= 2;
+      const trend = r.prevConsistency == null || m.range.all ? '' : ` · ${r.consistency - r.prevConsistency >= 0 ? '▲ +' : '▼ −'}${Math.abs(r.consistency - r.prevConsistency)} pts`;
+      return `<button class="ins-row" data-act="open-habit" data-id="${esc(r.id)}" style="--accent:${esc(r.color || COLORS[0])};--d:${i * 60}ms" aria-label="${esc(r.title)}, ${r.consistency}% consistent, streak ${r.streak}. Open habit"><span class="ins-ico">${esc(r.icon || '✦')}</span>
+        <span class="ins-row-b"><strong>${esc(r.title)}</strong><span class="ins-bar" role="img" aria-label="${r.consistency}% consistent"><i style="--w:${r.consistency}%;background:${esc(r.color || 'var(--lp-brand)')}"></i></span><small>${I.flame} ${r.streak} streak · ${r.completed}/${r.scheduled} done${trend}</small></span>
+        <span class="ins-row-r"><b>${r.consistency}%</b>${ok ? spark(vals, 100, r.color || 'var(--lp-brand)') : ''}</span></button>`;
+    }).join('');
+  }
+
+  /* ---- 6. tasks ---- */
+  function statusBar(segs, total, label) {
+    if (!total) return '';
+    return `<div class="ins-stack" role="img" aria-label="${esc(label + ': ' + segs.filter(s => s.n).map(s => s.n + ' ' + s.label).join(', '))}">${segs.filter(s => s.n).map((s, i) => `<span class="ins-st ${s.cls}" style="--f:${s.n};--i:${i}" title="${esc(s.label + ' ' + s.n)}"><svg viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"><rect width="10" height="10" fill="url(#ins-p-${s.cls})"/></svg></span>`).join('')}</div>
+      <div class="ins-legend">${segs.map(s => `<span class="ins-lg"><svg viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" rx="3" fill="url(#ins-p-${s.cls})"/></svg>${esc(s.label)} <b>${s.n}</b></span>`).join('')}</div>`;
+  }
+  function miniBars(chart, items, color, unit) {
+    const n = items.length, max = Math.max(1, ...items.map(i => i.v)), axis = niceAxis(max), H = 120, p = plot(H, axis, unit), band = p.w / n, bw = Math.max(3, Math.min(24, band * 0.62));
+    const xs = items.map((it, i) => ({ x: CH.pl + band * i + band / 2 }));
+    const bars = items.map((it, i) => { const h = it.v / axis.top * p.h; return hit(chart, i, it.label + ': ' + it.v, `<rect class="ins-hit" x="${(xs[i].x - band / 2).toFixed(1)}" y="${CH.pt}" width="${band.toFixed(1)}" height="${p.h}"/><rect class="ins-bar-g ins-mbar ${it.hi ? 'hi' : ''}" style="--i:${i};--n:${n};fill:${color}" x="${(xs[i].x - bw / 2).toFixed(1)}" y="${(p.base - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(it.v ? 1.5 : 0, h).toFixed(1)}" rx="2"/>`); }).join('');
+    return `<svg class="ins-svg" viewBox="0 0 ${CH.W} ${H}" role="group">${p.html}${bars}${xLabels(xs, i => items[i].tick, p.h)}</svg>`;
+  }
+  function tasksPanel(m) {
+    const t = m.tasks;
+    if (!t.total) return chartEmpty('No To-Dos yet', 'Add To-Dos and their completion, on-time rate and overdue backlog will be charted here.');
+    const now = statusBar([{ n: t.completedNow, label: 'Completed', cls: 'good' }, { n: t.overdue, label: 'Overdue', cls: 'bad' }, { n: t.dueToday, label: 'Due today', cls: 'late' }, { n: t.upcoming, label: 'Upcoming / no date', cls: 'open' }], t.total, 'To-Do status now');
+    const tm = t.timing, due = statusBar([{ n: tm.onTime, label: 'Done on time', cls: 'good' }, { n: tm.late, label: 'Done late', cls: 'late' }, { n: tm.doneUndated, label: 'Done (date unknown)', cls: 'none' }, { n: tm.overdue, label: 'Still overdue', cls: 'bad' }, { n: tm.upcoming, label: 'Open, due later', cls: 'open' }], t.dueInRange, 'To-Dos due in range');
+    const bars = t.buckets.length > 1 ? miniBars('tasks', t.buckets.map((b, i) => ({ v: b.completed, label: bucketLabel(b), tick: bucketLabel(b).split('–')[0] })), 'var(--ins-task)', t.buckets[0].days > 1 ? 'Done per week' : 'Done per day') : '';
+    const sel = ins.sel.tasks, b = sel != null && t.buckets[sel];
+    return `<h3 class="ins-h3">Status now <small>${t.total} To-Dos</small></h3>${now}
+      <h3 class="ins-h3">Due ${esc(fmtRange(m.range.from, m.range.to))} <small>${t.dueInRange ? (t.rate == null ? '' : t.rate + '% completed') : 'none due'}</small></h3>${t.dueInRange ? due : '<p class="ins-cap">No To-Do has a due date inside this range.</p>'}
+      <h3 class="ins-h3">Completed ${t.buckets[0] && t.buckets[0].days > 1 ? 'per week' : 'per day'} <small>${t.completedInRange} in range</small></h3>${bars}${tipBox('tasks', b ? `<b>${esc(bucketLabel(b))}</b> — <b>${b.completed}</b> completed` : 'Tap a bar for details.')}
+      <div class="ins-inline"><button data-act="ins-todo" data-v="today">Overdue &amp; due today (${t.overdue + t.dueToday})</button><button data-act="ins-todo" data-v="upcoming">Upcoming (${t.upcoming})</button><button data-act="ins-todo" data-v="completed">Completed</button></div>
+      <small class="ins-cap">${t.undated ? plural(t.undated, 'completed To-Do') + ' have no completion date and are left out of the charts. ' : ''}${t.linkedToTracker ? plural(t.linkedToTracker, 'To-Do') + ' linked to the Syllabus Tracker count under Syllabus, not here.' : ''}</small>`;
+  }
+
+  /* ---- 7. syllabus ---- */
+  function syllabusPanel(m) {
+    const s = m.syllabus;
+    if (!s.total) return chartEmpty('No Tracker chapters yet', 'Add a syllabus in the Tracker and chapter completion will be charted here.') + `<div class="ins-inline"><button data-act="link-tracker">Link to a goal</button><button data-act="open-tracker">Open Tracker</button></div>`;
+    const cum = s.cumulative, n = cum.length, can = s.datedTotal > 0 && n >= 2;
+    let chart = '';
+    if (can) {
+      const max = Math.max(1, ...cum.map(c => c.cumulative)), axis = niceAxis(max), H = 160, p = plot(H, axis, 'Chapters done'), xs = cum.map((c, i) => ({ x: p.X(i, n) }));
+      const pts = cum.map((c, i) => [xs[i].x, p.Y(c.cumulative)]);
+      // step line: the total only changes on the day a chapter was completed
+      const line = pts.map((q, i) => i ? `L${q[0].toFixed(1)} ${pts[i - 1][1].toFixed(1)} L${q[0].toFixed(1)} ${q[1].toFixed(1)}` : `M${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' ');
+      chart = `<svg class="ins-svg" viewBox="0 0 ${CH.W} ${H}" role="group" aria-label="Chapters completed over time">${p.html}<path class="ins-area c-syl" d="${line} L${pts[n - 1][0].toFixed(1)} ${p.base} L${pts[0][0].toFixed(1)} ${p.base}Z"/><path class="ins-line c-syl" d="${line}" pathLength="1"/>${cum.map((c, i) => hit('syllabus', i, bucketLabel(c) + ': ' + c.cumulative + ' chapters completed so far', `<circle class="ins-hit" cx="${pts[i][0].toFixed(1)}" cy="${pts[i][1].toFixed(1)}" r="12"/><circle class="ins-dot c-syl" cx="${pts[i][0].toFixed(1)}" cy="${pts[i][1].toFixed(1)}" r="3" style="--i:${i}"/>`)).join('')}${xLabels(xs, i => bucketLabel(cum[i]).split('–')[0], p.h)}</svg>
+        ${tipBox('syllabus', ins.sel.syllabus != null && cum[ins.sel.syllabus] ? `<b>${esc(bucketLabel(cum[ins.sel.syllabus]))}</b> — <b>${cum[ins.sel.syllabus].cumulative}</b> dated chapters completed so far` : 'Tap a point: cumulative chapters completed (dated).')}`;
+    } else chart = chartEmpty('Completion dates are still building', 'The chart plots chapters by the day you completed them in the Tracker. It fills in as you complete chapters.');
+    const rows = s.subjects.map((x, i) => `<div class="ins-subj" style="--d:${i * 50}ms"><span><strong>${esc(x.name)}</strong><small>${x.done}/${x.total} chapters${x.syllabus && x.syllabus !== x.name ? ' · ' + esc(x.syllabus) : ''}</small></span><span class="ins-bar" role="img" aria-label="${x.pct == null ? 0 : x.pct}% complete"><i style="--w:${x.pct || 0}%"></i></span><b>${x.pct == null ? '—' : x.pct + '%'}</b></div>`).join('');
+    return `${chart}<h3 class="ins-h3">By subject <small>${s.done}/${s.total} chapters</small></h3>${rows}
+      <small class="ins-cap">${s.undated ? plural(s.undated, 'chapter') + ' completed before dates were recorded ' + (s.undated === 1 ? 'is' : 'are') + ' counted in the totals but not placed on the timeline. ' : ''}Subject links count every chapter, including ones you add later.</small>
+      <div class="ins-inline"><button data-act="link-tracker">Link to a goal</button><button data-act="open-tracker">Open Tracker</button></div>`;
+  }
+
+  /* ---- 8. patterns & comparisons ---- */
+  function patterns(m) {
+    const out = [], r = m.range, hb = m.habits;
+    if (hb.best) out.push(`<li><b>Most consistent habit</b><span>${esc(hb.best.title)} — ${hb.best.consistency}% (${hb.best.completed}/${hb.best.scheduled})</span><small>Highest completed ÷ scheduled in ${esc(fmtRange(r.from, r.to))}; needs ≥ 7 scheduled days and ≥ 2 habits.</small></li>`);
+    if (hb.weakest) out.push(`<li><b>Most room to grow</b><span>${esc(hb.weakest.title)} — ${hb.weakest.consistency}% (${hb.weakest.completed}/${hb.weakest.scheduled})</span><small>Lowest consistency in the same period.</small></li>`);
+    const best = m.weekdays.busiest; if (best) out.push(`<li><b>Busiest weekday</b><span>${['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'][best.weekday]} — ${best.average} completed on average</span><small>Total completions ÷ number of that weekday in ${esc(fmtRange(r.from, r.to))}.</small></li>`);
+    const mover = m.goals.rows.filter(g => g.change != null && g.change !== 0).sort((a, b) => Math.abs(b.change) - Math.abs(a.change))[0];
+    if (mover) out.push(`<li><b>Biggest goal move</b><span>${esc(mover.title)} ${mover.change > 0 ? '▲ +' : '▼ −'}${Math.abs(mover.change)} pts</span><small>Progress now vs the recorded value at the end of ${esc(fmtD(addDaysStr(r.from, -1)))}.</small></li>`);
+    if (m.tasks.dueInRange >= 3 && m.tasks.rate != null) out.push(`<li><b>To-Dos finished</b><span>${m.tasks.rate}% of ${m.tasks.dueInRange} due in range · ${m.tasks.timing.onTime} on time</span><small>Completed ÷ To-Dos with a due date in ${esc(fmtRange(r.from, r.to))}.</small></li>`);
+    return out.length ? `<ul class="ins-pat">${out.join('')}</ul>` : `<p class="ins-cap">Patterns appear only when the records can support them — for example a second habit with 7+ scheduled days, two weeks of activity or recorded goal changes. Nothing is guessed.</p>`;
+  }
+  const addDaysStr = (s, n) => core.addDays(s, n);
+  function compareTable(m) {
+    const r = m.range, mt = m.metrics;
+    if (r.all) return `<p class="ins-cap">All-time view has no previous period. Pick 7, 30 or 90 days to compare.</p>`;
+    const row = (label, cur, d, unit) => `<tr><th scope="row">${label}</th><td>${cur}</td><td>${d.available ? d.previous + unit : '—'}</td><td>${d.available ? (d.direction === 'up' ? '▲ +' + d.diff : d.direction === 'down' ? '▼ −' + Math.abs(d.diff) : '＝ 0') + d.unit : '<span title="' + esc(d.reason) + '">Not enough data yet</span>'}</td></tr>`;
+    return `<div class="ins-tbl-wrap"><table class="ins-tbl"><thead><tr><th scope="col">Metric</th><th scope="col">This period<small>${esc(fmtRange(r.from, r.to))}</small></th><th scope="col">Previous<small>${m.prevPeriod ? esc(fmtRange(m.prevPeriod.from, m.prevPeriod.to)) : '—'}</small></th><th scope="col">Change</th></tr></thead><tbody>
+      ${row('Habit consistency', mt.habits.value == null ? '—' : mt.habits.value + '%', mt.habits.delta, '%')}${row('Tasks completed', mt.tasks.value, mt.tasks.delta, '')}${row('Chapters completed', mt.syllabus.inRange, mt.syllabus.delta, '')}${row('Achievements', mt.streaks.achievements, mt.streaks.achievementsDelta, '')}${row('Goal progress', mt.goals.value == null ? '—' : mt.goals.value + '%', mt.goals.delta, '%')}</tbody></table></div>
+      <small class="ins-cap">Goal progress is a level, so it is compared with the recorded value at the end of the previous period. Everything else compares totals for two equally long periods.</small>`;
+  }
+  function weekdayChart(m) {
+    const w = m.weekdays; if (!w.ready) return `<p class="ins-cap">The weekday pattern needs at least 14 days in range and 10 completed items. It stays hidden until then.</p>`;
+    const names = ['S', 'M', 'T', 'W', 'T', 'F', 'S'], full = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const sel = ins.sel.weekday, row = sel != null && w.rows[sel];
+    return `${miniBars('weekday', w.rows.map(x => ({ v: x.average, label: full[x.weekday] + ' average', tick: names[x.weekday], hi: w.busiest && w.busiest.weekday === x.weekday })), 'var(--ins-habit)', 'Avg per day')}${tipBox('weekday', row ? `<b>${full[row.weekday]}</b> — <b>${row.average}</b> completed on average (${row.total} over ${plural(row.occurrences, full[row.weekday])})` : 'Tap a bar. Average completions on each weekday in range.')}`;
+  }
+
+  /* ---- page ---- */
+  function skeleton() {
+    return `<div class="ins-skel" role="status" aria-busy="true" aria-label="Loading your Insights"><i></i><i></i><i></i><span>Reading your goals, habits and tasks…</span></div>`;
+  }
+  const card = (cls, key, inner, play) => `<section class="lp-card ins-card ${cls || ''} ${play ? 'ins-play' : ''}" data-ins="${key}">${inner}</section>`;
   function viewInsights() {
-    const gs = goals(), hs = habits(), all = todos(), groups = tree();
-    const avg = list => list.length ? Math.round(list.reduce((n, x) => n + (Number(x) || 0), 0) / list.length) : 0;
-    const goalAvg = avg(gs.map(g => Number(g.progress) || 0));
-    const tracked = hs.filter(h => stats(h).consistency != null), habitAvg = avg(tracked.map(h => stats(h).consistency));
-    const done30 = all.filter(x => x.completed && Number(x.completedAt) >= Date.now() - 30 * 864e5).length;
-    const chapters = groups.reduce((n, g) => n + (Number(g.total) || 0), 0), chaptersDone = groups.reduce((n, g) => n + (Number(g.done) || 0), 0);
-    const chapterPct = chapters ? Math.round(chaptersDone / chapters * 100) : 0;
-    const unlocked = gs.reduce((n, g) => n + (g.achievements || []).length, 0);
+    const headEl = head('Insights', 'Your patterns', soundBtn() + closeBtn());
+    if (!storesReady && !goals().length && !habits().length && !todos().length) return headEl + skeleton();
+    const m = insModel = buildInsightsModel(), pl = ins.play, all = !!pl.all, r = m.range;
+    ins.play = {};
+    if (!m.hasAnyData) {
+      return headEl + patternDefs() + `<section class="ins-welcome ${all ? 'ins-play' : ''}"><div class="ins-welcome-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><strong>Nothing to chart yet</strong><p>Insights draws only what you record. Create a goal, add a habit or a To-Do, or open the Syllabus Tracker — charts, the activity heatmap and comparisons fill in as you use them.</p><div class="ins-inline"><button data-act="tab" data-tab="goals">Goals</button><button data-act="tab" data-tab="habits">Habits</button><button data-act="tab" data-tab="todo">To-do</button><button data-act="open-tracker">Open Tracker</button></div></section>` + insFooter(m);
+    }
+    const rangeBtns = m.ranges.map(k => `<button class="${r.key === k ? 'on' : ''}" data-act="ins-range" data-v="${k}" aria-pressed="${r.key === k}">${k === 'all' ? 'All' : k + 'd'}</button>`).join('');
+    const span = `<div class="ins-range"><div class="lp-seg sm" role="group" aria-label="Time range">${rangeBtns}</div><p class="ins-period" aria-live="polite"><b>${esc(fmtRange(r.from, r.to))}</b> · ${plural(r.days, 'day')}${r.clipped ? ' · history starts ' + esc(fmtD(m.dataStart)) : ''}${m.prevPeriod && r.hasPrev ? '<br><span>Compared with ' + esc(fmtRange(m.prevPeriod.from, m.prevPeriod.to)) + '</span>' : r.all ? '<br><span>No comparison for all time</span>' : '<br><span>Comparison needs history before ' + esc(fmtD(m.prevPeriod ? m.prevPeriod.from : r.from)) + '</span>'}</p></div>`;
+    const g = m.goals;
+    return headEl + patternDefs() + span + `<div class="ins-metrics-wrap ${all ? 'ins-play' : ''}">${overview(m)}</div>` +
+      card('', 'activity', secHead('Activity trend', fmtRange(r.from, r.to)) + activityChart(m, all), all || pl.activity) +
+      card('', 'heat', secHead('Activity heatmap', 'Days with recorded activity') + heatmap(m), all) +
+      card('', 'goals', secHead('Goal progress', 'Recorded progress over time') + goalsChart(m) + (g.rows.length ? `<h3 class="ins-h3">Compare goals <small>progress now · change over ${esc(rangeName(r))}</small></h3>${goalRowsHtml(m)}<div class="ins-inline"><button data-act="tab" data-tab="goals">All goals</button></div>` : '<div class="ins-inline"><button data-act="new-goal">Create a goal</button></div>'), all || pl.goals) +
+      card('', 'habits', secHead('Habit consistency', 'Completed ÷ scheduled occurrences') + habitsChart(m) + (m.habits.rows.some(x => x.consistency != null) ? `<h3 class="ins-h3">By habit <small>consistency · streak · trend</small></h3>${habitRowsHtml(m)}` : '') + '<div class="ins-inline"><button data-act="tab" data-tab="habits">All habits</button></div>', all) +
+      card('', 'tasks', secHead('To-Do completion', 'Real statuses and due dates') + tasksPanel(m), all) +
+      card('', 'syllabus', secHead('Syllabus progress', 'Syllabus Tracker chapters') + syllabusPanel(m), all) +
+      card('', 'patterns', secHead('Comparisons & patterns', 'Only what your records can prove') + compareTable(m) + `<h3 class="ins-h3">Patterns</h3>${patterns(m)}<h3 class="ins-h3">Weekday rhythm</h3>${weekdayChart(m)}`, all) + insFooter(m, all);
+  }
+  function insFooter(m) {
     const planCount = (() => { try { return window.SheeshCore2 ? window.SheeshCore2.plansIn('').length : 0; } catch (_) { return 0; } })();
-    const goalRows = gs.slice().sort((a, b) => (Number(b.progress) || 0) - (Number(a.progress) || 0)).slice(0, 8)
-      .map(g => `<button class="lp-row sm" data-act="open-goal" data-id="${esc(g.id)}"><span class="lp-row-main"><strong>${esc(g.title)}</strong><small>${esc(g.area || 'Goal')}${g.targetDate ? ' · ' + dueLabel(g.targetDate) : ''}</small>${bar(Number(g.progress) || 0, g.color || 'var(--lp-brand)')}</span><span class="lp-pill">${Number(g.progress) || 0}%</span></button>`).join('');
-    const habitRows = tracked.slice().sort((a, b) => stats(b).consistency - stats(a).consistency).slice(0, 8)
-      .map(h => `<div class="lp-row sm"><button class="lp-row-main" data-act="open-habit" data-id="${esc(h.id)}"><strong>${esc(h.title)}</strong><small>${stats(h).streak} streak · ${stats(h).missed} missed</small>${bar(stats(h).consistency, h.color || 'var(--lp-brand)')}</button><span class="lp-pill">${stats(h).consistency}%</span></div>`).join('');
-    return head('Insights', 'Your patterns', soundBtn() + closeBtn()) +
-      `<section class="lp-hero wide"><div class="lp-hero-stat"><b>${goalAvg}%</b><span>Average goal progress</span></div><div class="lp-hero-stat"><b>${habitAvg}%</b><span>Habit consistency</span></div></section>
-      <section class="lp-hero wide"><div class="lp-hero-stat"><b>${done30}</b><span>To-Dos done · 30 days</span></div><div class="lp-hero-stat"><b>${chapterPct}%</b><span>Syllabus ${chaptersDone}/${chapters}</span></div></section>
-      <section class="lp-sec"><div class="lp-sec-h"><h2>Goals</h2><span><button data-act="tab" data-tab="goals">All goals</button></span></div>${goalRows || '<p class="lp-muted pad">Create a goal to start tracking direction.</p>'}</section>
-      <section class="lp-sec"><div class="lp-sec-h"><h2>Habits</h2><span><button data-act="tab" data-tab="habits">All habits</button></span></div>${habitRows || '<p class="lp-muted pad">Habit consistency appears once a habit has scheduled days.</p>'}</section>
-      <section class="lp-card"><div class="lp-card-h"><strong>Syllabus Tracker</strong><small>${chaptersDone}/${chapters} chapters</small></div>${bar(chapterPct)}<p class="lp-muted pad">Subject links count every chapter, including ones you add later.</p><div class="lp-inline"><button data-act="link-tracker">Link to a goal</button><button data-act="open-tracker">Open Tracker</button></div></section>
-      <section class="lp-card"><div class="lp-card-h"><strong>Plans</strong><small>${planCount ? planCount + ' page' + (planCount > 1 ? 's' : '') : 'nothing yet'}</small></div><p class="lp-muted pad">Projects, trips and bucket lists live in Plans — still one tap away.</p><div class="lp-inline"><button data-act="tab" data-tab="plans">Open Plans</button></div></section>
-      <section class="lp-card"><div class="lp-card-h"><strong>How progress is counted</strong><small>${unlocked} achievements</small></div><p class="lp-muted pad">Each linked activity counts once at equal weight — milestones, subgoals, goal tasks, Tracker chapters and habit occurrences. Reopening an activity lowers progress instead of double counting.</p></section>`;
+    const unlocked = goals().reduce((n, g) => n + (g.achievements || []).length, 0);
+    return `<section class="lp-card"><div class="lp-card-h"><strong>Plans</strong><small>${planCount ? planCount + ' page' + (planCount > 1 ? 's' : '') : 'nothing yet'}</small></div><p class="lp-muted pad">Projects, trips and bucket lists live in Plans — still one tap away.</p><div class="lp-inline"><button data-act="tab" data-tab="plans">Open Plans</button></div></section>
+      <section class="lp-card"><div class="lp-card-h"><strong>How progress is counted</strong><small>${unlocked} achievements</small></div><p class="lp-muted pad">Each linked activity counts once at equal weight — milestones, subgoals, goal tasks, Tracker chapters and habit occurrences. Reopening an activity lowers progress instead of double counting.</p>
+      <details class="ins-how"><summary>How Insights calculates every number</summary><ul>
+        <li><b>Days</b> are your device's local calendar days; timestamps are converted to local time before they are placed on a day.</li>
+        <li><b>Habit consistency</b> = completed ÷ scheduled occurrences of active habits. Today is pending until done, never missed; future days and archived habits are ignored.</li>
+        <li><b>Tasks completed</b> = To-Dos marked done with a completion time on that day. Reopened To-Dos are not counted. To-Dos linked to a Tracker chapter count under Syllabus, so nothing is counted twice.</li>
+        <li><b>Syllabus</b> = chapters done ÷ all chapters. The timeline places a chapter on the day of its latest completion event.</li>
+        <li><b>Goal milestones</b> = milestone, subgoal and goal-task achievements. Goal tasks that mirror a To-Do or habit are skipped (already counted there).</li>
+        <li><b>Goal progress</b> uses the goal's own recorded progress history; a goal needs two recorded changes to draw a line.</li>
+        <li><b>Comparisons</b> need records that start on or before the previous period; otherwise you see "Not enough data yet". Deleted items have no history to show.</li>
+      </ul></details></section>`;
+  }
+
+  /* ---- insights runtime: count-up, selection ---- */
+  function runInsightsMotion() {
+    ins.tweens.forEach(id => cancelAnimationFrame(id)); ins.tweens = [];
+    if (reduceMotion()) return;
+    root.querySelectorAll('.ins-play [data-count]').forEach(el => {
+      const target = Number(el.dataset.count), suffix = el.dataset.suffix || '', finalText = el.textContent;
+      if (!Number.isFinite(target)) return;
+      const t0 = performance.now(), dur = 700, from = 0;
+      el.textContent = from + suffix;
+      const step = now => {
+        if (!el.isConnected) return;
+        const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        if (k >= 1) { el.textContent = finalText; return; }
+        el.textContent = Math.round(from + (target - from) * e) + suffix;
+        ins.tweens.push(requestAnimationFrame(step));
+      };
+      ins.tweens.push(requestAnimationFrame(step));
+    });
+  }
+  function selectPoint(chart, key) {
+    if (!insModel) return;
+    ins.sel[chart] = key;
+    root.querySelectorAll(`.ins-pt[data-chart="${chart}"]`).forEach(g => g.classList.toggle('sel', g.dataset.i === String(key)));
+    const tip = root.querySelector(`.ins-tip[data-tip="${chart}"]`), m = insModel; if (!tip) return;
+    const i = Number(key);
+    if (chart === 'activity') tip.innerHTML = activityTip(m.activity.buckets[i], m.activity.cats.includes(ins.cat) ? ins.cat : 'all');
+    else if (chart === 'habits') tip.innerHTML = habitTip(m.habits.buckets[i]);
+    else if (chart === 'goals') tip.innerHTML = goalTip(m, String(key)) || tip.innerHTML;
+    else if (chart === 'tasks') { const b = m.tasks.buckets[i]; tip.innerHTML = `<b>${esc(bucketLabel(b))}</b> — <b>${b.completed}</b> completed`; }
+    else if (chart === 'syllabus') { const c = m.syllabus.cumulative[i]; tip.innerHTML = `<b>${esc(bucketLabel(c))}</b> — <b>${c.cumulative}</b> dated chapters completed so far`; }
+    else if (chart === 'weekday') { const x = m.weekdays.rows[i], full = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][x.weekday]; tip.innerHTML = `<b>${full}</b> — <b>${x.average}</b> completed on average (${x.total} over ${plural(x.occurrences, full)})`; }
+    tip.classList.remove('flash'); void tip.offsetWidth; tip.classList.add('flash');
   }
 
   function metricSheet(g) {
@@ -400,6 +740,11 @@
     if (!['todo', 'calendar', 'habits', 'goals', 'insights', 'plans', 'tracker'].includes(state.tab)) state.tab = 'todo';
     const scroller = root.querySelector('.lp-main'), keep = scroller ? scroller.scrollTop : 0;
     let body = '', sub = false;
+    const showingInsights = !state.goalId && !state.habitId && state.tab === 'insights';
+    if (showingInsights && !ins.shown) { ins.play = { all: true }; ins.enteredAt = Date.now(); }
+    // the stores finish loading just after entry: if that changes the page, play once more on the settled data
+    else if (showingInsights && Date.now() - (ins.enteredAt || 0) < 800 && !Object.keys(ins.play).length) ins.play = { all: true };
+    ins.shown = showingInsights;
     try {
       if (state.goalId) { const g = G()?.get?.(state.goalId); if (g) { body = viewGoal(g); sub = true; celebrate(g); } else state.goalId = ''; }
       else if (state.habitId) { const h = H()?.get?.(state.habitId); if (h) { body = viewHabit(h); sub = true; } else state.habitId = ''; }
@@ -407,9 +752,16 @@
     } catch (error) { console.error('Lyf Pro render failed', error); body = empty('Something went wrong', 'Close and reopen Lyf Pro. Your data is untouched.'); }
     const tabs = [['todo', 'To-do'], ['calendar', 'Calendar'], ['habits', 'Habits'], ['goals', 'Goals'], ['insights', 'Insights']];
     const idx = Math.max(0, tabs.findIndex(t => t[0] === ({ plans: 'insights', tracker: 'insights', tasks: 'todo', today: 'todo' }[state.tab] || state.tab)));
-    root.innerHTML = `<div class="lp"><main class="lp-main" tabindex="-1"><div class="lp-page ${sub ? 'sub' : ''}">${body}</div></main>
+    const html = `<div class="lp"><main class="lp-main" tabindex="-1"><div class="lp-page ${sub ? 'sub' : ''}">${body}</div></main>
       ${state.goalId ? `<nav class="lp-goal-dock" aria-label="Goal detail sections"><button class="${state.goalPane === 'overview' ? 'on' : ''}" data-act="goal-pane" data-pane="overview">◉ <span>Overview</span></button><button class="${state.goalPane === 'tasks' ? 'on' : ''}" data-act="goal-pane" data-pane="tasks">☑ <span>Tasks</span></button><button class="lp-goal-add" data-act="goal-add-menu" aria-label="Add to goal">${I.plus}</button></nav>` : `<nav class="lp-dock" aria-label="Lyf Pro sections" style="--n:${tabs.length};--i:${idx}"><i class="lp-dock-ink"></i>${tabs.map(([k, l]) => `<button class="${(state.tab === k || (k === 'insights' && state.tab === 'plans')) && !sub ? 'on' : ''}" data-act="tab" data-tab="${k}" aria-label="${l}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`}</div>`;
+    // A background refresh that would paint the identical Insights page leaves the DOM alone: no restarted
+    // animation, no scroll jump. (`ins-play` is ignored in the comparison.)
+    const insKey = showingInsights ? html.replace(/ ins-play/g, '') : '';
+    if (showingInsights && insKey === lastInsightsKey && root.querySelector('.ins-card, .ins-welcome')) return;
+    lastInsightsKey = insKey;
+    root.innerHTML = html;
     const main = root.querySelector('.lp-main'); if (main) main.scrollTop = keep;
+    if (showingInsights) runInsightsMotion();
   }
 
   /* ----------------------------------------------------------------- sheets */
@@ -521,6 +873,18 @@
     back: () => { back(); },
     'sheet-close': closeSheet,
     'open-tracker': () => window.ShytphoneOpenApp?.('records'),
+    'ins-range': d => { ins.range = d.v === 'all' ? 'all' : Number(d.v); ins.sel = {}; ins.play = { all: true }; render(); },
+    'ins-cat': d => { ins.cat = d.v; ins.sel.activity = null; ins.play = { activity: true }; render(); },
+    'ins-goal': d => { ins.goal = d.id; ins.sel.goals = null; ins.play = { goals: true }; render(); },
+    'ins-pt': d => selectPoint(d.chart, d.i),
+    'ins-day': d => {
+      const cell = insModel && insModel.heat.cells.find(c => c.date === d.date); if (!cell) return;
+      ins.sel.day = d.date;
+      root.querySelectorAll('.ins-hc[data-date]').forEach(b => { const on = b.dataset.date === d.date; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); });
+      const tip = root.querySelector('.ins-tip[data-tip="day"]'); if (tip) { tip.innerHTML = dayTip(cell); tip.classList.remove('flash'); void tip.offsetWidth; tip.classList.add('flash'); }
+    },
+    'ins-todo': d => { state.tab = 'todo'; state.todoView = d.v; state.goalId = state.habitId = ''; state.stack = []; render(); },
+    'link-tracker-goal': d => { state.stack.push({ g: state.goalId, h: state.habitId, t: state.tab }); state.goalId = d.id; state.goalPane = 'overview'; state.habitId = ''; render(); trackerPicker(G().get(d.id)); },
     'open-goal': d => { if (!d.id || d.id === 'undefined' || d.id === 'null') { toast('That goal is being repaired — reopen Lyf Pro', 'warn'); return; } state.stack.push({ g: state.goalId, h: state.habitId, t: state.tab }); state.goalId = d.id; state.goalPane = 'overview'; state.habitId = ''; closeSheet(); render(); },
     'open-habit': d => { state.stack.push({ g: state.goalId, h: state.habitId, t: state.tab }); state.habitId = d.id; state.goalId = ''; closeSheet(); render(); },
     fold: d => { state.expanded.has(d.id) ? state.expanded.delete(d.id) : state.expanded.add(d.id); render(); },
@@ -564,7 +928,12 @@
     },
     'habit-link-toggle': d => { const g = G().get(state.goalId), h = H().get(d.id); H().setGoal(h.id, h.goalId === g.id ? '' : g.id); sfx.confirm(); A['link-habit'](); render(); },
     'habit-create-for-goal': () => { const gid = state.goalId; habitSheet(null, { goalId: gid }, () => {}); },
-    'link-tracker': () => trackerPicker(G().get(state.goalId)),
+    'link-tracker': () => {
+      const g = state.goalId && G().get(state.goalId);
+      if (g) return trackerPicker(g);
+      const all = goals();   // from Insights there is no open goal: pick the goal to link first
+      sheet('Link Tracker to a goal', all.length ? all.map(x => `<button type="button" class="lp-pick" data-act="link-tracker-goal" data-id="${esc(x.id)}">${I.goals}<span>${esc(x.title)}</span></button>`).join('') : '<p class="lp-note">Create a goal first, then link a Tracker subject or chapter to it.</p>', null, { noSubmit: true });
+    },
     'tracker-toggle': d => { const g = G().get(state.goalId), cur = trackerLinks(g.id).some(l => l.kind === d.kind && l.id === d.id); R().setGoalLink(d.kind, d.id, cur ? '' : g.id, g.title); sfx.confirm(); G().recalculate(); trackerPicker(G().get(g.id)); render(); },
     'tracker-general-toggle': d => { const g = G().get(state.goalId), current = g.linkedTrackers || [], exists = current.some(x => x.kind === d.kind && x.id === d.id), info = listLinkableTrackers().find(x => x.kind === d.kind && x.id === d.id), linkedTrackers = exists ? current.filter(x => !(x.kind === d.kind && x.id === d.id)) : info ? [...current, info] : current; G().upsert({ id: g.id, linkedTrackers }); sfx.confirm(); trackerPicker(G().get(g.id)); render(); },
     'unlink-general-tracker': d => { const g = G().get(state.goalId); G().upsert({ id: g.id, linkedTrackers: (g.linkedTrackers || []).filter(x => !(x.kind === d.kind && x.id === d.id)) }); toast('Tracker unlinked — its data is kept'); render(); },
@@ -627,6 +996,10 @@
     try { fn(el.dataset, e); } catch (error) { console.error('Lyf Pro action failed', el.dataset.act, error); toast('That did not work. Nothing was lost.', 'warn'); }
   });
 
+  root.addEventListener('keydown', e => {   // chart points are focusable <g role="button">: Enter / Space select them
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('ins-pt')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+  });
+
   /* -------------------------------------------------------------- lifecycle */
   function back(forceRender) {
     if (sheetEl) { closeSheet(); return true; }
@@ -634,7 +1007,7 @@
     if (forceRender) render();
     return false;
   }
-  function open() { state.open = true; root.classList.remove('hidden'); render(); ensureSharedStores(()=>{if(state.open){render();migrateLegacy(true)}}); }
+  function open() { state.open = true; root.classList.remove('hidden'); render(); ensureSharedStores(()=>{storesReady=true;if(state.open){render();migrateLegacy(true)}}); }
   function close() { state.open = false; closeSheet(); }
   let raf = 0;
   window.addEventListener('shytphone-data-changed', () => { if (!state.open || sheetEl || raf) return; raf = requestAnimationFrame(() => { raf = 0; render(); }); });
