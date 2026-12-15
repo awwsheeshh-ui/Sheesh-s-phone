@@ -43,6 +43,9 @@ import kotlin.math.sin
 class GalleryWidgetRenderer(private val context: Context) {
 
     companion object {
+        /** Width of one header action slot; the layout uses the same 46dp buttons. */
+        const val ACTION_SLOT_DP = 46f
+
         /**
          * Rows + header share for the older list designs (checklist / cards / minimal / habits), derived from the
          * real widget size in design units instead of a fixed 4 / 8 grid: ≈ 11 units per row under a 17 unit header.
@@ -231,11 +234,6 @@ class GalleryWidgetRenderer(private val context: Context) {
             for (i in 0 until rowIds.size) zones.add(Zone(legacyRowH.toInt(), rowIds[i]))
         }
         return Result(bmp, ArrayList(rowIds), ArrayList(zones))
-    }
-
-    companion object {
-        /** Width of one header action slot; the layout uses the same 46dp buttons. */
-        const val ACTION_SLOT_DP = 46f
     }
 
     /** Settings · Refresh · Add, drawn exactly where the provider's three tap zones sit. */
