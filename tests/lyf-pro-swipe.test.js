@@ -107,7 +107,7 @@ test('settings: gestures can be disabled or remapped and the choice survives a r
     sheet.querySelector('[name="right"]').value = 'none'; sheet.querySelector('[name="left"]').value = 'toggle';
     sheet.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     saved = JSON.parse(window.localStorage.getItem(PREFKEY));
-    assert.deepEqual(saved.swipe, { todo: true, goal: true, right: 'none', left: 'toggle' }, 'persisted under the user scope');
+    assert.deepEqual(saved.swipe, { todo: true, habit: true, goal: true, right: 'none', left: 'toggle' }, 'persisted under the user scope');
     swipe(window, rowFor(d, t.id), 160);
     assert.equal(window.ShytphoneTodos.list().find(x => x.id === t.id).completed, false, 'right = do nothing');
     swipe(window, rowFor(d, t.id), -160);
