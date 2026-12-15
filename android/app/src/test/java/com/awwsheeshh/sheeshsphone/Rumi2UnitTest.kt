@@ -52,6 +52,9 @@ class Rumi2UnitTest {
     @Test
     fun `rumi2 backup module validates exports and imports in merge and replace modes`() {
         var storedState = JSONObject().put("schemaVersion", 1).put("memories", org.json.JSONArray())
+            .put("sessions", org.json.JSONArray()).put("messages", org.json.JSONArray())
+            .put("alarms", org.json.JSONArray()).put("activityLog", org.json.JSONArray())
+            .put("nudgeHistory", org.json.JSONArray()).put("settings", JSONObject())
         var lastReplaceMode: Boolean? = null
         val gateway = object : BackupDataGateway {
             override fun getSnapshot(scope: String, feature: String): SheeshDatabaseHelper.SnapshotRecord? = null
@@ -85,6 +88,7 @@ class Rumi2UnitTest {
         }
 
         val mod = Rumi2BackupModule(gateway)
+        assertTrue("Rumi private companion state is mandatory for full backups", mod.required)
         val tmpDir = File(System.getProperty("java.io.tmpdir"))
         val payload = mod.exportData(BackupExportContext("default", "1.0.0", false, tmpDir))
         val entry = BackupModuleManifestEntry(
@@ -101,6 +105,8 @@ class Rumi2UnitTest {
             fingerprint = ""
         )
         assertTrue(mod.validatePayload(payload, entry).valid)
+        listOf("memories", "sessions", "messages", "alarms", "activityLog", "nudgeHistory")
+            .forEach { key -> assertTrue("Rumi export must include $key", JSONObject(payload.dataJson).has(key)) }
 
         // Corrupt payload is rejected
         val badPayload = payload.copy(dataJson = "{\"schemaVersion\": 0}")

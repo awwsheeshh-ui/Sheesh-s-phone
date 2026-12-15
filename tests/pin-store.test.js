@@ -92,7 +92,10 @@ test('a saved code verifies and is stored only as salt + hash', async () => {
   const row = await pin.getSettings();
   assert.equal(row.salt.length, 32);
   assert.equal(row.pinHash.length, 64);
-  assert.equal(JSON.stringify(row).includes('2468'), false, 'the PIN itself is never stored');
+  assert.equal(Object.hasOwn(row, 'pin'), false, 'the plaintext PIN has no database field');
+  assert.equal(row.pinHash, pin.hashPin('2468', row.salt, row.iterations), 'only the derived hash is stored');
+  assert.notEqual(row.salt, '2468');
+  assert.notEqual(row.pinHash, '2468');
   assert.equal(pin.verifyPin('2468', row), true);
   assert.equal(pin.verifyPin('1357', row), false);
   assert.equal(pin.verifyPin('24680', row), false);

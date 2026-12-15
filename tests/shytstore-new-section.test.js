@@ -39,7 +39,7 @@ test('new apps and pending updates feed New, and leave it once obtained', () => 
   // First successful refresh with apps is the baseline: nothing already listed is new.
   assert.match(storeJs, /prefs\.seeded=true;prefs\.known=ids\.slice\(\);prefs\.fresh=\[\];changed=true;/);
   // Apps that appear later become fresh.
-  assert.match(storeJs, /ids\.forEach\(id=>\{if\(!prefs\.known\.includes\(id\)\)\{prefs\.known\.push\(id\);prefs\.fresh\.push\(id\);changed=true\}\}\)/);
+  assert.match(storeJs, /ids\.forEach\(id=>\{if\(!prefs\.known\.includes\(id\)\)\{prefs\.known\.push\(id\);prefs\.fresh\.unshift\(id\);changed=true\}\}\)/);
   // Downloaded apps are pruned on every catalog refresh…
   assert.match(storeJs, /reconcileStoreNew\(mapped\.map\(app=>app\.id\),new Set\(mapped\.filter\(app=>\(app\.installed&&!storeNeedsUpdate\(app\)\)\|\|\(app\.moduleUpdate&&!storeModuleNeedsUpdate\(app\)\)\)\.map\(app=>app\.id\)\)\)/);
   // …the moment Android confirms the install…

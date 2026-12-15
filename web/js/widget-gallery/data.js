@@ -139,17 +139,28 @@
       const open = all.filter(t => !t.completed);
       const pick = {
         today: t => { const d = dueDate(t); return !d || d < tomorrow; },
+        overdue: t => { const d = dueDate(t); return !!d && d < today; },
         upcoming: t => { const d = dueDate(t); return d && d >= tomorrow; },
         starred: t => !!t.starred,
         all: () => true
-      }[opts.filter || 'today'] || (() => true);
+      }[opts.filter || 'all'] || (() => true);
       const rank = { high: 0, medium: 1, low: 2, none: 3 };
-      const tasks = open.filter(pick).sort((a, b) => (rank[a.priority || 'none'] - rank[b.priority || 'none']) || ((dueDate(a) || 9e15) - (dueDate(b) || 9e15)));
+      const byDue = (a, b) => ((dueDate(a) || 9e15) - (dueDate(b) || 9e15));
+      const sorter = opts.sort === 'alpha' ? (a, b) => String(a.title || '').localeCompare(String(b.title || ''))
+        : opts.sort === 'due' ? byDue : (a, b) => byDue(a, b) || (rank[a.priority || 'none'] - rank[b.priority || 'none']);
+      const tasks = open.filter(pick).sort(sorter);
       const doneToday = all.filter(t => t.completed && Number(t.completedAt) >= today.getTime()).length;
       const lists = this.lists();
-      const mapped = tasks.map(t => ({ id: t.id, title: String(t.title || 'Untitled'), due: t.due || '', overdue: !!(dueDate(t) && dueDate(t) < today), priority: t.priority || 'none', starred: !!t.starred, color: (lists.find(l => l.id === t.listId) || {}).color || '' }));
-      const justDone = opts.doneStyle === 'hide' ? [] : all.filter(t => t.completed && Number(t.completedAt) >= today.getTime()).slice(0, 3).map(t => ({ id: t.id, title: String(t.title || 'Untitled'), done: true, due: t.due || '' }));
-      return { tasks: mapped, justDone, remaining: tasks.length, doneToday, total: tasks.length + doneToday, empty: !all.length };
+      const listOf = t => lists.find(l => l.id === t.listId) || {};
+      const groupOf = t => { const d = dueDate(t); return !d ? 'No date' : d < today ? 'Previous' : d < tomorrow ? 'Today' : 'Upcoming'; };
+      const mapped = tasks.map(t => ({
+        id: t.id, title: String(t.title || 'Untitled'), due: t.due || '', dueISO: dueDate(t) ? dueDate(t).getTime() : 0,
+        overdue: !!(dueDate(t) && dueDate(t) < today), priority: t.priority || 'none', starred: !!t.starred,
+        color: listOf(t).color || '', listName: listOf(t).name || '', group: groupOf(t),
+        subs: (Array.isArray(t.subtasks) ? t.subtasks : []).slice(0, 12).map(x => ({ text: String(x.text || x.title || ''), done: !!x.done })).filter(x => x.text)
+      }));
+      const justDone = opts.doneStyle === 'hide' ? [] : all.filter(t => t.completed && Number(t.completedAt) >= today.getTime()).slice(0, 3).map(t => ({ id: t.id, title: String(t.title || 'Untitled'), done: true, due: t.due || '', subs: [], group: 'Today' }));
+      return { tasks: mapped, justDone, remaining: tasks.length, doneToday, total: tasks.length + doneToday, empty: !all.length, readAt: Date.now() };
     },
     toggle(id) {
       const api = root.ShytphoneTodos; if (!api) return false;
@@ -160,9 +171,21 @@
     add(title, opts) {
       const api = root.ShytphoneTodos; title = String(title || '').trim();
       if (!api || !title) return false;
-      const partial = { title, due: ymd(new Date()) };
-      if (opts && opts.listId && opts.listId !== 'all') partial.listId = opts.listId;
+      opts = opts || {};
+      const partial = { title, due: /^\d{4}-\d{2}-\d{2}$/.test(opts.due || '') ? opts.due : (opts.due === '' ? '' : ymd(new Date())) };
+      if (opts.listId && opts.listId !== 'all') partial.listId = opts.listId;
+      if (['high', 'medium', 'low'].includes(opts.priority)) partial.priority = opts.priority;
+      if (opts.notes) partial.notes = String(opts.notes).slice(0, 500);
       api.create(partial); return true;
+    },
+    /** Pull the latest tasks from the To-Do app's own storage (cloud sync when available). */
+    refresh(done) {
+      const api = root.ShytphoneTodos; let called = false;
+      const finish = ok => { if (called) return; called = true; try { notify('todo'); } catch (_) {} done && done(ok); };
+      if (api && typeof api.ensureLoaded === 'function') {
+        try { api.ensureLoaded(() => finish(true)); } catch (_) { finish(false); }
+        root.setTimeout(() => finish(true), 4000);   // offline: the local copy is already current
+      } else finish(!!api);
     }
   };
 
@@ -219,6 +242,7 @@
           id: g.id, title: String(g.title || 'Goal'), progress: Math.max(0, Math.min(100, Math.round(Number(g.progress) || 0))), done: !!g.done,
           color: /^#[0-9a-f]{3,8}$/i.test(g.color || '') ? g.color : '', target: g.targetDate || '',
           milestones: { done: ms.filter(m => m.done).length, total: ms.length, steps: ms.slice(0, 8).map(m => ({ title: String(m.title || ''), done: !!m.done })), next: next ? String(next.title || '') : '' },
+          banner: /^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(String(g.banner || '')) ? g.banner : '', icon: String(g.icon || '').slice(0, 4),
           achievements: (Array.isArray(g.achievements) ? g.achievements : []).slice(-4).reverse().map(a => ({ title: String(a.title || ''), at: a.at || '' }))
         };
       });
@@ -260,8 +284,19 @@
 
   /* --------------------------------------------------------------- samples */
   const samples = {
-    todo: () => ({ tasks: [{ id: 's1', title: 'Revise Cell Cycle notes', due: '', overdue: false, priority: 'high' }, { id: 's2', title: 'Physics PYQ set 4', due: '', overdue: false, priority: 'none' }, { id: 's3', title: 'Reply to Aarav', due: '', overdue: true, priority: 'none' }, { id: 's4', title: 'Plan weekend', due: '', overdue: false, priority: 'low' }], justDone: [{ id: 's0', title: 'Morning walk', done: true }], remaining: 4, doneToday: 2, total: 6, sample: true }),
-    habit: () => ({ habits: [{ id: 'h1', title: 'Read 20 pages', done: true, streak: 12, week: [1, 1, 0, 1, 1, 1, 1], target: 1 }, { id: 'h2', title: 'Workout', done: false, streak: 3, week: [1, 0, 1, 1, 0, 1, 0], target: 1 }, { id: 'h3', title: 'Drink water', done: true, streak: 31, week: [1, 1, 1, 1, 1, 1, 1], target: 1 }, { id: 'h4', title: 'Meditate', done: false, streak: 0, week: [0, 1, 0, 0, 1, 0, 0], target: 1 }], done: 2, total: 4, weekDays: [1, 2, 3, 4, 5, 6, 0], sample: true }),
+    todo: () => {
+      const day = n => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(0, 0, 0, 0); return d; };
+      const iso = d => ymd(d), mk = (id, title, n, extra) => Object.assign({ id, title, due: iso(day(n)), dueISO: day(n).getTime(), overdue: n < 0, priority: 'none', starred: false, color: '', listName: 'Study', subs: [], group: n < 0 ? 'Previous' : n === 0 ? 'Today' : 'Upcoming' }, extra || {});
+      return { tasks: [
+        mk('s1', 'Tissue', -3, { priority: 'high', subs: [{ text: 'Filling', done: false }, { text: 'Topic', done: false }] }),
+        mk('s2', 'Cell cycle Q', -3),
+        mk('s3', 'Physics PYQ set 4', 0, { subs: [{ text: 'Kinematics', done: true }, { text: 'Laws of motion', done: false }] }),
+        mk('s4', 'Reply to Aarav', 0, { listName: 'Personal' }),
+        mk('s5', 'Revise Genetics notes', 1),
+        mk('s6', 'Plan weekend trip', 3, { listName: 'Personal' }),
+        mk('s7', 'Chemistry mock test', 5, { priority: 'medium' })
+      ], justDone: [{ id: 's0', title: 'Morning walk', done: true, subs: [], group: 'Today' }], remaining: 7, doneToday: 2, total: 9, sample: true };
+    },    habit: () => ({ habits: [{ id: 'h1', title: 'Read 20 pages', done: true, streak: 12, week: [1, 1, 0, 1, 1, 1, 1], target: 1 }, { id: 'h2', title: 'Workout', done: false, streak: 3, week: [1, 0, 1, 1, 0, 1, 0], target: 1 }, { id: 'h3', title: 'Drink water', done: true, streak: 31, week: [1, 1, 1, 1, 1, 1, 1], target: 1 }, { id: 'h4', title: 'Meditate', done: false, streak: 0, week: [0, 1, 0, 0, 1, 0, 0], target: 1 }], done: 2, total: 4, weekDays: [1, 2, 3, 4, 5, 6, 0], sample: true }),
     goal: () => ({ goals: [{ id: 'g1', title: 'Finish NCERT Biology', progress: 64, milestones: { done: 4, total: 7, next: 'Genetics revision', steps: [{ title: 'Cell', done: true }, { title: 'Plant', done: true }, { title: 'Human', done: true }, { title: 'Genetics', done: true }, { title: 'Ecology', done: false }, { title: 'Evolution', done: false }, { title: 'Mock', done: false }] }, achievements: [{ title: 'Completed Human Physiology' }, { title: '7-day study streak' }], target: '' }, { id: 'g2', title: 'Run 10 km', progress: 40, milestones: { done: 2, total: 5, next: '7 km run', steps: [] }, achievements: [], target: '' }, { id: 'g3', title: 'Read 12 books', progress: 25, milestones: { done: 3, total: 12, next: '', steps: [] }, achievements: [], target: '' }], total: 3, sample: true }),
     syllabus: () => ({ subjects: [{ key: 'biology', name: 'Biology', done: 31, total: 38, pct: 82 }, { key: 'physics', name: 'Physics', done: 19, total: 30, pct: 63 }, { key: 'chemistry', name: 'Chemistry', done: 14, total: 33, pct: 42 }], overall: 62, unit: 'chapters', sample: true })
   };
@@ -278,6 +313,7 @@
   }
   /** Perform an interactive action coming from a widget. Returns true when the source app changed. */
   function act(type, action, id, extra) {
+    if (type === 'todo' && action === 'refresh') return todo.refresh(id);
     if (type === 'todo' && action === 'toggle') return todo.toggle(id);
     if (type === 'todo' && action === 'add') return todo.add(id, extra);
     if (type === 'habit' && action === 'toggle') return habit.toggle(id);

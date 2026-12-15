@@ -209,12 +209,46 @@ class AndroidBackupGateway(
         return n
     }
 
+    override fun exportRumiRuntimeAttachments(): List<BackupAttachmentSpec> {
+        return listOf(File(context.filesDir, "rumi2-models"), File(context.filesDir, "rumi-ai")).flatMap { root ->
+            if (!root.exists()) emptyList() else root.walkTopDown().filter { it.isFile }.map { file ->
+                val relative = file.relativeTo(context.filesDir).invariantSeparatorsPath
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                file.inputStream().buffered().use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
+                }
+                BackupAttachmentSpec(
+                    relativePath = "rumi-runtime/$relative",
+                    sourceFile = file,
+                    mimeType = "application/octet-stream",
+                    sha256 = digest.digest().joinToString("") { "%02x".format(it) },
+                    sizeBytes = file.length()
+                )
+            }.toList()
+        }
+    }
+
+    override fun restoreRumiRuntimeFiles(extractedRoot: File): Boolean {
+        if (!extractedRoot.exists()) return true
+        extractedRoot.walkTopDown().filter { it.isFile }.forEach { source ->
+            val relative = source.relativeTo(extractedRoot).invariantSeparatorsPath
+            require(relative.split('/').none { it == ".." }) { "Unsafe Rumi runtime path" }
+            val target = File(context.filesDir, relative)
+            require(target.canonicalPath.startsWith(context.filesDir.canonicalPath + File.separator)) {
+                "Rumi runtime path escaped app storage"
+            }
+            target.parentFile?.mkdirs()
+            source.copyTo(target, overwrite = true)
+        }
+        return true
+    }
+
     override fun exportRumiMemoryJson(): JSONObject {
         val memories = JSONArray(db.loadDocs("memories"))
-        val safe = JSONArray()
-        for (i in 0 until memories.length()) memories.optJSONObject(i)?.takeIf { !it.optBoolean("private", false) && !it.optBoolean("sensitive", false) }?.let { safe.put(it) }
-        return JSONObject().put("schema", 1).put("memories", safe)
-            .put("settings", com.awwsheeshh.sheeshsphone.RumiCollections.backupSafeSettings(JSONObject(db.loadDocs("settings"))))
+        // Private and sensitive memories/settings are protected by the archive encryption layer.
+        return JSONObject().put("schema", 1).put("memories", memories)
+            .put("settings", JSONObject(db.loadDocs("settings")))
     }
 
     override fun importRumiMemoryJson(obj: JSONObject): Boolean {

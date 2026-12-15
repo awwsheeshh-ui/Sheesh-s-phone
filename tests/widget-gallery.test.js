@@ -62,7 +62,7 @@ test('every widget type has at least four genuinely different designs', async ()
 test('customization engine clamps, preserves content and resets', async () => {
   const { engine, registry } = (await loadPure()).WidgetGallery;
   let cfg = engine.create('countdown.circle');
-  cfg = engine.patch(cfg, 'style.radius', 999); assert.equal(cfg.style.radius, 48);
+  cfg = engine.patch(cfg, 'style.radius', 999); assert.equal(cfg.style.radius, 32);
   cfg = engine.patch(cfg, 'style.accent', 'not-a-colour'); assert.equal(cfg.style.accent, registry.getDesign('countdown.circle').style.accent);
   cfg = engine.patch(cfg, 'style.bgOpacity', 40); assert.equal(cfg.style.bgOpacity, 40);
   assert.match(engine.cssVars(cfg), /--gw-bgop:0\.40/);
@@ -72,7 +72,7 @@ test('customization engine clamps, preserves content and resets', async () => {
   assert.equal(sw.opts.countdowns[0].title, 'Exam', 'content survives a design change');
   assert.equal(sw.style.accent, registry.getDesign('countdown.card').style.accent, 'styling follows the new design');
   const rs = engine.reset(cfg); assert.equal(rs.opts.countdowns[0].title, 'Exam'); assert.equal(rs.style.accent, registry.getDesign('countdown.circle').style.accent);
-  assert.equal(engine.normalize({ designId: 'nope' }).designId, 'todo.checklist', 'unknown designs never crash');
+  assert.equal(engine.normalize({ designId: 'nope' }).designId, 'todo.clean', 'unknown designs never crash');
   assert.equal(engine.patch(engine.create('analog.classic'), 'size', 'large').size, 'large');
   assert.equal(engine.create('todo.ring').size, 'medium'); assert.equal(engine.patch(engine.create('todo.ring'), 'size', 'small').size, 'medium', 'unsupported sizes fall back');
 });
@@ -113,7 +113,7 @@ test('quote rotation is deterministic and honours favourites', async () => {
 });
 
 /* -------------------------------------------------------------------------- rendering */
-test('all 36 designs render in every supported size, each with its own structure', () => {
+test('every design renders in every supported size, each with its own structure', () => {
   const { window } = makeApp(); const WG = window.WidgetGallery; const seen = new Map();
   for (const d of WG.registry.DESIGNS) {
     for (const size of d.sizes) {
@@ -145,11 +145,10 @@ test('Widget Gallery is registered, opens, and browsing lists every design', () 
   d.querySelector('[data-open="widgetGallery"]').click();
   const view = d.getElementById('widgetGalleryView'); assert.equal(view.classList.contains('hidden'), false);
   assert.ok(view.querySelectorAll('[data-open-design]').length >= 36, 'discover shows every design');
-  assert.equal(view.querySelectorAll('.wgx-nav [data-tab]').length, 5);
-  view.querySelector('[data-tab="categories"]').click();
-  assert.equal(view.querySelectorAll('.wgx-tile').length, 9);
-  view.querySelector('[data-cat="countdown"]').click();
-  assert.equal(view.querySelectorAll('[data-open-design]').length, 4);
+  assert.equal(view.querySelectorAll('.wgx-tabs-top [data-tab]').length, 4);
+  assert.equal(view.querySelectorAll('.wgx-chips [data-cat]').length, 10, 'All + nine categories');
+  view.querySelector('.wgx-chips [data-cat="countdown"]').click();
+  assert.equal(view.querySelectorAll('[data-open-design]').length, window.WidgetGallery.registry.designsOf('countdown').length);
   const input = view.querySelector('[data-search]'); input.value = 'flip'; input.dispatchEvent(new window.Event('input', { bubbles: true }));
   window.WidgetGallery.ui._state.query = 'flip';
   assert.equal(window.WidgetGallery.registry.search('flip')[0].id, 'digital.flip');
@@ -157,23 +156,27 @@ test('Widget Gallery is registered, opens, and browsing lists every design', () 
   window.close();
 });
 
-test('customise → save → add to home: instances keep their own settings and survive a restart', () => {
+test('customise → save → add to home: instances keep their own settings and survive a restart', async () => {
   const { window, d, errors } = makeApp({ initial: { [todoKey]: JSON.stringify(sampleTodos) } });
   const WG = window.WidgetGallery;
   d.querySelector('[data-open="widgetGallery"]').click();
   const view = d.getElementById('widgetGalleryView');
   view.querySelector('[data-open-design="todo.cards"]').click();
-  assert.ok(view.querySelector('.wgx.studio'), 'studio opens');
+  assert.ok(view.querySelector('.wgx-studio'), 'studio opens');
   assert.match(view.querySelector('[data-live]').innerHTML, /Revise optics/, 'live preview shows the real tasks');
   // live customisation: colour + slider + toggle update the preview immediately
+  const radius = view.querySelector('[data-path="style.radius"]'); radius.value = '5'; radius.dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.match(view.querySelector('[data-live]').innerHTML, /--gw-r:calc\(1cqmin \* 5\)/);
+  view.querySelector('[data-stab="colours"]').click();
   const accent = view.querySelector('[data-path="style.accent"]'); accent.value = '#00aa55'; accent.dispatchEvent(new window.Event('input', { bubbles: true }));
   assert.match(view.querySelector('[data-live]').innerHTML, /--gw-accent:#00aa55/);
-  const radius = view.querySelector('[data-path="style.radius"]'); radius.value = '5'; radius.dispatchEvent(new window.Event('input', { bubbles: true }));
-  assert.match(view.querySelector('[data-live]').innerHTML, /--gw-r:5px/);
-  view.querySelector('[data-seg="size"][data-v="large"]').click();
-  assert.equal(view.querySelector('.wgx-live-w').dataset.size, 'large');
-  // reset returns to defaults, then customise again
+  view.querySelector('.wgx-sizes [data-size="large"]').click();
+  assert.equal(view.querySelector('.wgx-live').dataset.size, 'large');
+  assert.equal(WG.ui._state.studio.cfg.size, 'large');
+  // reset asks for confirmation (unsaved changes), then returns to defaults
   view.querySelector('[data-act="reset"]').click();
+  assert.ok(view.querySelector('.wgx-sheet'), 'reset asks before discarding unsaved changes');
+  view.querySelector('.wgx-sheet [data-v="1"]').click(); await new Promise(r => setTimeout(r, 0));
   assert.match(view.querySelector('[data-live]').innerHTML, new RegExp('--gw-accent:' + WG.registry.getDesign('todo.cards').style.accent));
   const accent2 = view.querySelector('[data-path="style.accent"]'); accent2.value = '#00aa55'; accent2.dispatchEvent(new window.Event('input', { bubbles: true }));
   // install the same design twice with different settings

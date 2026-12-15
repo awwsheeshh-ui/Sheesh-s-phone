@@ -2,9 +2,16 @@
 
 Sheesh Backup Engine is the permanent, modular, offline-first backup and restore subsystem for **Sheesh's Phone** (`com.awwsheeshh.sheeshsphone`, Capacitor 6 + Kotlin Android).
 
+## Supabase Cloud Project Configuration
+- Project URL: `https://brodixnlinnprfhfqjys.supabase.co`.
+- Client key: Supabase publishable key, stored in `SupabaseBackupConfig.kt`; it is public client configuration, not a secret.
+- Private bucket: `sheesh-cloud-backups`; metadata table: `public.sheesh_cloud_backups`.
+- Cloud authorization must always use a signed-in Supabase Auth user and owner-scoped RLS. Never embed a service-role key in the app.
+- Supabase email/password authentication is optional and should only be prompted when the user starts a cloud backup or restore action; it must not gate app launch.
+
 ## Goals & Guarantees
 - **100% Offline-First:** Local backups, encrypted archives, restoration, inspection, and SAF import/export work completely offline with zero network dependency.
-- **Modular & Extensible:** Every persistent feature registers a `BackupModule` in `BackupRegistry` without rewriting core engine code.
+- **Complete workspace coverage:** A full backup MUST include every user-created or user-configured persistent datum owned by every installed Sheesh's Phone app/feature, including private/secret stores, app-private files, media binaries, databases, preferences, progress, links, relationships, caches that contain user state, companion state, and future app data. No privacy-category exclusions, no `selectedModules` filtering in the Cloud Backup full-snapshot flow, and no silent omission. OS credentials/tokens that cannot safely migrate must be re-authenticated on the destination device; their non-secret configuration and account association must still be included. Regenerable installation artifacts may be rebuilt only when they are byte-for-byte reproducible and not user data; this must be explicitly identified in the restore report.
 - **Versioned & Forward/Backward Safe:** Deterministic `.sheeshbackup` ZIP archives carry `backup_format`, `app_id`, `app_version`, module `schema_version`s, SHA-256 checksums, and encryption metadata.
 - **Atomic & Non-Destructive Restore:** 11-step restore workflow validates checksums, decrypts/authenticates AES-256-GCM payloads, creates an automatic local pre-restore safety snapshot, runs sequential migrations, restores inside SQLite transactions, and rolls back automatically on failure.
 - **Incremental Chain Support:** Per-module SHA-256 fingerprints detect unchanged state, skip redundant automatic backups, store delta-only archives linked via `base_backup_id` and `parent_backup_id`, enforce deletion guards against orphaned dependents, and cap chain depth (`MAX_INCREMENTAL_CHAIN_DEPTH = 7`) before creating a fresh full snapshot.
@@ -22,7 +29,7 @@ Sheesh Backup Engine is the permanent, modular, offline-first backup and restore
 - `BackupStorageProvider.kt` — Provider contract (`listBackups`, `saveBackup`, `resolveBackupFile`, `deleteBackup`, `getDependentBackupIds`).
 - `LocalBackupProvider.kt` — App-private `filesDir/backups` storage + Android SAF stream import/export.
 - `GoogleDriveBackupProvider.kt` — Optional Google Drive REST v3 provider restricted strictly to hidden `appDataFolder` (`https://www.googleapis.com/auth/drive.appdata`).
-- `BackupModulesBuiltin.kt` — All 18 registered built-in modules covering every persistent Sheesh's Phone feature.
+- `BackupModulesBuiltin.kt` — Built-in modules plus the complete-store discovery/coverage audit. Cloud full snapshots must fail closed when any registered app data source, private store, attachment root, or media collection is not covered.
 - `AndroidBackupGateway.kt` — Production adapters over `SheeshDatabaseHelper`, `RumiPreferences`, `RumiToolkitPreferences`, and `AndroidDriveAuthClient`.
 - `BackupScheduler.kt` — WorkManager `SheeshAutoBackupWorker` supporting `MANUAL`, `DAILY`, and `WEEKLY` schedules with Wi-Fi / charging / battery constraints.
 - `SheeshBackupPlugin.kt` — Capacitor 6 plugin bridge (`window.SheeshPlatform.backup`).
@@ -45,9 +52,9 @@ Sheesh Backup Engine is the permanent, modular, offline-first backup and restore
 | `rumi_customizations` | 75 | Rumi Home identity, user nickname, personality traits, wardrobe, saved outfits, per-app profiles, size, opacity, position, mood (depends on `rumi_config`) |
 | `rumi_toolkit` | 80 | Rumi Radial Toolkit 6-slot configuration & open gesture (depends on `rumi_config`) |
 | `rumi_daily_reports` | 85 | Rumi Daily check-in snapshots & pending reports (per account) |
-| `rumi_ai_diagnostics` | 90 | Rumi local-AI acceptance report & diagnostics — phase results, SoC/backend, latency, memory, battery. The 2.59 GB model file is never backed up; `passed` is recomputed from the phases on save and import, and imported reports are flagged `restoredFromBackup` so they cannot verify a device that never ran the gate. See `docs/RUMI_LOCAL_AI.md` |
-| `rumi2_state` | 92 | Rumi 2.0 companion state from `rumi2.db` (memory, alarms and sessions); excludes private memories and large model binaries |
-| `rumi_memory` | 95 | Ordinary Rumi memories and consent switches; private/sensitive memories and device-only state are excluded |
+| `rumi_ai_diagnostics` | 90 | Rumi local-AI diagnostics and model/runtime assets, including local model binaries and their metadata; imported diagnostics remain marked as restored and cannot attest to a device-specific acceptance run. |
+| `rumi2_state` | 92 | All Rumi 2.0 companion state from `rumi2.db`, including private memories, every session and message, alarms, activity/undo log, nudge history, settings and companion-owned persisted files; app-private `rumi2-models/` and `rumi-ai/` model/runtime trees (including model cache files) are exported as checksummed encrypted attachments and restored to app-private storage. |
+| `rumi_memory` | 95 | All Rumi memories, private/sensitive memories, review inbox, chat, outbox, nudge state, consent switches and device-only persisted state. |
 
 ## Archive Layout (`.sheeshbackup`)
 ```text
@@ -63,12 +70,13 @@ archive.sheeshbackup (ZIP)
     └── music/... (or .enc)
 ```
 
-## Module `rumi_memory` (schema 1)
-Ordinary Rumi memories and consent switches only. Private/sensitive memories, review inbox, chat, outbox,
-nudge state and "don't suggest" rules are device-only (`noBackupFilesDir/rumi-private/`) and never exported.
-Import merges by id (newer `updatedAt`), drops private/sensitive items, never enables implicit learning.
-See `docs/RUMI_MEMORY.md`.
+## Complete-data and future-feature contract
 
+Cloud Backup is a full workspace snapshot, not a curated export. It must include every persistent app-owned data source, including private/secret stores and all media/attachment bytes. The previous Rumi-private exclusions and local-AI model omission are retired: Rumi 2.0 private memories, every session/message, alarms, activity/undo history, nudge history and settings are exported/restored; Rumi 1.0 private/sensitive memories and settings are no longer filtered; and the actual model-store roots `filesDir/rumi2-models/` and `filesDir/rumi-ai/` (including nested cache files) are captured as archive attachments. The Android platform backup-rule XMLs keep excluding these paths from OS-level Auto Backup and device transfer (those channels are not encrypted with the user's portable password), so companion-private data leaves the device only inside a Sheesh archive the user created. The encrypted archive must be portable across devices; Android Keystore-only encryption is not acceptable for a cloud backup. Secret content and private companion state are encrypted before upload. Authentication tokens and hardware-bound secrets are never copied as plaintext; restore must re-authenticate/re-provision them while retaining all restorable configuration and clearly reporting the action.
+
+Future apps are automatically included by a mandatory app-data registration contract: each feature declares its persistent stores, attachment roots and export/import adapter in the central registry. The build/CI coverage audit must fail if a persistent store is discovered without an adapter. Cloud full backup must fail closed and list missing stores rather than report success with omissions. New app modules must be picked up by registry discovery without a manual cloud-provider allowlist. Unknown future module payloads must be preserved losslessly when restoring on older app versions.
+
+Selective restore may remain available as a user-selected restore operation, but it must never change the completeness of a created full cloud archive. Media is stored as content-addressed encrypted archive entries; metadata-only Gallery/Music backup is not sufficient.
 
 ## Rumi mascot selection
 

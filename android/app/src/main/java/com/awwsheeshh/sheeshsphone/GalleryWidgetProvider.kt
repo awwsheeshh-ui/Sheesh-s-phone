@@ -36,19 +36,14 @@ abstract class GalleryWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_TOGGLE = "com.awwsheeshh.sheeshsphone.GALLERY_TOGGLE"
         const val ACTION_TICK = "com.awwsheeshh.sheeshsphone.GALLERY_TICK"
-        /** Refresh button: re-reads this widget's stored snapshot and redraws it in place. */
-        const val ACTION_REFRESH = "com.awwsheeshh.sheeshsphone.GALLERY_REFRESH"
         const val EXTRA_INSTANCE = "gwInstance"
         const val EXTRA_ITEM = "gwItem"
-        const val EXTRA_WIDGET_ID = "gwWidgetId"
-        const val EXTRA_WIDGET_ACTION = "sheeshWidgetAction"
         private const val MAX_PIXELS = 1_000_000
 
         private val PROVIDERS: List<Class<*>> = listOf(
             GalleryWidgetSmall::class.java, GalleryWidgetMedium::class.java, GalleryWidgetLarge::class.java,
             TodoWidgetProvider::class.java, CountdownWidgetProvider::class.java
         )
-        private val HIT_IDS = intArrayOf(R.id.gw_hit_1, R.id.gw_hit_2, R.id.gw_hit_3, R.id.gw_hit_4, R.id.gw_hit_5, R.id.gw_hit_6, R.id.gw_hit_7, R.id.gw_hit_8)
 
         fun placedIds(context: Context): List<Pair<Int, Class<*>>> {
             val manager = AppWidgetManager.getInstance(context)
@@ -75,38 +70,58 @@ abstract class GalleryWidgetProvider : AppWidgetProvider() {
             "analog", "digital" -> "clock"; else -> "widgetGallery"
         }
 
-        private fun openApp(context: Context, request: Int, route: String, action: String? = null, editInstance: String? = null): PendingIntent {
+        private fun openApp(context: Context, request: Int, route: String): PendingIntent {
             val launch = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra("sheeshWidgetRoute", route)
-                if (action != null) putExtra(EXTRA_WIDGET_ACTION, action)
-                if (editInstance != null) putExtra("sheeshWidgetEdit", editInstance)
-                data = android.net.Uri.parse("sheeshwidget://open/$route/$request")
             }
             return PendingIntent.getActivity(context, request, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
 
+        /**
+         * The size (dp) the launcher gives this widget *right now*. API 31+ reports the exact list of sizes
+         * (OPTION_APPWIDGET_SIZES); older launchers only report min/max, where the current orientation decides which
+         * pair is the real one. Nothing is assumed about the launcher grid: when a launcher reports nothing we fall back
+         * to the nominal size of the provider class (2×2 / 4×2 / 4×4), not to a single hard-coded shape.
+         */
+        fun sizeDp(context: Context, opt: Bundle, provider: Class<*>): Pair<Float, Float> {
+            val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+            var wDp = 0f; var hDp = 0f
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                val sizes = opt.getParcelableArrayList<android.util.SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+                if (!sizes.isNullOrEmpty()) {
+                    val pick = if (portrait) sizes.minByOrNull { it.width } else sizes.maxByOrNull { it.width }
+                    if (pick != null) { wDp = pick.width; hDp = pick.height }
+                }
+            }
+            if (wDp <= 0f || hDp <= 0f) {
+                wDp = (if (portrait) opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) else opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)).toFloat()
+                hDp = (if (portrait) opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) else opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)).toFloat()
+            }
+            if (wDp <= 0f || hDp <= 0f) {
+                val nominal = when (provider) { GalleryWidgetSmall::class.java -> Pair(146f, 146f); GalleryWidgetLarge::class.java -> Pair(292f, 292f); else -> Pair(292f, 146f) }
+                if (wDp <= 0f) wDp = nominal.first
+                if (hDp <= 0f) hDp = nominal.second
+            }
+            return Pair(wDp, hDp)
+        }
+
         fun build(context: Context, manager: AppWidgetManager, widgetId: Int, provider: Class<*>): RemoteViews {
             val opt = manager.getAppWidgetOptions(widgetId)
-            val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
-            val wDp = (if (portrait) opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) else opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)).let { if (it > 0) it else 250 }
-            val hDp = (if (portrait) opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) else opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)).let { if (it > 0) it else 110 }
+            val (wDp, hDp) = sizeDp(context, opt, provider)
             val density = context.resources.displayMetrics.density
             var wPx = wDp * density; var hPx = hDp * density
-            var drawDensity = density
-            if (wPx * hPx > MAX_PIXELS) { val k = sqrt(MAX_PIXELS / (wPx * hPx)); wPx *= k; hPx *= k; drawDensity *= k }   // RemoteViews has a bitmap memory limit
-            val large = hDp >= 200
-            val views = RemoteViews(context.packageName, if (large) R.layout.gw_widget_large else R.layout.gw_widget)
-            val rows = if (large) 8 else 4
+            var drawDensity = density; var shrink = 1f
+            if (wPx * hPx > MAX_PIXELS) { shrink = sqrt(MAX_PIXELS / (wPx * hPx)); wPx *= shrink; hPx *= shrink; drawDensity *= shrink }   // RemoteViews has a bitmap memory limit
+            val views = RemoteViews(context.packageName, R.layout.gw_widget)
             val instanceId = GalleryWidgetStore.instanceIdFor(context, widgetId)
             val inst = GalleryWidgetStore.instance(context, instanceId)
-            val request = widgetId * 32
+            val request = widgetId * 64
+            views.removeAllViews(R.id.gw_hits)
 
             if (inst == null) {
                 views.setImageViewBitmap(R.id.gw_image, placeholder(context, wPx.toInt(), hPx.toInt(), drawDensity, instanceId != null))
                 views.setInt(R.id.gw_image, "setImageAlpha", 255)
-                for (i in 0 until 8) views.setViewVisibility(HIT_IDS[i], View.GONE)
-                views.setViewVisibility(R.id.gw_hit_header, View.GONE)
                 val configure = Intent(context, GalleryWidgetConfigActivity::class.java).apply {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId); flags = Intent.FLAG_ACTIVITY_NEW_TASK
                     data = android.net.Uri.parse("sheeshwidget://configure/$widgetId")
@@ -115,34 +130,30 @@ abstract class GalleryWidgetProvider : AppWidgetProvider() {
                 return views
             }
 
-            val result = GalleryWidgetRenderer(context).render(inst, max(1, wPx.toInt()), max(1, hPx.toInt()), drawDensity, rows, 0.2f)
+            // Older list designs lay out on a grid derived from the real size; Clean List computes its own rows.
+            val grid = GalleryWidgetRenderer.legacyGrid(inst, max(1, wPx.toInt()), max(1, hPx.toInt()))
+            val result = GalleryWidgetRenderer(context).render(inst, max(1, wPx.toInt()), max(1, hPx.toInt()), drawDensity, grid.first, grid.second)
             views.setImageViewBitmap(R.id.gw_image, result.bitmap)
             views.setInt(R.id.gw_image, "setImageAlpha", (255 * (inst.optJSONObject("style")?.optInt("opacity", 100) ?: 100) / 100))
             val route = routeFor(inst.optString("type"))
             views.setOnClickPendingIntent(R.id.gw_root, openApp(context, request, route))
             val interactive = inst.optString("type") == "todo" || inst.optString("type") == "habit"
-            views.setViewVisibility(R.id.gw_hit_header, if (interactive) View.VISIBLE else View.GONE)
-            if (interactive) views.setOnClickPendingIntent(R.id.gw_hit_header, openApp(context, request + 1, route))
-            /* Three real buttons, each with its own identity: this widget's settings, this widget's
-               refresh, and "add" which opens Lyf Pro's To-do composer (not the To-do list). */
-            val actionZones = intArrayOf(R.id.gw_hit_settings, R.id.gw_hit_refresh, R.id.gw_hit_plus)
-            actionZones.forEach { views.setViewVisibility(it, if (interactive) View.VISIBLE else View.GONE) }
             if (interactive) {
-                views.setOnClickPendingIntent(R.id.gw_hit_settings, openApp(context, request + 20, "widgetGallery", editInstance = instanceId))
-                val refresh = Intent(context, provider).apply {
-                    action = ACTION_REFRESH
-                    putExtra(EXTRA_WIDGET_ID, widgetId)
-                    data = android.net.Uri.parse("sheeshwidget://refresh/$widgetId")
+                // One transparent tap zone per drawn row, with exactly the height the renderer gave that row.
+                var used = 0
+                result.zones.forEachIndexed { i, z ->
+                    val zh = max(1, (z.heightPx / shrink).toInt()); used += zh
+                    val zone = RemoteViews(context.packageName, R.layout.gw_hit_zone)
+                    val bmp = Bitmap.createBitmap(1, zh, Bitmap.Config.ARGB_8888); bmp.density = Bitmap.DENSITY_NONE
+                    zone.setImageViewBitmap(R.id.gw_zone, bmp)
+                    val itemId = z.itemId
+                    if (itemId == null) zone.setOnClickPendingIntent(R.id.gw_zone, openApp(context, request + 1 + (i % 60), route))
+                    else {
+                        val toggle = Intent(context, provider).apply { action = ACTION_TOGGLE; putExtra(EXTRA_INSTANCE, instanceId); putExtra(EXTRA_ITEM, itemId); data = android.net.Uri.parse("sheeshwidget://toggle/$widgetId/$i") }
+                        zone.setOnClickPendingIntent(R.id.gw_zone, PendingIntent.getBroadcast(context, request + 1 + (i % 60), toggle, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                    }
+                    views.addView(R.id.gw_hits, zone)
                 }
-                views.setOnClickPendingIntent(R.id.gw_hit_refresh, PendingIntent.getBroadcast(context, request + 21, refresh, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-                views.setOnClickPendingIntent(R.id.gw_hit_plus, openApp(context, request + 22, "todo", action = "new-todo"))
-            }
-            for (i in 0 until 8) {
-                val itemId = if (interactive && i < rows) result.rowIds.getOrNull(i) else null
-                if (itemId == null) { views.setViewVisibility(HIT_IDS[i], if (interactive && i < rows) View.VISIBLE else View.GONE); if (interactive && i < rows) views.setOnClickPendingIntent(HIT_IDS[i], openApp(context, request + 2 + i, route)); continue }
-                views.setViewVisibility(HIT_IDS[i], View.VISIBLE)
-                val toggle = Intent(context, provider).apply { action = ACTION_TOGGLE; putExtra(EXTRA_INSTANCE, instanceId); putExtra(EXTRA_ITEM, itemId); data = android.net.Uri.parse("sheeshwidget://toggle/$widgetId/$i") }
-                views.setOnClickPendingIntent(HIT_IDS[i], PendingIntent.getBroadcast(context, request + 2 + i, toggle, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             }
             return views
         }
@@ -185,27 +196,6 @@ abstract class GalleryWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    /**
-     * The refresh button asks the app for its newest to-do list. The web layer pushes a fresh
-     * snapshot whenever the data changes, so re-reading the stored instance and redrawing is
-     * enough; nothing is re-created and no widget binding changes. A short "Refreshing…" note
-     * gives immediate feedback.
-     */
-    private fun showRefreshing(context: Context, widgetId: Int) {
-        val manager = AppWidgetManager.getInstance(context)
-        val cls = placedIds(context).firstOrNull { it.first == widgetId }?.second ?: return
-        val views = build(context, manager, widgetId, cls)
-        views.setViewVisibility(R.id.gw_refresh_note, View.VISIBLE)
-        manager.updateAppWidget(widgetId, views)
-        val handler = android.os.Handler(android.os.Looper.getMainLooper())
-        handler.postDelayed({
-            val fresh = build(context, manager, widgetId, cls)
-            fresh.setViewVisibility(R.id.gw_refresh_note, View.GONE)
-            manager.updateAppWidget(widgetId, fresh)
-            refreshAll(context)
-        }, 450)
-    }
-
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { appWidgetManager.updateAppWidget(it, build(context, appWidgetManager, it, this.javaClass)) }
         scheduleTick(context)
@@ -241,11 +231,6 @@ abstract class GalleryWidgetProvider : AppWidgetProvider() {
                 val inst = intent.getStringExtra(EXTRA_INSTANCE) ?: return
                 val item = intent.getStringExtra(EXTRA_ITEM) ?: return
                 if (GalleryWidgetStore.toggleLocal(context, inst, item)) refreshAll(context)
-                return
-            }
-            ACTION_REFRESH -> {
-                val widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-                if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) showRefreshing(context, widgetId)
                 return
             }
             ACTION_TICK, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED,

@@ -187,11 +187,7 @@ jobs:
           {
             echo "# Sheesh's Phone $SHEESH_VERSION_NAME"
             echo
-            echo "Stable Android release · versionCode $SHEESH_VERSION_CODE · commit ${GITHUB_SHA::7}."
-            echo
-            echo "## Changes"
-            git log -8 --pretty=format:'- %s (%h)' | head -n 8
-            echo
+            cat docs/release-notes/sheeshs-phone-latest.md
             echo
             echo "The signed installable APK was verified before publication. No AAB or debug APK is included."
           } > release-assets/CHANGELOG.md

@@ -17,6 +17,7 @@ import java.util.concurrent.Executors
 class SheeshBackupPlugin : Plugin() {
     private val executor = Executors.newSingleThreadExecutor()
     private var pendingExportBackupId: String? = null
+    private val cloudProvider: SupabaseBackupProvider by lazy { SupabaseBackupProvider(context, engine.serializer) }
 
     private val engine: BackupEngine
         get() = BackupEngineProvider.getOrCreate(context)
@@ -84,6 +85,7 @@ class SheeshBackupPlugin : Plugin() {
         val password = call.getString("password")?.takeIf { it.isNotEmpty() }
         val useDeviceEncryption = call.getBoolean("useDeviceEncryption", false) ?: false
         val uploadToDrive = call.getBoolean("uploadToDrive", false) ?: false
+        val uploadToCloud = call.getBoolean("uploadToCloud", false) ?: false
         val selectedArr = call.getArray("selectedModules")
         val selectedSet = if (selectedArr != null && selectedArr.length() > 0) {
             (0 until selectedArr.length()).mapNotNull { selectedArr.optString(it).takeIf(String::isNotBlank) }.toSet()
@@ -91,17 +93,28 @@ class SheeshBackupPlugin : Plugin() {
 
         executor.execute {
             try {
-                val res = engine.createBackup(
-                    BackupCreateOptions(
-                        description = description,
-                        backupType = backupType,
-                        forceFull = forceFull,
-                        includeMediaFiles = includeMedia,
-                        password = password,
-                        useDeviceEncryption = useDeviceEncryption,
-                        selectedModules = selectedSet
-                    )
+                if (uploadToCloud && password.isNullOrBlank()) {
+                    call.reject("Enter your portable backup password before creating a cloud backup.")
+                    return@execute
+                }
+                if (uploadToCloud && useDeviceEncryption) {
+                    call.reject("Cloud backups must use your portable password, not device-only encryption.")
+                    return@execute
+                }
+                if (uploadToCloud && selectedSet != null) {
+                    call.reject("Cloud full backups always include every registered app module. Selective full backups are not allowed.")
+                    return@execute
+                }
+                val options = BackupCreateOptions(
+                    description = description,
+                    backupType = if (uploadToCloud) BackupType.FULL else backupType,
+                    forceFull = forceFull || uploadToCloud,
+                    includeMediaFiles = includeMedia,
+                    password = password,
+                    useDeviceEncryption = useDeviceEncryption,
+                    selectedModules = selectedSet
                 )
+                val res = if (uploadToCloud) engine.createBackup(options, cloudProvider) else engine.createBackup(options)
                 if (!res.success) {
                     call.reject(res.error ?: "Backup creation failed")
                     return@execute
@@ -109,6 +122,7 @@ class SheeshBackupPlugin : Plugin() {
                 var uploadedDrive = false
                 var driveError = ""
                 val manifest = res.manifest
+                val uploadedCloud = uploadToCloud && manifest != null && !res.skippedUnchanged
                 if (uploadToDrive && manifest != null && !res.skippedUnchanged) {
                     runCatching {
                         engine.uploadLocalBackupToDrive(manifest.backupId)
@@ -124,6 +138,7 @@ class SheeshBackupPlugin : Plugin() {
                     put("backupId", manifest?.backupId ?: "")
                     put("fileName", res.backupFile?.name ?: "")
                     put("uploadedDrive", uploadedDrive)
+                    put("uploadedCloud", uploadedCloud)
                     put("driveError", driveError)
                 })
             } catch (t: Throwable) {
@@ -140,6 +155,7 @@ class SheeshBackupPlugin : Plugin() {
                 val provider: BackupStorageProvider = when (providerName) {
                     "google_drive" -> engine.driveProvider
                         ?: throw BackupProviderException("Google Drive provider is unavailable.")
+                    "supabase" -> cloudProvider
                     else -> engine.localProvider
                 }
                 val list = engine.listBackups(provider)
@@ -164,9 +180,11 @@ class SheeshBackupPlugin : Plugin() {
         val providerName = call.getString("provider", "local") ?: "local"
         executor.execute {
             try {
-                val provider: BackupStorageProvider = if (providerName == "google_drive") {
-                    engine.driveProvider ?: throw BackupProviderException("Google Drive provider unavailable.")
-                } else engine.localProvider
+                val provider: BackupStorageProvider = when (providerName) {
+                    "google_drive" -> engine.driveProvider ?: throw BackupProviderException("Google Drive provider unavailable.")
+                    "supabase" -> cloudProvider
+                    else -> engine.localProvider
+                }
 
                 val res = engine.inspectBackup(backupId, provider)
                 val out = JSObject().apply {
@@ -204,9 +222,11 @@ class SheeshBackupPlugin : Plugin() {
 
         executor.execute {
             try {
-                val provider: BackupStorageProvider = if (providerName == "google_drive") {
-                    engine.driveProvider ?: throw BackupProviderException("Google Drive provider unavailable.")
-                } else engine.localProvider
+                val provider: BackupStorageProvider = when (providerName) {
+                    "google_drive" -> engine.driveProvider ?: throw BackupProviderException("Google Drive provider unavailable.")
+                    "supabase" -> cloudProvider
+                    else -> engine.localProvider
+                }
 
                 val res = engine.restoreBackup(
                     backupId = backupId,
@@ -245,9 +265,11 @@ class SheeshBackupPlugin : Plugin() {
         val forceDeleteDependents = call.getBoolean("forceDeleteDependents", false) ?: false
         executor.execute {
             try {
-                val provider: BackupStorageProvider = if (providerName == "google_drive") {
-                    engine.driveProvider ?: throw BackupProviderException("Google Drive provider unavailable.")
-                } else engine.localProvider
+                val provider: BackupStorageProvider = when (providerName) {
+                    "google_drive" -> engine.driveProvider ?: throw BackupProviderException("Google Drive provider unavailable.")
+                    "supabase" -> cloudProvider
+                    else -> engine.localProvider
+                }
 
                 val deleted = engine.deleteBackup(backupId, provider, forceDeleteDependents)
                 call.resolve(JSObject().apply {
@@ -346,6 +368,50 @@ class SheeshBackupPlugin : Plugin() {
             put("ok", true)
             put("schedule", JSObject(updated.toJson().toString()))
         })
+    }
+
+    @PluginMethod
+    fun signInCloud(call: PluginCall) {
+        val email = call.getString("email") ?: return call.reject("Email is required.")
+        val password = call.getString("password") ?: return call.reject("Password is required.")
+        executor.execute {
+            try {
+                val user = cloudProvider.signIn(email, password)
+                call.resolve(JSObject().put("ok", true).put("email", user.email).put("userId", user.userId))
+            } catch (t: Throwable) { call.reject(t.message ?: "Cloud sign-in failed.") }
+        }
+    }
+
+    @PluginMethod
+    fun signUpCloud(call: PluginCall) {
+        val email = call.getString("email") ?: return call.reject("Email is required.")
+        val password = call.getString("password") ?: return call.reject("Password is required.")
+        executor.execute {
+            try {
+                val user = cloudProvider.signUp(email, password)
+                call.resolve(JSObject().put("ok", true).put("email", user.email).put("userId", user.userId))
+            } catch (t: Throwable) { call.reject(t.message ?: "Cloud account creation failed.") }
+        }
+    }
+
+    @PluginMethod
+    fun signOutCloud(call: PluginCall) {
+        executor.execute {
+            runCatching { cloudProvider.signOut() }
+            call.resolve(JSObject().put("ok", true))
+        }
+    }
+
+    @PluginMethod
+    fun getCloudStatus(call: PluginCall) {
+        executor.execute {
+            try {
+                val connected = cloudProvider.isSignedIn()
+                call.resolve(JSObject().put("ok", true).put("connected", connected).put("email", if (connected) cloudProvider.currentEmail() else ""))
+            } catch (t: Throwable) {
+                call.resolve(JSObject().put("ok", true).put("connected", false).put("email", "").put("message", t.message ?: "Cloud session unavailable"))
+            }
+        }
     }
 
     @PluginMethod

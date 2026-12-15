@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-14T13:44:08.769Z",
+  "generatedAt": "2026-12-15T17:34:00.000Z",
   "apps": [
     {
       "id": "re-focus",
@@ -259,18 +259,24 @@
     {
       "id": "lyf-pro",
       "name": "Sheesh's Lyf Pro",
-      "version": "1.1.1",
+      "version": "1.3.1",
       "category": "Productivity",
       "description": "The only home for the life you are building: to-dos, a calendar, habits, goals and insights, read from the apps that already own that data.",
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/store/lyf-pro.png",
       "screenshots": [],
       "changelog": [
-        "Creating a goal is now idempotent: the id is owned by Lyf Pro, a double-tap never makes duplicates, and the goal opens immediately.",
-        "New main navigation: To-do, Calendar, Habits, Goals and Insights (Plans stays one tap away from Insights).",
-        "Goal details add a Success metric and Goal information card on top of the redesigned cover, actions and horizontal progress bar.",
-        "Every goal opens again — including goals created in older builds or synced from the cloud — and new goals open the moment they are created.",
-        "Sheesh's Lyf and Sheesh's Lyf 2 are retired; their records are still migrated once and the originals stay untouched.",
-        "Updates arrive through Shytstore without replacing Sheesh's Phone."
+        "Insights is now an animated analytics dashboard: time-range selector (7d / 30d / 90d / all, only ranges your history can fill), key metrics with previous-period comparisons, an activity trend, a calendar heatmap, goal / habit / To-Do / Syllabus charts and comparison tables.",
+        "Every chart is drawn from your saved data only. When there is not enough history you see an explanation instead of invented points or comparisons.",
+        "Tap a chart point or a heatmap day for details; goal and habit rows open the existing detail screens, and To-Do shortcuts open the matching To-do filter.",
+        "Motion plays when you open Insights or change the range or category, never on background refreshes, and is replaced by a still version when reduced motion is on.",
+        "\"Link to a goal\" on Insights now asks which goal to link a Tracker subject to.",
+        "Swipe gestures on To-dos, goal tasks, milestones and goal cards (right = complete, left = incomplete by default) with an Undo toast, configurable in Settings → Interaction Preferences → Swipe Gestures.",
+        "Completed goals whose completion is manual can be reopened from the goal screen.",
+        "Every existing screen, navigation item and data store is unchanged.",
+        "Habits now support left/right swipe actions to mark them complete or incomplete; unmarked days remain unmarked and count as incomplete in progress.",
+        "Move quick-create to the lower-right thumb area and manage sound effects from one app-wide Settings screen.",
+        "Reorder To-do tasks by long-pressing the handle and dragging them into place.",
+        "Customize the size of To-do widget header buttons in Widget Gallery."
       ],
       "platforms": {
         "internal": {
@@ -278,9 +284,9 @@
           "status": "available",
           "module": {
             "id": "lyf-pro",
-            "version": "1.1.1",
-            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.1.1.json",
-            "sha256": "f95501a99e823a80d0e0c85d8cddef09799fe6f8cd72f7ce3186fd94c688fba8"
+            "version": "1.3.1",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.3.1.json",
+            "sha256": "18f97afc53562fc3433c910023e71a26d28c834802e19592c330eac05e69dcfd"
           }
         },
         "android": {
