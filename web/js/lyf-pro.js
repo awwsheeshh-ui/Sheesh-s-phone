@@ -916,7 +916,7 @@
     if (action === 'none') return false;
     const cur = swipeState(kind, id); if (cur == null) return false;
     const target = action === 'toggle' ? !cur : action === 'complete';
-    if (target === cur) { toast(swipeNoun(kind) + (cur ? ' is already complete' : ' is already active')); return false; }
+    if (target === cur) { if (kind === 'habit' && action === 'incomplete') { const h = H()?.get?.(id), marked = (h?.entries || []).some(x => x.date === today()); if (h && !marked && H()?.setEntry?.(id, today(), false, 0)) { render(); toast('Habit marked incomplete'); return true; } } toast(swipeNoun(kind) + (cur ? ' is already complete' : ' is already active')); return false; }
     if (!swipeSet(kind, id, target)) { if (kind === 'goal') toast(GOAL_DERIVED, 'warn'); return false; }
     state.flash = { kind, id, done: target };
     target ? sfx.task() : sfx.confirm();
@@ -936,7 +936,7 @@
   });
   root.addEventListener('pointermove', e => {
     if (!orderDrag || e.pointerId !== orderDrag.pointerId || !orderDrag.started) return;
-    const target = e.target.closest && e.target.closest('.lp-order[data-id]');
+    const hit = root.ownerDocument.elementFromPoint(e.clientX, e.clientY); const target = hit && hit.closest && hit.closest('.lp-order[data-id]');
     root.querySelectorAll('.lp-order.drop-target').forEach(n => n.classList.remove('drop-target'));
     if (target) { orderDrag.targetId = target.dataset.id; if (target.dataset.id !== orderDrag.id) target.classList.add('drop-target'); }
     e.preventDefault();
