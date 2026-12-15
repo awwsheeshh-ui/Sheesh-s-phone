@@ -36,8 +36,12 @@ abstract class GalleryWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_TOGGLE = "com.awwsheeshh.sheeshsphone.GALLERY_TOGGLE"
         const val ACTION_TICK = "com.awwsheeshh.sheeshsphone.GALLERY_TICK"
+        /** Refresh button: re-reads this widget's stored snapshot and redraws it in place. */
+        const val ACTION_REFRESH = "com.awwsheeshh.sheeshsphone.GALLERY_REFRESH"
         const val EXTRA_INSTANCE = "gwInstance"
         const val EXTRA_ITEM = "gwItem"
+        const val EXTRA_WIDGET_ID = "gwWidgetId"
+        const val EXTRA_WIDGET_ACTION = "sheeshWidgetAction"
         private const val MAX_PIXELS = 1_000_000
 
         private val PROVIDERS: List<Class<*>> = listOf(
@@ -71,10 +75,13 @@ abstract class GalleryWidgetProvider : AppWidgetProvider() {
             "analog", "digital" -> "clock"; else -> "widgetGallery"
         }
 
-        private fun openApp(context: Context, request: Int, route: String): PendingIntent {
+        private fun openApp(context: Context, request: Int, route: String, action: String? = null, editInstance: String? = null): PendingIntent {
             val launch = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra("sheeshWidgetRoute", route)
+                if (action != null) putExtra(EXTRA_WIDGET_ACTION, action)
+                if (editInstance != null) putExtra("sheeshWidgetEdit", editInstance)
+                data = android.net.Uri.parse("sheeshwidget://open/$route/$request")
             }
             return PendingIntent.getActivity(context, request, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
@@ -116,6 +123,20 @@ abstract class GalleryWidgetProvider : AppWidgetProvider() {
             val interactive = inst.optString("type") == "todo" || inst.optString("type") == "habit"
             views.setViewVisibility(R.id.gw_hit_header, if (interactive) View.VISIBLE else View.GONE)
             if (interactive) views.setOnClickPendingIntent(R.id.gw_hit_header, openApp(context, request + 1, route))
+            /* Three real buttons, each with its own identity: this widget's settings, this widget's
+               refresh, and "add" which opens Lyf Pro's To-do composer (not the To-do list). */
+            val actionZones = intArrayOf(R.id.gw_hit_settings, R.id.gw_hit_refresh, R.id.gw_hit_plus)
+            actionZones.forEach { views.setViewVisibility(it, if (interactive) View.VISIBLE else View.GONE) }
+            if (interactive) {
+                views.setOnClickPendingIntent(R.id.gw_hit_settings, openApp(context, request + 20, "widgetGallery", editInstance = instanceId))
+                val refresh = Intent(context, provider).apply {
+                    action = ACTION_REFRESH
+                    putExtra(EXTRA_WIDGET_ID, widgetId)
+                    data = android.net.Uri.parse("sheeshwidget://refresh/$widgetId")
+                }
+                views.setOnClickPendingIntent(R.id.gw_hit_refresh, PendingIntent.getBroadcast(context, request + 21, refresh, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                views.setOnClickPendingIntent(R.id.gw_hit_plus, openApp(context, request + 22, "todo", action = "new-todo"))
+            }
             for (i in 0 until 8) {
                 val itemId = if (interactive && i < rows) result.rowIds.getOrNull(i) else null
                 if (itemId == null) { views.setViewVisibility(HIT_IDS[i], if (interactive && i < rows) View.VISIBLE else View.GONE); if (interactive && i < rows) views.setOnClickPendingIntent(HIT_IDS[i], openApp(context, request + 2 + i, route)); continue }
@@ -164,6 +185,27 @@ abstract class GalleryWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    /**
+     * The refresh button asks the app for its newest to-do list. The web layer pushes a fresh
+     * snapshot whenever the data changes, so re-reading the stored instance and redrawing is
+     * enough; nothing is re-created and no widget binding changes. A short "Refreshing…" note
+     * gives immediate feedback.
+     */
+    private fun showRefreshing(context: Context, widgetId: Int) {
+        val manager = AppWidgetManager.getInstance(context)
+        val cls = placedIds(context).firstOrNull { it.first == widgetId }?.second ?: return
+        val views = build(context, manager, widgetId, cls)
+        views.setViewVisibility(R.id.gw_refresh_note, View.VISIBLE)
+        manager.updateAppWidget(widgetId, views)
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        handler.postDelayed({
+            val fresh = build(context, manager, widgetId, cls)
+            fresh.setViewVisibility(R.id.gw_refresh_note, View.GONE)
+            manager.updateAppWidget(widgetId, fresh)
+            refreshAll(context)
+        }, 450)
+    }
+
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { appWidgetManager.updateAppWidget(it, build(context, appWidgetManager, it, this.javaClass)) }
         scheduleTick(context)
@@ -199,6 +241,11 @@ abstract class GalleryWidgetProvider : AppWidgetProvider() {
                 val inst = intent.getStringExtra(EXTRA_INSTANCE) ?: return
                 val item = intent.getStringExtra(EXTRA_ITEM) ?: return
                 if (GalleryWidgetStore.toggleLocal(context, inst, item)) refreshAll(context)
+                return
+            }
+            ACTION_REFRESH -> {
+                val widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) showRefreshing(context, widgetId)
                 return
             }
             ACTION_TICK, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED,

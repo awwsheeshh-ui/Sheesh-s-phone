@@ -494,8 +494,8 @@ test('real DOM: Lyf Pro Goal details compute task, habit, and Tracker completion
     assert.equal(metrics[0].querySelector('small').textContent,'2/4 units');
     assert.equal(metrics[1].querySelector('b').textContent,'100%');
     assert.equal(metrics[1].querySelector('small').textContent,'1/1 occurrences');
-    const subjectRow=[...window.document.querySelectorAll('#lyfProView .lp-kind')].find(node=>node.textContent==='Subject')?.closest('.lp-row');
-    assert.ok(subjectRow);assert.match(subjectRow.querySelector('small').textContent,/1\/2 chapters/);
+    const subjectCard=[...window.document.querySelectorAll('#lyfProView .lp-tracker-card')].find(node=>node.querySelector('.lp-kind')?.textContent==='Subject');
+    assert.ok(subjectCard);assert.match(subjectCard.querySelector('.lp-tracker-count').textContent,/1\/2 chapters/);
     // Required redesign pieces: horizontal bar, actions above the cover, and the
     // Success metric / Goal information cards sitting as their own blocks.
     const detail=window.document.getElementById('lyfProView');

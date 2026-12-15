@@ -55,6 +55,8 @@ class GalleryWidgetRenderer(private val context: Context) {
     private var accent = Color.BLUE
     private var prog = Color.BLUE
     private var bgSolid = Color.BLACK
+    /** Width reserved on the header's right edge for the widget's own action buttons. */
+    private var actionInset = 0f
     private var fontKey = "sans"
     private var weight = 500
     private var align = "left"
@@ -180,6 +182,9 @@ class GalleryWidgetRenderer(private val context: Context) {
         bgSolid = col(style.optString("bg"), Color.BLACK)
         fontKey = style.optString("font", "sans"); weight = style.optInt("fontWeight", 500); align = style.optString("align", "left")
         val type = instance.optString("type")
+        /* To-do and habit widgets carry three header buttons (settings, refresh, add) that the
+           provider binds to real intents; the header text must stop before them. */
+        actionInset = if (type == "todo" || type == "habit") 3 * ACTION_SLOT_DP * density else 0f
         if (type != "analog") drawBackground()
         val design = instance.optString("designId")
         try {
@@ -198,6 +203,7 @@ class GalleryWidgetRenderer(private val context: Context) {
         } catch (e: Exception) {
             txt("Widget error", pad, h / 2, 5 * u, tc)
         }
+        if (actionInset > 0f) drawHeaderActions()
         return Result(bmp, ArrayList(rowIds))
     }
 
@@ -237,6 +243,52 @@ class GalleryWidgetRenderer(private val context: Context) {
     }
 
     // -------------------------------------------------------------------- to-do
+    companion object {
+        /** Width of one header action button; the provider's layout uses the same 40dp slots. */
+        const val ACTION_SLOT_DP = 40f
+    }
+
+    /** Settings · Refresh · Add, drawn top-right exactly where the layout's three tap zones sit. */
+    private fun drawHeaderActions() {
+        val slot = ACTION_SLOT_DP * density
+        val cy = h * .1f                      // the header band is the first 20% of the height
+        val radius = min(slot * .30f, max(4f * density, cy * .72f))
+        val thin = 1.5f * density
+        val ink = alpha(tc, .88f)
+        val cx0 = w - pad - slot * 2.5f
+
+        // Settings: a gear, drawn from a ring, eight teeth and a hub.
+        val gear = radius * .46f
+        ring(cx0, cy, gear, thin, 100f, ink, alpha(tc, .45f))
+        for (i in 0 until 8) {
+            val a = i * PI / 4
+            line(cx0 + (gear * .78f * cos(a)).toFloat(), cy + (gear * .78f * sin(a)).toFloat(),
+                 cx0 + (gear * 1.45f * cos(a)).toFloat(), cy + (gear * 1.45f * sin(a)).toFloat(), ink, thin * 1.7f)
+        }
+        circle(cx0, cy, gear * .30f, ink)
+
+        // Refresh: an almost-closed circle plus an arrow head.
+        val rx = cx0 + slot
+        circle(rx, cy, gear * 1.25f, alpha(tc, .45f), false, thin)
+        p.reset(); p.isAntiAlias = true; p.style = Paint.Style.STROKE; p.strokeWidth = thin * 1.7f; p.color = ink; p.strokeCap = Paint.Cap.ROUND
+        c.drawArc(RectF(rx - gear * 1.25f, cy - gear * 1.25f, rx + gear * 1.25f, cy + gear * 1.25f), 40f, 285f, false, p)
+        val tipA = 40.0 * PI / 180.0
+        val tipX = rx + (gear * 1.25f * cos(tipA)).toFloat(); val tipY = cy - (gear * 1.25f * sin(tipA)).toFloat()
+        val head = Path().apply {
+            moveTo(tipX + gear * .52f, tipY - gear * .05f)
+            lineTo(tipX - gear * .30f, tipY - gear * .34f)
+            lineTo(tipX - gear * .02f, tipY + gear * .52f)
+            close()
+        }
+        p.reset(); p.isAntiAlias = true; p.style = Paint.Style.FILL; p.color = ink; c.drawPath(head, p)
+
+        // Add: a plus.
+        val px = cx0 + slot * 2
+        val arm = radius * .78f
+        line(px - arm, cy, px + arm, cy, ink, thin * 2f)
+        line(px, cy - arm, px, cy + arm, ink, thin * 2f)
+    }
+
     private class Row(val id: String, val title: String, val done: Boolean, val overdue: Boolean, val due: String)
 
     private fun todoRows(): List<Row> {
@@ -253,7 +305,7 @@ class GalleryWidgetRenderer(private val context: Context) {
         val title = opts.optString("title", "Today")
         val remaining = d.optInt("remaining", list.count { !it.done })
         val y0 = h * headerFrac; val rowH = (h - y0) / rows
-        val l = pad; val r = w - pad
+        val l = pad; val r = w - pad; val hr = w - pad - actionInset
         val showCount = opts.bool("count", true); val checks = opts.bool("checks", true)
         fun rowIdFor(i: Int) = list.getOrNull(i)?.id
         for (i in 0 until rows) rowIds.add(if (design == "todo.focus") list.firstOrNull { !it.done }?.id ?: list.firstOrNull()?.id else rowIdFor(i))
@@ -263,8 +315,8 @@ class GalleryWidgetRenderer(private val context: Context) {
         }
         when (design) {
             "todo.checklist" -> {
-                txt(title, l, y0 * .72f, 8f * u, tc, weight, italic = true, maxW = (r - l) * .6f)
-                if (showCount) txt("$remaining to do", r, y0 * .7f, 4.6f * u, muted, 500, Paint.Align.RIGHT)
+                txt(title, l, y0 * .72f, 8f * u, tc, weight, italic = true, maxW = (hr - l) * .6f)
+                if (showCount) txt("$remaining to do", hr, y0 * .7f, 4.6f * u, muted, 500, Paint.Align.RIGHT)
                 val mx = l + 3 * u
                 line(mx, y0 * .9f, mx, h - pad * .4f, accent, 1.5f * density)
                 for (i in 0 until rows) {
@@ -277,7 +329,7 @@ class GalleryWidgetRenderer(private val context: Context) {
                 }
             }
             "todo.cards" -> {
-                txt(title, l, y0 * .7f, 7f * u, tc, 700, maxW = (r - l) * .6f)
+                txt(title, l, y0 * .7f, 7f * u, tc, 700, maxW = (hr - l) * .6f)
                 if (showCount) { val cw = measure("$remaining", 4.2f * u) + 4 * u; rr(l + measure(title, 7f * u, 700) + 3 * u, y0 * .7f - 5 * u, l + measure(title, 7f * u, 700) + 3 * u + cw, y0 * .7f + 1.4f * u, 3 * u, accent); txt("$remaining", l + measure(title, 7f * u, 700) + 3 * u + cw / 2, y0 * .7f - .6f * u, 4.2f * u, bgSolid, 700, Paint.Align.CENTER) }
                 for (i in 0 until rows) {
                     val row = list.getOrNull(i) ?: continue; val y = y0 + rowH * i
@@ -288,7 +340,7 @@ class GalleryWidgetRenderer(private val context: Context) {
                 }
             }
             "todo.focus" -> {
-                txt(title.uppercase(), l, y0 * .62f, 4.4f * u, muted, 600, spacing = .18f)
+                txt(title.uppercase(), l, y0 * .62f, 4.4f * u, muted, 600, spacing = .18f, maxW = hr - l)
                 val t = list.firstOrNull { !it.done } ?: list.firstOrNull()
                 if (t != null) {
                     if (checks) check(l + 4.5f * u, y0 + 6.5f * u, 4.5f * u, t.done)
@@ -301,7 +353,7 @@ class GalleryWidgetRenderer(private val context: Context) {
                 val rad = y0 * .36f
                 ring(l + rad, y0 * .5f, rad, 3.2f * u, pct, accent, alpha(tc, .25f))
                 txt("$remaining", l + rad, y0 * .5f + 1.8f * u, 5f * u, tc, 800, Paint.Align.CENTER)
-                txt(title, l + rad * 2 + 3 * u, y0 * .5f + 2.4f * u, 7f * u, tc, 700, maxW = r - l - rad * 2 - 3 * u)
+                txt(title, l + rad * 2 + 3 * u, y0 * .5f + 2.4f * u, 7f * u, tc, 700, maxW = hr - l - rad * 2 - 3 * u)
                 for (i in 0 until rows) {
                     val row = list.getOrNull(i) ?: continue; val y = y0 + rowH * i
                     if (checks) check(l + 3 * u, y + rowH / 2, min(2.4f * u, rowH * .3f), row.done)
@@ -316,7 +368,7 @@ class GalleryWidgetRenderer(private val context: Context) {
         val d = data ?: JSONObject()
         val hs = items(d.optJSONArray("habits"))
         val title = opts.optString("title", "Habits")
-        val y0 = h * headerFrac; val rowH = (h - y0) / rows; val l = pad; val r = w - pad
+        val y0 = h * headerFrac; val rowH = (h - y0) / rows; val l = pad; val r = w - pad; val hr = w - pad - actionInset
         val showStreak = opts.bool("streak", true)
         if (design == "habit.focus") {
             val x = hs.firstOrNull { !it.optBoolean("done") } ?: hs.firstOrNull()
@@ -331,8 +383,8 @@ class GalleryWidgetRenderer(private val context: Context) {
             if (showStreak) txt("${x.optInt("streak")} day streak", cx, h - pad * 1.2f, 4f * u, muted, 500, Paint.Align.CENTER)
             return
         }
-        txt(title, l, y0 * .7f, (if (design == "habit.streak") 7.4f else 6.4f) * u, tc, 700, maxW = (r - l) * .6f, italic = false)
-        if (opts.bool("summary", true)) txt("${d.optInt("done")}/${d.optInt("total")}", r, y0 * .7f, 4.6f * u, muted, 500, Paint.Align.RIGHT)
+        txt(title, l, y0 * .7f, (if (design == "habit.streak") 7.4f else 6.4f) * u, tc, 700, maxW = (hr - l) * .6f, italic = false)
+        if (opts.bool("summary", true)) txt("${d.optInt("done")}/${d.optInt("total")}", hr, y0 * .7f, 4.6f * u, muted, 500, Paint.Align.RIGHT)
         if (design == "habit.streak") line(l, y0 * .92f, r, y0 * .92f, tc, 1.5f * density, false)
         for (i in 0 until rows) rowIds.add(hs.getOrNull(i)?.optString("id"))
         if (hs.isEmpty()) txt("No habits yet", w / 2, h / 2 + 4 * u, 6f * u, muted, 600, Paint.Align.CENTER)

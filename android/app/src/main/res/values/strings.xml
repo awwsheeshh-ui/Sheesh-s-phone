@@ -27,4 +27,5 @@
     <string name="gw_desc_large">Any Widget Gallery design as a large 4x4 widget. Choose the design when you add it.</string>
     <string name="gw_desc_legacy">Earlier Widgets / Widget Pro widget. Tap it to pick a Widget Gallery design.</string>
     <string name="gw_content_description">Widget Gallery widget</string>
+    <string name="gw_refreshing">Refreshing…</string>
 </resources>

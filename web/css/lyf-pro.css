@@ -275,3 +275,132 @@ body:not([data-theme="light"]) #lyfProView{--lp-bg:#0e1514;--lp-surface:#16201e;
 #lyfProView .lp-hero.wide .lp-hero-stat{flex:1;flex-direction:column;align-items:flex-start;gap:2px}
 #lyfProView .lp-hero.wide .lp-hero-stat b{font-size:24px}
 #lyfProView .lp-hero.wide .lp-hero-stat span:last-child{font-size:12px;opacity:.85}
+
+/* ============================================================ Round 29 (2026-12)
+   Three-state habits, gesture affordances, Insights subpages, interactive goal
+   trackers and one anchored add button. Everything below is additive: existing
+   rules above keep working. */
+
+/* ---- add button: one element, fixed to the view, never part of the page swap */
+#lyfProView .lp-fab{position:fixed;right:18px;bottom:calc(98px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;background:var(--lp-brand);color:var(--lp-brand-ink);box-shadow:0 12px 28px #0006;z-index:8;transition:transform .18s ease,box-shadow .18s ease}
+#lyfProView .lp-fab svg{width:24px;height:24px}
+#lyfProView .lp-fab:active{transform:scale(.94);box-shadow:0 6px 16px #0005}
+
+/* ---- habit cards: swipe right = complete, left = incomplete */
+#lyfProView .lp-swipe{position:relative;border-radius:18px;overflow:hidden;margin-bottom:8px;isolation:isolate}
+#lyfProView .lp-swipe-bg{position:absolute;inset:0;display:flex;align-items:center;gap:8px;padding:0 20px;font-size:13px;font-weight:700;letter-spacing:.02em;color:#fff;opacity:0;transition:opacity .16s ease}
+#lyfProView .lp-swipe-bg svg{width:20px;height:20px}
+#lyfProView .lp-swipe-bg.left{background:linear-gradient(90deg,#0f766e,#12a594);justify-content:flex-start}
+#lyfProView .lp-swipe-bg.right{background:linear-gradient(270deg,#9f1239,#be123c);justify-content:flex-end}
+#lyfProView .lp-swipe.armed-complete .lp-swipe-bg.left,
+#lyfProView .lp-swipe.armed-incomplete .lp-swipe-bg.right{opacity:1}
+#lyfProView .lp-swipe-card{position:relative;z-index:1;background:var(--lp-surface);touch-action:pan-y;transition:transform .22s cubic-bezier(.22,.8,.3,1);margin-bottom:0}
+#lyfProView .lp-swipe-card.dragging{transition:none}
+#lyfProView .lp-swipe.incomplete .lp-swipe-card{border-color:color-mix(in srgb,#be123c 45%,transparent)}
+#lyfProView .lp-swipe.complete .lp-swipe-card{border-color:color-mix(in srgb,var(--lp-brand) 50%,transparent)}
+#lyfProView .lp-check.no{border-color:#be123c;color:#e26d86}
+#lyfProView .lp-pill.incomplete{color:#f19aab}
+#lyfProView .lp-pill.unmarked{color:#d0a173}
+
+/* ---- three-state legend + state chips */
+#lyfProView .lp-legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 2px 14px;font-size:12px;color:var(--lp-ink2)}
+#lyfProView .lp-legend span{display:inline-flex;align-items:center;gap:6px}
+#lyfProView .lp-dot{width:9px;height:9px;border-radius:3px;display:inline-block}
+#lyfProView .lp-dot.complete{background:var(--lp-brand)}
+#lyfProView .lp-dot.incomplete{background:#be123c}
+#lyfProView .lp-dot.unmarked{background:#a1662f}
+#lyfProView .lp-states{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;text-align:center}
+#lyfProView .lp-states span{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--lp-ink2);border-radius:12px;padding:8px 4px;background:var(--lp-surface2)}
+#lyfProView .lp-states b{font-size:18px;color:var(--lp-ink)}
+#lyfProView .lp-states .complete b{color:var(--lp-brand)}
+#lyfProView .lp-states .incomplete b{color:#e26d86}
+#lyfProView .lp-states .unmarked b{color:#d0a173}
+#lyfProView .lp-stack-bar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--lp-surface2);margin-top:12px}
+#lyfProView .lp-stack-bar i{display:block;width:var(--w,0%);transition:width .5s cubic-bezier(.22,.8,.3,1)}
+#lyfProView .lp-stack-bar i.complete{background:var(--lp-brand)}
+#lyfProView .lp-stack-bar i.incomplete{background:#be123c}
+#lyfProView .lp-stack-bar i.unmarked{background:#a1662f}
+#lyfProView .lp-cell.miss{background:#be123c}
+#lyfProView .lp-cell.blank{background:#a1662f;opacity:.85}
+
+/* ---- insights: dedicated subpages */
+#lyfProView .lp-subnav{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+#lyfProView .lp-subnav::-webkit-scrollbar{display:none}
+#lyfProView .lp-subnav button{flex:0 0 auto;border:1px solid var(--lp-line);background:transparent;color:var(--lp-ink2);border-radius:99px;padding:9px 16px;font-size:13px;font-weight:700;transition:background .18s ease,color .18s ease,border-color .18s ease}
+#lyfProView .lp-subnav button.on{background:var(--lp-brand);border-color:transparent;color:var(--lp-brand-ink)}
+#lyfProView .lp-range{display:flex;gap:6px;margin:0 0 14px}
+#lyfProView .lp-range button{flex:1;border:1px solid var(--lp-line);background:transparent;color:var(--lp-ink2);border-radius:12px;padding:8px 0;font-size:12px;font-weight:700}
+#lyfProView .lp-range button.on{background:var(--lp-surface2);color:var(--lp-ink);border-color:color-mix(in srgb,var(--lp-brand) 45%,transparent)}
+#lyfProView .lp-insight-body{animation:lp-fade .28s ease both}
+@keyframes lp-fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#lyfProView .lp-bars{display:flex;align-items:flex-end;gap:3px;height:96px;margin-top:12px}
+#lyfProView .lp-bars i{flex:1;height:var(--h,4%);min-height:4px;border-radius:4px 4px 2px 2px;opacity:.9;animation:lp-bar .45s cubic-bezier(.22,.8,.3,1) both;animation-delay:var(--d,0ms)}
+@keyframes lp-bar{from{transform:scaleY(.05);transform-origin:bottom;opacity:.2}to{transform:none;opacity:.9}}
+#lyfProView .lp-delta{font-style:normal;font-size:11px;font-weight:700;margin-left:6px;color:var(--lp-ink2)}
+#lyfProView .lp-delta.up{color:var(--lp-brand)}
+#lyfProView .lp-delta.down{color:#e26d86}
+#lyfProView .lp-mini-heat{display:flex;gap:3px;margin-top:8px;flex-wrap:wrap}
+#lyfProView .lp-mini-heat.wide{gap:5px}
+#lyfProView .lp-mini-cell{width:9px;height:9px;border-radius:3px;background:#a1662f;opacity:.9}
+#lyfProView .lp-mini-cell.complete{background:var(--lp-brand)}
+#lyfProView .lp-mini-cell.incomplete{background:#be123c}
+#lyfProView .lp-mini-cell.unmarked{background:#a1662f}
+#lyfProView .lp-mini-cell.due{background:transparent;outline:1.5px solid var(--lp-brand);outline-offset:-1px}
+#lyfProView .lp-habit-insight{align-items:flex-start}
+
+/* ---- goal detail: linked trackers are live */
+#lyfProView .lp-section-title{margin:0 0 10px;font-size:15px}
+#lyfProView .lp-tracker-card{border:1px solid var(--lp-line);border-radius:16px;padding:14px;margin-bottom:10px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent,var(--lp-brand)) 12%,transparent),transparent 70%),var(--lp-surface2)}
+#lyfProView .lp-tracker-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+#lyfProView .lp-tracker-name{display:block;font-size:17px;margin-bottom:6px}
+#lyfProView .lp-tracker-count{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--lp-ink2);margin-bottom:8px}
+#lyfProView .lp-tracker-count b{font-size:20px;color:var(--lp-ink)}
+#lyfProView .lp-tracker-card .lp-big-track{height:8px;border-radius:99px;background:color-mix(in srgb,var(--lp-ink) 12%,transparent);overflow:hidden}
+#lyfProView .lp-tracker-card .lp-big-track i{display:block;height:100%;border-radius:99px;background:var(--accent,var(--lp-brand));transition:width .35s ease}
+#lyfProView .lp-tracker-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+#lyfProView .lp-tracker-foot small{font-size:12px;color:var(--lp-ink2)}
+#lyfProView .lp-tracker-expand{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--lp-line);background:transparent;color:var(--lp-ink);border-radius:99px;padding:7px 12px;font-size:12px;font-weight:700}
+#lyfProView .lp-tracker-expand svg{width:14px;height:14px;transition:transform .2s ease}
+#lyfProView .lp-tracker-expand.open svg{transform:rotate(180deg)}
+#lyfProView .lp-chapters{max-height:0;overflow:hidden;transition:max-height .28s ease}
+#lyfProView .lp-chapters.open{max-height:520px;overflow:auto;margin-top:10px}
+#lyfProView .lp-chapter-row{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:var(--lp-ink);padding:10px 4px;border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 8%,transparent);text-align:left;font-size:13px}
+#lyfProView .lp-chapter-row:last-child{border-bottom:0}
+#lyfProView .lp-chapter-check{width:22px;height:22px;border-radius:8px;border:1.5px solid var(--lp-line);display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px}
+#lyfProView .lp-chapter-check svg{width:14px;height:14px}
+#lyfProView .lp-chapter-row.done .lp-chapter-check{background:var(--lp-brand);border-color:transparent;color:var(--lp-brand-ink)}
+#lyfProView .lp-chapter-row.done .lp-chapter-name{color:var(--lp-ink2);text-decoration:line-through}
+#lyfProView .lp-chapter-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---- goal header: back left, actions right */
+#lyfProView .lp-goal-actions{display:flex;align-items:center;gap:8px}
+#lyfProView .lp-goal-actions .lp-head-r{margin-left:auto;display:flex;gap:8px}
+#lyfProView .lp-goal-actions .lp-icon-btn.on{background:var(--lp-brand);border-color:transparent;color:var(--lp-brand-ink)}
+
+/* ---- relationship menu */
+#lyfProView .lp-menu-group{margin-bottom:14px}
+#lyfProView .lp-menu-group>small{display:block;margin:0 0 8px 4px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--lp-ink2)}
+#lyfProView .lp-menu-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--lp-line);background:var(--lp-surface2);border-radius:14px;padding:12px;margin-bottom:8px}
+#lyfProView .lp-menu-icon{width:34px;height:34px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--lp-brand) 22%,transparent);color:var(--lp-brand);flex:0 0 34px}
+#lyfProView .lp-menu-icon svg{width:18px;height:18px}
+#lyfProView .lp-menu-item span{font-size:14px;font-weight:700}
+#lyfProView .lp-menu-item em{display:block;margin-left:auto;font-style:normal;font-size:11px;color:var(--lp-ink2);max-width:44%;text-align:right}
+
+/* ---- overview / tasks capsule: readable labels, sane add button */
+#lyfProView .lp-goal-dock{width:min(360px,calc(100% - 24px));padding:6px;gap:6px}
+#lyfProView .lp-goal-dock button{padding:11px 10px;font-size:13.5px;gap:8px}
+#lyfProView .lp-goal-dock button svg{width:18px;height:18px}
+#lyfProView .lp-goal-dock .lp-goal-add{flex:0 0 40px;width:40px;height:40px;font-size:18px}
+#lyfProView .lp-goal-dock .lp-goal-add svg{width:20px;height:20px}
+
+/* ---- to-do drag and drop */
+#lyfProView .lp-drag-item{position:relative;touch-action:pan-y;background:var(--lp-surface)}
+#lyfProView .lp-drag-list{display:flex;flex-direction:column;gap:8px}
+#lyfProView .lp-drag-item .lp-grip{display:inline-flex;flex-direction:column;gap:2px;margin-left:6px;opacity:.35}
+#lyfProView .lp-drag-item .lp-grip i{width:14px;height:2px;border-radius:2px;background:currentColor;display:block}
+#lyfProView .lp-dragging{box-shadow:0 18px 40px #0007;border-radius:18px;transform-origin:center;scale:1.02;background:var(--lp-surface);will-change:transform}
+#lyfProView .lp-drag-placeholder{border:1.5px dashed color-mix(in srgb,var(--lp-brand) 45%,transparent);border-radius:18px;background:color-mix(in srgb,var(--lp-brand) 8%,transparent)}
+
+@media (prefers-reduced-motion: reduce){
+  #lyfProView .lp-swipe-card,#lyfProView .lp-bars i,#lyfProView .lp-insight-body,#lyfProView .lp-chapters,#lyfProView .lp-cell{animation:none!important;transition:none!important}
+}

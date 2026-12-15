@@ -49,8 +49,20 @@
   const sfx = { task: () => tone([587, 784]), habit: () => tone([523, 659], { len: 0.2 }), milestone: () => tone([523, 659, 784], { step: 0.1, len: 0.22 }), confirm: () => tone([440], { len: 0.12 }), achievement: () => tone([523, 659, 784, 1047], { step: 0.11, len: 0.3, gain: 0.04 }) };
 
   /* ------------------------------------------------------------------ state */
-  const state = { tab: 'todo', goalId: '', habitId: '', goalPane: 'overview', planId: '', todoView: 'today', period: 30, open: false, stack: [], expanded: new Set(), toast: '', calOffset: 0 };
+  const state = { tab: 'todo', goalId: '', habitId: '', goalPane: 'overview', planId: '', todoView: 'today', period: 30, range: 30, insight: 'overview', open: false, stack: [], expanded: new Set(), toast: '', calOffset: 0 };
   let sheetEl = null;
+
+  /* Every gesture that changes a habit day is reversible for a few seconds. */
+  function undoToast(message, fn) {
+    const el = document.createElement('div');
+    el.className = 'lp-toast undo'; el.setAttribute('role', 'status');
+    el.innerHTML = `<span>${esc(message)}</span><button type="button">Undo</button>`;
+    el.querySelector('button').onclick = () => { el.remove(); try { fn(); } catch (_) {} };
+    root.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 4200);
+    setTimeout(() => el.remove(), 4700);
+  }
+  const STATE_LABEL = { complete: 'Completed', incomplete: 'Marked incomplete', unmarked: 'Cleared' };
 
   function toast(message, kind = '') {
     const el = document.createElement('div');
@@ -169,20 +181,27 @@
   const soundBtn = () => `<button class="lp-icon-btn" data-act="sound" aria-label="Sound ${prefs.sound ? 'on' : 'off'}" aria-pressed="${prefs.sound}">${prefs.sound ? I.sound : I.mute}</button>`;
   const closeBtn = () => `<button class="lp-icon-btn" data-act="exit" aria-label="Close Lyf Pro">${ic('<path d="M6 6l12 12M18 6 6 18"/>')}</button>`;
 
+  /** A habit card carries its three-state answer for today and can be swiped either way. */
   function habitRow(h, compact) {
-    const t = today(), sched = core.habitScheduled(h, t), done = core.habitDone(h, t), s = stats(h);
+    const t = today(), sched = core.habitScheduled(h, t), state = core.habitState(h, t), s = stats(h);
     const boolean = !h.trackType || h.trackType === 'boolean';
-    return `<div class="lp-row ${done ? 'is-done' : ''}" style="--accent:${esc(h.color || COLORS[0])}">
-      <button class="lp-check ${done ? 'on' : ''}" data-act="habit-today" data-id="${esc(h.id)}" aria-label="${done ? 'Undo' : 'Complete'} ${esc(h.title)}" ${sched || done ? '' : 'disabled'}>${boolean ? I.check : '<b>' + core.habitValue(h, t) + '</b>'}</button>
-      <button class="lp-row-main" data-act="open-habit" data-id="${esc(h.id)}"><strong>${esc(h.icon || '')} ${esc(h.title)}</strong><small>${sched ? (boolean ? 'Due today' : core.habitValue(h, t) + ' / ' + h.target + ' ' + esc(h.unit || '')) : 'Not scheduled today'} · ${s.streak ? I.flame + ' ' + s.streak : 'No streak yet'}</small></button>
-      ${compact ? '' : `<span class="lp-pill">${s.consistency == null ? '—' : s.consistency + '%'}</span>`}</div>`;
+    const mark = state === 'complete' ? I.check : state === 'incomplete' ? ic('<path d="M6 6l12 12M18 6 6 18"/>') : '';
+    const status = state === 'complete' ? 'Completed today' : state === 'incomplete' ? 'Marked incomplete' : (sched ? 'Not marked yet' : 'Not scheduled today');
+    return `<div class="lp-swipe ${compact ? 'sm' : ''} ${state}" data-habit="${esc(h.id)}" style="--accent:${esc(h.color || COLORS[0])}">
+      <span class="lp-swipe-bg left" aria-hidden="true">${I.check}<em>Complete</em></span>
+      <span class="lp-swipe-bg right" aria-hidden="true">${ic('<path d="M6 6l12 12M18 6 6 18"/>')}<em>Incomplete</em></span>
+      <div class="lp-row lp-swipe-card lp-grab">
+        <button class="lp-check ${state === 'complete' ? 'on' : ''} ${state === 'incomplete' ? 'no' : ''}" data-act="habit-today" data-id="${esc(h.id)}" aria-label="${status}: ${esc(h.title)}" ${sched || state !== 'unmarked' ? '' : 'disabled'}>${boolean ? mark : (mark || '<b>' + core.habitValue(h, t) + '</b>')}</button>
+        <button class="lp-row-main" data-act="open-habit" data-id="${esc(h.id)}"><strong>${esc(h.icon || '')} ${esc(h.title)}</strong><small>${sched && !boolean ? core.habitValue(h, t) + ' / ' + h.target + ' ' + esc(h.unit || '') + ' · ' : ''}${status} · ${s.streak ? s.streak + ' streak' : 'No streak yet'}</small></button>
+        ${compact ? '' : `<span class="lp-pill ${state}">${s.consistency == null ? '—' : s.consistency + '%'}</span>`}
+      </div></div>`;
   }
   function todoRow(t, opts = {}) {
     const g = opts.goalTitle ? '' : '';
-    return `<div class="lp-row ${t.completed ? 'is-done' : ''}">
+    return `<div class="lp-row ${t.completed ? 'is-done' : ''} ${opts.drag ? 'lp-drag-item' : ''}" ${opts.drag ? `data-todo="${esc(t.id)}"` : ''}>
       <button class="lp-check sq ${t.completed ? 'on' : ''}" data-act="todo-toggle" data-id="${esc(t.id)}" aria-label="${t.completed ? 'Reopen' : 'Complete'} ${esc(t.title)}">${I.check}</button>
       <button class="lp-row-main" data-act="todo-edit" data-id="${esc(t.id)}"><strong>${esc(t.title || 'Untitled')}</strong><small>${t.completed ? 'Done' : dueLabel(t.due)}${t.priority && t.priority !== 'none' ? ' · ' + esc(t.priority) : ''}${(t.subtasks || []).length ? ' · ' + t.subtasks.filter(s => s.done).length + '/' + t.subtasks.length : ''}</small></button>${g}
-      ${opts.order ? `<span class="lp-order"><button data-act="todo-move" data-id="${esc(t.id)}" data-dir="-1" aria-label="Move up">${I.up}</button><button data-act="todo-move" data-id="${esc(t.id)}" data-dir="1" aria-label="Move down">${I.down}</button></span>` : ''}</div>`;
+      ${opts.order ? `<span class="lp-order"><button data-act="todo-move" data-id="${esc(t.id)}" data-dir="-1" aria-label="Move up">${I.up}</button><button data-act="todo-move" data-id="${esc(t.id)}" data-dir="1" aria-label="Move down">${I.down}</button></span>` : ''}${opts.drag ? `<span class="lp-grip" aria-hidden="true"><i></i><i></i><i></i></span>` : ''}</div>`;
   }
   function goalCoverSrc(g) {
     const value = String(g?.banner || g?.image || '').trim();
@@ -217,7 +236,7 @@
 
   function viewGoals() {
     const gs = goals();
-    return head('Goals', gs.length + ' in motion', soundBtn() + closeBtn() + `<button class="lp-icon-btn solid" data-act="new-goal" aria-label="New goal">${I.plus}</button>`) +
+    return head('Goals', gs.length + ' in motion', soundBtn() + closeBtn()) +
       (gs.length ? gs.map(goalCard).join('') : empty('No goals yet', 'Start with something that matters. Link a whole syllabus subject, habits and tasks to it.', '<button class="lp-btn" data-act="new-goal">Create a goal</button>'));
   }
 
@@ -231,15 +250,16 @@
       completed: all.filter(x => x.completed).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0)).slice(0, 100)
     };
     const seg = ['today', 'upcoming', 'completed'].map(k => `<button class="${v === k ? 'on' : ''}" data-act="todo-view" data-v="${k}">${k[0].toUpperCase() + k.slice(1)}<i>${lists[k].length}</i></button>`).join('');
-    return head('To-do', 'Your tasks', soundBtn() + closeBtn() + `<button class="lp-icon-btn solid" data-act="new-todo" aria-label="New To-do">${I.plus}</button>`) + `<div class="lp-seg">${seg}</div>` +
-      (lists[v].length ? lists[v].map(x => todoRow(x, { order: v !== 'completed' })).join('') : empty(v === 'completed' ? 'Nothing completed yet' : 'Nothing here', v === 'today' ? 'You are caught up for today.' : 'Tasks will appear here.', v === 'completed' ? '' : '<button class="lp-btn" data-act="new-todo">Add a task</button>'));
+    return head('To-do', 'Your tasks', soundBtn() + closeBtn()) + `<div class="lp-seg">${seg}</div>` +
+      (lists[v].length ? `<div class="lp-drag-list" data-view="${v}">${lists[v].map(x => todoRow(x, { order: v !== 'completed', drag: v !== 'completed' })).join('')}</div>` : empty(v === 'completed' ? 'Nothing completed yet' : 'Nothing here', v === 'today' ? 'You are caught up for today.' : 'Tasks will appear here.', v === 'completed' ? '' : '<button class="lp-btn" data-act="new-todo">Add a task</button>'));
   }
 
   function viewHabits() {
     const hs = habits(), t = today();
     const due = hs.filter(h => core.habitScheduled(h, t));
-    return head('Habits', due.filter(h => core.habitDone(h, t)).length + ' of ' + due.length + ' done today', soundBtn() + closeBtn() + `<button class="lp-icon-btn solid" data-act="new-habit" aria-label="New habit">${I.plus}</button>`) +
-      (hs.length ? hs.map(h => habitRow(h)).join('') : empty('Build a routine', 'Habits are tracked against their real schedule, so consistency and streaks stay honest.', '<button class="lp-btn" data-act="new-habit">Create a habit</button>'));
+    const legend = `<div class="lp-legend"><span><i class="lp-dot complete"></i>Complete</span><span><i class="lp-dot incomplete"></i>Incomplete</span><span><i class="lp-dot unmarked"></i>Unmarked</span></div>`;
+    return head('Habits', due.filter(h => core.habitDone(h, t)).length + ' of ' + due.length + ' done today', soundBtn() + closeBtn()) + legend +
+      (hs.length ? hs.map(h => habitRow(h)).join('') : empty('Build a routine', 'Swipe right to complete a day, left to mark it incomplete. Habits are tracked against their real schedule, so consistency and streaks stay honest.', '<button class="lp-btn" data-act="new-habit">Create a habit</button>'));
   }
 
   function viewCalendar() {
@@ -267,28 +287,165 @@
       <section class="lp-sec"><div class="lp-sec-h"><h2>Next 7 days</h2><span><button data-act="tab" data-tab="todo">Open To-do</button></span></div>${agenda.join('') || '<p class="lp-muted pad">Nothing scheduled yet. Add a To-Do or a habit and it will show up here.</p>'}</section>`;
   }
 
+  /* ---------------------------------------------------------------- insights
+   * Five dedicated subpages instead of one endless column. Everything here is
+   * derived from saved data (task completion timestamps, habit occurrence
+   * records, goal progress history, Tracker chapters) — nothing is invented.
+   */
+  const INSIGHT_TABS = [['overview', 'Overview'], ['goals', 'Goals'], ['habits', 'Habits'], ['todo', 'To-do'], ['trackers', 'Trackers']];
+  const RANGES = [[7, '7d'], [30, '30d'], [90, '90d'], ['all', 'All']];
+
+  function rangeDays() { return state.range === 'all' ? 'all' : Number(state.range) || 30; }
+  function rangeStart(days) { return days === 'all' ? '' : core.addDays(today(), -(Number(days) - 1)); }
+  function dayKeys(days) {
+    const n = days === 'all' ? 90 : Number(days);
+    const out = []; for (let i = n - 1; i >= 0; i--) out.push(core.addDays(today(), -i));
+    return out;
+  }
+  const tasksDoneOn = list => list.filter(t => t.completed && core.isDate(t.due || new Date(t.completedAt || 0).toISOString().slice(0, 10)));
+  function tasksCompletedBetween(list, from, to) {
+    return list.filter(t => t.completed && Number(t.completedAt) > 0 && (!from || t.completedAt >= new Date(from + 'T00:00:00').getTime()) && (!to || t.completedAt < new Date(to + 'T23:59:59').getTime()));
+  }
+  function previousWindow(days) {
+    if (days === 'all') return null;
+    const n = Number(days), end = core.addDays(today(), -n);
+    return { from: core.addDays(end, -(n - 1)), to: end };
+  }
+  const pct = (a, b) => (b ? Math.round(a / b * 100) : 0);
+  const deltaChip = (now, before) => {
+    if (before == null) return '';
+    const diff = now - before;
+    return `<em class="lp-delta ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff > 0 ? '▲' : diff < 0 ? '▼' : '•'} ${Math.abs(diff)}</em>`;
+  };
+
+  /** Real bars: one per day, height from that day's saved completions. */
+  function barChart(values, color = 'var(--lp-brand)', labels = []) {
+    if (!values.length) return '<div class="lp-chart-empty">No activity recorded in this range yet.</div>';
+    const max = Math.max(1, ...values);
+    return `<div class="lp-bars" role="img" aria-label="Daily completions">${values.map((v, i) => `<i style="--h:${Math.max(4, Math.round(v / max * 100))}%;--d:${i * 12}ms;background:${color}" title="${labels[i] || ''}: ${v}"></i>`).join('')}</div>`;
+  }
+
+  function habitWindow(h, days) {
+    const list = core.habitHistory(h, today(), days === 'all' ? 180 : Number(days));
+    return list.filter(d => d.scheduled);
+  }
+
+  function insightRangeBar() {
+    return `<div class="lp-range" role="group" aria-label="Time range">${RANGES.map(([v, l]) => `<button class="${String(state.range) === String(v) ? 'on' : ''}" aria-pressed="${String(state.range) === String(v)}" data-act="range" data-v="${v}">${l}</button>`).join('')}</div>`;
+  }
+  function insightTabs() {
+    return `<div class="lp-subnav" role="tablist" aria-label="Insight categories">${INSIGHT_TABS.map(([k, l]) => `<button role="tab" aria-selected="${state.insight === k}" class="${state.insight === k ? 'on' : ''}" data-act="insight" data-k="${k}">${l}</button>`).join('')}</div>`;
+  }
+
+  function insightsOverview(days) {
+    const all = todos(), hs = habits(), gs = goals(), groups = tree();
+    const keys = dayKeys(days);
+    const doneNow = tasksCompletedBetween(all, rangeStart(days), today()).length;
+    const prev = previousWindow(days);
+    const doneBefore = prev ? tasksCompletedBetween(all, prev.from, prev.to).length : null;
+    const habitRows = hs.map(h => ({ h, s: core.habitStats(h, today(), days === 'all' ? 'all' : Number(days)) })).filter(x => x.s.completed || x.s.scheduled);
+    const avgConsistency = habitRows.length ? Math.round(habitRows.reduce((n, x) => n + (x.s.consistency || 0), 0) / habitRows.length) : null;
+    const completedDays = habitRows.reduce((n, x) => n + x.s.completed, 0);
+    const chapters = groups.reduce((n, g) => n + g.total, 0), chaptersDone = groups.reduce((n, g) => n + g.done, 0);
+    const goalAvg = gs.length ? Math.round(gs.reduce((n, g) => n + (Number(g.progress) || 0), 0) / gs.length) : 0;
+    const series = keys.map(k => all.filter(t => t.completed && Number(t.completedAt) && new Date(t.completedAt).toISOString().slice(0, 10) === k).length);
+    const habitSeries = keys.map(k => habitRows.filter(x => x.h.entries && x.h.entries.some(e => e.date === k && (e.status === 'complete' || (!e.status && e.done)))).length);
+    const best = [...habitRows].sort((a, b) => b.s.streak - a.s.streak)[0];
+    return `<section class="lp-hero wide"><div class="lp-hero-stat"><b>${doneNow}</b><span>To-dos done${deltaChip(doneNow, doneBefore)}</span></div><div class="lp-hero-stat"><b>${avgConsistency == null ? '—' : avgConsistency + '%'}</b><span>Habit consistency</span></div></section>
+      <section class="lp-hero wide"><div class="lp-hero-stat"><b>${goalAvg}%</b><span>Average goal progress</span></div><div class="lp-hero-stat"><b>${pct(chaptersDone, chapters)}%</b><span>Tracker chapters ${chaptersDone}/${chapters}</span></div></section>
+      <section class="lp-card"><div class="lp-card-h"><strong>Activity</strong><small>${days === 'all' ? 'last 90 days' : 'last ' + days + ' days'}</small></div>${barChain([{ v: series, c: 'var(--lp-brand)', l: 'To-dos' }, { v: habitSeries, c: '#f0a94c', l: 'Habit occurrences' }], keys)}</section>
+      <section class="lp-card"><div class="lp-card-h"><strong>Best run right now</strong></div>${best ? `<button class="lp-row sm" data-act="open-habit" data-id="${esc(best.h.id)}"><span class="lp-row-main"><strong>${esc(best.h.title)}</strong><small>${best.s.streak} in a row · best ${best.s.bestStreak}</small></span><span class="lp-pill">${best.s.consistency == null ? '—' : best.s.consistency + '%'}</span></button>` : '<p class="lp-muted pad">Track a habit for a week and its run appears here.</p>'}</section>
+      <section class="lp-card"><div class="lp-card-h"><strong>Today</strong></div><div class="lp-info"><div class="lp-info-row"><span>Habits completed</span><b>${hs.filter(h => core.habitDone(h, today())).length}/${hs.filter(h => core.habitScheduled(h, today())).length}</b></div><div class="lp-info-row"><span>To-dos open</span><b>${all.filter(t => !t.completed).length}</b></div><div class="lp-info-row"><span>Goals in motion</span><b>${gs.filter(g => !g.done).length}</b></div></div></section>
+      <section class="lp-card"><div class="lp-card-h"><strong>Plans</strong><small>still one tap away</small></div><p class="lp-muted pad">Projects, trips and bucket lists live in Plans.</p><div class="lp-inline"><button data-act="tab" data-tab="plans">Open Plans</button></div></section>`;
+  }
+
+  function barChain(seriesList, keys) {
+    const max = Math.max(1, ...seriesList.flatMap(s => s.v));
+    return `<div class="lp-bars" role="img" aria-label="Activity chart">${keys.map((k, i) => `<i style="--h:${Math.max(3, Math.round((seriesList.reduce((n, s) => n + (s.v[i] || 0), 0)) / max * 100))}%;--d:${i * 10}ms" title="${k}"></i>`).join('')}</div>
+      <div class="lp-legend">${seriesList.map(s => `<span><i class="lp-dot" style="background:${s.c}"></i>${s.l}</span>`).join('')}</div>`;
+  }
+
+  function insightsGoals(days) {
+    const gs = goals();
+    if (!gs.length) return empty('No goals yet', 'Create a goal and its progress trends appear here.', '<button class="lp-btn" data-act="new-goal">Create a goal</button>');
+    const milestones = gs.reduce((n, g) => n + (g.milestones || []).length, 0), msDone = gs.reduce((n, g) => n + (g.milestones || []).filter(m => m.done).length, 0);
+    const doneGoals = gs.filter(g => g.done).length;
+    const from = rangeStart(days);
+    const progressAt = (g, date) => {
+      const hist = (g.progressHistory || []).filter(p => core.isDate(p.date) && p.date <= date);
+      return hist.length ? Number(hist[hist.length - 1].value) || 0 : 0;
+    };
+    const rows = gs.slice().sort((a, b) => (Number(b.progress) || 0) - (Number(a.progress) || 0)).map(g => {
+      const now = Number(g.progress) || 0, then = from ? progressAt(g, from) : 0;
+      return `<button class="lp-row sm" data-act="open-goal" data-id="${esc(g.id)}"><span class="lp-row-main"><strong>${esc(g.title)}</strong><small>${esc(g.area || 'Goal')} · ${(g.milestones || []).filter(m => m.done).length}/${(g.milestones || []).length} milestones${from ? ' · ' + (now - then >= 0 ? '+' : '') + (now - then) + '% this range' : ''}</small>${bar(now, g.color || 'var(--lp-brand)')}</span><span class="lp-pill">${now}%</span></button>`;
+    }).join('');
+    const series = dayKeys(days).map(k => gs.reduce((n, g) => n + ((g.progressHistory || []).some(p => p.date === k) ? 1 : 0), 0));
+    return `<section class="lp-hero wide"><div class="lp-hero-stat"><b>${gs.length ? Math.round(gs.reduce((n, g) => n + (Number(g.progress) || 0), 0) / gs.length) : 0}%</b><span>Average progress</span></div><div class="lp-hero-stat"><b>${msDone}/${milestones}</b><span>Milestones complete</span></div></section>
+      <section class="lp-hero wide"><div class="lp-hero-stat"><b>${doneGoals}</b><span>Goals completed</span></div><div class="lp-hero-stat"><b>${gs.length - doneGoals}</b><span>Still in motion</span></div></section>
+      <section class="lp-card"><div class="lp-card-h"><strong>Goal movement</strong><small>days with recorded progress</small></div>${barChart(series, 'var(--lp-brand)', dayKeys(days))}</section>
+      <section class="lp-sec"><div class="lp-sec-h"><h2>Goals compared</h2><button data-act="tab" data-tab="goals">Open all</button></div>${rows}</section>`;
+  }
+
+  function insightsHabits(days) {
+    const hs = habits();
+    if (!hs.length) return empty('No habits yet', 'Create a habit and its consistency, streaks and heatmap appear here.', '<button class="lp-btn" data-act="new-habit">Create a habit</button>');
+    const window = days === 'all' ? 'all' : Number(days);
+    const rows = hs.map(h => ({ h, s: core.habitStats(h, today(), window), hist: habitWindow(h, days) }));
+    const total = rows.reduce((a, r) => ({ c: a.c + r.s.completed, i: a.i + r.s.incomplete, u: a.u + r.s.unmarked, m: a.m + r.s.missed }), { c: 0, i: 0, u: 0, m: 0 });
+    const avg = rows.filter(r => r.s.consistency != null);
+    const consistency = avg.length ? Math.round(avg.reduce((n, r) => n + r.s.consistency, 0) / avg.length) : null;
+    const bestStreak = rows.reduce((n, r) => Math.max(n, r.s.streak), 0);
+    const cards = rows.sort((a, b) => (b.s.consistency || 0) - (a.s.consistency || 0)).map(({ h, s, hist }) => {
+      const cells = hist.slice(-28).map(d => `<i class="lp-mini-cell ${d.status === 'complete' ? 'complete' : d.status === 'incomplete' ? 'incomplete' : (d.date === today() ? 'due' : 'unmarked')}"></i>`).join('');
+      return `<button class="lp-row sm lp-habit-insight" data-act="open-habit" data-id="${esc(h.id)}"><span class="lp-row-main"><strong>${esc(h.icon || '')} ${esc(h.title)}</strong><small>${s.completed} done · ${s.incomplete} incomplete · ${s.unmarked} unmarked · best ${s.bestStreak}</small><div class="lp-mini-heat">${cells}</div></span><span class="lp-pill">${s.consistency == null ? '—' : s.consistency + '%'}</span></button>`;
+    }).join('');
+    return `<section class="lp-hero wide"><div class="lp-hero-stat"><b>${consistency == null ? '—' : consistency + '%'}</b><span>Average consistency</span></div><div class="lp-hero-stat"><b>${bestStreak}</b><span>Longest current run</span></div></section>
+      <section class="lp-card"><div class="lp-card-h"><strong>Occurrences</strong><small>${total.c + total.i + total.u} scheduled in range</small></div>
+        <div class="lp-states"><span class="complete"><b>${total.c}</b>Complete</span><span class="incomplete"><b>${total.i}</b>Incomplete</span><span class="unmarked"><b>${total.u}</b>Unmarked</span></div>
+        <div class="lp-stack-bar"><i class="complete" style="--w:${pct(total.c, total.c + total.i + total.u)}%"></i><i class="incomplete" style="--w:${pct(total.i, total.c + total.i + total.u)}%"></i><i class="unmarked" style="--w:${pct(total.u, total.c + total.i + total.u)}%"></i></div>
+        <p class="lp-muted pad">Incomplete and unmarked both count as unsuccessful for consistency; they stay apart in your history.</p></section>
+      <section class="lp-sec"><div class="lp-sec-h"><h2>Each habit</h2><small>last 28 days</small></div>${cards}</section>`;
+  }
+
+  function insightsTodo(days) {
+    const all = todos(), keys = dayKeys(days);
+    const done = tasksCompletedBetween(all, rangeStart(days), today());
+    const prev = previousWindow(days);
+    const before = prev ? tasksCompletedBetween(all, prev.from, prev.to).length : null;
+    const open = all.filter(t => !t.completed);
+    const overdue = open.filter(t => core.isDate(t.due) && t.due < today());
+    const series = keys.map(k => all.filter(t => t.completed && Number(t.completedAt) && new Date(t.completedAt).toISOString().slice(0, 10) === k).length);
+    const bestDay = series.reduce((best, v, i) => (v > (series[best] || 0) ? i : best), 0);
+    const daily = keys.length ? (done.length / keys.length).toFixed(1) : '0';
+    const recent = done.slice().sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0)).slice(0, 8)
+      .map(t => `<div class="lp-row sm"><span class="lp-row-main"><strong>${esc(t.title || 'Untitled')}</strong><small>${new Date(t.completedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}</small></span><span class="lp-pill">Done</span></div>`).join('');
+    return `<section class="lp-hero wide"><div class="lp-hero-stat"><b>${done.length}</b><span>Completed${deltaChip(done.length, before)}</span></div><div class="lp-hero-stat"><b>${open.length}</b><span>Still open</span></div></section>
+      <section class="lp-hero wide"><div class="lp-hero-stat"><b>${daily}</b><span>Per day average</span></div><div class="lp-hero-stat"><b>${overdue.length}</b><span>Overdue</span></div></section>
+      <section class="lp-card"><div class="lp-card-h"><strong>Completion trend</strong><small>${series[bestDay] ? 'best day · ' + series[bestDay] : 'no completions yet'}</small></div>${barChart(series, 'var(--lp-brand)', keys)}</section>
+      <section class="lp-sec"><div class="lp-sec-h"><h2>Recently completed</h2><button data-act="tab" data-tab="todo">Open To-do</button></div>${recent || '<p class="lp-muted pad">Complete a task and it shows up here.</p>'}</section>`;
+  }
+
+  function insightsTrackers(days) {
+    const groups = tree();
+    if (!groups.length) return empty('Nothing in the Tracker yet', 'Add a syllabus or subject in the Syllabus Tracker and its chapter progress appears here.', '<button class="lp-btn" data-act="open-tracker">Open Tracker</button>');
+    const chapters = groups.reduce((n, g) => n + g.total, 0), done = groups.reduce((n, g) => n + g.done, 0);
+    const rows = groups.map(g => {
+      const p = pct(g.done, g.total), remaining = g.total - g.done;
+      const name = g.subject ? g.subject.name : g.syllabusName;
+      return `<div class="lp-row sm"><span class="lp-row-main"><strong>${esc(name)}</strong><small>${g.done}/${g.total} chapters · ${remaining} remaining</small>${bar(p, (g.subject && g.subject.color) || 'var(--lp-brand)')}</span><span class="lp-pill">${p}%</span></div>`;
+    }).join('');
+    const perChapter = groups.map(g => g.chapters.slice(-7)).flat().map(c => (c.done ? 1 : 0));
+    return `<section class="lp-hero wide"><div class="lp-hero-stat"><b>${done}/${chapters}</b><span>Chapters complete</span></div><div class="lp-hero-stat"><b>${chapters - done}</b><span>Remaining</span></div></section>
+      <section class="lp-card"><div class="lp-card-h"><strong>Overall syllabus</strong><small>${pct(done, chapters)}%</small></div>${bar(pct(done, chapters))}<p class="lp-muted pad">Every subject counts all of its chapters, including ones added later.</p><div class="lp-inline"><button data-act="open-tracker">Open Tracker</button></div></section>
+      <section class="lp-sec"><div class="lp-sec-h"><h2>Subject by subject</h2></div>${rows}</section>
+      <section class="lp-card"><div class="lp-card-h"><strong>Chapter status</strong><small>most recent chapters</small></div><div class="lp-mini-heat wide">${perChapter.map(v => `<i class="lp-mini-cell ${v ? 'complete' : 'unmarked'}"></i>`).join('')}</div></section>`;
+  }
+
   function viewInsights() {
-    const gs = goals(), hs = habits(), all = todos(), groups = tree();
-    const avg = list => list.length ? Math.round(list.reduce((n, x) => n + (Number(x) || 0), 0) / list.length) : 0;
-    const goalAvg = avg(gs.map(g => Number(g.progress) || 0));
-    const tracked = hs.filter(h => stats(h).consistency != null), habitAvg = avg(tracked.map(h => stats(h).consistency));
-    const done30 = all.filter(x => x.completed && Number(x.completedAt) >= Date.now() - 30 * 864e5).length;
-    const chapters = groups.reduce((n, g) => n + (Number(g.total) || 0), 0), chaptersDone = groups.reduce((n, g) => n + (Number(g.done) || 0), 0);
-    const chapterPct = chapters ? Math.round(chaptersDone / chapters * 100) : 0;
-    const unlocked = gs.reduce((n, g) => n + (g.achievements || []).length, 0);
-    const planCount = (() => { try { return window.SheeshCore2 ? window.SheeshCore2.plansIn('').length : 0; } catch (_) { return 0; } })();
-    const goalRows = gs.slice().sort((a, b) => (Number(b.progress) || 0) - (Number(a.progress) || 0)).slice(0, 8)
-      .map(g => `<button class="lp-row sm" data-act="open-goal" data-id="${esc(g.id)}"><span class="lp-row-main"><strong>${esc(g.title)}</strong><small>${esc(g.area || 'Goal')}${g.targetDate ? ' · ' + dueLabel(g.targetDate) : ''}</small>${bar(Number(g.progress) || 0, g.color || 'var(--lp-brand)')}</span><span class="lp-pill">${Number(g.progress) || 0}%</span></button>`).join('');
-    const habitRows = tracked.slice().sort((a, b) => stats(b).consistency - stats(a).consistency).slice(0, 8)
-      .map(h => `<div class="lp-row sm"><button class="lp-row-main" data-act="open-habit" data-id="${esc(h.id)}"><strong>${esc(h.title)}</strong><small>${stats(h).streak} streak · ${stats(h).missed} missed</small>${bar(stats(h).consistency, h.color || 'var(--lp-brand)')}</button><span class="lp-pill">${stats(h).consistency}%</span></div>`).join('');
-    return head('Insights', 'Your patterns', soundBtn() + closeBtn()) +
-      `<section class="lp-hero wide"><div class="lp-hero-stat"><b>${goalAvg}%</b><span>Average goal progress</span></div><div class="lp-hero-stat"><b>${habitAvg}%</b><span>Habit consistency</span></div></section>
-      <section class="lp-hero wide"><div class="lp-hero-stat"><b>${done30}</b><span>To-Dos done · 30 days</span></div><div class="lp-hero-stat"><b>${chapterPct}%</b><span>Syllabus ${chaptersDone}/${chapters}</span></div></section>
-      <section class="lp-sec"><div class="lp-sec-h"><h2>Goals</h2><span><button data-act="tab" data-tab="goals">All goals</button></span></div>${goalRows || '<p class="lp-muted pad">Create a goal to start tracking direction.</p>'}</section>
-      <section class="lp-sec"><div class="lp-sec-h"><h2>Habits</h2><span><button data-act="tab" data-tab="habits">All habits</button></span></div>${habitRows || '<p class="lp-muted pad">Habit consistency appears once a habit has scheduled days.</p>'}</section>
-      <section class="lp-card"><div class="lp-card-h"><strong>Syllabus Tracker</strong><small>${chaptersDone}/${chapters} chapters</small></div>${bar(chapterPct)}<p class="lp-muted pad">Subject links count every chapter, including ones you add later.</p><div class="lp-inline"><button data-act="link-tracker">Link to a goal</button><button data-act="open-tracker">Open Tracker</button></div></section>
-      <section class="lp-card"><div class="lp-card-h"><strong>Plans</strong><small>${planCount ? planCount + ' page' + (planCount > 1 ? 's' : '') : 'nothing yet'}</small></div><p class="lp-muted pad">Projects, trips and bucket lists live in Plans — still one tap away.</p><div class="lp-inline"><button data-act="tab" data-tab="plans">Open Plans</button></div></section>
-      <section class="lp-card"><div class="lp-card-h"><strong>How progress is counted</strong><small>${unlocked} achievements</small></div><p class="lp-muted pad">Each linked activity counts once at equal weight — milestones, subgoals, goal tasks, Tracker chapters and habit occurrences. Reopening an activity lowers progress instead of double counting.</p></section>`;
+    const days = rangeDays();
+    const body = ({ overview: insightsOverview, goals: insightsGoals, habits: insightsHabits, todo: insightsTodo, trackers: insightsTrackers }[state.insight] || insightsOverview)(days);
+    return head('Insights', 'Your patterns', soundBtn() + closeBtn()) + insightTabs() + insightRangeBar() +
+      `<div class="lp-insight-body" data-range="${days}" data-insight="${state.insight}">${body}</div>`;
   }
 
   function metricSheet(g) {
@@ -313,7 +470,7 @@
     if (!state.planId) {
       const plans = C.plansIn('').sort((a, b) => (a.u || 0) - (b.u || 0));
       const cards = plans.map(x => { const n = C.planCount(x.id), pct = n.total ? Math.round(n.done / n.total * 100) : 0; return '<button class="lp-card lp-plan-card" data-act="plan-open" data-id="' + esc(x.id) + '"><div class="lp-card-h"><strong>' + esc(x.title) + '</strong><small>' + (n.total ? n.done + '/' + n.total + ' items' : 'No items yet') + '</small></div>' + (n.total ? bar(pct) : '') + '<p class="lp-muted">' + (n.pages ? n.pages + ' subpages' : 'Plan the bigger things') + '</p></button>'; }).join('');
-      return head('Plans', 'Your bigger picture', soundBtn() + closeBtn() + '<button class="lp-icon-btn solid" data-act="plan-new" aria-label="New plan">' + I.plus + '</button>') + '<p class="lp-note">Create pages for projects, trips, ambitions and bucket lists. Each plan can hold items and nested subpages.</p>' + (cards || empty('Plan the bigger things', 'Make a page for a project, a trip or something you want to experience.', '<button class="lp-btn" data-act="plan-new">Add a plan</button>'));
+      return head('Plans', 'Your bigger picture', soundBtn() + closeBtn()) + '<p class="lp-note">Create pages for projects, trips, ambitions and bucket lists. Each plan can hold items and nested subpages.</p>' + (cards || empty('Plan the bigger things', 'Make a page for a project, a trip or something you want to experience.', '<button class="lp-btn" data-act="plan-new">Add a plan</button>'));
     }
     const n = C.planCount(p.id), items = C.itemsOf(p.id).sort((a, b) => (Number(a.done) - Number(b.done)) || (a.u || 0) - (b.u || 0)), subs = C.plansIn(p.id), tasks = C.list('task').filter(x => x.plan === p.id), parent = p.parent ? C.get(p.parent) : null;
     const itemRows = items.map(x => '<div class="lp-row sm ' + (x.done ? 'is-done' : '') + '"><button class="lp-check sq ' + (x.done ? 'on' : '') + '" data-act="plan-item-toggle" data-id="' + esc(x.id) + '" aria-label="Toggle item">' + I.check + '</button><button class="lp-row-main" data-act="plan-item-edit" data-id="' + esc(x.id) + '"><strong>' + esc(x.title) + '</strong><small>' + (x.date ? dueLabel(x.date) : 'Plan item') + '</small></button></div>').join('');
@@ -344,7 +501,29 @@
     };
     const gtRow = x => `<div class="lp-row sm ${x.done ? 'is-done' : ''}"><button class="lp-check sq ${x.done ? 'on' : ''}" data-act="gtask-toggle" data-id="${esc(x.id)}" aria-label="Toggle">${I.check}</button><button class="lp-row-main" data-act="${x.todoId ? 'todo-edit' : 'edit-gtask'}" data-id="${esc(x.todoId || x.id)}"><strong>${esc(x.title)}</strong><small>${x.todoId ? 'To-Do' : 'Goal task'}${x.date ? ' · ' + dueLabel(x.date) : ''}</small></button><button class="lp-mini" data-act="unlink-gtask" data-id="${esc(x.id)}" aria-label="${x.todoId ? 'Unlink' : 'Delete'}">${x.todoId ? I.link : I.trash}</button></div>`;
     const msRows = (g.milestones || []).map(m => `<div class="lp-row sm ${m.done ? 'is-done' : ''}"><button class="lp-check sq ${m.done ? 'on' : ''}" data-act="ms-toggle" data-id="${esc(m.id)}">${I.check}</button><span class="lp-row-main"><strong>${esc(m.title)}</strong><small>Milestone</small></span><button class="lp-mini" data-act="ms-del" data-id="${esc(m.id)}" aria-label="Delete milestone">${I.trash}</button></div>`).join('');
-    const linkRows = links.map(l => `<div class="lp-row sm"><span class="lp-kind">${l.kind === 'subject' ? 'Subject' : l.kind === 'chapter' ? 'Chapter' : 'Task'}</span><span class="lp-row-main"><strong>${esc(l.name)}</strong><small>${l.kind === 'subject' ? l.done + '/' + l.chapters + ' chapters · includes future chapters' : esc(l.parent) + (l.covered ? ' · already covered by subject' : '')}</small></span><button class="lp-mini" data-act="unlink-tracker" data-kind="${l.kind}" data-id="${esc(l.id)}" aria-label="Unlink ${esc(l.name)}">${I.link}</button></div>`).join('');
+    /* Linked syllabus content is editable right here: the chapter list is the
+       Tracker's own list and every toggle writes the Tracker's own record. */
+    const chaptersFor = (kind, id, link) => {
+      if (kind === 'subject') return R()?.subjectChapters?.(id) || [];
+      if (kind === 'chapter') return [{ id, name: link.name || 'Chapter', done: !!link.done }];
+      return [];
+    };
+    const trackerCard = l => {
+      const list = chaptersFor(l.kind, l.id, l);
+      const done = list.filter(c => c.done).length, total = list.length || (l.kind === 'subject' ? (Number(l.chapters) || 0) : 1);
+      const p = total ? Math.round(done / total * 100) : 0;
+      const open = state.expanded.has('trk:' + l.id);
+      const rows = list.map(c => `<button class="lp-chapter-row ${c.done ? 'done' : ''}" data-act="chapter-toggle" data-id="${esc(c.id)}" data-done="${c.done ? '1' : '0'}" aria-pressed="${c.done}"><span class="lp-chapter-check">${c.done ? I.check : ''}</span><span class="lp-chapter-name">${esc(c.name)}</span></button>`).join('');
+      return `<div class="lp-tracker-card" style="--accent:${esc(g.color || COLORS[0])}">
+        <div class="lp-tracker-head"><span class="lp-kind">${l.kind === 'subject' ? 'Subject' : l.kind === 'chapter' ? 'Chapter' : 'Task'}</span><button class="lp-mini" data-act="unlink-tracker" data-kind="${l.kind}" data-id="${esc(l.id)}" aria-label="Unlink ${esc(l.name)}">${I.link}</button></div>
+        <strong class="lp-tracker-name">${esc(l.name)}</strong>
+        <div class="lp-tracker-count"><b>${done}/${total}</b><span> chapters complete${l.kind === 'subject' ? ' · includes future chapters' : ''}</span></div>
+        <div class="lp-big-track"><i style="width:${p}%"></i></div>
+        <div class="lp-tracker-foot"><small>${total - done} remaining</small><button class="lp-tracker-expand ${open ? 'open' : ''}" data-act="tracker-expand" data-id="${esc(l.id)}" aria-expanded="${open}">${open ? 'Hide chapters' : 'Chapters'} ${I.down}</button></div>
+        <div class="lp-chapters ${open ? 'open' : ''}">${rows || '<p class="lp-muted pad">This chapter has no sub-chapters.</p>'}</div>
+      </div>`;
+    };
+    const linkRows = links.map(trackerCard).join('');
     const otherTrackerRows = (g.linkedTrackers || []).map(l => '<div class="lp-row sm"><span class="lp-kind">' + (l.kind === 'marks' ? 'Marks' : l.kind === 'revision' ? 'Revision' : 'Tracker') + '</span><span class="lp-row-main"><strong>' + esc(l.name) + '</strong><small>' + esc(l.detail || 'Linked tracker') + '</small></span><button class="lp-mini" data-act="unlink-general-tracker" data-kind="' + esc(l.kind) + '" data-id="' + esc(l.id) + '" aria-label="Unlink ' + esc(l.name) + '">' + I.link + '</button></div>').join('');
     const habitRows = hs.map(h => { const s = stats(h); return `<div class="lp-row sm"><button class="lp-row-main" data-act="open-habit" data-id="${esc(h.id)}"><strong>${esc(h.title)}</strong><small>${s.completed}/${s.scheduled} occurrences · ${s.consistency == null ? 'not started' : s.consistency + '%'} · ${s.streak} streak</small></button><button class="lp-mini" data-act="unlink-habit" data-id="${esc(h.id)}" aria-label="Unlink ${esc(h.title)}">${I.link}</button></div>`; }).join('');
     const ach = (g.achievements || []).slice().reverse().map(a => `<div class="lp-ach"><span>★</span><div><strong>${esc(a.title)}</strong><small>${esc((a.at || '').slice(0, 10))}</small></div></div>`).join('');
@@ -364,15 +543,15 @@
       ? `<img class="lp-goal-detail-cover" src="${coverSrc}" alt="${esc(g.title)} cover" style="object-position:${goalCoverPosition(g)}">`
       : `<div class="lp-goal-detail-cover fallback" style="--accent:${esc(color)}"><span>${esc(g.icon || '✦')}</span></div>`;
     const overallProgress = Math.max(0, Math.min(100, Number(g.progress) || 0));
-    return `<header class="lp-head back lp-goal-actions"><button class="lp-icon-btn" data-act="back" aria-label="Back">${I.back}</button><div class="lp-head-r"><button class="lp-icon-btn" data-act="edit-goal" aria-label="Edit goal">${I.edit}</button><button class="lp-icon-btn" data-act="del-goal" aria-label="Delete goal">${I.trash}</button></div></header>
+    return `<header class="lp-head back lp-goal-actions"><button class="lp-icon-btn" data-act="back" aria-label="Back">${I.back}</button><div class="lp-head-r"><button class="lp-icon-btn ${g.done ? 'on' : ''}" data-act="goal-complete" aria-label="${g.done ? 'Reopen goal' : 'Complete goal'}" aria-pressed="${!!g.done}">${I.check}</button><button class="lp-icon-btn" data-act="edit-goal" aria-label="Edit goal">${I.edit}</button><button class="lp-icon-btn" data-act="del-goal" aria-label="Delete goal">${I.trash}</button></div></header>
     ${cover}
     <section class="lp-goal-intro"><span class="lp-eyebrow">${esc(g.area || 'Goal')}</span><h1>${esc(g.title)}</h1><div class="lp-goal-meta"><span>${g.impact ? 'Impact · ' + esc(g.impact) : ''}</span><span>${g.targetDate ? 'Deadline · ' + dueLabel(g.targetDate) : 'No deadline'}</span></div></section>
     <section class="lp-card lp-summary" style="--accent:${esc(color)}"><div class="lp-big-progress"><div class="lp-big-progress-label"><strong>Overall progress</strong><b>${overallProgress}%</b></div><div class="lp-big-track"><i style="width:${overallProgress}%"></i></div></div><div class="lp-metrics"><div><b>${b.tasks == null ? '—' : b.tasks + '%'}</b><span>Task completion</span><small>${b.unitsDone || 0}/${b.unitsTotal || 0} units</small></div><div><b>${b.consistency == null ? '—' : b.consistency + '%'}</b><span>Habit consistency</span><small>${b.completed || 0}/${b.scheduled || 0} occurrences</small></div><div><b>${b.streak || 0}</b><span>Best live streak</span><small>${b.missed || 0} missed</small></div></div>${g.why ? `<p class="lp-why">${esc(g.why)}</p>` : ''}<small class="lp-muted">${g.targetDate ? 'Target ' + dueLabel(g.targetDate) : 'No deadline'}${g.progressSourceMode || hs.length ? '' : ' · manual progress'}</small></section>
     <section class="lp-card"><div class="lp-card-h"><strong>Progress over time</strong></div>${lineChart(g.progressHistory, color)}</section>
-    <section class="lp-sec lp-card lp-section-card"><div class="lp-sec-h"><h2>Roadmap</h2><span><button data-act="add-ms">+ Milestone</button><button data-act="add-sub" data-parent="">+ Subgoal</button><button data-act="add-gtask" data-sub="">+ Task</button></span></div>${msRows}${tops.map(s => subNode(s, 0)).join('')}${plain.filter(x => !x.subgoalId).map(gtRow).join('')}${!msRows && !tops.length && !plain.length ? '<p class="lp-muted pad">Break this goal into milestones, subgoals and tasks.</p>' : ''}</section>
-    <section class="lp-sec lp-card lp-section-card"><div class="lp-sec-h"><h2>Linked To-do</h2><span><button data-act="link-todo">Link</button><button data-act="new-todo" data-goal="${esc(g.id)}">+ New</button></span></div>${todoTasks.map(gtRow).join('') || '<p class="lp-muted pad">To-Do tasks linked here count toward progress.</p>'}</section>
-    <section class="lp-sec lp-card lp-section-card"><div class="lp-sec-h"><h2>Habits</h2><span><button data-act="link-habit">Link habit</button></span></div>${habitRows || '<p class="lp-muted pad">Link habits to count real scheduled occurrences, not a single checkbox.</p>'}</section>
-    <section class="lp-sec lp-card lp-section-card"><div class="lp-sec-h"><h2>Trackers</h2><span><button data-act="link-tracker">Link</button></span></div>${linkRows}${otherTrackerRows}${linkRows || otherTrackerRows ? '' : '<p class="lp-muted pad">Link syllabus content, Marks, custom trackers or a revision backlog.</p>'}</section>
+    <section class="lp-sec lp-card lp-section-card"><div class="lp-sec-h"><h2>Roadmap</h2><span><button data-act="goal-add-menu">Add</button></span></div>${msRows}${tops.map(s => subNode(s, 0)).join('')}${plain.filter(x => !x.subgoalId).map(gtRow).join('')}${!msRows && !tops.length && !plain.length ? '<p class="lp-muted pad">Break this goal into milestones, subgoals and tasks.</p>' : ''}</section>
+    ${todoTasks.length ? `<section class="lp-sec lp-card lp-section-card"><div class="lp-sec-h"><h2>Linked To-do</h2><span><button data-act="link-todo">Link</button><button data-act="new-todo" data-goal="${esc(g.id)}">+ New</button></span></div>${todoTasks.map(gtRow).join('')}</section>` : ''}
+    ${habitRows ? `<section class="lp-sec lp-card lp-section-card"><div class="lp-sec-h"><h2>Habits</h2><span><button data-act="link-habit">Link habit</button></span></div>${habitRows}</section>` : ''}
+    ${(linkRows || otherTrackerRows) ? `<section class="lp-sec lp-card lp-section-card"><h2 class="lp-section-title">Trackers</h2>${linkRows}${otherTrackerRows}</section>` : ''}
     <section class="lp-card"><div class="lp-card-h"><strong>Success metric</strong><small>${metric ? 'target vs current' : 'not set'}</small></div>
       ${metric ? `<div class="lp-metric"><div class="lp-metric-top"><b>${esc(metric.label)}</b><span><strong>${mNow}</strong> / ${mTarget}${metric.unit ? ' ' + esc(metric.unit) : ''}</span></div>${bar(mPct, color)}<small class="lp-muted">${mPct}% of target</small></div><div class="lp-inline"><button data-act="edit-metric">Update metric</button><button data-act="clear-metric">Remove</button></div>`
         : '<p class="lp-muted pad">Add a measurable target — pages, chapters, sessions — and track it here.</p><button class="lp-btn wide" data-act="edit-metric">Set a success metric</button>'}
@@ -384,11 +563,14 @@
   function viewHabit(h) {
     const s = stats(h, state.period), all = stats(h), hist = core.habitHistory(h, today(), 84), g = h.goalId && goalById(h.goalId);
     const lead = new Date(hist[0].date + 'T12:00:00').getDay();
-    const cells = '<i class="lp-cell void"></i>'.repeat(lead) + hist.map(d => `<button class="lp-cell ${d.done ? 'done' : d.scheduled ? (d.date === today() ? 'due' : 'miss') : 'off'}" style="--i:${hist.indexOf(d)}" data-act="hday" data-date="${d.date}" title="${d.date}" aria-label="${d.date} ${d.done ? 'done' : d.scheduled ? 'scheduled' : 'not scheduled'}"></button>`).join('');
+    const cellClass = d => !d.scheduled ? (d.done ? 'done' : 'off') : d.status === 'complete' ? 'done' : d.status === 'incomplete' ? 'miss' : (d.date === today() ? 'due' : 'blank');
+    const cells = '<i class="lp-cell void"></i>'.repeat(lead) + hist.map(d => `<button class="lp-cell ${cellClass(d)}" style="--i:${hist.indexOf(d)}" data-act="hday" data-date="${d.date}" data-id="${esc(h.id)}" title="${d.date} · ${d.status}" aria-label="${d.date} ${d.status}"></button>`).join('');
     const sched = h.schedule || { repeat: 'daily' };
     const periodBtns = [[7, '7d'], [30, '30d'], [90, '90d'], ['all', 'All']].map(([v, l]) => `<button class="${state.period === v ? 'on' : ''}" data-act="period" data-v="${v}">${l}</button>`).join('');
     return `<header class="lp-head back"><button class="lp-icon-btn" data-act="back" aria-label="Back">${I.back}</button><div><span class="lp-eyebrow">${esc(sched.repeat)}${sched.repeat === 'monthly' ? ' · day ' + (sched.monthDays || []).join(', ') : ''}${h.tag ? ' · ' + esc(h.tag) : ''}</span><h1>${esc(h.icon || '')} ${esc(h.title)}</h1></div><div class="lp-head-r"><button class="lp-icon-btn" data-act="edit-habit" data-id="${esc(h.id)}" aria-label="Edit habit">${I.edit}</button><button class="lp-icon-btn" data-act="del-habit" data-id="${esc(h.id)}" aria-label="Delete habit">${I.trash}</button></div></header>
-    <section class="lp-card lp-summary" style="--accent:${esc(h.color || COLORS[0])}">${ring(s.consistency || 0, 96, 9, h.color || 'var(--lp-brand)')}<div class="lp-metrics"><div><b>${s.consistency == null ? '—' : s.consistency + '%'}</b><span>Consistency</span><small>${s.completed}/${s.scheduled} occurrences</small></div><div><b>${all.streak}</b><span>Current streak</span><small>best ${all.bestStreak}</small></div><div><b>${s.missed}</b><span>Missed</span><small>${s.pending ? 'today pending' : 'none pending'}</small></div></div></section>
+    <section class="lp-card lp-summary" style="--accent:${esc(h.color || COLORS[0])}">${ring(s.consistency || 0, 96, 9, h.color || 'var(--lp-brand)')}<div class="lp-metrics"><div><b>${s.consistency == null ? '—' : s.consistency + '%'}</b><span>Consistency</span><small>${s.completed}/${s.scheduled} occurrences</small></div><div><b>${all.streak}</b><span>Current streak</span><small>best ${all.bestStreak}</small></div><div><b>${s.missed}</b><span>Unsuccessful</span><small>${s.pending ? 'today pending' : 'none pending'}</small></div></div>
+      <div class="lp-states"><span class="complete"><b>${s.completed}</b>Complete</span><span class="incomplete"><b>${s.incomplete}</b>Incomplete</span><span class="unmarked"><b>${s.unmarked}</b>Unmarked</span></div>
+      <div class="lp-legend"><span><i class="lp-dot complete"></i>Complete</span><span><i class="lp-dot incomplete"></i>Incomplete</span><span><i class="lp-dot unmarked"></i>Unmarked</span></div></section>
     <div class="lp-seg sm">${periodBtns}</div>
     <section class="lp-card"><div class="lp-card-h"><strong>Last 12 weeks</strong><small>Tap a day to correct history</small></div><div class="lp-heat">${cells}</div></section>
     <section class="lp-card"><div class="lp-card-h"><strong>Goal</strong></div>${g ? `<div class="lp-row sm"><button class="lp-row-main" data-act="open-goal" data-id="${esc(g.id)}"><strong>${esc(g.title)}</strong><small>${g.progress}% overall</small></button><button class="lp-mini" data-act="habit-unlink-goal" data-id="${esc(h.id)}" aria-label="Unlink goal">${I.link}</button></div>` : '<p class="lp-muted">Not linked to a goal.</p>'}<div class="lp-inline"><button data-act="habit-pick-goal" data-id="${esc(h.id)}">${g ? 'Change goal' : 'Link existing goal'}</button><button data-act="habit-new-goal" data-id="${esc(h.id)}">+ New goal from habit</button></div></section>`;
@@ -397,6 +579,7 @@
   /* ----------------------------------------------------------------- render */
   function render() {
     if (!state.open) return;
+    cancelDrag();
     if (!['todo', 'calendar', 'habits', 'goals', 'insights', 'plans', 'tracker'].includes(state.tab)) state.tab = 'todo';
     const scroller = root.querySelector('.lp-main'), keep = scroller ? scroller.scrollTop : 0;
     let body = '', sub = false;
@@ -407,9 +590,13 @@
     } catch (error) { console.error('Lyf Pro render failed', error); body = empty('Something went wrong', 'Close and reopen Lyf Pro. Your data is untouched.'); }
     const tabs = [['todo', 'To-do'], ['calendar', 'Calendar'], ['habits', 'Habits'], ['goals', 'Goals'], ['insights', 'Insights']];
     const idx = Math.max(0, tabs.findIndex(t => t[0] === ({ plans: 'insights', tracker: 'insights', tasks: 'todo', today: 'todo' }[state.tab] || state.tab)));
+    const fabMap = { todo: 'New To-do', calendar: 'New To-do', goals: 'New goal', habits: 'New habit', insights: 'New goal', plans: 'New plan', tasks: 'New To-do', today: 'New To-do' };
+    const showFab = !sub && !state.goalId && !state.habitId;
     root.innerHTML = `<div class="lp"><main class="lp-main" tabindex="-1"><div class="lp-page ${sub ? 'sub' : ''}">${body}</div></main>
+      ${showFab ? `<button class="lp-fab" data-act="fab" aria-label="${fabMap[state.tab] || 'Add'}">${I.plus}</button>` : ''}
       ${state.goalId ? `<nav class="lp-goal-dock" aria-label="Goal detail sections"><button class="${state.goalPane === 'overview' ? 'on' : ''}" data-act="goal-pane" data-pane="overview">◉ <span>Overview</span></button><button class="${state.goalPane === 'tasks' ? 'on' : ''}" data-act="goal-pane" data-pane="tasks">☑ <span>Tasks</span></button><button class="lp-goal-add" data-act="goal-add-menu" aria-label="Add to goal">${I.plus}</button></nav>` : `<nav class="lp-dock" aria-label="Lyf Pro sections" style="--n:${tabs.length};--i:${idx}"><i class="lp-dock-ink"></i>${tabs.map(([k, l]) => `<button class="${(state.tab === k || (k === 'insights' && state.tab === 'plans')) && !sub ? 'on' : ''}" data-act="tab" data-tab="${k}" aria-label="${l}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`}</div>`;
     const main = root.querySelector('.lp-main'); if (main) main.scrollTop = keep;
+    wireGestures();
   }
 
   /* ----------------------------------------------------------------- sheets */
@@ -514,10 +701,25 @@
   }
   function afterGoalWork() { const g = state.goalId && G().get(state.goalId); if (g) celebrate(g); render(); }
 
+  /** Write one habit day, re-render, and offer Undo with the previous state. */
+  function setHabitState(h, date, next) {
+    if (!h || !core.isDate(date)) return false;
+    const before = core.habitState(h, date);
+    if (before === next) return true;
+    if (!H()?.setState?.(h.id, date, next)) { toast('Could not update that day', 'warn'); return false; }
+    next === 'complete' ? sfx.habit() : sfx.confirm();
+    render();
+    undoToast(STATE_LABEL[next] + ' · ' + dateLabel(date), () => { H().setState(h.id, date, before); render(); });
+    return true;
+  }
+
   const A = {
     exit: () => { close(); window.SheeshCloseApp?.(); },
     sound: () => { prefs.sound = !prefs.sound; savePrefs(); if (prefs.sound) sfx.confirm(); render(); },
     tab: d => { state.tab = d.tab; state.goalId = ''; state.habitId = ''; state.stack = []; render(); },
+    insight: d => { if (d.k && d.k !== state.insight) { state.insight = d.k; render(); } },
+    range: d => { const v = d.v === 'all' ? 'all' : Number(d.v) || 30; if (v !== state.range) { state.range = v; render(); } },
+    fab: () => { const action = { todo: 'new-todo', calendar: 'new-todo', goals: 'new-goal', habits: 'new-habit', insights: 'new-goal', plans: 'plan-new', tasks: 'new-todo', today: 'new-todo' }[state.tab] || 'new-todo'; setTimeout(() => A[action]?.({}), 0); },
     back: () => { back(); },
     'sheet-close': closeSheet,
     'open-tracker': () => window.ShytphoneOpenApp?.('records'),
@@ -541,7 +743,29 @@
     'new-goal': () => goalSheet(null, saved => { const canonical = saved?.id && (G()?.get?.(saved.id) || goals().find(x => x.id === saved.id)); if (!canonical) { toast('Goal saved, but could not reopen it yet. Refreshing…', 'warn'); state.goalId = ''; state.tab = 'goals'; render(); return; } state.stack.push({ g: '', h: '', t: state.tab }); state.goalId = canonical.id; state.goalPane = 'overview'; }),
     'edit-goal': () => goalSheet(G().get(state.goalId)),
     'goal-pane': d => { state.goalPane = d.pane === 'tasks' ? 'tasks' : 'overview'; render(); },
-    'goal-add-menu': () => sheet('Add to this goal', `<button type="button" class="lp-pick" data-act="add-gtask" data-sub=""><span>+ Goal task</span></button><button type="button" class="lp-pick" data-act="add-sub" data-parent=""><span>+ Subgoal</span></button><button type="button" class="lp-pick" data-act="add-ms"><span>+ Milestone</span></button><button type="button" class="lp-pick" data-act="link-todo"><span>Link To-do</span></button><button type="button" class="lp-pick" data-act="link-habit"><span>Link habit</span></button><button type="button" class="lp-pick" data-act="link-tracker"><span>Link tracker</span></button>`, null, { noSubmit: true }),
+    'goal-add-menu': () => {
+      const pick = (act, icon, title, note, extra = '') => `<button type="button" class="lp-pick lp-menu-item" data-act="${act}" ${extra}><span class="lp-menu-icon">${icon}</span><span>${esc(title)}</span><em>${esc(note)}</em></button>`;
+      sheet('Add to this goal',
+        `<div class="lp-menu-group"><small>Link something that already exists</small>${pick('link-todo', I.todo, 'Link an existing To-do', 'Count a task that already lives in To-do')}${pick('link-habit', I.habits, 'Link an existing Habit', 'Count real scheduled occurrences')}${pick('link-tracker', I.tracker, 'Link an existing Tracker', 'Subject, chapter, Marks or a custom tracker')}</div>
+         <div class="lp-menu-group"><small>Create something new</small>${pick('new-todo', I.plus, 'New To-do for this goal', 'Adds the task and links it', `data-goal="${esc(state.goalId)}"`)}${pick('habit-create-for-goal', I.plus, 'New Habit for this goal', 'Creates and links it in one step')}${pick('add-gtask', I.plus, 'New goal task', 'A step that belongs to this goal only')}${pick('add-ms', I.plus, 'New milestone', 'A checkpoint on the roadmap')}${pick('add-sub', I.plus, 'New subgoal', 'A smaller goal nested here', 'data-parent=""')}</div>`,
+        null, { noSubmit: true });
+    },
+    'goal-complete': () => {
+      const g = G().get(state.goalId); if (!g) return;
+      const next = !g.done;
+      if (!G().upsert({ id: g.id, title: g.title, done: next })) { toast('Could not update the goal', 'warn'); return; }
+      next ? sfx.milestone() : sfx.confirm();
+      toast(next ? 'Goal completed' : 'Goal reopened');
+      render();
+    },
+    'tracker-expand': d => { const k = 'trk:' + d.id; state.expanded.has(k) ? state.expanded.delete(k) : state.expanded.add(k); render(); },
+    'chapter-toggle': d => {
+      const done = d.done === '1';
+      const ok = R()?.setChapterDone?.(d.id, !done);
+      if (!ok) { toast('Could not update that chapter', 'warn'); return; }
+      !done ? sfx.milestone() : sfx.confirm();
+      afterGoalWork();
+    },
     'del-goal': () => {
       const g = G().get(state.goalId); if (!g || !confirm('Delete "' + g.title + '"? Linked habits, tasks and Tracker items are kept and simply unlinked.')) return;
       habitsOfGoal(g.id).forEach(h => H().setGoal(h.id, ''));
@@ -551,8 +775,15 @@
     'new-habit': d => habitSheet(null, { goalId: state.goalId }, h => { if (!state.goalId) { state.stack.push({ g: '', h: '', t: state.tab }); state.habitId = h.id; } }),
     'edit-habit': d => habitSheet(H().get(d.id)),
     'del-habit': d => { const h = H().get(d.id); if (!h || !confirm('Delete habit "' + h.title + '" and its history? Linked goals are kept.')) return; H().remove(h.id); toast('Habit deleted'); back(true); },
-    'habit-today': d => { const h = H().get(d.id); if (!h) return; const done = core.habitDone(h, today()), boolean = !h.trackType || h.trackType === 'boolean'; if (!boolean && !done) { valueSheet(h, today()); return; } H().setEntry(h.id, today(), !done, null); if (!done) sfx.habit(); render(); },
-    hday: d => { const h = H().get(d.id || state.habitId); if (!h) return; if (!h.trackType || h.trackType === 'boolean') { const was = core.habitDone(h, d.date); H().setEntry(h.id, d.date, !was, null); if (!was) sfx.habit(); render(); } else valueSheet(h, d.date); },
+    'habit-today': d => { const h = H().get(d.id); if (!h) return; const state = core.habitState(h, today()), boolean = !h.trackType || h.trackType === 'boolean'; if (!boolean && state === 'unmarked') { valueSheet(h, today()); return; } setHabitState(h, today(), state === 'complete' ? 'unmarked' : 'complete'); },
+    hday: d => {
+      const h = H().get(d.id || state.habitId); if (!h) return;
+      if (h.trackType && h.trackType !== 'boolean') { valueSheet(h, d.date); return; }
+      /* Tapping history cycles the three states, so an accidental mark is always repairable. */
+      const next = { unmarked: 'complete', complete: 'incomplete', incomplete: 'unmarked' }[core.habitState(h, d.date)] || 'complete';
+      setHabitState(h, d.date, next);
+    },
+    'habit-state': d => { const h = H().get(d.id || state.habitId); if (!h || !core.isDate(d.date)) return; setHabitState(h, d.date, d.state); },
     'habit-pick-goal': d => sheet('Link to a goal', field('Goal', `<select name="g">${goalOptions(H().get(d.id)?.goalId, 'Choose a goal')}</select>`), f => { const v = new FormData(f).get('g'); if (!v) return false; H().setGoal(d.id, v); sfx.confirm(); toast('Linked to goal'); render(); }),
     'habit-new-goal': d => { const h = H().get(d.id); goalSheet(null, g => { H().setGoal(h.id, g.id); toast('Goal created and linked'); }); },
     'habit-unlink-goal': d => { H().setGoal(d.id, ''); toast('Unlinked — habit and goal are both kept'); render(); },
@@ -616,11 +847,167 @@
 
   function valueSheet(h, date) {
     sheet(h.title + ' · ' + dateLabel(date), field('Amount ' + (h.unit ? '(' + h.unit + ')' : ''), `<input type="number" name="v" min="0" step="any" value="${core.habitValue(h, date) || ''}" placeholder="target ${h.target}">`) + `<p class="lp-note">Counts as done at ${h.target}${h.unit ? ' ' + esc(h.unit) : ''}. Enter 0 to clear.</p>`, f => {
-      const v = Number(new FormData(f).get('v')) || 0, done = v >= Number(h.target || 1); H().setEntry(h.id, date, done, v); if (done) sfx.habit(); render();
+      const v = Number(new FormData(f).get('v')) || 0, done = v >= Number(h.target || 1);
+      H().setState(h.id, date, v <= 0 ? 'unmarked' : done ? 'complete' : 'incomplete', v);
+      if (done) sfx.habit(); render();
     });
   }
 
+  /* --------------------------------------------------------------- gestures */
+  /* Swipe a habit card: right = complete, left = explicitly incomplete. The card
+     follows the thumb, arms the matching side, and snaps back if released short.
+     A long press on a To-do lifts the card out of the list; the remaining cards
+     reflow live through a placeholder and animate with the FLIP technique. */
+  function wireGestures() {
+    const page = root.querySelector('.lp-page');
+    if (!page) return;
+    const still = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+
+    page.querySelectorAll('.lp-swipe').forEach(box => {
+      const card = box.querySelector('.lp-swipe-card');
+      let start = null;
+      card.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        start = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
+        try { card.setPointerCapture(e.pointerId); } catch (_) {}
+        card.classList.add('dragging');
+      });
+      card.addEventListener('pointermove', e => {
+        if (!start || e.pointerId !== start.id) return;
+        const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        if (!start.moved) {
+          if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { start.cancel = true; return; }
+          if (Math.abs(dx) < 8) return;
+          start.moved = true;
+        }
+        if (start.cancel) return;
+        const clamped = Math.max(-132, Math.min(132, dx));
+        card.style.transform = `translateX(${clamped}px)`;
+        box.classList.toggle('armed-complete', clamped > 60);
+        box.classList.toggle('armed-incomplete', clamped < -60);
+        e.preventDefault();
+      }, { passive: false });
+      const finish = (e, cancel) => {
+        if (!start || e.pointerId !== start.id) return;
+        const dx = e.clientX - start.x, moved = start.moved && !start.cancel;
+        card.classList.remove('dragging');
+        card.style.transform = '';
+        box.classList.remove('armed-complete', 'armed-incomplete');
+        start = null;
+        if (!moved || cancel) return;
+        box.dataset.swiped = '1';
+        setTimeout(() => { delete box.dataset.swiped; }, 400);
+        const h = H().get(box.dataset.habit);
+        if (!h) return;
+        if (dx > 60) setHabitState(h, today(), 'complete');
+        else if (dx < -60) setHabitState(h, today(), 'incomplete');
+      };
+      card.addEventListener('pointerup', e => finish(e, false));
+      card.addEventListener('pointercancel', e => finish(e, true));
+    });
+
+    const list = page.querySelector('.lp-drag-list');
+    if (list) list.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const row = e.target.closest('.lp-drag-item');
+      if (!row || press) return;
+      press = { row, x: e.clientX, y: e.clientY, id: e.pointerId, drag: null };
+      press.timer = setTimeout(liftDrag, still() ? 420 : 300);
+    });
+  }
+
+  /* Drag state lives at module scope so the window listeners are bound once and a
+     re-render can never leave a second handler behind. */
+  let press = null;
+
+  /** A re-render replaces the rows under a drag; drop the drag instead of leaving ghosts. */
+  function cancelDrag() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    const { row, drag } = press;
+    press = null;
+    if (!drag) return;
+    row.classList.remove('lp-dragging');
+    row.removeAttribute('style');
+    if (drag.placeholder.parentNode) drag.placeholder.remove();
+  }
+  const still = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const dragRows = () => [...root.querySelectorAll('.lp-drag-item')];
+
+  function liftDrag() {
+    if (!press) return;
+    const { row } = press;
+    const rect = row.getBoundingClientRect();
+    const placeholder = document.createElement('div');
+    placeholder.className = 'lp-drag-placeholder';
+    placeholder.style.height = rect.height + 'px';
+    row.after(placeholder);
+    row.classList.add('lp-dragging');
+    Object.assign(row.style, { position: 'fixed', left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', zIndex: 60, pointerEvents: 'none', margin: '0' });
+    press.drag = { placeholder, offset: press.y - rect.top, startY: rect.top };
+    try { navigator.vibrate?.(12); } catch (_) {}
+  }
+
+  function dragTarget(y) {
+    const others = dragRows().filter(r => r !== press?.row);
+    for (const other of others) {
+      const r = other.getBoundingClientRect();
+      if (y < r.top + r.height / 2) return { before: other };
+    }
+    const last = others[others.length - 1];
+    return last ? { after: last } : null;
+  }
+
+  function flipRows(move) {
+    const before = new Map(dragRows().map(r => [r, r.getBoundingClientRect().top]));
+    move();
+    if (still()) return;
+    dragRows().forEach(r => {
+      if (r === press?.row) return;
+      const prev = before.get(r); if (prev == null) return;
+      const dy = prev - r.getBoundingClientRect().top;
+      if (!dy) return;
+      r.style.transition = 'none';
+      r.style.transform = `translateY(${dy}px)`;
+      requestAnimationFrame(() => { r.style.transition = 'transform .22s cubic-bezier(.22,.8,.3,1)'; r.style.transform = ''; });
+    });
+  }
+
+  window.addEventListener('pointermove', e => {
+    if (!press) return;
+    if (!press.drag) {
+      if (Math.abs(e.clientY - press.y) > 10 || Math.abs(e.clientX - press.x) > 10) { clearTimeout(press.timer); press = null; }
+      return;
+    }
+    press.row.style.transform = `translateY(${e.clientY - press.drag.offset - press.drag.startY}px)`;
+    const target = dragTarget(e.clientY);
+    if (!target) return;
+    const { placeholder } = press.drag;
+    if (target.before && target.before.previousElementSibling !== placeholder) flipRows(() => target.before.before(placeholder));
+    else if (target.after && target.after.nextElementSibling !== placeholder) flipRows(() => target.after.after(placeholder));
+  }, { passive: true });
+
+  function dropDrag() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    if (!press.drag) { press = null; return; }
+    const { row, drag } = press;
+    const placeholder = drag.placeholder;
+    row.classList.remove('lp-dragging');
+    row.removeAttribute('style');
+    if (placeholder.parentNode) placeholder.replaceWith(row);
+    const order = dragRows().map(r => r.dataset.todo);
+    order.forEach((id, n) => { const t = todoById(id); if (t && t.manualOrder !== n) T().update(id, { manualOrder: n }); });
+    press = null;
+    sfx.confirm();
+    render();
+  }
+  window.addEventListener('pointerup', dropDrag);
+  window.addEventListener('pointercancel', dropDrag);
+
   root.addEventListener('click', e => {
+    const swiped = e.target.closest('.lp-swipe');
+    if (swiped && swiped.dataset.swiped === '1') { delete swiped.dataset.swiped; return; }
     const el = e.target.closest('[data-act]'); if (!el || !root.contains(el)) return;
     const fn = A[el.dataset.act]; if (!fn) return;
     if (el.classList.contains('lp-check')) { el.classList.add('pop'); }
@@ -637,6 +1024,20 @@
   function open() { state.open = true; root.classList.remove('hidden'); render(); ensureSharedStores(()=>{if(state.open){render();migrateLegacy(true)}}); }
   function close() { state.open = false; closeSheet(); }
   let raf = 0;
-  window.addEventListener('shytphone-data-changed', () => { if (!state.open || sheetEl || raf) return; raf = requestAnimationFrame(() => { raf = 0; render(); }); });
-  window.SheeshLyfPro = { open, close, back: () => back(false), show: tab => { if (['todo', 'calendar', 'habits', 'goals', 'insights', 'plans', 'tasks', 'today', 'tracker'].includes(tab)) { state.tab = tab; state.goalId = state.habitId = ''; render(); } } };
+  /* A background data change must not yank the rows out from under a finger: while a drag is
+     running the re-render waits, and dropDrag() renders once when the card lands. */
+  window.addEventListener('shytphone-data-changed', () => { if (!state.open || sheetEl || raf || press) return; raf = requestAnimationFrame(() => { raf = 0; if (press) return; render(); }); });
+  /* Compose: opened by the To-do widget's (+) button. It lands on the To-do screen and opens the
+     real new-task sheet, so a widget tap never dumps the user on a list without a composer. */
+  function compose(kind) {
+    if (kind !== 'todo') return false;
+    state.tab = 'todo'; state.goalId = state.habitId = ''; render();
+    setTimeout(() => A['new-todo']?.({}), 60);
+    return true;
+  }
+  window.SheeshLyfPro = {
+    open, close, compose,
+    back: () => back(false),
+    show: tab => { if (['todo', 'calendar', 'habits', 'goals', 'insights', 'plans', 'tasks', 'today', 'tracker'].includes(tab)) { state.tab = tab; state.goalId = state.habitId = ''; render(); } }
+  };
 })();

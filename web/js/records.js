@@ -512,5 +512,24 @@ function setTodoLink(kind,id,todoId,todoTitle='',mode='associated-task'){
 }
 function open(){root.classList.remove('hidden');page='home';render()}
 function close(){modal?.remove();root.classList.add('hidden')}
-window.ShytphoneRecords={open,close,home,exportData,importData,summary:()=>(M?M.summarize(db):null),trackerTree,goalLinks,goalProgress,setGoalLink,setTodoLink};initSync();render();
+/* ---------------------------------------------------- chapter completion API
+   Lyf Pro shows a linked subject inside the goal itself. These helpers mutate the
+   very same chapter records the Tracker owns, so both screens always agree: one
+   completion event, one progress number, no shadow copies. */
+function chapterEntity(id){let found=null;for(const syllabus of db.syllabi){const groups=syllabus.mode==='subjects'?(syllabus.subjects||[]):[{chapters:syllabus.chapters||[]}];for(const group of groups)for(const chapter of (group.chapters||[]))if(chapter.id===id)found=chapter}return found}
+function subjectChapters(id){const out=[];for(const syllabus of db.syllabi){const groups=syllabus.mode==='subjects'?(syllabus.subjects||[]):[{chapters:syllabus.chapters||[]}];for(const group of groups){if(group.id!==id)continue;for(const chapter of (group.chapters||[]))out.push({id:chapter.id,name:chapter.name||'Untitled chapter',done:M?M.chapterComplete(chapter):!!chapter.manualComplete})}}return out}
+function setChapterDone(id,done){
+ const chapter=chapterEntity(id);if(!chapter||!M)return false;
+ if(M.chapterComplete(chapter)===!!done)return true;
+ const at=new Date().toISOString();
+ chapter.manualComplete=!!done;
+ for(const task of (chapter.subtasks||[])){task.done=!!done;task.todoLinkedCompletionOnly=false;task.history=Array.isArray(task.history)?task.history:[];task.history.push({done:!!done,at})}
+ chapter.events=Array.isArray(chapter.events)?chapter.events:[];
+ chapter.events.push({done:!!done,at,source:'goal-detail'});
+ save();pushSync(chapter);
+ try{window.dispatchEvent(new CustomEvent('shytphone-data-changed',{detail:{source:'records'}}))}catch(_){}
+ render();
+ return true;
+}
+window.ShytphoneRecords={open,close,home,exportData,importData,summary:()=>(M?M.summarize(db):null),trackerTree,goalLinks,goalProgress,setGoalLink,setTodoLink,chapterEntity,subjectChapters,setChapterDone,refreshGoalSources:syncGoalSources};initSync();render();
 })();

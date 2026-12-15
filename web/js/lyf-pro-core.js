@@ -70,11 +70,33 @@
     const e = list(h && h.entries).find(x => x.date === date);
     return Number(e && (e.value != null ? e.value : (e.done ? 1 : 0))) || 0;
   };
-  const habitDone = (h, date) => {
-    if (!h) return false;
-    if (!h.trackType || h.trackType === 'boolean') return list(h.entries).some(x => x.date === date && x.done);
-    return habitValue(h, date) >= Number(h.target || 1);
-  };
+
+  /**
+   * Three distinct states per scheduled occurrence:
+   *   complete   - the user did it                      (green)
+   *   incomplete - the user explicitly said "did not"   (red)
+   *   unmarked   - no decision was ever recorded        (brown)
+   * Unmarked and incomplete both count as unsuccessful for consistency; only the
+   * stored state tells them apart. Records written before this existed have no
+   * `status`; they are read through the same legacy rules the app always used
+   * (done -> complete, a partial amount -> incomplete, otherwise unmarked), so
+   * nothing needs to be rewritten and no history is lost.
+   */
+  const ENTRY_STATES = new Set(['complete', 'incomplete', 'unmarked']);
+  function habitState(h, date) {
+    if (!h) return 'unmarked';
+    const e = list(h.entries).find(x => x.date === date);
+    if (!e) return 'unmarked';
+    if (ENTRY_STATES.has(e.status)) return e.status;
+    if (h.trackType && h.trackType !== 'boolean') {
+      const v = Number(e.value != null ? e.value : (e.done ? 1 : 0)) || 0;
+      return v >= Number(h.target || 1) ? 'complete' : v > 0 ? 'incomplete' : 'unmarked';
+    }
+    return e.done ? 'complete' : (Number(e.value) > 0 ? 'incomplete' : 'unmarked');
+  }
+  const habitDone = (h, date) => habitState(h, date) === 'complete';
+  const habitIncomplete = (h, date) => habitState(h, date) === 'incomplete';
+  const habitUnmarked = (h, date) => habitState(h, date) === 'unmarked';
 
   /**
    * Occurrence-based statistics.
@@ -84,7 +106,7 @@
    *  - period: 'all' | number of trailing days (7 / 30 / 90)
    */
   function habitStats(h, today = ymd(), period = 'all') {
-    const empty = { scheduled: 0, completed: 0, missed: 0, pending: false, consistency: null, streak: 0, bestStreak: 0, extra: 0, from: '', first: '' };
+    const empty = { scheduled: 0, completed: 0, missed: 0, incomplete: 0, unmarked: 0, pending: false, consistency: null, streak: 0, bestStreak: 0, extra: 0, from: '', first: '' };
     if (!h) return empty;
     const entryDates = list(h.entries).filter(e => isDate(e.date)).map(e => e.date).sort();
     let first = h.startDate && isDate(h.startDate) ? h.startDate : (entryDates[0] || today);
@@ -95,13 +117,13 @@
     if (from > to) return { ...empty, first, from };
     const span = Math.min(daysBetween(from, to), MAX_SCAN_DAYS);
     const start = addDays(to, -span);
-    let scheduled = 0, completed = 0, extra = 0, pending = false;
+    let scheduled = 0, completed = 0, incomplete = 0, unmarked = 0, extra = 0, pending = false;
     for (let i = 0; i <= span; i++) {
       const date = addDays(start, i);
-      const sched = habitScheduled(h, date), done = habitDone(h, date);
+      const sched = habitScheduled(h, date), state = habitState(h, date), done = state === 'complete';
       if (sched) {
         if (date === today && !done) { pending = true; continue; }
-        scheduled++; if (done) completed++;
+        scheduled++; if (done) completed++; else if (state === 'incomplete') incomplete++; else unmarked++;
       } else if (done) extra++;
     }
     // Streaks always look at the whole history, not just the selected period.
@@ -122,7 +144,7 @@
       else if (date === today) continue;
       else break;
     }
-    return { scheduled, completed, missed: scheduled - completed, pending, extra, first, from,
+    return { scheduled, completed, incomplete, unmarked, missed: scheduled - completed, pending, extra, first, from,
       consistency: scheduled ? Math.round(completed / scheduled * 100) : null, streak, bestStreak: best };
   }
 
@@ -131,21 +153,23 @@
     const out = [];
     for (let i = days - 1; i >= 0; i--) {
       const date = addDays(today, -i);
-      out.push({ date, scheduled: habitScheduled(h, date), done: habitDone(h, date), value: habitValue(h, date) });
+      out.push({ date, scheduled: habitScheduled(h, date), done: habitDone(h, date), status: habitState(h, date), value: habitValue(h, date) });
     }
     return out;
   }
 
-  /** Set / clear one day of history. Returns a new entries array (pure). */
+  /** Set or clear one day of numeric/boolean history. Returns a new entries array (pure). */
   function withEntry(h, date, done, value) {
+    return withStatus(h, date, done ? 'complete' : (value != null && Number(value) > 0 ? 'incomplete' : 'unmarked'), value);
+  }
+
+  /** Set one day of history to complete / incomplete / unmarked. Pure: returns a new entries array. */
+  function withStatus(h, date, status, value) {
     const entries = list(h.entries).filter(e => e.date !== date).map(e => ({ ...e }));
     const target = Number(h.target || 1);
-    const boolean = !h.trackType || h.trackType === 'boolean';
-    if (boolean) { if (done) entries.push({ date, done: true, value: 1 }); }
-    else {
-      const v = value != null ? Math.max(0, Number(value) || 0) : (done ? target : 0);
-      if (v > 0 || done) entries.push({ date, done: v >= target, value: v });
-    }
+    const state = ENTRY_STATES.has(status) ? status : 'unmarked';
+    if (state === 'complete') entries.push({ date, done: true, value: value != null ? Math.max(0, Number(value) || 0) : target, status: 'complete' });
+    else if (state === 'incomplete') entries.push({ date, done: false, value: Math.max(0, Number(value) || 0), status: 'incomplete' });
     return entries.sort((a, b) => (a.date < b.date ? -1 : 1));
   }
 
@@ -265,5 +289,5 @@
     return items.filter(x => !have.has(x.id));
   }
 
-  return { SCHEMA_VERSION, REPEATS, ymd, isDate, addDays, daysBetween, normalizeSchedule, habitScheduled, habitValue, habitDone, habitStats, habitHistory, withEntry, goalBreakdown, planMigration, newOnly };
+  return { SCHEMA_VERSION, REPEATS, ENTRY_STATES, ymd, isDate, addDays, daysBetween, normalizeSchedule, habitScheduled, habitValue, habitState, habitDone, habitIncomplete, habitUnmarked, habitStats, habitHistory, withEntry, withStatus, goalBreakdown, planMigration, newOnly };
 });
