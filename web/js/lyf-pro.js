@@ -29,7 +29,7 @@
   const loadPrefs = () => { try { return { schema: 1, sound: true, migrated: {}, seen: [], ...JSON.parse(localStorage.getItem(PREF_KEY) || '{}') }; } catch (_) { return { schema: 1, sound: true, migrated: {}, seen: [] }; } };
   // Swipe gestures (Interaction Preferences). Stored with the other Lyf Pro prefs: per user, backed up, survives restarts.
   const SWIPE_ACTIONS = { complete: 'Mark complete', incomplete: 'Mark incomplete', toggle: 'Toggle complete / incomplete', none: 'Do nothing' };
-  const swipeCfg = () => { const w = prefs.swipe || {}; return { todo: w.todo !== false, goal: w.goal !== false, right: SWIPE_ACTIONS[w.right] ? w.right : 'complete', left: SWIPE_ACTIONS[w.left] ? w.left : 'incomplete' }; };
+  const swipeCfg = () => { const w = prefs.swipe || {}; return { todo: w.todo !== false, habit: w.habit !== false, goal: w.goal !== false, right: SWIPE_ACTIONS[w.right] ? w.right : 'complete', left: SWIPE_ACTIONS[w.left] ? w.left : 'incomplete' }; };
   let prefs = loadPrefs();
   const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (_) {} };
 
@@ -175,18 +175,16 @@
   /* ------------------------------------------------------------------ views */
   function head(title, sub, right = '') { return `<header class="lp-head"><div><span class="lp-eyebrow">${esc(sub)}</span><h1>${esc(title)}</h1></div><div class="lp-head-r">${right}</div></header>`; }
   const settingsBtn = () => `<button class="lp-icon-btn" data-act="settings" aria-label="Lyf Pro settings">${ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')}</button>`;
-  const soundBtn = () => settingsBtn() + `<button class="lp-icon-btn" data-act="sound" aria-label="Sound ${prefs.sound ? 'on' : 'off'}" aria-pressed="${prefs.sound}">${prefs.sound ? I.sound : I.mute}</button>`;
+  const soundBtn = () => settingsBtn();
   const closeBtn = () => `<button class="lp-icon-btn" data-act="exit" aria-label="Close Lyf Pro">${ic('<path d="M6 6l12 12M18 6 6 18"/>')}</button>`;
 
   function habitRow(h, compact) {
     const t = today(), sched = core.habitScheduled(h, t), done = core.habitDone(h, t), s = stats(h);
     const boolean = !h.trackType || h.trackType === 'boolean';
-    return `<div class="lp-row ${done ? 'is-done' : ''}" style="--accent:${esc(h.color || COLORS[0])}">
+    return swipeRow('habit', h.id, done, `<div class="lp-row ${done ? 'is-done' : ''}" style="--accent:${esc(h.color || COLORS[0])}">
       <button class="lp-check ${done ? 'on' : ''}" data-act="habit-today" data-id="${esc(h.id)}" aria-label="${done ? 'Undo' : 'Complete'} ${esc(h.title)}" ${sched || done ? '' : 'disabled'}>${boolean ? I.check : '<b>' + core.habitValue(h, t) + '</b>'}</button>
       <button class="lp-row-main" data-act="open-habit" data-id="${esc(h.id)}"><strong>${esc(h.icon || '')} ${esc(h.title)}</strong><small>${sched ? (boolean ? 'Due today' : core.habitValue(h, t) + ' / ' + h.target + ' ' + esc(h.unit || '')) : 'Not scheduled today'} · ${s.streak ? I.flame + ' ' + s.streak : 'No streak yet'}</small></button>
-      ${compact ? '' : `<span class="lp-pill">${s.consistency == null ? '—' : s.consistency + '%'}</span>`}</div>`;
-  }
-  const todoRow = (t, opts = {}) => swipeRow('todo', t.id, !!t.completed, todoRowPlain(t, opts));
+      ${compact ? '' : `<span class="lp-pill">${s.consistency == null ? '—' : s.consistency + '%'}</span>`}</div>`, 'habit');w = (t, opts = {}) => swipeRow('todo', t.id, !!t.completed, todoRowPlain(t, opts));
   function todoRowPlain(t, opts = {}) {
     const g = opts.goalTitle ? '' : '';
     return `<div class="lp-row ${t.completed ? 'is-done' : ''}">
@@ -880,7 +878,7 @@
   /* ------------------------------------------------------- swipe gestures */
   // To-do rows, goal task rows, milestones and goal cards. Right / left actions and the on/off switches live in
   // Settings → Interaction Preferences → Swipe Gestures. Gestures never replace the check buttons (the accessible path).
-  const swipeGroup = kind => kind === 'todo' ? 'todo' : 'goal';
+  const swipeGroup = kind => kind === 'todo' ? 'todo' : kind === 'habit' ? 'habit' : 'goal';
   function swipeRow(kind, id, done, html, cls = '') {
     if (!swipeCfg()[swipeGroup(kind)]) return html;
     const fl = state.flash && state.flash.kind === kind && state.flash.id === id ? ' lp-flash ' + (state.flash.done ? 'ok' : 'undo') : '';
@@ -888,6 +886,7 @@
   }
   function swipeState(kind, id) {
     if (kind === 'todo') { const t = todoById(id); return t ? !!t.completed : null; }
+    if (kind === 'habit') { const h = H()?.get?.(id); return h ? !!core.habitDone(h, today()) : null; }
     if (kind === 'gtask') { const t = (G().listTasks(state.goalId) || []).find(x => x.id === id); return t ? !!t.done : null; }
     if (kind === 'ms') { const m = (G().get(state.goalId)?.milestones || []).find(x => x.id === id); return m ? !!m.done : null; }
     if (kind === 'goal') { const g = G().get(id); return g ? !!g.done : null; }
@@ -896,6 +895,7 @@
   /** State-based (never increments): the linked To-do, goal task, tracker and goal progress are all recalculated from it. */
   function swipeSet(kind, id, done) {
     if (kind === 'todo') { const t = todoById(id); return !!t && setTodoDone(t, done); }
+    if (kind === 'habit') { const h = H()?.get?.(id); return !!h && !!H()?.setEntry?.(id, today(), !!done, done ? 1 : 0); }
     if (kind === 'gtask') {
       const g = G().get(state.goalId), t = g && (G().listTasks(g.id) || []).find(x => x.id === id); if (!t) return false;
       if (t.todoId) { const todo = todoById(t.todoId); if (todo) return setTodoDone(todo, done); }
@@ -908,7 +908,7 @@
     return false;
   }
   const GOAL_DERIVED = 'This goal’s progress comes from its tasks, milestones, habits and trackers — complete or reopen those instead.';
-  const swipeNoun = kind => ({ todo: 'Task', gtask: 'Goal task', ms: 'Milestone', goal: 'Goal' })[kind] || 'Item';
+  const swipeNoun = kind => ({ todo: 'Task', habit: 'Habit', gtask: 'Goal task', ms: 'Milestone', goal: 'Goal' })[kind] || 'Item';
   /** Apply a mapped action; returns false when nothing changed (already in that state / "do nothing"). */
   function swipeApply(kind, id, action) {
     if (action === 'none') return false;
