@@ -1409,7 +1409,7 @@
       if(!ids.length)return;
       prefs.seeded=true;prefs.known=ids.slice();prefs.fresh=[];changed=true;
     }else{
-      ids.forEach(id=>{if(!prefs.known.includes(id)){prefs.known.push(id);prefs.fresh.push(id);changed=true}});
+      ids.forEach(id=>{if(!prefs.known.includes(id)){prefs.known.push(id);prefs.fresh.unshift(id);changed=true}});
     }
     const kept=prefs.fresh.filter(id=>!installedIds.has(id));
     if(kept.length!==prefs.fresh.length){prefs.fresh=kept;changed=true}
@@ -1664,6 +1664,17 @@
     cats.innerHTML=storeFilters.map(c=>`<button type="button" data-store-category="${c}" class="${storeFilter===c?'active':''}" aria-pressed="${storeFilter===c}">${c}<i>${apps.filter(a=>inFilter(a,c)).length}</i></button>`).join('');
     appStoreView.querySelectorAll('[data-store-nav]').forEach(button=>button.classList.toggle('active',button.dataset.storeNav===(storeFilter==='Installed'?'you':storeFilter==='New'?'new':'apps')));
     const found=apps.filter(a=>inFilter(a,storeFilter)&&(!q||(a.title+' '+a.category+' '+a.tagline+' '+a.description).toLowerCase().includes(q)));
+    if(storeFilter==='New'&&!q){
+      const freshOrder=storeNewPrefs().fresh;
+      const isUpdate=a=>storeModuleNeedsUpdate(a)||storeNeedsUpdate(a);
+      const versionOf=a=>String(a.moduleUpdate?.version||storeAndroid(a)?.version||'0.0.0').split('.').map(x=>Number.parseInt(x,10)||0);
+      found.sort((a,b)=>{
+        const ua=isUpdate(a),ub=isUpdate(b);if(ua!==ub)return ua?-1:1;
+        if(ua&&ub){const av=versionOf(a),bv=versionOf(b);for(let i=0;i<3;i++)if(av[i]!==bv[i])return bv[i]-av[i];}
+        const ai=freshOrder.indexOf(storeAndroid(a)?.id||a.moduleUpdate?.id||a.id),bi=freshOrder.indexOf(storeAndroid(b)?.id||b.moduleUpdate?.id||b.id);
+        return (ai<0?Number.MAX_SAFE_INTEGER:ai)-(bi<0?Number.MAX_SAFE_INTEGER:bi);
+      });
+    }
     const localApps=apps.filter(a=>!a.external),onHome=localApps.filter(a=>a.onHome).length,sub=el('storeSubtitle');
     if(sub)sub.textContent=localApps.length?onHome+' of '+localApps.length+' built-in apps on your home screen':'Browse standalone Android apps and built-in experiences.';
     const clear=el('storeSearchClear');if(clear)clear.hidden=!storeQuery;
@@ -3188,6 +3199,13 @@
       const h=lyfData.habits.find(x=>x.id===id);if(!h||!/^\d{4}-\d{2}-\d{2}$/.test(String(date)))return false;
       const entries=h.entries||(h.entries=[]),i=entries.findIndex(x=>x.date===date),record={date,done:!!done,value:value==null?(done?1:0):Math.max(0,Number(value)||0)};
       if(i>=0)entries[i]=record;else entries.push(record);
+      if(h.goalId)window.ShytphoneGoals?.linkHabit?.(h.id,h.goalId,h.title,habitDone(h));
+      lyfSave();try{renderShytLyf()}catch(_){};return true;
+    },
+    clearEntry(id,date) {
+      const h=lyfData.habits.find(x=>x.id===id);if(!h||!/^\d{4}-\d{2}-\d{2}$/.test(String(date)))return false;
+      const entries=h.entries||(h.entries=[]),i=entries.findIndex(x=>x.date===date);if(i<0)return true;
+      entries.splice(i,1);
       if(h.goalId)window.ShytphoneGoals?.linkHabit?.(h.id,h.goalId,h.title,habitDone(h));
       lyfSave();try{renderShytLyf()}catch(_){};return true;
     },

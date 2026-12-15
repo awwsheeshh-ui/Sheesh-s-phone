@@ -1,5 +1,5 @@
 /*
- * Sheesh's Lyf Pro — swipe gestures + reversible completion (To-do and Goals).
+ * Sheesh's Lyf Pro — swipe gestures + reversible completion (To-do, Habits and Goals).
  * Exercises the real lyf-pro.js in jsdom: preference defaults/persistence, the swipe state machine
  * (right = complete, left = incomplete, custom mapping, disabled), undo, vertical-scroll safety,
  * and recalculation of linked goal progress (state based, never incremented).
@@ -84,6 +84,31 @@ test('swipe defaults: right completes, left reopens, both persisted per user and
   } finally { dom.window.close(); }
 });
 
+test('habits support complete, explicit incomplete and unmarked states through swipes', () => {
+  const { dom, window, d, errors } = openTodo({});
+  try {
+    const h = window.ShytphoneHabits.upsert({ title: 'Daily habit', schedule: { repeat: 'daily', days: [] }, trackType: 'boolean', entries: [] });
+    const date = window.ShytphoneHabits.ymd();
+    window.SheeshLyfPro.show('habits');
+    const row = d.querySelector(`#lyfProView .lp-swipe[data-swipe="habit"][data-sid="${h.id}"]`);
+    assert.ok(row, 'habit rows are swipe rows');
+    assert.equal(window.ShytphoneHabits.done(h.id, date), false, 'an unmarked habit is incomplete for progress');
+    assert.equal(window.ShytphoneHabits.get(h.id).entries.length, 0, 'unmarked stays distinct from an explicit incomplete mark');
+    swipe(window, row, 160);
+    assert.equal(window.ShytphoneHabits.done(h.id, date), true, 'swipe right completes the habit');
+    d.querySelector('#lyfProView .lp-toast .lp-toast-act').click();
+    assert.equal(window.ShytphoneHabits.get(h.id).entries.length, 0, 'undo restores the original unmarked state');
+    const restored = d.querySelector(`#lyfProView .lp-swipe[data-swipe="habit"][data-sid="${h.id}"]`);
+    swipe(window, restored, 160);
+    const completed = d.querySelector(`#lyfProView .lp-swipe[data-swipe="habit"][data-sid="${h.id}"]`);
+    swipe(window, completed, -160);
+    const reopened = window.ShytphoneHabits.get(h.id);
+    assert.equal(window.ShytphoneHabits.done(h.id, date), false, 'swipe left marks the habit incomplete');
+    assert.equal(reopened.entries.find(x => x.date === date)?.done, false, 'incomplete is stored separately from unmarked');
+    assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
+  } finally { dom.window.close(); }
+});
+
 test('a short drag or a vertical scroll never changes anything', () => {
   const { dom, window, d } = openTodo({});
   try {
@@ -107,7 +132,7 @@ test('settings: gestures can be disabled or remapped and the choice survives a r
     sheet.querySelector('[name="right"]').value = 'none'; sheet.querySelector('[name="left"]').value = 'toggle';
     sheet.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     saved = JSON.parse(window.localStorage.getItem(PREFKEY));
-    assert.deepEqual(saved.swipe, { todo: true, goal: true, right: 'none', left: 'toggle' }, 'persisted under the user scope');
+    assert.deepEqual(saved.swipe, { todo: true, habit: true, goal: true, right: 'none', left: 'toggle' }, 'persisted under the user scope');
     swipe(window, rowFor(d, t.id), 160);
     assert.equal(window.ShytphoneTodos.list().find(x => x.id === t.id).completed, false, 'right = do nothing');
     swipe(window, rowFor(d, t.id), -160);

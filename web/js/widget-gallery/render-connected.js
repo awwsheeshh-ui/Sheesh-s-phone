@@ -15,11 +15,11 @@
   /* ================================================================== TO-DO */
   /** The header toolbar shared by every to-do design: add (+), refresh and settings. */
   function todoActions(c, o) {
-    o = o || {}; const b = o.size || 10, ic = o.icon || 6.4, col = o.color || 'var(--gw-icon)';
+    o = o || {}; const base = o.size || 10, b = Number(c.o.actionButtonSize) || base, ic = (o.icon || 6.4) * (b / base), col = o.color || 'var(--gw-icon)';
     const btn = (act, svg, label, cls) => h.hit(act, svg, { label, cls: 'gw-ibtn ' + (cls || ''), style: 'width:' + U(b) + ';height:' + U(b) + ';color:' + col + ';--ic:' + U(ic) });
     return '<span class="gw-actions" style="gap:' + U(o.gap == null ? 0.4 : o.gap) + '">' + (c.o.quickAdd ? btn('todo-add', ICON.plus, 'Add task') : '') + btn('todo-refresh', ICON.refresh, 'Refresh tasks', c.loading ? 'spin' : '') + btn('todo-settings', ICON.gear, 'Widget settings') + '</span>';
   }
-  const actionsW = (c, b) => (c.o.quickAdd ? 3 : 2) * (b || 10);
+  const actionsW = (c, b) => (c.o.quickAdd ? 3 : 2) * (Number(c.o.actionButtonSize) || b || 10);
   const fmtDue = (c, t) => { if (!t.due) return ''; const d = time.parseLocal(String(t.due).slice(0, 10)); return d ? time.formatDate(d, c.o.dateFormat || 'dd-MM') : ''; };
   const todoEmpty = (c) => '<div class="gw-empty">' + '<span class="gw-empty-ic">' + ICON.plus + '</span><b style="' + FS(7) + '">' + (c.data.empty ? 'No tasks yet' : 'All clear') + '</b><span style="' + FS(4.8) + '">' + (c.data.empty ? (c.o.quickAdd ? 'Tap + to add your first task' : 'Add tasks in the To-Do app') : 'Nothing to do here — enjoy it') + '</span></div>';
   const doneStyleOf = (c, t) => t.done ? (c.o.doneStyle === 'fade' ? 'opacity:.4;' : 'text-decoration:line-through;opacity:.5;') : '';

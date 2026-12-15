@@ -155,6 +155,7 @@
       toggle('due', 'Dates', true),
       toggle('count', 'Remaining count', true),
       toggle('quickAdd', 'Add (+) button', true),
+      range('actionButtonSize', 'Header button size', 10.4, 7, 18, 0.5, 'layout', ' units'),
       o('doneStyle', 'select', 'Completed tasks', 'strike', { tab: 'advanced', choices: [['strike', 'Strike through'], ['fade', 'Fade out'], ['hide', 'Hide']] })
     ],
     habit: [

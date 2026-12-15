@@ -2649,3 +2649,9 @@ body[data-theme="light"] #appStoreView{--st-bg:#101010;--st-surface:#1b1b1b;--st
 .about-brand{display:flex;align-items:center;gap:14px;margin:6px 0 14px}
 .about-logo{width:72px;height:72px;border-radius:20px;object-fit:cover;background:#000;box-shadow:0 10px 26px #0007,0 0 0 1px #ffffff14 inset}
 .about-wrap h2{margin:0}
+
+/* Mobile update sheet: scroll the release notes independently and keep Update reachable. */
+.store-update-sheet{overflow-y:auto;overscroll-behavior:contain;align-items:flex-start;padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.store-update-card{max-height:calc(100dvh - 32px);display:flex;flex-direction:column;min-height:0}
+.store-update-notes{overflow-y:auto;overscroll-behavior:contain;min-height:0;max-height:55dvh;padding-right:8px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.store-update-actions{position:sticky;bottom:0;flex:none;background:inherit;padding-top:12px}
