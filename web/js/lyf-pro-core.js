@@ -88,11 +88,13 @@
     const e = list(h.entries).find(x => x.date === date);
     if (!e) return 'unmarked';
     if (ENTRY_STATES.has(e.status)) return e.status;
+    /* An entry that exists is an explicit answer: it is either complete or, when it
+       does not reach the target, incomplete. Only a day with no entry is unmarked. */
     if (h.trackType && h.trackType !== 'boolean') {
       const v = Number(e.value != null ? e.value : (e.done ? 1 : 0)) || 0;
-      return v >= Number(h.target || 1) ? 'complete' : v > 0 ? 'incomplete' : 'unmarked';
+      return v >= Number(h.target || 1) ? 'complete' : 'incomplete';
     }
-    return e.done ? 'complete' : (Number(e.value) > 0 ? 'incomplete' : 'unmarked');
+    return e.done ? 'complete' : 'incomplete';
   }
   const habitDone = (h, date) => habitState(h, date) === 'complete';
   const habitIncomplete = (h, date) => habitState(h, date) === 'incomplete';

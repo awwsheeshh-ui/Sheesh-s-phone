@@ -1300,14 +1300,14 @@
      offline and online. Keyed by catalog id; in-phone apps fall back to their
      route. Nothing here is shared between apps and nothing is an emoji. */
   const StoreIcons={
-    're-focus':'assets/store/re-focus.png','syllabus-tracker':'assets/store/syllabus-tracker.png',
-    nightmare:'assets/store/nightmare.png','music-v2':'assets/store/music-v2.png',
-    toolbox:'assets/toolbox-logo.svg',notes:'assets/notes-logo.svg',goals:'assets/store/goals.png',
+    're-focus':'assets/store/re-focus.png','syllabus-tracker':'assets/syllabus-tracker-logo.png',
+    nightmare:'assets/neetmare-logo.png','music-v2':'assets/music-v2-logo.svg',
+    toolbox:'assets/toolbox-logo.svg',notes:'assets/notes-logo.svg',goals:'assets/goals-logo.png',
     'manifest-it':'assets/manifest-it-logo.svg','lyf-pro':'assets/store/lyf-pro.png',griply:'assets/store/griply.png'
   };
   const StoreRouteIcons={records:'syllabus-tracker',refocus:'re-focus',nightmare:'nightmare',musicV2:'music-v2',toolbox:'toolbox',notes:'notes',goals:'goals',manifestIt:'manifest-it',griply:'griply',sheeshLyfPro:'lyf-pro',shytlyf:'lyf-pro'};
   const storeIconSrc=a=>{const id=String(a?.id||'').replace(/^remote:/,'');const key=StoreIcons[id]?id:StoreRouteIcons[a?.route];return StoreIcons[key]||''};
-  const storeAppIcon=a=>{const local=storeIconSrc(a);if(local)return '<img class="store-app-logo" src="'+escapeHtml(local)+'" alt="" loading="lazy">';return a?.iconUrl?'<img class="store-app-logo" src="'+escapeHtml(a.iconUrl)+'" alt="" loading="lazy">':storeIcon(a.route)};
+  const storeAppIcon=a=>a?.iconUrl?'<img class="store-app-logo" src="'+escapeHtml(a.iconUrl)+'" alt="" loading="lazy">':storeIcon(a.route);
   /* Catalog id -> in-phone route. An app that exists in both places is listed
      once: the in-phone app carries its Android edition. */
   const StoreRoutes={'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare','music-v2':'musicV2','toolbox':'toolbox','notes':'notes','refocus-pro':'refocusPro','griply':'griply'};
@@ -1344,8 +1344,10 @@
      «Re-Focus · Android app» never appear as two separate apps again. Catalog
      entries with no in-phone edition stay as their own Android-only listing. */
   function storeApps(){
+    /* Every listing carries its own artwork: the app's published logo if it has one, otherwise
+       a glyph. One resolver below decides how that is drawn. */
     const locals=(window.ShytphoneLauncher?.apps?.()||[]).filter(a=>a.route!=='appstore')
-      .map(a=>({...storeFallback,...a,...(storeCatalog[a.route]||{})}));
+      .map(a=>{const entry={...storeFallback,...a,...(storeCatalog[a.route]||{})};if(!entry.iconUrl)entry.iconUrl=storeIconSrc(entry)||'';return entry});
     const byRoute=new Map(locals.map(a=>[a.route,a]));
     const extras=[];
     remoteStoreApps.forEach(remote=>{
@@ -3216,9 +3218,10 @@
       h.goalId=goal?goal.id:'';window.ShytphoneGoals?.linkHabit?.(h.id,h.goalId,h.title,habitDone(h));lyfSave();try{renderShytLyf()}catch(_){};return true;
     },
     state: (habitOrId, date) => { const h = habitOrId && typeof habitOrId === 'object' ? habitOrId : lyfData.habits.find(x => x.id === habitOrId); return h ? habitState(h, date || lyfToday()) : 'unmarked'; },
+    /** Legacy two-state write: false means "explicitly not done", never "clear the day". */
     setEntry(id,date,done,value) {
       const h=lyfData.habits.find(x=>x.id===id);if(!h||!/^\d{4}-\d{2}-\d{2}$/.test(String(date)))return false;
-      return window.ShytphoneHabits.setState(id,date,done?'complete':'unmarked',value);
+      return window.ShytphoneHabits.setState(id,date,done?'complete':'incomplete',value);
     },
     /** Explicit three-state write: 'complete', 'incomplete' or 'unmarked'. */
     setState(id,date,state,value) {
