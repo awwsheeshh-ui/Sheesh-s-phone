@@ -192,7 +192,7 @@
     return `<div class="lp-row ${t.completed ? 'is-done' : ''}">
       <button class="lp-check sq ${t.completed ? 'on' : ''}" data-act="todo-toggle" data-id="${esc(t.id)}" aria-label="${t.completed ? 'Reopen' : 'Complete'} ${esc(t.title)}">${I.check}</button>
       <button class="lp-row-main" data-act="todo-edit" data-id="${esc(t.id)}"><strong>${esc(t.title || 'Untitled')}</strong><small>${t.completed ? 'Done' : dueLabel(t.due)}${t.priority && t.priority !== 'none' ? ' · ' + esc(t.priority) : ''}${(t.subtasks || []).length ? ' · ' + t.subtasks.filter(s => s.done).length + '/' + t.subtasks.length : ''}</small></button>${g}
-      ${opts.order ? `<span class="lp-order"><button data-act="todo-move" data-id="${esc(t.id)}" data-dir="-1" aria-label="Move up">${I.up}</button><button data-act="todo-move" data-id="${esc(t.id)}" data-dir="1" aria-label="Move down">${I.down}</button></span>` : ''}</div>`;
+      ${opts.order ? `<span class="lp-order" data-id="${esc(t.id)}" role="button" tabindex="0" aria-label="Hold and drag to reorder task" title="Hold and drag to reorder">${I.up}${I.down}</span>` : ''}</div>`;
   }
   function goalCoverSrc(g) {
     const value = String(g?.banner || g?.image || '').trim();
@@ -925,6 +925,37 @@
     return true;
   }
   const goalDoneBtn = g => `<button class="lp-icon-btn ${g.done ? 'on' : ''}" data-act="goal-complete" aria-label="${g.done ? 'Reopen goal' : 'Mark goal complete'}" title="${g.done ? 'Reopen goal' : 'Mark goal complete'}">${g.done ? '↺' : I.check}</button>`;
+
+  // Manual To-do ordering: long-press the former up/down control area, then drag onto another row.
+  let orderDrag = null, orderTimer = 0;
+  const clearOrderDrag = () => { clearTimeout(orderTimer); root.querySelectorAll('.lp-order.drop-target,.lp-order.is-dragging').forEach(n => n.classList.remove('drop-target','is-dragging')); orderDrag = null; };
+  root.addEventListener('pointerdown', e => {
+    const handle = e.target.closest && e.target.closest('.lp-order[data-id]'); if (!handle || !e.isPrimary) return;
+    clearOrderDrag(); orderDrag = { id: handle.dataset.id, pointerId: e.pointerId, started: false, targetId: handle.dataset.id };
+    orderTimer = setTimeout(() => { if (!orderDrag) return; orderDrag.started = true; handle.classList.add('is-dragging'); try { handle.setPointerCapture(e.pointerId); } catch (_) {} }, 280);
+  });
+  root.addEventListener('pointermove', e => {
+    if (!orderDrag || e.pointerId !== orderDrag.pointerId || !orderDrag.started) return;
+    const target = e.target.closest && e.target.closest('.lp-order[data-id]');
+    root.querySelectorAll('.lp-order.drop-target').forEach(n => n.classList.remove('drop-target'));
+    if (target) { orderDrag.targetId = target.dataset.id; if (target.dataset.id !== orderDrag.id) target.classList.add('drop-target'); }
+    e.preventDefault();
+  });
+  const finishOrderDrag = e => {
+    if (!orderDrag || (e && e.pointerId !== orderDrag.pointerId)) return;
+    clearTimeout(orderTimer);
+    const d = orderDrag;
+    if (d.started && d.targetId && d.targetId !== d.id) {
+      const all = todos(), t = today(), v = state.todoView;
+      const open = all.filter(x => !x.completed && (v === 'today' ? core.isDate(x.due) && x.due <= t : !(core.isDate(x.due) && x.due <= t)));
+      open.sort((a,b) => (a.manualOrder ?? 1e9) - (b.manualOrder ?? 1e9));
+      const from = open.findIndex(x => x.id === d.id), to = open.findIndex(x => x.id === d.targetId);
+      if (from >= 0 && to >= 0) { const [item] = open.splice(from,1); open.splice(to,0,item); open.forEach((x,i) => T().update(x.id,{manualOrder:i})); toast('Task order updated'); }
+    }
+    clearOrderDrag(); if (d.started) render();
+  };
+  root.addEventListener('pointerup', finishOrderDrag, true);
+  root.addEventListener('pointercancel', finishOrderDrag, true);
 
   let drag = null, suppress = { until: 0, sid: '' };
   const swipeThreshold = w => Math.max(64, Math.min(110, w * .28));

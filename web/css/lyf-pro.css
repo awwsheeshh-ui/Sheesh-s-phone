@@ -472,3 +472,9 @@ body:not([data-theme="light"]) #lyfProView .lp{--ins-task:#2dd4bf;--ins-habit:#f
 #lyfProView .lp-head-r [data-act="exit"]{order:1}
 #lyfProView .lp-head-r [data-act^="new-"]{position:fixed;right:20px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:30;width:58px;height:58px;border-radius:20px;box-shadow:0 8px 24px #0004}
 #lyfProView .lp-head-r [data-act^="new-"] svg{width:26px;height:26px}
+
+/* Long-press reorder handle replaces tap-to-move arrows. */
+#lyfProView .lp-order{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:34px;min-height:42px;color:var(--lp-ink3);border-radius:10px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#lyfProView .lp-order svg{width:16px;height:16px;pointer-events:none}
+#lyfProView .lp-order.is-dragging{color:var(--lp-brand);background:var(--lp-brand-soft);transform:scale(1.08)}
+#lyfProView .lp-order.drop-target{outline:2px dashed var(--lp-brand);outline-offset:2px}
