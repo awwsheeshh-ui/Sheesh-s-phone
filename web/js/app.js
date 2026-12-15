@@ -1664,6 +1664,17 @@
     cats.innerHTML=storeFilters.map(c=>`<button type="button" data-store-category="${c}" class="${storeFilter===c?'active':''}" aria-pressed="${storeFilter===c}">${c}<i>${apps.filter(a=>inFilter(a,c)).length}</i></button>`).join('');
     appStoreView.querySelectorAll('[data-store-nav]').forEach(button=>button.classList.toggle('active',button.dataset.storeNav===(storeFilter==='Installed'?'you':storeFilter==='New'?'new':'apps')));
     const found=apps.filter(a=>inFilter(a,storeFilter)&&(!q||(a.title+' '+a.category+' '+a.tagline+' '+a.description).toLowerCase().includes(q)));
+    if(storeFilter==='New'&&!q){
+      const freshOrder=storeNewPrefs().fresh;
+      const isUpdate=a=>storeModuleNeedsUpdate(a)||storeNeedsUpdate(a);
+      const versionOf=a=>String(a.moduleUpdate?.version||storeAndroid(a)?.version||'0.0.0').split('.').map(x=>Number.parseInt(x,10)||0);
+      found.sort((a,b)=>{
+        const ua=isUpdate(a),ub=isUpdate(b);if(ua!==ub)return ua?-1:1;
+        if(ua&&ub){const av=versionOf(a),bv=versionOf(b);for(let i=0;i<3;i++)if(av[i]!==bv[i])return bv[i]-av[i];}
+        const ai=freshOrder.indexOf(storeAndroid(a)?.id||a.moduleUpdate?.id||a.id),bi=freshOrder.indexOf(storeAndroid(b)?.id||b.moduleUpdate?.id||b.id);
+        return (ai<0?Number.MAX_SAFE_INTEGER:ai)-(bi<0?Number.MAX_SAFE_INTEGER:bi);
+      });
+    }
     const localApps=apps.filter(a=>!a.external),onHome=localApps.filter(a=>a.onHome).length,sub=el('storeSubtitle');
     if(sub)sub.textContent=localApps.length?onHome+' of '+localApps.length+' built-in apps on your home screen':'Browse standalone Android apps and built-in experiences.';
     const clear=el('storeSearchClear');if(clear)clear.hidden=!storeQuery;
