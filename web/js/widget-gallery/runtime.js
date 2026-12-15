@@ -94,7 +94,9 @@
   let ticker = 0, hooked = false;
   function drawRec(rec) {
     const el = rec.el; const v = rec.opts.get(); if (!v) return;
-    const html = R.html(Object.assign({}, v.cfg, { createdAt: v.createdAt }), { preview: !!rec.opts.preview, id: v.id, loading: !!rec.loading });
+    // Lay the widget out for the box it really occupies (preview stage, home cell), not an assumed shape.
+    const bw = el.clientWidth, bh = el.clientHeight, aspect = bw > 20 && bh > 20 ? bw / bh : 0;
+    const html = R.html(Object.assign({}, v.cfg, { createdAt: v.createdAt }), { preview: !!rec.opts.preview, id: v.id, loading: !!rec.loading, aspect });
     if (html !== rec.last) { rec.last = html; el.innerHTML = html; }
   }
   function ensureTicker() {
@@ -196,9 +198,9 @@
     payload() {
       const items = instances.list('android').map(i => {
         const cfg = i.cfg, kind = registry.TYPES[cfg.type].kind, nat = engine.toNative(cfg);
-        return { id: i.id, name: i.name || registry.getDesign(cfg.designId).name, type: cfg.type, designId: nat.designId, size: cfg.size, style: nat.style, opts: nat.opts, createdAt: i.createdAt, data: kind === 'connected' ? data.adapters[cfg.type].read(cfg.opts) : null };
+        return { id: i.id, name: i.name || registry.getDesign(cfg.designId).name, type: cfg.type, v: nat.v, k: nat.k, designId: nat.designId, sourceDesignId: nat.sourceDesignId, size: cfg.size, style: nat.style, opts: nat.opts, spec: nat.spec, createdAt: i.createdAt, data: kind === 'connected' ? data.adapters[cfg.type].read(cfg.opts) : null };
       });
-      return { version: 1, generatedAt: Date.now(), instances: items };
+      return { version: 2, generatedAt: Date.now(), instances: items };
     },
     timer: 0,
     schedulePush() { if (!this.available()) return; clearTimeout(this.timer); this.timer = root.setTimeout(() => this.push(), 400); },

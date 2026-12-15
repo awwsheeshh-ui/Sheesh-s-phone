@@ -36,10 +36,17 @@
    * × k), which keeps a large widget denser than a medium one instead of simply bigger.
    */
   const SIZES = {
-    small: { label: 'Small', cols: 2, height: 112, aspect: 1.5, k: 1, android: '2 × 2', refW: 168 },
-    medium: { label: 'Medium', cols: 4, height: 150, aspect: 2.267, k: 1, android: '4 × 2', refW: 340 },
-    large: { label: 'Large', cols: 4, height: 205, aspect: 1.659, k: 0.8, android: '4 × 4', refW: 340 }
+    small: { label: 'Small', cols: 2, height: 112, aspect: 1.5, previewAspect: 1, k: 1, android: '2 × 2', refW: 168, previewW: 170 },
+    medium: { label: 'Medium', cols: 4, height: 150, aspect: 2.267, previewAspect: 2.1, k: 1, android: '4 × 2', refW: 340, previewW: 340 },
+    large: { label: 'Large', cols: 4, height: 205, aspect: 1.659, previewAspect: 1, k: 0.8, android: '4 × 4', refW: 340, previewW: 300 }
   };
+  /*
+   * `aspect`/`height` are the in-app launcher presets (unchanged, saved layouts keep working).
+   * `previewAspect` is the shape a real Android launcher gives the same size class (2×2 ≈ 1:1,
+   * 4×2 ≈ 2.1:1, 4×4 ≈ 1:1), used by every Gallery preview so the stage matches the home screen.
+   * The renderer never trusts either number for layout when it can measure the real host
+   * (`ctx.aspect`), and the Android renderer always uses the size the launcher reports.
+   */
   const SIZE_IDS = Object.keys(SIZES);
 
   const FONTS = {
@@ -251,7 +258,7 @@
   }
 
   /* ---- To-do */
-  D('todo.clean', 'todo', 'Clean List', 'Modern', 'A coloured header with + / refresh / settings and a grouped, easy-to-scan task list.', { primary: '#e8638f', bg: '#e6dde0', bg2: '#f3c9d8', text: '#1a1214', accent: '#e8638f', radius: 14, font: 'sans', fontWeight: 600 }, { featured: true, native: 'todo.checklist' });
+  D('todo.clean', 'todo', 'Clean List', 'Modern', 'A coloured header with + / refresh / settings and a grouped, easy-to-scan task list.', { primary: '#e8638f', bg: '#e6dde0', bg2: '#f3c9d8', text: '#1a1214', accent: '#e8638f', radius: 14, font: 'sans', fontWeight: 600 }, { featured: true });
   D('todo.checklist', 'todo', 'Editorial Checklist', 'Editorial', 'Ruled paper, a red margin and a classic serif masthead.', { primary: '#c2453d', bg: '#fbf7ec', bg2: '#efe6d2', text: '#2c2a26', accent: '#c2453d', font: 'serif', radius: 8, shadow: 'soft', fontWeight: 500 }, { opts: { title: 'Today', filter: 'today', group: 'none' }, featured: true });
   D('todo.cards', 'todo', 'Compact Cards', 'Modern', 'Every task is its own card on a deep gradient.', { bgMode: 'gradient', primary: '#8c9bff', bg: '#161a33', bg2: '#2a2f66', text: '#f1f2ff', accent: '#8c9bff', radius: 17, fontWeight: 600 }, { opts: { title: 'Tasks', group: 'none' } });
   D('todo.focus', 'todo', 'Minimal Daily', 'Minimal', 'The big day number and a quiet three-line list.', { primary: '#f4f4f5', bg: '#101114', text: '#f4f4f5', accent: '#f4f4f5', font: 'display', radius: 19, fontWeight: 700 }, { opts: { title: 'Today', filter: 'today', group: 'none', due: false } });
@@ -516,21 +523,64 @@
     if (s.bgMode === 'image' && s.bgImage) { const dim = (s.imageDim / 100).toFixed(2); return 'linear-gradient(rgba(0,0,0,' + dim + '),rgba(0,0,0,' + dim + ')),url("' + String(s.bgImage).replace(/"/g, '%22') + '") center/cover'; }
     return s.bg;
   }
+  /* ------------------------------------------------------------ shared responsive metrics */
+  /*
+   * ONE set of proportions for both renderers. The web renderer calls `circleMetrics()` directly;
+   * the Android renderer receives `LAYOUT_SPEC` inside the native config (`toNative().spec`) and
+   * evaluates the same formulas (GalleryWidgetRenderer.circleMetrics) against the real launcher
+   * size. All lengths are design units (1 unit = 1% of the smaller side × font scale × size scale).
+   */
+  const LAYOUT_SPEC = {
+    version: 1,
+    circle: {
+      ringR: 0.42, ringSw: 0.09,        // ring radius / stroke as a share of the ring box
+      numRatio: 0.46,                   // countdown number height as a share of the ring box
+      numFit: 0.62,                     // widest the number may be, share of the ring box
+      glyphW: 0.58,                     // average digit width / font size
+      unitRatio: 0.27, unitMin: 4.2, unitMax: 9, unitGap: 0.06,
+      titleReserve: 9.5, rowMaxW: 0.42, stackMaxW: 0.9,
+      doneRatio: 0.2
+    },
+    todo: { clean: { head: 16, headMedium: 17, group: 8.2, row: 11.4, rowSmall: 11, headF: 8.4, headFSmall: 7.6, moreH: 6 } }
+  };
+  /** Countdown "circle" layout in units. `W`,`H` = widget size in units, `pad` = padding in units. */
+  function circleMetrics(size, W, H, pad, o) {
+    o = o || {}; const S = LAYOUT_SPEC.circle, aw = W - 2 * pad, ah = H - 2 * pad;
+    const title = o.showTitle !== false, label = o.showLabel !== false, count = Math.max(1, o.digits || 1);
+    let dia, layout, extra = 0;
+    if (size === 'medium') { layout = 'row'; dia = Math.min(ah, aw * S.rowMaxW); }
+    else {
+      layout = 'stack';
+      dia = Math.min(aw * S.stackMaxW, ah - (title ? S.titleReserve : 0) - extra);
+    }
+    dia = Math.max(20, dia);
+    let numF;
+    if (o.done) numF = Math.min(dia * S.doneRatio, dia * S.numFit / (Math.max(3, count) * S.glyphW * 1.05));
+    else numF = Math.min(dia * S.numRatio, dia * S.numFit / (Math.max(1, count) * S.glyphW));
+    const unitF = Math.min(S.unitMax, Math.max(S.unitMin, numF * S.unitRatio));
+    const showUnit = label && !o.done && dia * S.numFit > 0 && (numF + unitF * (1 + S.unitGap)) <= dia * 0.7;
+    const gap = unitF * S.unitGap, block = numF + (showUnit ? gap + unitF : 0);
+    return { layout, dia, ringR: S.ringR, ringSw: S.ringSw, numF, unitF, showUnit, gap, block,
+      titleF: layout === 'row' ? 7.4 : size === 'small' ? 5.8 : 6.6, dateF: 4.8, aw, ah };
+  }
+
   /**
-   * The configuration as the Android Canvas renderer understands it: it knows the V1 design ids
-   * and V1 style keys (px padding/radius, accent as highlight), so V2-only designs map to their
-   * closest native design and the primary colour is mapped onto the native accent.
+   * The configuration as the Android Canvas renderer understands it. V2 configs are passed
+   * through *unconverted* (`v: 2`): padding / spacing / radius stay in design units and `k`
+   * (the size scale) is included, so the native renderer evaluates the same geometry at the size
+   * the launcher actually reports. Only designs without a native drawing routine fall back to
+   * their closest native sibling (`native` in the registry).
    */
   function toNative(cfg) {
-    const d = byId[cfg.designId], style = clone(cfg.style);
+    const d = byId[cfg.designId], style = clone(cfg.style), size = SIZES[cfg.size] || SIZES.medium;
+    style.accent2 = cfg.style.accent;
     style.accent = cfg.style.primary || cfg.style.accent;
-    style.padding = Math.round(cfg.style.padding * 2.5); style.spacing = Math.round(cfg.style.spacing * 2.5); style.radius = Math.round(cfg.style.radius * 1.5);
-    return { designId: d.native, size: cfg.size, style, opts: cfg.opts };
+    return { v: 2, k: size.k, designId: d.native, sourceDesignId: d.id, size: cfg.size, style, opts: cfg.opts, spec: LAYOUT_SPEC };
   }
 
   return {
     CONFIG_VERSION,
-    registry: { SIZES, SIZE_IDS, FONTS, PALETTES, TYPES, TYPE_IDS, DESIGNS, TAGS, BASE_STYLE, RANGES, SHADOWS, TABS, COLOUR_FIELDS, getDesign, designsOf, optsFor, tabsFor, search, DEFAULT_QUOTES },
+    registry: { LAYOUT_SPEC, circleMetrics, SIZES, SIZE_IDS, FONTS, PALETTES, TYPES, TYPE_IDS, DESIGNS, TAGS, BASE_STYLE, RANGES, SHADOWS, TABS, COLOUR_FIELDS, getDesign, designsOf, optsFor, tabsFor, search, DEFAULT_QUOTES },
     engine: { defaultsFor, normalize, migrate, create, switchDesign, reset, patch, applyPalette, clone, uid, progressColor, headerText, iconColor, contrast, contrastIssues, readable, luminance, cssVars, backgroundCss, hexToRgba, toNative, normalizeCountdowns, normalizeQuotes, defaultCountdown }
   };
 });

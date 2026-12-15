@@ -1,0 +1,70 @@
+WIDGET PARITY + LYF PRO SWIPE GESTURES — TECHNICAL REPORT
+Base commit: 7d1db96a338a02046f45c3d0b93115fe10223cd7 (main)  |  Branch: fix/widget-parity-and-lyf-swipe
+
+ROOT CAUSES (widgets)
+1. Two unrelated renderers. The gallery preview is HTML/CSS (render.js); the launcher widget is a separate Canvas re-implementation
+   (GalleryWidgetRenderer.kt). They shared colours only, not geometry.
+2. engine.toNative() DOWNGRADED V2 configs to V1: padding x2.5 and radius x1.5 were converted to dp (a ratio tuned for one
+   device) although the web uses cqmin-style design units; the size scale k (large = 0.8) was dropped; the real accent was
+   overwritten by the primary colour (progress/check colours wrong); the payload sent to Android (runtime.js) also stripped
+   everything but designId/style/opts.
+3. Design fallback: "Clean List" (todo.clean) was mapped to the native "todo.checklist" (Editorial Checklist). This is exactly the
+   To-do in the supplied screenshot: italic "All Tasks", vertical rule, ruled lines instead of the coloured header band.
+4. Fixed sizing in the native routines: countdown number 12 units inside a ring of 60% (web: 32% of a larger ring); minimal/card
+   numbers fixed 30/40/20/24 units; digital clocks fixed 27/42/44 units regardless of width; analog hands/markers were hand-drawn
+   differently from the preview's SVG (faceSize, bezel, dial fills, markers, label, date chip ignored) and the widget background was
+   not drawn at all for analog.
+5. Provider: size assumed 250x110 when the launcher reported nothing and always used MIN_WIDTH x MAX_HEIGHT; the layout was a fixed
+   4-row (small) / 8-row (large) tap grid whose header weight (0.2 / 0.11) did not match the renderer's hard-coded headerFrac 0.2,
+   so list rows and tap targets drifted apart and unused rows were drawn as empty ruled lines.
+6. Preview shape: Small was previewed 1.5:1 and Large 1.66:1 although launchers give 2x2 ~ 1:1 and 4x4 ~ 1:1; layouts decide from
+   W = H x aspect, so the preview picked different layouts from the real widget.
+
+ROOT CAUSES (swipe/undo)
+- Lyf Pro had no swipe gestures and no goal-level reopen. Per-item toggles already reverse state (state-based), but goal completion
+  is derived by Goals (done = progress === 100) so a naive flag flip is overwritten; this is now handled explicitly (see below).
+
+IMPLEMENTATION
+Shared source of truth: registry.LAYOUT_SPEC + registry.circleMetrics (web) -> sent to Android in the native config
+(toNative: v:2, k, spec, accent2, units unconverted). Web preview measures its real host (ctx.aspect), previews use
+SIZES[*].previewAspect (launcher shapes); in-app home presets (aspect/height) are untouched.
+Android: units evaluated at the real size (u = min(w,h)/100 x fontScale x k; padding/radius in units; V1 snapshots keep the old dp
+path via v<2). Provider reads OPTION_APPWIDGET_SIZES (API31+) else orientation-correct min/max, falls back per provider class.
+Hit zones: gw_hit_zone ImageViews (1 px wide bitmap, exact row height) are added at runtime from Renderer.zones, so taps match drawing.
+Countdown: circle (number = 46% of ring, width-fit, unit directly below, centred as one block; title/date/chip per size),
+minimal (width-fit like web), card (real elapsed progress instead of constant 40%), others list on large.
+Clocks: analog = Canvas port of analogSvg (all 5 designs, every option); digital = per-design width/height fit formulas of the web.
+To-do: native Clean List (header band, count chip, + / refresh / settings icons, grouped rows, "+N more", fit budget) in the web's units.
+Lyf Pro (web/js/lyf-pro.js, CSS, Shytstore module 1.3.0): swipeRow()/pointer state machine (horizontal lock, vertical scroll wins,
+threshold clamp(28% width, 64..110px), capture-phase click suppression only for the dragged row, carousels/buttons/checkboxes/order
+controls excluded), state-based swipeSet() (To-do via setTodoDone -> linked goal tasks synced idempotently; goal tasks; milestones;
+goal cards), Undo toast, flash animation, Alt+Arrow keyboard path, check buttons unchanged. Settings -> Interaction Preferences ->
+Swipe Gestures (enable To-do / Goals, right action, left action: complete | incomplete | toggle | none, Restore defaults), stored in the
+existing per-user 'sheesh-lyf-pro-v1' prefs (already in backups). Goal-level Complete/Reopen button; for goals whose progress is derived
+the app explains instead of faking completion.
+
+FILES CHANGED
+web/js/widget-gallery/{registry,render,runtime,ui}.js; android/.../GalleryWidgetRenderer.kt, GalleryWidgetProvider.kt;
+res/layout/gw_widget.xml (rewritten), gw_hit_zone.xml (new), gw_widget_large.xml (removed); web/js/lyf-pro.js; web/css/lyf-pro.css;
+web/index.html (bundled version); store/manifest.json + store/modules/releases/lyf-pro-v1.3.0.json; docs/WIDGET_GALLERY.md;
+tests/widget-native-parity.test.js (new), tests/lyf-pro-swipe.test.js (new), tests/widget-system-v2.test.js.
+
+TESTING PERFORMED / RESULTS
+npm test: 726 tests, all passing (incl. 6 new parity tests, 5 new swipe tests); npm run check: passes.
+Swipe tests: right completes, undo restores, left reopens a completed To-do (data preserved), short drag / vertical scroll ignored, custom
+mapping (none/toggle), disabled -> plain rows + check buttons, persistence across a fresh boot, goal task linked to a To-do (both
+directions, no duplicate records), plain goal task, milestone, manual goal complete/reopen by swipe and button, derived goal explained.
+Parity tests: previewAspect, toNative pass-through, countdown number >= 40% of ring and inside the ring for 1-4 digits at S/M/L, web
+output equals circleMetrics, Kotlin consumes every spec key, provider uses OPTION_APPWIDGET_SIZES, no 250x110 / 4-8 grid remnants.
+
+LIMITATIONS — NOT VERIFIED (be explicit)
+* The Kotlin changes were NOT compiled and NOT run: this environment has no JDK / Android SDK. They are covered only by static
+  parity tests and review. Run `npm run android:debug` before merging.
+* NO physical-launcher or emulator comparison was done; no screenshot diff of Countdown S/M/L, clocks, To-do or Editorial/Clean List
+  on a device. The task's mandatory on-device matrix (section 11) is still outstanding.
+* Native fallbacks remain for designs without a Kotlin routine: todo.calendar -> cards, todo.ring -> focus-style, habit.list -> streak,
+  countdown.stack -> calendar page, quote.poster/timeprogress.type/syllabus.numbers use the closest routine. Seconds hands/digits are
+  not drawn natively (refresh is once a minute); CSS shadows/drop-shadows are not drawn. Clean List "+/refresh/settings" icons are
+  drawn, but tapping the header opens the app (RemoteViews has no per-icon zones in the header).
+* Old Android snapshots (v<2) keep the previous dp reading until the app next syncs; they re-sync on first launch after update.
+* Pushing the branch / opening the GitHub PR needs credentials that this environment does not have (see delivery notes).
