@@ -27,6 +27,9 @@
 
   /* ------------------------------------------------------------ preferences */
   const loadPrefs = () => { try { return { schema: 1, sound: true, migrated: {}, seen: [], ...JSON.parse(localStorage.getItem(PREF_KEY) || '{}') }; } catch (_) { return { schema: 1, sound: true, migrated: {}, seen: [] }; } };
+  // Swipe gestures (Interaction Preferences). Stored with the other Lyf Pro prefs: per user, backed up, survives restarts.
+  const SWIPE_ACTIONS = { complete: 'Mark complete', incomplete: 'Mark incomplete', toggle: 'Toggle complete / incomplete', none: 'Do nothing' };
+  const swipeCfg = () => { const w = prefs.swipe || {}; return { todo: w.todo !== false, goal: w.goal !== false, right: SWIPE_ACTIONS[w.right] ? w.right : 'complete', left: SWIPE_ACTIONS[w.left] ? w.left : 'incomplete' }; };
   let prefs = loadPrefs();
   const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (_) {} };
 
@@ -49,13 +52,18 @@
   const sfx = { task: () => tone([587, 784]), habit: () => tone([523, 659], { len: 0.2 }), milestone: () => tone([523, 659, 784], { step: 0.1, len: 0.22 }), confirm: () => tone([440], { len: 0.12 }), achievement: () => tone([523, 659, 784, 1047], { step: 0.11, len: 0.3, gain: 0.04 }) };
 
   /* ------------------------------------------------------------------ state */
-  const state = { tab: 'todo', goalId: '', habitId: '', goalPane: 'overview', planId: '', todoView: 'today', period: 30, open: false, stack: [], expanded: new Set(), toast: '', calOffset: 0 };
+  const state = { flash: null, tab: 'todo', goalId: '', habitId: '', goalPane: 'overview', planId: '', todoView: 'today', period: 30, open: false, stack: [], expanded: new Set(), toast: '', calOffset: 0 };
   let sheetEl = null;
 
-  function toast(message, kind = '') {
+  function toast(message, kind = '', action) {
     const el = document.createElement('div');
-    el.className = 'lp-toast ' + kind; el.textContent = message; el.setAttribute('role', 'status');
-    root.appendChild(el); setTimeout(() => el.classList.add('out'), 2200); setTimeout(() => el.remove(), 2600);
+    el.className = 'lp-toast ' + kind; el.setAttribute('role', 'status');
+    const msg = document.createElement('span'); msg.textContent = message; el.appendChild(msg);
+    if (action && action.fn) {   // e.g. Undo after a swipe
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'lp-toast-act'; b.textContent = action.label || 'Undo';
+      b.addEventListener('click', ev => { ev.stopPropagation(); el.remove(); action.fn(); }); el.appendChild(b);
+    }
+    root.appendChild(el); const life = action ? 5000 : 2200; setTimeout(() => el.classList.add('out'), life); setTimeout(() => el.remove(), life + 400);
   }
 
   /* ------------------------------------------------------------------ icons */
@@ -166,7 +174,8 @@
 
   /* ------------------------------------------------------------------ views */
   function head(title, sub, right = '') { return `<header class="lp-head"><div><span class="lp-eyebrow">${esc(sub)}</span><h1>${esc(title)}</h1></div><div class="lp-head-r">${right}</div></header>`; }
-  const soundBtn = () => `<button class="lp-icon-btn" data-act="sound" aria-label="Sound ${prefs.sound ? 'on' : 'off'}" aria-pressed="${prefs.sound}">${prefs.sound ? I.sound : I.mute}</button>`;
+  const settingsBtn = () => `<button class="lp-icon-btn" data-act="settings" aria-label="Lyf Pro settings">${ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')}</button>`;
+  const soundBtn = () => settingsBtn() + `<button class="lp-icon-btn" data-act="sound" aria-label="Sound ${prefs.sound ? 'on' : 'off'}" aria-pressed="${prefs.sound}">${prefs.sound ? I.sound : I.mute}</button>`;
   const closeBtn = () => `<button class="lp-icon-btn" data-act="exit" aria-label="Close Lyf Pro">${ic('<path d="M6 6l12 12M18 6 6 18"/>')}</button>`;
 
   function habitRow(h, compact) {
@@ -177,7 +186,8 @@
       <button class="lp-row-main" data-act="open-habit" data-id="${esc(h.id)}"><strong>${esc(h.icon || '')} ${esc(h.title)}</strong><small>${sched ? (boolean ? 'Due today' : core.habitValue(h, t) + ' / ' + h.target + ' ' + esc(h.unit || '')) : 'Not scheduled today'} · ${s.streak ? I.flame + ' ' + s.streak : 'No streak yet'}</small></button>
       ${compact ? '' : `<span class="lp-pill">${s.consistency == null ? '—' : s.consistency + '%'}</span>`}</div>`;
   }
-  function todoRow(t, opts = {}) {
+  const todoRow = (t, opts = {}) => swipeRow('todo', t.id, !!t.completed, todoRowPlain(t, opts));
+  function todoRowPlain(t, opts = {}) {
     const g = opts.goalTitle ? '' : '';
     return `<div class="lp-row ${t.completed ? 'is-done' : ''}">
       <button class="lp-check sq ${t.completed ? 'on' : ''}" data-act="todo-toggle" data-id="${esc(t.id)}" aria-label="${t.completed ? 'Reopen' : 'Complete'} ${esc(t.title)}">${I.check}</button>
@@ -198,7 +208,8 @@
       ? `<span class="lp-goal-thumb"><img src="${src}" alt="" style="object-position:${goalCoverPosition(g)}"></span>`
       : `<span class="lp-goal-thumb fallback" style="--accent:${esc(g.color || COLORS[0])}"><span>${esc(g.icon || '✦')}</span></span>`;
   }
-  function goalCard(g) {
+  const goalCard = g => swipeRow('goal', g.id, !!g.done, goalCardPlain(g), 'card');
+  function goalCardPlain(g) {
     const b = goalBreakdown(g), progress = Math.max(0, Math.min(100, Number(g.progress) || 0));
     return `<button class="lp-card lp-goal" data-act="open-goal" data-id="${esc(g.id)}" style="--accent:${esc(g.color || COLORS[0])}">${goalThumb(g)}<span class="lp-goal-body"><span class="lp-goal-t"><strong>${esc(g.title)}</strong><small>${esc(g.area || 'Goal')} · ${g.targetDate ? dueLabel(g.targetDate) : 'No deadline'}</small><span class="lp-chips">${b.tasks != null ? `<em>Tasks ${b.tasks}%</em>` : ''}${b.consistency != null ? `<em>Habits ${b.consistency}%</em>` : ''}${b.streak ? `<em>${I.flame} ${b.streak}</em>` : ''}</span></span><span class="lp-goal-progress"><span class="lp-goal-progress-label"><small>Progress</small><b>${progress}%</b></span><span class="lp-goal-track"><i style="width:${progress}%"></i></span></span></span></button>`;
   }
@@ -670,8 +681,8 @@
   function viewGoal(g) {
     const b = goalBreakdown(g), color = g.color || COLORS[0], hs = habitsOfGoal(g.id), links = trackerLinks(g.id), gt = G().listTasks(g.id);
     if (state.goalPane === 'tasks') {
-      const rows = gt.map(t => `<div class="lp-row sm ${t.done ? 'is-done' : ''}"><button class="lp-check sq ${t.done ? 'on' : ''}" data-act="gtask-toggle" data-id="${esc(t.id)}" aria-label="Toggle task">${I.check}</button><button class="lp-row-main" data-act="${t.todoId ? 'todo-edit' : 'edit-gtask'}" data-id="${esc(t.todoId || t.id)}"><strong>${esc(t.title)}</strong><small>${t.todoId ? 'Linked To-do' : 'Goal task'}${t.date ? ' · ' + dueLabel(t.date) : ''}</small></button><button class="lp-mini" data-act="unlink-gtask" data-id="${esc(t.id)}" aria-label="Unlink task">${I.link}</button></div>`).join('');
-      return `<header class="lp-head back lp-goal-actions"><button class="lp-icon-btn" data-act="back" aria-label="Back">${I.back}</button><div><span class="lp-eyebrow">Goal tasks</span><h1>${esc(g.title)}</h1></div><div class="lp-head-r"><button class="lp-icon-btn" data-act="edit-goal" aria-label="Edit goal">${I.edit}</button></div></header><section class="lp-card lp-goal-task-list"><div class="lp-card-h"><strong>Tasks for this goal</strong><small>${gt.filter(t => t.done).length}/${gt.length} complete</small></div>${rows || empty('No tasks yet', 'Add goal-specific tasks or link existing To-do items.', '<button class="lp-btn" data-act="goal-add-menu">Add to goal</button>')}</section>`;
+      const rows = gt.map(t => swipeRow('gtask', t.id, !!t.done, `<div class="lp-row sm ${t.done ? 'is-done' : ''}"><button class="lp-check sq ${t.done ? 'on' : ''}" data-act="gtask-toggle" data-id="${esc(t.id)}" aria-label="Toggle task">${I.check}</button><button class="lp-row-main" data-act="${t.todoId ? 'todo-edit' : 'edit-gtask'}" data-id="${esc(t.todoId || t.id)}"><strong>${esc(t.title)}</strong><small>${t.todoId ? 'Linked To-do' : 'Goal task'}${t.date ? ' · ' + dueLabel(t.date) : ''}</small></button><button class="lp-mini" data-act="unlink-gtask" data-id="${esc(t.id)}" aria-label="Unlink task">${I.link}</button></div>`, 'sm')).join('');
+      return `<header class="lp-head back lp-goal-actions"><button class="lp-icon-btn" data-act="back" aria-label="Back">${I.back}</button><div><span class="lp-eyebrow">Goal tasks</span><h1>${esc(g.title)}</h1></div><div class="lp-head-r">${goalDoneBtn(g)}<button class="lp-icon-btn" data-act="edit-goal" aria-label="Edit goal">${I.edit}</button></div></header><section class="lp-card lp-goal-task-list"><div class="lp-card-h"><strong>Tasks for this goal</strong><small>${gt.filter(t => t.done).length}/${gt.length} complete</small></div>${rows || empty('No tasks yet', 'Add goal-specific tasks or link existing To-do items.', '<button class="lp-btn" data-act="goal-add-menu">Add to goal</button>')}</section>`;
     }
     const todoTasks = gt.filter(x => x.todoId), plain = gt.filter(x => !x.todoId);
     const subs = g.subgoals || [], tops = subs.filter(s => !s.parentId);
@@ -682,8 +693,8 @@
         <span class="lp-acts">${total ? '' : `<button data-act="sub-done" data-id="${esc(s.id)}" aria-label="Toggle done">${I.check}</button>`}<button data-act="edit-sub" data-id="${esc(s.id)}" aria-label="Rename">${I.edit}</button><button data-act="del-sub" data-id="${esc(s.id)}" aria-label="Delete">${I.trash}</button></span></div>
         <div class="lp-sub-b ${open ? 'open' : ''}"><div>${mine.map(x => gtRow(x)).join('')}${kids.map(k => subNode(k, depth + 1)).join('')}<div class="lp-inline"><button data-act="add-gtask" data-sub="${esc(s.id)}">+ Task</button><button data-act="add-sub" data-parent="${esc(s.id)}">+ Subgoal</button></div></div></div></div>`;
     };
-    const gtRow = x => `<div class="lp-row sm ${x.done ? 'is-done' : ''}"><button class="lp-check sq ${x.done ? 'on' : ''}" data-act="gtask-toggle" data-id="${esc(x.id)}" aria-label="Toggle">${I.check}</button><button class="lp-row-main" data-act="${x.todoId ? 'todo-edit' : 'edit-gtask'}" data-id="${esc(x.todoId || x.id)}"><strong>${esc(x.title)}</strong><small>${x.todoId ? 'To-Do' : 'Goal task'}${x.date ? ' · ' + dueLabel(x.date) : ''}</small></button><button class="lp-mini" data-act="unlink-gtask" data-id="${esc(x.id)}" aria-label="${x.todoId ? 'Unlink' : 'Delete'}">${x.todoId ? I.link : I.trash}</button></div>`;
-    const msRows = (g.milestones || []).map(m => `<div class="lp-row sm ${m.done ? 'is-done' : ''}"><button class="lp-check sq ${m.done ? 'on' : ''}" data-act="ms-toggle" data-id="${esc(m.id)}">${I.check}</button><span class="lp-row-main"><strong>${esc(m.title)}</strong><small>Milestone</small></span><button class="lp-mini" data-act="ms-del" data-id="${esc(m.id)}" aria-label="Delete milestone">${I.trash}</button></div>`).join('');
+    const gtRow = x => swipeRow('gtask', x.id, !!x.done, `<div class="lp-row sm ${x.done ? 'is-done' : ''}"><button class="lp-check sq ${x.done ? 'on' : ''}" data-act="gtask-toggle" data-id="${esc(x.id)}" aria-label="Toggle">${I.check}</button><button class="lp-row-main" data-act="${x.todoId ? 'todo-edit' : 'edit-gtask'}" data-id="${esc(x.todoId || x.id)}"><strong>${esc(x.title)}</strong><small>${x.todoId ? 'To-Do' : 'Goal task'}${x.date ? ' · ' + dueLabel(x.date) : ''}</small></button><button class="lp-mini" data-act="unlink-gtask" data-id="${esc(x.id)}" aria-label="${x.todoId ? 'Unlink' : 'Delete'}">${x.todoId ? I.link : I.trash}</button></div>`, 'sm');
+    const msRows = (g.milestones || []).map(m => swipeRow('ms', m.id, !!m.done, `<div class="lp-row sm ${m.done ? 'is-done' : ''}"><button class="lp-check sq ${m.done ? 'on' : ''}" data-act="ms-toggle" data-id="${esc(m.id)}">${I.check}</button><span class="lp-row-main"><strong>${esc(m.title)}</strong><small>Milestone</small></span><button class="lp-mini" data-act="ms-del" data-id="${esc(m.id)}" aria-label="Delete milestone">${I.trash}</button></div>`, 'sm')).join('');
     const linkRows = links.map(l => `<div class="lp-row sm"><span class="lp-kind">${l.kind === 'subject' ? 'Subject' : l.kind === 'chapter' ? 'Chapter' : 'Task'}</span><span class="lp-row-main"><strong>${esc(l.name)}</strong><small>${l.kind === 'subject' ? l.done + '/' + l.chapters + ' chapters · includes future chapters' : esc(l.parent) + (l.covered ? ' · already covered by subject' : '')}</small></span><button class="lp-mini" data-act="unlink-tracker" data-kind="${l.kind}" data-id="${esc(l.id)}" aria-label="Unlink ${esc(l.name)}">${I.link}</button></div>`).join('');
     const otherTrackerRows = (g.linkedTrackers || []).map(l => '<div class="lp-row sm"><span class="lp-kind">' + (l.kind === 'marks' ? 'Marks' : l.kind === 'revision' ? 'Revision' : 'Tracker') + '</span><span class="lp-row-main"><strong>' + esc(l.name) + '</strong><small>' + esc(l.detail || 'Linked tracker') + '</small></span><button class="lp-mini" data-act="unlink-general-tracker" data-kind="' + esc(l.kind) + '" data-id="' + esc(l.id) + '" aria-label="Unlink ' + esc(l.name) + '">' + I.link + '</button></div>').join('');
     const habitRows = hs.map(h => { const s = stats(h); return `<div class="lp-row sm"><button class="lp-row-main" data-act="open-habit" data-id="${esc(h.id)}"><strong>${esc(h.title)}</strong><small>${s.completed}/${s.scheduled} occurrences · ${s.consistency == null ? 'not started' : s.consistency + '%'} · ${s.streak} streak</small></button><button class="lp-mini" data-act="unlink-habit" data-id="${esc(h.id)}" aria-label="Unlink ${esc(h.title)}">${I.link}</button></div>`; }).join('');
@@ -704,7 +715,7 @@
       ? `<img class="lp-goal-detail-cover" src="${coverSrc}" alt="${esc(g.title)} cover" style="object-position:${goalCoverPosition(g)}">`
       : `<div class="lp-goal-detail-cover fallback" style="--accent:${esc(color)}"><span>${esc(g.icon || '✦')}</span></div>`;
     const overallProgress = Math.max(0, Math.min(100, Number(g.progress) || 0));
-    return `<header class="lp-head back lp-goal-actions"><button class="lp-icon-btn" data-act="back" aria-label="Back">${I.back}</button><div class="lp-head-r"><button class="lp-icon-btn" data-act="edit-goal" aria-label="Edit goal">${I.edit}</button><button class="lp-icon-btn" data-act="del-goal" aria-label="Delete goal">${I.trash}</button></div></header>
+    return `<header class="lp-head back lp-goal-actions"><button class="lp-icon-btn" data-act="back" aria-label="Back">${I.back}</button><div class="lp-head-r">${goalDoneBtn(g)}<button class="lp-icon-btn" data-act="edit-goal" aria-label="Edit goal">${I.edit}</button><button class="lp-icon-btn" data-act="del-goal" aria-label="Delete goal">${I.trash}</button></div></header>
     ${cover}
     <section class="lp-goal-intro"><span class="lp-eyebrow">${esc(g.area || 'Goal')}</span><h1>${esc(g.title)}</h1><div class="lp-goal-meta"><span>${g.impact ? 'Impact · ' + esc(g.impact) : ''}</span><span>${g.targetDate ? 'Deadline · ' + dueLabel(g.targetDate) : 'No deadline'}</span></div></section>
     <section class="lp-card lp-summary" style="--accent:${esc(color)}"><div class="lp-big-progress"><div class="lp-big-progress-label"><strong>Overall progress</strong><b>${overallProgress}%</b></div><div class="lp-big-track"><i style="width:${overallProgress}%"></i></div></div><div class="lp-metrics"><div><b>${b.tasks == null ? '—' : b.tasks + '%'}</b><span>Task completion</span><small>${b.unitsDone || 0}/${b.unitsTotal || 0} units</small></div><div><b>${b.consistency == null ? '—' : b.consistency + '%'}</b><span>Habit consistency</span><small>${b.completed || 0}/${b.scheduled || 0} occurrences</small></div><div><b>${b.streak || 0}</b><span>Best live streak</span><small>${b.missed || 0} missed</small></div></div>${g.why ? `<p class="lp-why">${esc(g.why)}</p>` : ''}<small class="lp-muted">${g.targetDate ? 'Target ' + dueLabel(g.targetDate) : 'No deadline'}${g.progressSourceMode || hs.length ? '' : ' · manual progress'}</small></section>
@@ -866,7 +877,113 @@
   }
   function afterGoalWork() { const g = state.goalId && G().get(state.goalId); if (g) celebrate(g); render(); }
 
+  /* ------------------------------------------------------- swipe gestures */
+  // To-do rows, goal task rows, milestones and goal cards. Right / left actions and the on/off switches live in
+  // Settings → Interaction Preferences → Swipe Gestures. Gestures never replace the check buttons (the accessible path).
+  const swipeGroup = kind => kind === 'todo' ? 'todo' : 'goal';
+  function swipeRow(kind, id, done, html, cls = '') {
+    if (!swipeCfg()[swipeGroup(kind)]) return html;
+    const fl = state.flash && state.flash.kind === kind && state.flash.id === id ? ' lp-flash ' + (state.flash.done ? 'ok' : 'undo') : '';
+    return `<div class="lp-swipe ${cls}${fl}" data-swipe="${kind}" data-sid="${esc(id)}" data-done="${done ? 1 : 0}"><div class="lp-swipe-bg" aria-hidden="true"><span class="r"><i>✓</i><b></b></span><span class="l"><i>↺</i><b></b></span></div><div class="lp-swipe-fg">${html}</div></div>`;
+  }
+  function swipeState(kind, id) {
+    if (kind === 'todo') { const t = todoById(id); return t ? !!t.completed : null; }
+    if (kind === 'gtask') { const t = (G().listTasks(state.goalId) || []).find(x => x.id === id); return t ? !!t.done : null; }
+    if (kind === 'ms') { const m = (G().get(state.goalId)?.milestones || []).find(x => x.id === id); return m ? !!m.done : null; }
+    if (kind === 'goal') { const g = G().get(id); return g ? !!g.done : null; }
+    return null;
+  }
+  /** State-based (never increments): the linked To-do, goal task, tracker and goal progress are all recalculated from it. */
+  function swipeSet(kind, id, done) {
+    if (kind === 'todo') { const t = todoById(id); return !!t && setTodoDone(t, done); }
+    if (kind === 'gtask') {
+      const g = G().get(state.goalId), t = g && (G().listTasks(g.id) || []).find(x => x.id === id); if (!t) return false;
+      if (t.todoId) { const todo = todoById(t.todoId); if (todo) return setTodoDone(todo, done); }
+      if (t.done !== done) G().upsertTask(g.id, { id: t.id, done });
+      G().recalculate?.(); return true;
+    }
+    if (kind === 'ms') { G().upsertMilestone(state.goalId, { id, done }); G().recalculate?.(); return true; }
+    if (kind === 'goal') { const g = G().get(id); if (!g) return false; // same state change the Goals app makes: completing pins progress to 100, reopening lets it be recalculated from its sources
+      G().upsert(done ? { id: g.id, title: g.title, done: true, progress: 100 } : { id: g.id, title: g.title, done: false }); G().recalculate?.(); return G().get(id)?.done === done; }
+    return false;
+  }
+  const GOAL_DERIVED = 'This goal’s progress comes from its tasks, milestones, habits and trackers — complete or reopen those instead.';
+  const swipeNoun = kind => ({ todo: 'Task', gtask: 'Goal task', ms: 'Milestone', goal: 'Goal' })[kind] || 'Item';
+  /** Apply a mapped action; returns false when nothing changed (already in that state / "do nothing"). */
+  function swipeApply(kind, id, action) {
+    if (action === 'none') return false;
+    const cur = swipeState(kind, id); if (cur == null) return false;
+    const target = action === 'toggle' ? !cur : action === 'complete';
+    if (target === cur) { toast(swipeNoun(kind) + (cur ? ' is already complete' : ' is already active')); return false; }
+    if (!swipeSet(kind, id, target)) { if (kind === 'goal') toast(GOAL_DERIVED, 'warn'); return false; }
+    state.flash = { kind, id, done: target };
+    target ? sfx.task() : sfx.confirm();
+    render(); setTimeout(() => { state.flash = null; }, 700);
+    toast(swipeNoun(kind) + (target ? ' completed' : ' marked incomplete'), '', { label: 'Undo', fn: () => { if (swipeSet(kind, id, cur)) { state.flash = { kind, id, done: cur }; render(); setTimeout(() => { state.flash = null; }, 700); } } });
+    return true;
+  }
+  const goalDoneBtn = g => `<button class="lp-icon-btn ${g.done ? 'on' : ''}" data-act="goal-complete" aria-label="${g.done ? 'Reopen goal' : 'Mark goal complete'}" title="${g.done ? 'Reopen goal' : 'Mark goal complete'}">${g.done ? '↺' : I.check}</button>`;
+
+  let drag = null, suppress = { until: 0, sid: '' };
+  const swipeThreshold = w => Math.max(64, Math.min(110, w * .28));
+  const SKIP = '.lp-check,.lp-order,.lp-mini,.lp-acts,input,select,textarea,a,[data-no-swipe],.lp-carousel,[data-carousel]';
+  root.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const host = e.target.closest && e.target.closest('.lp-swipe'); if (!host || e.target.closest(SKIP)) return;
+    const cfg = swipeCfg(); if (!cfg[swipeGroup(host.dataset.swipe)]) return;
+    drag = { host, fg: host.querySelector(':scope > .lp-swipe-fg'), x: e.clientX, y: e.clientY, id: e.pointerId, lock: false, dx: 0, w: host.offsetWidth || 320, cfg };
+  });
+  root.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.lock) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx) * .7) { drag = null; return; }       // vertical scrolling always wins
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.6) return;                          // not clearly horizontal yet
+      drag.lock = true; drag.host.classList.add('dragging');
+      const lab = a => SWIPE_ACTIONS[a] || ''; drag.host.querySelector('.lp-swipe-bg .r b').textContent = lab(drag.cfg.right === 'toggle' ? (drag.host.dataset.done === '1' ? 'incomplete' : 'complete') : drag.cfg.right);
+      drag.host.querySelector('.lp-swipe-bg .l b').textContent = lab(drag.cfg.left === 'toggle' ? (drag.host.dataset.done === '1' ? 'incomplete' : 'complete') : drag.cfg.left);
+      try { drag.fg.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    e.stopPropagation();
+    drag.dx = dx;
+    const t = swipeThreshold(drag.w), eased = Math.sign(dx) * (Math.abs(dx) <= t ? Math.abs(dx) : t + (Math.abs(dx) - t) * .35);
+    drag.fg.style.transform = `translateX(${eased}px)`;
+    drag.host.dataset.dir = dx > 0 ? 'r' : 'l';
+    drag.host.classList.toggle('armed', Math.abs(dx) >= t);
+  }, true);
+  const endDrag = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null; if (!d.lock) return;
+    suppress = { until: Date.now() + 450, sid: d.host.dataset.sid };   // the tap that ends a drag must not open that row
+    try { d.fg.releasePointerCapture(e.pointerId); } catch (_) {}
+    const t = swipeThreshold(d.w), commit = e.type === 'pointerup' && Math.abs(d.dx) >= t, action = d.dx > 0 ? d.cfg.right : d.cfg.left;
+    d.host.classList.remove('dragging', 'armed'); d.fg.style.transform = '';   // spring back; a state change re-renders the row
+    if (commit) swipeApply(d.host.dataset.swipe, d.host.dataset.sid, action);
+  };
+  root.addEventListener('pointerup', endDrag, true); root.addEventListener('pointercancel', endDrag, true);
+  root.addEventListener('click', e => { if (Date.now() < suppress.until && e.target.closest && e.target.closest('.lp-swipe')?.dataset.sid === suppress.sid) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  // keyboard / switch-access alternative: Alt + ← / → on a focused row runs the mapped left / right action
+  root.addEventListener('keydown', e => {
+    if (!e.altKey || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+    const host = e.target.closest && e.target.closest('.lp-swipe'); if (!host) return;
+    const cfg = swipeCfg(); if (!cfg[swipeGroup(host.dataset.swipe)]) return;
+    e.preventDefault(); swipeApply(host.dataset.swipe, host.dataset.sid, e.key === 'ArrowRight' ? cfg.right : cfg.left);
+  });
+
+
   const A = {
+    settings: () => {
+      const c = swipeCfg(), opt = cur => Object.entries(SWIPE_ACTIONS).map(([k, l]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(l)}</option>`).join('');
+      sheet('Settings', `<p class="lp-eyebrow">Interaction Preferences</p><h3 class="lp-set-h">Swipe Gestures</h3>
+        <label class="lp-toggle"><input type="checkbox" name="todo" ${c.todo ? 'checked' : ''}><span><strong>To-do swipe gestures</strong><small>Swipe task rows to change their status.</small></span></label>
+        <label class="lp-toggle"><input type="checkbox" name="goal" ${c.goal ? 'checked' : ''}><span><strong>Goal swipe gestures</strong><small>Goal tasks, milestones and goal cards.</small></span></label>
+        ${field('Swipe right →', `<select name="right">${opt(c.right)}</select>`)}${field('← Swipe left', `<select name="left">${opt(c.left)}</select>`)}
+        <p class="lp-muted">Defaults: swipe right marks complete, swipe left marks incomplete. Every change can be undone from the toast, and the check buttons always work (Alt + ← / → on a focused row also runs these actions).</p>
+        <button type="button" class="lp-btn ghost" data-act="swipe-reset">Restore defaults</button>`,
+        f => { const x = new FormData(f); prefs.swipe = { todo: x.get('todo') === 'on', goal: x.get('goal') === 'on', right: String(x.get('right')), left: String(x.get('left')) }; savePrefs(); toast('Swipe gestures saved'); render(); });
+    },
+    'swipe-reset': () => { delete prefs.swipe; savePrefs(); closeSheet(); toast('Swipe gestures reset'); render(); },
+    'goal-complete': () => { const g = G().get(state.goalId); if (!g) return; const next = !g.done; if (swipeSet('goal', g.id, next)) { next ? sfx.milestone() : sfx.confirm(); toast(next ? 'Goal completed' : 'Goal reopened', '', { label: 'Undo', fn: () => { swipeSet('goal', g.id, !next); render(); } }); render(); } else toast(GOAL_DERIVED, 'warn'); },
     exit: () => { close(); window.SheeshCloseApp?.(); },
     sound: () => { prefs.sound = !prefs.sound; savePrefs(); if (prefs.sound) sfx.confirm(); render(); },
     tab: d => { state.tab = d.tab; state.goalId = ''; state.habitId = ''; state.stack = []; render(); },

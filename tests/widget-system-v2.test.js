@@ -8,7 +8,7 @@ function load() {
   for (const f of ['registry', 'data', 'render', 'render-connected']) dom.window.eval(readFileSync(`web/js/widget-gallery/${f}.js`, 'utf8'));
   return dom.window.WidgetGallery;
 }
-const LEGACY_NATIVE = ['todo.checklist', 'todo.cards', 'todo.focus', 'todo.ring', 'habit.rings', 'habit.streak', 'habit.week', 'habit.focus', 'goal.bars', 'goal.spotlight', 'goal.roadmap', 'goal.trophy', 'syllabus.bars', 'syllabus.rings', 'syllabus.columns', 'syllabus.numbers', 'countdown.minimal', 'countdown.circle', 'countdown.card', 'countdown.calendar', 'analog.classic', 'analog.minimal', 'analog.modern', 'analog.orbit', 'digital.flip', 'digital.minimal', 'digital.display', 'digital.editorial', 'quote.editorial', 'quote.postcard', 'quote.plain', 'quote.poster', 'timeprogress.rings', 'timeprogress.bars', 'timeprogress.grid', 'timeprogress.type'];
+const LEGACY_NATIVE = ['todo.clean', 'analog.bold', 'digital.stack', 'todo.checklist', 'todo.cards', 'todo.focus', 'todo.ring', 'habit.rings', 'habit.streak', 'habit.week', 'habit.focus', 'goal.bars', 'goal.spotlight', 'goal.roadmap', 'goal.trophy', 'syllabus.bars', 'syllabus.rings', 'syllabus.columns', 'syllabus.numbers', 'countdown.minimal', 'countdown.circle', 'countdown.card', 'countdown.calendar', 'analog.classic', 'analog.minimal', 'analog.modern', 'analog.orbit', 'digital.flip', 'digital.minimal', 'digital.display', 'digital.editorial', 'quote.editorial', 'quote.postcard', 'quote.plain', 'quote.poster', 'timeprogress.rings', 'timeprogress.bars', 'timeprogress.grid', 'timeprogress.type'];
 
 test('V1 stored configurations are migrated without losing the user\'s choices', () => {
   const { engine } = load();
@@ -56,7 +56,7 @@ test('contrast helpers and the Android mapping', () => {
   assert.equal(engine.readable('#ffffff'), '#111216'); assert.equal(engine.readable('#101010'), '#ffffff');
   const bad = engine.patch(engine.patch(engine.create('todo.clean'), 'style.bg', '#ffffff'), 'style.text', '#f0f0f0');
   assert.ok(engine.contrastIssues(bad).length >= 1);
-  for (const d of registry.DESIGNS) { const n = engine.toNative(engine.create(d.id)); assert.ok(LEGACY_NATIVE.includes(n.designId), d.id + ' → ' + n.designId); assert.ok(n.style.radius >= 0); }
+  for (const d of registry.DESIGNS) { const n = engine.toNative(engine.create(d.id)); assert.ok(LEGACY_NATIVE.includes(n.designId), d.id + ' → ' + n.designId); assert.ok(n.style.radius >= 0); assert.equal(n.v, 2); }
   assert.equal(engine.toNative(engine.create('todo.clean')).style.accent, engine.create('todo.clean').style.primary);
 });
 

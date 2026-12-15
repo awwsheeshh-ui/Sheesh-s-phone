@@ -142,3 +142,14 @@ widget exists (≈ every minute for clocks, 5 min time progress, 15 min countdow
   automatically.
 * Placement was verified only up to what can be run without a device: the Kotlin sources compile and the unit /
   DOM tests pass. It still needs a pass on a physical launcher (Pixel Launcher, One UI, …) before release.
+
+
+## Preview ↔ Android parity (fix)
+
+Root causes found and fixed (details in `WIDGET_PARITY_AND_SWIPE_REPORT.txt`): the Android Canvas renderer was a separate
+re-implementation fed a *downgraded* V1 config (`toNative` multiplied padding ×2.5 / radius ×1.5 into dp and mapped Clean List to
+Editorial Checklist); fonts and layouts were fixed per size instead of sized from the available box; the provider assumed a 250×110
+size, a fixed 4/8 row grid and a header share that did not match its tap zones; analog clocks ignored the face-size rule and the
+widget background. V2 configs now reach Android unconverted (`v: 2`, `k`, `spec`), layout is evaluated in design units at the size the
+launcher reports (`OPTION_APPWIDGET_SIZES`), countdown/clock typography is derived from the available box, and tap zones are built
+from the rows the renderer actually drew. `registry.LAYOUT_SPEC` is the shared source of truth for the countdown ring and Clean List.

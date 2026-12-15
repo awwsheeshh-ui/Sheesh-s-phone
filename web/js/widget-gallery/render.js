@@ -106,16 +106,21 @@
       (list.length ? '<div class="gw-col" style="gap:' + U(1.4) + ';border-top:1px solid var(--gw-faint);padding-top:' + U(2) + '">' + list.map(i => { const w = cdValue(c, i); return '<div class="gw-row" style="justify-content:space-between;' + FS(5) + '"><span style="' + ell + '">' + cdTitle(i) + '</span><b>' + esc(w.big) + '</b></div>'; }).join('') + '</div>' : '') + '</div>';
   };
   R.designs['countdown.circle'] = c => {
-    const { primary: p } = cdItems(c), v = cdValue(c, p), wide = c.size === 'medium';
+    const { primary: p, others } = cdItems(c), v = cdValue(c, p), wide = c.size === 'medium';
     const pct = p && p.valid ? (p.past || p.today ? 100 : Math.max(3, p.pct * 100)) : 0;
-    const dia = Math.min(c.ah - (wide ? 0 : 14), wide ? c.ah : c.aw * 0.8);
-    const inner = '<div class="gw-center" style="position:absolute;inset:0;flex-direction:column"><b style="' + FS(v.done ? dia * 0.16 : dia * (v.short.length > 3 ? .24 : .32)) + 'line-height:1">' + esc(v.done ? v.big : v.short) + '</b>' + (c.o.showLabel && !v.done ? '<span style="' + FS(dia * 0.09) + 'color:var(--gw-muted)">' + (p && p.days === 1 ? 'day' : 'days') + '</span>' : '') + '</div>';
-    const circle = '<div style="position:relative;flex:none;width:' + U(dia) + ';height:' + U(dia) + '">' + ring(pct, { sw: 9, color: 'var(--gw-prog)', anim: c.anim }) + inner + '</div>';
-    const text = '<div class="gw-col" style="min-width:0;flex:1;gap:' + U(1.2) + ';align-items:' + (wide ? 'flex-start' : 'center') + ';text-align:' + (wide ? 'left' : 'center') + '">' +
-      (c.o.showTitle ? '<b style="' + FS(wide ? 8 : 5.4) + ell + 'max-width:100%">' + cdTitle(p) + '</b>' : '') +
-      (c.o.showDate && p ? '<span style="' + FS(wide ? 5.2 : 4.4) + 'color:var(--gw-muted);max-width:100%;' + (wide ? '' : ell) + '">' + esc(cdDate(c, p)) + '</span>' : '') +
+    // Responsive typography: the number is sized from the ring (shared with the Android renderer).
+    const text0 = String(v.done ? v.big : v.short);
+    const m = registry.circleMetrics(c.size, c.W, c.H, c.pad, { showTitle: !!c.o.showTitle, showLabel: !!c.o.showLabel, digits: text0.length, done: !!v.done });
+    const unit = p && p.days === 1 ? 'day' : 'days';
+    const inner = '<div class="gw-center" style="position:absolute;inset:0;flex-direction:column"><b style="' + FS(m.numF) + 'line-height:1;letter-spacing:-.02em;font-weight:800;white-space:nowrap">' + esc(text0) + '</b>' +
+      (m.showUnit ? '<span style="' + FS(m.unitF) + 'line-height:1;margin-top:' + U(m.gap) + ';color:var(--gw-muted)">' + unit + '</span>' : '') + '</div>';
+    const circle = '<div style="position:relative;flex:none;width:' + U(m.dia) + ';height:' + U(m.dia) + '">' + ring(pct, { r: m.ringR * 100, sw: m.ringSw * 100, color: 'var(--gw-prog)', anim: c.anim }) + inner + '</div>';
+    const showDate = c.o.showDate && p && c.size !== 'small';
+    const text = '<div class="gw-col" style="min-width:0;flex:' + (wide ? '1' : 'none') + ';max-width:100%;gap:' + U(1.4) + ';align-items:' + (wide ? 'flex-start' : 'center') + ';text-align:' + (wide ? 'left' : 'center') + '">' +
+      (c.o.showTitle ? '<b style="' + FS(m.titleF) + 'line-height:1.1;' + ell + 'max-width:100%">' + cdTitle(p) + '</b>' : '') +
+      (showDate ? '<span style="' + FS(m.dateF) + 'color:var(--gw-muted);max-width:100%;' + (wide ? '' : ell) + '">' + esc(cdDate(c, p)) + '</span>' : '') +
       (wide && c.o.showLabel && !v.done ? '<span class="gw-chip" style="' + FS(4.6) + '">' + esc(v.big + ' ' + v.unit) + '</span>' : '') + '</div>';
-    return '<div class="gw-' + (wide ? 'row' : 'col') + ' gw-center" style="height:100%;gap:' + U(wide ? 7 : 1.6) + '">' + circle + (c.size === 'small' && !c.o.showTitle ? '' : text) + '</div>';
+    return '<div class="gw-' + (wide ? 'row' : 'col') + ' gw-center" style="height:100%;gap:' + U(wide ? 7 : 2) + '">' + circle + (c.size === 'small' && !c.o.showTitle ? '' : text) + '</div>';
   };
   R.designs['countdown.card'] = c => {
     const { primary: p, others } = cdItems(c), v = cdValue(c, p);
@@ -334,7 +339,9 @@
   /** Layout context handed to every design. */
   function context(cfg, ctx) {
     const SZ = registry.SIZES[cfg.size] || registry.SIZES.medium, s = cfg.style;
-    const scale = SZ.k * s.fontSize / 100, H = 100 / scale, W = H * SZ.aspect, pad = s.padding;
+    const scale = SZ.k * s.fontSize / 100, H = 100 / scale, pad = s.padding;
+    // the measured shape of the host wins; presets are only the fallback (tests, detached nodes)
+    const aspect = ctx.aspect > 0.3 && ctx.aspect < 6 ? ctx.aspect : SZ.aspect, W = aspect >= 1 ? H * aspect : H;
     const needsData = registry.TYPES[cfg.type].kind === 'connected';
     return {
       cfg, o: cfg.opts, s, size: cfg.size, now: ctx.now || new Date(), preview: !!ctx.preview, id: ctx.id || '',

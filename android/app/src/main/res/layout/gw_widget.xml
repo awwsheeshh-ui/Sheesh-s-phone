@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Widget Gallery launcher widget: one bitmap drawn by GalleryWidgetRenderer plus transparent tap zones for list rows. -->
+<!--
+  Widget Gallery launcher widget: ONE bitmap drawn by GalleryWidgetRenderer at the size the launcher reports, plus a
+  vertical stack of transparent tap zones that the provider adds at runtime (gw_hit_zone), one per drawn row, each with
+  the exact height of the row it covers. There is no fixed row grid any more, so taps always line up with the drawing.
+-->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/gw_root"
     android:layout_width="match_parent"
@@ -16,32 +20,5 @@
         android:id="@+id/gw_hits"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical">
-
-        <FrameLayout
-            android:id="@+id/gw_hit_header"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="2" />
-        <FrameLayout
-            android:id="@+id/gw_hit_1"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="2" />
-        <FrameLayout
-            android:id="@+id/gw_hit_2"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="2" />
-        <FrameLayout
-            android:id="@+id/gw_hit_3"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="2" />
-        <FrameLayout
-            android:id="@+id/gw_hit_4"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="2" />
-    </LinearLayout>
+        android:orientation="vertical" />
 </FrameLayout>

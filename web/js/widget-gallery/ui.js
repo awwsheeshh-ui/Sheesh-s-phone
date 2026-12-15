@@ -53,7 +53,7 @@
   const cfgCache = new Map();
   const defaultCfg = id => { if (!cfgCache.has(id)) cfgCache.set(id, engine.create(id)); return cfgCache.get(id); };
   const hex6 = v => { let h = String(v || '#000000').replace('#', ''); if (h.length === 3 || h.length === 4) h = h.split('').map(c => c + c).join(''); return '#' + (h + '000000').slice(0, 6); };
-  const aspect = size => registry.SIZES[size].aspect;
+  const aspect = size => registry.SIZES[size].previewAspect || registry.SIZES[size].aspect;
   function toast(msg, action) {
     if (!view) return;
     let t = view.querySelector('.wgx-toast'); if (!t) { t = doc().createElement('div'); t.className = 'wgx-toast'; t.setAttribute('role', 'status'); view.appendChild(t); }
