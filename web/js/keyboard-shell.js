@@ -32,7 +32,19 @@
     return Math.round(vv && vv.height ? vv.height : window.innerHeight || 0);
   }
 
+  function prepareTextEntry(el) {
+    if (!el || !el.setAttribute) return;
+    var tag=(el.tagName||'').toUpperCase(),type=(el.type||'text').toLowerCase();
+    var editable=tag==='TEXTAREA'||(tag==='INPUT'&&['text','search','url','tel','email'].indexOf(type)!==-1)||el.isContentEditable;
+    if(!editable)return;
+    el.setAttribute('spellcheck','true');
+    el.setAttribute('autocorrect','on');
+    el.setAttribute('autocomplete','on');
+    if(!el.hasAttribute('autocapitalize'))el.setAttribute('autocapitalize',type==='search'?'none':'sentences');
+  }
+
   function paint() {
+    prepareTextEntry(document.activeElement);
     var h = viewportHeight();
     var typing = activeIsEditable();
     if (h > 0) {

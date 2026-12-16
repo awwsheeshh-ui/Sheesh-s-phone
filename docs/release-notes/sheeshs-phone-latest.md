@@ -1,5 +1,13 @@
 ## What's new
 
+- **Notes stop multiplying:** duplicated "conflict copy" notes are folded back into one on open — the copy you edited last wins. Copies also reconcile automatically instead of asking you to pick a side, and the phone now keeps a backup of anything it removes.
+- **Secret Notes uses your Omnitrix passcode:** one 4-digit lock for the whole phone (Settings → Omnitrix PIN & Lock). The separate Secret Notes PIN and its "any digits open it" behaviour are gone.
+- **A richer note editor:** strikethrough, numbered and bulleted lists, tappable checklist items, and an emoji palette. Text fields now accept keyboard suggestions, so the emoji key on your keyboard works too.
+- **Note images:** tap an image in a note to open it full screen, and images sit as tidy thumbnails while you write.
+- **Widgets show their buttons once:** the doubled header icons in To-Do and Habit widgets are gone, the buttons are smaller, and each one sits exactly over the action it runs.
+- **Shytstore no longer slides sideways:** the page stays put, only app rows scroll. The bottom bar is New · Apps · Updates — the duplicate Search shortcut and the meaningless "You" list are replaced by a list of everything with an update waiting.
+- **Orbi greets by your clock:** a stored time zone can no longer turn 10 PM into "Good morning", and the assistant is told to follow the local time it is given.
+
 - **Notes stop multiplying:** duplicate "conflict copy" notes are folded back into one note on open — the version you edited last wins, and every discarded copy is kept in the download-able conflict backup.
 - **Secret Notes has a real passcode:** set or change the 4-digit lock from the lock icon or from Settings → Security & Lock. If the lock can't be read, the app asks for your passcode instead of quietly letting any four digits in.
 - **A richer note editor:** strikethrough, numbered and bulleted lists, checklist items you can tick, and an emoji palette — plus emoji now render in notes at all.

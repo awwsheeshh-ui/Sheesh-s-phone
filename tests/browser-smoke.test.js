@@ -71,21 +71,24 @@ test('real DOM: Goals conflict resolution backs up the remote copy before overwr
   dom.window.close();
 });
 
-test('real DOM: Notes conflict resolution retains a downloadable cloud backup',()=>{
+test('real DOM: Notes automatically merges an unsynced device copy with cloud notes',async()=>{
   const prefix='shytphone:user:123:';const calls=[];
-  const local=[{id:'a',title:'Local',content:'<b>local</b>'}];
-  const remote=[{id:'b',title:'Cloud',content:'cloud'}];
+  const local=[{id:'a',title:'Local',content:'local',updated:20}];
+  const remote=[{id:'b',title:'Cloud',content:'cloud',updated:10}];
   const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-notes-unsynced-v1']:JSON.stringify(local)},call(name,input,cb){
     calls.push({name,input});
     if(name==='notes'&&input.action==='load')cb(null,{notes:remote,updatedAt:42});
     else if(name==='notes'&&input.action==='save')cb(null,{ok:true,updatedAt:43});
     else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{});
   }});
-  window.document.querySelector('[data-open="notes"]').click();
-  const button=window.document.getElementById('notesSyncResolve');assert.equal(button.classList.contains('hidden'),false);button.click();
-  assert.equal(JSON.parse(window.localStorage.getItem(prefix+'shytphone-notes-conflict-backup-v1'))[0].title,'Cloud');
-  const save=calls.find(c=>c.name==='notes'&&c.input.action==='save');assert.equal(save.input.expectedUpdatedAt,42);assert.equal(save.input.notes[0].title,'Local');
-  assert.equal(window.document.getElementById('notesSyncBackup').classList.contains('hidden'),false);
+  const d=window.document;d.querySelector('[data-open="notes"]').click();
+  assert.equal(d.getElementById('notesSyncResolve'),null);assert.equal(d.getElementById('notesSyncBackup'),null);
+  assert.match(d.getElementById('notesGrid').textContent,/Local/);assert.match(d.getElementById('notesGrid').textContent,/Cloud/);
+  await new Promise(resolve=>setTimeout(resolve,500));
+  const save=calls.find(c=>c.name==='notes'&&c.input.action==='save');
+  assert.ok(save,'merged notes are automatically sent to cloud');assert.equal(save.input.expectedUpdatedAt,42);
+  assert.equal(JSON.stringify(save.input.notes.map(n=>n.title).sort()),JSON.stringify(['Cloud','Local']));
+  assert.equal(window.localStorage.getItem(prefix+'shytphone-notes-unsynced-v1'),null,'backup is cleared after successful sync');
   assert.equal(errors.length,0);dom.window.close();
 });
 
@@ -552,42 +555,24 @@ test('real DOM: Gallery renders imported Capacitor file URLs alongside data URLs
   assert.equal(errors.length,0);dom.window.close();
 });
 
-test('real DOM: Secret Notes uses in-app PIN modal without window.prompt or hash leaks',async()=>{
-  let configured=false;
+test('real DOM: long-pressing the Notes title delegates Secret Notes unlock to Omnitrix',async()=>{
   const notes=[{id:'n1',title:'Hidden note',content:'Top secret',secret:true,updated:10}];
   const {dom,window,errors}=makeApp({call(name,input,cb){
     if(name==='notes')cb(null,{notes,updatedAt:10});
-    else if(name==='note_settings'){
-      if(input.action==='status')cb(null,{ok:true,configured});
-      else if(input.action==='create'){configured=true;cb(null,{ok:true,configured:true});}
-      else if(input.action==='verify')cb(null,{ok:input.pin==='1357'});
-      else if(input.action==='reset'){configured=false;cb(null,{ok:true,configured:false});}
-      else cb(null,{ok:true});
-    }
     else if(name==='preferences')cb(null,{data:null,revision:0});
     else cb(null,{});
   }});
-  let promptCalled=false;
-  window.prompt=()=>{promptCalled=true;return null};
-  const d=window.document;
-  d.querySelector('[data-open="notes"]').click();
+  let unlockCalls=0;window.ShytphoneOmnitrix={unlock:async()=>{unlockCalls++}};
+  const d=window.document;d.querySelector('[data-open="notes"]').click();
   await new Promise(resolve=>setImmediate(resolve));
-  d.getElementById('notesSecretBtn').click();
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(promptCalled,false);
-  assert.equal(d.getElementById('secretPinModal').classList.contains('hidden'),false);
-  // Mismatched confirmation shows inline error
-  d.getElementById('secretPinInput').value='1357';
-  d.getElementById('secretPinConfirm').value='9999';
-  d.getElementById('secretPinForm').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(d.getElementById('secretPinError').classList.contains('hidden'),false);
-  // Matching 4 digits saves and opens secret notes
-  d.getElementById('secretPinConfirm').value='1357';
-  d.getElementById('secretPinForm').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(d.getElementById('secretPinModal').classList.contains('hidden'),true);
+  const title=d.getElementById('notesTitleLongPress');
+  title.dispatchEvent(new window.Event('pointerdown',{bubbles:true}));
+  await new Promise(resolve=>setTimeout(resolve,700));
+  title.dispatchEvent(new window.Event('pointerup',{bubbles:true}));
+  assert.equal(unlockCalls,1,'the Omnitrix lock is the only authentication path');
   assert.match(d.getElementById('notesGrid').textContent,/Hidden note/);
+  assert.equal(d.getElementById('notesSecretBtn'),null);
+  assert.equal(d.getElementById('secretPinModal'),null);
   assert.equal(errors.length,0);dom.window.close();
 });
 

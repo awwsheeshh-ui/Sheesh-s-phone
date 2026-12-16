@@ -92,19 +92,23 @@ test('a note that multiplied into conflict copies is folded back into one', asyn
 
 /* ------------------------------------------------------- 2. secret notes */
 
-test('Secret Notes always shows how to set a passcode and never treats an unreadable lock as “no lock”', () => {
+test('Secret Notes unlocks through the Omnitrix lock, which has a real passcode', () => {
   const appJs = read('web/js/app.js');
   const html = read('web/index.html');
-  const css = read('web/css/standalone-apps.css');
 
-  assert.match(html, /id="secretNotesPasscodeBtn"[^>]*>Set \/ Change</);
-  assert.match(appJs, /secretNotesPasscodeBtn'\)\?\.addEventListener/);
-  assert.match(appJs, /No passcode is set yet/, 'the create sheet says a passcode is being set');
-  /* The old failure mode: status threw, the sheet opened in create mode, and any
-     four digits both set a new passcode and opened Secret Notes. */
-  assert.match(appJs, /openSecretPinModal\('unlock'\);\s*showSecretPinError\('The Notes lock could not be read/);
-  assert.doesNotMatch(appJs, /notesSecretBtn'\)\?\.classList\.add\('hidden'\)/, 'the lock button is never hidden away');
-  assert.doesNotMatch(css, /#notesSecretBtn\{display:none/, 'no stylesheet removes the lock button');
+  /* One passcode for the phone: Secret Notes asks the Omnitrix lock, so there is
+     no second PIN to set, forget, or guess. */
+  assert.match(appJs, /ShytphoneOmnitrix\?\.unlock/);
+  assert.doesNotMatch(html, /id="secretPinModal"/, 'the separate Secret Notes PIN sheet is gone');
+  assert.doesNotMatch(appJs, /noteSettingsCall\(\{action:'create'/, 'no second passcode can be created');
+  assert.doesNotMatch(appJs, /noteSettingsCall\(\{action:'verify'/, 'nothing is verified with any four digits');
+
+  /* The passcode is set where every other lock is set. */
+  assert.match(html, /<strong>Omnitrix PIN &amp; Lock<\/strong>/);
+  assert.match(html, /id="lockManageBtn">Set \/ Change PIN</);
+
+  /* Notes says why it cannot open, instead of opening with no lock at all. */
+  assert.match(appJs, /Omnitrix is unavailable\. Open the main Sheesh’s Phone app/);
 });
 
 /* --------------------------------------------------- 3. notes formatting */

@@ -249,3 +249,38 @@ test('data written before the native bridge appears is adopted once it does', as
   assert.equal(reload.data[0].text, 'Written pre-bridge');
   dom.window.close();
 });
+
+test('Notes conflict recovery is automatic and no conflict or lock buttons remain visible',()=>{
+  const html=read('web/index.html'),app=read('web/js/app.js');
+  assert.doesNotMatch(html,/notesSyncResolve|notesSyncBackup|notesSecretBtn|secretPinModal/);
+  assert.match(app,/function mergeNotesCopies\(cloudCopy,deviceCopy\)/);
+  assert.match(app,/notes=mergeNotesCopies\(latest\.notes,latestLocal\)/);
+  assert.doesNotMatch(app,/notesSyncResolve|notesSyncBackup/);
+  assert.doesNotMatch(app,/ShytphoneNotifications\?\.notify\(\{app:'Notes'/);
+});
+
+test('Secret Notes opens the existing Omnitrix lock instead of a Notes PIN form',()=>{
+  const html=read('web/index.html'),app=read('web/js/app.js'),access=read('web/js/access.js');
+  assert.doesNotMatch(html,/secretPinForm|secretPinInput|Secret Notes Passcode/);
+  assert.match(app,/window\.ShytphoneOmnitrix\?\.unlock/);
+  assert.match(access,/window\.ShytphoneOmnitrix=Object\.freeze\(\{unlock:unlockForSecretNotes\}\)/);
+  assert.match(access,/action:'status'/);
+  assert.match(access,/showLock\(\)/);
+});
+
+test('note images use compact thumbnails and an uncropped dismissible viewer',()=>{
+  const app=read('web/js/app.js');
+  assert.match(app,/width:96px;height:88px/);
+  assert.match(app,/function openNoteImageViewer\(src,alt\)/);
+  assert.match(app,/max-width:96vw;max-height:92vh;object-fit:contain/);
+  assert.match(app,/if\(e\.target===viewer\)close\(\)/);
+  assert.match(app,/noteImageViewer\.remove\(\);return true/);
+});
+
+test('keyboard shell enables Android spellcheck, autocorrect and autocomplete on focused text entry',()=>{
+  const shell=read('web/js/keyboard-shell.js');
+  assert.match(shell,/setAttribute\('spellcheck','true'\)/);
+  assert.match(shell,/setAttribute\('autocorrect','on'\)/);
+  assert.match(shell,/setAttribute\('autocomplete','on'\)/);
+  assert.match(shell,/prepareTextEntry\(document\.activeElement\)/);
+});
