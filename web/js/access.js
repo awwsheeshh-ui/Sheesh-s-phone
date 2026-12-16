@@ -274,6 +274,10 @@
   async function checkAccess(initial = false) {
     try {
       const status = await call({ action: 'status' });
+      // A Secret Notes request deliberately reuses the lock screen even for an
+      // account that has already unlocked the main phone. Do not let the
+      // background access poll dismiss that one-shot authentication overlay.
+      if (secretUnlockResolve) return;
       if (status.isOwner) addOwnerTile();
       if (!status.standalone) addOwnerWorkspaceCard();
       if (lastOwnerWorkspace === null) lastOwnerWorkspace = !!status.ownerWorkspace;
