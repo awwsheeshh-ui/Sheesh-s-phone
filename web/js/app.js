@@ -1871,7 +1871,6 @@
     try { window.ManifestIt?.close?.(); } catch (_) {}
     try { window.GriplyApp?.close?.(); } catch (_) {}
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();
-    closeSecretPinModal();
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
