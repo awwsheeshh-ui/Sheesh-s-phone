@@ -25,7 +25,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const CONFIG_VERSION = 2;
+  const CONFIG_VERSION = 3;
 
   /* ------------------------------------------------------------ sizes */
   /*
@@ -155,7 +155,7 @@
       toggle('due', 'Dates', true),
       toggle('count', 'Remaining count', true),
       toggle('quickAdd', 'Add (+) button', true),
-      range('actionButtonSize', 'Header button size', 10.4, 7, 18, 0.5, 'layout', ' units'),
+      range('actionButtonSize', 'Header button size', 6.4, 4.5, 10.4, 0.4, 'layout', ' units'),
       o('doneStyle', 'select', 'Completed tasks', 'strike', { tab: 'advanced', choices: [['strike', 'Strike through'], ['fade', 'Fade out'], ['hide', 'Hide']] })
     ],
     habit: [
@@ -416,7 +416,10 @@
     if (Number.isFinite(+s.padding)) s.padding = Math.round(+s.padding / 2.5 * 2) / 2;
     if (Number.isFinite(+s.spacing)) s.spacing = Math.round(+s.spacing / 2.5 * 2) / 2;
     if (Number.isFinite(+s.radius)) s.radius = Math.round(+s.radius / 1.5);
-    if (out.type === 'todo' && out.opts.filter === undefined) out.opts.filter = 'today';
+    if (out.type === 'todo') {
+      if (out.opts.filter === undefined) out.opts.filter = 'today';
+      if (Number(out.opts.actionButtonSize) === 10.4) out.opts.actionButtonSize = 6.4;
+    }
     out.v = CONFIG_VERSION;
     return out;
   }
