@@ -37,6 +37,7 @@
     // for task questions and saying it "has no access" to a memory that was in
     // this very block. These rules are prompt logic only - model, runtime and
     // artifact stay exactly as pinned.
+    lines.push('Time rule: the local time above is the only clock you have. Never say good morning in the evening (or good evening in the morning) — match the hour you were given, and if you are unsure, greet without naming the time of day.');
     lines.push('Answering rules: if a saved note answers the question, answer from it plainly. ' +
       'Tasks/to-dos are NOT reminders: for tasks, todos or "pending" things use list_open_tasks or get_today_overview; ' +
       'list_reminders is only for time-based alerts. Call a tool only when you need live data; otherwise answer directly in one or two sentences.');

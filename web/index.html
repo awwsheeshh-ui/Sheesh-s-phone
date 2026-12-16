@@ -145,8 +145,7 @@
     <nav class="store-bottom-nav" aria-label="Store navigation">
       <button type="button" data-store-nav="new"><span aria-hidden="true">✨</span><b>New</b></button>
       <button type="button" data-store-nav="apps" class="active"><span aria-hidden="true">▦</span><b>Apps</b></button>
-      <button type="button" data-store-nav="search"><span aria-hidden="true">⌕</span><b>Search</b></button>
-      <button type="button" data-store-nav="you"><span aria-hidden="true">♙</span><b>You</b></button>
+      <button type="button" data-store-nav="updates"><span aria-hidden="true">⟳</span><b>Updates</b></button>
     </nav>
     <div class="store-detail hidden" id="storeDetail"></div>
   </section>
@@ -488,6 +487,7 @@
       </section>
       <h3 class="sc-settings-title">Security &amp; Lock</h3>
       <section class="settings-card"><span class="settings-icon">⌘</span><div><strong>Omnitrix Lock Screen</strong><small id="lockStatusHint">Require your 4-digit dial code on launch</small></div><button type="button" id="lockScreenToggle" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></section>
+      <section class="settings-card"><span class="settings-icon">🔒</span><div><strong>Secret Notes passcode</strong><small>Set or change the 4-digit lock on Secret Notes. It is a UI lock, not file encryption.</small></div><button type="button" id="secretNotesPasscodeBtn" class="settings-action">Set / Change</button></section>
       <section class="sc-settings-card"><div><strong>Omnitrix PIN &amp; Lock</strong><small id="lockPinSummary">Manage your 4-digit Omnitrix code or lock now.</small></div><div class="sc-btn-row"><button type="button" id="lockManageBtn">Set / Change PIN</button><button type="button" id="lockNowBtn">Lock phone</button></div></section>
       <h3 class="sc-settings-title">Backup &amp; Restore</h3>
       <section class="sc-settings-card" id="backupOverviewCard">
@@ -973,12 +973,17 @@
         <button type="button" data-cmd="bold"><b>B</b></button>
         <button type="button" data-cmd="italic"><i>I</i></button>
         <button type="button" data-cmd="underline"><u>U</u></button>
-        <button type="button" data-cmd="insertUnorderedList">• List</button>
+        <button type="button" data-cmd="strikeThrough" aria-label="Strikethrough"><s>S</s></button>
+        <button type="button" data-cmd="insertUnorderedList" aria-label="Bullet list">• List</button>
+        <button type="button" data-cmd="insertOrderedList" aria-label="Numbered list">1. List</button>
+        <button type="button" id="fmtChecklist" aria-label="Checklist item">☑</button>
         <button type="button" data-cmd="formatBlock" data-val="h2">H2</button>
         <button type="button" data-cmd="formatBlock" data-val="h3">H3</button>
         <button type="button" id="fmtLink" title="Link">🔗</button>
         <button type="button" id="fmtImage" title="Attach image">🖼</button>
+        <button type="button" id="fmtEmoji" title="Emoji" aria-label="Insert emoji">😊</button>
         <div class="text-color-row" id="textColorRow"></div>
+        <div class="emoji-pop hidden" id="emojiPop" role="group" aria-label="Emoji"></div>
       </div>
       <input type="file" id="noteImageInput" accept="image/*" hidden>
       <button class="format-fab" id="formatFab">Aa</button>

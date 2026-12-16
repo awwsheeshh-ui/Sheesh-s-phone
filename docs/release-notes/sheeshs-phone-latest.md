@@ -1,5 +1,12 @@
 ## What's new
 
+- **Notes stop multiplying:** duplicate "conflict copy" notes are folded back into one note on open — the version you edited last wins, and every discarded copy is kept in the download-able conflict backup.
+- **Secret Notes has a real passcode:** set or change the 4-digit lock from the lock icon or from Settings → Security & Lock. If the lock can't be read, the app asks for your passcode instead of quietly letting any four digits in.
+- **A richer note editor:** strikethrough, numbered and bulleted lists, checklist items you can tick, and an emoji palette — plus emoji now render in notes at all.
+- **Widgets show their buttons once:** the doubled header icons are gone, the three buttons are smaller, and each one sits exactly over the action it runs.
+- **Shytstore no longer slides sideways:** the page is fixed, only the app rows scroll. The bottom bar is now New · Apps · Updates — the duplicate Search shortcut and the meaningless "You" list are gone, and Updates lists every app with something waiting.
+- **Orbi greets by your clock:** a stored time zone can no longer turn 10 PM into "Good morning", and the assistant is told to follow the local time it is given.
+
 - **Settings now tells you what the update changed.** Once your phone is on the latest build, the Updates card keeps showing that build's release notes — "What's new · 1.1.437" — instead of only saying "up to date" with nothing underneath.
 - **Sheesh's Lyf Pro — habits with three answers:** a day can now be complete, incomplete or unmarked, so a day you deliberately skipped no longer reads as a day you never answered. Tap a habit card to walk it through all three states, with a legend above the grid and Undo in the toast.
 - **Reorder to-dos by dragging:** long-press a task, the row lifts, the list makes room as you move, and the new order is saved. A plain tap still opens the editor.

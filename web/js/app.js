@@ -114,7 +114,7 @@
           if(/^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(src))node.setAttribute('src',src);else{node.remove();continue}
           node.setAttribute('alt','');
         }
-        const safeClasses=classes.split(/\s+/).filter(x=>['note-img-wrap','note-img-resize','float-right','block'].includes(x));
+        const safeClasses=classes.split(/\s+/).filter(x=>['note-img-wrap','note-img-resize','float-right','block','note-check','note-check-box','note-check-text','done'].includes(x));
         if(safeClasses.length)node.className=safeClasses.join(' ');
         if(safeClasses.includes('note-img-wrap'))node.setAttribute('contenteditable','false');
         for(const decl of style.split(';')){
@@ -1680,9 +1680,12 @@
     if(!cats||!list||!featured||!detail)return;
     renderStorePhoneUpdate(el('storePhoneUpdate'));
     const apps=storeApps(),q=storeQuery.trim().toLowerCase();
-    const inFilter=(a,c)=>c==='All'||(c==='Installed'?a.installed:c==='New'?storeIsNew(a):a.category===c);
+    /* "Updates" is the one list the top bar cannot give you: every app with a
+       newer build waiting, in one place. */
+    const hasUpdate=a=>storeModuleNeedsUpdate(a)||storeNeedsUpdate(a);
+    const inFilter=(a,c)=>c==='All'||(c==='Installed'?a.installed:c==='New'?storeIsNew(a):c==='Updates'?hasUpdate(a):a.category===c);
     cats.innerHTML=storeFilters.map(c=>`<button type="button" data-store-category="${c}" class="${storeFilter===c?'active':''}" aria-pressed="${storeFilter===c}">${c}<i>${apps.filter(a=>inFilter(a,c)).length}</i></button>`).join('');
-    appStoreView.querySelectorAll('[data-store-nav]').forEach(button=>button.classList.toggle('active',button.dataset.storeNav===(storeFilter==='Installed'?'you':storeFilter==='New'?'new':'apps')));
+    appStoreView.querySelectorAll('[data-store-nav]').forEach(button=>button.classList.toggle('active',button.dataset.storeNav===(storeFilter==='Updates'?'updates':storeFilter==='New'?'new':'apps')));
     const found=apps.filter(a=>inFilter(a,storeFilter)&&(!q||(a.title+' '+a.category+' '+a.tagline+' '+a.description).toLowerCase().includes(q)));
     if(storeFilter==='New'&&!q){
       const freshOrder=storeNewPrefs().fresh;
@@ -1700,7 +1703,7 @@
     const clear=el('storeSearchClear');if(clear)clear.hidden=!storeQuery;
     const picks=q||storeFilter!=='All'?[]:storeFeaturedRoutes.map(r=>apps.find(a=>a.route===r)).filter(Boolean);
     featured.innerHTML=picks.map(a=>`<button type="button" class="store-feature" style="${storeTone(a)}" data-store-detail="${a.id}"><span class="store-feature-art">${storeAppIcon(a)}</span><span class="store-feature-badge">${escapeHtml(a.badge||'Featured')}</span><strong>${escapeHtml(a.title)}</strong><em>${escapeHtml(a.tagline)}</em></button>`).join('');
-    el('storeListTitle').textContent=q?'Search results':storeFilter==='All'?'Explore apps':storeFilter==='Installed'?'Your apps':storeFilter+' apps';
+    el('storeListTitle').textContent=q?'Search results':storeFilter==='All'?'Explore apps':storeFilter==='Installed'?'Your apps':storeFilter==='Updates'?'Updates waiting':storeFilter+' apps';
     el('storeCount').textContent=found.length+' app'+(found.length===1?'':'s');
     if(!found.length){
       list.innerHTML='<div class="store-empty"><span>⌕</span><strong>No apps found</strong><p>Try another name or category.</p></div>';
@@ -1745,8 +1748,7 @@
     if(androidAction){const a=find(androidAction.dataset.storeAndroid);if(a)installAndroidApp(a,androidAction);return}
     const nav=t.closest('[data-store-nav]');
     if(nav){
-      if(nav.dataset.storeNav==='search'){const input=document.getElementById('storeSearch');input?.focus();return}
-      storeFilter=nav.dataset.storeNav==='you'?'Installed':nav.dataset.storeNav==='new'?'New':'All';
+      storeFilter=nav.dataset.storeNav==='updates'?'Updates':nav.dataset.storeNav==='new'?'New':'All';
       storeQuery='';const input=document.getElementById('storeSearch');if(input)input.value='';
       renderStore();return;
     }
@@ -1968,8 +1970,8 @@
       notes = saved;
       notesLoaded = true;
       notesCloudReady = false;
+      if(repairDuplicateNotes()){try{scopedStorage.setItem(notesBackupKey,JSON.stringify(notes))}catch(_){}}
       if (status) status.textContent = '';
-      document.getElementById('notesSecretBtn')?.classList.add('hidden');
       renderNotes();
       return;
     }
@@ -1989,6 +1991,7 @@
       }
       notesVersion=Number.isSafeInteger(result?.updatedAt)?result.updatedAt:0;notesCloudReady=true;
       notes = Array.isArray(result?.notes) ? result.notes : [];
+      if(repairDuplicateNotes()){saveNotes();if(status)status.textContent='Merged duplicated copies of the same note. The copies are kept in the conflict backup.'}
       if (!notes.length) {
         let legacy = [];
         try { legacy = JSON.parse(scopedStorage.getItem('shytphone-notes-v1') || '[]'); } catch (_) {}
@@ -2043,6 +2046,43 @@
       if(useDevice)flushNotesToCloud();else{notes=result.notes;scopedStorage.removeItem(notesBackupKey);renderNotes()}
     });
   });
+  /* One note must never become many.
+     Copies named "... (conflict copy)" (or repeated copies of copies) are the same
+     note wearing a longer name: they are folded back into the oldest-but-newest
+     version, and every discarded copy is preserved in the conflict backup so
+     nothing is silently thrown away. */
+  const CONFLICT_SUFFIX=/\s*\(conflict copy\)\s*$/i;
+  function noteRootTitle(title){
+    let t=String(title||'').trim(),guard=0;
+    while(CONFLICT_SUFFIX.test(t)&&guard++<20)t=t.replace(CONFLICT_SUFFIX,'').trim();
+    return t;
+  }
+  function repairDuplicateNotes(){
+    if(!Array.isArray(notes)||notes.length<2)return 0;
+    const groups=new Map();
+    for(const note of notes){
+      const key=(noteRootTitle(note.title)||'untitled').toLowerCase();
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(note);
+    }
+    const keep=new Set(),dropped=[];
+    for(const [,group] of groups){
+      if(group.length===1){keep.add(group[0]);continue}
+      /* Same lineage: the copy that was edited last wins, so no text is lost. */
+      const winner=group.reduce((best,note)=>((Number(note.updated)||0)>(Number(best.updated)||0)?note:best),group[0]);
+      winner.title=noteRootTitle(winner.title)||winner.title;
+      keep.add(winner);
+      group.filter(note=>note!==winner).forEach(note=>dropped.push(note));
+    }
+    if(!dropped.length)return 0;
+    try{
+      const previous=JSON.parse(scopedStorage.getItem(notesConflictBackup)||'[]');
+      scopedStorage.setItem(notesConflictBackup,JSON.stringify((Array.isArray(previous)?previous:[]).concat(dropped)));
+      showSyncBackup('notesSyncBackup',notesConflictBackup);
+    }catch(_){}
+    notes=notes.filter(note=>keep.has(note));
+    return dropped.length;
+  }
   function saveNotes() {
     if (!notesLoaded) return;
     notesGeneration++;scopedStorage.setItem(notesBackupKey,JSON.stringify(notes));
@@ -2102,7 +2142,7 @@
   function noteSnapshot(){return {title:editorTitle?.innerHTML||'',content:editorContent?.innerHTML||''}}
   function updateNoteHistoryButtons(){if(noteUndoButton)noteUndoButton.disabled=noteUndoStack.length<2;if(noteRedoButton)noteRedoButton.disabled=!noteRedoStack.length}
   function pushNoteHistory(){if(noteHistoryApplying||!currentNoteId)return;const snap=noteSnapshot(),last=noteUndoStack[noteUndoStack.length-1];if(last&&last.title===snap.title&&last.content===snap.content)return;noteUndoStack.push(snap);if(noteUndoStack.length>80)noteUndoStack.shift();noteRedoStack=[];updateNoteHistoryButtons()}
-  function applyNoteHistory(snap){noteHistoryApplying=true;if(editorTitle)editorTitle.innerHTML=snap.title;if(editorContent)editorContent.innerHTML=snap.content;bindNoteImages(editorContent);linkifyNote(editorContent);saveCurrentNote();noteHistoryApplying=false;updateNoteHistoryButtons()}
+  function applyNoteHistory(snap){noteHistoryApplying=true;if(editorTitle)editorTitle.innerHTML=snap.title;if(editorContent)editorContent.innerHTML=snap.content;bindNoteImages(editorContent);bindNoteChecks(editorContent);linkifyNote(editorContent);saveCurrentNote();noteHistoryApplying=false;updateNoteHistoryButtons()}
   function noteHistoryStep(direction){const from=direction==='undo'?noteUndoStack:noteRedoStack,to=direction==='undo'?noteRedoStack:noteUndoStack;if(from.length<(direction==='undo'?2:1))return;to.push(noteSnapshot());if(direction==='undo')from.pop();const target=direction==='undo'?from[from.length-1]:from.pop();if(target)applyNoteHistory(target)}
   noteUndoButton?.addEventListener('click',()=>noteHistoryStep('undo'));noteRedoButton?.addEventListener('click',()=>noteHistoryStep('redo'));
   const TEXT_COLORS = ['#f2f0fa','#ff8a8a','#f5d89c','#a8e6cf','#7eb8f7','#c7b8f3','#f8a4c8','#8fd4a8'];
@@ -2120,6 +2160,7 @@
     noteUndoStack=[noteSnapshot()];noteRedoStack=[];updateNoteHistoryButtons();
     try{resetEditorSaveButton()}catch(_){}
     bindNoteImages(editorContent);
+    bindNoteChecks(editorContent);
     linkifyNote(editorContent);
     try { tg?.BackButton?.show(); } catch (_) {}
   }
@@ -2202,7 +2243,7 @@
     form?.classList.remove('hidden');
     if(mode==='create'){
       if(titleEl)titleEl.textContent='Create Secret Notes Passcode';
-      if(descEl)descEl.textContent='Choose a 4-digit numeric passcode for Secret Notes. This is a UI lock to keep casual eyes out, not file encryption.';
+      if(descEl)descEl.textContent='No passcode is set yet. Choose a 4-digit numeric passcode — it will be asked for every time you open Secret Notes. This is a UI lock to keep casual eyes out, not file encryption.';
       curWrap?.classList.add('hidden');
       if(inpLabel)inpLabel.textContent='New 4-digit passcode';
       confWrap?.classList.remove('hidden');
@@ -2292,11 +2333,31 @@
       if(notesView?.classList.contains('hidden'))return;
       openSecretPinModal(st?.configured?'unlock':'create');
     }catch(error){
+      /* Fail closed: an unreadable lock is never treated as "no lock yet", which
+         is what let a new passcode be set (and Secret Notes opened) with any four
+         digits when the stored record could not be reached. */
       console.warn('Secret Notes status failed',error);
-      openSecretPinModal('create');
+      openSecretPinModal('unlock');
+      showSecretPinError('The Notes lock could not be read on this device. Enter your passcode, or reset it from Settings → Security & Lock.');
     }finally{secretUnlockBusy=false}
   }
   document.getElementById('notesSecretBtn')?.addEventListener('click',toggleSecretNotes);
+  /* Settings → Security & Lock carries the same control, so the passcode is
+     findable without knowing about the (hidden) long-press on the title. */
+  document.getElementById('secretNotesPasscodeBtn')?.addEventListener('click',async()=>{
+    const btn=document.getElementById('secretNotesPasscodeBtn');
+    if(btn)btn.disabled=true;
+    try{
+      let configured=false;
+      try{configured=!!(await noteSettingsCall({action:'status'}))?.configured}catch(_){configured=null}
+      if(configured===null){
+        closeApp();openApp('notes');setTimeout(()=>{openSecretPinModal('unlock');showSecretPinError('The Notes lock could not be read on this device. Enter your passcode, or reset it below.')},250);
+        return;
+      }
+      closeApp();openApp('notes');
+      setTimeout(()=>openSecretPinModal(configured?'change':'create'),250);
+    }finally{if(btn)btn.disabled=false}
+  });
   function closeSecretNotes(){
     if(!notesSecretMode)return;
     if(currentNoteId&&!noteEditor?.classList.contains('hidden')){saveCurrentNote();noteEditor?.classList.add('hidden');currentNoteId=null}
@@ -2392,6 +2453,69 @@
     linkifyNote(editorContent);
   });
   document.getElementById('fmtImage')?.addEventListener('click', () => noteImageInput?.click());
+
+  /* ---------- checklist items, emoji and strikethrough ----------
+     Notes are written on a phone keyboard, so every formatting idea the user
+     asked for is a tap, not a markdown convention they have to remember. */
+  const EMOJI_SET = ['😀','😂','🥹','😍','😎','🤔','😴','🥳','😭','😤','🙃','😇',
+    '❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','✨','🔥','💯',
+    '👍','👎','👏','🙏','💪','🤝','👀','🫶','✅','❌','⚠️','🎉',
+    '📌','📝','📚','🎧','🎵','☀️','🌙','⛅','🌧️','🌈','⭐','🌱',
+    '🍵','☕','🍕','🍫','🏃','🧘','💤','🕒','📅','💡','🔗','🧠'];
+  const emojiPop = document.getElementById('emojiPop');
+  if (emojiPop) {
+    emojiPop.innerHTML = EMOJI_SET.map(e => `<button type="button" data-emoji="${e}" aria-label="${e}">${e}</button>`).join('');
+    emojiPop.querySelectorAll('[data-emoji]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        insertAtCaret(btn.dataset.emoji);
+        emojiPop.classList.add('hidden');
+        if (currentNoteId) saveCurrentNote();
+      });
+    });
+  }
+  /* WebView and jsdom both get this wrong in different ways: execCommand is the
+     only thing that keeps the caret and the undo stack right, but it can refuse,
+     so a Range fallback puts the same content at the caret anyway. */
+  function insertAtCaret(text, html) {
+    editorContent?.focus();
+    const cmd = html ? 'insertHTML' : 'insertText';
+    try { if (document.execCommand(cmd, false, text)) return true; } catch (_) {}
+    const sel = window.getSelection();
+    const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+    const node = html ? range?.createContextualFragment(text) : document.createTextNode(text);
+    if (!node) { editorContent?.appendChild(html ? document.createRange().createContextualFragment(text) : document.createTextNode(text)); return true; }
+    if (!range) { editorContent?.appendChild(node); return true; }
+    range.deleteContents();
+    range.insertNode(node);
+    const last = node.nodeType === 11 ? node.lastChild : node;
+    if (last) { range.setStartAfter(last); range.collapse(true); sel.removeAllRanges(); sel.addRange(range); }
+    return true;
+  }
+  document.getElementById('fmtEmoji')?.addEventListener('click', () => {
+    emojiPop?.classList.toggle('hidden');
+    editorContent?.focus();
+  });
+  document.getElementById('fmtChecklist')?.addEventListener('click', () => {
+    insertAtCaret('<div class="note-check"><span class="note-check-box" aria-hidden="true"></span><span class="note-check-text">&nbsp;</span></div>', true);
+    bindNoteChecks(editorContent);
+    if (currentNoteId) saveCurrentNote();
+  });
+  function bindNoteChecks(root) {
+    if (!root) return;
+    root.querySelectorAll('.note-check-box').forEach(box => {
+      if (box.dataset.checkBound) return;
+      box.dataset.checkBound = '1';
+      box.addEventListener('pointerdown', e => e.preventDefault());
+      box.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        const item = box.closest('.note-check');
+        if (!item) return;
+        item.classList.toggle('done');
+        if (currentNoteId) saveCurrentNote();
+      });
+    });
+  }
+  editorContent?.addEventListener('input', () => bindNoteChecks(editorContent));
   function compressNoteImage(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();

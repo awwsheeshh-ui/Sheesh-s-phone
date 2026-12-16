@@ -112,7 +112,10 @@
   function checkin(){
     const date=today(),now=Date.now();
     if(state.checkins[date])return false;
-    const band=Core.timeBand(new Date(),state.timeZone||undefined),greeting=dialogue(band);
+    /* Greet from the clock the user can see in their status bar. A stored
+       time zone (possibly a stale or wrong one) still keys the date and the
+       reminders, but it must never turn 10 PM into "Good morning". */
+    const band=Core.timeBand(new Date()),greeting=dialogue(band);
     state.checkins[date]={date,at:now,timezone:state.timeZone||Intl.DateTimeFormat().resolvedOptions().timeZone};state.lastCheckinAt=now;persist();reconcileNativeReminders();
     addMessage('rumi',greeting);renderBriefing(getBriefing());maybeOfferReport();return true;
   }

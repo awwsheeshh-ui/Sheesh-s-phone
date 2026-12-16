@@ -2655,3 +2655,61 @@ body[data-theme="light"] #appStoreView{--st-bg:#101010;--st-surface:#1b1b1b;--st
 .store-update-card{max-height:calc(100dvh - 32px);display:flex;flex-direction:column;min-height:0}
 .store-update-notes{overflow-y:auto;overscroll-behavior:contain;min-height:0;max-height:55dvh;padding-right:8px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
 .store-update-actions{position:sticky;bottom:0;flex:none;background:inherit;padding-top:12px}
+
+/* ---------- Notes: checklists, emoji and emoji-capable fonts ----------
+   Emoji are typed from the phone keyboard, so the editor must render them even
+   when the app's own display font is loaded first: every text surface below
+   falls back through the platform colour-emoji fonts before reaching a generic
+   family. */
+.editor-content,.editor-title,.note-card-title,.note-card-body,
+#notesGrid,.note-check-text{
+  font-family:inherit,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji","Twemoji Mozilla",sans-serif;
+}
+.note-editor .editor-content .note-check{
+  display:flex;align-items:flex-start;gap:9px;margin:4px 0;line-height:1.45;
+}
+.note-check-box{
+  flex:0 0 auto;width:17px;height:17px;margin-top:3px;border-radius:5px;
+  border:1.6px solid #8e8aa3;display:inline-block;position:relative;cursor:pointer;
+  background:transparent;transition:background .12s ease,border-color .12s ease;
+}
+.note-check.done .note-check-box{background:#9b83ff;border-color:#9b83ff}
+.note-check.done .note-check-box::after{
+  content:"";position:absolute;left:4.5px;top:1.2px;width:5px;height:9px;
+  border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);
+}
+.note-check.done .note-check-text{color:#8e8aa3;text-decoration:line-through}
+.note-check-text{flex:1;min-width:0;outline:none}
+
+/* Emoji palette: a compact grid, never taller than the toolbar it lives in. */
+.note-editor .emoji-pop{
+  display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;
+  width:100%;max-height:min(26vh,190px);overflow-y:auto;margin-top:6px;
+  overscroll-behavior:contain;
+}
+.note-editor .emoji-pop[hidden],.note-editor .emoji-pop.hidden{display:none}
+.note-editor .emoji-pop button{
+  min-width:0;min-height:32px;height:32px;padding:0;border-radius:8px;
+  background:transparent!important;font-size:18px;line-height:1;
+}
+.note-editor .emoji-pop button:active{background:#ffffff22!important}
+
+/* ---------- Shytstore: the page never scrolls sideways ----------
+   The shelves used a -18px bleed inside a 20px padded scroll container, which
+   gave the whole store a horizontal scrollWidth; dragging a row moved the page
+   instead of the row. Each row now owns its own horizontal scrolling, and the
+   page itself clips. */
+#appStoreView{overflow:hidden}
+#appStoreView .store-scroll{overflow-x:hidden;overflow-y:auto;overscroll-behavior-x:none;touch-action:pan-y}
+#appStoreView .store-inner{max-width:980px;min-width:0}
+#appStoreView .store-featured,
+#appStoreView .store-categories,
+#appStoreView .store-carousel{
+  margin-inline:0;max-width:100%;min-width:0;
+  overscroll-behavior-x:contain;touch-action:pan-x;
+  -webkit-overflow-scrolling:touch;
+}
+#appStoreView .store-featured{margin-top:18px;padding-inline:0}
+#appStoreView .store-categories{margin-top:0;padding-inline:0}
+#appStoreView .store-carousel{padding-inline:0}
+#appStoreView .store-group,#appStoreView .store-list,#appStoreView .store-group-body{min-width:0;max-width:100%}
