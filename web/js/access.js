@@ -2,7 +2,7 @@
   'use strict';
   const tg = window.Telegram?.WebApp;
   const $ = id => document.getElementById(id);
-  let overlay = null, frame = null, manager = null, pollTimer = null, lastOwnerWorkspace = null;
+  let overlay = null, frame = null, manager = null, pollTimer = null, lastOwnerWorkspace = null, secretUnlockResolve = null;
   const unwrap = (error, response) => {
     if (error) throw error;
     let value = response?.result ?? response;
@@ -85,9 +85,22 @@
       }
     } else if (data.type === 'omnitrix:unlocked') {
       document.body.classList.add('access-ready');
+      const resolveSecretUnlock=secretUnlockResolve;secretUnlockResolve=null;
       closeGate();
+      if(resolveSecretUnlock)resolveSecretUnlock();
     }
   });
+  async function unlockForSecretNotes(){
+    const status=await call({action:'status'});
+    if(!status?.configured)throw new Error('First set your 4-digit Omnitrix code in Settings → Omnitrix PIN & Lock, then long-press the Notes title again.');
+    if(secretUnlockResolve)throw new Error('Omnitrix is already waiting for an unlock.');
+    return new Promise((resolve,reject)=>{
+      secretUnlockResolve=resolve;
+      try{showLock()}catch(error){secretUnlockResolve=null;reject(error)}
+    });
+  }
+  window.ShytphoneOmnitrix=Object.freeze({unlock:unlockForSecretNotes});
+
   function addOwnerWorkspaceCard() {
     const screen = document.querySelector('#settingsView .settings-screen');
     if (!screen || $('ownerWorkspaceCard')) return;
