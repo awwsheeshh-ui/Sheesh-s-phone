@@ -14,11 +14,11 @@ test('V1 stored configurations are migrated without losing the user\'s choices',
   const { engine } = load();
   const v1 = { v: 1, type: 'todo', designId: 'todo.cards', size: 'large', style: { accent: '#ff0000', bg: '#101010', padding: 14, spacing: 6, radius: 24, text: '#eeeeee' }, opts: { title: 'Exams', quickAdd: false } };
   const out = engine.normalize(v1);
-  assert.equal(out.v, 2); assert.equal(out.size, 'large');
+  assert.equal(out.v, 3); assert.equal(out.size, 'large');
   assert.equal(out.style.primary, '#ff0000', 'old accent becomes the primary colour');
   assert.equal(out.style.bg, '#101010'); assert.equal(out.opts.title, 'Exams'); assert.equal(out.opts.quickAdd, false);
   assert.equal(out.style.radius, 16); assert.ok(out.style.padding < 14);
-  assert.deepEqual(engine.normalize(out), out, 'normalising a V2 config is stable');
+  assert.deepEqual(engine.normalize(out), out, 'normalising a V3 config is stable');
 });
 
 test('every to-do design has a header with add, refresh and settings in every size it supports', () => {

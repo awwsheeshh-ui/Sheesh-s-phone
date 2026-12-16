@@ -312,3 +312,15 @@ async function loadPure() {
   for (const f of ['registry', 'data']) vm.runInContext(read(`web/js/widget-gallery/${f}.js`), ctx, { filename: f });
   return ctx;
 }
+
+test('To-Do widget action controls default to compact adjustable sizes and migrate old defaults',async()=>{
+ const {registry,engine}= (await loadPure()).WidgetGallery;
+ const fresh=engine.create('todo.clean');
+ assert.equal(fresh.opts.actionButtonSize,6.4);
+ const old={...fresh,v:2,opts:{...fresh.opts,actionButtonSize:10.4}};
+ assert.equal(engine.normalize(old).opts.actionButtonSize,6.4);
+ const custom={...old,opts:{...old.opts,actionButtonSize:8.4}};
+ assert.equal(engine.normalize(custom).opts.actionButtonSize,8.4,'a user-selected icon size is preserved');
+ const control=registry.optsFor('todo.clean').find(x=>x.k==='actionButtonSize');
+ assert.equal(control.t,'range');assert.equal(control.min,4.5);assert.equal(control.max,10.4);
+});
