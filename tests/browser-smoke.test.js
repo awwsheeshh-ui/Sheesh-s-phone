@@ -87,7 +87,7 @@ test('real DOM: Notes automatically merges an unsynced device copy with cloud no
   await new Promise(resolve=>setTimeout(resolve,500));
   const save=calls.find(c=>c.name==='notes'&&c.input.action==='save');
   assert.ok(save,'merged notes are automatically sent to cloud');assert.equal(save.input.expectedUpdatedAt,42);
-  assert.deepEqual(save.input.notes.map(n=>n.title).sort(),['Cloud','Local']);
+  assert.equal(JSON.stringify(save.input.notes.map(n=>n.title).sort()),JSON.stringify(['Cloud','Local']));
   assert.equal(window.localStorage.getItem(prefix+'shytphone-notes-unsynced-v1'),null,'backup is cleared after successful sync');
   assert.equal(errors.length,0);dom.window.close();
 });
