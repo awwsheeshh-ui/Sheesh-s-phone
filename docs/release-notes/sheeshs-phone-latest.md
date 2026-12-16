@@ -1,5 +1,6 @@
 ## What's new
 
+- **Settings now tells you what the update changed.** Once your phone is on the latest build, the Updates card keeps showing that build's release notes — "What's new · 1.1.437" — instead of only saying "up to date" with nothing underneath.
 - **Sheesh's Lyf Pro — habits with three answers:** a day can now be complete, incomplete or unmarked, so a day you deliberately skipped no longer reads as a day you never answered. Tap a habit card to walk it through all three states, with a legend above the grid and Undo in the toast.
 - **Reorder to-dos by dragging:** long-press a task, the row lifts, the list makes room as you move, and the new order is saved. A plain tap still opens the editor.
 - **Insights, split into five pages:** Overview, Goals, Habits, To-do and Trackers each keep their own time range instead of one long scroll. Every chart is still drawn from your saved data only.

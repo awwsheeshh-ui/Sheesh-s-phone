@@ -134,6 +134,56 @@ test('checking for an update opens the sheet with versions, numbered notes and a
   dom.window.close();
 });
 
+test('an up-to-date phone still shows what its installed build changed', async () => {
+  /* The report from the phone: Settings said "up to date · 1.1.436" and showed nothing
+     else, so an update that HAD landed looked like it had not. The notes belong on screen
+     whenever the installed build is the latest one, not only while a download is pending. */
+  const notes = "# Sheesh's Phone 1.1.436\n\n- Habits answer complete, incomplete or unmarked\n- To-dos reorder on a long press";
+  const { dom, window, errors } = makeApp({
+    state: {
+      ...RELEASE_STATE,
+      updateAvailable: false,
+      installedVersionName: '1.1.436',
+      latestVersionName: '1.1.436',
+      changelog: notes,
+      lastSuccessfulCheck: 1765000000000
+    }
+  });
+  const d = window.document;
+
+  window.dispatchEvent(new window.Event('sheesh-update-open'));
+  await wait(420);
+
+  const wrap = d.getElementById('updateChangelogWrap');
+  assert.equal(wrap.classList.contains('hidden'), false, 'the notes are on screen for an up-to-date build');
+  assert.match(d.getElementById('updateChangelog').textContent, /Habits answer complete, incomplete or unmarked/);
+  assert.equal(d.getElementById('updateReleaseVersion').textContent, '· 1.1.436', 'the notes name the build they describe');
+  assert.match(d.getElementById('updateStatus').textContent, /up to date/i, 'the status still says there is nothing newer');
+  assert.equal(d.getElementById('updateDownloadButton').classList.contains('hidden'), true, 'nothing is offered for download');
+  assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
+  dom.window.close();
+});
+
+test('notes cached for an older release are never passed off as the installed build', async () => {
+  const { dom, window } = makeApp({
+    state: {
+      ...RELEASE_STATE,
+      updateAvailable: false,
+      installedVersionName: '1.1.436',
+      latestVersionName: '1.1.435',
+      changelog: "# Sheesh's Phone 1.1.435\n\n- Something from the previous build",
+      lastSuccessfulCheck: 1765000000000
+    }
+  });
+  const d = window.document;
+
+  window.dispatchEvent(new window.Event('sheesh-update-open'));
+  await wait(420);
+
+  assert.equal(d.getElementById('updateChangelogWrap').classList.contains('hidden'), true, 'a stale cached change note stays hidden');
+  dom.window.close();
+});
+
 test('the sheet downloads, shows progress, then launches the installer', async () => {
   const { dom, window, calls, listeners } = makeApp();
   const d = window.document;

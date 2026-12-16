@@ -907,9 +907,16 @@
       if(latest)latest.textContent=state.latestVersionName||'—';
       const last=document.getElementById('updateLastCheck');if(last)last.textContent=state.lastSuccessfulCheck?new Date(state.lastSuccessfulCheck).toLocaleString():'Not checked yet';
       const changelogWrap=document.getElementById('updateChangelogWrap'),changelog=document.getElementById('updateChangelog'),releaseV=document.getElementById('updateReleaseVersion');
-      changelogWrap?.classList.toggle('hidden',!state.updateAvailable);
+      /* Notes are not only for a pending download: once the phone already runs the latest
+         build, the same block answers "what did that update actually change?". Without this,
+         a freshly updated phone said only "up to date" and showed nothing at all. */
+      const notesKnown=!!state.changelog&&state.changelog!=='Release notes were not provided.';
+      const upToDateOnLatest=!!state.installedVersionName&&state.installedVersionName===state.latestVersionName;
+      const showNotes=notesKnown&&(!!state.updateAvailable||upToDateOnLatest);
+      changelogWrap?.classList.toggle('hidden',!showNotes);
       if(changelog)changelog.textContent=state.changelog||'Release notes were not provided.';
-      if(releaseV)releaseV.textContent=state.latestVersionName?`· ${state.latestVersionName}`:'';
+      const notesVersion=state.updateAvailable?state.latestVersionName:state.installedVersionName;
+      if(releaseV)releaseV.textContent=showNotes&&notesVersion?`· ${notesVersion}`:'';
       if(state.installedRecently){status.textContent=`You're all updated to ${state.installedVersionName}! Your app data stayed right where it belongs.`}
       else if(state.updateAvailable)status.textContent=`Version ${state.latestVersionName} is available${state.critical?' · important update':''}. Download and verification happen privately on this device.`;
       else status.textContent=state.lastSuccessfulCheck?'You’re up to date. No newer stable release is available.':'Release checks contact GitHub only. Downloads are verified on this device.';
