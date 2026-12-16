@@ -1958,7 +1958,8 @@
       const localNewer=Number(local.updated||0)>=Number(remote.updated||0);
       const newer=localNewer?local:remote,older=localNewer?remote:local;
       merged.set(id,{...newer});
-      merged.set(uid(),{...older,id:uid(),title:(String(older.title||'Untitled').trim()||'Untitled')+' (conflict copy)',updated:Date.now(),pinned:false});
+      const conflictId=uid();
+      merged.set(conflictId,{...older,id:conflictId,title:(String(older.title||'Untitled').trim()||'Untitled')+' (conflict copy)',updated:Date.now(),pinned:false});
     });
     return [...merged.values()].sort((a,b)=>Number(b.pinned)-Number(a.pinned)||Number(b.updated||0)-Number(a.updated||0));
   }
@@ -2035,13 +2036,14 @@
       if (error || !result?.ok) {
         const status=document.getElementById('notesStatus');
         if(result?.conflict&&notesConflictRebases<3){
-          notesConflictRebases++;
+          notesConflictRebases++;notesCloudReady=false;
           callNotesEndpoint({action:'load'},(loadError,latest)=>{
             if(loadError||!Array.isArray(latest?.notes)||!Number.isSafeInteger(latest?.updatedAt)){
               if(status)status.textContent='Notes could not reconcile yet. Your device copy is safely retained.';
               return;
             }
-            notes=mergeNotesCopies(latest.notes,snapshot);
+            const latestLocal=notes.map(n=>({...n}));
+            notes=mergeNotesCopies(latest.notes,latestLocal);
             notesVersion=latest.updatedAt;notesCloudReady=true;notesSaveAgain=false;
             scopedStorage.setItem(notesBackupKey,JSON.stringify(notes));
             if(status)status.textContent='Notes updated elsewhere. Changes merged; syncing…';
@@ -2147,7 +2149,6 @@
     if (!currentNoteId || !notesLoaded) return;
     const n = notes.find(x => x.id === currentNoteId);
     if (!n) return;
-    const previousTitle=n.title||'',previousContent=n.content||'';
     n.title = (editorTitle?.innerText || '').trim();
     const savedContent = editorContent?.cloneNode(true);
     savedContent?.querySelectorAll('.note-img-wrap').forEach(wrap => { wrap.removeAttribute('data-bound'); wrap.classList.remove('selected'); });
