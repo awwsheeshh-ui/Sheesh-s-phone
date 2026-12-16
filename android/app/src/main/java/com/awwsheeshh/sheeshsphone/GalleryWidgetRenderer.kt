@@ -43,8 +43,8 @@ import kotlin.math.sin
 class GalleryWidgetRenderer(private val context: Context) {
 
     companion object {
-        /** Width of one header action slot; the layout uses the same 46dp buttons. */
-        const val ACTION_SLOT_DP = 46f
+        /** Width of one header action slot; the layout uses the same 40dp buttons. */
+        const val ACTION_SLOT_DP = 40f
 
         /**
          * Rows + header share for the older list designs (checklist / cards / minimal / habits), derived from the
@@ -236,46 +236,27 @@ class GalleryWidgetRenderer(private val context: Context) {
         return Result(bmp, ArrayList(rowIds), ArrayList(zones))
     }
 
-    /** Settings · Refresh · Add, drawn exactly where the provider's three tap zones sit. */
+    /**
+     * Settings · Refresh · Add, drawn exactly where the provider's three tap zones sit:
+     * finished.left-to-right matches gw_hit_settings, gw_hit_refresh, gw_hit_plus, so
+     * the icon under the finger is always the action that runs. This is the only place
+     * the header buttons are painted; the list designs leave that space empty.
+     */
     private fun drawWidgetActions() {
-        val slot = ACTION_SLOT_DP * density
-        val bandTop = 4f * density
-        val bandH = 48f * density
-        val right = w - 4f * density
+        val bandTop = 3f * density
+        val right = w - 3f * density
+        /* Never wider than the widget: on a 2x2 the three slots shrink together so
+           the title stays readable, and the plate matches the tap zones. */
+        val slot = min(ACTION_SLOT_DP * density, (right - 2f * density) / 3f)
+        val bandH = min(44f * density, h * .34f)
         val cy = bandTop + bandH / 2f
-        val radius = min(slot * .27f, bandH * .34f)
-        val thin = 1.5f * density
-        val ink = alpha(tc, .9f)
+        val ink = alpha(tc, .92f)
         // A soft plate keeps the glyphs readable over any design underneath.
-        rr(right - slot * 3, bandTop, right, bandTop + bandH, bandH * .48f, alpha(Color.BLACK, .32f))
-        val first = right - slot * 3 + slot / 2f
-        // Settings: gear (ring + teeth + hub).
-        val gear = radius * .52f
-        ring(first, cy, gear, thin, 100f, ink, alpha(tc, .4f))
-        for (i in 0 until 8) {
-            val a = i * PI / 4
-            line(first + (gear * .8f * cos(a)).toFloat(), cy + (gear * .8f * sin(a)).toFloat(),
-                 first + (gear * 1.42f * cos(a)).toFloat(), cy + (gear * 1.42f * sin(a)).toFloat(), ink, thin * 1.6f)
-        }
-        circle(first, cy, gear * .28f, ink)
-        // Refresh: closed arc + arrow head.
-        val rx = first + slot
-        p.reset(); p.isAntiAlias = true; p.style = Paint.Style.STROKE; p.strokeWidth = thin * 1.7f; p.color = ink; p.strokeCap = Paint.Cap.ROUND
-        c.drawArc(RectF(rx - gear * 1.2f, cy - gear * 1.2f, rx + gear * 1.2f, cy + gear * 1.2f), 45f, 285f, false, p)
-        val tipA = 45.0 * PI / 180.0
-        val tipX = rx + (gear * 1.2f * cos(tipA)).toFloat(); val tipY = cy - (gear * 1.2f * sin(tipA)).toFloat()
-        val head = Path().apply {
-            moveTo(tipX + gear * .5f, tipY - gear * .04f)
-            lineTo(tipX - gear * .3f, tipY - gear * .32f)
-            lineTo(tipX - gear * .02f, tipY + gear * .5f)
-            close()
-        }
-        p.reset(); p.isAntiAlias = true; p.style = Paint.Style.FILL; p.color = ink; c.drawPath(head, p)
-        // Add: plus.
-        val px = first + slot * 2
-        val arm = radius * .8f
-        line(px - arm, cy, px + arm, cy, ink, thin * 2f)
-        line(px, cy - arm, px, cy + arm, ink, thin * 2f)
+        rr(right - slot * 3, bandTop, right, bandTop + bandH, bandH * .46f, alpha(Color.BLACK, .22f))
+        val sc = min(18f * density, slot * .44f) / 24f
+        iconGear(right - slot * 2.5f, cy, sc, ink)
+        iconRefresh(right - slot * 1.5f, cy, sc, ink)
+        iconPlus(right - slot * .5f, cy, sc, ink)
     }
 
     private fun drawBackground() {
@@ -418,10 +399,10 @@ class GalleryWidgetRenderer(private val context: Context) {
             rr(cx0, hh * u / 2 - chH / 2, cx0 + chipW, hh * u / 2 + chH / 2, chH / 2, alpha(Color.WHITE, .22f))
             txt(chipText, cx0 + chipW / 2, base(hh * u / 2 - chH / 2, chH, chipF), chipF, onP, 700, Paint.Align.CENTER)
         }
-        var bx = actLeft; val icy = hh * u / 2; val sc = 6.6f * u / 24f
-        if (quick) { iconPlus(bx + btn / 2, icy, sc, iconC); bx += btn + .4f * u }
-        iconRefresh(bx + btn / 2, icy, sc, iconC); bx += btn + .4f * u
-        iconGear(bx + btn / 2, icy, sc, iconC)
+        /* The header buttons are drawn once, by drawWidgetActions(), on top of the
+           real tap zones the provider binds. Painting them here as well produced
+           two icon sets in every list widget, so the design keeps the space and
+           the strip draws the icons. */
 
         // body
         val bodyTop = hh + .7f + 1.6f

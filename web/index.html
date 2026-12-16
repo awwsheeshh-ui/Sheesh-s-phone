@@ -145,8 +145,7 @@
     <nav class="store-bottom-nav" aria-label="Store navigation">
       <button type="button" data-store-nav="new"><span aria-hidden="true">✨</span><b>New</b></button>
       <button type="button" data-store-nav="apps" class="active"><span aria-hidden="true">▦</span><b>Apps</b></button>
-      <button type="button" data-store-nav="search"><span aria-hidden="true">⌕</span><b>Search</b></button>
-      <button type="button" data-store-nav="you"><span aria-hidden="true">♙</span><b>You</b></button>
+      <button type="button" data-store-nav="updates"><span aria-hidden="true">⟳</span><b>Updates</b></button>
     </nav>
     <div class="store-detail hidden" id="storeDetail"></div>
   </section>
@@ -940,12 +939,17 @@
         <button type="button" data-cmd="bold"><b>B</b></button>
         <button type="button" data-cmd="italic"><i>I</i></button>
         <button type="button" data-cmd="underline"><u>U</u></button>
-        <button type="button" data-cmd="insertUnorderedList">• List</button>
+        <button type="button" data-cmd="strikeThrough" aria-label="Strikethrough"><s>S</s></button>
+        <button type="button" data-cmd="insertUnorderedList" aria-label="Bullet list">• List</button>
+        <button type="button" data-cmd="insertOrderedList" aria-label="Numbered list">1. List</button>
+        <button type="button" id="fmtChecklist" aria-label="Checklist item">☑</button>
         <button type="button" data-cmd="formatBlock" data-val="h2">H2</button>
         <button type="button" data-cmd="formatBlock" data-val="h3">H3</button>
         <button type="button" id="fmtLink" title="Link">🔗</button>
         <button type="button" id="fmtImage" title="Attach image">🖼</button>
+        <button type="button" id="fmtEmoji" title="Emoji" aria-label="Insert emoji">😊</button>
         <div class="text-color-row" id="textColorRow"></div>
+        <div class="emoji-pop hidden" id="emojiPop" role="group" aria-label="Emoji"></div>
       </div>
       <input type="file" id="noteImageInput" accept="image/*" hidden>
       <button class="format-fab" id="formatFab">Aa</button>

@@ -114,7 +114,7 @@
           if(/^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(src))node.setAttribute('src',src);else{node.remove();continue}
           node.setAttribute('alt','');
         }
-        const safeClasses=classes.split(/\s+/).filter(x=>['note-img-wrap','note-img-resize','float-right','block'].includes(x));
+        const safeClasses=classes.split(/\s+/).filter(x=>['note-img-wrap','note-img-resize','float-right','block','note-check','note-check-box','note-check-text','done'].includes(x));
         if(safeClasses.length)node.className=safeClasses.join(' ');
         if(safeClasses.includes('note-img-wrap'))node.setAttribute('contenteditable','false');
         for(const decl of style.split(';')){
@@ -1680,9 +1680,12 @@
     if(!cats||!list||!featured||!detail)return;
     renderStorePhoneUpdate(el('storePhoneUpdate'));
     const apps=storeApps(),q=storeQuery.trim().toLowerCase();
-    const inFilter=(a,c)=>c==='All'||(c==='Installed'?a.installed:c==='New'?storeIsNew(a):a.category===c);
+    /* "Updates" is the one list the top bar cannot give you: every app with a
+       newer build waiting, in one place. */
+    const hasUpdate=a=>storeModuleNeedsUpdate(a)||storeNeedsUpdate(a);
+    const inFilter=(a,c)=>c==='All'||(c==='Installed'?a.installed:c==='New'?storeIsNew(a):c==='Updates'?hasUpdate(a):a.category===c);
     cats.innerHTML=storeFilters.map(c=>`<button type="button" data-store-category="${c}" class="${storeFilter===c?'active':''}" aria-pressed="${storeFilter===c}">${c}<i>${apps.filter(a=>inFilter(a,c)).length}</i></button>`).join('');
-    appStoreView.querySelectorAll('[data-store-nav]').forEach(button=>button.classList.toggle('active',button.dataset.storeNav===(storeFilter==='Installed'?'you':storeFilter==='New'?'new':'apps')));
+    appStoreView.querySelectorAll('[data-store-nav]').forEach(button=>button.classList.toggle('active',button.dataset.storeNav===(storeFilter==='Updates'?'updates':storeFilter==='New'?'new':'apps')));
     const found=apps.filter(a=>inFilter(a,storeFilter)&&(!q||(a.title+' '+a.category+' '+a.tagline+' '+a.description).toLowerCase().includes(q)));
     if(storeFilter==='New'&&!q){
       const freshOrder=storeNewPrefs().fresh;
@@ -1700,7 +1703,7 @@
     const clear=el('storeSearchClear');if(clear)clear.hidden=!storeQuery;
     const picks=q||storeFilter!=='All'?[]:storeFeaturedRoutes.map(r=>apps.find(a=>a.route===r)).filter(Boolean);
     featured.innerHTML=picks.map(a=>`<button type="button" class="store-feature" style="${storeTone(a)}" data-store-detail="${a.id}"><span class="store-feature-art">${storeAppIcon(a)}</span><span class="store-feature-badge">${escapeHtml(a.badge||'Featured')}</span><strong>${escapeHtml(a.title)}</strong><em>${escapeHtml(a.tagline)}</em></button>`).join('');
-    el('storeListTitle').textContent=q?'Search results':storeFilter==='All'?'Explore apps':storeFilter==='Installed'?'Your apps':storeFilter+' apps';
+    el('storeListTitle').textContent=q?'Search results':storeFilter==='All'?'Explore apps':storeFilter==='Installed'?'Your apps':storeFilter==='Updates'?'Updates waiting':storeFilter+' apps';
     el('storeCount').textContent=found.length+' app'+(found.length===1?'':'s');
     if(!found.length){
       list.innerHTML='<div class="store-empty"><span>⌕</span><strong>No apps found</strong><p>Try another name or category.</p></div>';
@@ -1745,8 +1748,7 @@
     if(androidAction){const a=find(androidAction.dataset.storeAndroid);if(a)installAndroidApp(a,androidAction);return}
     const nav=t.closest('[data-store-nav]');
     if(nav){
-      if(nav.dataset.storeNav==='search'){const input=document.getElementById('storeSearch');input?.focus();return}
-      storeFilter=nav.dataset.storeNav==='you'?'Installed':nav.dataset.storeNav==='new'?'New':'All';
+      storeFilter=nav.dataset.storeNav==='updates'?'Updates':nav.dataset.storeNav==='new'?'New':'All';
       storeQuery='';const input=document.getElementById('storeSearch');if(input)input.value='';
       renderStore();return;
     }
@@ -1984,6 +1986,7 @@
       notes = saved;
       notesLoaded = true;
       notesCloudReady = false;
+      if(repairDuplicateNotes()){try{scopedStorage.setItem(notesBackupKey,JSON.stringify(notes))}catch(_){}}
       if (status) status.textContent = '';
       document.getElementById('notesSecretBtn')?.classList.add('hidden');
       renderNotes();
@@ -2008,6 +2011,7 @@
         return;
       }
       notes=cloudNotes;
+      if(repairDuplicateNotes()){if(status)status.textContent='Merged duplicated copies of the same note. The removed copies are kept on this device.';saveNotes()}
       if (!notes.length) {
         let legacy = [];
         try { legacy = JSON.parse(scopedStorage.getItem('shytphone-notes-v1') || '[]'); } catch (_) {}
@@ -2062,6 +2066,43 @@
     });
   }
 
+  /* One note must never become many.
+     mergeNotesCopies() reconciles a note with its own cloud copy (same id). Copies
+     that already exist as separate notes — "CHANGES", "CHANGES (conflict copy)",
+     "CHANGES (conflict copy) (conflict copy)" — share no id at all, so they are
+     folded back here by their root title. The copy edited last wins, and every
+     discarded copy is kept on this device before it is removed. */
+  const notesConflictBackup='shytphone-notes-conflict-backup-v1';
+  const CONFLICT_SUFFIX=/\s*\(conflict copy\)\s*$/i;
+  function noteRootTitle(title){
+    let t=String(title||'').trim(),guard=0;
+    while(CONFLICT_SUFFIX.test(t)&&guard++<20)t=t.replace(CONFLICT_SUFFIX,'').trim();
+    return t;
+  }
+  function repairDuplicateNotes(){
+    if(!Array.isArray(notes)||notes.length<2)return 0;
+    const groups=new Map();
+    for(const note of notes){
+      const key=(noteRootTitle(note.title)||'untitled').toLowerCase();
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(note);
+    }
+    const keep=new Set(),dropped=[];
+    for(const group of groups.values()){
+      if(group.length===1){keep.add(group[0]);continue}
+      const winner=group.reduce((best,note)=>((Number(note.updated)||0)>(Number(best.updated)||0)?note:best),group[0]);
+      winner.title=noteRootTitle(winner.title)||winner.title;
+      keep.add(winner);
+      group.filter(note=>note!==winner).forEach(note=>dropped.push(note));
+    }
+    if(!dropped.length)return 0;
+    try{
+      const previous=JSON.parse(scopedStorage.getItem(notesConflictBackup)||'[]');
+      scopedStorage.setItem(notesConflictBackup,JSON.stringify((Array.isArray(previous)?previous:[]).concat(dropped)));
+    }catch(_){}
+    notes=notes.filter(note=>keep.has(note));
+    return dropped.length;
+  }
   function saveNotes() {
     if (!notesLoaded) return;
     notesGeneration++;scopedStorage.setItem(notesBackupKey,JSON.stringify(notes));
@@ -2121,7 +2162,7 @@
   function noteSnapshot(){return {title:editorTitle?.innerHTML||'',content:editorContent?.innerHTML||''}}
   function updateNoteHistoryButtons(){if(noteUndoButton)noteUndoButton.disabled=noteUndoStack.length<2;if(noteRedoButton)noteRedoButton.disabled=!noteRedoStack.length}
   function pushNoteHistory(){if(noteHistoryApplying||!currentNoteId)return;const snap=noteSnapshot(),last=noteUndoStack[noteUndoStack.length-1];if(last&&last.title===snap.title&&last.content===snap.content)return;noteUndoStack.push(snap);if(noteUndoStack.length>80)noteUndoStack.shift();noteRedoStack=[];updateNoteHistoryButtons()}
-  function applyNoteHistory(snap){noteHistoryApplying=true;if(editorTitle)editorTitle.innerHTML=snap.title;if(editorContent)editorContent.innerHTML=snap.content;bindNoteImages(editorContent);linkifyNote(editorContent);saveCurrentNote();noteHistoryApplying=false;updateNoteHistoryButtons()}
+  function applyNoteHistory(snap){noteHistoryApplying=true;if(editorTitle)editorTitle.innerHTML=snap.title;if(editorContent)editorContent.innerHTML=snap.content;bindNoteImages(editorContent);bindNoteChecks(editorContent);linkifyNote(editorContent);saveCurrentNote();noteHistoryApplying=false;updateNoteHistoryButtons()}
   function noteHistoryStep(direction){const from=direction==='undo'?noteUndoStack:noteRedoStack,to=direction==='undo'?noteRedoStack:noteUndoStack;if(from.length<(direction==='undo'?2:1))return;to.push(noteSnapshot());if(direction==='undo')from.pop();const target=direction==='undo'?from[from.length-1]:from.pop();if(target)applyNoteHistory(target)}
   noteUndoButton?.addEventListener('click',()=>noteHistoryStep('undo'));noteRedoButton?.addEventListener('click',()=>noteHistoryStep('redo'));
   const TEXT_COLORS = ['#f2f0fa','#ff8a8a','#f5d89c','#a8e6cf','#7eb8f7','#c7b8f3','#f8a4c8','#8fd4a8'];
@@ -2139,6 +2180,7 @@
     noteUndoStack=[noteSnapshot()];noteRedoStack=[];updateNoteHistoryButtons();
     try{resetEditorSaveButton()}catch(_){}
     bindNoteImages(editorContent);
+    bindNoteChecks(editorContent);
     linkifyNote(editorContent);
     try { tg?.BackButton?.show(); } catch (_) {}
   }
@@ -2282,6 +2324,67 @@
     linkifyNote(editorContent);
   });
   document.getElementById('fmtImage')?.addEventListener('click', () => noteImageInput?.click());
+
+  /* ---------- checklist items and emoji ----------
+     Notes are written on a phone keyboard, so every formatting idea the user
+     asked for is a tap, not a markdown convention they have to remember. */
+  const EMOJI_SET = ['😀','😂','🥹','😍','😎','🤔','😴','🥳','😭','😤','🙃','😇',
+    '❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','✨','🔥','💯',
+    '👍','👎','👏','🙏','💪','🤝','👀','🫶','✅','❌','⚠️','🎉',
+    '📌','📝','📚','🎧','🎵','☀️','🌙','⛅','🌧️','🌈','⭐','🌱',
+    '🍵','☕','🍕','🍫','🏃','🧘','💤','🕒','📅','💡','🔗','🧠'];
+  /* execCommand keeps the caret and the undo stack right, but it can refuse, so
+     a Range fallback puts the same content at the caret anyway. */
+  function insertAtCaret(text, html) {
+    editorContent?.focus();
+    try { if (document.execCommand(html ? 'insertHTML' : 'insertText', false, text)) return true; } catch (_) {}
+    const sel = window.getSelection();
+    const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+    const node = html
+      ? (range ? range.createContextualFragment(text) : document.createRange().createContextualFragment(text))
+      : document.createTextNode(text);
+    if (!range) { editorContent?.appendChild(node); return true; }
+    range.deleteContents(); range.insertNode(node);
+    const last = node.nodeType === 11 ? node.lastChild : node;
+    if (last) { range.setStartAfter(last); range.collapse(true); sel.removeAllRanges(); sel.addRange(range); }
+    return true;
+  }
+  const emojiPop = document.getElementById('emojiPop');
+  if (emojiPop) {
+    emojiPop.innerHTML = EMOJI_SET.map(e => `<button type="button" data-emoji="${e}" aria-label="${e}">${e}</button>`).join('');
+    emojiPop.querySelectorAll('[data-emoji]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        insertAtCaret(btn.dataset.emoji);
+        emojiPop.classList.add('hidden');
+        if (currentNoteId) saveCurrentNote();
+      });
+    });
+  }
+  document.getElementById('fmtEmoji')?.addEventListener('click', () => {
+    emojiPop?.classList.toggle('hidden');
+    editorContent?.focus();
+  });
+  function bindNoteChecks(root) {
+    if (!root) return;
+    root.querySelectorAll('.note-check-box').forEach(box => {
+      if (box.dataset.checkBound) return;
+      box.dataset.checkBound = '1';
+      box.addEventListener('pointerdown', e => e.preventDefault());
+      box.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        const item = box.closest('.note-check');
+        if (!item) return;
+        item.classList.toggle('done');
+        if (currentNoteId) saveCurrentNote();
+      });
+    });
+  }
+  document.getElementById('fmtChecklist')?.addEventListener('click', () => {
+    insertAtCaret('<div class="note-check"><span class="note-check-box" aria-hidden="true"></span><span class="note-check-text">&nbsp;</span></div>', true);
+    bindNoteChecks(editorContent);
+    if (currentNoteId) saveCurrentNote();
+  });
+  editorContent?.addEventListener('input', () => bindNoteChecks(editorContent));
   function compressNoteImage(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
