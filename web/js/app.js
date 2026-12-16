@@ -1892,8 +1892,6 @@
     if (window.ShytphoneLauncherEdit?.back()) return true;
     if (window.WidgetGallery?.ui?.back?.()) return true;
     if (galleryProView && !galleryProView.classList.contains('hidden') && window.GalleryProApp?.back()) return true;
-    const pinModal=document.getElementById('secretPinModal');
-    if(pinModal&&!pinModal.classList.contains('hidden')){closeSecretPinModal();return true}
     const accessModal=document.getElementById('accessManagerView');
     if(accessModal&&!accessModal.classList.contains('hidden')){accessModal.classList.add('hidden');return true}
     const shade=document.getElementById('simShade');
