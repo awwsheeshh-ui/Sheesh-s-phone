@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-15T17:34:00.000Z",
+  "generatedAt": "2026-12-15T19:16:33.121Z",
   "apps": [
     {
       "id": "re-focus",
@@ -8,7 +8,7 @@
       "version": "1.1.0",
       "category": "Productivity",
       "description": "Standalone focus timer, schedules, app blocking, usage statistics and Stamp Book. Distributed as an independent Android application.",
-      "iconUrl": null,
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/store/re-focus.png",
       "screenshots": [],
       "platforms": {
         "internal": {
@@ -190,7 +190,7 @@
       "version": "2.0.3",
       "category": "Productivity",
       "description": "Turn goals into clear actions with nested subgoals, connected Tracker progress, and completion achievements.",
-      "iconUrl": null,
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/goals-logo.png",
       "screenshots": [],
       "changelog": [
         "Goals saved by older builds that lost their id are repaired on load, so they open again; accidental double-tap copies are merged.",
@@ -259,12 +259,17 @@
     {
       "id": "lyf-pro",
       "name": "Sheesh's Lyf Pro",
-      "version": "1.3.1",
+      "version": "1.3.2",
       "category": "Productivity",
       "description": "The only home for the life you are building: to-dos, a calendar, habits, goals and insights, read from the apps that already own that data.",
-      "iconUrl": null,
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/store/lyf-pro.png",
       "screenshots": [],
       "changelog": [
+        "Habits answer in three states — complete, incomplete and unmarked — so a day you deliberately skipped is no longer counted as a day you never answered. A tap walks the card through all three, with a legend and Undo.",
+        "To-dos reorder on a long press: the row lifts, the list makes room as you drag, and the new order is saved.",
+        "Insights is now five subpages — Overview, Goals, Habits, To-do and Trackers — each keeping its own time range instead of one long scroll.",
+        "Goals and Trackers are two views of one record: completing a chapter inside a goal writes to the tracker, and ticking it in the tracker shows up in the goal. Empty linked sections stay hidden.",
+        "One anchored + per page replaces the row of header buttons, and it always opens the composer that page needs.",
         "Insights is now an animated analytics dashboard: time-range selector (7d / 30d / 90d / all, only ranges your history can fill), key metrics with previous-period comparisons, an activity trend, a calendar heatmap, goal / habit / To-Do / Syllabus charts and comparison tables.",
         "Every chart is drawn from your saved data only. When there is not enough history you see an explanation instead of invented points or comparisons.",
         "Tap a chart point or a heatmap day for details; goal and habit rows open the existing detail screens, and To-Do shortcuts open the matching To-do filter.",
@@ -284,9 +289,9 @@
           "status": "available",
           "module": {
             "id": "lyf-pro",
-            "version": "1.3.1",
-            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.3.1.json",
-            "sha256": "18f97afc53562fc3433c910023e71a26d28c834802e19592c330eac05e69dcfd"
+            "version": "1.3.2",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/lyf-pro-v1.3.2.json",
+            "sha256": "9b821668f23f5b3a7bb5a397daa6b540792b8f0509bec9fa01437ae652ee7b31"
           }
         },
         "android": {
@@ -306,7 +311,7 @@
       "version": "1.0.0",
       "category": "Productivity",
       "description": "Plan tasks, habits, goals, projects and events in one offline-first workspace with exportable data and native reminders.",
-      "iconUrl": null,
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/store/griply.png",
       "screenshots": [],
       "changelog": [
         "Initial standalone Android release."

@@ -47,12 +47,24 @@ class MainActivity : BridgeActivity() {
         dispatchWidgetRoute(intent)
     }
 
-    /** A tap on a Widget Gallery launcher widget asks the web app to open the matching screen. */
+    /**
+     * A tap on a Widget Gallery launcher widget asks the web app to open the matching screen.
+     * The settings button also carries the widget it belongs to (so Widget Gallery opens that
+     * widget's own studio) and the add button carries the action the widget asked for.
+     */
     private fun dispatchWidgetRoute(intent: android.content.Intent?) {
         val route = intent?.getStringExtra("sheeshWidgetRoute")?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,32}")) } ?: return
+        val action = intent.getStringExtra("sheeshWidgetAction")?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,32}")) }
+        val edit = intent.getStringExtra("sheeshWidgetEdit")?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,64}")) }
         intent.removeExtra("sheeshWidgetRoute")
+        intent.removeExtra("sheeshWidgetAction")
+        intent.removeExtra("sheeshWidgetEdit")
         val view = bridge?.webView ?: return
-        view.postDelayed({ view.evaluateJavascript("window.ShytphoneOpenApp&&window.ShytphoneOpenApp('$route')", null) }, 900)
+        view.postDelayed({
+            view.evaluateJavascript("window.ShytphoneOpenApp&&window.ShytphoneOpenApp('$route')", null)
+            if (edit != null) view.evaluateJavascript("window.WidgetGallery&&window.WidgetGallery.ui&&window.WidgetGallery.ui.editInstance&&window.WidgetGallery.ui.editInstance('$edit')", null)
+            if (action == "new-todo") view.evaluateJavascript("window.SheeshLyfPro&&window.SheeshLyfPro.compose&&window.SheeshLyfPro.compose('todo')", null)
+        }, 900)
     }
 
     private fun dispatchSharedImagesIntent(intent: android.content.Intent?) {

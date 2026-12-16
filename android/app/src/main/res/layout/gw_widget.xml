@@ -21,4 +21,47 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical" />
+
+    <!-- Three real buttons for list widgets, layered above the list zones: each one carries this
+         widget's identity and its own action, so they never share a generic handler. -->
+    <LinearLayout
+        android:id="@+id/gw_actions"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="4dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/gw_hit_settings"
+            android:layout_width="46dp"
+            android:layout_height="match_parent" />
+
+        <FrameLayout
+            android:id="@+id/gw_hit_refresh"
+            android:layout_width="46dp"
+            android:layout_height="match_parent" />
+
+        <FrameLayout
+            android:id="@+id/gw_hit_plus"
+            android:layout_width="46dp"
+            android:layout_height="match_parent" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/gw_refresh_note"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="#CC11131b"
+        android:paddingLeft="12dp"
+        android:paddingRight="12dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:text="@string/gw_refreshing"
+        android:textColor="#FFFFFF"
+        android:textSize="12sp"
+        android:visibility="gone" />
 </FrameLayout>

@@ -1296,6 +1296,17 @@
     fallback:'<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>'
   };
   const storeIcon=(route,cls)=>'<svg viewBox="0 0 24 24" aria-hidden="true"'+(cls?' class="'+cls+'"':'')+'>'+(storeIcons[route]||storeIcons.fallback)+'</svg>';
+  /* Each app's own artwork, bundled with the phone so a listing looks the same
+     offline and online. Keyed by catalog id; in-phone apps fall back to their
+     route. Nothing here is shared between apps and nothing is an emoji. */
+  const StoreIcons={
+    're-focus':'assets/store/re-focus.png','syllabus-tracker':'assets/syllabus-tracker-logo.png',
+    nightmare:'assets/neetmare-logo.png','music-v2':'assets/music-v2-logo.svg',
+    toolbox:'assets/toolbox-logo.svg',notes:'assets/notes-logo.svg',goals:'assets/goals-logo.png',
+    'manifest-it':'assets/manifest-it-logo.svg','lyf-pro':'assets/store/lyf-pro.png',griply:'assets/store/griply.png'
+  };
+  const StoreRouteIcons={records:'syllabus-tracker',refocus:'re-focus',nightmare:'nightmare',musicV2:'music-v2',toolbox:'toolbox',notes:'notes',goals:'goals',manifestIt:'manifest-it',griply:'griply',sheeshLyfPro:'lyf-pro',shytlyf:'lyf-pro'};
+  const storeIconSrc=a=>{const id=String(a?.id||'').replace(/^remote:/,'');const key=StoreIcons[id]?id:StoreRouteIcons[a?.route];return StoreIcons[key]||''};
   const storeAppIcon=a=>a?.iconUrl?'<img class="store-app-logo" src="'+escapeHtml(a.iconUrl)+'" alt="" loading="lazy">':storeIcon(a.route);
   /* Catalog id -> in-phone route. An app that exists in both places is listed
      once: the in-phone app carries its Android edition. */
@@ -1333,8 +1344,10 @@
      «Re-Focus · Android app» never appear as two separate apps again. Catalog
      entries with no in-phone edition stay as their own Android-only listing. */
   function storeApps(){
+    /* Every listing carries its own artwork: the app's published logo if it has one, otherwise
+       a glyph. One resolver below decides how that is drawn. */
     const locals=(window.ShytphoneLauncher?.apps?.()||[]).filter(a=>a.route!=='appstore')
-      .map(a=>({...storeFallback,...a,...(storeCatalog[a.route]||{})}));
+      .map(a=>{const entry={...storeFallback,...a,...(storeCatalog[a.route]||{})};if(!entry.iconUrl)entry.iconUrl=storeIconSrc(entry)||'';return entry});
     const byRoute=new Map(locals.map(a=>[a.route,a]));
     const extras=[];
     remoteStoreApps.forEach(remote=>{
@@ -1679,7 +1692,7 @@
     if(sub)sub.textContent=localApps.length?onHome+' of '+localApps.length+' built-in apps on your home screen':'Browse standalone Android apps and built-in experiences.';
     const clear=el('storeSearchClear');if(clear)clear.hidden=!storeQuery;
     const picks=q||storeFilter!=='All'?[]:storeFeaturedRoutes.map(r=>apps.find(a=>a.route===r)).filter(Boolean);
-    featured.innerHTML=picks.map(a=>`<button type="button" class="store-feature" style="${storeTone(a)}" data-store-detail="${a.id}"><span class="store-feature-art">${storeIcon(a.route)}</span><span class="store-feature-badge">${escapeHtml(a.badge||'Featured')}</span><strong>${escapeHtml(a.title)}</strong><em>${escapeHtml(a.tagline)}</em></button>`).join('');
+    featured.innerHTML=picks.map(a=>`<button type="button" class="store-feature" style="${storeTone(a)}" data-store-detail="${a.id}"><span class="store-feature-art">${storeAppIcon(a)}</span><span class="store-feature-badge">${escapeHtml(a.badge||'Featured')}</span><strong>${escapeHtml(a.title)}</strong><em>${escapeHtml(a.tagline)}</em></button>`).join('');
     el('storeListTitle').textContent=q?'Search results':storeFilter==='All'?'Explore apps':storeFilter==='Installed'?'Your apps':storeFilter+' apps';
     el('storeCount').textContent=found.length+' app'+(found.length===1?'':'s');
     if(!found.length){
@@ -2987,7 +3000,16 @@
   const lyfHabitIcons=['✦','●','♥','⚡','☀','☕','📖','🏃','💧','🧘','🌱','🎯'];
   const lyfHabitColors=['#8b7cf6','#f08a72','#43b7a0','#e3ae4b','#4f91e8','#cf72a6'];
   function habitValue(h,date=lyfToday()){const e=(h.entries||[]).find(x=>x.date===date);return Number(e?.value??(e?.done?1:0))||0}
-  function habitDone(h,date=lyfToday()){return (h.trackType==='boolean'?!!(h.entries||[]).find(x=>x.date===date&&x.done):habitValue(h,date)>=Number(h.target||1))}
+  /* One read path for the three-state model: complete / incomplete / unmarked.
+     Legacy rows have no `status` and fall back to the rules the app always used. */
+  function habitEntry(h,date){return (h.entries||[]).find(x=>x.date===date)||null}
+  function habitState(h,date=lyfToday()){
+    const e=habitEntry(h,date);if(!e)return 'unmarked';
+    if(e.status==='complete'||e.status==='incomplete'||e.status==='unmarked')return e.status;
+    if(h.trackType&&h.trackType!=='boolean'){const v=habitValue(h,date);return v>=Number(h.target||1)?'complete':v>0?'incomplete':'unmarked'}
+    return e.done?'complete':(Number(e.value)>0?'incomplete':'unmarked');
+  }
+  function habitDone(h,date=lyfToday()){return habitState(h,date)==='complete'}
   function habitScheduled(h,date=lyfToday()){
     const schedule=h.schedule||{repeat:'daily',days:[]},d=new Date(date+'T12:00:00'),weekday=d.getDay();
     if(h.startDate&&date<h.startDate||h.deadline&&date>h.deadline)return false;
@@ -3195,10 +3217,22 @@
       const goal=(window.ShytphoneGoals?.all?.()||[]).find(g=>g.id===goalId);
       h.goalId=goal?goal.id:'';window.ShytphoneGoals?.linkHabit?.(h.id,h.goalId,h.title,habitDone(h));lyfSave();try{renderShytLyf()}catch(_){};return true;
     },
+    state: (habitOrId, date) => { const h = habitOrId && typeof habitOrId === 'object' ? habitOrId : lyfData.habits.find(x => x.id === habitOrId); return h ? habitState(h, date || lyfToday()) : 'unmarked'; },
+    /** Legacy two-state write: false means "explicitly not done", never "clear the day". */
     setEntry(id,date,done,value) {
       const h=lyfData.habits.find(x=>x.id===id);if(!h||!/^\d{4}-\d{2}-\d{2}$/.test(String(date)))return false;
-      const entries=h.entries||(h.entries=[]),i=entries.findIndex(x=>x.date===date),record={date,done:!!done,value:value==null?(done?1:0):Math.max(0,Number(value)||0)};
-      if(i>=0)entries[i]=record;else entries.push(record);
+      return window.ShytphoneHabits.setState(id,date,done?'complete':'incomplete',value);
+    },
+    /** Explicit three-state write: 'complete', 'incomplete' or 'unmarked'. */
+    setState(id,date,state,value) {
+      const h=lyfData.habits.find(x=>x.id===id);if(!h||!/^\d{4}-\d{2}-\d{2}$/.test(String(date)))return false;
+      if(state!=='complete'&&state!=='incomplete'&&state!=='unmarked')return false;
+      const entries=h.entries||(h.entries=[]),i=entries.findIndex(x=>x.date===date);
+      if(state==='unmarked'){if(i>=0)entries.splice(i,1)}
+      else{
+        const record={date,done:state==='complete',value:value==null?(state==='complete'?Math.max(1,Number(h.target||1)):0):Math.max(0,Number(value)||0),status:state};
+        if(i>=0)entries[i]=record;else entries.push(record);
+      }
       if(h.goalId)window.ShytphoneGoals?.linkHabit?.(h.id,h.goalId,h.title,habitDone(h));
       lyfSave();try{renderShytLyf()}catch(_){};return true;
     },
@@ -3211,12 +3245,8 @@
     },
     toggleToday(id) {
       const h = lyfData.habits.find(x => x.id === id); if (!h) return false;
-      const today = lyfToday(), entries = h.entries || (h.entries = []), i = entries.findIndex(x => x.date === today), wasDone = habitDone(h);
-      if (h.trackType === 'boolean') { if (i >= 0) entries.splice(i, 1); else entries.push({ date: today, done: true, value: 1 }); }
-      else { const rec = { date: today, value: wasDone ? 0 : Number(h.target || 1), done: !wasDone }; if (i >= 0) entries[i] = rec; else entries.push(rec); }
-      if (h.goalId && window.ShytphoneGoals?.linkHabit) window.ShytphoneGoals.linkHabit(h.id, h.goalId, h.title, habitDone(h));
-      lyfSave(); try { renderShytLyf(); } catch (_) {}
-      return true;
+      const today = lyfToday(), wasDone = habitDone(h);
+      return window.ShytphoneHabits.setState(id, today, wasDone ? 'unmarked' : 'complete');
     }
   };
 

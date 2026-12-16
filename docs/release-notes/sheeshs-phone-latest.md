@@ -1,8 +1,11 @@
 ## What's new
 
-- **Shytstore updates:** Release notes now scroll properly on smaller screens, with the Update button kept in reach. Newly added apps appear first in the New feed.
-- **Sheesh's Lyf Pro:** Habits now support left/right swipe actions, and swipe preferences and sound effects are managed in one Settings screen.
-- **To-do:** The quick-create button is easier to reach with your right thumb. Reorder tasks by long-pressing the handle and dragging them into position.
-- **Widget Gallery:** To-do widgets now let you adjust the size of their header buttons. The settings control opens that widget's customization screen, refresh syncs the task list, and + opens the To-do task editor.
+- **Sheesh's Lyf Pro — habits with three answers:** a day can now be complete, incomplete or unmarked, so a day you deliberately skipped no longer reads as a day you never answered. Tap a habit card to walk it through all three states, with a legend above the grid and Undo in the toast.
+- **Reorder to-dos by dragging:** long-press a task, the row lifts, the list makes room as you move, and the new order is saved. A plain tap still opens the editor.
+- **Insights, split into five pages:** Overview, Goals, Habits, To-do and Trackers each keep their own time range instead of one long scroll. Every chart is still drawn from your saved data only.
+- **Goals and Trackers now agree:** ticking a chapter in a goal writes to the tracker, and ticking it in the tracker shows up in the goal. Link sections with nothing in them stay hidden.
+- **One + per page** replaces the row of header buttons and always opens the composer that page needs.
+- **Widget Gallery:** To-do and Habit widgets now carry three header buttons — settings opens that widget's own studio, refresh re-reads the widget in place, and + opens the new-task editor.
+- **Shytstore:** every app now shows its own artwork, including the ones that had no icon before, and Lyf Pro ships as module **1.3.2**.
 
 Your saved tasks, habits, widget layouts and preferences remain in place.

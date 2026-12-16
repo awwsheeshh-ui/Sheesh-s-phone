@@ -478,3 +478,75 @@ body:not([data-theme="light"]) #lyfProView .lp{--ins-task:#2dd4bf;--ins-habit:#f
 #lyfProView .lp-order svg{width:16px;height:16px;pointer-events:none}
 #lyfProView .lp-order.is-dragging{color:var(--lp-brand);background:var(--lp-brand-soft);transform:scale(1.08)}
 #lyfProView .lp-order.drop-target{outline:2px dashed var(--lp-brand);outline-offset:2px}
+
+/* ================= Round 31 additions (merged on top of the analytics redesign) =================
+   The floating add button, the three habit states, the tracker card inside a goal, the
+   Insights subnav and the lifted To-do card. Colours stay on the Pro palette. */
+
+/* -- one anchored add button, shared by every main page ------------------------------ */
+#lyfProView .lp-fab{position:fixed;right:18px;bottom:calc(98px + env(safe-area-inset-bottom,0px) + var(--lp-dock-h,0px));width:56px;height:56px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;background:var(--lp-brand);color:var(--lp-brand-ink);box-shadow:0 12px 28px #0006;z-index:8;transition:transform .18s ease,box-shadow .18s ease}
+#lyfProView .lp-fab svg{width:24px;height:24px}
+#lyfProView .lp-fab:active{transform:scale(.94);box-shadow:0 6px 16px #0005}
+
+/* -- three habit states --------------------------------------------------------------- */
+#lyfProView .lp-legend{display:flex;flex-wrap:wrap;gap:12px;padding:2px 4px 10px;font-size:12px;color:var(--lp-muted)}
+#lyfProView .lp-legend span{display:inline-flex;align-items:center;gap:6px}
+#lyfProView .lp-dot{width:9px;height:9px;border-radius:50%;display:inline-block;box-shadow:0 0 0 2px #00000012 inset}
+#lyfProView .lp-dot.complete{background:#12a594}
+#lyfProView .lp-dot.incomplete{background:#c2410c}
+#lyfProView .lp-dot.unmarked{background:#8a6a4a}
+#lyfProView .lp-row.is-missed{background:linear-gradient(90deg,#c2410c14,transparent 60%)}
+#lyfProView .lp-check.no{border-color:#c2410c66;color:#c2410c;background:#c2410c14}
+#lyfProView .lp-pill.incomplete{border-color:#c2410c55;color:#c2410c}
+#lyfProView .lp-pill.unmarked{opacity:.75}
+#lyfProView .lp-cell.incomplete{background:#c2410c}
+#lyfProView .lp-cell.unmarked{background:#8a6a4a55}
+#lyfProView .lp-cell.due{box-shadow:0 0 0 2px var(--lp-brand) inset}
+
+/* -- tracker card inside a goal ------------------------------------------------------- */
+#lyfProView .lp-tracker-card{border:1px solid #ffffff14;border-radius:18px;padding:14px;margin-bottom:10px;background:linear-gradient(160deg,#ffffff0f,#ffffff05)}
+#lyfProView .lp-tracker-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#lyfProView .lp-tracker-head .lp-kind{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--lp-muted)}
+#lyfProView .lp-tracker-name{display:block;font-size:17px;margin:2px 0 6px}
+#lyfProView .lp-tracker-count{display:flex;align-items:baseline;gap:6px}
+#lyfProView .lp-tracker-count b{font-size:22px;letter-spacing:-.01em}
+#lyfProView .lp-tracker-count span{font-size:12px;color:var(--lp-muted)}
+#lyfProView .lp-big-track{height:8px;border-radius:99px;background:#ffffff1a;overflow:hidden;margin:8px 0}
+#lyfProView .lp-big-track i{display:block;height:100%;border-radius:99px;background:var(--accent,var(--lp-brand));transition:width .35s cubic-bezier(.22,.8,.3,1)}
+#lyfProView .lp-tracker-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--lp-muted)}
+#lyfProView .lp-tracker-expand{display:inline-flex;align-items:center;gap:6px;border:1px solid #ffffff1f;background:transparent;color:inherit;border-radius:99px;padding:6px 12px;font-size:12px;font-weight:600}
+#lyfProView .lp-tracker-expand svg{width:14px;height:14px;transition:transform .2s ease}
+#lyfProView .lp-tracker-expand.open svg{transform:rotate(180deg)}
+#lyfProView .lp-chapters{display:grid;grid-template-rows:0fr;transition:grid-template-rows .26s ease}
+#lyfProView .lp-chapters.open{grid-template-rows:1fr}
+#lyfProView .lp-chapters>*{overflow:hidden}
+#lyfProView .lp-chapter-row{display:flex;align-items:center;gap:10px;width:100%;padding:9px 2px;border:0;background:transparent;color:inherit;text-align:left;border-top:1px solid #ffffff10}
+#lyfProView .lp-chapter-row:first-of-type{border-top:0}
+#lyfProView .lp-chapter-check{width:20px;height:20px;border-radius:7px;border:1.5px solid #ffffff33;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+#lyfProView .lp-chapter-check svg{width:14px;height:14px}
+#lyfProView .lp-chapter-row.done .lp-chapter-check{background:var(--lp-brand);border-color:var(--lp-brand);color:var(--lp-brand-ink)}
+#lyfProView .lp-chapter-row.done .lp-chapter-name{color:var(--lp-muted);text-decoration:line-through}
+#lyfProView .lp-chapter-name{font-size:14px}
+#lyfProView .lp-section-title{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--lp-muted);margin:2px 0 10px}
+
+/* -- Insights subnav ------------------------------------------------------------------ */
+#lyfProView .lp-subnav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 12px}
+#lyfProView .lp-subnav::-webkit-scrollbar{display:none}
+#lyfProView .lp-subnav button{flex:0 0 auto;border:1px solid #ffffff1a;background:transparent;color:var(--lp-muted);border-radius:99px;padding:8px 14px;font-size:13px;font-weight:600;transition:background .18s ease,color .18s ease,border-color .18s ease}
+#lyfProView .lp-subnav button[aria-selected="true"]{background:var(--lp-brand);border-color:var(--lp-brand);color:var(--lp-brand-ink)}
+#lyfProView .lp-insight-body{animation:lp-fade-up .28s ease both}
+@keyframes lp-fade-up{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* -- lifted To-do card ---------------------------------------------------------------- */
+#lyfProView .lp-grip{display:inline-flex;flex-direction:column;gap:3px;padding:8px 4px;opacity:.45}
+#lyfProView .lp-grip i{width:14px;height:2px;border-radius:2px;background:currentColor;display:block}
+#lyfProView .lp-drag-item{will-change:transform;transition:box-shadow .18s ease,background .18s ease}
+#lyfProView .lp-dragging{box-shadow:0 18px 40px #000a;background:var(--lp-surface,#1b1d23);border-radius:16px;opacity:.98;transform:scale(1.02)}
+#lyfProView .lp-drag-placeholder{border-radius:16px;border:1.5px dashed #ffffff2e;background:#ffffff08;margin:4px 0}
+#lyfProView .lp-drag-list{position:relative}
+
+@media (prefers-reduced-motion: reduce){
+  #lyfProView .lp-fab,#lyfProView .lp-big-track i,#lyfProView .lp-chapters,#lyfProView .lp-tracker-expand svg{transition:none!important}
+  #lyfProView .lp-insight-body{animation:none!important}
+  #lyfProView .lp-dragging{transform:none}
+}

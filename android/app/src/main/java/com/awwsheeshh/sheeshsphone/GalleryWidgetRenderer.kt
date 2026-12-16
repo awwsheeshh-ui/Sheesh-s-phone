@@ -43,6 +43,9 @@ import kotlin.math.sin
 class GalleryWidgetRenderer(private val context: Context) {
 
     companion object {
+        /** Width of one header action slot; the layout uses the same 46dp buttons. */
+        const val ACTION_SLOT_DP = 46f
+
         /**
          * Rows + header share for the older list designs (checklist / cards / minimal / habits), derived from the
          * real widget size in design units instead of a fixed 4 / 8 grid: ≈ 11 units per row under a 17 unit header.
@@ -224,11 +227,55 @@ class GalleryWidgetRenderer(private val context: Context) {
         } catch (e: Exception) {
             txt("Widget error", pad, h / 2, 5 * u, tc)
         }
+        // The provider binds three real buttons over this strip; draw them so the bitmap agrees.
+        if (type == "todo" || type == "habit") drawWidgetActions()
         if (zones.isEmpty() && (type == "todo" || type == "habit")) {
             zones.add(Zone(legacyY0.toInt(), null))
             for (i in 0 until rowIds.size) zones.add(Zone(legacyRowH.toInt(), rowIds[i]))
         }
         return Result(bmp, ArrayList(rowIds), ArrayList(zones))
+    }
+
+    /** Settings · Refresh · Add, drawn exactly where the provider's three tap zones sit. */
+    private fun drawWidgetActions() {
+        val slot = ACTION_SLOT_DP * density
+        val bandTop = 4f * density
+        val bandH = 48f * density
+        val right = w - 4f * density
+        val cy = bandTop + bandH / 2f
+        val radius = min(slot * .27f, bandH * .34f)
+        val thin = 1.5f * density
+        val ink = alpha(tc, .9f)
+        // A soft plate keeps the glyphs readable over any design underneath.
+        rr(right - slot * 3, bandTop, right, bandTop + bandH, bandH * .48f, alpha(Color.BLACK, .32f))
+        val first = right - slot * 3 + slot / 2f
+        // Settings: gear (ring + teeth + hub).
+        val gear = radius * .52f
+        ring(first, cy, gear, thin, 100f, ink, alpha(tc, .4f))
+        for (i in 0 until 8) {
+            val a = i * PI / 4
+            line(first + (gear * .8f * cos(a)).toFloat(), cy + (gear * .8f * sin(a)).toFloat(),
+                 first + (gear * 1.42f * cos(a)).toFloat(), cy + (gear * 1.42f * sin(a)).toFloat(), ink, thin * 1.6f)
+        }
+        circle(first, cy, gear * .28f, ink)
+        // Refresh: closed arc + arrow head.
+        val rx = first + slot
+        p.reset(); p.isAntiAlias = true; p.style = Paint.Style.STROKE; p.strokeWidth = thin * 1.7f; p.color = ink; p.strokeCap = Paint.Cap.ROUND
+        c.drawArc(RectF(rx - gear * 1.2f, cy - gear * 1.2f, rx + gear * 1.2f, cy + gear * 1.2f), 45f, 285f, false, p)
+        val tipA = 45.0 * PI / 180.0
+        val tipX = rx + (gear * 1.2f * cos(tipA)).toFloat(); val tipY = cy - (gear * 1.2f * sin(tipA)).toFloat()
+        val head = Path().apply {
+            moveTo(tipX + gear * .5f, tipY - gear * .04f)
+            lineTo(tipX - gear * .3f, tipY - gear * .32f)
+            lineTo(tipX - gear * .02f, tipY + gear * .5f)
+            close()
+        }
+        p.reset(); p.isAntiAlias = true; p.style = Paint.Style.FILL; p.color = ink; c.drawPath(head, p)
+        // Add: plus.
+        val px = first + slot * 2
+        val arm = radius * .8f
+        line(px - arm, cy, px + arm, cy, ink, thin * 2f)
+        line(px, cy - arm, px, cy + arm, ink, thin * 2f)
     }
 
     private fun drawBackground() {
