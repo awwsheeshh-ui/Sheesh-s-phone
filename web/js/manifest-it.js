@@ -80,7 +80,7 @@
     if (!root) return;
     const tabs = [['today', 'Today'], ['intentions', 'Intentions'], ['practice', 'Practice'], ['vision', 'Vision board'], ['journey', 'Journey']];
     root.innerHTML = `<div class="mi-app">
-      <header class="mi-header"><div class="mi-brand"><img src="/assets/manifest-it-logo.svg" alt="" width="42" height="42"><div><p class="mi-kicker">YOUR MIND · YOUR INTENTIONS · YOUR ACTIONS</p><h1>MANIFEST IT<span>!</span></h1></div></div><div class="mi-header-tools"><span class="mi-local-badge"><i></i> ON DEVICE</span><button class="mi-close" data-mi-action="close-app" aria-label="Close Manifest It">×</button></div></header>
+      <header class="mi-header"><div class="mi-brand">${window.SheeshLogos?.img?.('manifest-it', { size: 42, alt: '' }) || ''}<div><p class="mi-kicker">YOUR MIND · YOUR INTENTIONS · YOUR ACTIONS</p><h1>MANIFEST IT<span>!</span></h1></div></div><div class="mi-header-tools"><span class="mi-local-badge"><i></i> ON DEVICE</span><button class="mi-close" data-mi-action="close-app" aria-label="Close Manifest It">×</button></div></header>
       <nav class="mi-tabs" aria-label="Manifest It sections">${tabs.map(([key, label]) => `<button type="button" data-mi-tab="${key}" class="${activeTab === key ? 'is-active' : ''}" aria-current="${activeTab === key ? 'page' : 'false'}">${label}</button>`).join('')}</nav>
       <main class="mi-main">${renderTab()}</main>
       <footer class="mi-footer"><span>${esc(statusMessage || 'Private by design · stored on this device')}</span><span>Intentions support action; they do not guarantee outcomes.</span></footer>

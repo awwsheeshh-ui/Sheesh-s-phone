@@ -23,7 +23,8 @@
         android:orientation="vertical" />
 
     <!-- Three real buttons for list widgets, layered above the list zones: each one carries this
-         widget's identity and its own action, so they never share a generic handler. -->
+         widget's identity and its own action, so they never share a generic handler. The bitmap
+         draws the glyphs only; there is no background plate. -->
     <LinearLayout
         android:id="@+id/gw_actions"
         android:layout_width="wrap_content"
@@ -35,21 +36,21 @@
         android:orientation="horizontal"
         android:visibility="gone">
 
-        <!-- Equal thirds: the strip is only as wide as the buttons it holds, so a
-             small widget never has its title covered by three fixed 46dp slots. -->
+        <!-- Equal thirds at the size the bitmap draws its glyphs, so the strip hugs the
+             icons instead of covering half of a small widget's header. -->
         <FrameLayout
             android:id="@+id/gw_hit_settings"
-            android:layout_width="40dp"
+            android:layout_width="32dp"
             android:layout_height="match_parent" />
 
         <FrameLayout
             android:id="@+id/gw_hit_refresh"
-            android:layout_width="40dp"
+            android:layout_width="32dp"
             android:layout_height="match_parent" />
 
         <FrameLayout
             android:id="@+id/gw_hit_plus"
-            android:layout_width="40dp"
+            android:layout_width="32dp"
             android:layout_height="match_parent" />
     </LinearLayout>
 

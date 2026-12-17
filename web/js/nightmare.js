@@ -76,7 +76,7 @@
   }
 
   function head(title, sub, action) {
-    return '<header class="nm-top"><button class="nm-back" data-back aria-label="Back">‹</button>' + (title === 'NEETMARE' ? '<img class="nm-brand-mark" src="/assets/neetmare-logo.png" alt="" width="48" height="48">' : '') + '<div><h1>' + esc(title) + '</h1><p class="nm-muted">' + esc(sub || '') + '</p></div>' + (action || '') + '</header>';
+    return '<header class="nm-top"><button class="nm-back" data-back aria-label="Back">‹</button>' + (title === 'NEETMARE' ? (window.SheeshLogos?.img?.('neetmare', { size: 48, alt: '', cls: 'nm-brand-mark' }) || '') : '') + '<div><h1>' + esc(title) + '</h1><p class="nm-muted">' + esc(sub || '') + '</p></div>' + (action || '') + '</header>';
   }
 
   function sheet(title, html, onSave, label) {

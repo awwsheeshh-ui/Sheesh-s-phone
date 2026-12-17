@@ -35,7 +35,7 @@ function makeApp({ initial = {}, call } = {}) {
   }) } } };
   window.confirm = () => true; window.alert = () => {}; window.prompt = () => null; window.Capacitor = { Plugins: {} };
   window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
-  for (const file of ['widget-gallery/registry', 'widget-gallery/data', 'widget-gallery/render', 'widget-gallery/render-connected', 'widget-gallery/runtime', 'widget-gallery/home', 'widget-gallery/ui', 'launcher', 'app', 'music', 'goals', 'preferences', 'records-model', 'records', 'lyf-pro-core', 'lyf-pro']) {
+  for (const file of ['logos', 'widget-gallery/registry', 'widget-gallery/data', 'widget-gallery/render', 'widget-gallery/render-connected', 'widget-gallery/runtime', 'widget-gallery/home', 'widget-gallery/ui', 'launcher', 'app', 'music', 'goals', 'preferences', 'records-model', 'records', 'lyf-pro-core', 'lyf-pro']) {
     window.eval(read(`web/js/${file}.js`));
   }
   return { dom, window, errors };
@@ -302,11 +302,13 @@ test('every Shytstore app resolves to its own artwork, bundled with the phone', 
   assert.equal(manifest.apps.filter(a => a.iconUrl).length, manifest.apps.length);
 
   const appJs = read('web/js/app.js');
-  assert.match(appJs, /assets\/store\/lyf-pro\.png/, 'the listing uses the bundled icon');
+  const logos = read('web/js/logos.js');
+  assert.match(logos, /\/\*\n \* The one place an app logo is defined\./, 'one file owns every logo');
+  assert.match(appJs, /const storeIconSrc=a=>window\.SheeshLogos\?\.src\(a\?\.id\)/, 'the listing asks the logo registry');
   assert.match(appJs, /const storeAppIcon=/, 'one resolver decides every listing icon');
   for (const id of ['re-focus', 'lyf-pro', 'griply', 'goals']) {
-    assert.ok(existsSync(`web/assets/store/${id}.png`), `${id} has its own png`);
-    assert.ok(statSync(`web/assets/store/${id}.png`).size > 800, `${id} png is a real image`);
+    assert.ok(existsSync(`web/assets/logos/${id}.png`), `${id} has its own png`);
+    assert.ok(statSync(`web/assets/logos/${id}.png`).size > 800, `${id} png is a real image`);
   }
 });
 
@@ -316,7 +318,7 @@ test('the built-in listings render the artwork instead of a generic glyph', () =
   const view = window.document.getElementById('appStoreView');
   const imgs = [...view.querySelectorAll('img.store-app-logo')].map(i => i.getAttribute('src'));
   assert.ok(imgs.length > 0, 'listings use real images');
-  assert.ok(imgs.every(src => /^assets\/(store\/[a-z0-9-]+\.png|[a-z0-9-]+-logo\.(png|svg))$/.test(src)), 'every icon comes from the app’s own asset');
+  assert.ok(imgs.every(src => /^assets\/logos\/[a-z0-9-]+\.(png|svg)$/.test(src)), 'every icon comes from the one logo file');
   // The Lyf family is deliberately one listing, so its older and current route share the family
   // artwork. Every other app must have a face of its own.
   const byTitle = new Map();
@@ -375,5 +377,8 @@ test('launcher icons and splash screens are built from the one original logo', (
   for (const dir of ['drawable-port-xxxhdpi', 'drawable-land-xxxhdpi']) assert.ok(existsSync(`android/app/src/main/res/${dir}/splash.png`));
   const web = readFileSync('web/assets/sheesh-phone-logo.png');
   assert.equal(web.readUInt32BE(16), web.readUInt32BE(20), 'the in-app logo stays square');
-  assert.match(read('web/index.html'), /assets\/sheesh-phone-logo\.png/, 'the about screen uses the new logo');
+  const registry = read('web/js/logos.js');
+  assert.match(registry, /'sheesh-phone': \{ name: "Sheesh's Phone", file: 'sheesh-phone\.png' \}/, 'the phone logo is registered once');
+  assert.ok(existsSync('web/assets/logos/sheesh-phone.png'), 'the registered file exists');
+  assert.match(read('web/index.html'), /data-logo="sheesh-phone"/, 'the about screen renders that logo');
 });

@@ -410,3 +410,6 @@
     rebalanceTimer=setTimeout(()=>{rebalanceOverflowPages()},500);
   },{passive:true});
 })();
+
+/* Logo tiles are markup-empty until the one logo file fills them. */
+try { window.SheeshLogos?.fill?.(); } catch (_) {}

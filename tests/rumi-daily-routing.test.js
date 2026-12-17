@@ -131,24 +131,22 @@ test('closing the daily screen returns to the home screen', async () => {
  * rather than resurrecting a loose view. */
 test('bubble routes land on the page they are labelled with', async () => {
   const { window, errors } = boot();
-  const opened = []; const pages = [];
+  const opened = [];
   const real = window.ShytphoneOpenApp;
   window.ShytphoneOpenApp = id => { opened.push(id); return real?.(id); };
-  window.RumiAiHub = { show: p => pages.push(p), open: () => {}, page: () => pages.at(-1) };
   const go = async route => {
     window.dispatchEvent(new window.CustomEvent('rumi:open-daily', { detail: { route } }));
     await new Promise(r => setTimeout(r, 10));
   };
 
-  await go('rumi-chat');
-  assert.deepEqual(opened.at(-1), 'orbiAi', 'the chat button opens the Orbi AI app');
-  assert.deepEqual(pages.at(-1), 'chat', 'on its chat page');
-
-  await go('memory');
-  assert.deepEqual(opened.at(-1), 'orbiAi'); assert.deepEqual(pages.at(-1), 'memory', 'memory management is a hub page');
-
   await go('nudges');
-  assert.deepEqual(pages.at(-1), 'nudges', 'and so are the nudge controls');
+  assert.deepEqual(opened.at(-1), 'rumiDaily', 'nudge controls live on the daily screen');
+
+  /* The AI hub is gone: a chat bubble opens the daily screen in place instead
+     of sending the phone to an app that no longer exists. */
+  await go('rumi-chat');
+  assert.equal(opened.includes('orbiAi'), false, 'nothing opens the removed AI app');
+  assert.equal(shown(window, 'rumiDailyView'), true, 'the conversation opens on the daily screen');
 
   await go('todo');
   assert.deepEqual(opened.at(-1), 'todo', 'tasks still go to the todo app');

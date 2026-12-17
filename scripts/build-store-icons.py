@@ -6,7 +6,8 @@ scaled from the app's existing brand asset, and the three apps that never had a
 raster asset get their icon drawn from the mark they already use in their own
 UI (Refocus' green mascot, Lyf Pro's progress ring, Griply's grip bars).
 
-Output: web/assets/store/<app-id>.png (256×256, transparent outside the shape).
+Output: web/assets/logos/<app-id>.png (256×256, transparent outside the shape) — the
+single logo folder every surface reads through web/js/logos.js.
 Run from the repository root:  python3 scripts/build-store-icons.py
 """
 from pathlib import Path
@@ -15,15 +16,17 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "web" / "assets"
-OUT = SRC / "store"
+OUT = SRC / "logos"
 SIZE = 256
 
 # Apps that already ship a raster logo: reuse it verbatim.
 RASTER = {
-    "goals": "goals-logo.png",
-    "nightmare": "neetmare-logo.png",
-    "syllabus-tracker": "syllabus-tracker-logo.png",
-    "music-v2": "music-v2-logo.png",
+    # Goals ships the red mountain-and-flag mark the user supplied; it is already
+    # canonical in web/assets/logos/ and is never re-derived.
+    "goals": "logos/goals.png",
+    "nightmare": "logos/neetmare.png",
+    "syllabus-tracker": "logos/syllabus-tracker.png",
+    "music-v2": "logos/music-v2.png",
 }
 # Apps whose only brand asset is vector: the SVG itself is used in listings, so
 # nothing is generated here on purpose (no stand-in art).

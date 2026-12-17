@@ -7,7 +7,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import com.awwsheeshh.rumi.ai.RumiAiBridge
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -31,9 +30,7 @@ class RumiNudgeWorker(context: Context, params: WorkerParameters) : Worker(conte
     override fun doWork(): Result {
         val app = applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val snapshot = runCatching {
-            JSONObject(RumiAiBridge.contextSnapshot(app) ?: return@runCatching null)
-        }.getOrNull()?.optJSONObject("policy") ?: return Result.success()
+        val snapshot = contextSnapshot(app)?.optJSONObject("policy") ?: return Result.success()
         val settings = parseSettings(snapshot)
         if (!settings.enabled) return Result.success()
 
@@ -84,6 +81,21 @@ class RumiNudgeWorker(context: Context, params: WorkerParameters) : Worker(conte
             .putInt(KEY_SENT_COUNT, count + 1)
             .apply()
         return Result.success()
+    }
+
+    /**
+     * The read-only snapshot the web layer leaves behind, or null.
+     *
+     * The nudge rules and their settings live in the app, not in any model, so
+     * this worker reads the same preferences key it always did. An absent
+     * snapshot means the phone has not opted into proactivity yet: stay silent
+     * rather than guess.
+     */
+    private fun contextSnapshot(app: Context): JSONObject? {
+        val raw = runCatching {
+            app.getSharedPreferences("rumi_ai_context", Context.MODE_PRIVATE).getString("snapshot", null)
+        }.getOrNull() ?: return null
+        return runCatching { JSONObject(raw) }.getOrNull()
     }
 
     private fun dayKey(at: Long, offsetHours: Int): String {

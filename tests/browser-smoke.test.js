@@ -18,7 +18,7 @@ function makeApp({initial={},call,plugins={}}={}) {
     cb(null,defaults[name]||{ok:true});
   })}}};
   window.confirm=()=>true;window.alert=()=>{};window.prompt=()=>null;window.Capacitor={Plugins:plugins};
-  for(const file of ['widget-gallery/registry','widget-gallery/data','widget-gallery/render','widget-gallery/render-connected','widget-gallery/runtime','widget-gallery/home','widget-gallery/ui','launcher','app','music','goals','preferences','records-model','records','lyf-pro-core','lyf-pro'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
+  for(const file of ['logos','widget-gallery/registry','widget-gallery/data','widget-gallery/render','widget-gallery/render-connected','widget-gallery/runtime','widget-gallery/home','widget-gallery/ui','launcher','app','music','goals','preferences','records-model','records','lyf-pro-core','lyf-pro'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
   return {dom,window,errors};
 }
 
@@ -228,7 +228,7 @@ test('Goals cards show compact progress, impact and deadline without a completio
   const d=window.document;d.querySelector('[data-open="goals"]').click();const card=d.querySelector('.lg-card');
   assert.equal(card.querySelector('strong').textContent,'Write daily');assert.equal(card.querySelector('[role=progressbar]').getAttribute('aria-valuenow'),'45');
   assert.match(card.querySelector('.lg-card-impact').textContent,/High/);assert.equal(card.querySelector('.lg-card-deadline').textContent,'1 day left');
-  assert.equal(card.querySelector('[data-goal-toggle]'),null);assert.ok(d.querySelector('.goals-art img').getAttribute('src').endsWith('/assets/goals-logo.png'));
+  assert.equal(card.querySelector('[data-goal-toggle]'),null);assert.ok(d.querySelector('.goals-art img').getAttribute('src').endsWith('assets/logos/goals.png'),'the tile uses the one logo file');
   card.querySelector('[data-goal-open]').click();assert.equal(d.querySelector('.lg-hero-info h2').textContent,'Write daily');assert.ok(d.querySelector('[data-complete]'));
   assert.equal(errors.length,0);dom.window.close();
 });
@@ -653,57 +653,20 @@ test('Rumi report saves a visible Journal page once and remains idempotent on re
   dom.window.close();
 });
 
-test('real DOM: Rumi AI is its own app on the home grid and opens the hub view',()=>{
-  // The round-14 device complaint was exactly this: the hub existed but the
-  // home screen never offered it, so on a phone there was no Rumi AI app to
-  // find. The icon, the label, the route and the launcher listing are all
-  // asserted on the REAL index.html, clicked like a user would.
+test('real DOM: the AI assistants are gone from the home grid, Orbies stay',()=>{
   const {window}=makeApp();
   const d=window.document;
-  const icon=d.querySelector('.app-grid>.app-icon[data-open="orbiAi"]');
-  assert.ok(icon,'the home grid carries a Rumi AI app icon');
-  assert.equal(icon.querySelector('b')?.textContent,'Orbi AI');
-  assert.equal(icon.hidden,false,'and it is on the home screen by default');
-  const hub=d.getElementById('rumiHubView');
-  assert.ok(hub,'the hub view exists in the real home screen');
-  assert.ok(hub.classList.contains('hidden'));
-  icon.click();
-  assert.equal(hub.classList.contains('hidden'),false,'tapping the icon opens the hub');
-  const entry=window.ShytphoneLauncher.apps().find(a=>a.route==='orbiAi');
-  assert.ok(entry,'the launcher/store lists it like any other app');
-  assert.equal(entry.title,'Orbi AI');
-  assert.equal(entry.installed,true);
+  assert.equal(d.querySelector('.app-grid>.app-icon[data-open="orbiAi"]'),null,'no Orbi AI app');
+  assert.equal(d.querySelector('.app-grid>.app-icon[data-open="claudeRumi"]'),null,'no Claude AI app');
+  assert.equal(d.getElementById('rumiHubView'),null,'the AI hub view is gone');
+  assert.equal(d.getElementById('claudeRumiView'),null,'the Claude AI view is gone');
+  assert.equal(window.ShytphoneLauncher.apps().some(a=>a.route==='orbiAi'||a.route==='claudeRumi'),false,
+    'the launcher does not list them either');
+
+  const orbies=d.querySelector('.app-grid>.app-icon[data-open="rumiHome"]');
+  assert.ok(orbies,'the Orbies keep their app');
+  assert.equal(orbies.querySelector('b')?.textContent,'Orbies');
 });
-
-test('real DOM: Rumi AI closes on SheeshNavigateBack (hardware/nav back button)',()=>{
-  const {window}=makeApp();
-  const d=window.document;
-  d.querySelector('.app-grid>.app-icon[data-open="orbiAi"]').click();
-  const hub=d.getElementById('rumiHubView');
-  assert.equal(hub.classList.contains('hidden'),false);
-  const handled=window.SheeshNavigateBack();
-  assert.equal(handled,true,'back button must handle closing Rumi AI');
-  assert.equal(hub.classList.contains('hidden'),true,'Rumi AI must be hidden after back');
-});
-
-test('real DOM: Orbi AI replaces Gemini Rumi and Claude AI remains available',()=>{
-  const {window}=makeApp();
-  const d=window.document;
-
-  const claudeIcon=d.querySelector('.app-grid>.app-icon[data-open="claudeRumi"]');
-  const orbiIcon=d.querySelector('.app-grid>.app-icon[data-open="orbiAi"]');
-  assert.ok(claudeIcon&&orbiIcon,'both icons exist on the home grid');
-  assert.equal(claudeIcon.querySelector('b')?.textContent,'Claude AI');
-  assert.equal(orbiIcon.querySelector('b')?.textContent,'Orbi AI');
-
-  claudeIcon.click();
-  assert.equal(d.getElementById('claudeRumiView').classList.contains('hidden'),false);
-  assert.equal(window.SheeshNavigateBack(),true);
-  assert.equal(d.getElementById('claudeRumiView').classList.contains('hidden'),true);
-  orbiIcon.click();
-  assert.equal(d.getElementById('rumiHubView').classList.contains('hidden'),false);
-});
-
 
 test('real DOM: Lyf Pro Plans reuses structured nested plan pages and items',()=>{
   const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});

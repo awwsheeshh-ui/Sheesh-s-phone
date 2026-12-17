@@ -57,10 +57,6 @@
   const claudeJournalView = document.getElementById('claudeJournalView');
   const journal2View = document.getElementById('journal2View');
   const rumiDailyView=document.getElementById('rumiDailyView');
-  const rumiAiView=document.getElementById('rumiAiView');
-  const rumiChatView=document.getElementById('rumiChatView');
-  const rumiHubView=document.getElementById('rumiHubView');
-  const claudeRumiView=document.getElementById('claudeRumiView');
   const lyfProView = document.getElementById('lyfProView');
   const todoView = document.getElementById('todoView');
   const widgetGalleryView = document.getElementById('widgetGalleryView');
@@ -360,93 +356,6 @@
     window.SheeshPlatform?.syncThemeWithNative?.(theme);
   }
   function savePhoneUi(){scopedStorage.setItem(PHONE_UI_KEY,JSON.stringify(phoneUi));applyPhoneUi();renderPhoneSettings()}
-  /**
-   * The report this device actually produced, or null.
-   *
-   * window.RumiAi only holds a report once the diagnostics screen has been
-   * opened in this session, and this card is rendered on a cold start too — so
-   * reading it alone told a device that had passed the gate twice that it was
-   * "Not verified yet". The persisted copy is the one that survives a restart.
-   */
-  async function gateReport(ai){
-    const live=window.RumiAi?.report?.();
-    if(live&&live.phases)return live;
-    try{
-      const stored=await ai.getAcceptanceReport();
-      if(stored&&stored.ok!==false&&stored.phases)return stored;
-    }catch(_){}
-    return live||null;
-  }
-
-  /**
-   * What passing meant for the plan that ran.
-   *
-   * The offline plan has no download or checksum phase at all, so the single
-   * wording used for both described phases that never executed. A report says
-   * what it ran; the card should not claim more than that.
-   */
-  function gatePassedText(report){
-    const names=(report.phases||[]).map(p=>p&&p.name).filter(Boolean);
-    return names.includes('offline_assertion')
-      ?'Acceptance gate PASSED offline on this device: the network was confirmed down, the CPU engine initialized, the model replied, a validated tool call was executed and answered, and resources were released cleanly.'
-      :'Acceptance gate PASSED on this device: download, checksum, CPU engine init, conversation, validated tool call and clean resource release all succeeded.';
-  }
-
-  // Rumi Local AI card, in the Companion settings tab.
-  // Deliberately independent of renderRumiNativeSettings(), which returns early
-  // when the floating-overlay API is absent: the AI screen must open either way.
-  async function renderRumiAiCard(){
-    const card=document.getElementById('rumiAiCard');
-    if(!card)return;
-    const openBtn=document.getElementById('rumiAiOpenBtn');
-    const gateBtn=document.getElementById('rumiAiGateBtn');
-    const statusEl=document.getElementById('rumiAiStatus');
-    const noteEl=document.getElementById('rumiAiNote');
-    const ai=window.SheeshPlatform?.rumiAi;
-    if(openBtn)openBtn.onclick=()=>{if(window.ShytphoneOpenApp){window.ShytphoneOpenApp('orbiAi');setTimeout(()=>window.RumiAiHub?.show?.('model'),0)}else window.RumiAi?.open?.()};
-    if(gateBtn)gateBtn.onclick=async()=>{
-      if(!window.confirm('The acceptance test runs for several minutes and needs about 2.6 GB of model storage. Continue?'))return;
-      if(window.ShytphoneOpenApp){window.ShytphoneOpenApp('orbiAi');setTimeout(()=>window.RumiAiHub?.show?.('model'),0)}
-      gateBtn.disabled=true;
-      try{await window.RumiAi?.refresh?.();await ai?.runAcceptanceTest({offline:false})}catch(_){}
-      gateBtn.disabled=false;
-    };
-    if(!ai||!ai.isSupported()){
-      if(openBtn)openBtn.disabled=true;
-      if(gateBtn)gateBtn.disabled=true;
-      if(statusEl)statusEl.textContent='Local AI is only available in the Android APK build that ships the RumiAi module.';
-      return;
-    }
-    let status=null,support=null;
-    try{status=await ai.getStatus()}catch(_){}
-    try{support=await ai.isAvailable()}catch(_){}
-    if(statusEl&&status?.ok){
-      const have=Number(status.modelBytesOnDisk||0),need=Number(status.expectedBytes||0);
-      const complete=need>0&&have>=need;
-      statusEl.textContent=`LiteRT-LM ${status.runtimeVersion||'?'} · ${status.backend||'CPU'} backend · `+
-        (complete?`model present (${Math.round(have/(1024*1024))} MiB, checksum-verified)`
-                 :`model not downloaded (${Math.round(have/(1024*1024))} MiB of ${Math.round(need/(1024*1024))} MiB)`) +
-        ` · ${Number(status.availableBytes||0)/(1024*1024*1024).toFixed?.(1)||0} GB free`;
-    }
-    if(noteEl){
-      if(support&&support.supported===false){
-        noteEl.textContent=`Unsupported on this device: ${support.reason||'unknown reason'}. The native library for the pinned runtime cannot load on this ABI, so the model is not offered for download.`;
-        if(openBtn)openBtn.disabled=false;
-        if(gateBtn)gateBtn.disabled=true;
-      }else{
-        const report=await gateReport(ai);
-        noteEl.textContent=report?.restoredFromBackup
-          ?'The stored report was restored from a backup: it did not run on this device, so local AI is still unverified here.'
-          :report
-          ?(report.passed
-            ?gatePassedText(report)
-            :'Acceptance gate DID NOT PASS on this device. Open diagnostics for the phase-by-phase report — the CPU path is the only supported one and GPU acceleration is not claimed.')
-          :'Not verified yet: a passing build is not proof that on-device inference works. The acceptance gate must report PASSED on this device first.';
-      }
-    }
-  }
-  window.addEventListener('rumi-home:settings-open',()=>{renderRumiAiCard().catch(()=>{})});
-
   async function renderRumiNativeSettings(){
     const rumiApi=window.SheeshPlatform?.rumiOverlay;
     const toggle=document.getElementById('rumiNativeToggle');
@@ -1303,18 +1212,10 @@
     fallback:'<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>'
   };
   const storeIcon=(route,cls)=>'<svg viewBox="0 0 24 24" aria-hidden="true"'+(cls?' class="'+cls+'"':'')+'>'+(storeIcons[route]||storeIcons.fallback)+'</svg>';
-  /* Each app's own artwork, bundled with the phone so a listing looks the same
-     offline and online. Keyed by catalog id; in-phone apps fall back to their
-     route. Nothing here is shared between apps and nothing is an emoji. */
-  const StoreIcons={
-    're-focus':'assets/store/re-focus.png','syllabus-tracker':'assets/syllabus-tracker-logo.png',
-    nightmare:'assets/neetmare-logo.png','music-v2':'assets/music-v2-logo.svg',
-    toolbox:'assets/toolbox-logo.svg',notes:'assets/notes-logo.svg',goals:'assets/goals-logo.png',
-    'manifest-it':'assets/manifest-it-logo.svg','lyf-pro':'assets/store/lyf-pro.png',griply:'assets/store/griply.png'
-  };
-  const StoreRouteIcons={records:'syllabus-tracker',refocus:'re-focus',nightmare:'nightmare',musicV2:'music-v2',toolbox:'toolbox',notes:'notes',goals:'goals',manifestIt:'manifest-it',griply:'griply',sheeshLyfPro:'lyf-pro',shytlyf:'lyf-pro'};
-  const storeIconSrc=a=>{const id=String(a?.id||'').replace(/^remote:/,'');const key=StoreIcons[id]?id:StoreRouteIcons[a?.route];return StoreIcons[key]||''};
-  const storeAppIcon=a=>a?.iconUrl?'<img class="store-app-logo" src="'+escapeHtml(a.iconUrl)+'" alt="" loading="lazy">':storeIcon(a.route);
+  /* A listing shows the same logo the home grid shows: js/logos.js owns every
+     app logo, so an app can never look like two different things in the phone. */
+  const storeIconSrc=a=>window.SheeshLogos?.src(a?.id)||window.SheeshLogos?.src(a?.route)||'';
+  const storeAppIcon=a=>{const logo=storeIconSrc(a);return logo?'<img class="store-app-logo" src="'+escapeHtml(logo)+'" alt="" loading="lazy">':a?.iconUrl?'<img class="store-app-logo" src="'+escapeHtml(a.iconUrl)+'" alt="" loading="lazy">':storeIcon(a.route)};
   /* Catalog id -> in-phone route. An app that exists in both places is listed
      once: the in-phone app carries its Android edition. */
   const StoreRoutes={'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare','music-v2':'musicV2','toolbox':'toolbox','notes':'notes','refocus-pro':'refocusPro','griply':'griply'};
@@ -1803,15 +1704,15 @@
 
   function openApp(name) {
     if (name !== 'manifest-it') window.ManifestIt?.close?.();
-    if (name !== 'orbiAi') window.ShytphonePreviousApp = name;
+    window.ShytphonePreviousApp = name;
     window.ShytphoneActiveApp = name;
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();window.SheeshLyfPro?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
+    [galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
     // subscribed behind another view it became a second executor for tool calls
     // the chat was already answering, and two tool-result turns desynced the
     // conversation. Leaving any view drops it; the hub re-opens it per page.
-    try { window.RumiAi?.close?.(); } catch (_) {}    try { window.WidgetGallery?.ui?.close?.(); } catch (_) {}
+    try { window.WidgetGallery?.ui?.close?.(); } catch (_) {}
     if (name === 'appstore') { appStoreView?.classList.remove('hidden'); renderStore(); if(!storeLastRefresh||Date.now()-storeLastRefresh>60000)refreshRemoteStore({silent:true}); }
     if (name === 'toolbox') { toolboxView?.classList.remove('hidden'); window.ToolboxApp?.open?.(); }
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
@@ -1841,14 +1742,6 @@
     if (name === 'nightmare') { nightmareView?.classList.remove('hidden'); window.NightmareApp?.open(); }
     if (name === 'browser') { browserView?.classList.remove('hidden'); openBrowser(); }
     if (name === 'rumiDaily') { rumiDailyView?.classList.remove('hidden'); window.RumiIntegration?.openView?.(); }
-    if (name === 'orbiAi') {
-      rumiHubView?.classList.remove('hidden');
-      runRumiOpen(rumiHubView, 'Orbi AI', () => window.RumiAiHub?.open?.({ page: 'chat' }), () => !!window.RumiAiHub?.open, null, true);
-    }
-    if (name === 'claudeRumi') {
-      claudeRumiView?.classList.remove('hidden');
-      runRumiOpen(claudeRumiView, 'Claude AI', () => window.ClaudeRumiApp?.open?.(claudeRumiView), () => !!window.ClaudeRumiApp?.open, 'claude-rumi:ready');
-    }
     try { tg?.BackButton?.show(); } catch (_) {}
   }
   /* Single Gallery implementation: other scripts (and the share-sheet bridge)
@@ -1876,7 +1769,7 @@
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));    try { window.RumiAi?.close?.(); } catch (_) {}
+    [galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { window.ClaudeRumiApp?.close?.(); } catch (_) {}
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
@@ -1917,7 +1810,7 @@
     if (refocusView && !refocusView.classList.contains('hidden') && window.ShytphoneRefocus?.back?.()) return true;
     if (refocusProView && !refocusProView.classList.contains('hidden') && window.RefocusPro?.back?.()) return true;
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, rumiAiView, rumiChatView, rumiHubView, claudeRumiView].some(v=>v&&!v.classList.contains('hidden'));    if(!anyOpen)return false;
+    const anyOpen=[galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView].some(v=>v&&!v.classList.contains('hidden'));    if(!anyOpen)return false;
     closeApp();
     return true;
   }
@@ -2328,42 +2221,10 @@
   /* ---------- checklist items and emoji ----------
      Notes are written on a phone keyboard, so every formatting idea the user
      asked for is a tap, not a markdown convention they have to remember. */
-  const EMOJI_SET = ['😀','😂','🥹','😍','😎','🤔','😴','🥳','😭','😤','🙃','😇',
-    '❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','✨','🔥','💯',
-    '👍','👎','👏','🙏','💪','🤝','👀','🫶','✅','❌','⚠️','🎉',
-    '📌','📝','📚','🎧','🎵','☀️','🌙','⛅','🌧️','🌈','⭐','🌱',
-    '🍵','☕','🍕','🍫','🏃','🧘','💤','🕒','📅','💡','🔗','🧠'];
-  /* execCommand keeps the caret and the undo stack right, but it can refuse, so
-     a Range fallback puts the same content at the caret anyway. */
-  function insertAtCaret(text, html) {
-    editorContent?.focus();
-    try { if (document.execCommand(html ? 'insertHTML' : 'insertText', false, text)) return true; } catch (_) {}
-    const sel = window.getSelection();
-    const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-    const node = html
-      ? (range ? range.createContextualFragment(text) : document.createRange().createContextualFragment(text))
-      : document.createTextNode(text);
-    if (!range) { editorContent?.appendChild(node); return true; }
-    range.deleteContents(); range.insertNode(node);
-    const last = node.nodeType === 11 ? node.lastChild : node;
-    if (last) { range.setStartAfter(last); range.collapse(true); sel.removeAllRanges(); sel.addRange(range); }
-    return true;
-  }
-  const emojiPop = document.getElementById('emojiPop');
-  if (emojiPop) {
-    emojiPop.innerHTML = EMOJI_SET.map(e => `<button type="button" data-emoji="${e}" aria-label="${e}">${e}</button>`).join('');
-    emojiPop.querySelectorAll('[data-emoji]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        insertAtCaret(btn.dataset.emoji);
-        emojiPop.classList.add('hidden');
-        if (currentNoteId) saveCurrentNote();
-      });
-    });
-  }
-  document.getElementById('fmtEmoji')?.addEventListener('click', () => {
-    emojiPop?.classList.toggle('hidden');
-    editorContent?.focus();
-  });
+  /* Emoji are typed from the phone keyboard — the note field is a normal
+     contenteditable, so Gboard's emoji panel inserts straight into the note.
+     The app does not ship its own palette. */
+
   function bindNoteChecks(root) {
     if (!root) return;
     root.querySelectorAll('.note-check-box').forEach(box => {
