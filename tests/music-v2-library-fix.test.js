@@ -66,9 +66,12 @@ test('the new Music logo is the launcher icon and the Shytstore artwork', () => 
 
   const catalog = JSON.parse(read('store/manifest.json'));
   const entry = catalog.apps.find(app => app.id === 'music-v2');
-  assert.ok(entry.iconUrl.endsWith('web/assets/music-v2-logo.svg'), 'the catalog still points at the logo path');
+  assert.ok(entry.iconUrl.endsWith('web/assets/logos/music-v2.png'), 'the catalog points at the one logo folder');
+  assert.ok(exists('web/assets/logos/music-v2.png'), 'the registered logo exists');
+  assert.ok(read('web/js/logos.js').includes("'music-v2': { name: 'Music v2', file: 'music-v2.png' }"),
+    'the logo registry is the single source');
   const svg = read('web/assets/music-v2-logo.svg');
   assert.match(svg, /<svg[^>]+viewBox="0 0 512 512"/);
-  assert.match(svg, /data:image\/png;base64,[A-Za-z0-9+/=]{500,}/, 'the logo artwork travels with the SVG');
-  assert.ok(exists('web/assets/music-v2-logo.png'), 'and a plain PNG copy exists for anywhere that wants one');
+  assert.match(svg, /data:image\/png;base64,[A-Za-z0-9+/=]{500,}/, 'the original artwork still travels with the SVG');
+  assert.ok(exists('web/assets/music-v2-logo.png'), 'and a plain PNG copy of the original exists');
 });

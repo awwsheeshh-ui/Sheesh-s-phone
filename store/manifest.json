@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-15T19:16:33.121Z",
+  "generatedAt": "2026-12-17T09:16:55.779Z",
   "apps": [
     {
       "id": "re-focus",
@@ -242,7 +242,7 @@
             "id": "manifest-it",
             "version": "1.0.0",
             "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/manifest-it-v1.0.0.json",
-            "sha256": "5db0e3776f4a157a74de1a090a5059efb9efb97802e3d02250eaca9b837465c5"
+            "sha256": "bcccfe8920718d7dc4de7c6a9ee134820cc1f1ba181417d0f035d2a77297690d"
           }
         },
         "android": {

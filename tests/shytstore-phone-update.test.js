@@ -46,7 +46,7 @@ test('the catalog never lists the same app twice', () => {
   const nightmare = manifest.apps.filter(a => a.id === 'nightmare');
   assert.equal(nightmare.length, 1, 'NEETMARE appears once');
   assert.equal(nightmare[0].name, 'NEETMARE', 'the catalog shows the renamed app');
-  assert.match(nightmare[0].iconUrl, /neetmare-logo\.png$/, 'the Shytstore listing carries the new logo');
+  assert.match(nightmare[0].iconUrl, /logos\/neetmare\.png$/, 'the Shytstore listing carries the new logo from the one logo folder');
   assert.equal(nightmare[0].platforms.internal.available, true, 'the Lyf edition stays built in');
   assert.equal(nightmare[0].platforms.android.packageName, 'com.awwsheeshh.neetmare', 'Android is an independent package');
   assert.equal(nightmare[0].platforms.android.available, true, 'Shytstore lists the published signed Android release');
