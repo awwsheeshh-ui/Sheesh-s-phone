@@ -17,7 +17,8 @@ See `docs/MUSIC_PRO.md` -> Data migration. Old keys are never deleted; no upload
 ### Testing
 - `node --test tests/*.test.js`: 651/651 pass (baseline 612/612). `npm run check`: pass.
 - Real Chromium run with real audio: no page errors; viz switching keeps position/queue; spin stops on pause.
-- **Not run:** Android build/APK, on-device notification / lock-screen / Bluetooth / background tests.
+- PR CI passed the standalone Music Pro Android debug APK build. The Shytstore release is version 1.0.3 (versionCode 4); the signed release APK and catalog update are produced by the main-branch workflow after merge.
+- **Not run:** physical-device notification / lock-screen / Bluetooth / background tests or a 10k+ track library test.
 
 ### Known limitations
 No native Android MediaSession service (WebView media session only); WMA/MIDI unsupported; see docs.

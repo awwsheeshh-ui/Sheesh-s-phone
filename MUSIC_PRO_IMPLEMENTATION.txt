@@ -108,7 +108,8 @@ standalone Gradle web bundling, CI path filters, tests) were migrated. Backend a
 
 12. BUILD RESULTS
   Web: no bundler; syntax check passes. Android: not built here. The standalone Gradle task prepareMusicV2Web was updated (musicProView, music-pro-core.js
-  injection point); version.json deliberately NOT bumped (release decision; a pinned test expects 1.0.2).
+  injection point). For the requested Shytstore release, version.json is now 1.0.3 / versionCode 4; the main-branch workflow builds,
+  signs, and publishes the APK and catalog entry after merge. PR CI passed its debug APK build. Physical-device checks remain outstanding.
 
 13. APPLYING THE PATCH
   git clone https://github.com/awwsheeshh-ui/Sheesh-s-phone && cd Sheesh-s-phone && git checkout main
@@ -121,8 +122,8 @@ standalone Gradle web bundling, CI path filters, tests) were migrated. Backend a
   gh pr create --base main --head feature/music-pro \
      --title "Complete Music Pro Transformation — Premium Player, Visualizers, Library & Android Integration" \
      --body-file MUSIC_PRO_PR_BODY.md
-  Attach MUSIC_PRO.patch and MUSIC_PRO_IMPLEMENTATION.txt (PR comment or release asset). Do not merge until the on-device checks in section 11 are done.
-  NOTE: a PR was NOT opened by this change - the environment has no GitHub credentials (read-only clone).
+  PR #145 is open. Physical-device checks in section 11 were not run; the repository owner explicitly requested the Shytstore release
+  before those checks. Treat lock-screen, notification, Bluetooth, background playback, and large-library behavior as unverified.
 
 15. KNOWN LIMITATIONS
   see section 10/11 and docs/MUSIC_PRO.md (WMA/MIDI unsupported; near-gapless not sample-accurate; metadata edits are non-destructive and stored in Music Pro;

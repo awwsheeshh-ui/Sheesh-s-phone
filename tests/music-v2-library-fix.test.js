@@ -44,12 +44,14 @@ test('a failed library scan is reported, not swallowed', () => {
 
 test('the standalone build was bumped so Shytstore picks the fix up', () => {
   const version = JSON.parse(read('music-v2-standalone/version.json'));
-  assert.equal(version.version, '1.0.2');
-  assert.equal(version.versionCode, 3);
-  assert.ok(version.changelog.some(line => /library now loads/i.test(line)), 'the changelog tells the user what changed');
+  assert.equal(version.version, '1.0.3');
+  assert.equal(version.versionCode, 4);
+  assert.ok(version.changelog.some(line => /Music Pro brings Music and Music v2 together/i.test(line)), 'the changelog tells the user what changed');
   // The publish workflow reads this file, so bumping it is the release trigger.
   assert.match(read('.github/workflows/build-music-v2.yml'), /music-v2-standalone\/version\.json/);
   assert.match(read('.github/workflows/build-music-v2.yml'), /reusable-shytstore-publish\.yml/);
+  assert.match(read('.github/workflows/build-music-v2.yml'), /apk-expected-label: 'Music Pro'/);
+  assert.match(read('music-v2-standalone/src/main/res/values/strings.xml'), /<string name="app_name">Music Pro<\/string>/);
 });
 
 test('the new Music logo is the launcher icon and the Shytstore artwork', () => {
