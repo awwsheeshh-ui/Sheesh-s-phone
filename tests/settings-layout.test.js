@@ -97,6 +97,16 @@ for (const theme of ['dark', 'light']) {
   test(`Settings and Orbies text meets WCAG AA contrast in the ${theme} theme`, () => {
     const dom = boot(theme);
     const { window } = dom;
+    // The audit does not mutate the DOM after boot. jsdom recalculates the
+    // entire large stylesheet for every getComputedStyle call, so reuse each
+    // element's snapshot during this audit instead of redoing it for every
+    // descendant and ancestor. Keep other tests uncached because they mutate.
+    const getComputedStyle = window.getComputedStyle.bind(window);
+    const styles = new WeakMap();
+    window.getComputedStyle = element => {
+      if (!styles.has(element)) styles.set(element, getComputedStyle(element));
+      return styles.get(element);
+    };
     const failures = [];
     for (const id of ['settingsView', 'rumiHomeView']) {
       for (const el of window.document.getElementById(id).querySelectorAll('*')) {
