@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T09:16:55.779Z",
+  "generatedAt": "2026-12-17T10:15:42.736Z",
   "apps": [
     {
       "id": "re-focus",
@@ -224,12 +224,13 @@
     {
       "id": "manifest-it",
       "name": "Manifest It",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "Wellness",
       "description": "An offline-first space for intentions, daily writing, affirmations, process visualization, WOOP plans, gratitude, and personal progress.",
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/manifest-it.svg",
       "screenshots": [],
       "changelog": [
+        "Ships the app's current logo artwork, so the store tile and the in-app mark match.",
         "Connect meaningful intentions to small, actionable daily steps.",
         "Practice affirmations, process visualization, WOOP planning, and gratitude.",
         "Keep your writing and personal history on this device; no account required."
@@ -240,9 +241,9 @@
           "status": "available",
           "module": {
             "id": "manifest-it",
-            "version": "1.0.0",
-            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/manifest-it-v1.0.0.json",
-            "sha256": "bcccfe8920718d7dc4de7c6a9ee134820cc1f1ba181417d0f035d2a77297690d"
+            "version": "1.0.1",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/manifest-it-v1.0.1.json",
+            "sha256": "5462981894e2532517e52306db4a337e1ded9580c69a7882897dcc622aa3d695"
           }
         },
         "android": {

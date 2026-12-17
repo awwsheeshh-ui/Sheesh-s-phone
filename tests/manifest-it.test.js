@@ -19,7 +19,7 @@ test('Manifest It is listed as an available offline Shyt Store module', () => {
 });
 
 test('Manifest It Shyt Store bundle matches the catalog SHA-256', () => {
-  const modulePath = 'store/modules/releases/manifest-it-v1.0.0.json';
+  const modulePath = `store/modules/releases/manifest-it-v${appRecord.platforms.internal.module.version}.json`;
   const bytes = fs.readFileSync(new URL(`../${modulePath}`, import.meta.url));
   const digest = createHash('sha256').update(bytes).digest('hex');
   assert.equal(digest, appRecord.platforms.internal.module.sha256);
