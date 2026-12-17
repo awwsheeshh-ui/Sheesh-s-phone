@@ -1,5 +1,3 @@
-# Sheesh's Phone 1.1.440
-
 ## What's new
 
 - **Widgets show one small set of buttons:** the heavy dark plate with three oversized glyphs is gone from every list widget. Settings · Refresh · Add are drawn at the size the designs use, exactly over the three tap zones, so the icon under your finger is the action that runs.
