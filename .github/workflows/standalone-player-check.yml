@@ -34,15 +34,27 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v3
+        with:
+          # The action's default includes the obsolete Android SDK "tools" package.
+          packages: platform-tools
       - name: Install required SDK platform
         env:
           SDK_PACKAGE: ${{ matrix.sdk }}
-        run: sdkmanager "$SDK_PACKAGE"
+        run: |
+          sdkmanager "$SDK_PACKAGE" > "$RUNNER_TEMP/sdk.log" 2>&1 || {
+            tail -c 5000 "$RUNNER_TEMP/sdk.log" | python3 -c 'import sys; s=sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error::" + s)'
+            exit 1
+          }
       - name: Build and test
         working-directory: vendor-players/${{ matrix.player }}
         env:
           GRADLE_TASKS: ${{ matrix.tasks }}
-        run: ./gradlew --no-daemon $GRADLE_TASKS
+        run: |
+          ./gradlew --no-daemon $GRADLE_TASKS > "$RUNNER_TEMP/gradle.log" 2>&1 || {
+            tail -c 8000 "$RUNNER_TEMP/gradle.log" | python3 -c 'import sys; s=sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error::" + s)'
+            exit 1
+          }
+          cat "$RUNNER_TEMP/gradle.log"
       - name: Upload debug APKs
         uses: actions/upload-artifact@v4
         with:
