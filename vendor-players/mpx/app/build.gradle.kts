@@ -75,9 +75,9 @@ android {
             isEnable = true
             reset()
             include("arm64-v8a", "armeabi-v7a")
-            // No universal (fat) APK: each split carries only its own .so files.
-            // armeabi-v7a is NOT dropped — it ships as its own split APK.
-            isUniversalApk = false
+            // Modified for Shytstore: produce one APK containing both ARM ABIs.
+            // This does not add x86 support; verify native libraries before release.
+            isUniversalApk = true
         }
     }
 

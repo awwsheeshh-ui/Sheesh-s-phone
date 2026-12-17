@@ -19,7 +19,8 @@ files have been modified, with comments in the modified sections:
 - `mpx/app/build.gradle.kts`: application ID is `com.awwsheeshh.mpxplayer`;
   disable both upstream self-update flavors because their APK signatures are
   not our signatures; use explicitly supplied Shytstore version properties,
-  rather than accidentally reading the outer repository's Git tags.
+  rather than accidentally reading the outer repository's Git tags; also
+  request a universal APK containing both ARM ABIs. This does not add x86.
 - `next/app/build.gradle.kts`: application ID is
   `com.awwsheeshh.nextplayer`; use the same explicit version properties.
 - Next's `gradle/libs.versions.toml` and Android module build files: compile
@@ -47,7 +48,9 @@ With those prerequisites, preliminary debug checks are:
 ```
 
 `.github/workflows/standalone-player-check.yml` is a debug-only initial CI
-check. The initial run failed in SDK setup; the next run found no SDK 37.0.
+check. MPx debug build and unit tests passed in an earlier run before the
+ARM-universal APK change; that change still needs verification. The initial
+Next run found no SDK 37.0.
 An SDK 36 experiment failed because dependencies require SDK 37. The API
 37.2 configuration has not yet been verified. It intentionally cannot publish. Build version
 properties `-PshytstoreVersionCode=<integer>` and
@@ -63,7 +66,8 @@ provided here.
 - Run both upstream test suites and debug/release builds; inspect actual APK
   package IDs, version codes, signatures and ABI contents. MPx currently builds
   separate ARM APKs, while the existing Shytstore catalog assumes one APK per
-  app. Solve ABI selection or produce a tested universal APK.
+  app. A universal ARM APK is now requested but its contents and installation
+  must be verified; it does not support x86-only devices.
 - Design permanent signing, versioning, verified APK release, checksums and
   source-release procedures. Do not use upstream signing identities or expect
   upstream-signed apps to accept our updates.

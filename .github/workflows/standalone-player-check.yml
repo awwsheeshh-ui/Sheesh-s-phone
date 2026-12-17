@@ -24,9 +24,11 @@ jobs:
           - player: mpx
             sdk: 'platforms;android-36'
             tasks: ':app:testGithubDebugUnitTest :app:assembleGithubDebug'
+            debug-package: 'com.awwsheeshh.mpxplayer'
           - player: next
             sdk: 'platforms;android-37.2'
             tasks: ':app:testDebugUnitTest :app:assembleDebug'
+            debug-package: 'com.awwsheeshh.nextplayer.debug'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -55,6 +57,23 @@ jobs:
             exit 1
           }
           cat "$RUNNER_TEMP/gradle.log"
+      - name: Verify universal debug APK identity and ARM libraries
+        working-directory: vendor-players/${{ matrix.player }}
+        env:
+          EXPECTED_PACKAGE: ${{ matrix.debug-package }}
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find app/build/outputs/apk -type f -name '*universal*debug.apk')
+          test "${#apks[@]}" -eq 1 || { echo '::error::Expected exactly one universal debug APK'; exit 1; }
+          apk="${apks[0]}"
+          analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          actual="$($analyzer manifest application-id "$apk")"
+          test "$actual" = "$EXPECTED_PACKAGE" || { echo "::error::Unexpected application ID: $actual"; exit 1; }
+          test "$($analyzer manifest version-code "$apk")" = 1 || { echo '::error::Unexpected version code'; exit 1; }
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/apk-files.txt"
+          for abi in arm64-v8a armeabi-v7a; do
+            grep -qE "^lib/$abi/[^/]+\\.so$" "$RUNNER_TEMP/apk-files.txt" || { echo "::error::Missing native libraries for $abi"; exit 1; }
+          done
       - name: Upload debug APKs
         uses: actions/upload-artifact@v4
         with:

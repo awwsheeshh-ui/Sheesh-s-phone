@@ -19,6 +19,8 @@ test('MPx cannot offer an incompatible upstream-signed self-update', () => {
   assert.equal((gradle.match(/buildConfigField\("boolean", "SELF_UPDATE_ENABLED", "false"\)/g) || []).length, 2);
   assert.doesNotMatch(gradle, /buildConfigField\("boolean", "SELF_UPDATE_ENABLED", "true"\)/);
   assert.doesNotMatch(gradle, /git", "describe/);
+  assert.match(gradle, /include\("arm64-v8a", "armeabi-v7a"\)/);
+  assert.match(gradle, /isUniversalApk = true/);
 });
 
 test('unbuilt players are not advertised as installable Shytstore apps', () => {
