@@ -43,8 +43,8 @@ import kotlin.math.sin
 class GalleryWidgetRenderer(private val context: Context) {
 
     companion object {
-        /** Width of one header action slot; the layout uses the same 40dp buttons. */
-        const val ACTION_SLOT_DP = 40f
+        /** Width of one header action slot; the layout uses the same 32dp buttons. */
+        const val ACTION_SLOT_DP = 32f
 
         /**
          * Rows + header share for the older list designs (checklist / cards / minimal / habits), derived from the
@@ -237,23 +237,23 @@ class GalleryWidgetRenderer(private val context: Context) {
     }
 
     /**
-     * Settings · Refresh · Add, drawn exactly where the provider's three tap zones sit:
-     * finished.left-to-right matches gw_hit_settings, gw_hit_refresh, gw_hit_plus, so
-     * the icon under the finger is always the action that runs. This is the only place
-     * the header buttons are painted; the list designs leave that space empty.
+     * Settings · Refresh · Add — the only header buttons on the bitmap.
+     *
+     * They used to be a heavy black plate holding three oversized glyphs, sitting
+     * on top of the small icons each design drew for itself, so every widget
+     * showed two sets of buttons. The plate is gone and the glyphs are drawn at
+     * the design's own scale, in the same left-to-right order the provider binds
+     * (gw_hit_settings, gw_hit_refresh, gw_hit_plus) so the icon under a finger is
+     * the action that runs.
      */
     private fun drawWidgetActions() {
-        val bandTop = 3f * density
-        val right = w - 3f * density
-        /* Never wider than the widget: on a 2x2 the three slots shrink together so
-           the title stays readable, and the plate matches the tap zones. */
+        val right = w - 4f * density
         val slot = min(ACTION_SLOT_DP * density, (right - 2f * density) / 3f)
+        val bandTop = 4f * density
         val bandH = min(44f * density, h * .34f)
         val cy = bandTop + bandH / 2f
         val ink = alpha(tc, .92f)
-        // A soft plate keeps the glyphs readable over any design underneath.
-        rr(right - slot * 3, bandTop, right, bandTop + bandH, bandH * .46f, alpha(Color.BLACK, .22f))
-        val sc = min(18f * density, slot * .44f) / 24f
+        val sc = min(15f * density, slot * .52f) / 24f
         iconGear(right - slot * 2.5f, cy, sc, ink)
         iconRefresh(right - slot * 1.5f, cy, sc, ink)
         iconPlus(right - slot * .5f, cy, sc, ink)
@@ -310,7 +310,6 @@ class GalleryWidgetRenderer(private val context: Context) {
     private fun readable(bg: Int) = if (lum(bg) > 0.42) Color.parseColor("#111216") else Color.WHITE
     private val primaryC get() = col(style.optString("primary"), accent)
     private val onPrimary get() = style.optString("headerText").let { if (it.isNotEmpty()) col(it, Color.WHITE) else readable(primaryC) }
-    private val iconC get() = style.optString("iconColor").let { if (it.isNotEmpty()) col(it, onPrimary) else onPrimary }
 
     /** Colour parser that also understands CSS #rrggbbaa. */
     private fun colA(s: String?, d: Int): Int {
@@ -385,10 +384,8 @@ class GalleryWidgetRenderer(private val context: Context) {
         p.reset(); p.isAntiAlias = true; p.style = Paint.Style.FILL; p.color = primaryC; c.drawRect(0f, 0f, w, hh * u, p); c.restore()
         val hf = (if (size == "small") t("headFSmall", 7.6) else t("headF", 8.4)) * u
         val onP = onPrimary
-        val quick = opts.bool("quickAdd", true)
-        val btn = 10.4f * u; val n = if (quick) 3 else 2
-        val actW = n * btn + (n - 1) * .4f * u
-        val actLeft = w - pad * .55f - actW
+        val actW = 3 * min(ACTION_SLOT_DP * density, (w - 6f * density) / 3f)
+        val actLeft = w - 4f * density - actW
         val showChip = opts.bool("count", true) && size != "small" && list.isNotEmpty()
         val chipText = "$remaining"; val chipF = 5.4f * u
         val chipW = if (showChip) measure(chipText, chipF, 700) + chipF * 1.2f else 0f

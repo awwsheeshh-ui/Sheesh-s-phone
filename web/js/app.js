@@ -1303,18 +1303,10 @@
     fallback:'<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>'
   };
   const storeIcon=(route,cls)=>'<svg viewBox="0 0 24 24" aria-hidden="true"'+(cls?' class="'+cls+'"':'')+'>'+(storeIcons[route]||storeIcons.fallback)+'</svg>';
-  /* Each app's own artwork, bundled with the phone so a listing looks the same
-     offline and online. Keyed by catalog id; in-phone apps fall back to their
-     route. Nothing here is shared between apps and nothing is an emoji. */
-  const StoreIcons={
-    're-focus':'assets/store/re-focus.png','syllabus-tracker':'assets/syllabus-tracker-logo.png',
-    nightmare:'assets/neetmare-logo.png','music-v2':'assets/music-v2-logo.svg',
-    toolbox:'assets/toolbox-logo.svg',notes:'assets/notes-logo.svg',goals:'assets/goals-logo.png',
-    'manifest-it':'assets/manifest-it-logo.svg','lyf-pro':'assets/store/lyf-pro.png',griply:'assets/store/griply.png'
-  };
-  const StoreRouteIcons={records:'syllabus-tracker',refocus:'re-focus',nightmare:'nightmare',musicV2:'music-v2',toolbox:'toolbox',notes:'notes',goals:'goals',manifestIt:'manifest-it',griply:'griply',sheeshLyfPro:'lyf-pro',shytlyf:'lyf-pro'};
-  const storeIconSrc=a=>{const id=String(a?.id||'').replace(/^remote:/,'');const key=StoreIcons[id]?id:StoreRouteIcons[a?.route];return StoreIcons[key]||''};
-  const storeAppIcon=a=>a?.iconUrl?'<img class="store-app-logo" src="'+escapeHtml(a.iconUrl)+'" alt="" loading="lazy">':storeIcon(a.route);
+  /* A listing shows the same logo the home grid shows: js/logos.js owns every
+     app logo, so an app can never look like two different things in the phone. */
+  const storeIconSrc=a=>window.SheeshLogos?.src(a?.id)||window.SheeshLogos?.src(a?.route)||'';
+  const storeAppIcon=a=>{const logo=storeIconSrc(a);return logo?'<img class="store-app-logo" src="'+escapeHtml(logo)+'" alt="" loading="lazy">':a?.iconUrl?'<img class="store-app-logo" src="'+escapeHtml(a.iconUrl)+'" alt="" loading="lazy">':storeIcon(a.route)};
   /* Catalog id -> in-phone route. An app that exists in both places is listed
      once: the in-phone app carries its Android edition. */
   const StoreRoutes={'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare','music-v2':'musicV2','toolbox':'toolbox','notes':'notes','refocus-pro':'refocusPro','griply':'griply'};
@@ -2328,42 +2320,10 @@
   /* ---------- checklist items and emoji ----------
      Notes are written on a phone keyboard, so every formatting idea the user
      asked for is a tap, not a markdown convention they have to remember. */
-  const EMOJI_SET = ['😀','😂','🥹','😍','😎','🤔','😴','🥳','😭','😤','🙃','😇',
-    '❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','✨','🔥','💯',
-    '👍','👎','👏','🙏','💪','🤝','👀','🫶','✅','❌','⚠️','🎉',
-    '📌','📝','📚','🎧','🎵','☀️','🌙','⛅','🌧️','🌈','⭐','🌱',
-    '🍵','☕','🍕','🍫','🏃','🧘','💤','🕒','📅','💡','🔗','🧠'];
-  /* execCommand keeps the caret and the undo stack right, but it can refuse, so
-     a Range fallback puts the same content at the caret anyway. */
-  function insertAtCaret(text, html) {
-    editorContent?.focus();
-    try { if (document.execCommand(html ? 'insertHTML' : 'insertText', false, text)) return true; } catch (_) {}
-    const sel = window.getSelection();
-    const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-    const node = html
-      ? (range ? range.createContextualFragment(text) : document.createRange().createContextualFragment(text))
-      : document.createTextNode(text);
-    if (!range) { editorContent?.appendChild(node); return true; }
-    range.deleteContents(); range.insertNode(node);
-    const last = node.nodeType === 11 ? node.lastChild : node;
-    if (last) { range.setStartAfter(last); range.collapse(true); sel.removeAllRanges(); sel.addRange(range); }
-    return true;
-  }
-  const emojiPop = document.getElementById('emojiPop');
-  if (emojiPop) {
-    emojiPop.innerHTML = EMOJI_SET.map(e => `<button type="button" data-emoji="${e}" aria-label="${e}">${e}</button>`).join('');
-    emojiPop.querySelectorAll('[data-emoji]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        insertAtCaret(btn.dataset.emoji);
-        emojiPop.classList.add('hidden');
-        if (currentNoteId) saveCurrentNote();
-      });
-    });
-  }
-  document.getElementById('fmtEmoji')?.addEventListener('click', () => {
-    emojiPop?.classList.toggle('hidden');
-    editorContent?.focus();
-  });
+  /* Emoji are typed from the phone keyboard — the note field is a normal
+     contenteditable, so Gboard's emoji panel inserts straight into the note.
+     The app does not ship its own palette. */
+
   function bindNoteChecks(root) {
     if (!root) return;
     root.querySelectorAll('.note-check-box').forEach(box => {

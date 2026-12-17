@@ -45,6 +45,7 @@
 #settingsView .updater-actions button{padding:9px 12px;font-size:13px}
 #settingsView .updater-note,#settingsView .updater-meta{font-size:11.5px;line-height:1.35}
 </style>
+<link rel="stylesheet" href="/css/settings.css">
 </head>
 <body>
 <main class="device">
@@ -115,10 +116,10 @@
           <button class="app-icon" data-open="about">
             <span class="app-art tools-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="15" width="36" height="26" rx="5"/><path d="M17 15v-5a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5M6 25h36M20 25v4h8v-4"/></svg></span><b>Tools</b>
           </button>
-          <button class="app-icon" data-open="records"><span class="app-art records-art"><img src="/assets/syllabus-tracker-logo.png" alt="" width="58" height="58" loading="lazy"></span><b>Syllabus Tracker</b></button>
-          <button class="app-icon" data-open="nightmare"><span class="app-art nightmare-art"><img src="/assets/neetmare-logo.png" alt="" width="58" height="58" loading="lazy"></span><b>NEETMARE</b></button>
-          <button class="app-icon" data-open="goals"><span class="app-art goals-art"><img src="/assets/goals-logo.png" alt=""></span><b>Goals</b></button>
-          <button class="app-icon" data-open="manifest-it"><span class="app-art manifest-it-art"><img src="/assets/manifest-it-logo.svg" alt="" width="58" height="58" loading="lazy"></span><b>Manifest It</b></button>
+          <button class="app-icon" data-open="records"><span class="app-art records-art" data-logo="syllabus-tracker" role="img" aria-label="Syllabus Tracker"></span><b>Syllabus Tracker</b></button>
+          <button class="app-icon" data-open="nightmare"><span class="app-art nightmare-art" data-logo="neetmare" role="img" aria-label="NEETMARE"></span><b>NEETMARE</b></button>
+          <button class="app-icon" data-open="goals"><span class="app-art goals-art" data-logo="goals" role="img" aria-label="Goals"></span><b>Goals</b></button>
+          <button class="app-icon" data-open="manifest-it"><span class="app-art manifest-it-art" data-logo="manifest-it" role="img" aria-label="Manifest It"></span><b>Manifest It</b></button>
           <button class="app-icon" data-open="refocus"><span class="app-art refocus-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 6h22M13 42h22"/><path d="M15 6c0 9 6 12 9 18-3 6-9 9-9 18M33 6c0 9-6 12-9 18 3 6 9 9 9 18"/><path d="M19 38c3-3 7-3 10 0" fill="currentColor" stroke="none"/></svg></span><b>Re-Focus</b></button>
           <button class="app-icon" data-open="refocusPro" aria-label="Open Re-Focus Pro"><span class="app-art refocus-pro-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h20M14 43h20"/><path d="M17 5c0 8 5 10 7 19-2 9-7 11-7 19M31 5c0 8-5 10-7 19 2 9 7 11 7 19"/><circle cx="24" cy="24" r="3.4" fill="#a6ea6f" stroke="none"/></svg></span><b>Re-Focus Pro</b></button>
           <button class="app-icon" data-open="shytlyf">
@@ -471,11 +472,11 @@
   </section>
   <section class="app-view hidden" id="settingsView">
     <div class="settings-screen">
-      <header class="settings-header"><button class="back-btn" data-close aria-label="Back to launcher">←</button><div><p class="eyebrow">PHONE</p><h2>Settings</h2></div></header>
+      <header class="settings-header"><button class="back-btn" data-close aria-label="Back to launcher">←</button><span class="settings-hero-mark" data-logo="sheesh-phone" role="img" aria-label="Sheesh's Phone"></span><div><p class="eyebrow">SHEESH'S PHONE</p><h2>Settings</h2></div></header>
       <section class="settings-card"><span class="settings-icon">◐</span><div><strong>Appearance</strong><small>Choose your app theme</small></div><button type="button" id="themeToggle" class="settings-toggle" role="switch" aria-checked="false"><span></span></button></section>
       <h3 class="sc-settings-title">About &amp; Updates</h3>
       <section class="sc-settings-card updater-card" id="updaterCard">
-        <div class="updater-heading"><span class="updater-mark updater-mark-logo"><img src="/assets/sheesh-phone-logo.png" alt="" width="42" height="42" loading="lazy"></span><div><strong>Sheesh's Phone Updates</strong><small>Installed <b id="updateCurrentVersion">Checking…</b> · Latest <b id="updateLatestVersion">—</b></small></div></div>
+        <div class="updater-heading"><span class="updater-mark updater-mark-logo" data-logo="sheesh-phone" role="img" aria-label="Sheesh's Phone"></span><div><strong>Sheesh's Phone Updates</strong><small>Installed <b id="updateCurrentVersion">Checking…</b> · Latest <b id="updateLatestVersion">—</b></small></div></div>
         <p id="updateStatus" class="updater-status" role="status" aria-live="polite">Release checks contact GitHub only. Downloads are verified on this device.</p>
         <div class="updater-progress-wrap hidden" id="updateProgressWrap"><div class="updater-progress-label"><span id="updateProgressText">Preparing download…</span><b id="updateProgressPercent">0%</b></div><progress id="updateProgress" max="100" value="0"></progress><small id="updateByteProgress"></small></div>
         <div class="updater-actions"><button type="button" class="updater-primary" id="updateCheckButton">Check for Updates</button><button type="button" id="updateDownloadButton" class="hidden">Download Update</button><button type="button" id="updateCancelButton" class="hidden">Cancel Download</button><button type="button" id="updateRetryButton" class="hidden">Retry Download</button><button type="button" id="updateInstallButton" class="hidden">Install Update</button><button type="button" id="updateNotificationsButton">Enable notifications</button></div>
@@ -865,7 +866,7 @@
   <section class="app-view hidden" id="aboutView">
     <div class="about-wrap">
       <button class="back-btn" data-close>←</button>
-      <div class="about-brand"><img class="about-logo" src="/assets/sheesh-phone-logo.png" alt="Sheesh's Phone logo" width="96" height="96">
+      <div class="about-brand"><span class="about-logo" data-logo="sheesh-phone" role="img" aria-label="Sheesh's Phone logo"></span>
         <h2>Sheesh's Phone</h2>
       </div>
       <p>Your standalone, offline-first personal digital space.</p>
@@ -928,7 +929,7 @@
     </div>
     <div class="editor-body" id="editorBody">
       <div class="editor-title" id="editorTitle" contenteditable="true" data-placeholder="Title"></div>
-      <div class="editor-content" id="editorContent" contenteditable="true" data-placeholder="Note"></div>
+      <div class="editor-content" id="editorContent" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" autocorrect="on" autocapitalize="sentences" inputmode="text" data-placeholder="Note"></div>
     </div>
     <div class="note-history-controls" aria-label="Undo and redo">
       <button type="button" id="noteUndo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-2"/></svg></button>
@@ -947,9 +948,7 @@
         <button type="button" data-cmd="formatBlock" data-val="h3">H3</button>
         <button type="button" id="fmtLink" title="Link">🔗</button>
         <button type="button" id="fmtImage" title="Attach image">🖼</button>
-        <button type="button" id="fmtEmoji" title="Emoji" aria-label="Insert emoji">😊</button>
         <div class="text-color-row" id="textColorRow"></div>
-        <div class="emoji-pop hidden" id="emojiPop" role="group" aria-label="Emoji"></div>
       </div>
       <input type="file" id="noteImageInput" accept="image/*" hidden>
       <button class="format-fab" id="formatFab">Aa</button>
@@ -1150,6 +1149,7 @@
 <script src="/js/widget-gallery/ui.js"></script>
 <script src="/js/launcher-edit.js"></script>
 <script src="/js/launcher.js"></script>
+<script src="/js/logos.js"></script>
 <script src="/js/app.js"></script>
 <script src="/js/griply-core.js"></script>
 <script src="/js/griply-app.js"></script>

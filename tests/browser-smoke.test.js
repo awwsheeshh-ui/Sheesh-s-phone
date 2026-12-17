@@ -18,7 +18,7 @@ function makeApp({initial={},call,plugins={}}={}) {
     cb(null,defaults[name]||{ok:true});
   })}}};
   window.confirm=()=>true;window.alert=()=>{};window.prompt=()=>null;window.Capacitor={Plugins:plugins};
-  for(const file of ['widget-gallery/registry','widget-gallery/data','widget-gallery/render','widget-gallery/render-connected','widget-gallery/runtime','widget-gallery/home','widget-gallery/ui','launcher','app','music','goals','preferences','records-model','records','lyf-pro-core','lyf-pro'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
+  for(const file of ['logos','widget-gallery/registry','widget-gallery/data','widget-gallery/render','widget-gallery/render-connected','widget-gallery/runtime','widget-gallery/home','widget-gallery/ui','launcher','app','music','goals','preferences','records-model','records','lyf-pro-core','lyf-pro'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
   return {dom,window,errors};
 }
 
@@ -228,7 +228,7 @@ test('Goals cards show compact progress, impact and deadline without a completio
   const d=window.document;d.querySelector('[data-open="goals"]').click();const card=d.querySelector('.lg-card');
   assert.equal(card.querySelector('strong').textContent,'Write daily');assert.equal(card.querySelector('[role=progressbar]').getAttribute('aria-valuenow'),'45');
   assert.match(card.querySelector('.lg-card-impact').textContent,/High/);assert.equal(card.querySelector('.lg-card-deadline').textContent,'1 day left');
-  assert.equal(card.querySelector('[data-goal-toggle]'),null);assert.ok(d.querySelector('.goals-art img').getAttribute('src').endsWith('/assets/goals-logo.png'));
+  assert.equal(card.querySelector('[data-goal-toggle]'),null);assert.ok(d.querySelector('.goals-art img').getAttribute('src').endsWith('assets/logos/goals.png'),'the tile uses the one logo file');
   card.querySelector('[data-goal-open]').click();assert.equal(d.querySelector('.lg-hero-info h2').textContent,'Write daily');assert.ok(d.querySelector('[data-complete]'));
   assert.equal(errors.length,0);dom.window.close();
 });

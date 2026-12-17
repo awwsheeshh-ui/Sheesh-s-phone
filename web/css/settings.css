@@ -1,0 +1,226 @@
+/* Settings — Sheesh's Lyf Pro's design language, applied to the phone.
+ *
+ * Same family as #lyfProView: warm paper (or deep ink at night), serif headings,
+ * one teal brand colour, terracotta as the single accent, 20px cards with a
+ * hairline instead of heavy shadows. Nothing here is global: every rule is
+ * scoped to #settingsView, so the rest of the phone keeps its own look.
+ */
+#settingsView{
+  --st-bg:#f4f0e8;
+  --st-surface:#fffdf8;
+  --st-surface2:#ece6da;
+  --st-ink:#17211f;
+  --st-ink2:#56625f;
+  --st-ink3:#8a948f;
+  --st-line:#17211f1f;
+  --st-brand:#0f766e;
+  --st-brand-ink:#fff;
+  --st-accent:#c2410c;
+  --st-ok:#15803d;
+  --st-warn:#b45309;
+  --st-bad:#b91c1c;
+  --st-radius:20px;
+  background:
+    radial-gradient(120% 60% at 100% 0%, #0f766e14, transparent 60%),
+    radial-gradient(90% 50% at 0% 8%, #c2410c10, transparent 55%),
+    var(--st-bg);
+  color:var(--st-ink);
+  font-family:ui-sans-serif,"Inter","Segoe UI",system-ui,sans-serif;
+}
+body:not([data-theme="light"]) #settingsView{
+  --st-bg:#0e1514;
+  --st-surface:#16201e;
+  --st-surface2:#1e2b28;
+  --st-ink:#eef3ef;
+  --st-ink2:#a5b3ae;
+  --st-ink3:#74847e;
+  --st-line:#eef3ef1f;
+  --st-brand:#2dd4bf;
+  --st-brand-ink:#04211d;
+  --st-accent:#fb923c;
+  --st-ok:#4ade80;
+  --st-warn:#fbbf24;
+  --st-bad:#f87171;
+  background:
+    radial-gradient(120% 60% at 100% 0%, #2dd4bf1f, transparent 60%),
+    radial-gradient(90% 50% at 0% 8%, #fb923c14, transparent 55%),
+    var(--st-bg);
+}
+#settingsView .settings-screen{width:min(100%,640px);margin:0 auto;padding:max(6px,env(safe-area-inset-top)) 16px 120px}
+
+/* ---------------------------------------------------------------- header */
+#settingsView .settings-header{display:flex;align-items:center;gap:12px;padding:4px 0 18px}
+#settingsView .settings-header .back-btn{
+  width:42px;height:42px;flex:none;border-radius:14px;border:1px solid var(--st-line);
+  background:var(--st-surface);color:var(--st-ink);display:grid;place-items:center;font-size:18px;
+  transition:transform .15s,background .2s;
+}
+#settingsView .settings-header .back-btn:active{transform:scale(.94)}
+#settingsView .settings-header h2{
+  font-family:ui-serif,Georgia,"Times New Roman",serif;font-weight:600;letter-spacing:-.015em;
+  font-size:30px;line-height:1.05;margin:2px 0 0;color:var(--st-ink);
+}
+#settingsView .settings-header .eyebrow{
+  margin:0;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--st-ink3);font-weight:800;
+}
+
+/* --------------------------------------------------------------- sections */
+#settingsView .sc-settings-title{
+  display:flex;align-items:center;gap:9px;
+  margin:26px 2px 10px;font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--st-ink3);
+}
+#settingsView .sc-settings-title::after{content:"";flex:1;height:1px;background:var(--st-line)}
+#settingsView .sc-settings-title:first-of-type{margin-top:4px}
+
+/* ------------------------------------------------------------------ cards */
+#settingsView .settings-card,
+#settingsView .sc-settings-card,
+#settingsView .updater-card{
+  position:relative;background:var(--st-surface);border:1px solid var(--st-line);
+  border-radius:var(--st-radius);box-shadow:0 1px 2px #17211f0a,0 10px 26px #17211f08;
+  color:var(--st-ink);
+}
+body:not([data-theme="light"]) #settingsView .settings-card,
+body:not([data-theme="light"]) #settingsView .sc-settings-card,
+body:not([data-theme="light"]) #settingsView .updater-card{
+  background:var(--st-surface);border-color:var(--st-line);box-shadow:0 1px 2px #0006,0 10px 26px #0004;
+}
+#settingsView .settings-card{
+  grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:14px;
+  padding:14px 16px;margin:0 0 10px;border-radius:18px;
+}
+#settingsView .settings-card strong{font-size:14.5px;font-weight:700;color:var(--st-ink)}
+#settingsView .settings-card small{font-size:11.5px;line-height:1.45;color:var(--st-ink2)}
+#settingsView .settings-icon{
+  width:44px;height:44px;border-radius:14px;font-size:19px;
+  background:color-mix(in srgb,var(--st-brand) 14%,transparent);
+  color:var(--st-brand);border:1px solid color-mix(in srgb,var(--st-brand) 22%,transparent);
+}
+body[data-theme="light"] #settingsView .settings-icon{background:color-mix(in srgb,var(--st-brand) 12%,transparent);color:var(--st-brand)}
+#settingsView .sc-settings-card{padding:16px;margin:0 0 12px}
+#settingsView .sc-settings-card>div>strong,
+#settingsView .sc-settings-card strong{color:var(--st-ink)}
+#settingsView .sc-settings-card small{color:var(--st-ink2)}
+#settingsView .settings-card:active,#settingsView .sc-settings-card:active{transform:none}
+
+/* ---------------------------------------------------------------- buttons */
+#settingsView button{
+  font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:transform .14s,filter .2s,background .2s,border-color .2s;
+}
+#settingsView button:active{transform:scale(.97)}
+#settingsView .settings-action,
+#settingsView .sc-btn-row button,
+#settingsView .backup-mini-btn{
+  min-height:40px;padding:9px 15px;border-radius:13px;
+  border:1px solid color-mix(in srgb,var(--st-brand) 45%,transparent);
+  background:color-mix(in srgb,var(--st-brand) 10%,transparent);
+  color:var(--st-brand);font-weight:750;font-size:12.5px;letter-spacing:.01em;
+}
+#settingsView .settings-action:hover,
+#settingsView .sc-btn-row button:hover{background:color-mix(in srgb,var(--st-brand) 18%,transparent)}
+#settingsView #updateCheckButton,
+#settingsView .updater-primary,
+#settingsView .sc-btn-row button.primary{
+  background:var(--st-brand);border-color:transparent;color:var(--st-brand-ink);
+  box-shadow:0 6px 16px color-mix(in srgb,var(--st-brand) 30%,transparent);
+}
+#settingsView .updater-actions button{min-height:42px;border-radius:13px;font-size:12.5px}
+#settingsView .updater-actions button:not(.updater-primary){
+  background:var(--st-surface2);border:1px solid var(--st-line);color:var(--st-ink);
+}
+#settingsView .sc-btn-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#settingsView .sc-btn-row button{width:100%;white-space:normal;line-height:1.2}
+@media(max-width:380px){#settingsView .sc-btn-row{grid-template-columns:1fr}}
+
+/* ---------------------------------------------------------------- toggles */
+#settingsView .settings-toggle{
+  width:48px;height:28px;border-radius:999px;border:1px solid var(--st-line);
+  background:color-mix(in srgb,var(--st-ink) 12%,transparent);box-shadow:none;
+}
+#settingsView .settings-toggle span{
+  top:3px;left:3px;width:20px;height:20px;background:var(--st-surface);box-shadow:0 1px 3px #0004;
+}
+#settingsView .settings-toggle.is-on{
+  background:var(--st-brand);border-color:transparent;
+  box-shadow:0 4px 12px color-mix(in srgb,var(--st-brand) 34%,transparent);
+}
+#settingsView .settings-toggle.is-on span{transform:translateX(20px);background:var(--st-brand-ink)}
+
+/* ------------------------------------------------------- segmented + pills */
+#settingsView .sc-seg{
+  display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--st-surface2);border:1px solid var(--st-line);
+}
+#settingsView .sc-seg button{
+  flex:1;min-width:0;min-height:34px;border:0;border-radius:11px;background:transparent;
+  color:var(--st-ink2);font-weight:700;font-size:12px;
+}
+#settingsView .sc-seg button.is-on{background:var(--st-surface);color:var(--st-ink);box-shadow:0 1px 3px #17211f14}
+body:not([data-theme="light"]) #settingsView .sc-seg button.is-on{background:color-mix(in srgb,var(--st-brand) 18%,transparent);color:var(--st-ink)}
+#settingsView .rumi-perm-pill{
+  border-radius:999px;padding:5px 10px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+  background:color-mix(in srgb,var(--st-brand) 12%,transparent);color:var(--st-brand);
+  border:1px solid color-mix(in srgb,var(--st-brand) 26%,transparent);
+}
+
+/* ------------------------------------------------------------- form fields */
+#settingsView input[type="text"],
+#settingsView input[type="email"],
+#settingsView input[type="password"],
+#settingsView input[type="number"],
+#settingsView input[type="time"],
+#settingsView select,
+#settingsView textarea{
+  background:var(--st-surface2);border:1px solid var(--st-line);border-radius:13px;
+  color:var(--st-ink);padding:11px 13px;font-size:13px;min-height:44px;
+}
+#settingsView input::placeholder,#settingsView textarea::placeholder{color:var(--st-ink3)}
+#settingsView label{color:var(--st-ink2)}
+
+/* ------------------------------------------------------ updater + backups */
+#settingsView .updater-card{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--st-brand) 10%,var(--st-surface)),var(--st-surface));border:1px solid var(--st-line);
+}
+body[data-theme="light"] #settingsView .updater-card{
+  background:linear-gradient(145deg,#fbfff8,var(--st-surface))!important;color:var(--st-ink)!important;border-color:var(--st-line)!important;
+}
+#settingsView .updater-mark{background:linear-gradient(135deg,var(--st-brand),var(--st-accent))!important;border-radius:15px;overflow:hidden}
+#settingsView .updater-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+#settingsView .updater-actions #updateCheckButton{grid-column:1/-1}
+#settingsView .updater-status,#settingsView .updater-last-check,#settingsView .updater-footnote{color:var(--st-ink2)!important}
+#settingsView .updater-changelog,#settingsView .updater-progress-wrap{
+  background:var(--st-surface2)!important;color:var(--st-ink)!important;border:1px solid var(--st-line)!important;border-radius:14px;
+}
+#settingsView .updater-changelog strong,#settingsView .updater-changelog p{color:var(--st-ink)!important}
+#settingsView .updater-toggle,#settingsView .rumi-toggle-row{border-color:var(--st-line)}
+#settingsView .rumi-toggle-row{border-top:1px solid var(--st-line)}
+#settingsView .rumi-toggle-row b{color:var(--st-ink)}
+#settingsView .rumi-toggle-row small{color:var(--st-ink2)}
+#settingsView .backup-meta-grid>div{background:var(--st-surface2);border:1px solid var(--st-line);border-radius:14px;padding:10px}
+#settingsView .backup-meta-grid span{color:var(--st-ink3)}
+#settingsView .backup-meta-grid b{color:var(--st-ink)}
+#settingsView .backup-list .backup-row,#settingsView .backup-item{border-color:var(--st-line);background:var(--st-surface2)}
+#settingsView .backup-cloud-field input{margin-top:6px}
+#settingsView .backup-cloud-note,#settingsView .updater-footnote{color:var(--st-ink3)}
+
+/* -------------------------------------------------------------- containers */
+#settingsView .settings-group{
+  border:1px solid var(--st-line);border-radius:var(--st-radius);background:var(--st-surface);
+  box-shadow:0 1px 2px #17211f0a,0 10px 26px #17211f08;overflow:hidden;margin-bottom:12px;
+}
+#settingsView .settings-group>summary{color:var(--st-ink);font-weight:750;padding:15px 16px}
+#settingsView .settings-group>summary::after{color:var(--st-ink3)}
+#settingsView .settings-group[open]>summary{border-bottom:1px solid var(--st-line)}
+#settingsView .settings-group>.settings-card,
+#settingsView .settings-group>.sc-settings-card,
+#settingsView .settings-group>.updater-card{box-shadow:none;border-radius:14px;margin:10px 12px}
+body[data-theme="light"] #settingsView .settings-group{background:var(--st-surface);border-color:var(--st-line)}
+
+/* The phone's own mark, from the one logo file. */
+#settingsView .settings-hero-mark{
+  width:42px;height:42px;flex:none;border-radius:14px;overflow:hidden;
+  background:var(--st-surface2);border:1px solid var(--st-line);
+  box-shadow:0 1px 2px #17211f0d;
+}
+#settingsView .settings-hero-mark img{width:100%;height:100%;object-fit:cover;display:block}

@@ -32,10 +32,12 @@ test('the TRACKER logo is the app icon in the launcher and the store', () => {
   const bytes = fs.readFileSync(path.join(ROOT, 'web/assets/syllabus-tracker-logo.png'));
   assert.equal(bytes.subarray(1, 4).toString('ascii'), 'PNG', 'logo is a real PNG');
   assert.ok(bytes.length > 4000 && bytes.length < 400000, 'logo is a sensible size');
-  assert.match(html, /<img src="\/assets\/syllabus-tracker-logo\.png"/, 'launcher tile renders the logo');
+  assert.match(html, /data-logo="syllabus-tracker"/, 'launcher tile renders the logo from the one logo file');
+  assert.match(fs.readFileSync(path.join(ROOT, 'web/js/logos.js'), 'utf8'), /'syllabus-tracker': \{ name: 'Syllabus Tracker', file: 'syllabus-tracker\.png' \}/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'web/assets/logos/syllabus-tracker.png')), 'the registered logo file exists');
   const start = html.lastIndexOf('<button', html.indexOf('data-open="records"'));
   const tile = html.slice(start, html.indexOf('</button>', html.indexOf('data-open="records"')) + 9);
-  assert.match(tile, /<img/, 'the tracker tile uses the published logo');
+  assert.match(tile, /data-logo="syllabus-tracker"/, 'the tracker tile uses the published logo through the registry');
   assert.doesNotMatch(tile, /<svg/, 'no emoji or placeholder art in the tracker tile');
 
   const entry = manifest.apps.find(app => app.id === 'syllabus-tracker');
@@ -243,7 +245,7 @@ test('the Shytstore catalog lists Syllabus Tracker independently', () => {
 test('Shytstore shows per-app identity, updates with a changelog, and keeps progress', () => {
   assert.match(appJs, /const StoreRoutes=\{'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare'/, 'remote apps map to their own in-phone route');
   assert.match(appJs, /'syllabus-tracker':'records'/, 'the tracker stays one listing, joined to its Android build');
-  assert.match(appJs, /const storeAppIcon=a=>a\?\.iconUrl/, 'a published logo is used when present');
+  assert.match(appJs, /const storeAppIcon=a=>\{const logo=storeIconSrc\(a\);/, 'the registry answers first, a published logo second');
   assert.match(appJs, /function storeUpdateSheet\(app,proceed\)/, 'changelog dialog exists');
   assert.match(appJs, /android\.changelog/, 'changelog comes from the catalog');
   assert.match(appJs, /if\(android\.installed\)\{storeUpdateSheet\(listing,startInstall\);return\}/, 'updates always show the changelog first');
