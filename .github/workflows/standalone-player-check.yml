@@ -28,10 +28,12 @@ jobs:
           - player: mpx
             sdk: 'platforms;android-36'
             tasks: ':app:testGithubDebugUnitTest :app:assembleGithubDebug'
+            release-task: ':app:assembleGithubRelease'
             debug-package: 'com.awwsheeshh.mpxplayer'
           - player: next
             sdk: 'platforms;android-37.2'
             tasks: ':app:testDebugUnitTest :app:assembleDebug'
+            release-task: ':app:assembleRelease'
             debug-package: 'com.awwsheeshh.nextplayer.debug'
     steps:
       - uses: actions/checkout@v4
@@ -61,6 +63,18 @@ jobs:
             exit 1
           }
           cat "$RUNNER_TEMP/gradle.log"
+      # Release compilation catches R8/resource-shrinking failures that debug
+      # builds cannot. These outputs are unsigned and must never be published.
+      - name: Validate unsigned release build
+        working-directory: vendor-players/${{ matrix.player }}
+        env:
+          RELEASE_TASK: ${{ matrix.release-task }}
+        run: |
+          ./gradlew --no-daemon "$RELEASE_TASK" > "$RUNNER_TEMP/release-gradle.log" 2>&1 || {
+            tail -c 8000 "$RUNNER_TEMP/release-gradle.log" | python3 -c 'import sys; s=sys.stdin.read().replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error::" + s)'
+            exit 1
+          }
+          cat "$RUNNER_TEMP/release-gradle.log"
       - name: Verify universal debug APK identity and ARM libraries
         working-directory: vendor-players/${{ matrix.player }}
         env:
@@ -82,5 +96,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.player }}-debug-apks
-          path: vendor-players/${{ matrix.player }}/app/build/outputs/apk/**/*.apk
+          path: vendor-players/${{ matrix.player }}/app/build/outputs/apk/**/*debug.apk
           if-no-files-found: error
