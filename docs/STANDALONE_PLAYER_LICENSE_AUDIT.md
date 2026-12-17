@@ -23,15 +23,26 @@ patches, build instructions and applicable notices for that build.
 ## Third-party / native review findings
 
 - MPx declares `io.github.abdallahmehiz:mpv-android-lib:0.1.12` plus other
-  dependencies. Its README identifies mpv and mpv-android. The exact AAR,
-  bundled native components, their corresponding source, build options and
-  complete notices have **not** been verified. MPx's `LegalLicensesDialog`
-  uses upstream localizable legal text; its completeness has not been proven.
+  dependencies. Its README identifies mpv and mpv-android. The artifact's
+  published metadata identifies <https://github.com/abdallahmehiz/mpv-android>
+  as its source; upstream tag `v0.1.12` resolves to commit
+  `96c3507c5fc8eedbf5fff458101cad794392eca7` and GitHub identifies that
+  repository's license as MIT. This does **not** establish the licenses or
+  exact corresponding source of all bundled mpv/native libraries. The actual
+  AAR, bundled native components, build options and complete notices remain
+  unverified. MPx's `LegalLicensesDialog` uses upstream localizable legal text;
+  its completeness has not been proven.
 - Next Player declares the `nextlib` Media3/mediainfo artifacts, AndroidX
   Media3 and network libraries, among others. The README notes an FFmpeg
   extension. Its settings include an AboutLibraries screen, but that alone is
   not proof it includes every transitive/native component or their required
-  texts and source. Exact AAR contents, codecs and source provenance remain open.
+  texts and source. The NextLib upstream tag `v1.12.0-rc01-0.20.0` resolves
+  to `78668a7586e4b75851b1216eaf173dd0def96644` in
+  <https://github.com/anilbeesetti/nextlib>. Its tagged `ffmpeg/setup.sh`
+  specifies FFmpeg 9.0.1, dav1d 1.5.4, libass 0.17.5 and other native
+  dependencies. The tag is useful provenance, but exact correspondence to
+  the published AARs, build flags, complete notices and all native source
+  archives still need verification.
 - Both depend on versions resolved by Gradle. A review must cover the actual
   resolved release dependency graphs and native binaries, not only the version
   catalogs or upstream README descriptions.
