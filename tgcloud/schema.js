@@ -311,3 +311,17 @@ export const appAccessVisits = table('app_access_visits', {
   username: text('username'),
 });
 
+
+// Autonomous Journal manual edits, one row per user and page. Purely additive: it never touches
+// Journal / Journal 2 tables. Generated page content is not stored - only the user's own layer.
+export const userAutonomousJournalPages = table('user_autonomous_journal_pages', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull(),
+  pageId: text('page_id').notNull(),
+  rev: integer('rev').notNull().default(1),
+  data: json('data').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => ({
+  uniquePage: uniqueIndex('uidx_autojournal_user_page').on(t.userId, t.pageId),
+  byUpdated: index('idx_autojournal_user_updated').on(t.userId, t.updatedAt),
+}));

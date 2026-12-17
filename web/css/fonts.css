@@ -55,3 +55,8 @@
   font-weight: 800;
   src: url('../fonts/bricolage-grotesque-latin-800-normal.woff2') format('woff2');
 }
+
+/* Autonomous Journal handwriting (Caveat, Patrick Hand - SIL OFL 1.1; see docs/vendor-licenses.md). */
+@font-face { font-family: 'Caveat'; font-style: normal; font-display: swap; font-weight: 700; src: url('../fonts/caveat-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Caveat'; font-style: normal; font-display: swap; font-weight: 500; src: url('../fonts/caveat-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Patrick Hand'; font-style: normal; font-display: swap; font-weight: 400; src: url('../fonts/patrick-hand-latin-400-normal.woff2') format('woff2'); }
