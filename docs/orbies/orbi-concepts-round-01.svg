@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 900" role="img" aria-labelledby="title desc">
+<title id="title">Five new Orbi mascot concepts</title><desc id="desc">Five original jelly-like alien mascots in mint, peach, lavender, coral and sage, each with expressive eyes.</desc>
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#171d35"/><stop offset="1" stop-color="#242b48"/></linearGradient>
+ <radialGradient id="mint"><stop stop-color="#d9fff0"/><stop offset=".68" stop-color="#75d9b5"/><stop offset="1" stop-color="#329b85"/></radialGradient>
+ <radialGradient id="peach"><stop stop-color="#fff0dc"/><stop offset=".7" stop-color="#ffb98f"/><stop offset="1" stop-color="#e77f73"/></radialGradient>
+ <radialGradient id="luna"><stop stop-color="#f6eaff"/><stop offset=".7" stop-color="#c5a8f3"/><stop offset="1" stop-color="#8c70cb"/></radialGradient>
+ <radialGradient id="ember"><stop stop-color="#ffe7d2"/><stop offset=".7" stop-color="#ff967d"/><stop offset="1" stop-color="#d95b64"/></radialGradient>
+ <radialGradient id="moss"><stop stop-color="#eff6d8"/><stop offset=".7" stop-color="#a9c68c"/><stop offset="1" stop-color="#668f70"/></radialGradient>
+ <filter id="shadow" x="-40%" y="-40%" width="180%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>
+ <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1500" height="900" rx="38" fill="url(#bg)"/>
+<text x="750" y="92" text-anchor="middle" fill="#f5f4ff" font-family="Inter,Arial" font-size="42" font-weight="700" letter-spacing="5">THE ORBIES</text>
+<text x="750" y="132" text-anchor="middle" fill="#aeb7d5" font-family="Inter,Arial" font-size="19" letter-spacing="3">NEW CHARACTER CONCEPTS · ROUND 01</text>
+<g>
+<ellipse cx="150" cy="605" rx="112" ry="22" fill="#090e20" opacity=".55" filter="url(#shadow)"/>
+<path d="M 112 340 Q 80 280 122 260 Q 153 293 146 335" fill="#c5f7df" stroke="#75d9b5" stroke-width="7"/><path d="M 182 337 Q 215 278 239 300 Q 226 342 192 355" fill="#c5f7df" stroke="#75d9b5" stroke-width="7"/>
+<path d="M 50 430 C 32 330 93 280 150 292 C 220 274 268 342 249 435 C 241 506 199 548 150 545 C 93 550 59 511 50 430Z" fill="url(#mint)" stroke="#ffffff" stroke-opacity=".26" stroke-width="5"/>
+<ellipse cx="113" cy="346" rx="24" ry="11" fill="#fff" opacity=".35"/>
+<ellipse cx="111" cy="410" rx="25" ry="37" fill="#fff"/><ellipse cx="189" cy="410" rx="25" ry="37" fill="#fff"/>
+<ellipse cx="115" cy="414" rx="13" ry="22" fill="#25314b"/><ellipse cx="193" cy="414" rx="13" ry="22" fill="#25314b"/>
+<circle cx="110" cy="405" r="6" fill="#fff"/><circle cx="188" cy="405" r="6" fill="#fff"/>
+<ellipse cx="85" cy="463" rx="15" ry="8" fill="#ff8f9c" opacity=".55"/><ellipse cx="215" cy="463" rx="15" ry="8" fill="#ff8f9c" opacity=".55"/>
+<path d="M 138 477 Q 150 487 162 477" stroke="#6d4a5a" stroke-width="5" fill="none" stroke-linecap="round"/>
+<text x="150" y="690" text-anchor="middle" fill="#fff" font-family="Inter,Arial" font-size="25" font-weight="700" letter-spacing="3">MINT</text>
+<text x="150" y="724" text-anchor="middle" fill="#b9c2df" font-family="Inter,Arial" font-size="16">gentle · curious</text>
+</g><g>
+<ellipse cx="450" cy="605" rx="112" ry="22" fill="#090e20" opacity=".55" filter="url(#shadow)"/>
+<circle cx="450" cy="258" r="24" fill="#ffdabf"/><path d="M 372 470 Q 450 520 528 470" stroke="#f7a58a" stroke-width="13" fill="none" stroke-linecap="round"/>
+<path d="M 350 430 C 332 330 393 280 450 292 C 520 274 568 342 549 435 C 541 506 499 548 450 545 C 393 550 359 511 350 430Z" fill="url(#peach)" stroke="#ffffff" stroke-opacity=".26" stroke-width="5"/>
+<ellipse cx="413" cy="346" rx="24" ry="11" fill="#fff" opacity=".35"/>
+<ellipse cx="411" cy="410" rx="25" ry="37" fill="#fff"/><ellipse cx="489" cy="410" rx="25" ry="37" fill="#fff"/>
+<ellipse cx="415" cy="414" rx="13" ry="22" fill="#25314b"/><ellipse cx="493" cy="414" rx="13" ry="22" fill="#25314b"/>
+<circle cx="410" cy="405" r="6" fill="#fff"/><circle cx="488" cy="405" r="6" fill="#fff"/>
+<ellipse cx="385" cy="463" rx="15" ry="8" fill="#ff8f9c" opacity=".55"/><ellipse cx="515" cy="463" rx="15" ry="8" fill="#ff8f9c" opacity=".55"/>
+<path d="M 438 477 Q 450 487 462 477" stroke="#6d4a5a" stroke-width="5" fill="none" stroke-linecap="round"/>
+<text x="450" y="690" text-anchor="middle" fill="#fff" font-family="Inter,Arial" font-size="25" font-weight="700" letter-spacing="3">PEACH</text>
+<text x="450" y="724" text-anchor="middle" fill="#b9c2df" font-family="Inter,Arial" font-size="16">warm · affectionate</text>
+</g><g>
+<ellipse cx="750" cy="605" rx="112" ry="22" fill="#090e20" opacity=".55" filter="url(#shadow)"/>
+<path d="M 750 270 Q 745 225 776 208" stroke="#d8c7ff" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="778" cy="203" r="17" fill="#f8eaff"/>
+<path d="M 650 430 C 632 330 693 280 750 292 C 820 274 868 342 849 435 C 841 506 799 548 750 545 C 693 550 659 511 650 430Z" fill="url(#luna)" stroke="#ffffff" stroke-opacity=".26" stroke-width="5"/>
+<ellipse cx="713" cy="346" rx="24" ry="11" fill="#fff" opacity=".35"/>
+<ellipse cx="711" cy="410" rx="25" ry="37" fill="#fff"/><ellipse cx="789" cy="410" rx="25" ry="37" fill="#fff"/>
+<ellipse cx="715" cy="414" rx="13" ry="22" fill="#25314b"/><ellipse cx="793" cy="414" rx="13" ry="22" fill="#25314b"/>
+<circle cx="710" cy="405" r="6" fill="#fff"/><circle cx="788" cy="405" r="6" fill="#fff"/>
+<ellipse cx="685" cy="463" rx="15" ry="8" fill="#ff8f9c" opacity=".55"/><ellipse cx="815" cy="463" rx="15" ry="8" fill="#ff8f9c" opacity=".55"/>
+<path d="M 738 477 Q 750 487 762 477" stroke="#6d4a5a" stroke-width="5" fill="none" stroke-linecap="round"/>
+<text x="750" y="690" text-anchor="middle" fill="#fff" font-family="Inter,Arial" font-size="25" font-weight="700" letter-spacing="3">LUNA</text>
+<text x="750" y="724" text-anchor="middle" fill="#b9c2df" font-family="Inter,Arial" font-size="16">dreamy · shy</text>
+</g><g>
+<ellipse cx="1050" cy="605" rx="112" ry="22" fill="#090e20" opacity=".55" filter="url(#shadow)"/>
+<path d="M 965 300 Q 915 250 942 220 Q 1000 232 1000 285" fill="#ffb09a"/><path d="M 1135 300 Q 1185 250 1158 220 Q 1100 232 1100 285" fill="#ffb09a"/>
+<path d="M 950 430 C 932 330 993 280 1050 292 C 1120 274 1168 342 1149 435 C 1141 506 1099 548 1050 545 C 993 550 959 511 950 430Z" fill="url(#ember)" stroke="#ffffff" stroke-opacity=".26" stroke-width="5"/>
+<ellipse cx="1013" cy="346" rx="24" ry="11" fill="#fff" opacity=".35"/>
+<ellipse cx="1011" cy="410" rx="25" ry="37" fill="#fff"/><ellipse cx="1089" cy="410" rx="25" ry="37" fill="#fff"/>
+<ellipse cx="1015" cy="414" rx="13" ry="22" fill="#25314b"/><ellipse cx="1093" cy="414" rx="13" ry="22" fill="#25314b"/>
+<circle cx="1010" cy="405" r="6" fill="#fff"/><circle cx="1088" cy="405" r="6" fill="#fff"/>
+<ellipse cx="985" cy="463" rx="15" ry="8" fill="#ff8f9c" opacity=".55"/><ellipse cx="1115" cy="463" rx="15" ry="8" fill="#ff8f9c" opacity=".55"/>
+<path d="M 1038 477 Q 1050 487 1062 477" stroke="#6d4a5a" stroke-width="5" fill="none" stroke-linecap="round"/>
+<text x="1050" y="690" text-anchor="middle" fill="#fff" font-family="Inter,Arial" font-size="25" font-weight="700" letter-spacing="3">EMBER</text>
+<text x="1050" y="724" text-anchor="middle" fill="#b9c2df" font-family="Inter,Arial" font-size="16">bold · playful</text>
+</g><g>
+<ellipse cx="1350" cy="605" rx="112" ry="22" fill="#090e20" opacity=".55" filter="url(#shadow)"/>
+<path d="M 1316 276 Q 1268 214 1332 215 Q 1353 246 1350 277" fill="#d2e4a9" stroke="#93b87f" stroke-width="6"/><path d="M 1384 276 Q 1432 214 1368 215 Q 1347 246 1350 277" fill="#d2e4a9" stroke="#93b87f" stroke-width="6"/>
+<path d="M 1250 430 C 1232 330 1293 280 1350 292 C 1420 274 1468 342 1449 435 C 1441 506 1399 548 1350 545 C 1293 550 1259 511 1250 430Z" fill="url(#moss)" stroke="#ffffff" stroke-opacity=".26" stroke-width="5"/>
+<ellipse cx="1313" cy="346" rx="24" ry="11" fill="#fff" opacity=".35"/>
+<ellipse cx="1311" cy="410" rx="25" ry="37" fill="#fff"/><ellipse cx="1389" cy="410" rx="25" ry="37" fill="#fff"/>
+<ellipse cx="1315" cy="414" rx="13" ry="22" fill="#25314b"/><ellipse cx="1393" cy="414" rx="13" ry="22" fill="#25314b"/>
+<circle cx="1310" cy="405" r="6" fill="#fff"/><circle cx="1388" cy="405" r="6" fill="#fff"/>
+<ellipse cx="1285" cy="463" rx="15" ry="8" fill="#ff8f9c" opacity=".55"/><ellipse cx="1415" cy="463" rx="15" ry="8" fill="#ff8f9c" opacity=".55"/>
+<path d="M 1338 477 Q 1350 487 1362 477" stroke="#6d4a5a" stroke-width="5" fill="none" stroke-linecap="round"/>
+<text x="1350" y="690" text-anchor="middle" fill="#fff" font-family="Inter,Arial" font-size="25" font-weight="700" letter-spacing="3">MOSS</text>
+<text x="1350" y="724" text-anchor="middle" fill="#b9c2df" font-family="Inter,Arial" font-size="16">calm · sleepy</text>
+</g>
+<text x="750" y="830" text-anchor="middle" fill="#8995b9" font-family="Inter,Arial" font-size="15">SHARED DNA: SOFT JELLY FORMS · LARGE EXPRESSIVE EYES · DISTINCT PERSONALITIES</text>
+</svg>

@@ -1,0 +1,36 @@
+ORBIES — NEW MASCOT CONCEPTS
+================================
+
+Repository: https://github.com/awwsheeshh-ui/Sheesh-s-phone
+Base: main
+Branch: design/orbies-new-mascot-concepts
+
+PURPOSE
+Concept-only visual proposal for expanding the Orbies family. These are
+five new directions inspired by the soft jelly-like forms and expressive,
+eye-led character language of Rumi and BLUE.
+
+PROPOSED CHARACTERS
+1. MINT — mint-green, gentle and curious; soft leaf-like side fins.
+2. PEACH — peach/coral, affectionate and cheerful; warm rounded silhouette.
+3. LUNA — lavender, dreamy and shy; one small antenna with a glowing tip.
+4. EMBER — coral-red, bold and playful; energetic ear/fin shapes.
+5. MOSS — sage-green, calm and sleepy; paired leaf-like crown details.
+
+DESIGN PRINCIPLES
+- Keep the jelly-like alien body language and oversized expressive eyes.
+- Eyes should carry the majority of emotion and expression.
+- Give each Orbi a recognisable silhouette, not just a recolour.
+- Preserve the existing Rumi and BLUE identities.
+- These are concept suggestions only: no production mascot registry,
+  app selector, persistence, runtime behavior, or Android implementation
+  is changed in this proposal.
+- Names and details are provisional and should be approved before
+  implementation.
+
+ARTWORK
+See docs/orbies/orbi-concepts-round-01.svg.
+
+VALIDATION
+Static SVG artwork and concept documentation only. No application code
+was changed and no app test/build is claimed.
