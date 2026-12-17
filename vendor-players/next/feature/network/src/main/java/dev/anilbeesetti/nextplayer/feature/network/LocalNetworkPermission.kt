@@ -1,6 +1,7 @@
 package dev.anilbeesetti.nextplayer.feature.network
 
-import android.Manifest
+// Modified for SDK 36 builds: keep the API 37 permission by its platform name.
+
 import android.os.Build
 import androidx.compose.runtime.Composable
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -18,7 +19,7 @@ internal fun LocalNetworkPermission(content: @Composable () -> Unit) {
         return
     }
 
-    val permissionState = rememberPermissionState(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    val permissionState = rememberPermissionState("android.permission.ACCESS_LOCAL_NETWORK")
     PermissionMissingView(
         isGranted = permissionState.status.isGranted,
         showRationale = permissionState.status.shouldShowRationale,
