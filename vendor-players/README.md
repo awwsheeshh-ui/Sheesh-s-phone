@@ -49,7 +49,8 @@ With those prerequisites, preliminary debug checks are:
 
 `.github/workflows/standalone-player-check.yml` is a debug-only initial CI
 check. Both debug builds and their package IDs, version codes and ARM libraries
-passed CI. The workflow also tries an unsigned release build but cannot publish.
+passed CI. Both unsigned release builds also passed CI on commit `8a5fc84`;
+the workflow cannot publish.
 Build version
 properties `-PshytstoreVersionCode=<integer>` and
 `-PshytstoreVersionName=<version>` override development defaults; no values
@@ -60,7 +61,8 @@ provided here.
 
 - Review all upstream and third-party notices, native libraries and licenses,
   and provide complete corresponding source and attribution with distribution.
-  Including the upstream GPL texts alone is not a completed license review.
+  Including the upstream GPL texts alone is not a completed license review; see
+  `docs/STANDALONE_PLAYER_LICENSE_AUDIT.md` for the current findings.
 - Run both upstream test suites and debug/release builds; inspect actual APK
   package IDs, version codes, signatures and ABI contents. MPx currently builds
   separate ARM APKs, while the existing Shytstore catalog assumes one APK per
@@ -87,3 +89,13 @@ overwrite output. Supply credentials only through environment variables; do not
 commit them. The script has only been tested with mock tools, not a real key or
 APK. Signing does not substitute for the pending license/source review, release
 build checks, device tests, or Shytstore publication safeguards.
+
+The manual `Build Debug APK or Release AAB (manual)` workflow also offers
+`mpx-candidate` and `next-candidate`. These paths require explicit confirmation
+that source, licensing and third-party notices were reviewed, use the existing
+production signing secrets and pinned release certificate, and upload a signed
+APK and checksum as a seven-day workflow artifact. They **do not** create a
+GitHub Release or update Shytstore. Neither candidate path has been run or
+verified yet. Do not confirm the review input or distribute candidates until
+the review is actually complete. This candidate version is 1.0.0 / code 1;
+versioning and immutable publication checks still need to be finalized.

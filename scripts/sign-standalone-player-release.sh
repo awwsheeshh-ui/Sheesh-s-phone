@@ -51,4 +51,5 @@ mapfile -t certs < <(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: ([0-
 "$ZIPALIGN" -c -P 16 4 "$work/signed.apk" >/dev/null
 # Atomic creation prevents silently overwriting a prior release candidate.
 (set -o noclobber; cat "$work/signed.apk" > "$output")
-sha256sum "$output"
+digest=$(sha256sum "$output")
+printf '%s  %s\n' "${digest%% *}" "$(basename "$output")"

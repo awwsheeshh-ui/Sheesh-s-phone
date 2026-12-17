@@ -19,7 +19,7 @@ function fixture() {
   const output = path.join(dir, 'signed.apk');
   const env = { ...process.env, PLAYER_KEYSTORE_PATH: key, PLAYER_KEYSTORE_PASSWORD: 'test-only-store', PLAYER_KEY_ALIAS: 'test', PLAYER_KEY_PASSWORD: 'test-only-key', PLAYER_CERT_SHA256: 'a'.repeat(64), MOCK_CERT: 'a'.repeat(64), APK_ANALYZER: analyzer, ZIPALIGN: zipalign, APK_SIGNER: signer };
   const run = (overrides = {}) => spawnSync('bash', ['scripts/sign-standalone-player-release.sh', 'mpx', input, output, '1.0.0', '1'], { encoding: 'utf8', env: { ...env, ...overrides } });
-  return { dir, output, run };
+  return { dir, input, output, run };
 }
 
 test('signing guard checks identity, fingerprint and overwrite; mocked tools only', () => {
@@ -32,6 +32,19 @@ test('signing guard checks identity, fingerprint and overwrite; mocked tools onl
     res = f.run();
     assert.equal(res.status, 0, res.stderr); assert.ok(existsSync(f.output));
     assert.doesNotMatch(res.stdout + res.stderr, /test-only-(store|key)/);
+    assert.match(res.stdout, /^[a-f0-9]{64}  signed\.apk\n$/);
     res = f.run(); assert.notEqual(res.status, 0);
+  } finally { rmSync(f.dir, { recursive: true, force: true }); }
+});
+
+test('signing guard rejects an APK missing a supported ABI', () => {
+  const f = fixture();
+  try {
+    const result = spawnSync('python3', ['-c', 'import zipfile,sys\nz=zipfile.ZipFile(sys.argv[1],"w")\nz.writestr("lib/arm64-v8a/a.so","a")\nz.close()', f.input]);
+    assert.equal(result.status, 0);
+    const res = f.run();
+    assert.notEqual(res.status, 0);
+    assert.match(res.stderr, /Missing armeabi-v7a libraries/);
+    assert.equal(existsSync(f.output), false);
   } finally { rmSync(f.dir, { recursive: true, force: true }); }
 });
