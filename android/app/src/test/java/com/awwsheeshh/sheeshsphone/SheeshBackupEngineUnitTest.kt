@@ -470,7 +470,7 @@ class SheeshBackupEngineUnitTest {
         val createRes = h.engine.createBackup(BackupCreateOptions(description = "Full test", backupType = BackupType.FULL))
         assertTrue(createRes.success)
         val backupId = createRes.manifest!!.backupId
-        assertEquals(16, createRes.manifest!!.modules.size)
+        assertEquals(BackupBuiltinRegistrar.ALL_BUILTIN_MODULE_IDS.size, createRes.manifest!!.modules.size)
         assertEquals(2, createRes.manifest!!.files.size)
 
         // SAF export + import stream round-trip
