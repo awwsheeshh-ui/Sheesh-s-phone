@@ -1,7 +1,6 @@
 package dev.anilbeesetti.nextplayer
 
-// Modified for SDK 36 builds: keep the API 37 permission by its platform name.
-
+import android.Manifest
 import android.os.Build
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
@@ -35,7 +34,7 @@ class WebDavConnectionTest {
     val permissionRule: GrantPermissionRule = if (Build.VERSION.SDK_INT >= 37) {
         GrantPermissionRule.grant(
             storagePermission,
-            "android.permission.ACCESS_LOCAL_NETWORK",
+            Manifest.permission.ACCESS_LOCAL_NETWORK,
         )
     } else {
         GrantPermissionRule.grant(storagePermission)

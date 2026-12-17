@@ -1,7 +1,6 @@
 package dev.anilbeesetti.nextplayer
 
-// Modified for SDK 36 builds: keep the API 37 permission by its platform name.
-
+import android.Manifest
 import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -26,7 +25,7 @@ class LocalNetworkPermissionTest {
     @get:Rule(order = 0)
     val permissionRule: GrantPermissionRule = GrantPermissionRule.grant(
         storagePermission,
-        "android.permission.ACCESS_LOCAL_NETWORK",
+        Manifest.permission.ACCESS_LOCAL_NETWORK,
     )
 
     @get:Rule(order = 1)
@@ -38,7 +37,7 @@ class LocalNetworkPermissionTest {
             PackageManager.PERMISSION_GRANTED,
             ContextCompat.checkSelfPermission(
                 composeRule.activity,
-                "android.permission.ACCESS_LOCAL_NETWORK",
+                Manifest.permission.ACCESS_LOCAL_NETWORK,
             ),
         )
         composeRule.onNodeWithContentDescription(

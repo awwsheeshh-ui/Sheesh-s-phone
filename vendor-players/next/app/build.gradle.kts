@@ -10,7 +10,12 @@ plugins {
 android {
     namespace = "dev.anilbeesetti.nextplayer"
 
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    // Modified for Shytstore CI: use the published Android 37.2 platform.
+    compileSdk {
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()

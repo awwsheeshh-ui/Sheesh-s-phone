@@ -25,7 +25,7 @@ jobs:
             sdk: 'platforms;android-36'
             tasks: ':app:testGithubDebugUnitTest :app:assembleGithubDebug'
           - player: next
-            sdk: 'platforms;android-36'
+            sdk: 'platforms;android-37.2'
             tasks: ':app:testDebugUnitTest :app:assembleDebug'
     steps:
       - uses: actions/checkout@v4

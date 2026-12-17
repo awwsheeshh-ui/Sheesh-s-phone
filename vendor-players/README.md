@@ -22,12 +22,9 @@ files have been modified, with comments in the modified sections:
   rather than accidentally reading the outer repository's Git tags.
 - `next/app/build.gradle.kts`: application ID is
   `com.awwsheeshh.nextplayer`; use the same explicit version properties.
-- `next/gradle/libs.versions.toml`: temporarily compile and target SDK 36
-  instead of 37 for an experimental CI build; the SDK manager could not find
-  platform 37. This changes target-SDK behavior and needs compatibility review.
-- Next's `LocalNetworkPermission.kt` and two related instrumented tests use
-  the API 37 local-network permission string directly so they can compile
-  against SDK 36. Future Android behavior has not been tested.
+- Next's `gradle/libs.versions.toml` and Android module build files: compile
+  against API 37.2, the SDK platform available on CI. The target SDK remains
+  the upstream value of 37; this build configuration is not yet verified.
 
 These IDs have not been tested. Separate identities allow co-installation in
 principle but do not migrate data from upstream packages. Android prevents
@@ -40,8 +37,7 @@ Each project has its own Gradle wrapper and dependency graph. They must not be
 included in `android/settings.gradle`. Upstream requires Android SDK packages,
 JDK 21 for the build toolchains, and access to Google Maven, Maven Central,
 Gradle distributions and JitPack. MPx declares SDK 36 extension 19. Next
-Player upstream declares SDK 37; this work-in-progress branch tries SDK 36
-because SDK 37 was not found on CI. Dependency compatibility is unproven.
+Player uses API 37.2; dependency compatibility is still unproven in CI.
 
 With those prerequisites, preliminary debug checks are:
 
@@ -51,8 +47,9 @@ With those prerequisites, preliminary debug checks are:
 ```
 
 `.github/workflows/standalone-player-check.yml` is a debug-only initial CI
-check. The initial run failed in SDK setup; the next run found no SDK 37.
-An SDK 36 experiment is pending. It intentionally cannot publish. Build version
+check. The initial run failed in SDK setup; the next run found no SDK 37.0.
+An SDK 36 experiment failed because dependencies require SDK 37. The API
+37.2 configuration has not yet been verified. It intentionally cannot publish. Build version
 properties `-PshytstoreVersionCode=<integer>` and
 `-PshytstoreVersionName=<version>` override development defaults; no values
 are a release promise. No release signing configuration or signing keys are
