@@ -30,8 +30,11 @@ patches, build instructions and applicable notices for that build.
   repository's license as MIT. This does **not** establish the licenses or
   exact corresponding source of all bundled mpv/native libraries. The actual
   AAR, bundled native components, build options and complete notices remain
-  unverified. MPx's `LegalLicensesDialog` uses upstream localizable legal text;
-  its completeness has not been proven.
+  unverified. In particular, the tagged `buildscripts/include/download-deps.sh`
+  clones mpv, libplacebo, dav1d and libass without checking out pinned commits;
+  the source versions used for the published AAR cannot be established from
+  that script alone. MPx's `LegalLicensesDialog` uses upstream localizable legal
+  text; its completeness has not been proven.
 - Next Player declares the `nextlib` Media3/mediainfo artifacts, AndroidX
   Media3 and network libraries, among others. The README notes an FFmpeg
   extension. Its settings include an AboutLibraries screen, but that alone is
@@ -40,9 +43,10 @@ patches, build instructions and applicable notices for that build.
   to `78668a7586e4b75851b1216eaf173dd0def96644` in
   <https://github.com/anilbeesetti/nextlib>. Its tagged `ffmpeg/setup.sh`
   specifies FFmpeg 9.0.1, dav1d 1.5.4, libass 0.17.5 and other native
-  dependencies. The tag is useful provenance, but exact correspondence to
-  the published AARs, build flags, complete notices and all native source
-  archives still need verification.
+  dependencies. The setup script copies several native dependency license texts
+  into its build output, but the exact correspondence to the published AARs,
+  their packaged notices, build flags and all native source archives still need
+  verification.
 - Both depend on versions resolved by Gradle. A review must cover the actual
   resolved release dependency graphs and native binaries, not only the version
   catalogs or upstream README descriptions.
