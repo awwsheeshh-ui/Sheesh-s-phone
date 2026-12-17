@@ -1,11 +1,4 @@
 include ':app'
-// Isolated so LiteRT-LM's Kotlin 2.x metadata never reaches :app's 1.9.22
-// compiler; :app talks to it through a plain-Java facade only.
-include ':rumi-ai'
-project(':rumi-ai').projectDir = new File('../rumi-ai')
-// Shared LiteRT-LM runtime also used by the untouched Claude Rumi model registry.
-include ':rumi2-ai'
-project(':rumi2-ai').projectDir = new File('../rumi2-ai')
 include ':refocus-standalone'
 project(':refocus-standalone').projectDir = new File('../refocus-standalone')
 

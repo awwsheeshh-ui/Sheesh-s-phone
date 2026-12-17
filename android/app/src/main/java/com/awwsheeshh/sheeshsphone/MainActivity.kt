@@ -12,7 +12,6 @@ class MainActivity : BridgeActivity() {
         registerPlugin(SheeshMediaPlugin::class.java)
         registerPlugin(ToolboxPlugin::class.java)
         registerPlugin(SheeshNativePlugin::class.java)
-        registerPlugin(OrbiSecretsPlugin::class.java)
         registerPlugin(RumiPlugin::class.java)
         registerPlugin(RefocusPlugin::class.java)
         registerPlugin(RumiDailyPlugin::class.java)
@@ -22,13 +21,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(com.awwsheeshh.sheeshsphone.nightmare.NightmarePlugin::class.java)
         registerPlugin(SheeshBackupPlugin::class.java)
         registerPlugin(SheeshWidgetPlugin::class.java)
-        // Rumi's on-device LiteRT-LM runtime. Registered last so a failure to
-        // load the AI module can never stop the rest of the app's plugins.
-        runCatching { registerPlugin(RumiAiPlugin::class.java) }
-        runCatching { registerPlugin(com.awwsheeshh.sheeshsphone.rumi2.Rumi2Plugin::class.java) }
         super.onCreate(savedInstanceState)
-        // Retire the old Gemini Rumi periodic worker on upgraded installs.
-        runCatching { com.awwsheeshh.sheeshsphone.rumi2.Rumi2ProactiveWorker.cancelScheduled(this) }
         RumiPreferences.clearActiveHomeAccount(this)
 
         val webView = bridge?.webView ?: return

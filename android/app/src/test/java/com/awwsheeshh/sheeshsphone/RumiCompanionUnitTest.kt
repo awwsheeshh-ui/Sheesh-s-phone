@@ -24,12 +24,15 @@ class RumiCompanionUnitTest {
         assertFalse(RumiCollections.isAllowed("kv_store")); assertFalse(RumiCollections.isAllowed("../etc/passwd"))
     }
 
-    @Test fun backupRulesExcludePrivateFolderAndModelFromCloudAndTransfer() {
+    @Test fun backupRulesExcludePrivateFolderFromCloudAndTransfer() {
         val dir = listOf("src/main/res/xml", "app/src/main/res/xml").map { File(it) }.first { it.exists() }
         val rules = File(dir, "rumi_ai_backup_rules.xml").readText()
         val full = File(dir, "rumi_ai_full_backup.xml").readText()
+        /* The on-device AI model tree is gone with the AI module; the private
+           companion folder still never leaves the phone through OS backup. */
         for (text in listOf(rules, full)) {
-            assertTrue(text.contains("path=\"rumi-private/\"")); assertTrue(text.contains("path=\"rumi-ai/\""))
+            assertTrue(text.contains("path=\"rumi-private/\""))
+            assertTrue(text.contains("rumi-ai/").not())
         }
         val cloud = rules.substringAfter("<cloud-backup>").substringBefore("</cloud-backup>")
         val transfer = rules.substringAfter("<device-transfer>").substringBefore("</device-transfer>")

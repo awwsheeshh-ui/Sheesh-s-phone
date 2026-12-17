@@ -8,7 +8,7 @@
       "version": "1.1.0",
       "category": "Productivity",
       "description": "Standalone focus timer, schedules, app blocking, usage statistics and Stamp Book. Distributed as an independent Android application.",
-      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/store/re-focus.png",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/re-focus.png",
       "screenshots": [],
       "platforms": {
         "internal": {
@@ -39,7 +39,7 @@
       "version": "1.0.1",
       "category": "Productivity",
       "description": "Track your syllabus chapter by chapter: reusable task templates, a default template per subject, and two-way links to Goals and To-do. Distributed as an independent Android application.",
-      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/syllabus-tracker-logo.png",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/syllabus-tracker.png",
       "screenshots": [],
       "changelog": [
         "A fresh TRACKER look for the app icon.",
@@ -69,7 +69,7 @@
       "version": "1.0.2",
       "category": "Productivity",
       "description": "An always-on question gate for the apps you choose. The standalone Android edition installs from Shytstore without a Sheesh's Phone update, uses GREY as its fixed companion and includes optional Android uninstall protection. Data-only NEET Biology packs update through Shytstore.",
-      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/neetmare-logo.png",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/neetmare.png",
       "screenshots": [],
       "changelog": [
         "Match-the-column questions now appear as a two-column table with lettered and roman keys instead of one long paragraph.",
@@ -99,7 +99,7 @@
       "version": "1.0.2",
       "category": "Music",
       "description": "Standalone offline-first music player that scans audio on your Android device after you grant media access. Plays common audio formats and lets you share tracks.",
-      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/music-v2-logo.svg",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/music-v2.png",
       "screenshots": [],
       "changelog": [
         "Fix: songs play again. The native bridge read the track id with Capacitor's getLong(), which only accepts a Long — a JavaScript number arrives as Integer/Double, so every play request failed with \"Missing audio track ID\".",
@@ -132,7 +132,7 @@
       "version": "1.0.0",
       "category": "Utilities",
       "description": "Standalone on-device Toolbox for compressing PDFs, resizing images, and compressing images. Your files are processed locally.",
-      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/toolbox-logo.svg",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/toolbox.svg",
       "screenshots": [],
       "changelog": [
         "Standalone Toolbox Android edition.",
@@ -161,7 +161,7 @@
       "version": "1.0.0",
       "category": "Productivity",
       "description": "Standalone Notes app with rich-text editing, search, archive, pinned notes, and offline on-device storage.",
-      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/notes-logo.svg",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/notes.svg",
       "screenshots": [],
       "changelog": [
         "Standalone Notes Android edition.",
@@ -190,7 +190,7 @@
       "version": "2.0.3",
       "category": "Productivity",
       "description": "Turn goals into clear actions with nested subgoals, connected Tracker progress, and completion achievements.",
-      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/goals-logo.png",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/goals.png",
       "screenshots": [],
       "changelog": [
         "Goals saved by older builds that lost their id are repaired on load, so they open again; accidental double-tap copies are merged.",
@@ -227,7 +227,7 @@
       "version": "1.0.0",
       "category": "Wellness",
       "description": "An offline-first space for intentions, daily writing, affirmations, process visualization, WOOP plans, gratitude, and personal progress.",
-      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/manifest-it-logo.svg",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/manifest-it.svg",
       "screenshots": [],
       "changelog": [
         "Connect meaningful intentions to small, actionable daily steps.",
@@ -262,7 +262,7 @@
       "version": "1.3.2",
       "category": "Productivity",
       "description": "The only home for the life you are building: to-dos, a calendar, habits, goals and insights, read from the apps that already own that data.",
-      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/store/lyf-pro.png",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/lyf-pro.png",
       "screenshots": [],
       "changelog": [
         "Habits answer in three states — complete, incomplete and unmarked — so a day you deliberately skipped is no longer counted as a day you never answered. A tap walks the card through all three, with a legend and Undo.",
@@ -311,7 +311,7 @@
       "version": "1.0.0",
       "category": "Productivity",
       "description": "Plan tasks, habits, goals, projects and events in one offline-first workspace with exportable data and native reminders.",
-      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/store/griply.png",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/griply.png",
       "screenshots": [],
       "changelog": [
         "Initial standalone Android release."

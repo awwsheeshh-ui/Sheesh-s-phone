@@ -8,8 +8,6 @@ import com.awwsheeshh.sheeshsphone.RumiPreferences
 import com.awwsheeshh.sheeshsphone.RumiToolkitPreferences
 import com.awwsheeshh.sheeshsphone.RumiToolkitSlotConfig
 import com.awwsheeshh.sheeshsphone.SheeshDatabaseHelper
-import com.awwsheeshh.sheeshsphone.rumi2.Rumi2AlarmManager
-import com.awwsheeshh.sheeshsphone.rumi2.Rumi2Database
 import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
@@ -187,62 +185,6 @@ class AndroidBackupGateway(
         return com.awwsheeshh.sheeshsphone.RumiDailyReportScheduler.importBackup(context, accountId, obj)
     }
 
-    /**
-     * Local-AI diagnostics are device facts, not user data: which handset ran
-     * the gate, its SoC, backend, latency and memory. They are stored per
-     * install rather than per account, so the scope is accepted for interface
-     * consistency but does not partition the payload — restoring another
-     * account's report would otherwise silently claim this device passed.
-     */
-    override fun exportRumiAiDiagnosticsJson(scope: String): JSONObject =
-        com.awwsheeshh.sheeshsphone.RumiAiReportStore.exportBackup(context)
-
-    override fun importRumiAiDiagnosticsJson(scope: String, obj: JSONObject): Boolean =
-        com.awwsheeshh.sheeshsphone.RumiAiReportStore.importBackup(context, obj)
-
-    override fun exportRumi2StateJson(): JSONObject =
-        Rumi2Database.getInstance(context).exportForBackup()
-
-    override fun importRumi2StateJson(obj: JSONObject, replaceMode: Boolean): Int {
-        val n = Rumi2Database.getInstance(context).importFromBackup(obj, replaceMode)
-        Rumi2AlarmManager.rearmAll(context)
-        return n
-    }
-
-    override fun exportRumiRuntimeAttachments(): List<BackupAttachmentSpec> {
-        return listOf(File(context.filesDir, "rumi2-models"), File(context.filesDir, "rumi-ai")).flatMap { root ->
-            if (!root.exists()) emptyList() else root.walkTopDown().filter { it.isFile }.map { file ->
-                val relative = file.relativeTo(context.filesDir).invariantSeparatorsPath
-                val digest = java.security.MessageDigest.getInstance("SHA-256")
-                file.inputStream().buffered().use { input ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
-                }
-                BackupAttachmentSpec(
-                    relativePath = "rumi-runtime/$relative",
-                    sourceFile = file,
-                    mimeType = "application/octet-stream",
-                    sha256 = digest.digest().joinToString("") { "%02x".format(it) },
-                    sizeBytes = file.length()
-                )
-            }.toList()
-        }
-    }
-
-    override fun restoreRumiRuntimeFiles(extractedRoot: File): Boolean {
-        if (!extractedRoot.exists()) return true
-        extractedRoot.walkTopDown().filter { it.isFile }.forEach { source ->
-            val relative = source.relativeTo(extractedRoot).invariantSeparatorsPath
-            require(relative.split('/').none { it == ".." }) { "Unsafe Rumi runtime path" }
-            val target = File(context.filesDir, relative)
-            require(target.canonicalPath.startsWith(context.filesDir.canonicalPath + File.separator)) {
-                "Rumi runtime path escaped app storage"
-            }
-            target.parentFile?.mkdirs()
-            source.copyTo(target, overwrite = true)
-        }
-        return true
-    }
 
     override fun exportRumiMemoryJson(): JSONObject {
         val memories = JSONArray(db.loadDocs("memories"))

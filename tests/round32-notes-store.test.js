@@ -231,10 +231,10 @@ test('Updates only lists apps that actually have something to install', async ()
 
 test('Orbi greets by the clock on the phone, not by a stored time zone', () => {
   const daily = read('web/js/rumi-daily.js');
-  const chat = read('web/js/rumi-chat.js');
   assert.match(daily, /Core\.timeBand\(new Date\(\)\)/, 'the greeting band ignores the stored zone');
   assert.doesNotMatch(daily, /Core\.timeBand\(new Date\(\),state\.timeZone/, 'the stored zone is never used for a greeting');
-  assert.match(chat, /Time rule: the local time above is the only clock you have/);
+  /* The AI chat that used to need a "time rule" prompt is gone; the greeting is
+     the only clock-sensitive text left, and it reads the device clock. */
 
   const window = new JSDOM('<!doctype html><html><body></body></html>').window;
   window.eval(read('web/js/rumi-daily-core.js'));

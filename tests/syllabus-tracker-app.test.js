@@ -41,7 +41,8 @@ test('the TRACKER logo is the app icon in the launcher and the store', () => {
   assert.doesNotMatch(tile, /<svg/, 'no emoji or placeholder art in the tracker tile');
 
   const entry = manifest.apps.find(app => app.id === 'syllabus-tracker');
-  assert.ok(entry.iconUrl && entry.iconUrl.endsWith('web/assets/syllabus-tracker-logo.png'), 'catalog publishes the logo');
+  assert.ok(entry.iconUrl && entry.iconUrl.endsWith('web/assets/logos/syllabus-tracker.png'),
+    'the catalog publishes the same logo file the launcher uses');
 });
 
 test('Syllabus Tracker keeps all existing Records features and data', () => {
