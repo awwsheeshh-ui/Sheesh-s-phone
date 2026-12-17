@@ -896,7 +896,7 @@
         };
       }
       const offset = Number.isSafeInteger(input?.offset) && input.offset >= 0 ? input.offset : 0;
-      const limit = 20;
+      const limit = Number.isSafeInteger(input?.limit) && input.limit > 0 ? Math.min(input.limit, 500) : 20;
       if (nativeMedia) {
         return await nativeMedia.listMusic({ offset, limit });
       }

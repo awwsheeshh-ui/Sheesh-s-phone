@@ -30,7 +30,7 @@ function makeApp({ initial = {}, call } = {}) {
     cb(null, defaults[name] || { ok: true });
   }) } } };
   window.confirm = () => true; window.alert = () => {}; window.prompt = () => null; window.Capacitor = { Plugins: {} };
-  for (const file of ['widget-gallery/registry', 'widget-gallery/data', 'widget-gallery/render', 'widget-gallery/render-connected', 'widget-gallery/runtime', 'widget-gallery/home', 'widget-gallery/ui', 'launcher', 'app', 'music', 'goals', 'preferences', 'records-model', 'records', 'lyf-pro-core', 'lyf-pro']) {
+  for (const file of ['widget-gallery/registry', 'widget-gallery/data', 'widget-gallery/render', 'widget-gallery/render-connected', 'widget-gallery/runtime', 'widget-gallery/home', 'widget-gallery/ui', 'launcher', 'app', 'music-pro-core', 'music-pro-visualizers', 'music-pro', 'music-pro-ui', 'goals', 'preferences', 'records-model', 'records', 'lyf-pro-core', 'lyf-pro']) {
     window.eval(readFileSync(`web/js/${file}.js`, 'utf8'));
   }
   return { dom, window, errors };

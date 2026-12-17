@@ -6,7 +6,8 @@ on:
     paths:
       - 'web/index.html'
       - 'web/**'
-      - 'web/js/music-v2.js'
+      - 'web/js/music-pro*.js'
+      - 'web/css/music-pro.css'
       - 'web/js/music-v2-standalone-adapter.js'
       - 'web/css/standalone-apps.css'
       - 'music-v2-standalone/**'
@@ -26,7 +27,8 @@ on:
     paths:
       - 'web/index.html'
       - 'web/**'
-      - 'web/js/music-v2.js'
+      - 'web/js/music-pro*.js'
+      - 'web/css/music-pro.css'
       - 'web/js/music-v2-standalone-adapter.js'
       - 'web/css/standalone-apps.css'
       - 'music-v2-standalone/**'

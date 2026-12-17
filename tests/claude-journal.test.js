@@ -245,7 +245,7 @@ test('real DOM: Claude Journal opens, renders and syncs without erroring', () =>
   const ctx = new Proxy({ canvas: {} }, { get: (t, k) => (k in t ? t[k] : () => ({ addColorStop() {} })), set: () => true });
   window.HTMLCanvasElement.prototype.getContext = () => ctx;
   window.HTMLCanvasElement.prototype.toDataURL = () => '';
-  for (const file of ['launcher', 'app', 'music', 'claude-journal-assets', 'claude-journal', 'claude-journal-editor']) {
+  for (const file of ['launcher', 'app', 'music-pro-core','music-pro-visualizers','music-pro','music-pro-ui', 'claude-journal-assets', 'claude-journal', 'claude-journal-editor']) {
     window.eval(read(`web/js/${file}.js`));
   }
   const d = window.document;

@@ -1,0 +1,129 @@
+MUSIC PRO — IMPLEMENTATION DOCUMENT
+Repository : awwsheeshh-ui/Sheesh-s-phone   Base: main @ 6a1b814   Branch: feature/music-pro
+=====================================================================================
+
+1. SUMMARY
+Music (music.js) and Music v2 (music-v2.js) are replaced by one app, "Music Pro". The launcher has a single tile
+(data-open="musicPro", label "Music Pro") that keeps the saved launcher slot id app:musicV2 so existing home-screen
+layouts still resolve. Old routes 'music' and 'musicV2' map to 'musicPro'. Both old UIs, stylesheets and their
+competing media-session registrations were deleted after their dependencies (app.js, notification-shade.js, logos.js,
+standalone Gradle web bundling, CI path filters, tests) were migrated. Backend and storage are unchanged in kind.
+
+2. FILES CREATED
+  docs/MUSIC_PRO.md
+  tests/music-pro-core.test.js
+  tests/music-pro-integration.test.js
+  tests/music-pro-player-fix.test.js
+  web/css/music-pro.css
+  web/js/music-pro-core.js
+  web/js/music-pro-ui.js
+  web/js/music-pro-visualizers.js
+  web/js/music-pro.js
+
+3. FILES MODIFIED
+  .github/workflows/build-music-v2.yml
+  music-v2-standalone/build.gradle
+  store/manifest.json
+  tests/app-boot.test.js
+  tests/browser-smoke.test.js
+  tests/claude-journal.test.js
+  tests/lyf-pro-consolidation.test.js
+  tests/lyf-pro-insights.test.js
+  tests/lyf-pro-round31.test.js
+  tests/lyf-pro-swipe.test.js
+  tests/music-v2-library-fix.test.js
+  tests/round32-notes-store.test.js
+  tests/settings-layout.test.js
+  tests/standalone-mobile-apps.test.js
+  tests/widget-gallery.test.js
+  tgcloud/endpoints/music.js
+  web/css/standalone-apps.css
+  web/index.html
+  web/js/app.js
+  web/js/logos.js
+  web/js/notification-shade.js
+  web/js/platform-bridge.js
+
+4. FILES REMOVED
+  tests/music-v2-player-fix.test.js
+  web/css/music-v2.css
+  web/css/music.css
+  web/js/music-v2.js
+  web/js/music.js
+  (renamed) tests/music-v2-player-fix.test.js -> tests/music-pro-player-fix.test.js
+
+5. ARCHITECTURE
+  music-pro-core.js        pure logic (format detection, tags/artwork, migration, history/stats, queue, playlists, duplicates, art matching)
+  music-pro.js             engine: library, dual-<audio> playback (crossfade + pre-buffer), Web Audio (EQ + analyser), artwork pipeline,
+                           history, playlists, import, migration, the single media-session controller
+  music-pro-visualizers.js cassette / sound wave / vinyl / classic stages (view only)
+  music-pro-ui.js          Home, Library, Search, Playlists, Now Playing, sheets, 1:1 cover cropper; public API window.ShytphoneMusicPro
+  Backend: same `music` endpoint + music_playlists snapshot; endpoint now preserves optional playlist fields (description, pinned,
+  updatedAt, color, hasCover). platform-bridge honours an optional `limit` (<=500) for faster large-library loads.
+  Full details: docs/MUSIC_PRO.md
+
+6. DATA MIGRATION
+  * Both old apps shared the same tracks and the same server playlist snapshot -> uploads, Telegram references and playlists need no copy and cannot duplicate.
+  * Client state migrated once (marker migrated.v1), idempotent (set unions), NEVER deletes an old key:
+    favourites (Music favs.v1 + v2 liked), recents (both), v2 play counts, playlist colours, shuffle/repeat/speed/volume.
+  * Account isolation: Music v2 wrote UNSCOPED localStorage keys (shared by every Telegram account on a device). Music Pro uses the
+    shytphone:user:<id>: / shytphone:guest: scope used by the rest of the phone. Legacy keys are read from the account's own scope first;
+    unscoped legacy keys are claimed by exactly one account (shytphone.music.pro.legacyClaim). Tests cover two accounts.
+  * Keys keep the "shytphone.music" prefix so the existing Android backup registry covers them (scope is stripped before matching).
+  * Telegram-stored files are never touched.
+  * Not migrated (did not exist): timestamped listening history; it begins recording now.
+
+7. AUDIO COMPATIBILITY (verified behaviour)
+  Detection from header bytes: MP3(ID3), AAC(ADTS), M4A, ALAC, WAV(+compressed-codec WAV), FLAC(+Ogg-FLAC), Ogg Vorbis, Opus, AIFF/AIFC, WMA/ASF, AMR, MIDI.
+  Playability = HTMLMediaElement.canPlayType on the real codec, never the extension. Unsupported files stay in the library untouched with the exact reason
+  (WMA, MIDI always; AMR/AIFF/ALAC depend on the device). No decoder/converter is bundled (none can be verified or licensed here).
+  Only the in-memory playback MIME is corrected; files are never renamed or re-encoded. Settings > Audio format support probes the live device.
+  Verified in headless Chromium 160: real WAV import (header-detected) and playback. Other formats are verified by unit tests on synthesised headers only.
+
+8. ARTWORK
+  Order: user cover > embedded > same-album art > provider (iTunes Search API, strict artist+album match, 3.5 s spacing, 14-day miss cache, can be disabled) > generated SVG.
+  Embedded: ID3v2.2/2.3/2.4 APIC/PIC, MP4 covr, FLAC PICTURE (+ native albumArt on standalone). Images stored by SHA-1 (no duplicates), Blob URLs LRU-revoked.
+  Manual covers for tracks/albums/playlists: file/Gallery picker, preview, drag + zoom, saved as 512x512 square JPEG (cropRect guarantees 1:1); replace / remove; refresh actions.
+
+9. VISUALIZERS
+  Cassette (two reels, tape pack shifts with progress, moving tape), Sound wave (real AnalyserNode data when available, otherwise labelled
+  "Playback-synced animation - not audio-reactive"), Vinyl (current artwork on the label, tonearm moves on/across the record), Classic.
+  Switching rebuilds only the stage DOM; audio, queue, position untouched. Spin stops with an ease-out when paused; Reduced-animation setting; mode persisted.
+
+10. ANDROID MEDIA SESSION
+  music-pro.js is the only file that calls navigator.mediaSession.setActionHandler (asserted by a test). One registration; play/pause/prev/next/stop/seek/seekto;
+  metadata with PNG artwork; position state; audio focus requested via SheeshPlatform and pause on native audioFocusLost.
+  LIMITATION: there is no native MediaSessionCompat/foreground service in SheeshMediaPlugin.kt; lock-screen / notification / Bluetooth behaviour with the screen off
+  depends on the WebView and was NOT verified on a physical device. A Media3 service is the recommended follow-up.
+
+11. TEST RESULTS (actually executed)
+  node --test tests/*.test.js         : 651 tests, 651 pass, 0 fail   (baseline before the change: 612/612)
+  npm run check (node --check on all web/tgcloud JS) : pass
+  New: tests/music-pro-core.test.js (21), tests/music-pro-player-fix.test.js (13, jsdom UI), tests/music-pro-integration.test.js (9)
+  Real browser run (Playwright + headless Chromium 160, real index.html, 3 real WAV files imported through Music Pro): 0 page errors;
+  playback position continued 3.7s -> 5.7 -> 7.6 -> 9.5s across vinyl/cassette/wave/classic switches; cassette 2 reels and vinyl spin while playing and stop when paused;
+  analyser attached (live spectrum badge); screenshots in public/screenshots of the preview project.
+  NOT RUN: Android Gradle build / APK (no Android SDK in the environment), on-device tests (notification, lock screen, Bluetooth, background playback,
+  long sessions, 10k+ track library). Large libraries use windowed lists but were not load-tested on a device.
+
+12. BUILD RESULTS
+  Web: no bundler; syntax check passes. Android: not built here. The standalone Gradle task prepareMusicV2Web was updated (musicProView, music-pro-core.js
+  injection point); version.json deliberately NOT bumped (release decision; a pinned test expects 1.0.2).
+
+13. APPLYING THE PATCH
+  git clone https://github.com/awwsheeshh-ui/Sheesh-s-phone && cd Sheesh-s-phone && git checkout main
+  git checkout -b feature/music-pro
+  git am MUSIC_PRO.patch        # or: git apply --index MUSIC_PRO.patch
+  npm ci && npm run check && npm test
+
+14. OPENING THE PULL REQUEST
+  git push -u origin feature/music-pro
+  gh pr create --base main --head feature/music-pro \
+     --title "Complete Music Pro Transformation — Premium Player, Visualizers, Library & Android Integration" \
+     --body-file MUSIC_PRO_PR_BODY.md
+  Attach MUSIC_PRO.patch and MUSIC_PRO_IMPLEMENTATION.txt (PR comment or release asset). Do not merge until the on-device checks in section 11 are done.
+  NOTE: a PR was NOT opened by this change - the environment has no GitHub credentials (read-only clone).
+
+15. KNOWN LIMITATIONS
+  see section 10/11 and docs/MUSIC_PRO.md (WMA/MIDI unsupported; near-gapless not sample-accurate; metadata edits are non-destructive and stored in Music Pro;
+  custom covers travel via backups not the server snapshot; Telegram-only tracks get tags/artwork after first play; online artwork sends artist+album names to Apple, toggle in settings).
