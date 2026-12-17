@@ -1,0 +1,51 @@
+name: Check standalone player builds
+
+# Early validation only. This workflow intentionally does not sign, publish,
+# or add store listings; each requires a separately reviewed release process.
+on:
+  pull_request:
+    paths:
+      - 'vendor-players/**'
+      - '.github/workflows/standalone-player-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    name: ${{ matrix.player }} debug build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - player: mpx
+            sdk: 'platforms;android-36'
+            tasks: ':app:testGithubDebugUnitTest :app:assembleGithubDebug'
+          - player: next
+            sdk: 'platforms;android-37'
+            tasks: ':app:testDebugUnitTest :app:assembleDebug'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install required SDK platform
+        env:
+          SDK_PACKAGE: ${{ matrix.sdk }}
+        run: sdkmanager "$SDK_PACKAGE"
+      - name: Build and test
+        working-directory: vendor-players/${{ matrix.player }}
+        env:
+          GRADLE_TASKS: ${{ matrix.tasks }}
+        run: ./gradlew --no-daemon $GRADLE_TASKS
+      - name: Upload debug APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.player }}-debug-apks
+          path: vendor-players/${{ matrix.player }}/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error

@@ -1,0 +1,412 @@
+# CI — debug build + unit tests on every pull request, and the minified
+# release build on demand (manual dispatch), on version-tag pushes, or
+# on pull requests that touch build/proguard/playback/di/manifest paths (D-18, D-19).
+#
+# Instrumented device tests run on an Android emulator in a separate job (CP-4)
+# on demand (workflow_dispatch), scheduled weekly, on version-tag pushes, or
+# on pull requests that touch androidTest or playback engine paths.
+#
+# Runs on GitHub-hosted runners, which have normal internet access, so the
+# mpv AAR and Gradle plugins resolve directly (unlike the maintainer's
+# local setup — see CONTRIBUTING.md for the offline / local-Maven notes).
+#
+# The minified build runs on PRs when R8/reflection-sensitive paths change,
+# and verifies R8-kept classes (e.g. is.xyz.mpv) via dexdump smoke assertions.
+# It used to run only on the maintainer's machine, but the local
+# Gradle daemon cannot dispatch to its forked daemon on this VM
+# (Broken pipe on the first client write, daemon never accepts — see the
+# migration mission log, 2026-11-11), so the release APK is built here
+# instead and verified from the downloaded file before any release is cut.
+# A tag-triggered run checks out the tag itself, so the APK stamps its
+# own tag exactly as the local release flow requires.
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+    tags: ["v*"]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 1' # Weekly Monday at 03:00 UTC
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # PRs and branch pushes only — a tag push runs build-minified, not this.
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/'))
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        # F-Droid's build server builds with OpenJDK 21 (Debian
+        # openjdk-21-jdk-headless), so CI must use JDK 21 too — the
+        # JDK major version changes DEX/R8 output, and building with
+        # JDK 17 produced an APK whose content did not byte-match
+        # F-Droid's (CHUNKED_SHA256 digest mismatch on the v3 scheme).
+        # The app still targets Java 17 (compileOptions / jvmTarget);
+        # JDK 21 only runs the build.
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          # NOTE: do not list the obsolete `tools` package here — the
+          # action's default package list includes it and sdkmanager
+          # fails the run with "Failed to find package 'tools'".
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+
+      - name: Build debug + run unit tests
+        # Flavors (2026-11-13, F-Droid prep): `testDebugUnitTest` is
+        # ambiguous once the github/fdroid flavors exist — Gradle
+        # refuses it ("Candidates are: testFdroidDebugUnitTest,
+        # testGithubDebugUnitTest"). Run both per-flavor tasks.
+        run: ./gradlew --no-daemon assembleDebug testGithubDebugUnitTest testFdroidDebugUnitTest
+
+  lint:
+    # Release lint checks on CI (Step 6.3). Kept separate from local offline
+    # builds because lint-gradle is not seeded in the offline repository.
+    #
+    # Informational (continue-on-error: true): release lint was never enabled
+    # previously (checkReleaseBuilds = false), so 113 pre-existing errors
+    # accumulated across the codebase. The job runs and uploads the report
+    # artifact on every PR so the backlog is visible, but it must not block
+    # merges until the backlog is worked down.
+    continue-on-error: true
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+
+      - name: Run Android Lint (release)
+        # Step-level continue-on-error: job-level continue-on-error alone did
+        # NOT stop the job failing (observed 2026-11-12, run 43245131165: job
+        # still concluded failure with 110 errors despite the job-level flag),
+        # so the flag lives here too, where it is honoured.
+        continue-on-error: true
+        run: ./gradlew --no-daemon lintRelease
+
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results*.*
+          retention-days: 14
+
+  changes:
+    # Path-filter check for pull requests: determines whether R8/reflection-sensitive
+    # paths were modified, warranting a minified build run (D-19), or whether
+    # androidTest/playback paths were modified, warranting an emulator run (CP-4).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      should_minify: ${{ steps.check.outputs.should_minify }}
+      should_test_device: ${{ steps.check.outputs.should_test_device }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: check
+        name: Check for changed paths
+        run: |
+          BASE_REF="origin/${{ github.base_ref }}"
+          DIFF=$(git diff --name-only "$BASE_REF"...HEAD 2>/dev/null || git diff --name-only ${{ github.event.pull_request.base.sha }} HEAD 2>/dev/null || true)
+          echo "Changed files in PR:"
+          echo "$DIFF"
+          if echo "$DIFF" | grep -q -E '^(gradle/|.*\.gradle\.kts$|gradle\.properties$|app/proguard-rules\.pro$|app/src/main/AndroidManifest\.xml$|app/src/main/java/com/mpx/player/playback/|app/src/main/java/com/mpx/player/di/)'; then
+            echo "R8-sensitive files changed; minified build enabled."
+            echo "should_minify=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No R8-sensitive files changed; skipping minified build."
+            echo "should_minify=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$DIFF" | grep -q -E '^(app/src/androidTest/|app/src/main/java/com/mpx/player/playback/)'; then
+            echo "Device test/playback files changed; instrumented test enabled."
+            echo "should_test_device=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No device test/playback files changed; skipping instrumented test."
+            echo "should_test_device=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-minified:
+    # Manual dispatch, version-tag push (v0.4.55, ...), or PRs touching
+    # gradle, proguard, playback, di, or manifest (D-18, D-19).
+    # contents: write is needed so the tag run can create the GitHub
+    # release (the repo's default GITHUB_TOKEN is read-only).
+    permissions:
+      contents: write
+    needs: [changes]
+    if: |
+      always() && (
+        github.event_name == 'workflow_dispatch' ||
+        startsWith(github.ref, 'refs/tags/v') ||
+        (github.event_name == 'pull_request' && needs.changes.outputs.should_minify == 'true')
+      )
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history + tags: versionName/versionCode come from
+          # `git describe --tags`, so the APK stamps its own tag.
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          # NOTE: do not list the obsolete `tools` package here — the
+          # action's default package list includes it and sdkmanager
+          # fails the run with "Failed to find package 'tools'".
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+
+      - name: Restore CI debug keystore
+        # Tag releases only: the keystore is a GitHub secret, which is
+        # not available to PRs from forks, and only releases need a
+        # stable signer. On any other run the build signs with the
+        # runner's ephemeral debug key, as before. The keystore is the
+        # CI release key (fingerprint pinned in F-Droid metadata
+        # alongside the local debug key); it is stored as the
+        # ANDROID_DEBUG_KEYSTORE secret, base64-encoded, standard
+        # debug passwords ("android").
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          if [ -z "${{ secrets.ANDROID_DEBUG_KEYSTORE }}" ]; then
+            echo "::error::ANDROID_DEBUG_KEYSTORE secret is not set"
+            exit 1
+          fi
+          mkdir -p ~/.android
+          echo "${{ secrets.ANDROID_DEBUG_KEYSTORE }}" | base64 -d > ~/.android/debug.keystore
+          chmod 600 ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey >/dev/null \
+            || { echo "::error::Restored keystore is not a valid debug keystore"; exit 1; }
+          echo "CI debug keystore restored"
+
+      - name: Build release APKs
+        # Tag releases: build the `release` build type for both
+        # flavors. F-Droid always builds assemble<Flavor>Release, so
+        # the reference binary must be that variant — the `minified`
+        # build type is a different variant and can never byte-match
+        # it (that is why the v0.4.76 reproducible check failed: the
+        # reference was minified, F-Droid built release).
+        # The release build type has no signing config, so the outputs
+        # are unsigned; they are signed with the CI keystore in the
+        # next step. On any other run, build the `minified` type as
+        # before (the R8 smoke test for PRs).
+        run: |
+          if [ "${{ startsWith(github.ref, 'refs/tags/v') }}" = "true" ]; then
+            ./gradlew --no-daemon assembleFdroidRelease assembleGithubRelease
+          else
+            ./gradlew --no-daemon assembleMinified
+          fi
+
+      - name: Sign release APKs with the CI debug keystore
+        # Tag releases only: the `release` build type is unsigned, so
+        # sign the four APKs with the restored CI debug keystore.
+        # The signed APKs are the reference binaries F-Droid
+        # byte-compares against its own build. The unsigned outputs
+        # are removed so only the signed APKs are published.
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner | sort -V | tail -n 1)
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "::error::apksigner not found in Android SDK"
+            exit 1
+          fi
+          for unsigned in app/build/outputs/apk/*/release/*-release-unsigned.apk; do
+            test -f "$unsigned" || { echo "::error::Expected unsigned APK missing: $unsigned"; exit 1; }
+            signed="${unsigned%-unsigned.apk}.apk"
+            "$APKSIGNER" sign --ks ~/.android/debug.keystore --ks-pass pass:android \
+              --ks-key-alias androiddebugkey --key-pass pass:android \
+              --out "$signed" "$unsigned" \
+              || { echo "::error::Failed to sign $unsigned"; exit 1; }
+            rm -f "$unsigned"
+            echo "signed: $signed"
+          done
+
+      - name: Verify R8-kept classes (smoke assertion)
+        run: |
+          DEXDUMP=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name dexdump | sort -V | tail -n 1)
+          if [ -z "$DEXDUMP" ] || [ ! -x "$DEXDUMP" ]; then
+            echo "Error: dexdump not found in Android SDK"
+            exit 1
+          fi
+          # APKs live under a flavor dir (github/fdroid) and a
+          # build-type dir (minified on PRs, release on tag releases).
+          # Check whichever were built; fail if none are found.
+          APKS=(app/build/outputs/apk/*/minified/app-*-minified.apk app/build/outputs/apk/*/release/*-release.apk)
+          count=0
+          for apk in "${APKS[@]}"; do
+            test -f "$apk" || continue
+            count=$((count + 1))
+            echo "Checking kept classes in $apk..."
+            mpv_count=$("$DEXDUMP" "$apk" | grep -c "Class descriptor.*Lis/xyz/mpv/" || true)
+            echo "Found $mpv_count kept is.xyz.mpv classes in $apk"
+            if [ "$mpv_count" -le 0 ]; then
+              echo "Assertion failed: No is.xyz.mpv classes found in $apk! R8 may have stripped required native reflection/JNI wrapper classes."
+              exit 1
+            fi
+          done
+          if [ "$count" -eq 0 ]; then
+            echo "Error: No APKs found to check"
+            exit 1
+          fi
+
+      - name: Verify release signer
+        # Tag releases only: every APK must be signed with the CI
+        # debug keystore restored above. The expected fingerprint is
+        # read from that keystore itself, so it cannot drift from the
+        # key CI actually used. Refuses to publish a wrongly-signed
+        # release.
+        # NOTE: the signer is read with apksigner, not keytool
+        # -printcert -jarfile — these APKs carry no v1 (JAR) signature,
+        # so keytool reports "Not a signed jar file" and reads nothing.
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          EXPECTED="$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey 2>/dev/null \
+            | grep -i 'SHA256:' | head -n 1 | sed -E 's/.*SHA256:[[:space:]]*//; s/://g; s/[[:space:]]//g' | tr 'A-F' 'a-f')"
+          if [ -z "$EXPECTED" ]; then
+            echo "::error::Could not read the CI debug keystore fingerprint"
+            exit 1
+          fi
+          echo "Expected signer SHA-256: $EXPECTED"
+          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner | sort -V | tail -n 1)
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "::error::apksigner not found in Android SDK"
+            exit 1
+          fi
+          for apk in app/build/outputs/apk/*/release/*-release.apk; do
+            FP="$("$APKSIGNER" verify --print-certs "$apk" 2>/dev/null | grep -i 'SHA-256 digest:' | head -n 1 | sed -E 's/.*SHA-256 digest:[[:space:]]*//; s/://g; s/[[:space:]]//g' | tr 'A-F' 'a-f' || true)"
+            if [ -z "$FP" ]; then
+              echo "::error::Could not read the signing certificate of $apk"
+              exit 1
+            fi
+            if [ "$FP" != "$EXPECTED" ]; then
+              echo "::error::Signer mismatch for $apk: got $FP, expected $EXPECTED"
+              exit 1
+            fi
+            echo "ok: $apk"
+          done
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: mpx-apks
+          path: app/build/outputs/apk/**/app-*.apk
+          retention-days: 14
+
+      - name: Create GitHub release
+        # Tag releases only: publish the four signed release APKs
+        # (github + fdroid flavors, arm64-v8a + armeabi-v7a) as the
+        # release for this tag. The fdroid one is the reference binary
+        # F-Droid byte-compares against its own build. Idempotent: if
+        # the release already exists (e.g. a re-run), the APKs are
+        # uploaded to it instead.
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          APKS=(
+            app/build/outputs/apk/github/release/app-github-arm64-v8a-release.apk
+            app/build/outputs/apk/github/release/app-github-armeabi-v7a-release.apk
+            app/build/outputs/apk/fdroid/release/app-fdroid-arm64-v8a-release.apk
+            app/build/outputs/apk/fdroid/release/app-fdroid-armeabi-v7a-release.apk
+          )
+          for apk in "${APKS[@]}"; do
+            test -f "$apk" || { echo "::error::Expected APK missing: $apk"; exit 1; }
+          done
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists — uploading APKs to it"
+            gh release upload "$TAG" "${APKS[@]}" --clobber
+          else
+            PRE_FLAG=()
+            if [[ "$TAG" == *-* ]]; then
+              PRE_FLAG+=(--prerelease)
+            fi
+            gh release create "$TAG" --title "$TAG" "${PRE_FLAG[@]}" --generate-notes "${APKS[@]}"
+          fi
+          echo "Release: $(gh release view "$TAG" --json url --jq .url)"
+
+  test-instrumented:
+    # Manual dispatch, weekly schedule, version-tag push, or PRs touching
+    # androidTest or playback paths (CP-4).
+    # Runs on an emulator via reactivecircus/android-emulator-runner; separate
+    # from the main build job so slow/flaky emulator runs never block unit tests.
+    needs: [changes]
+    if: |
+      always() && (
+        github.event_name == 'workflow_dispatch' ||
+        github.event_name == 'schedule' ||
+        startsWith(github.ref, 'refs/tags/v') ||
+        (github.event_name == 'pull_request' && needs.changes.outputs.should_test_device == 'true')
+      )
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          # NOTE: do not list the obsolete `tools` package
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+
+      - name: Run instrumented tests on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          # Flavors (2026-11-13, F-Droid prep): `connectedDebugAndroidTest`
+          # is ambiguous once the github/fdroid flavors exist — Gradle
+          # refuses it ("Candidates are: connectedFdroidDebugAndroidTest,
+          # connectedGithubDebugAndroidTest"). Run both per-flavor tasks.
+          script: ./gradlew --no-daemon connectedGithubDebugAndroidTest connectedFdroidDebugAndroidTest
+
+      - name: Upload instrumented test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumented-test-results
+          path: app/build/reports/androidTests/connected/
+          retention-days: 14

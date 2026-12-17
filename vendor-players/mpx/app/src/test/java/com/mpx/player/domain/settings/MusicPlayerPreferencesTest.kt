@@ -1,0 +1,77 @@
+package com.mpx.player.domain.settings
+
+import android.content.pm.ActivityInfo
+import com.mpx.player.ui.screens.player.PlayerOrientationPolicy
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MusicPlayerPreferencesTest {
+
+    @Test
+    fun `default AppSettings matches v2_8_18 music player defaults`() {
+        val defaults = AppSettings()
+        assertTrue(defaults.musicShowVisualizer)
+        assertEquals(MusicVisualizerStyle.BLOB.id, defaults.musicVisualizerStyle)
+        assertTrue(defaults.musicLiveLyricStrip)
+        assertFalse(defaults.musicVolumeSlider)
+        assertTrue(defaults.musicWavySeekBar)
+        assertFalse(defaults.musicEqEnabled)
+        assertEquals(MusicEqPreset.FLAT.id, defaults.musicEqPreset)
+        assertEquals(DEFAULT_MUSIC_EQ_BANDS, defaults.musicEqBands)
+    }
+
+    @Test
+    fun `MusicVisualizerStyle parses all five styles and falls back to BLOB`() {
+        assertEquals(MusicVisualizerStyle.BLOB, MusicVisualizerStyle.fromId("blob"))
+        assertEquals(MusicVisualizerStyle.BARS, MusicVisualizerStyle.fromId("Bars"))
+        assertEquals(MusicVisualizerStyle.WAVE, MusicVisualizerStyle.fromId("WAVE"))
+        assertEquals(MusicVisualizerStyle.CIRCULAR, MusicVisualizerStyle.fromId("circular"))
+        assertEquals(MusicVisualizerStyle.PULSE, MusicVisualizerStyle.fromId("pulse"))
+        assertEquals(MusicVisualizerStyle.BLOB, MusicVisualizerStyle.fromId("unknown"))
+        assertEquals(MusicVisualizerStyle.BLOB, MusicVisualizerStyle.fromId(null))
+    }
+
+    @Test
+    fun `parseMusicEqBands pads missing values and clamps to plus or minus 12 dB`() {
+        val parsed = parseMusicEqBands("18, -20, 3.5, bad")
+        assertEquals(10, parsed.size)
+        assertEquals(12f, parsed[0], 0.001f)
+        assertEquals(-12f, parsed[1], 0.001f)
+        assertEquals(3.5f, parsed[2], 0.001f)
+        assertEquals(0f, parsed[3], 0.001f)
+        assertEquals(0f, parsed[9], 0.001f)
+    }
+
+    @Test
+    fun `buildMpvAudioFilterChain returns empty string when EQ is inactive or flat`() {
+        assertEquals("", buildMpvAudioFilterChain(eqEnabled = false, eqBandsRaw = "6,5,4,0,0,0,0,0,0,0"))
+        assertEquals("", buildMpvAudioFilterChain(eqEnabled = true, eqBandsRaw = DEFAULT_MUSIC_EQ_BANDS))
+    }
+
+    @Test
+    fun `buildMpvAudioFilterChain emits active EQ bands cleanly`() {
+        val chain = buildMpvAudioFilterChain(
+            eqEnabled = true,
+            eqBandsRaw = "6,0,-3.5,0,0,0,0,0,0,2",
+        )
+        assertEquals(
+            "lavfi=[equalizer=f=31:t=q:w=1.41:g=6.0,equalizer=f=125:t=q:w=1.41:g=-3.5,equalizer=f=16000:t=q:w=1.41:g=2.0]",
+            chain,
+        )
+    }
+
+    @Test
+    fun `PlayerOrientationPolicy leaves audio playback unconstrained`() {
+        assertEquals(
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+            PlayerOrientationPolicy.resolveTargetOrientation(
+                settings = AppSettings(),
+                isTv = false,
+                isAudio = true,
+                aspectProvider = { null },
+            ),
+        )
+    }
+}
