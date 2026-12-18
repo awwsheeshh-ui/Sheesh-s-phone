@@ -7,6 +7,7 @@ on:
     paths:
       - 'vendor-players/**'
       - '.github/workflows/standalone-player-check.yml'
+      - 'scripts/inventory-player-apk.py'
   workflow_dispatch:
 
 permissions:
@@ -29,11 +30,13 @@ jobs:
             sdk: 'platforms;android-36'
             tasks: ':app:testGithubDebugUnitTest :app:assembleGithubDebug'
             release-task: ':app:assembleGithubRelease'
+            release-configuration: 'githubReleaseRuntimeClasspath'
             debug-package: 'com.awwsheeshh.mpxplayer'
           - player: next
             sdk: 'platforms;android-37.2'
             tasks: ':app:testDebugUnitTest :app:assembleDebug'
             release-task: ':app:assembleRelease'
+            release-configuration: 'releaseRuntimeClasspath'
             debug-package: 'com.awwsheeshh.nextplayer.debug'
     steps:
       - uses: actions/checkout@v4
@@ -75,6 +78,26 @@ jobs:
             exit 1
           }
           cat "$RUNNER_TEMP/release-gradle.log"
+      # This is evidence for a manual license/source audit, not a determination
+      # that artifacts correspond to published source or satisfy any license.
+      - name: Inventory release dependencies and native libraries
+        working-directory: vendor-players/${{ matrix.player }}
+        env:
+          RELEASE_CONFIGURATION: ${{ matrix.release-configuration }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/player-inventory"
+          ./gradlew --no-daemon :app:dependencies --configuration "$RELEASE_CONFIGURATION" > "$RUNNER_TEMP/player-inventory/release-dependencies.txt"
+          mapfile -t apks < <(find app/build/outputs/apk -type f -name '*universal*release-unsigned.apk')
+          test "${#apks[@]}" -eq 1 || { echo '::error::Expected exactly one universal unsigned release APK'; exit 1; }
+          python3 "$GITHUB_WORKSPACE/scripts/inventory-player-apk.py" "${apks[0]}" "$RUNNER_TEMP/player-inventory/native-libraries.json"
+      - name: Upload license review evidence (not an APK)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.player }}-release-inventory
+          path: ${{ runner.temp }}/player-inventory/
+          if-no-files-found: error
+          retention-days: 30
       - name: Verify universal debug APK identity and ARM libraries
         working-directory: vendor-players/${{ matrix.player }}
         env:

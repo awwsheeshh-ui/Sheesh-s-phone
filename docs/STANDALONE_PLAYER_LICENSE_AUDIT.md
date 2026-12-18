@@ -47,9 +47,13 @@ patches, build instructions and applicable notices for that build.
   into its build output, but the exact correspondence to the published AARs,
   their packaged notices, build flags and all native source archives still need
   verification.
-- Both depend on versions resolved by Gradle. A review must cover the actual
-  resolved release dependency graphs and native binaries, not only the version
-  catalogs or upstream README descriptions.
+- Both depend on versions resolved by Gradle. The player CI now records each
+  release runtime dependency tree and SHA-256 hashes for native libraries in
+  its unsigned universal APK as a workflow artifact. These inventories help
+  reviewers locate the binaries to investigate, but are not a dependency lock,
+  an SBOM, license attribution, evidence of native source correspondence, or
+  proof that a later signed build has identical inputs. Review the evidence for
+  the exact candidate, not only version catalogs or upstream README descriptions.
 
 ## Before either candidate is distributed
 
