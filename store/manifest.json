@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T10:15:42.736Z",
+  "generatedAt": "2026-12-18T17:57:41Z",
   "apps": [
     {
       "id": "re-focus",
@@ -95,19 +95,17 @@
     },
     {
       "id": "music-v2",
-      "name": "Music v2",
-      "version": "1.0.2",
+      "name": "Music Pro",
+      "version": "1.0.3",
       "category": "Music",
-      "description": "Standalone offline-first music player that scans audio on your Android device after you grant media access. Plays common audio formats and lets you share tracks.",
+      "description": "Music Pro — premium offline-first player (formerly Music v2). Cassette, sound-wave, vinyl and classic player styles, automatic artwork, playlists with custom covers, listening insights; scans audio on your Android device after you grant media access.",
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/music-v2.png",
       "screenshots": [],
       "changelog": [
-        "Fix: songs play again. The native bridge read the track id with Capacitor's getLong(), which only accepts a Long — a JavaScript number arrives as Integer/Double, so every play request failed with \"Missing audio track ID\".",
-        "Album and track covers now come from the file's own artwork (album art or embedded picture) instead of the first letter.",
-        "The track menu closes when you tap outside it, and the system back button closes the menu or the player instead of quitting the app.",
-        "The floating Orbie no longer drifts over the player.",
-        "Fix: the music library now loads. Android rejected the page query with \"Invalid token LIMIT\" because the limit was sent as part of the sort order; the scan now pages through the media cursor instead.",
-        "New app icon and Shytstore artwork."
+        "Music Pro brings Music and Music v2 together in one updated player while keeping the existing app identity and downloaded music library.",
+        "Choose Cassette, Sound Wave, Vinyl, or Classic player styles, with improved artwork, playlists, custom covers, and listening insights.",
+        "New queue, equalizer, crossfade, sleep timer, playback history, and library tools; original audio files are never changed.",
+        "Saved favourites and playback preferences migrate into Music Pro without deleting the previous saved settings."
       ],
       "platforms": {
         "internal": {
@@ -119,10 +117,10 @@
           "available": true,
           "status": "available",
           "packageName": "com.awwsheeshh.musicv2",
-          "versionCode": 3,
+          "versionCode": 4,
           "minSdk": 24,
-          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/music-v2-v1.0.2/music-v2-android-v1.0.2.apk",
-          "sha256": "d6ca08ede92d1e5590132257d413861fe466553035dea878c3bab8c56a17ecf3"
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/music-v2-v1.0.3/music-pro-android-v1.0.3.apk",
+          "sha256": "927a6aac57eac41a9f314ce345e6844ed4fb499e6cdfd633789bc09f2a37b706"
         }
       }
     },
