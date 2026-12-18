@@ -76,6 +76,7 @@ object BackupBuiltinRegistrar {
         "journals",
         "life_trackers",
         "records",
+        "autonomous_journal",
         "music_library",
         "playlists",
         "gallery",
@@ -99,6 +100,7 @@ object BackupBuiltinRegistrar {
         registry.register(JournalsBackupModule(gateway))
         registry.register(LifeTrackersBackupModule(gateway))
         registry.register(RecordsBackupModule(gateway))
+        registry.register(AutonomousJournalBackupModule(gateway))
         registry.register(MusicLibraryBackupModule(gateway))
         registry.register(PlaylistsBackupModule(gateway))
         registry.register(GalleryBackupModule(gateway))
@@ -228,12 +230,13 @@ private fun JSONObject.putKvMap(kv: Map<String, String>) {
     put("kv", kvObj)
 }
 
-private fun restoreKvMap(root: JSONObject, gateway: BackupDataGateway, scope: String): Int {
+private fun restoreKvMap(root: JSONObject, gateway: BackupDataGateway, scope: String, allowedKeyPrefix: String? = null): Int {
     val kvObj = root.optJSONObject("kv") ?: return 0
     var count = 0
     val keys = kvObj.keys()
     while (keys.hasNext()) {
         val k = keys.next()
+        if (allowedKeyPrefix != null && !k.startsWith(allowedKeyPrefix)) continue
         gateway.putKvEntry(scope, k, kvObj.optString(k, ""))
         count++
     }
@@ -612,6 +615,32 @@ class RecordsBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(gat
     override fun importData(context: BackupImportContext, payload: BackupModulePayload): BackupModuleImportResult {
         val obj = JSONObject(payload.dataJson)
         val count = restoreKvMap(obj, gateway, context.scope)
+        return BackupModuleImportResult(moduleId, true, count)
+    }
+}
+
+// ---- 7b. Autonomous Journal ------------------------------------------------
+// Separate from the Personal Journal ("journals" module): own pages, own facts, own edits.
+// Real namespace only (`shytphone-autojournal-v1:*`). The Demo Studio sandbox
+// (`shytphone-autojdemo-v1:*`) is deliberately NOT backed up: it is simulated data that can be
+// regenerated and must never appear in a real backup.
+class AutonomousJournalBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(gateway) {
+    override val moduleId = "autonomous_journal"
+    override val displayName = "Autonomous Journal (pages, facts & edits)"
+    override val moduleVersion = 1
+    override val schemaVersion = 1
+    override val priority = 46
+
+    override fun exportData(context: BackupExportContext): BackupModulePayload {
+        val root = JSONObject()
+        val kv = gateway.listKvEntries(listOf("shytphone-autojournal-v1:"))
+        root.putKvMap(kv)
+        return BackupModulePayload(moduleId, moduleVersion, schemaVersion, root.toString(), kv.size)
+    }
+
+    override fun importData(context: BackupImportContext, payload: BackupModulePayload): BackupModuleImportResult {
+        val obj = JSONObject(payload.dataJson)
+        val count = restoreKvMap(obj, gateway, context.scope, "shytphone-autojournal-v1:")
         return BackupModuleImportResult(moduleId, true, count)
     }
 }

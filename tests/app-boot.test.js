@@ -42,7 +42,7 @@ function boot(t) {
     matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}
   }));
   /* Same order as the <script> tags that follow app.js in index.html. */
-  const files = ['launcher', 'app', 'music', 'goals', 'preferences', 'nightmare-core', 'nightmare-gate', 'nightmare'];
+  const files = ['launcher', 'app', 'music-pro-core','music-pro-visualizers','music-pro','music-pro-ui', 'goals', 'preferences', 'nightmare-core', 'nightmare-gate', 'nightmare'];
   for (const file of files) {
     try {
       window.eval(read(`web/js/${file}.js`));

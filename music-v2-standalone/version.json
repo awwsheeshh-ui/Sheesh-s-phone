@@ -1,12 +1,10 @@
 {
-  "version": "1.0.2",
-  "versionCode": 3,
+  "version": "1.0.3",
+  "versionCode": 4,
   "changelog": [
-    "Fix: songs play again. The native bridge read the track id with Capacitor's getLong(), which only accepts a Long — a JavaScript number arrives as Integer/Double, so every play request failed with \"Missing audio track ID\".",
-    "Album and track covers now come from the file's own artwork (album art or embedded picture) instead of the first letter.",
-    "The track menu closes when you tap outside it, and the system back button closes the menu or the player instead of quitting the app.",
-    "The floating Orbie no longer drifts over the player.",
-    "Fix: the music library now loads. Android rejected the page query with \"Invalid token LIMIT\" because the limit was sent as part of the sort order; the scan now pages through the media cursor instead.",
-    "New app icon and Shytstore artwork."
+    "Music Pro brings Music and Music v2 together in one updated player while keeping the existing app identity and downloaded music library.",
+    "Choose Cassette, Sound Wave, Vinyl, or Classic player styles, with improved artwork, playlists, custom covers, and listening insights.",
+    "New queue, equalizer, crossfade, sleep timer, playback history, and library tools; original audio files are never changed.",
+    "Saved favourites and playback preferences migrate into Music Pro without deleting the previous saved settings."
   ]
 }

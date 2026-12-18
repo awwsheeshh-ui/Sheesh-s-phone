@@ -3,7 +3,7 @@ html.standalone-app body>.device{visibility:visible!important}html.standalone-ap
 html.standalone-app .device>:not(.app-view):not(#noteEditor){display:none!important}html.standalone-app .device>.app-view:not([data-standalone-target]){display:none!important}html.standalone-app .device>#noteEditor{display:none}html.standalone-app .device>#noteEditor:not(.hidden){display:flex!important}
 /* The Secret Notes lock button is the only discoverable way to set a passcode,
    so it stays visible in every build that has Notes. */
-html:not(.standalone-app) #v2_musicEmpty [data-act="request-audio-access"]{display:none!important}html.standalone-app #v2_musicEmpty [data-act="import-music"],html.standalone-app #v2_musicEmpty [data-act="import-music-folder"],html.standalone-app #v2_musicView [data-act="import-music"]{display:none!important}
+html:not(.standalone-app) #musicProView [data-act="request-audio"]{display:none!important}html.standalone-app #musicProView [data-act="import-files"],html.standalone-app #musicProView [data-act="import-folder"],html.standalone-app #musicProView [data-act="import-menu"]{display:none!important}
 
 /* The floating companion (Rumi/Orbie) belongs to Sheesh's Phone, not to the
    single-purpose standalone players: it used to sit on top of Music's artwork. */

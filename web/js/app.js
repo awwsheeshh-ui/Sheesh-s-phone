@@ -48,8 +48,7 @@
   const galleryView = document.getElementById('galleryView');
   const galleryProView = document.getElementById('galleryProView');
   const griplyView = document.getElementById('griplyView');
-  const musicView = document.getElementById('musicView');
-  const musicV2View = document.getElementById('v2_musicView');
+  const musicProView = document.getElementById('musicProView');
   const appStoreView = document.getElementById('appStoreView');
   const toolboxView = document.getElementById('toolboxView');
   const aboutView = document.getElementById('aboutView');
@@ -1218,7 +1217,7 @@
   const storeAppIcon=a=>{const logo=storeIconSrc(a);return logo?'<img class="store-app-logo" src="'+escapeHtml(logo)+'" alt="" loading="lazy">':a?.iconUrl?'<img class="store-app-logo" src="'+escapeHtml(a.iconUrl)+'" alt="" loading="lazy">':storeIcon(a.route)};
   /* Catalog id -> in-phone route. An app that exists in both places is listed
      once: the in-phone app carries its Android edition. */
-  const StoreRoutes={'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare','music-v2':'musicV2','toolbox':'toolbox','notes':'notes','refocus-pro':'refocusPro','griply':'griply'};
+  const StoreRoutes={'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare','music-v2':'musicPro','toolbox':'toolbox','notes':'notes','refocus-pro':'refocusPro','griply':'griply'};
   const storeCatalog={
     gallery:{category:'Personal',tone:['#70d7c0','#278c91'],tagline:'A private home for your photos.',description:'Keep your personal photos together, browse them in a calm grid, and sync your gallery with your Shytphone bot.',highlights:['Calm, browsable photo grid','Syncs with your Shytphone bot','All your photos in one place']},
     journal2:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'New',tagline:'A journal you flip through day by day.',description:'Covers with your own text, a default page for every journal, and pages that open on this week\'s Monday with a real page turn.',highlights:['Cover designs with custom text','One default page for every new day','Page number and day on every page']},
@@ -1228,7 +1227,7 @@
     settings:{category:'Utilities',tone:['#a6a5ff','#6157c9'],tagline:'Make Shytphone feel like yours.',description:'Choose your appearance and control how phone navigation behaves while you scroll.',highlights:['Light and dark appearance','Control how navigation behaves','Applied across the whole phone']},
     todo:{category:'Productivity',tone:['#83e2b0','#359b7e'],tagline:'A clear plan for what comes next.',description:'Organize tasks by list, set priorities and due dates, track subtasks and keep today in view.',highlights:['Lists, priorities and due dates','Subtasks for bigger jobs','Keep today in view on your home screen']},
     widgetGallery:{category:'Utilities',tone:['#8b9bff','#5560d6'],tagline:'Discover, customise and install widgets.',description:'Browse widget designs for your To-Do, Habits, Goals, Syllabus progress, countdowns, clocks, quotes and time progress. Customise with a live preview, then add to the Sheesh\'s Phone home screen or your Android launcher.',highlights:['Dozens of distinct widget designs','Live customisation studio','Add to the phone or the Android home screen']},
-    music:{category:'Personal',tone:['#e1b7ff','#8959c6'],tagline:'Your own music library and player.',description:'Save songs from your bot chat, build a personal library and play them inside Shytphone.',highlights:['Save songs from your bot chat','A personal music library','Built-in player']},
+    musicPro:{category:'Personal',tone:['#ff9d6e','#c2410c'],tagline:'A premium player for your own music.',description:'Cassette, sound wave, vinyl and classic player styles, automatic album artwork, smart playlists, listening insights and background playback.',highlights:['Four switchable player styles','Embedded and online artwork, your covers first','Playlists, queue tools and listening insights']},
     about:{category:'Utilities',tone:['#b7c5d8','#657c9e'],tagline:'A small corner for Shytphone.',description:'Learn about the phone and explore the built-in tools and experiences.',highlights:['Learn about your Shytphone','Explore built-in tools','A quick tour of the experience']},
     browser:{category:'Utilities',tone:['#8be0e8','#348cb6'],tagline:'A quick window to the web.',description:'Open a website or search from inside your phone.',highlights:['Open any website','Search without leaving the phone','No app switching']},
     calculator:{category:'Utilities',tone:['#a7caff','#557ac4'],tagline:'Everyday maths, close at hand.',description:'A simple calculator for quick sums and small calculations.',highlights:['Quick sums and small calculations','Clean, simple keypad','Always one tap away']},
@@ -1702,13 +1701,16 @@
     rumiPending.set(title, true);
   }
 
+  // Music Pro replaced both Music and Music v2; saved shortcuts / recents that still carry the old routes resolve here.
+  const LEGACY_ROUTES = { music: 'musicPro', musicV2: 'musicPro' };
   function openApp(name) {
+    name = LEGACY_ROUTES[name] || name;
     if (name !== 'manifest-it') window.ManifestIt?.close?.();
     window.ShytphonePreviousApp = name;
     window.ShytphoneActiveApp = name;
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();window.SheeshLyfPro?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
+    [galleryView, galleryProView, griplyView, refocusProView, musicProView, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
     // subscribed behind another view it became a second executor for tool calls
     // the chat was already answering, and two tool-result turns desynced the
     // conversation. Leaving any view drops it; the hub re-opens it per page.
@@ -1718,8 +1720,7 @@
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'galleryPro') { galleryProView?.classList.remove('hidden'); window.GalleryProApp?.open?.(); }
     if (name === 'griply') { griplyView?.classList.remove('hidden'); window.GriplyApp?.open?.(); }
-    if (name === 'music') { musicView?.classList.remove('hidden'); window.ShytphoneMusic?.open(); }
-    if (name === 'musicV2') { musicV2View?.classList.remove('hidden'); window.ShytphoneMusicV2?.open(); }
+    if (name === 'musicPro') { musicProView?.classList.remove('hidden'); window.ShytphoneMusicPro?.open(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
     if (name !== 'journal2') { try { window.ShytphoneJournal2?.close(); } catch (_) {} }
@@ -1769,7 +1770,7 @@
     closeSecretNotes();
     if (taskEditor && !taskEditor.classList.contains('hidden')) { saveCurrentTask(); closeTaskEditor(); }
     if (currentNoteId && !noteEditor?.classList.contains('hidden')) { saveCurrentNote(); noteEditor?.classList.add('hidden'); currentNoteId = null; }
-    [galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
+    [galleryView, galleryProView, griplyView, refocusProView, musicProView, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView, noteEditor, taskEditor, listSheet].forEach(v => v && v.classList.add('hidden'));
     try { window.ClaudeRumiApp?.close?.(); } catch (_) {}
     try { tg?.BackButton?.hide(); } catch (_) {}
   }
@@ -1797,8 +1798,7 @@
     const storeDet=document.getElementById('storeDetail');
     if(storeDet&&!storeDet.classList.contains('hidden')){storeDet.classList.add('hidden');return true}
     if (lyfProView && !lyfProView.classList.contains('hidden') && window.SheeshLyfPro?.back?.()) return true;
-    if (musicView && !musicView.classList.contains('hidden') && window.ShytphoneMusic?.back?.()) return true;
-    if (musicV2View && !musicV2View.classList.contains('hidden') && window.ShytphoneMusicV2?.back?.()) return true;
+    if (musicProView && !musicProView.classList.contains('hidden') && window.ShytphoneMusicPro?.back?.()) return true;
     if (griplyView && !griplyView.classList.contains('hidden') && window.GriplyApp?.back?.()) return true;
     if (claudeJournalView && !claudeJournalView.classList.contains('hidden') && window.ShytphoneClaudeJournal?.back?.()) return true;
     if (journal2View && !journal2View.classList.contains('hidden') && window.ShytphoneJournal2?.back?.()) return true;
@@ -1810,7 +1810,7 @@
     if (refocusView && !refocusView.classList.contains('hidden') && window.ShytphoneRefocus?.back?.()) return true;
     if (refocusProView && !refocusProView.classList.contains('hidden') && window.RefocusPro?.back?.()) return true;
     if (goalsView && !goalsView.classList.contains('hidden') && window.ShytphoneGoals?.back()) return true;
-    const anyOpen=[galleryView, galleryProView, griplyView, refocusProView, musicView, musicV2View, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView].some(v=>v&&!v.classList.contains('hidden'));    if(!anyOpen)return false;
+    const anyOpen=[galleryView, galleryProView, griplyView, refocusProView, musicProView, appStoreView, toolboxView, aboutView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView].some(v=>v&&!v.classList.contains('hidden'));    if(!anyOpen)return false;
     closeApp();
     return true;
   }

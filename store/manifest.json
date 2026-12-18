@@ -95,10 +95,10 @@
     },
     {
       "id": "music-v2",
-      "name": "Music v2",
+      "name": "Music Pro",
       "version": "1.0.2",
       "category": "Music",
-      "description": "Standalone offline-first music player that scans audio on your Android device after you grant media access. Plays common audio formats and lets you share tracks.",
+      "description": "Music Pro — premium offline-first player (formerly Music v2). Cassette, sound-wave, vinyl and classic player styles, automatic artwork, playlists with custom covers, listening insights; scans audio on your Android device after you grant media access.",
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/music-v2.png",
       "screenshots": [],
       "changelog": [

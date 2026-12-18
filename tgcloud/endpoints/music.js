@@ -52,7 +52,13 @@ export default async function(input,ctx){
       if(!p||typeof p.id!=='string'||p.id.length>80||typeof p.name!=='string'||!p.name.trim()||p.name.length>80||!Array.isArray(p.trackIds)||p.trackIds.length>500)throw new EndpointError('A playlist has invalid details.');
       const ids=[...new Set(p.trackIds.map(Number))];
       if(ids.some(id=>!Number.isSafeInteger(id)||id<=0))throw new EndpointError('A playlist contains an invalid track.');
-      return {id:p.id,name:p.name.trim(),trackIds:ids,createdAt:Number.isSafeInteger(p.createdAt)?p.createdAt:Date.now()};
+      return {id:p.id,name:p.name.trim(),trackIds:ids,createdAt:Number.isSafeInteger(p.createdAt)?p.createdAt:Date.now(),
+        // Music Pro fields (all optional; older clients simply omit them and old rows load unchanged)
+        updatedAt:Number.isSafeInteger(p.updatedAt)?p.updatedAt:undefined,
+        description:typeof p.description==='string'?p.description.slice(0,300):'',
+        pinned:p.pinned===true,
+        color:Number.isFinite(p.color)?p.color:undefined,
+        hasCover:p.hasCover===true};
     });
     const allIds=[...new Set(playlists.flatMap(p=>p.trackIds))];
     if(allIds.length){

@@ -587,7 +587,7 @@ function renderHome() {
   const top = main.querySelector('.jr-home .jr-scroll')?.scrollTop || 0;
   const cats = ['All', ...new Set(['Work', ...books().map(b => b.category).filter(Boolean)])];
   const body = nav === 'journals' ? `<nav class="jr-seg">${[['mine', 'My Journals'], ['discover', 'Discover'], ['market', 'Marketplace']].map(([k, n]) => `<button type="button" data-a="htab" data-v="${k}" class="${homeTab === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
-    ${homeTab === 'mine' ? `<div class="jr-chips">${cats.map(c => `<button type="button" data-a="filter" data-v="${esc(c)}" class="${filter === c ? 'on' : ''}">${esc(c)}</button>`).join('')}<button type="button" class="jr-favfolder ${filter === '★' ? 'on' : ''}" data-a="filter" data-v="★" aria-label="Favourites">${icon('star')}</button></div>` : ''}
+    ${homeTab === 'mine' ? `<button type="button" class="jr-auto" data-a="autojournal"><b>Autonomous Journal</b><small>a notebook that keeps itself - habits, goals, tasks and study, drawn by hand</small></button><div class="jr-chips">${cats.map(c => `<button type="button" data-a="filter" data-v="${esc(c)}" class="${filter === c ? 'on' : ''}">${esc(c)}</button>`).join('')}<button type="button" class="jr-favfolder ${filter === '★' ? 'on' : ''}" data-a="filter" data-v="★" aria-label="Favourites">${icon('star')}</button></div>` : ''}
     <div class="jr-scroll">${homeTab === 'mine' ? bookGrid() : homeTab === 'discover' ? discover() : packs()}</div>${homeTab === 'mine' ? `<button type="button" class="jr-fab" data-a="quick" aria-label="New page">${icon('plus')}</button>` : ''}`
     : `<div class="jr-scroll">${nav === 'calendar' ? calendarView() : nav === 'store' ? packs() + discover() : settings()}</div>`;
   main.innerHTML = `<div class="jr-screen jr-home"><header class="jr-top">${btn('exit', 'back', 'Home screen')}${searching ? `<input class="jr-search" type="search" placeholder="Search journals" value="${esc(query)}">` : '<h2>Journal</h2>'}${btn('search', 'search', 'Search')}${btn('homemenu', 'dots', 'More')}</header>${body}
@@ -638,9 +638,12 @@ function quickPage(style) {
   if (!style) { core.openDay(b.id, todayKey(), 0); return; }
   core.openDay(b.id, todayKey(), 0); core.applyStyle(style);
 }
+// Autonomous Journal is its own subsystem (autojournal*.js, own storage); Journal 2 only opens it.
+function openAuto() { if (window.ShytphoneAutoJournal) window.ShytphoneAutoJournal.open(); else toast('Autonomous Journal is not available'); }
 function homeAction(a, v) {
-  if (a !== 'exit' && !J.loaded) { toast('Still loading your journals…'); return; }
-  if (a === 'exit') document.getElementById('navHome')?.click();
+  if (a !== 'exit' && a !== 'autojournal' && !J.loaded) { toast('Still loading your journals…'); return; }
+  if (a === 'autojournal') openAuto();
+  else if (a === 'exit') document.getElementById('navHome')?.click();
   else if (a === 'htab') { homeTab = v; render(); }
   else if (a === 'filter') { filter = v; render(); }
   else if (a === 'newbook') newBook();
@@ -654,7 +657,7 @@ function homeAction(a, v) {
   else if (a === 'nav') { if (v === 'write') quickPage(); else { nav = v; render(); } }
   else if (a === 'allday') { day = ''; render(); }
   else if (a === 'search') { searching = !searching; query = ''; nav = 'journals'; homeTab = 'mine'; render(); main.querySelector('.jr-search')?.focus(); }
-  else if (a === 'homemenu') menu('', [['New Journal', newBook], ['Export full backup', () => homeAction('exportjson')], ['Sync now', () => homeAction('syncnow')]]);
+  else if (a === 'homemenu') menu('', [['Autonomous Journal', openAuto], ['New Journal', newBook], ['Export full backup', () => homeAction('exportjson')], ['Sync now', () => homeAction('syncnow')]]);
   else if (a === 'exportjson') download('shytphone-journal.json', new Blob([JSON.stringify(J.entries)], {type: 'application/json'}));
   else if (a === 'exporttext') download('shytphone-journal.md', new Blob([J.entries.filter(e => !isBook(e)).map(e => '# ' + (e.title || 'Page') + '\n' + e.date + '\n\n' + wordsOf(e)).join('\n\n---\n\n')], {type: 'text/markdown'}));
   else if (a === 'syncnow') { if (!J.ready) resolve(); else { J.generation++; flush(); toast('Syncing…'); } }
@@ -697,13 +700,14 @@ function homeWidget() {
 }
 
 function back() {
+  if (window.ShytphoneAutoJournal?.back?.()) return true;
   if (J.stack.length) { J.stack[J.stack.length - 1].close(); return true; }
   if (J.screen === 'editor') return core.editorBack();
   if (J.screen === 'create') { if (createMode.apply || createMode.from) createMode.cancel(); else show('home'); return true; }
   if (nav !== 'journals' || searching) { nav = 'journals'; searching = false; query = ''; render(); return true; }
   return false;
 }
-function leave() { core.commit?.(); closeAll(); if (J.screen !== 'home') { J.screen = 'home'; render(); } }
+function leave() { try { window.ShytphoneAutoJournal?.close?.(); } catch (_) {} core.commit?.(); closeAll(); if (J.screen !== 'home') { J.screen = 'home'; render(); } }
 
 document.getElementById('journal2SyncResolve').addEventListener('click', resolve);
 document.getElementById('journal2SyncBackup').addEventListener('click', () => { const v = store.get(BACKUP); if (v) download('shytphone-journal2-conflict-backup.json', new Blob([v], {type: 'application/json'})); });

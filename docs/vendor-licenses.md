@@ -41,3 +41,10 @@ THIS IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRE
 EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ```
+
+## Caveat and Patrick Hand (Autonomous Journal handwriting)
+
+- `web/fonts/caveat-latin-{500,700}-normal.woff2` - Caveat, Copyright 2014 The Caveat Project Authors, SIL Open Font License 1.1.
+- `web/fonts/patrick-hand-latin-400-normal.woff2` - Patrick Hand, Copyright 2010 The Patrick Hand Project Authors, SIL Open Font License 1.1.
+
+Both come from the `@fontsource/caveat` and `@fontsource/patrick-hand` npm packages and are bundled locally (no CDN).

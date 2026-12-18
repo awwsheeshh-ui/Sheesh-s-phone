@@ -19,7 +19,7 @@ function makeApp({ initial = {}, plugins = {} } = {}) {
   for (const [k, v] of Object.entries(initial)) window.localStorage.setItem(k, v);
   window.Telegram = { WebApp: { initDataUnsafe: { user: { id: 123 } }, ready() {}, expand() {}, BackButton: { show() {}, hide() {}, onClick() {} }, showAlert() {}, Serverless: { call: (n, i, cb) => cb(null, { goals: [], tasks: [], revision: 0, data: null, revision0: 0 }) } } };
   window.confirm = () => true; window.alert = () => {}; window.prompt = () => null; window.Capacitor = { Plugins: plugins };
-  for (const f of [...GALLERY_FILES, 'launcher', 'app', 'music', 'goals', 'preferences']) window.eval(read(`web/js/${f}.js`));
+  for (const f of [...GALLERY_FILES, 'launcher', 'app', 'music-pro-core','music-pro-visualizers','music-pro','music-pro-ui', 'goals', 'preferences']) window.eval(read(`web/js/${f}.js`));
   return { dom, window, errors, d: window.document };
 }
 const stored = (window, key) => JSON.parse(window.localStorage.getItem(PREFIX + key) || 'null');

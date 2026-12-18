@@ -242,6 +242,8 @@
   function pushConfig() { if (plugin()) native('setConfig', { config: buildNativeConfig(S, Date.now()) }); }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { toast('Storage is full. Delete some stamps.'); }
+    // Lets the Autonomous Journal pick up new sessions without Re-Focus being open (read-only listeners).
+    try { window.dispatchEvent(new CustomEvent('shytphone-refocus-changed')); } catch (_) {}
     pushConfig();
   }
   function toast(msg) {
@@ -266,7 +268,7 @@
     const now = Date.now(), focusMs = sessionFocusMs(a, now);
     S.active = null; save();
     musicApi()?.stop(); sfx('bell');
-    const rec = { id: a.id, start: a.start, end: Math.min(now, a.endsAt || now), tag: a.tag, mode: a.mode, focusMs, completed };
+    const rec = { id: a.id, start: a.start, end: Math.min(now, a.endsAt || now), tag: a.tag, mode: a.mode, focusMs, completed, offMs: a.offMs || 0, breaks: a.breaksUsed || 0 };
     ui.sheet = null; ui.stack = [];
     if (focusMs < 30000) { ui.review = null; nav('home'); toast('Session was too short to save'); return; }
     ui.review = { rec, name: sessionName(rec.start), note: '', tag: a.tag, prod: null, dist: null };
@@ -1379,6 +1381,8 @@
 
   window.ShytphoneRefocus = {
     open, close, back, locked, nudge,
+    /** Read-only copy of the saved sessions and daily focus goal, for the Autonomous Journal. */
+    snapshot: () => ({ sessions: S.sessions.map(s => ({ ...s })), goalMin: S.goalMin }),
     _test: { fmtDur, fmtClock, buildSession, sessionFocusMs, scheduleActiveAt, nextScheduleStart, buildNativeConfig, focusByDay, categoryTotals, normalize, niceScale, POSTERS: () => POSTERS, sessionName, longestStreak, achievementState, ACHIEVEMENTS: () => ACHIEVEMENTS, weeklyReport, OB: () => OB, state: () => S }
   };
 })();
