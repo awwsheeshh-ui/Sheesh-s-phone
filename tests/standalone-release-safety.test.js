@@ -19,5 +19,9 @@ test('player CI validates release builds without publishing unsigned APKs', () =
   const inventory = job.steps.find((step) => step.name === 'Inventory release dependencies and native libraries');
   assert.match(inventory.run, /inventory-player-apk\.py/);
   assert.doesNotMatch(inventory.run, /cp |mv /);
+  const annotations = job.steps.find((step) => step.name === 'Expose dependency and native inventory for audit');
+  assert.match(annotations.run, /release-dependencies\.txt/);
+  assert.match(annotations.run, /native-libraries\.json/);
+  assert.doesNotMatch(annotations.run, /\.apk/);
   assert.equal(workflow.permissions.contents, 'read');
 });
