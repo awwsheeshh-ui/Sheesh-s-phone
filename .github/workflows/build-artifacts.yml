@@ -12,13 +12,7 @@ on:
         options:
           - debug-apk
           - release-aab
-          - next-candidate
-          - next-provenance-audit
         default: debug-apk
-      candidate-review-confirmed:
-        description: 'For player candidates: confirm source, license and third-party notices have been reviewed'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -29,7 +23,6 @@ concurrency:
 
 jobs:
   build:
-    if: inputs.variant == 'debug-apk' || inputs.variant == 'release-aab'
     uses: ./.github/workflows/reusable-android-build.yml
     permissions:
       contents: read
@@ -54,121 +47,3 @@ jobs:
       artifact-name: 'sheeshs-phone-${{ inputs.variant }}'
       artifact-path: ${{ inputs.variant == 'release-aab' && 'android/app/build/outputs/bundle/release/*.aab' || 'android/app/build/outputs/apk/debug/*.apk' }}
       timeout-minutes: 45
-
-  # Manually creates a candidate artifact only. This job never publishes a
-  # release or updates Shytstore, and cannot bypass the independent review gate.
-  player-candidate:
-    if: inputs.variant == 'next-candidate'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    steps:
-      - name: Require source and license review
-        env:
-          REVIEW_CONFIRMED: ${{ inputs.candidate-review-confirmed }}
-        run: |
-          test "$REVIEW_CONFIRMED" = true || { echo '::error::Source and license review must be completed before generating a candidate.'; exit 1; }
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - name: Configure candidate
-        env:
-          VARIANT: ${{ inputs.variant }}
-        run: |
-          set -euo pipefail
-          case "$VARIANT" in
-            next-candidate) player=next; sdk='platforms;android-37.2'; task=':app:assembleRelease' ;;
-            *) exit 1 ;;
-          esac
-          printf 'PLAYER=%s\nSDK_PACKAGE=%s\nRELEASE_TASK=%s\n' "$player" "$sdk" "$task" >> "$GITHUB_ENV"
-      - name: Install Android platform
-        run: sdkmanager "$SDK_PACKAGE"
-      - name: Build unsigned release candidate
-        working-directory: vendor-players/${{ env.PLAYER }}
-        run: |
-          set -euo pipefail
-          ./gradlew --no-daemon "$RELEASE_TASK" -PshytstoreVersionCode=1 -PshytstoreVersionName=1.0.0
-          mapfile -t apks < <(find app/build/outputs/apk -type f -name '*universal*release-unsigned.apk')
-          [ "${#apks[@]}" -eq 1 ] || { echo '::error::Expected exactly one universal unsigned release APK.'; exit 1; }
-          echo "UNSIGNED_APK=$GITHUB_WORKSPACE/vendor-players/$PLAYER/${apks[0]}" >> "$GITHUB_ENV"
-      - name: Sign and verify candidate
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          PLAYER_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          PLAYER_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          PLAYER_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          # The existing phone release certificate is public verification data.
-          EXPECTED_CERT: ${{ vars.EXPECTED_RELEASE_CERT_SHA256 || 'B9:22:FD:B3:7A:CD:3E:75:EA:00:9A:09:54:A7:E0:A1:BB:86:7F:5E:6C:61:E7:C3:F4:3F:43:30:A8:C0:45:1E' }}
-        run: |
-          set -euo pipefail
-          : "${ANDROID_KEYSTORE_BASE64:?Missing production keystore}"
-          umask 077
-          export PLAYER_KEYSTORE_PATH="$RUNNER_TEMP/player-release.jks"
-          trap 'rm -f "$PLAYER_KEYSTORE_PATH"' EXIT
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$PLAYER_KEYSTORE_PATH"
-          test -s "$PLAYER_KEYSTORE_PATH"
-          export PLAYER_CERT_SHA256="${EXPECTED_CERT//:/}"
-          export APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-          export APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          export ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -name zipalign -type f | sort -V | tail -n 1)"
-          mkdir -p "$RUNNER_TEMP/player-candidate"
-          scripts/sign-standalone-player-release.sh "$PLAYER" "$UNSIGNED_APK" "$RUNNER_TEMP/player-candidate/$PLAYER-1.0.0.apk" 1.0.0 1 > "$RUNNER_TEMP/player-candidate/$PLAYER-1.0.0.apk.sha256"
-      - name: Upload signed candidate (no store publication)
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ inputs.variant }}
-          path: ${{ runner.temp }}/player-candidate/
-          if-no-files-found: error
-          retention-days: 7
-
-  # Audit-only: examine, but never execute or publish, an upstream public CI
-  # artifact from the tagged NextLib source. This does not authorize release.
-  next-provenance-audit:
-    if: inputs.variant == 'next-provenance-audit'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: Compare upstream CI AARs with inspected Next APK
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          repo=anilbeesetti/nextlib
-          run=49562935799
-          sha=78668a7586e4b75851b1216eaf173dd0def96644
-          expected_zip=sha256:b6da2e077b014893250ae8df641db60afe5efdf6a1d25612d0619897c9384a5d
-          actual_sha=$(gh api "repos/$repo/actions/runs/$run" --jq .head_sha)
-          test "$actual_sha" = "$sha" || { echo '::error::Upstream run source commit changed.'; exit 1; }
-          artifact=$(gh api "repos/$repo/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name == "nextlib-release" and .expired == false) | .digest')
-          test "$artifact" = "$expected_zip" || { echo '::error::Upstream artifact digest missing or changed.'; exit 1; }
-          mkdir -p "$RUNNER_TEMP/upstream-nextlib" "$RUNNER_TEMP/next-provenance"
-          gh run download "$run" --repo "$repo" --name nextlib-release --dir "$RUNNER_TEMP/upstream-nextlib" || { echo '::error::Cannot download upstream NextLib CI artifact.'; exit 1; }
-          mapfile -t ext < <(find "$RUNNER_TEMP/upstream-nextlib" -type f -name 'media3ext-release.aar')
-          mapfile -t info < <(find "$RUNNER_TEMP/upstream-nextlib" -type f -name 'mediainfo-release.aar')
-          test "${#ext[@]}" -eq 1 && test "${#info[@]}" -eq 1 || { echo '::error::Expected exactly two upstream AARs.'; exit 1; }
-          python3 scripts/inventory-nextlib-aars.py --apk-inventory docs/release-audits/next-09180f5/native-libraries.json --output "$RUNNER_TEMP/next-provenance/upstream-aar-comparison.json" "${ext[0]}" "${info[0]}"
-          python3 - <<'PY'
-          import base64, gzip, pathlib
-          path = pathlib.Path('${{ runner.temp }}/next-provenance/upstream-aar-comparison.json')
-          data = base64.b64encode(gzip.compress(path.read_bytes(), mtime=0)).decode('ascii')
-          chunks = [data[i:i + 3000] for i in range(0, len(data), 3000)]
-          if len(chunks) > 40:
-              raise SystemExit('Audit report too large for check annotations')
-          for i, chunk in enumerate(chunks, 1):
-              print(f'::notice title=Upstream NextLib audit {i}/{len(chunks)}::{chunk}')
-          PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: next-upstream-provenance-audit
-          path: ${{ runner.temp }}/next-provenance/upstream-aar-comparison.json
-          if-no-files-found: error
-          retention-days: 30
