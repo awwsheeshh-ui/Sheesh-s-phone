@@ -111,5 +111,7 @@ jobs:
       publish-checksum: true
       changelog: ${{ needs.build.outputs.changelog }}
       notes: "Standalone Android release of Music Pro, upgrading the existing Music v2 app identity. Installs independently of Sheesh's Phone."
+      catalog-name: 'Music Pro'
+      catalog-description: 'Music Pro — premium offline-first player (formerly Music v2). Cassette, sound-wave, vinyl and classic player styles, automatic artwork, playlists with custom covers, listening insights; scans audio on your Android device after you grant media access.'
       catalog-message: 'Publish Music Pro ${{ needs.build.outputs.version-name }} in Shytstore'
       require-main: true
