@@ -94,9 +94,47 @@ The `nextlib-aars.json` SHA-256 is
   different from the earlier unsigned build's hash. A candidate must be checked
   independently; these reports must not be substituted for its own evidence.
 
-Matching binaries prove which AAR files were included in this unsigned build;
-they do not prove those AARs were produced from the tagged source scripts or
-that their sources and notices satisfy distribution obligations.
+### Candidate upstream source tags (not archive verification)
+
+On inspection, GitHub tag references corresponding to versions named in
+NextLib's `ffmpeg/setup.sh` resolved to the commits below. These are starting
+points for gathering source, **not proof** that the source archives downloaded
+by upstream CI were byte-identical to these Git trees. In particular, release
+archives can contain generated files or submodules that a tag archive omits;
+FreeType and Fontconfig also need their actual release archives reviewed.
+
+| Project | Named tag | Commit resolved |
+| --- | --- | --- |
+| FFmpeg/FFmpeg | `n9.0.1` | `bf1b838f2ab88b4f8fd83443325c782ea0e0f7fa` |
+| Mbed-TLS/mbedtls | `mbedtls-3.6.7` | `068ff080b369adfac81509f9b57b2afabaf82dc5` |
+| videolan/dav1d | `1.5.4` | `54706fc6bc0cdecab7e9593974a4039cc038fca7` |
+| libass/libass | `0.17.5` | `4a05d8127f525943ebf45fdc6497c9e665947f0d` |
+| fribidi/fribidi | `v1.0.16` | `68162babff4f39c4e2dc164a5e825af93bda9983` |
+| harfbuzz/harfbuzz | `14.4.0` | `36cb489cb02ce4b92099669ba9f9bea348eff93f` |
+| libexpat/libexpat | `R_2_8_4` | `12cf0b1f25f026a022fe728ad8f7e3d017285b80` |
+| adah1972/libunibreak | `libunibreak_7_0` | `3ce4bfa3129ff3738046a44a6db533d2ce25af2b` |
+
+### Upstream CI comparison
+
+The upstream [NextLib build run 49562935799](https://github.com/anilbeesetti/nextlib/actions/runs/49562935799)
+reported success on source commit `78668a7586e4b75851b1216eaf173dd0def96644`.
+Its public `nextlib-release` artifact metadata lists ZIP SHA-256
+`b6da2e077b014893250ae8df641db60afe5efdf6a1d25612d0619897c9384a5d`.
+Our read-only [audit run 50351641174](https://github.com/awwsheeshh-ui/Sheesh-s-phone/actions/runs/50351641174)
+downloaded that artifact and hashed its AARs: both full AAR SHA-256 values
+match the Maven AARs above, and all 28 and 24 respective native entries match
+the unsigned APK. Its report is
+`docs/release-audits/next-09180f5/upstream-ci-aar-comparison.json` (SHA-256
+`54a02431d9ed38ee479152ed311a0ddcb7c933802dd70a6e194c7c9534c62ffd`).
+A separate upstream [publish run 49562993157](https://github.com/anilbeesetti/nextlib/actions/runs/49562993157)
+on the same commit reports successful native build and Sonatype publication.
+
+This is strong evidence linking these actual AAR bytes to the tagged NextLib
+CI source. It is **not** proof of exact third-party source archives: the build
+script downloads those without recording their hashes. The precise source
+archives, complete notices and all obligations, including those of statically
+linked components, remain unverified. No claim of completed review or release
+readiness follows from the comparison.
 
 ## Before the Next candidate is distributed
 
