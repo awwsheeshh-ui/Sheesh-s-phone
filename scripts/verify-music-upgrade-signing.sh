@@ -26,6 +26,7 @@ certificate() {
     # Fingerprints are public certificate information; expose the signer lines
     # only to diagnose apksigner output formats, never credentials.
     grep -Ei '^(Signer|Verified using|Number of signers|Verifies)' <<< "$out" >&2 || true
+    printf 'PUBLIC_APKSIGNER_BASE64:%s\n' "$(printf '%s' "$out" | base64 | tr -d '\n')" >&2
     return 1
   fi
   echo "${certs[0],,}"
