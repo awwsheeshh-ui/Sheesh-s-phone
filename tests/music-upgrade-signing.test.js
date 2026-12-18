@@ -37,6 +37,11 @@ test('Music publication is gated by comparison with the cataloged APK', () => {
   const music = parse(readFileSync('.github/workflows/build-music-v2.yml', 'utf8'));
   const shared = parse(readFileSync('.github/workflows/reusable-android-build.yml', 'utf8'));
   assert.equal(music.jobs.build.with['verify-music-upgrade-signing'], true);
+  assert.match(music.jobs.build.with.release, /workflow_dispatch.*inputs\.release/);
+  assert.match(music.jobs.build.with.sign, /workflow_dispatch.*inputs\.release/);
+  assert.match(music.jobs.build.with['allow-missing-secrets'], /!inputs\.release/);
+  assert.match(music.jobs.publish.if, /github\.ref == 'refs\/heads\/main'/, 'branch candidates cannot publish');
+  assert.match(music.jobs.publish.if, /release-built == 'true'/);
   const steps = shared.jobs['android-build'].steps;
   const check = steps.find(s => s.name === 'Verify Music upgrade signer against published APK');
   assert.ok(check);

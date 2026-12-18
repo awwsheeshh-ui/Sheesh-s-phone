@@ -47,7 +47,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Build and publish signed APK (only publishes when run from main)
+        description: Build signed APK; publish only when run from main (other branches produce a candidate only)
         type: boolean
         default: false
 
@@ -69,9 +69,9 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     with:
-      release: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.release) }}
-      sign: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.release) }}
-      gradle-tasks: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.release)) && ':music-v2-standalone:testDebugUnitTest :music-v2-standalone:assembleRelease' || ':music-v2-standalone:testDebugUnitTest :music-v2-standalone:assembleDebug' }}
+      release: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release) }}
+      sign: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release) }}
+      gradle-tasks: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release)) && ':music-v2-standalone:testDebugUnitTest :music-v2-standalone:assembleRelease' || ':music-v2-standalone:testDebugUnitTest :music-v2-standalone:assembleDebug' }}
       gradle-props: '-PMUSIC_V2_VERSION_CODE=$MV_VERSION_CODE -PMUSIC_V2_VERSION_NAME=$MV_VERSION'
       allow-missing-secrets: ${{ github.event_name != 'workflow_dispatch' || !inputs.release }}
       fallback-gradle-tasks: ':music-v2-standalone:testDebugUnitTest :music-v2-standalone:assembleDebug'
