@@ -25,7 +25,7 @@ certificate() {
     echo 'Expected exactly one signer' >&2
     # Fingerprints are public certificate information; expose the signer lines
     # only to diagnose apksigner output formats, never credentials.
-    grep -E '^Signer #[0-9]+ certificate SHA-256 digest:' <<< "$out" >&2 || true
+    grep -Ei '^(Signer|Verified using|Number of signers|Verifies)' <<< "$out" >&2 || true
     return 1
   fi
   echo "${certs[0],,}"
