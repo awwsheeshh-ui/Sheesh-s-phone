@@ -84,13 +84,13 @@ Shuffle (current track pinned, order restorable), repeat off/all/one, queue with
 
 ## Android media session
 
-`music-pro.js` is the only file that calls `navigator.mediaSession.setActionHandler` (enforced by `tests/music-pro-integration.test.js`). It registers once and handles play, pause, previous, next, stop, seek±, seekto; publishes title/artist/album, a **raster (PNG)** artwork (generated covers are rasterised because notifications cannot render SVG) and position state; and requests/abandons audio focus through `SheeshPlatform`, pausing when native `audioFocusLost` fires. Closing the Music Pro screen does not stop playback.
+`music-pro.js` is the only file that calls `navigator.mediaSession.setActionHandler` (enforced by `tests/music-pro-integration.test.js`). It registers once and handles play, pause, previous, next, stop, seek±, seekto; publishes title/artist/album, a **raster (PNG)** artwork (generated covers are rasterised because notifications cannot render SVG) and position state; while Android WebView manages audio focus for its own media elements; an additional native focus request would compete with playback. Closing the Music Pro screen does not stop playback.
 
 ## Known limitations
 
 * Notification / lock-screen controls rely on the WebView Media Session. `SheeshMediaPlugin.kt` has no `MediaSessionCompat`/foreground service, so behaviour with the screen off depends on the Android System WebView version and must be checked on a device. A native Media3 service is the recommended follow-up. **These behaviours were not verified on a physical device in this change.**
-* CI built and tested the standalone Android debug APK, but no physical-device installation or playback test has been performed. The signed 1.0.3 release has not yet been produced or published.
-* Before publishing a signed standalone upgrade, the release workflow checks the previously cataloged APK's SHA-256, package identity and signature, then requires the new APK to have the same non-debug signer. This protects existing Music v2 installations from an incompatible signing-key change; real release signing remains to be verified. A manual signed build on a non-main branch creates a candidate artifact only; publication is restricted to main.
+* CI built and tested the standalone Android debug APK, but no physical-device installation or playback test has been performed. A signed 1.0.3 release was published, but its standalone blank screen and the in-phone audio-focus report require a device-verified fix.
+* Before publishing a signed standalone upgrade, the release workflow checks the previously cataloged APK's SHA-256, package identity and signature, then requires the new APK to have the same non-debug signer. This protects existing Music v2 installations from an incompatible signing-key change; signer continuity was verified for the 1.0.3 release. A manual signed build on a non-main branch creates a candidate artifact only; publication is restricted to main.
 * WMA and MIDI are not playable, AMR/AIFF/ALAC depend on the device.
 * Metadata edits are stored in Music Pro (non-destructive); audio files are never re-tagged.
 * Custom covers sync through the backup system, not through the server playlist snapshot (which only stores `hasCover`).

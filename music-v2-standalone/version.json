@@ -1,10 +1,9 @@
 {
-  "version": "1.0.3",
-  "versionCode": 4,
+  "version": "1.0.4",
+  "versionCode": 5,
   "changelog": [
-    "Music Pro brings Music and Music v2 together in one updated player while keeping the existing app identity and downloaded music library.",
-    "Choose Cassette, Sound Wave, Vinyl, or Classic player styles, with improved artwork, playlists, custom covers, and listening insights.",
-    "New queue, equalizer, crossfade, sleep timer, playback history, and library tools; original audio files are never changed.",
-    "Saved favourites and playback preferences migrate into Music Pro without deleting the previous saved settings."
+    "Fixes a blank screen when opening the standalone Android app.",
+    "Fixes an audio focus conflict that could stop music immediately after playback starts.",
+    "Keeps your existing music, playlists and settings."
   ]
 }

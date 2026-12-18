@@ -277,3 +277,38 @@ test('the floating companion is hidden in the standalone player', () => {
   assert.match(css, /html\.standalone-app #shy-companion/, 'the Orbie does not float over the player');
   assert.match(css, /html\.standalone-app #shy-companion \*\{display:none!important\}/);
 });
+
+test('standalone build targets and opens the real Music Pro view', async () => {
+  const gradle = read('music-v2-standalone/build.gradle');
+  const html = read('web/index.html');
+  assert.match(gradle, /getElementById\("musicProView"\)\?\.setAttribute\("data-standalone-target",""\)/);
+  assert.match(gradle, /ShytphoneOpenApp\("musicPro"\)/);
+  assert.doesNotMatch(gradle, /getElementById\("v2_musicView"\)/);
+  assert.match(html, /id="musicProView"/);
+  const { window, calls, dom } = makeMusic();
+  const view = window.document.getElementById('musicProView');
+  view.setAttribute('data-standalone-target', '');
+  window.ShytphoneOpenApp('musicPro');
+  await settle(80);
+  assert.equal(view.classList.contains('hidden'), false);
+  assert.ok(view.querySelector('[data-act="tab"]'), 'player UI is rendered');
+  assert.ok(calls.listMusic.length, 'the native library is loaded');
+  dom.window.close();
+});
+
+test('playing and resuming do not request a second native audio focus owner', async () => {
+  let requests = 0, subscriptions = 0;
+  const ctx = makeMusic({ playable: true, preload: w => {
+    w.SheeshPlatform = { requestAudioFocus() { requests++; return Promise.resolve({ granted: true }); } };
+    w.Capacitor.Plugins.SheeshMedia = { addListener() { subscriptions++; } };
+  } });
+  const { MP } = await startPlaying(ctx);
+  assert.equal(MP.playing(), true);
+  MP.pause();
+  MP.resume();
+  await settle(20);
+  assert.equal(MP.playing(), true);
+  assert.equal(requests, 0);
+  assert.equal(subscriptions, 0);
+  ctx.dom.window.close();
+});

@@ -381,7 +381,8 @@
       applyRate(target); if (opts.resume) { try { target.currentTime = opts.resume; } catch (_) {} } else { try { target.currentTime = 0; } catch (_) {} }
       target.volume = crossing ? 0 : effVol();
       ai = els.indexOf(target); needEntry = true; entry = null;
-      await window.SheeshPlatform?.requestAudioFocus?.();
+      // WebView owns audio focus for its media elements. A second native focus
+      // request competes with that same WebView and can pause our own playback.
       if (opts.autoplay === false) { loadingId = null; emit('state'); return; }
       await target.play();
       if (crossing) startFade(old, target, Math.max(1, settings.crossfade)); else { old.removeAttribute('src'); }
@@ -487,7 +488,7 @@
     if (!cur && q.order.length) return playAt(Math.max(0, q.cursor), { resume: pendingSeek }); // restored session
     if (!cur) { const l = lib().views; if (l.length) return playContext(l.map(v => v.id), l[0].id, 'Library'); return; }
     if (!a.src) return playAt(q.cursor, { resume: pendingSeek });
-    if (a.paused) { window.SheeshPlatform?.requestAudioFocus?.(); lastTick = performance.now(); ctxResume(); return a.play().catch(e => handlePlayError(byId(cur), e, {})); }
+    if (a.paused) { lastTick = performance.now(); ctxResume(); return a.play().catch(e => handlePlayError(byId(cur), e, {})); }
     a.pause();
   }
   const pause = () => { const a = A(); if (!a.paused) a.pause(); };
@@ -608,7 +609,6 @@
     } catch (_) { /* position state can throw on odd durations */ }
   }
   // Native audio-focus loss (calls, other players): pause once, never auto-resume loudly.
-  try { const P = window.Capacitor?.Plugins; const plug = P && (P.SheeshMedia || P.SheeshMediaPlugin || Object.entries(P).find(([k]) => /media/i.test(k))?.[1]); plug?.addListener?.('audioFocusLost', () => { if (playing()) { pause(); toast('Paused — another app took audio focus'); } }); } catch (_) {}
 
   /* ───────────── favourites / history / stats ───────────── */
   function toggleFav(id) { id = Number(id); if (favs.has(id)) favs.delete(id); else favs.add(id); ls.set('favs', [...favs]); emit('favs'); }
