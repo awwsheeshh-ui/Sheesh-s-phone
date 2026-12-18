@@ -22,14 +22,25 @@ def inventory(path):
         if len(names) != len(set(names)):
             raise ValueError("APK contains duplicate ZIP entries")
         libraries = []
+        notices = []
         for name in sorted(names):
             parts = name.split("/")
-            if len(parts) == 3 and parts[0] == "lib" and parts[2].endswith(".so"):
-                with archive.open(name) as file:
-                    libraries.append({"path": name, "sha256": digest(file)})
+            is_native = len(parts) == 3 and parts[0] == "lib" and parts[2].endswith(".so")
+            is_notice = not name.endswith("/") and (
+                name.startswith("assets/native-dependencies/") or
+                any(marker in parts[-1].lower() for marker in ("license", "licence", "notice", "copying"))
+            )
+            if not is_native and not is_notice:
+                continue
+            with archive.open(name) as file:
+                entry = {"path": name, "sha256": digest(file)}
+            if is_native:
+                libraries.append(entry)
+            if is_notice:
+                notices.append(entry)
         if not libraries:
             raise ValueError("APK contains no native libraries")
-    return {"apk": path.name, "apkSha256": apk_sha256, "nativeLibraries": libraries}
+    return {"apk": path.name, "apkSha256": apk_sha256, "nativeLibraries": libraries, "noticeFiles": notices}
 
 
 def main():

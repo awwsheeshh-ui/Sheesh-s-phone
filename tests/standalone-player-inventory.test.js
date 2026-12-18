@@ -25,6 +25,7 @@ with zipfile.ZipFile(sys.argv[1], 'w') as z:
     { path: 'lib/arm64-v8a/liba.so', sha256: hash('one') },
     { path: 'lib/armeabi-v7a/liba.so', sha256: hash('two') }
   ]);
+  assert.deepEqual(report.noticeFiles, [{ path: 'assets/license.txt', sha256: hash('not a library') }]);
 });
 
 test('inventory rejects ambiguous or library-free APKs', t => {

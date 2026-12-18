@@ -17,7 +17,7 @@ def sha256(stream):
     return h.hexdigest()
 
 
-def aar_report(path, apk_libraries):
+def aar_report(path, apk_libraries, apk_notices):
     with path.open('rb') as f:
         archive_hash = sha256(f)
     with ZipFile(path) as archive:
@@ -29,8 +29,10 @@ def aar_report(path, apk_libraries):
         for name in sorted(names):
             parts = name.split('/')
             is_native = len(parts) == 3 and parts[0] == 'jni' and parts[2].endswith('.so')
-            is_notice = not name.endswith('/') and any(
-                marker in parts[-1].lower() for marker in ('license', 'licence', 'notice', 'copying')
+            is_notice = not name.endswith('/') and (
+                name.startswith('assets/native-dependencies/') or any(
+                    marker in parts[-1].lower() for marker in ('license', 'licence', 'notice', 'copying')
+                )
             )
             if not is_native and not is_notice:
                 continue
@@ -42,7 +44,9 @@ def aar_report(path, apk_libraries):
                                'apkSha256': apk_libraries.get(apk_path),
                                'matchesApk': apk_libraries.get(apk_path) == digest})
             if is_notice:
-                notices.append({'path': name, 'sha256': digest})
+                notices.append({'path': name, 'sha256': digest,
+                                'apkSha256': apk_notices.get(name),
+                                'matchesApk': apk_notices.get(name) == digest})
     if not native:
         raise ValueError(f'No native libraries in {path.name}')
     return {'aar': path.name, 'sha256': archive_hash, 'nativeLibraries': native, 'noticeFiles': notices}
@@ -56,7 +60,8 @@ def main():
     args = p.parse_args()
     apk = json.loads(args.apk_inventory.read_text(encoding='utf-8'))
     libs = {entry['path']: entry['sha256'] for entry in apk['nativeLibraries']}
-    result = {'apkSha256': apk['apkSha256'], 'artifacts': [aar_report(x, libs) for x in args.aar]}
+    notices = {entry['path']: entry['sha256'] for entry in apk.get('noticeFiles', [])}
+    result = {'apkSha256': apk['apkSha256'], 'artifacts': [aar_report(x, libs, notices) for x in args.aar]}
     args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
 
 
