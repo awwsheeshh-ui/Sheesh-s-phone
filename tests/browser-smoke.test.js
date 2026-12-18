@@ -18,7 +18,7 @@ function makeApp({initial={},call,plugins={}}={}) {
     cb(null,defaults[name]||{ok:true});
   })}}};
   window.confirm=()=>true;window.alert=()=>{};window.prompt=()=>null;window.Capacitor={Plugins:plugins};
-  for(const file of ['logos','widget-gallery/registry','widget-gallery/data','widget-gallery/render','widget-gallery/render-connected','widget-gallery/runtime','widget-gallery/home','widget-gallery/ui','launcher','app','music','goals','preferences','records-model','records','lyf-pro-core','lyf-pro'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
+  for(const file of ['logos','widget-gallery/registry','widget-gallery/data','widget-gallery/render','widget-gallery/render-connected','widget-gallery/runtime','widget-gallery/home','widget-gallery/ui','launcher','app','music-pro-core','music-pro-visualizers','music-pro','music-pro-ui','goals','preferences','records-model','records','lyf-pro-core','lyf-pro'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
   return {dom,window,errors};
 }
 
@@ -523,16 +523,15 @@ test('real DOM: Lyf Pro Goal details compute task, habit, and Tracker completion
   }finally{dom.window.close()}
 });
 
-test('real DOM: Music opens its player screen and reports an empty private library',async()=>{
-  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='music')cb(null,{items:[],count:0,indexedCount:0,nextOffset:null,failedCount:0});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
-  const d=window.document;d.querySelector('[data-open="music"]').click();
-  assert.equal(d.getElementById('musicView').classList.contains('hidden'),false);
-  assert.ok(window.ShytphoneMusic);assert.match(d.getElementById('musicEmpty').textContent,/\/music/);
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.match(d.getElementById('musicStatus').textContent,/No tracks found/);
-  assert.equal(d.getElementById('musicDiagnostics').hidden,false);
-  assert.match(d.getElementById('musicDiagnosticText').textContent,/MUSIC_LIBRARY_EMPTY/);
-  assert.equal(errors.length,0);dom.window.close();
+test('real DOM: Music Pro opens its player screen and reports an empty library',async()=>{
+  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='music')cb(null,{items:[],count:0,indexedCount:0,nextOffset:null,failedCount:0});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}})
+  const d=window.document;d.querySelector('[data-open="musicPro"]').click();
+  assert.equal(d.getElementById('musicProView').classList.contains('hidden'),false);
+  assert.ok(window.ShytphoneMusicPro);
+  await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
+  assert.match(d.getElementById('mpMain').textContent,/Your library is empty/);
+  assert.equal(d.querySelectorAll('[data-open="music"],[data-open="musicV2"]').length,0,'the old Music tiles are gone');
+  assert.equal(errors.length,0,errors.map(e=>e.message).join('; '));dom.window.close();
 });
 
 test('real DOM: Gallery renders imported Capacitor file URLs alongside data URLs',async()=>{
@@ -576,7 +575,7 @@ test('real DOM: long-pressing the Notes title delegates Secret Notes unlock to O
   assert.equal(errors.length,0);dom.window.close();
 });
 
-test('real DOM: Music loads large tracks (>8MB) via fileUrl fetch without rejecting size',async()=>{
+test('real DOM: Music Pro plays large tracks (>8MB) via fileUrl fetch without rejecting size',async()=>{
   const tracks=[{
     id:101,fileId:'m1',title:'queen and joker',fileName:'queen and joker.mp3',
     mimeType:'audio/mpeg',fileSize:14*1024*1024,fileUrl:'https://localhost/_capacitor_file_/music/queen.mp3',
@@ -587,23 +586,25 @@ test('real DOM: Music loads large tracks (>8MB) via fileUrl fetch without reject
     else if(name==='preferences')cb(null,{data:null,revision:0});
     else cb(null,{});
   }});
-  let fetchedUrl=null;
-  window.HTMLMediaElement.prototype.play=async()=>{};
-  window.HTMLMediaElement.prototype.pause=()=>{};
-  window.fetch=async(url)=>{fetchedUrl=url;return {ok:true,blob:async()=>new window.Blob([new Uint8Array(1024)],{type:'audio/mpeg'})};};
+  const fetched=[];
+  window.HTMLMediaElement.prototype.play=async function(){};
+  window.HTMLMediaElement.prototype.pause=function(){};
+  window.HTMLMediaElement.prototype.load=function(){};
+  window.HTMLMediaElement.prototype.canPlayType=()=> 'probably';
+  const mp3=new Uint8Array(4096);mp3[0]=0xFF;mp3[1]=0xFB;mp3[2]=0x90;
+  window.fetch=async(url)=>{fetched.push(url);return {ok:true,blob:async()=>new window.Blob([mp3],{type:'audio/mpeg'})};};
   window.URL.createObjectURL=()=>'blob:music-queen';
   window.URL.revokeObjectURL=()=>{};
   const d=window.document;
-  d.querySelector('[data-open="music"]').click();
-  await new Promise(resolve=>setImmediate(resolve));
-  await new Promise(resolve=>setImmediate(resolve));
-  d.querySelector('#musicView [data-act="tab"][data-page="songs"]').click();
-  d.querySelector('#muSongs [data-act="play-ctx"][data-id="101"]').click();
-  await new Promise(resolve=>setImmediate(resolve));
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(fetchedUrl,tracks[0].fileUrl);
-  assert.doesNotMatch(d.getElementById('musicStatus').textContent,/Could not load/);
-  assert.equal(errors.length,0);dom.window.close();
+  d.querySelector('[data-open="musicPro"]').click();
+  for(let i=0;i<4;i++)await new Promise(resolve=>setImmediate(resolve));
+  d.querySelector('#musicProView [data-act="tab"][data-page="library"]').click();
+  d.querySelector('#musicProView .mp-row[data-act="play-track"][data-id="101"]').click();
+  for(let i=0;i<6;i++)await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(fetched.includes(tracks[0].fileUrl),'the file was fetched from its fileUrl');
+  assert.equal(window.__MusicPro.cur,101);
+  assert.equal(window.__MusicPro.lastError,null,'no size rejection');
+  assert.equal(errors.length,0,errors.map(e=>e.message).join('; '));dom.window.close();
 });
 
 test('the retired Sheesh Lyf and Sheesh Lyf 2 apps are gone and Lyf Pro is the only successor',()=>{

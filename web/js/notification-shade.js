@@ -8,7 +8,7 @@
   const shade=$('simShade'),panel=$('simShadePanel'),list=$('simNotificationList');
   if(!shade||!panel||!list)return;
   const appInfo={
-    Music:{icon:'♫',route:'music'},'To-Do':{icon:'✓',route:'todo'},Notes:{icon:'▤',route:'notes'},
+    Music:{icon:'♫',route:'musicPro'},'Music Pro':{icon:'♫',route:'musicPro'},'To-Do':{icon:'✓',route:'todo'},Notes:{icon:'▤',route:'notes'},
     Journal:{icon:'✎',route:'journal'},Goals:{icon:'◎',route:'goals'},Habits:{icon:'↻',route:'shytlyf'},
     Plans:{icon:'▣',route:'shytlyf'},Gallery:{icon:'▧',route:'gallery'},System:{icon:'✦',route:''}
   };
@@ -50,12 +50,12 @@
   function open(){shade.classList.add('open');shade.setAttribute('aria-hidden','false');updateClock();renderNotifications();renderQuick();syncMedia();panel.scrollTop=0}
   function close(){shade.classList.remove('open');shade.setAttribute('aria-hidden','true')}
   function syncMedia(next){
-    media=next||window.ShytphoneMusic?.getMediaState?.()||media||{};
+    media=next||window.ShytphoneMusicPro?.getMediaState?.()||media||{};
     const card=$('simMediaCard'),hasTrack=!!media.title;
     card.classList.toggle('hidden',!hasTrack);
     if(!hasTrack)return;
     $('simMediaTitle').textContent=media.title||'Unknown track';
-    $('simMediaArtist').textContent=media.artist||'Shytphone Music';
+    $('simMediaArtist').textContent=media.artist||'Music Pro';
     $('simMediaState').textContent=media.playing?'Now playing':'Paused';
     $('simMediaPlay').textContent=media.playing?'Ⅱ':'▶';
     $('simMediaPlay').setAttribute('aria-label',media.playing?'Pause':'Play');
@@ -69,11 +69,11 @@
   $('simShadeSettings').addEventListener('click',()=>{close();window.ShytphoneOpenApp?.('settings')});
   $('simBrightness').value=brightness;
   $('simBrightness').addEventListener('input',event=>{brightness=Number(event.target.value)||85;document.documentElement.style.setProperty('--sim-screen-brightness',String(brightness/100))});
-  $('simMediaPlay').addEventListener('click',()=>window.ShytphoneMusic?.togglePlayback?.());
-  $('simMediaPrevious').addEventListener('click',()=>window.ShytphoneMusic?.previous?.());
-  $('simMediaNext').addEventListener('click',()=>window.ShytphoneMusic?.next?.());
-  $('simMediaOpen').addEventListener('click',()=>{close();window.ShytphoneOpenApp?.('music')});
-  $('simMediaSeek').addEventListener('change',event=>{const duration=Math.max(0,Number(media.duration)||0);if(duration)window.ShytphoneMusic?.seek?.(duration*Number(event.target.value)/1000)});
+  $('simMediaPlay').addEventListener('click',()=>window.ShytphoneMusicPro?.togglePlayback?.());
+  $('simMediaPrevious').addEventListener('click',()=>window.ShytphoneMusicPro?.previous?.());
+  $('simMediaNext').addEventListener('click',()=>window.ShytphoneMusicPro?.next?.());
+  $('simMediaOpen').addEventListener('click',()=>{close();window.ShytphoneOpenApp?.('musicPro')});
+  $('simMediaSeek').addEventListener('change',event=>{const duration=Math.max(0,Number(media.duration)||0);if(duration)window.ShytphoneMusicPro?.seek?.(duration*Number(event.target.value)/1000)});
   window.addEventListener('shytphone:media',event=>syncMedia(event.detail));
   window.ShytphoneNotifications={notify,open,close,list:()=>notifications.map(x=>({...x}))};
   // This is an in-app gesture: it never requests or controls Android's real notification panel.

@@ -96,6 +96,10 @@ on:
         description: Run apksigner on the built APK and reject a debug certificate.
         type: boolean
         default: false
+      verify-music-upgrade-signing:
+        description: Compare the signed candidate against the cataloged Music APK and signer.
+        type: boolean
+        default: false
       apk-version-from-env:
         description: Compare aapt versionCode/versionName with APP_VERSION_CODE/APP_VERSION_NAME set by pre-build-script.
         type: boolean
@@ -382,6 +386,34 @@ jobs:
             echo "$BADGING" | grep -q "application-label:'$EXPECTED_LABEL'" || { echo "::error::Expected label $EXPECTED_LABEL"; exit 1; }
           fi
           echo "APK identity verified: $PKG"
+
+      # Music Pro upgrades an existing installed package. A valid non-debug
+      # signature alone does not prove Android will accept it as an update.
+      - name: Verify Music upgrade signer against published APK
+        if: inputs.verify-music-upgrade-signing && steps.signing.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CANDIDATE_APK: ${{ steps.apk.outputs.path }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/store/manifest.json?ref=main" --jq .content | base64 -d > "$RUNNER_TEMP/music-catalog.json"
+          url=$(jq -er '.apps[] | select(.id == "music-v2") | .platforms.android.apkUrl' "$RUNNER_TEMP/music-catalog.json")
+          sha=$(jq -er '.apps[] | select(.id == "music-v2") | .platforms.android.sha256' "$RUNNER_TEMP/music-catalog.json")
+          prefix="https://github.com/$GITHUB_REPOSITORY/releases/download/"
+          [[ "$url" == "$prefix"* ]] || { echo '::error::Published Music APK URL is not a repository release.'; exit 1; }
+          rest=${url#"$prefix"}; tag=${rest%%/*}; asset=${rest#*/}
+          [[ "$tag" =~ ^music-v2-v[0-9]+\.[0-9]+\.[0-9]+$ && "$asset" =~ ^music-(v2|pro)-android-v[0-9]+\.[0-9]+\.[0-9]+\.apk$ ]] || { echo '::error::Invalid published Music release URL.'; exit 1; }
+          mkdir -p "$RUNNER_TEMP/music-previous"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$RUNNER_TEMP/music-previous" || { echo '::error::Failed to download the published Music APK.'; exit 1; }
+          export APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          export APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          [ -x "$APK_ANALYZER" ] || { echo '::error::apkanalyzer is unavailable for Music signer verification.'; exit 1; }
+          [ -x "$APK_SIGNER" ] || { echo '::error::apksigner is unavailable for Music signer verification.'; exit 1; }
+          if ! bash scripts/verify-music-upgrade-signing.sh "$RUNNER_TEMP/music-previous/$asset" "$CANDIDATE_APK" "$sha" 2> "$RUNNER_TEMP/music-verify-error.log"; then
+            reason=$(grep -E '^(Invalid published APK checksum|Missing APK|Published APK checksum mismatch|Wrong Music app package ID|APK signature verification failed|Debug certificate refused|Expected exactly one signer|Candidate signing certificate differs from the published Music APK)$' "$RUNNER_TEMP/music-verify-error.log" | head -n 1 || true)
+            echo "::error::Music upgrade verification failed${reason:+: $reason}"
+            exit 1
+          fi
 
       - name: Upload APK artifact
         if: inputs.artifact-name != ''

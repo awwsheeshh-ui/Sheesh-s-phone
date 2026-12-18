@@ -114,8 +114,11 @@ test('multi-user: another account\'s journal, demo and edits are invisible', () 
   a.close(); b.close();
 });
 
-test('notebook UI: tabs, explicit dates, edit tools, undo / redo and a confirmed restore', () => {
-  const a = boot(); a.E.runNow('ui', { now: Date.now() }); const doc = a.w.document;
+test('notebook UI: tabs, explicit dates, edit tools, undo / redo and a confirmed restore', t => {
+  const a = boot();
+  // Always stop jsdom animation frames, including when an assertion fails.
+  t.after(() => a.close());
+  a.E.runNow('ui', { now: Date.now() }); const doc = a.w.document;
   a.E.demo.generate({ days: 365, scenario: 'mixed' });
   a.UI.open('daily'); const root = doc.getElementById('autoJournalView');
   assert.ok(root && !root.classList.contains('hidden')); assert.ok(a.UI.isOpen());
@@ -128,7 +131,11 @@ test('notebook UI: tabs, explicit dates, edit tools, undo / redo and a confirmed
   tab('demo'); root.querySelector('[data-a="demo-use"][data-v="demo"]').click();
   assert.match(root.querySelector('.aj-brand small').textContent, /DEMO SANDBOX/);
   for (const k of ['daily', 'weekly', 'monthly', 'year', 'habits', 'goals', 'todo', 'study', 'plans']) {
-    tab(k); const svg = root.querySelector('.aj-svg'); assert.ok(svg, k + ' renders an svg'); assert.ok(svg.querySelectorAll('.aj-el').length > 15, k + ' has independent elements');
+    tab(k); const svg = root.querySelector('.aj-svg'); assert.ok(svg, k + ' renders an svg');
+    const elements = [...svg.querySelectorAll('.aj-el')];
+    assert.ok(elements.length > 1, k + ' has independent elements, even on an empty page');
+    assert.ok(elements.every(el => el.dataset.id && el.querySelector('.aj-hit')), k + ' elements are individually selectable');
+    assert.equal(new Set(elements.map(el => el.dataset.id)).size, elements.length, k + ' elements have unique IDs');
     assert.match(root.querySelector('.aj-when b').textContent, /(20\d\d)/, k + ' shows its actual period');
   }
   // navigation steps back through weeks and months with explicit labels

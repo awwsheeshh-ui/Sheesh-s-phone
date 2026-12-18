@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
-const CSS_FILES = ['app.css', 'shyt-lyf-redesign.css', 'journal.css', 'goals.css', 'refocus.css', 'lyf-pro.css', 'music.css', 'music-v2.css', 'companion.css', 'rumi-home.css', 'rumi-daily.css'];
+const CSS_FILES = ['app.css', 'shyt-lyf-redesign.css', 'journal.css', 'goals.css', 'refocus.css', 'lyf-pro.css', 'music-pro.css', 'companion.css', 'rumi-home.css', 'rumi-daily.css'];
 const css = CSS_FILES.map(f => readFileSync(`web/css/${f}`, 'utf8')).join('\n');
 const html = readFileSync('web/index.html', 'utf8');
 
@@ -97,6 +97,16 @@ for (const theme of ['dark', 'light']) {
   test(`Settings and Orbies text meets WCAG AA contrast in the ${theme} theme`, () => {
     const dom = boot(theme);
     const { window } = dom;
+    // The audit does not mutate the DOM after boot. jsdom recalculates the
+    // entire large stylesheet for every getComputedStyle call, so reuse each
+    // element's snapshot during this audit instead of redoing it for every
+    // descendant and ancestor. Keep other tests uncached because they mutate.
+    const getComputedStyle = window.getComputedStyle.bind(window);
+    const styles = new WeakMap();
+    window.getComputedStyle = element => {
+      if (!styles.has(element)) styles.set(element, getComputedStyle(element));
+      return styles.get(element);
+    };
     const failures = [];
     for (const id of ['settingsView', 'rumiHomeView']) {
       for (const el of window.document.getElementById(id).querySelectorAll('*')) {

@@ -1,4 +1,4 @@
-name: Build standalone Music v2 Android APK
+name: Build standalone Music Pro Android APK
 
 on:
   push:
@@ -6,7 +6,8 @@ on:
     paths:
       - 'web/index.html'
       - 'web/**'
-      - 'web/js/music-v2.js'
+      - 'web/js/music-pro*.js'
+      - 'web/css/music-pro.css'
       - 'web/js/music-v2-standalone-adapter.js'
       - 'web/css/standalone-apps.css'
       - 'music-v2-standalone/**'
@@ -26,7 +27,8 @@ on:
     paths:
       - 'web/index.html'
       - 'web/**'
-      - 'web/js/music-v2.js'
+      - 'web/js/music-pro*.js'
+      - 'web/css/music-pro.css'
       - 'web/js/music-v2-standalone-adapter.js'
       - 'web/css/standalone-apps.css'
       - 'music-v2-standalone/**'
@@ -45,7 +47,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Build and publish signed APK (only publishes when run from main)
+        description: Build signed APK; publish only when run from main (other branches produce a candidate only)
         type: boolean
         default: false
 
@@ -67,9 +69,9 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     with:
-      release: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.release) }}
-      sign: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.release) }}
-      gradle-tasks: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.release)) && ':music-v2-standalone:testDebugUnitTest :music-v2-standalone:assembleRelease' || ':music-v2-standalone:testDebugUnitTest :music-v2-standalone:assembleDebug' }}
+      release: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release) }}
+      sign: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release) }}
+      gradle-tasks: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release)) && ':music-v2-standalone:testDebugUnitTest :music-v2-standalone:assembleRelease' || ':music-v2-standalone:testDebugUnitTest :music-v2-standalone:assembleDebug' }}
       gradle-props: '-PMUSIC_V2_VERSION_CODE=$MV_VERSION_CODE -PMUSIC_V2_VERSION_NAME=$MV_VERSION'
       allow-missing-secrets: ${{ github.event_name != 'workflow_dispatch' || !inputs.release }}
       fallback-gradle-tasks: ':music-v2-standalone:testDebugUnitTest :music-v2-standalone:assembleDebug'
@@ -83,12 +85,13 @@ jobs:
         echo "APP_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
         echo "APP_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
         echo "APP_CHANGELOG_JSON=$(node -p "JSON.stringify(require('./music-v2-standalone/version.json').changelog)")" >> "$GITHUB_ENV"
-        echo "Building Music v2 $VERSION ($CODE)"
+        echo "Building Music Pro $VERSION ($CODE)"
       apk-glob: 'music-v2-standalone/build/outputs/apk'
       apk-package-name: 'com.awwsheeshh.musicv2'
-      apk-expected-label: 'Music v2'
+      apk-expected-label: 'Music Pro'
       apk-version-from-env: true
       verify-apk-signature: true
+      verify-music-upgrade-signing: true
       artifact-name: 'music-v2-android-apk'
 
   publish:
@@ -100,14 +103,16 @@ jobs:
     with:
       app-id: 'music-v2'
       tag: 'music-v2-v${{ needs.build.outputs.version-name }}'
-      title: 'Music v2 ${{ needs.build.outputs.version-name }}'
+      title: 'Music Pro ${{ needs.build.outputs.version-name }}'
       artifact-name: 'music-v2-android-apk'
-      apk-name: 'music-v2-android-v${{ needs.build.outputs.version-name }}.apk'
+      apk-name: 'music-pro-android-v${{ needs.build.outputs.version-name }}.apk'
       version: ${{ needs.build.outputs.version-name }}
       version-code: ${{ needs.build.outputs.version-code }}
       sha256: ${{ needs.build.outputs.apk-sha256 }}
       publish-checksum: true
       changelog: ${{ needs.build.outputs.changelog }}
-      notes: "Standalone Android release of Music v2. Installs independently of Sheesh's Phone."
-      catalog-message: 'Publish Music v2 ${{ needs.build.outputs.version-name }} in Shytstore'
+      notes: "Standalone Android release of Music Pro, upgrading the existing Music v2 app identity. Installs independently of Sheesh's Phone."
+      catalog-name: 'Music Pro'
+      catalog-description: 'Music Pro — premium offline-first player (formerly Music v2). Cassette, sound-wave, vinyl and classic player styles, automatic artwork, playlists with custom covers, listening insights; scans audio on your Android device after you grant media access.'
+      catalog-message: 'Publish Music Pro ${{ needs.build.outputs.version-name }} in Shytstore'
       require-main: true

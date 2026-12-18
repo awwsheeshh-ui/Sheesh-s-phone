@@ -64,6 +64,14 @@ on:
         description: Markdown file with release notes (wins over notes).
         type: string
         default: ''
+      catalog-name:
+        description: Optional new catalog name, applied only after a successful release.
+        type: string
+        default: ''
+      catalog-description:
+        description: Optional new catalog description, applied only after a successful release.
+        type: string
+        default: ''
       catalog-message:
         description: Commit message for the catalog update.
         type: string
@@ -225,6 +233,8 @@ jobs:
           SHA256: ${{ inputs.sha256 }}
           APK_URL: ${{ steps.release.outputs.apk-url }}
           CHANGELOG: ${{ inputs.changelog }}
+          CATALOG_NAME: ${{ inputs.catalog-name }}
+          CATALOG_DESCRIPTION: ${{ inputs.catalog-description }}
           MESSAGE: ${{ inputs.catalog-message }}
         run: |
           set -euo pipefail
@@ -244,10 +254,13 @@ jobs:
             jq -r '.content' "$RUNNER_TEMP/manifest-response.json" | base64 -d > "$RUNNER_TEMP/manifest-current.json"
             jq --arg id "$APP_ID" --arg url "$APK_URL" --arg sha "$SHA256" \
                --arg version "$VERSION" --argjson code "$VERSION_CODE" \
+               --arg catalogName "$CATALOG_NAME" --arg catalogDescription "$CATALOG_DESCRIPTION" \
                "${CHANGELOG_ARGS[@]}" --arg generated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
               .generatedAt=$generated |
               .apps |= map(if .id==$id then
                 .version=$version |
+                (if $catalogName == "" then . else .name=$catalogName end) |
+                (if $catalogDescription == "" then . else .description=$catalogDescription end) |
                 (if $changelog == null then . else .changelog=$changelog end) |
                 .platforms.internal.available=true |
                 .platforms.internal.status="available" |

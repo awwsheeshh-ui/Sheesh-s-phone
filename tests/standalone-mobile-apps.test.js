@@ -23,11 +23,11 @@ test('standalone Android apps each have a separate app module and Shytstore reco
   }
 });
 
-test('Music v2 requests Android audio permission and scans common device audio formats', () => {
+test('Music Pro (standalone) requests Android audio permission and scans common device audio formats', () => {
   const manifest = read('music-v2-standalone/src/main/AndroidManifest.xml');
   const plugin = read('music-v2-standalone/src/main/java/com/awwsheeshh/musicv2/MusicLibraryPlugin.kt');
-  const ui = read('web/index.html');
-  const script = read('web/js/music-v2.js');
+  const ui = read('web/js/music-pro-ui.js');
+  const script = read('web/js/music-pro-ui.js');
   assert.match(manifest, /READ_MEDIA_AUDIO/);
   assert.match(manifest, /READ_EXTERNAL_STORAGE/);
   assert.match(plugin, /MediaStore\.VOLUME_EXTERNAL/);
@@ -36,11 +36,11 @@ test('Music v2 requests Android audio permission and scans common device audio f
   assert.match(plugin, /fun readAudioChunk/);
   assert.match(plugin, /fun shareTrack/);
   for (const format of ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'opus', 'flac']) assert.ok(plugin.includes(`"${format}"`), `Missing MIME fallback for ${format}`);
-  assert.match(ui, /data-act="request-audio-access"/);
-  assert.match(script, /case 'share-track'/);
+  assert.match(ui, /data-act="request-audio"/);
+  assert.match(script, /'share-track'\(el\)/);
 });
 
-test('Music v2 JavaScript adapter routes media operations through the native plugin and keeps playlists local', async () => {
+test('Music Pro standalone JavaScript adapter routes media operations through the native plugin and keeps playlists local', async () => {
   const calls = [];
   const storage = new Map();
   const native = {

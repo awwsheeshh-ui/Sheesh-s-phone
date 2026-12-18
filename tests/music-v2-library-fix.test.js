@@ -37,19 +37,21 @@ test('paging happens on the cursor, and the next offset comes from the row count
 test('a failed library scan is reported, not swallowed', () => {
   const source = plugin();
   assert.match(source, /catch \(error: Exception\) \{\s*\n\s*call\.reject\(error\.message \?: "Could not scan music on this device\."\)/);
-  const ui = read('web/js/music-v2.js');
-  assert.match(ui, /MUSIC_LIBRARY_LOAD_FAILED/, 'the UI still names the failure');
-  assert.match(ui, /Music server request failed\. Open diagnostics for the exact error\./);
+  const ui = read('web/js/music-pro.js');
+  assert.match(ui, /MUSIC_LIBRARY_LOAD_FAILED/, 'Music Pro still names the failure');
+  assert.match(ui, /libError = \{ code: error\.code \|\| 'MUSIC_LIBRARY_LOAD_FAILED', message: error\.message/, 'and surfaces the exact error to the user');
 });
 
 test('the standalone build was bumped so Shytstore picks the fix up', () => {
   const version = JSON.parse(read('music-v2-standalone/version.json'));
-  assert.equal(version.version, '1.0.2');
-  assert.equal(version.versionCode, 3);
-  assert.ok(version.changelog.some(line => /library now loads/i.test(line)), 'the changelog tells the user what changed');
+  assert.equal(version.version, '1.0.3');
+  assert.equal(version.versionCode, 4);
+  assert.ok(version.changelog.some(line => /Music Pro brings Music and Music v2 together/i.test(line)), 'the changelog tells the user what changed');
   // The publish workflow reads this file, so bumping it is the release trigger.
   assert.match(read('.github/workflows/build-music-v2.yml'), /music-v2-standalone\/version\.json/);
   assert.match(read('.github/workflows/build-music-v2.yml'), /reusable-shytstore-publish\.yml/);
+  assert.match(read('.github/workflows/build-music-v2.yml'), /apk-expected-label: 'Music Pro'/);
+  assert.match(read('music-v2-standalone/src/main/res/values/strings.xml'), /<string name="app_name">Music Pro<\/string>/);
 });
 
 test('the new Music logo is the launcher icon and the Shytstore artwork', () => {
@@ -68,7 +70,7 @@ test('the new Music logo is the launcher icon and the Shytstore artwork', () => 
   const entry = catalog.apps.find(app => app.id === 'music-v2');
   assert.ok(entry.iconUrl.endsWith('web/assets/logos/music-v2.png'), 'the catalog points at the one logo folder');
   assert.ok(exists('web/assets/logos/music-v2.png'), 'the registered logo exists');
-  assert.ok(read('web/js/logos.js').includes("'music-v2': { name: 'Music v2', file: 'music-v2.png' }"),
+  assert.ok(read('web/js/logos.js').includes("'music-v2': { name: 'Music Pro', file: 'music-v2.png' }"),
     'the logo registry is the single source');
   const svg = read('web/assets/music-v2-logo.svg');
   assert.match(svg, /<svg[^>]+viewBox="0 0 512 512"/);
