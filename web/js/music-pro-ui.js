@@ -354,7 +354,7 @@
     mountViz(v, C.generatedArt(v.albumKey + v.id, v.title, v.artist)); nowUpdate(true);
   }
   function tint(u) { try { const img = new Image(); img.onload = () => { const c = doc.createElement('canvas'); c.width = c.height = 6; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 6, 6); const d = x.getImageData(0, 0, 6, 6).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } $('mpNow')?.style.setProperty('--mp-tint', Math.round(r / n) + ',' + Math.round(g / n) + ',' + Math.round(b / n)); }; img.src = u; } catch (_) {} }
-  const vizApi = () => ({ playing: () => MP.playing(), progress: ratio, reduced, levels: n => (settings.viz === 'wave' && settings.reactive ? MP.levels(n) : null), hasAnalyser: () => settings.reactive && MP.hasAnalyser(), seed: () => Number(MP.cur) || 0 });
+  const vizApi = () => ({ playing: () => MP.playing(), progress: ratio, duration: () => MP.duration(), seek: s => MP.seek(Number(s)), reduced, levels: n => (settings.viz === 'wave' && settings.reactive ? MP.levels(n) : null), hasAnalyser: () => settings.reactive && MP.hasAnalyser(), seed: () => Number(MP.cur) || 0 });
   /* Re-mounting only rebuilds the stage DOM: audio, queue and position are never touched. */
   function mountViz(v, art) { const st = $('mpStage'); if (!st) return; if (vizCtl) vizCtl.destroy(); vizCtl = Viz.mount(st, settings.viz, v, art, vizApi()); }
   function nowUpdate(initial) {
