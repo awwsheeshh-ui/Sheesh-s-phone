@@ -44,24 +44,30 @@
       '<g class="cs-hub mp-spin-el" data-spin="1"><circle r="13" fill="#e9e4d8"/><circle r="8.6" fill="#1a1613"/>' + spokes + '<circle r="2.6" fill="#e9e4d8"/></g></g>';
   }
   function cassetteHtml(t) {
-    return '<div class="vz-cassette-wrap"><svg class="vz-cassette" viewBox="0 0 400 260" role="img" aria-label="Cassette: ' + esc(t.title) + '">' +
-      '<defs><linearGradient id="csBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3430"/><stop offset="1" stop-color="#1f1a17"/></linearGradient><linearGradient id="csLabel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6efdc"/><stop offset="1" stop-color="#e6dcc0"/></linearGradient></defs>' +
-      '<rect x="6" y="6" width="388" height="248" rx="18" fill="url(#csBody)" stroke="#0e0b0a" stroke-width="2"/>' +
+    const artist = String(t.artist || 'Unknown artist');
+    const title = String(t.title || 'Untitled');
+    return '<div class="vz-cassette-wrap"><svg class="vz-cassette" viewBox="0 0 400 260" role="img" aria-label="Cassette: ' + esc(title) + '">' +
+      '<defs><linearGradient id="csBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4037"/><stop offset=".48" stop-color="#302720"/><stop offset="1" stop-color="#17120f"/></linearGradient><linearGradient id="csLabel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf3df"/><stop offset="1" stop-color="#e4d8bb"/></linearGradient><linearGradient id="csWindow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#211811"/><stop offset="1" stop-color="#090807"/></linearGradient></defs>' +
+      '<rect x="10" y="12" width="380" height="244" rx="20" fill="#000" opacity=".35"/><rect x="6" y="6" width="388" height="248" rx="18" fill="url(#csBody)" stroke="#0e0b0a" stroke-width="2"/>' +
+      '<g fill="#8b8177"><circle cx="24" cy="24" r="4.5"/><circle cx="376" cy="24" r="4.5"/><circle cx="24" cy="236" r="4.5"/><circle cx="376" cy="236" r="4.5"/></g>' +
       '<rect x="22" y="20" width="356" height="150" rx="10" fill="url(#csLabel)"/><path d="M22 30a10 10 0 0 1 10-10h336a10 10 0 0 1 10 10v10H22z" fill="var(--mp-accent)"/>' +
-      '<text x="34" y="36" font-family="Caveat,cursive" font-size="16" font-weight="700" fill="#fff">MUSIC PRO · HIGH BIAS 90</text><text x="366" y="36" text-anchor="end" font-family="Caveat,cursive" font-size="16" font-weight="700" fill="#fff" opacity=".9">SIDE A</text>' +
-      '<text class="cs-title" x="200" y="72" text-anchor="middle" font-family="Caveat,\'Patrick Hand\',cursive" font-size="30" font-weight="700" fill="#2a211b">' + esc(String(t.title).slice(0, 28)) + '</text>' +
-      '<text class="cs-artist" x="200" y="96" text-anchor="middle" font-family="Caveat,\'Patrick Hand\',cursive" font-size="21" fill="#5a4a3e">' + esc(String(t.artist || 'Unknown artist').slice(0, 34)) + '</text>' +
-      '<line x1="44" y1="104" x2="356" y2="104" stroke="#b9ab8a" stroke-width="1"/>' +
-      '<rect x="92" y="108" width="216" height="64" rx="32" fill="#17120f" stroke="#0e0b0a" stroke-width="2"/>' +
+      '<text x="34" y="36" font-family="Caveat,cursive" font-size="16" font-weight="700" fill="var(--mp-on-accent)">MUSIC PRO · HIGH BIAS 90</text><text x="366" y="36" text-anchor="end" font-family="Caveat,cursive" font-size="16" font-weight="700" fill="var(--mp-on-accent)" opacity=".9">SIDE A</text>' +
+      '<text class="cs-title" x="200" y="76" text-anchor="middle" font-family="Caveat,\'Patrick Hand\',cursive" font-size="30" font-weight="700" fill="#2a211b">' + esc(title) + '</text>' +
+      '<text class="cs-artist" x="200" y="99" text-anchor="middle" font-family="Caveat,\'Patrick Hand\',cursive" font-size="21" fill="#5a4a3e">' + esc(artist) + '</text>' +
+      '<line x1="44" y1="106" x2="356" y2="106" stroke="#b9ab8a" stroke-width="1"/>' +
+      '<rect x="92" y="108" width="216" height="64" rx="32" fill="url(#csWindow)" stroke="#0e0b0a" stroke-width="2"/>' +
       reel(142, 'l') + reel(258, 'r') +
       '<path d="M22 172h356l-18 82H40z" fill="#2a2420"/><path d="M96 232 L120 176 H280 L304 232z" fill="#1b1613" stroke="#0e0b0a"/>' +
-      '<path class="cs-tape" d="M142 160 L142 196 Q142 206 154 206 L246 206 Q258 206 258 196 L258 160" fill="none" stroke="#7a5640" stroke-width="3" stroke-dasharray="6 8"/>' +
-      '<rect x="150" y="214" width="100" height="22" rx="6" fill="#120e0c" stroke="#3a312c"/><circle cx="166" cy="225" r="5" fill="#000"/><circle cx="234" cy="225" r="5" fill="#000"/><rect x="186" y="220" width="28" height="10" rx="2" fill="#2a2420"/>' +
-      '<g fill="#8b8379"><circle cx="24" cy="24" r="4.5"/><circle cx="376" cy="24" r="4.5"/><circle cx="24" cy="236" r="4.5"/><circle cx="376" cy="236" r="4.5"/></g></svg></div>';
+      '<path class="cs-tape" d="M142 160 L142 196 Q142 206 154 206 L246 206 Q258 206 258 196 L258 160" fill="none" stroke="#9b7254" stroke-width="3.2" stroke-dasharray="6 8"/>' +
+      '<path d="M62 181h276" stroke="#5a4b3d" stroke-width="1" opacity=".65"/><rect x="150" y="214" width="100" height="22" rx="6" fill="#120e0c" stroke="#3a312c"/><circle cx="166" cy="225" r="5" fill="#000"/><circle cx="234" cy="225" r="5" fill="#000"/><rect x="186" y="220" width="28" height="10" rx="2" fill="#2a2420"/>' +
+      '</svg></div>';
   }
   function vinylHtml(t, art) {
-    return '<div class="vz-vinyl-wrap"><div class="vz-plinth"></div><div class="vz-disc mp-spin-el" data-spin="1"><i class="vz-grooves"></i><i class="vz-sheen"></i><span class="vz-label" style="background-image:url(\'' + esc(art) + '\')"></span><b class="vz-spindle"></b></div>' +
-      '<div class="vz-arm" aria-hidden="true"><svg viewBox="0 0 120 220" width="100%" height="100%"><circle cx="96" cy="26" r="20" fill="#2a2a2e" stroke="#555"/><circle cx="96" cy="26" r="8" fill="#9a9aa3"/><path d="M96 26 L96 150 L60 196" fill="none" stroke="#c9c9d0" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="44" y="188" width="30" height="16" rx="3" transform="rotate(35 59 196)" fill="#1d1d20" stroke="#777"/></svg></div></div>';
+    const artist = String(t.artist || 'Unknown artist');
+    const initials = artist.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+    return '<div class="vz-vinyl-wrap"><div class="vz-plinth"></div><div class="vz-disc mp-spin-el" data-spin="1" role="img" aria-label="Vinyl record for ' + esc(t.title) + '">' +
+      '<i class="vz-grooves"></i><i class="vz-sheen"></i><span class="vz-label" style="background-image:url(\'' + esc(art) + '\')"><b class="vz-label-initials">' + esc(initials || '♪') + '</b></span><b class="vz-spindle"></b></div>' +
+      '<div class="vz-arm" aria-label="Drag tonearm to seek"><svg viewBox="0 0 120 220" width="100%" height="100%"><circle cx="96" cy="26" r="20" fill="#2a2a2e" stroke="#555"/><circle cx="96" cy="26" r="8" fill="#9a9aa3"/><path d="M96 26 L96 150 L60 196" fill="none" stroke="#c9c9d0" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="44" y="188" width="30" height="16" rx="3" transform="rotate(35 59 196)" fill="#1d1d20" stroke="#777"/></svg></div></div>';
   }
   function waveHtml(t, art) {
     return '<div class="vz-wave-wrap"><div class="vz-wave-art" style="background-image:url(\'' + esc(art) + '\')"></div><canvas class="vz-wave-canvas" aria-label="Sound wave visualizer"></canvas><span class="vz-wave-badge" role="status"></span></div>';
@@ -81,6 +87,7 @@
     const tape = stage.querySelector('.cs-tape');
     const canvas = stage.querySelector('.vz-wave-canvas'), badge = stage.querySelector('.vz-wave-badge');
     let raf = 0, last = 0, bars = null, smooth = null, dead = false, lastPlaying = null;
+    let armDrag = null, discDrag = null;
     const N = 44;
 
     function update() {
@@ -88,7 +95,7 @@
       const playing = api.playing(), p = Math.max(0, Math.min(1, api.progress())), reduced = api.reduced();
       if (playing !== lastPlaying || reduced !== update._r) { lastPlaying = playing; update._r = reduced; spinners.forEach(s => setSpin(s, playing, reduced)); if (tape) tape.style.animationPlayState = playing && !reduced ? 'running' : 'paused'; }
       if (packL) { packL.setAttribute('r', (24 - 11 * p).toFixed(1)); packR.setAttribute('r', (13 + 11 * p).toFixed(1)); }
-      if (arm) arm.style.transform = 'rotate(' + (playing ? 4 + p * 16 : -22) + 'deg)';
+      if (arm && !armDrag) arm.style.transform = 'rotate(' + (playing ? 7 + p * 23 : -3) + 'deg)';
       stage.classList.toggle('is-playing', playing);
       if (canvas) schedule();
     }
@@ -131,11 +138,59 @@
       if (active || !settled) raf = root.requestAnimationFrame(draw);
     }
     function schedule() { if (!raf && !dead) raf = root.requestAnimationFrame(draw); }
+    /* Touch-friendly gestures: scratch/seek by dragging the vinyl, or drag the
+       tonearm horizontally to place the needle. The playback engine stays authoritative. */
+    const duration = () => Math.max(0, Number(api.duration && api.duration()) || 0);
+    const currentTime = () => duration() * Math.max(0, Math.min(1, api.progress()));
+    const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+    const disc = stage.querySelector('.vz-disc');
+    const angleAt = e => {
+      if (!disc) return 0;
+      const r = disc.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      return Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI;
+    };
+    if (disc && api.seek && duration()) {
+      disc.style.touchAction = 'none'; disc.style.cursor = 'grab';
+      disc.addEventListener('pointerdown', e => {
+        if (e.button !== undefined && e.button !== 0) return;
+        discDrag = { id: e.pointerId, angle: angleAt(e), time: currentTime(), moved: false, delta: 0 };
+        if (disc.setPointerCapture) disc.setPointerCapture(e.pointerId);
+      });
+      disc.addEventListener('pointermove', e => {
+        if (!discDrag || discDrag.id !== e.pointerId) return;
+        let delta = angleAt(e) - discDrag.angle;
+        if (delta > 180) delta -= 360; if (delta < -180) delta += 360;
+        if (Math.abs(delta) > .2) discDrag.moved = true;
+        discDrag.delta += delta; discDrag.angle = angleAt(e);
+        if (discDrag.moved) api.seek(clamp(discDrag.time + discDrag.delta / 360 * duration(), 0, duration()));
+      });
+      const endDisc = e => { if (discDrag && discDrag.id === e.pointerId) discDrag = null; };
+      disc.addEventListener('pointerup', endDisc); disc.addEventListener('pointercancel', endDisc);
+    }
+    if (arm && api.seek && duration()) {
+      arm.style.touchAction = 'none'; arm.style.cursor = 'grab';
+      arm.addEventListener('pointerdown', e => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.stopPropagation(); armDrag = { id: e.pointerId, x: e.clientX, time: currentTime(), moved: false };
+        if (arm.setPointerCapture) arm.setPointerCapture(e.pointerId);
+      });
+      arm.addEventListener('pointermove', e => {
+        if (!armDrag || armDrag.id !== e.pointerId) return;
+        const dx = e.clientX - armDrag.x;
+        if (Math.abs(dx) > 4) armDrag.moved = true;
+        if (armDrag.moved) {
+          const ratio = clamp(armDrag.time / duration() + dx / Math.max(120, stage.clientWidth) * .85, 0, 1);
+          api.seek(ratio * duration()); arm.style.transform = 'rotate(' + (-3 + ratio * 35) + 'deg)';
+        }
+      });
+      const endArm = e => { if (armDrag && armDrag.id === e.pointerId) { armDrag = null; update(); } };
+      arm.addEventListener('pointerup', endArm); arm.addEventListener('pointercancel', endArm);
+    }
     const onVis = () => update();
     document.addEventListener('visibilitychange', onVis);
     update();
     if (canvas) { schedule(); }
-    return { update, destroy() { dead = true; if (raf) root.cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); } };
+    return { update, destroy() { dead = true; armDrag = discDrag = null; if (raf) root.cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); } };
   }
 
   root.MusicProViz = { MODES, mount, setSpin, stageHtml };
