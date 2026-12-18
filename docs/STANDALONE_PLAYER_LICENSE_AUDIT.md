@@ -69,6 +69,35 @@ contains Gradle constraints marked `(c)`, which are not themselves proof of a
 packaged component. Exact AAR contents, their build provenance, native licenses,
 corresponding source and notices are still unresolved.
 
+## AAR-to-APK comparison (additional evidence, not source correspondence)
+
+In [CI run 50342255792](https://github.com/awwsheeshh-ui/Sheesh-s-phone/actions/runs/50342255792)
+on PR head `09180f5`, the actual cached `nextlib-media3ext` and
+`nextlib-mediainfo` AARs were hashed and compared to the unsigned universal
+APK. The machine-readable reports are in `docs/release-audits/next-09180f5/`.
+The `nextlib-aars.json` SHA-256 is
+`71abe651d212e647370ab05a6418cdaa00ec8db9cc867002b0d4444be01d0550`.
+
+- Media3 extension AAR SHA-256:
+  `1f4ae8c2b0f500bf21616e45cb4168246c3f21eeb30b77e24fffa19fc7d00848`.
+  All 28 native entries matched the unsigned APK byte-for-byte.
+- Mediainfo AAR SHA-256:
+  `1ae0c30522de8249f13b2a9d62582598a1bb76ca5c4dcb91f013b199ae29edcc`.
+  All 24 native entries matched the unsigned APK byte-for-byte. Some native
+  libraries appear in both AARs, so these counts are not 52 unique files.
+- The seven `assets/native-dependencies/` files in the extension AAR, including
+  FreeType's FTL.TXT, matched APK assets byte-for-byte. This does not establish
+  that all required licenses are present or displayed to users; FFmpeg, mbedTLS,
+  dav1d and every other dependency still need a complete review.
+- This run's unsigned APK SHA-256 was
+  `c40c2fa438282b9bb48565b92ad7810c123e988c0bc7c8847559a36d54bcfa8e`,
+  different from the earlier unsigned build's hash. A candidate must be checked
+  independently; these reports must not be substituted for its own evidence.
+
+Matching binaries prove which AAR files were included in this unsigned build;
+they do not prove those AARs were produced from the tagged source scripts or
+that their sources and notices satisfy distribution obligations.
+
 ## Before the Next candidate is distributed
 
 1. Resolve and record each release dependency graph, AAR/JAR/native library and
