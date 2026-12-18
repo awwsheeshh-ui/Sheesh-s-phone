@@ -19,3 +19,14 @@ test('player candidates are manual, reviewed, signed and never published to Shyt
   assert.ok(job.steps.some((step) => step.uses?.startsWith('actions/upload-artifact@')));
   assert.ok(!job.steps.some((step) => /gh release|store\/manifest\.json/.test(step.run || '')));
 });
+
+test('Next provenance audit is manual, read-only and does not authorize or sign a candidate', () => {
+  const workflow = parse(readFileSync('.github/workflows/build-artifacts.yml', 'utf8'));
+  const job = workflow.jobs['next-provenance-audit'];
+  assert.equal(job.if, "inputs.variant == 'next-provenance-audit'");
+  assert.equal(job.permissions.contents, 'read');
+  const run = job.steps.map(step => step.run || '').join('\n');
+  assert.match(run, /78668a7586e4b75851b1216eaf173dd0def96644/);
+  assert.match(run, /inventory-nextlib-aars\.py/);
+  assert.doesNotMatch(run, /apksigner|PLAYER_KEY|gh release|store\/manifest\.json/);
+});
