@@ -44,9 +44,11 @@ done
   --out "$work/signed.apk" "$work/aligned.apk"
 "$APK_SIGNER" verify --verbose --print-certs "$work/signed.apk" > "$work/cert"
 if grep -qi 'CN=Android Debug' "$work/cert"; then echo 'Debug certificate refused' >&2; exit 1; fi
-mapfile -t certs < <(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-fA-F]{64})$/\1/p' "$work/cert")
-[ "${#certs[@]}" -eq 1 ] || { echo 'Expected exactly one signing certificate' >&2; exit 1; }
-[ "${certs[0],,}" = "${PLAYER_CERT_SHA256,,}" ] || { echo 'Signing certificate does not match pinned fingerprint' >&2; exit 1; }
+mapfile -t certs < <(sed -nE 's/^(Signer #[0-9]+|V[0-9]+(\.[0-9]+)? Signer):? certificate SHA-256 digest: ([0-9a-fA-F]{64})$/\3/p' "$work/cert" | tr '[:upper:]' '[:lower:]' | sort -u)
+signer_count=$(sed -nE 's/^Number of signers: ([0-9]+)$/\1/p' "$work/cert")
+if [ -z "$signer_count" ]; then signer_count=$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest:' "$work/cert" || true); fi
+[ "$signer_count" = 1 ] && [ "${#certs[@]}" -eq 1 ] || { echo 'Expected exactly one signing certificate' >&2; exit 1; }
+[ "${certs[0]}" = "${PLAYER_CERT_SHA256,,}" ] || { echo 'Signing certificate does not match pinned fingerprint' >&2; exit 1; }
 "$ZIPALIGN" -c -P 16 4 "$work/signed.apk" >/dev/null
 # Atomic creation prevents silently overwriting a prior release candidate.
 (set -o noclobber; cat "$work/signed.apk" > "$output")

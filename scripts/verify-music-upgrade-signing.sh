@@ -19,17 +19,19 @@ certificate() {
   local out
   out=$("$APK_SIGNER" verify --verbose --print-certs "$1") || { echo 'APK signature verification failed' >&2; return 1; }
   if grep -qi 'CN=Android Debug' <<< "$out"; then echo 'Debug certificate refused' >&2; return 1; fi
-  local certs
-  mapfile -t certs < <(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-fA-F]{64})$/\1/p' <<< "$out")
-  if [ "${#certs[@]}" -ne 1 ]; then
+  local certs signer_count
+  # Recent apksigner uses "V2 Signer:"; older versions use "Signer #1".
+  # One signer can appear once per signature scheme, so deduplicate digests.
+  mapfile -t certs < <(sed -nE 's/^(Signer #[0-9]+|V[0-9]+(\.[0-9]+)? Signer):? certificate SHA-256 digest: ([0-9a-fA-F]{64})$/\3/p' <<< "$out" | tr '[:upper:]' '[:lower:]' | sort -u)
+  signer_count=$(sed -nE 's/^Number of signers: ([0-9]+)$/\1/p' <<< "$out")
+  if [ -z "$signer_count" ]; then
+    signer_count=$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest:' <<< "$out" || true)
+  fi
+  if [ "$signer_count" != 1 ] || [ "${#certs[@]}" -ne 1 ]; then
     echo 'Expected exactly one signer' >&2
-    # Fingerprints are public certificate information; expose the signer lines
-    # only to diagnose apksigner output formats, never credentials.
-    grep -Ei '^(Signer|Verified using|Number of signers|Verifies)' <<< "$out" >&2 || true
-    printf 'PUBLIC_APKSIGNER_BASE64:%s\n' "$(printf '%s' "$out" | base64 | tr -d '\n')" >&2
     return 1
   fi
-  echo "${certs[0],,}"
+  echo "${certs[0]}"
 }
 old_cert=$(certificate "$previous")
 new_cert=$(certificate "$candidate")

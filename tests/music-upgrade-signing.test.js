@@ -14,7 +14,7 @@ function fixture(t) {
   const old = file('old.apk', 'published');
   const candidate = file('new.apk', 'candidate');
   const analyzer = file('analyzer', '#!/bin/bash\necho "${MOCK_PACKAGE:-com.awwsheeshh.musicv2}"\n');
-  const signer = file('signer', '#!/bin/bash\nif [[ "${FAIL_VERIFY:-}" == yes ]]; then exit 1; fi\nif [[ "${@: -1}" == *old.apk ]]; then cert="$OLD_CERT"; else cert="$NEW_CERT"; fi\necho "${MOCK_DN:-Signer #1 certificate DN: CN=Release}"\necho "Signer #1 certificate SHA-256 digest: $cert"\nif [[ "${MULTIPLE:-}" == yes ]]; then echo "Signer #2 certificate SHA-256 digest: $cert"; fi\n');
+  const signer = file('signer', '#!/bin/bash\nif [[ "${FAIL_VERIFY:-}" == yes ]]; then exit 1; fi\nif [[ "${@: -1}" == *old.apk ]]; then cert="$OLD_CERT"; else cert="$NEW_CERT"; fi\necho "${MOCK_DN:-Signer #1 certificate DN: CN=Release}"\nif [[ "${SCHEME_FORMAT:-}" == yes ]]; then\n echo "Number of signers: ${SIGNER_COUNT:-1}"\n echo "V2 Signer: certificate SHA-256 digest: $cert"\n echo "V3 Signer: certificate SHA-256 digest: $cert"\nelse\n echo "Signer #1 certificate SHA-256 digest: $cert"\n if [[ "${MULTIPLE:-}" == yes ]]; then echo "Signer #2 certificate SHA-256 digest: $cert"; fi\nfi\n');
   chmodSync(analyzer, 0o700); chmodSync(signer, 0o700);
   const sha = createHash('sha256').update('published').digest('hex');
   const env = { ...process.env, APK_ANALYZER: analyzer, APK_SIGNER: signer, OLD_CERT: 'a'.repeat(64), NEW_CERT: 'a'.repeat(64) };
@@ -25,7 +25,9 @@ function fixture(t) {
 test('Music upgrade requires the authentic published APK and identical release signer', t => {
   const { run } = fixture(t);
   assert.equal(run().status, 0);
-  let r = run({}, 'b'.repeat(64)); assert.notEqual(r.status, 0); assert.match(r.stderr, /checksum mismatch/);
+  assert.equal(run({ SCHEME_FORMAT: 'yes' }).status, 0, 'current apksigner reports scheme-prefixed certificates');
+  let r = run({ SCHEME_FORMAT: 'yes', SIGNER_COUNT: '2' }); assert.notEqual(r.status, 0); assert.match(r.stderr, /exactly one signer/);
+  r = run({}, 'b'.repeat(64)); assert.notEqual(r.status, 0); assert.match(r.stderr, /checksum mismatch/);
   r = run({ NEW_CERT: 'b'.repeat(64) }); assert.notEqual(r.status, 0); assert.match(r.stderr, /differs/);
   r = run({ MOCK_PACKAGE: 'wrong.id' }); assert.notEqual(r.status, 0); assert.match(r.stderr, /package ID/);
   r = run({ MOCK_DN: 'Signer #1 certificate DN: CN=Android Debug' }); assert.notEqual(r.status, 0); assert.match(r.stderr, /Debug certificate/);
