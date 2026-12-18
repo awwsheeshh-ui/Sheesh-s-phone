@@ -404,10 +404,16 @@ jobs:
           rest=${url#"$prefix"}; tag=${rest%%/*}; asset=${rest#*/}
           [[ "$tag" =~ ^music-v2-v[0-9]+\.[0-9]+\.[0-9]+$ && "$asset" =~ ^music-(v2|pro)-android-v[0-9]+\.[0-9]+\.[0-9]+\.apk$ ]] || { echo '::error::Invalid published Music release URL.'; exit 1; }
           mkdir -p "$RUNNER_TEMP/music-previous"
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$RUNNER_TEMP/music-previous"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$RUNNER_TEMP/music-previous" || { echo '::error::Failed to download the published Music APK.'; exit 1; }
           export APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
           export APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          bash scripts/verify-music-upgrade-signing.sh "$RUNNER_TEMP/music-previous/$asset" "$CANDIDATE_APK" "$sha"
+          [ -x "$APK_ANALYZER" ] || { echo '::error::apkanalyzer is unavailable for Music signer verification.'; exit 1; }
+          [ -x "$APK_SIGNER" ] || { echo '::error::apksigner is unavailable for Music signer verification.'; exit 1; }
+          if ! bash scripts/verify-music-upgrade-signing.sh "$RUNNER_TEMP/music-previous/$asset" "$CANDIDATE_APK" "$sha" 2> "$RUNNER_TEMP/music-verify-error.log"; then
+            reason=$(grep -E '^(Invalid published APK checksum|Missing APK|Published APK checksum mismatch|Wrong Music app package ID|APK signature verification failed|Debug certificate refused|Expected exactly one signer|Candidate signing certificate differs from the published Music APK)$' "$RUNNER_TEMP/music-verify-error.log" | head -n 1 || true)
+            echo "::error::Music upgrade verification failed${reason:+: $reason}"
+            exit 1
+          fi
 
       - name: Upload APK artifact
         if: inputs.artifact-name != ''
