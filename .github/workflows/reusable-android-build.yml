@@ -402,7 +402,7 @@ jobs:
           prefix="https://github.com/$GITHUB_REPOSITORY/releases/download/"
           [[ "$url" == "$prefix"* ]] || { echo '::error::Published Music APK URL is not a repository release.'; exit 1; }
           rest=${url#"$prefix"}; tag=${rest%%/*}; asset=${rest#*/}
-          [[ "$tag" =~ ^music-v2-v[0-9]+\\.[0-9]+\\.[0-9]+$ && "$asset" =~ ^music-(v2|pro)-android-v[0-9]+\\.[0-9]+\\.[0-9]+\\.apk$ ]] || { echo '::error::Invalid published Music release URL.'; exit 1; }
+          [[ "$tag" =~ ^music-v2-v[0-9]+\.[0-9]+\.[0-9]+$ && "$asset" =~ ^music-(v2|pro)-android-v[0-9]+\.[0-9]+\.[0-9]+\.apk$ ]] || { echo '::error::Invalid published Music release URL.'; exit 1; }
           mkdir -p "$RUNNER_TEMP/music-previous"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$RUNNER_TEMP/music-previous"
           export APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"

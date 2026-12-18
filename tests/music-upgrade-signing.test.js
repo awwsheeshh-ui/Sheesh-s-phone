@@ -49,5 +49,11 @@ test('Music publication is gated by comparison with the cataloged APK', () => {
   assert.match(check.run, /contents\/store\/manifest\.json\?ref=main/);
   assert.match(check.run, /gh release download/);
   assert.match(check.run, /verify-music-upgrade-signing\.sh/);
+  const urlGuard = check.run.split('\n').find(line => line.includes('Invalid published Music release URL'));
+  assert.ok(urlGuard);
+  const guard = (tag, asset) => spawnSync('bash', ['-c', urlGuard], { env: { ...process.env, tag, asset } });
+  assert.equal(guard('music-v2-v1.0.2', 'music-v2-android-v1.0.2.apk').status, 0);
+  assert.equal(guard('music-v2-v1.0.3', 'music-pro-android-v1.0.3.apk').status, 0);
+  assert.notEqual(guard('music-v2-v1.0.2', '../../malicious.apk').status, 0);
   assert.ok(steps.indexOf(check) < steps.findIndex(s => s.name === 'Upload APK artifact'));
 });
