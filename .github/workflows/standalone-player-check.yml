@@ -26,12 +26,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - player: mpx
-            sdk: 'platforms;android-36'
-            tasks: ':app:testGithubDebugUnitTest :app:assembleGithubDebug'
-            release-task: ':app:assembleGithubRelease'
-            release-configuration: 'githubReleaseRuntimeClasspath'
-            debug-package: 'com.awwsheeshh.mpxplayer'
           - player: next
             sdk: 'platforms;android-37.2'
             tasks: ':app:testDebugUnitTest :app:assembleDebug'

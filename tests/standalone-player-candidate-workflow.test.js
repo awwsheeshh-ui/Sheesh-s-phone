@@ -8,7 +8,6 @@ test('player candidates are manual, reviewed, signed and never published to Shyt
   assert.ok(workflow.on.workflow_dispatch);
   assert.equal(workflow.on.workflow_dispatch.inputs['candidate-review-confirmed'].default, false);
   const job = workflow.jobs['player-candidate'];
-  assert.match(job.if, /mpx-candidate/);
   assert.match(job.if, /next-candidate/);
   assert.equal(job.permissions.contents, 'read');
   const gate = job.steps.find((step) => step.name === 'Require source and license review');

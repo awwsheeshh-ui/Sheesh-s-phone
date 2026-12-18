@@ -1,41 +1,23 @@
-MPx Player + Next Player — preliminary integration audit
-Status: WORK IN PROGRESS. Separate upstream source trees and initial build configuration are now present; no APK has been built or released. This is not a complete source/license review.
+Standalone Android app release status
 
-Revised scope (user selected modified standalone builds)
-Both players are intended to be separate Android applications downloadable from the Android target in Shytstore, not embedded in Sheesh's Phone and not the upstream-signed APKs. Each must be independently built and signed; changing the signing key means an installed upstream-signed app cannot be updated in place with our build. The package IDs and upgrade/migration strategy must be deliberately chosen and verified before publication. No player build is available yet.
+Scope: Music Pro and the modified Next Player as separate Android apps. MPx is
+out of scope and removed from the proposed build. Existing Music v2 package and
+user data must be preserved; Next uses a new independent package ID.
 
-Upstream snapshots inspected
-- MPx Player master: 91e1653dcee31d1094de9708adb4ce898c4e5b10
-  https://github.com/mohammedbakri123/MPx-player
-- Next Player main (current default): 0d5205275523483331d7e50f52a6357bdebc31cb
-  https://github.com/anilbeesetti/nextplayer
-  The requested develop branch could not be cloned because it does not exist upstream.
+Music Pro 1.0.3 is integrated on the PR branch with the existing Music v2
+standalone identity. CI verified its debug build; it has not yet been signed or
+published. The Shytstore catalog continues to point at the actual previously
+released 1.0.2 APK until publication succeeds. Migration, Android playback,
+background behavior and interaction with other players require device testing.
 
-Initial findings
-- Both upstream repositories contain a GPL-3.0 license file. This is not a completed review of source-file notices, transitive libraries, bundled binaries, or compatibility with every part of the distribution. Upstream source trees have been copied into vendor-players; no modified binaries have been distributed.
-- MPx is an Android application, not a drop-in library: its app module uses namespace/application ID com.mpx.player, Compose, Room, Koin and io.github.abdallahmehiz:mpv-android-lib 0.1.12. Its manifest declares its own Application, activities, media permissions and other app-level components. Its build declares compile SDK 36 extension 19, Android Gradle Plugin 9.2.1 and Kotlin 2.5.0-Beta2.
-- Next Player is a multi-module Android application under dev.anilbeesetti.nextplayer. Its catalog declares SDK 37, Android Gradle Plugin 9.5.1, Kotlin 2.4.21, Media3 1.12.0-rc01 and nextlib 1.12.0-rc01-0.20.0. Its public intent API describes launching an installed application; that API alone does not embed it.
-- Sheesh's Phone uses compile/target SDK 34, Android Gradle Plugin 8.2.1 and Kotlin 1.9.22. The upstream build and dependency versions are therefore not directly aligned with the host. Compatibility, dependency resolution, native libraries and runtime behavior need verification; these differences do not by themselves prove embedding is impossible.
-- Sheesh's Android entry point is a Capacitor BridgeActivity with explicitly registered native plugins. SheeshMediaPlugin already manages audio focus. New player activities, lifecycle, sessions and focus must be coordinated with it and Music Pro rather than introduced as competing independent sessions.
-- Shytstore's internal module loader describes web modules. Native Kotlin, services and playback libraries need to ship in the APK; store metadata must accurately communicate native APK version requirements.
-- AGENTS.md requires new persistent stores to participate in the central backup registry with versioning, migration, validation, tests and documentation. The upstream Room/DataStore/preferences and persisted URI permissions require a careful inventory. Restored URI strings cannot be assumed to confer access on another installation/device.
+Next Player is built from the modified GPL upstream snapshot in
+vendor-players/next. CI passed debug tests, debug and unsigned release builds;
+its release dependency and native library inventories are available as Actions
+artifacts. These do not establish exact native source correspondence or
+license compliance. See docs/STANDALONE_PLAYER_LICENSE_AUDIT.md for remaining
+review tasks. No signed Next APK or Shytstore listing exists.
 
-Proposed implementation sequence for the revised scope (not yet performed)
-1. Complete the source-tree and license/third-party dependency review, including native binaries, copyrights, exact source correspondence and distribution obligations; resolve any real incompatibility before distributing.
-2. Maintain each upstream as its own independently buildable Android project, preserving source notices, UI and engine. Choose unique application IDs and stable signing identities; turn off or adapt any upstream updater that would offer an APK with an incompatible signing key. Mark source changes.
-3. Add CI builds and signing for both projects, verify package IDs, version codes, ABIs and checksums, and publish corresponding source and notices. Ensure released APKs are usable without Sheesh's Phone.
-4. Add Android-only Shytstore listings pointing to actual signed releases, with correct package IDs, versions, checksums, artwork and source attribution. Leave internal targets unavailable. Never advertise an APK before it exists and has been verified.
-5. Confirm backup expectations for separately installed apps: their private stores are isolated from Sheesh's Phone and are not automatically covered by its in-app backup. Document what each standalone app can actually export or restore, including URI reauthorization. Do not claim central backup coverage.
-6. Run the requested JS and Android tests, signed CI builds, and device/emulator playback, lifecycle, permissions, restore and switching tests. Only merge and release once required checks pass.
-
-Additional release considerations
-- Current upstream MPx GitHub releases provide separate arm64-v8a and armeabi-v7a APKs rather than a universal APK. A modified distribution needs an ABI-aware selection mechanism or a verified universal build; blindly listing one split can fail on another architecture.
-- Current upstream Next Player release includes a universal APK. Both projects require independent signing and their upstream release APKs cannot stand in for the requested modified builds.
-- MPx has a GitHub-flavor self-updater; using it unchanged with a differently signed build could present an uninstallable upstream update.
-- The existing Shytstore installer verifies HTTPS host, SHA-256, APK package ID and version code and lets Android confirm installation. Published catalog values must match actual built APKs.
-
-Environment / current result
-- Upstream source trees are present under vendor-players with separate package IDs, explicit version properties and MPx self-update disabled. No APK, store listing, backup module, patch, PR or new release was produced.
-- Java was not found in the current shell and ANDROID_HOME was not set at the initial environment check; Android builds and device tests were not run. No playback feature is verified.
-- npm ci and npm run check succeeded; npm test timed out after 180 seconds without a final result. The three new standalone setup tests passed. Gradle could not start because Java is missing. npm ci reported five dependency vulnerabilities (three moderate, one high, one critical).
-- The existing release remains unchanged. Do not interpret its APK as containing these players.
+Before release: resolve Next native source and notices, verify authorized stable
+release signing, run required checks, and match actual signed APK metadata,
+checksum and source availability to the Shytstore listing. Device testing is to
+be performed by the user. No debug/unsigned APK is a production release.

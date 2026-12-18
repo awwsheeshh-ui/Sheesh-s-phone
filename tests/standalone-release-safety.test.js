@@ -7,7 +7,7 @@ test('player CI validates release builds without publishing unsigned APKs', () =
   const workflow = parse(readFileSync('.github/workflows/standalone-player-check.yml', 'utf8'));
   const job = workflow.jobs.debug;
   assert.deepEqual(job.strategy.matrix.include.map((entry) => entry['release-task']), [
-    ':app:assembleGithubRelease', ':app:assembleRelease',
+    ':app:assembleRelease',
   ]);
   assert.ok(job.steps.some((step) => step.name === 'Validate unsigned release build'));
   const uploads = job.steps.filter((step) => step.uses?.startsWith('actions/upload-artifact@'));

@@ -12,7 +12,6 @@ on:
         options:
           - debug-apk
           - release-aab
-          - mpx-candidate
           - next-candidate
         default: debug-apk
       candidate-review-confirmed:
@@ -58,7 +57,7 @@ jobs:
   # Manually creates a candidate artifact only. This job never publishes a
   # release or updates Shytstore, and cannot bypass the independent review gate.
   player-candidate:
-    if: inputs.variant == 'mpx-candidate' || inputs.variant == 'next-candidate'
+    if: inputs.variant == 'next-candidate'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -83,7 +82,6 @@ jobs:
         run: |
           set -euo pipefail
           case "$VARIANT" in
-            mpx-candidate) player=mpx; sdk='platforms;android-36'; task=':app:assembleGithubRelease' ;;
             next-candidate) player=next; sdk='platforms;android-37.2'; task=':app:assembleRelease' ;;
             *) exit 1 ;;
           esac

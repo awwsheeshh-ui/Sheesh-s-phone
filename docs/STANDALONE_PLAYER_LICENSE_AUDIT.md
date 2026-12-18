@@ -6,35 +6,18 @@ license/corresponding-source review.
 
 ## Source snapshots and modifications
 
-- MPx Player: <https://github.com/mohammedbakri123/MPx-player>, master
-  `91e1653dcee31d1094de9708adb4ce898c4e5b10`. The copied tree contains the
-  upstream GPL-3.0 text in `vendor-players/mpx/LICENSE`. Modifications are
-  recorded in `vendor-players/README.md` and marked in changed build files.
 - Next Player: <https://github.com/anilbeesetti/nextplayer>, main
   `0d5205275523483331d7e50f52a6357bdebc31cb`. The copied tree contains the
   upstream GPL-3.0 text in `vendor-players/next/LICENSE`. Modifications are
   recorded in `vendor-players/README.md` and marked in changed build files.
 
-Both copies preserve the upstream source trees and their notices, but the mere
-presence of their GPL texts is not sufficient evidence of compliance for a
+The copied project preserves its upstream source tree and notices, but the mere
+presence of its GPL text is not sufficient evidence of compliance for a
 particular binary. Each published binary must be linked to the exact source,
 patches, build instructions and applicable notices for that build.
 
 ## Third-party / native review findings
 
-- MPx declares `io.github.abdallahmehiz:mpv-android-lib:0.1.12` plus other
-  dependencies. Its README identifies mpv and mpv-android. The artifact's
-  published metadata identifies <https://github.com/abdallahmehiz/mpv-android>
-  as its source; upstream tag `v0.1.12` resolves to commit
-  `96c3507c5fc8eedbf5fff458101cad794392eca7` and GitHub identifies that
-  repository's license as MIT. This does **not** establish the licenses or
-  exact corresponding source of all bundled mpv/native libraries. The actual
-  AAR, bundled native components, build options and complete notices remain
-  unverified. In particular, the tagged `buildscripts/include/download-deps.sh`
-  clones mpv, libplacebo, dav1d and libass without checking out pinned commits;
-  the source versions used for the published AAR cannot be established from
-  that script alone. MPx's `LegalLicensesDialog` uses upstream localizable legal
-  text; its completeness has not been proven.
 - Next Player declares the `nextlib` Media3/mediainfo artifacts, AndroidX
   Media3 and network libraries, among others. The README notes an FFmpeg
   extension. Its settings include an AboutLibraries screen, but that alone is
@@ -47,7 +30,7 @@ patches, build instructions and applicable notices for that build.
   into its build output, but the exact correspondence to the published AARs,
   their packaged notices, build flags and all native source archives still need
   verification.
-- Both depend on versions resolved by Gradle. The player CI now records each
+- Next depends on versions resolved by Gradle. The player CI now records each
   release runtime dependency tree and SHA-256 hashes for native libraries in
   its unsigned universal APK as a workflow artifact. These inventories help
   reviewers locate the binaries to investigate, but are not a dependency lock,
@@ -62,7 +45,7 @@ patches, build instructions and applicable notices for that build.
    texts and modification notices; verify each dependency's license and
    compatibility with the planned distribution.
 2. Identify exact corresponding source and build/install scripts for each
-   distributed GPL-covered component and binary, including mpv/FFmpeg/nextlib
+   distributed GPL-covered component and binary, including FFmpeg/nextlib
    and any relevant build configuration. Verify that it can be supplied for
    the precise candidate, not just a moving upstream branch.
 3. Make the complete required notices and GPL texts accessible in the app and

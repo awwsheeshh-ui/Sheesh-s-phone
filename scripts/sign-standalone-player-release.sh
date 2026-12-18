@@ -5,12 +5,11 @@ set -euo pipefail
 umask 077
 
 if [ "$#" -ne 5 ]; then
-  echo 'Usage: sign-standalone-player-release.sh <mpx|next> <unsigned.apk> <output.apk> <version-name> <version-code>' >&2
+  echo 'Usage: sign-standalone-player-release.sh <next> <unsigned.apk> <output.apk> <version-name> <version-code>' >&2
   exit 2
 fi
 player=$1 input=$2 output=$3 version=$4 code=$5
 case "$player" in
-  mpx) package=com.awwsheeshh.mpxplayer ;;
   next) package=com.awwsheeshh.nextplayer ;;
   *) echo 'Unknown player' >&2; exit 2 ;;
 esac

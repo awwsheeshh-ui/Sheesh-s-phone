@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 function fixture() {
   const dir = mkdtempSync(path.join(tmpdir(), 'player-sign-test-'));
   const file = (name, body) => { const p = path.join(dir, name); writeFileSync(p, body); chmodSync(p, 0o700); return p; };
-  const analyzer = file('analyzer', `#!/bin/bash\ncase "$2" in application-id) echo "\${MOCK_PACKAGE:-com.awwsheeshh.mpxplayer}";; version-name) echo 1.0.0;; version-code) echo 1;; esac\n`);
+  const analyzer = file('analyzer', `#!/bin/bash\ncase "$2" in application-id) echo "\${MOCK_PACKAGE:-com.awwsheeshh.nextplayer}";; version-name) echo 1.0.0;; version-code) echo 1;; esac\n`);
   const zipalign = file('zipalign', `#!/bin/bash\nif [ "$1" = -c ]; then exit 0; fi\ncp "\${@: -2:1}" "\${@: -1}"\n`);
   const signer = file('signer', `#!/bin/bash\nif [ "$1" = verify ]; then echo "Signer #1 certificate SHA-256 digest: \${MOCK_CERT}"; else while [ "$1" != --out ]; do shift; done; cp "$3" "$2"; fi\n`);
   const input = path.join(dir, 'unsigned.apk');
@@ -18,7 +18,7 @@ function fixture() {
   const key = file('key', 'test fixture, not a real keystore');
   const output = path.join(dir, 'signed.apk');
   const env = { ...process.env, PLAYER_KEYSTORE_PATH: key, PLAYER_KEYSTORE_PASSWORD: 'test-only-store', PLAYER_KEY_ALIAS: 'test', PLAYER_KEY_PASSWORD: 'test-only-key', PLAYER_CERT_SHA256: 'a'.repeat(64), MOCK_CERT: 'a'.repeat(64), APK_ANALYZER: analyzer, ZIPALIGN: zipalign, APK_SIGNER: signer };
-  const run = (overrides = {}) => spawnSync('bash', ['scripts/sign-standalone-player-release.sh', 'mpx', input, output, '1.0.0', '1'], { encoding: 'utf8', env: { ...env, ...overrides } });
+  const run = (overrides = {}) => spawnSync('bash', ['scripts/sign-standalone-player-release.sh', 'next', input, output, '1.0.0', '1'], { encoding: 'utf8', env: { ...env, ...overrides } });
   return { dir, input, output, run };
 }
 
