@@ -21,7 +21,13 @@ certificate() {
   if grep -qi 'CN=Android Debug' <<< "$out"; then echo 'Debug certificate refused' >&2; return 1; fi
   local certs
   mapfile -t certs < <(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-fA-F]{64})$/\1/p' <<< "$out")
-  [ "${#certs[@]}" -eq 1 ] || { echo 'Expected exactly one signer' >&2; return 1; }
+  if [ "${#certs[@]}" -ne 1 ]; then
+    echo 'Expected exactly one signer' >&2
+    # Fingerprints are public certificate information; expose the signer lines
+    # only to diagnose apksigner output formats, never credentials.
+    grep -E '^Signer #[0-9]+ certificate SHA-256 digest:' <<< "$out" >&2 || true
+    return 1
+  fi
   echo "${certs[0],,}"
 }
 old_cert=$(certificate "$previous")

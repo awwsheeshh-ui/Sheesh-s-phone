@@ -412,6 +412,7 @@ jobs:
           if ! bash scripts/verify-music-upgrade-signing.sh "$RUNNER_TEMP/music-previous/$asset" "$CANDIDATE_APK" "$sha" 2> "$RUNNER_TEMP/music-verify-error.log"; then
             reason=$(grep -E '^(Invalid published APK checksum|Missing APK|Published APK checksum mismatch|Wrong Music app package ID|APK signature verification failed|Debug certificate refused|Expected exactly one signer|Candidate signing certificate differs from the published Music APK)$' "$RUNNER_TEMP/music-verify-error.log" | head -n 1 || true)
             echo "::error::Music upgrade verification failed${reason:+: $reason}"
+            grep -E '^Signer #[0-9]+ certificate SHA-256 digest: [0-9a-fA-F: ]+$' "$RUNNER_TEMP/music-verify-error.log" | while IFS= read -r line; do echo "::notice::$line"; done || true
             exit 1
           fi
 
