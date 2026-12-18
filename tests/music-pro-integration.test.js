@@ -40,7 +40,7 @@ test('Music Pro is the single owner of the media session', () => {
   assert.equal((engine.match(/setActionHandler\(/g) || []).length, 1, 'one registration site');
   assert.match(engine, /if \(!ms \|\| sessionBound\) return; sessionBound = true/, 'registered once per page');
   for (const a of ['play', 'pause', 'previoustrack', 'nexttrack', 'seekto', 'seekbackward', 'seekforward']) assert.ok(new RegExp(a + ':').test(engine), a + ' handled');
-  assert.match(engine, /requestAudioFocus/); assert.match(engine, /audioFocusLost/);
+  assert.doesNotMatch(engine, /requestAudioFocus|audioFocusLost/, 'WebView manages focus without competing native requests');
 });
 
 test('every Music Pro storage key is account-scoped and inside the backup registry prefix', () => {

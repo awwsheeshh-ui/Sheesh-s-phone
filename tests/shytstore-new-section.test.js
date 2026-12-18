@@ -22,13 +22,13 @@ test('ShytStore Pro is gone from the repository', () => {
 });
 
 test('the Games tab is replaced by a New feed', () => {
-  assert.match(storeJs, /const storeFilters=\['All','New','Productivity','Personal','Utilities','Installed'\]/, 'Games chip is gone, New is in');
+  assert.match(storeJs, /const storeFilters=\['All','Productivity','Personal','Utilities','Installed'\]/, 'New is only in bottom navigation');
   assert.match(storeHtml, /data-store-nav="new"/, 'the bottom nav offers New');
   assert.doesNotMatch(storeHtml, /data-store-nav="games"/, 'the games nav button is gone');
   assert.doesNotMatch(storeJs, /'Games'/, 'no Games filter survives in code');
   assert.match(storeJs, /nav\.dataset\.storeNav==='new'\?'New':'All'/, 'tapping New selects the New filter');
   assert.match(storeJs, /storeFilter==='New'\?'new':'apps'/, 'the New tab lights up for the filter');
-  assert.match(storeJs, /c==='New'\?storeIsNew\(a\)/, 'the chip counts feed members');
+  assert.match(storeJs, /c==='New'\?storeIsNew\(a\)/, 'the feed selects its members');
 });
 
 test('new apps and pending updates feed New, and leave it once obtained', () => {

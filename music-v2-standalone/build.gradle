@@ -46,9 +46,9 @@ tasks.register('prepareMusicV2Web', Sync) {
         def index = new File(standaloneWebDir, 'index.html')
         def html = index.getText('UTF-8')
         html = html.replace('</head>', '<link rel="stylesheet" href="/css/standalone-apps.css"><script>window.__SHEESH_STANDALONE_APP="musicV2";document.documentElement.classList.add("standalone-app");</script></head>')
-        html = html.replace('<script src="/js/app.js"></script>', '<script>document.getElementById("v2_musicView")?.setAttribute("data-standalone-target","");</script><script src="/js/app.js"></script>')
+        html = html.replace('<script src="/js/app.js"></script>', '<script>document.getElementById("musicProView")?.setAttribute("data-standalone-target","");</script><script src="/js/app.js"></script>')
         html = html.replace('<script src="/js/music-pro-core.js"></script>', '<script src="/js/music-v2-standalone-adapter.js"></script><script src="/js/music-pro-core.js"></script>')
-        html = html.replace('</body>', '<script>(function(){var start=function(){window.ShytphoneOpenApp&&window.ShytphoneOpenApp("musicV2")};if(window.ShytphoneOpenApp)start();else window.addEventListener("load",start,{once:true})})();</script></body>')
+        html = html.replace('</body>', '<script>(function(){var start=function(){window.ShytphoneOpenApp&&window.ShytphoneOpenApp("musicPro")};if(window.ShytphoneOpenApp)start();else window.addEventListener("load",start,{once:true})})();</script></body>')
         index.setText(html, 'UTF-8')
     }
 }

@@ -703,3 +703,31 @@ test('real DOM: Lyf Pro Plans reuses structured nested plan pages and items',()=
     assert.equal(errors.length,0,errors.map(error=>error.message).join('; '));
   }finally{dom.window.close()}
 });
+
+test('Shytstore quick actions update the correct edition and New is only in bottom navigation', async()=>{
+  const manifest={schemaVersion:1,apps:[
+    {id:'music-v2',name:'Music Pro',version:'1.0.4',category:'Personal',changelog:['Fix playback'],platforms:{internal:{available:true},android:{available:true,status:'available',packageName:'com.awwsheeshh.musicv2',versionCode:5,apkUrl:'https://example.test/music.apk',sha256:'a'.repeat(64)}}},
+    {id:'goals',name:'Goals',version:'2.0.0',category:'Productivity',changelog:['Goals changes'],platforms:{internal:{available:true,module:{id:'goals',version:'2.0.0',url:'https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/goals-v2.0.0.json',sha256:'b'.repeat(64)}},android:{available:false}}}
+  ]};
+  const calls=[];
+  const {dom,window}=makeApp({plugins:{Shytstore:{async refreshCatalog(){return {manifest}},async getInstalledState(){return {installed:true,versionCode:4,versionName:'1.0.3'}},async installApk(input){calls.push(input);return {installerLaunched:true}}}}});
+  window.ShytstoreModuleRuntime={getVersion:()=> '1.0.0'};
+  const d=window.document;
+  try{
+    d.querySelector('[data-open="appstore"]').click();await new Promise(r=>setTimeout(r,30));
+    assert.equal(d.querySelector('[data-store-category="New"]'),null);
+    assert.ok(d.querySelector('[data-store-nav="new"]'));
+    d.querySelector('[data-store-nav="updates"]').click();
+    const music=window.ShytphoneLauncher.apps().find(a=>a.route==='musicPro');
+    const button=d.querySelector(`[data-store-quick-action="${music.id}"]`);
+    assert.equal(button.textContent,'Update');assert.equal(button.disabled,false);button.click();
+    assert.match(d.querySelector('.store-update-sheet').textContent,/on Android/);
+    d.querySelector('[data-update-confirm]').click();await new Promise(r=>setTimeout(r,0));
+    assert.equal(calls.length,1);assert.equal(calls[0].packageName,'com.awwsheeshh.musicv2');
+    const goals=window.ShytphoneLauncher.apps().find(a=>a.route==='goals');
+    const moduleButton=d.querySelector(`[data-store-quick-action="${goals.id}"]`);
+    assert.equal(moduleButton.textContent,'Update');moduleButton.click();
+    assert.match(d.querySelector('.store-update-sheet').textContent,/Only Goals is updated/);
+    d.querySelector('[data-update-cancel]').click();
+  }finally{dom.window.close()}
+});

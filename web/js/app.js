@@ -1241,7 +1241,7 @@
     griply:{category:'Productivity',tone:['#55d6a5','#172b2a'],badge:'Planner',tagline:'Tasks, habits and goals in one calm workspace.',description:'Plan tasks, habits, goals, projects and events, then review your progress and move your data with a versioned backup.',highlights:['Tasks with priorities, subtasks and reminders','Habits, goals, projects, events and notes','Offline access with exportable data']}
   };
   const storeFallback={category:'Utilities',tone:['#9ee7d8','#378f83'],tagline:'A Shytphone app.',description:'A built-in experience, made for Shytphone.',highlights:['Built for Shytphone']};
-  const storeFilters=['All','New','Productivity','Personal','Utilities','Installed'];
+  const storeFilters=['All','Productivity','Personal','Utilities','Installed'];
   const storeFeaturedRoutes=['shytlyf','goals'];
   let storeFilter='All',storeQuery='',storeSelected=null,storeToastTimer=0;
   let remoteStoreApps=[],storeRefreshing=false,storeLastRefresh=0;
@@ -1301,6 +1301,7 @@
     return android.installedVersionCode===android.versionCode&&!!android.installedSha&&!!android.sha256&&android.installedSha!==android.sha256;
   }
   function storeActionLabel(a){
+    if(storeModuleNeedsUpdate(a)||storeNeedsUpdate(a))return 'Update';
     if(a.external){const android=storeAndroid(a);if(!android.available)return 'Unavailable';return android.installed?(storeNeedsUpdate(a)?'Update':'Installed'):'Install'}
     return a.installed?(a.onHome?'Open':'Add'):'Install';
   }
@@ -1449,16 +1450,16 @@
         storeToast('Android installer was not opened.');renderStore();
       }).catch(error=>{storeToast(error?.message||'APK installation failed.');renderStore()});
     };
-    if(android.installed){storeUpdateSheet(listing,startInstall);return}
+    if(android.installed){storeUpdateSheet(listing,startInstall,'android');return}
     startInstall();
   }
   /* Update flow: show the published changelog before anything is downloaded. */
-  function storeUpdateSheet(app,proceed){
+  function storeUpdateSheet(app,proceed,kind){
     const android=storeAndroid(app)||{};
     document.querySelector('.store-update-sheet')?.remove();
     const sheet=document.createElement('div');
     sheet.className='store-update-sheet';
-    const moduleUpdate=!!app.moduleUpdate;
+    const moduleUpdate=kind!=='android'&&!!app.moduleUpdate;
     const version=moduleUpdate?app.moduleUpdate.version:android.version;
     const from=moduleUpdate?'v'+storeModuleVersion(app.moduleUpdate.id):(android.installed?'v'+(android.installedVersionName||android.installedVersionCode||'installed'):'not installed');
     const notes=moduleUpdate?(app.moduleCatalog?.changelog||app.changelog):android.changelog;
@@ -1475,14 +1476,14 @@
   function storeTile(a){
     const [status,off]=storeStatus(a);
     const android=storeAndroid(a);
-    const action=a.external?(android.available?'Install':'Unavailable'):(a.installed&&a.onHome?'Open':'Install');
-    const disabled=a.external&&(!android.available||(android.installed&&!storeNeedsUpdate(a)));
+    const action=storeActionLabel(a);
+    const disabled=a.external&&!storeModuleNeedsUpdate(a)&&(!android?.available||(android.installed&&!storeNeedsUpdate(a)));
     return `<article class="store-tile" style="${storeTone(a)}"><button type="button" class="store-tile-main" data-store-detail="${a.id}">`+
       `<span class="store-tile-icon">${storeAppIcon(a)}</span>`+
       `<strong>${escapeHtml(a.title)}</strong>`+
       `<small>${escapeHtml(a.tagline)}</small>`+
       `<em><i class="store-dot ${off}"></i>${escapeHtml(status)}</em></button>`+
-      `<button type="button" class="store-tile-action ${(a.installed&&a.onHome)||(android&&android.installed)?'installed':''}" data-store-action="${a.id}" ${disabled?'disabled':''}>${escapeHtml(action)}</button></article>`;
+      `<button type="button" class="store-tile-action ${(a.installed&&a.onHome)||(android&&android.installed)?'installed':''}" data-store-quick-action="${a.id}" ${disabled?'disabled':''}>${escapeHtml(action)}</button></article>`;
   }
   async function updateStoreModule(app,button){
     const spec=app?.moduleUpdate;if(!spec||!storeModuleNeedsUpdate(app))return;
@@ -1512,7 +1513,7 @@
   function storeRow(a){
     const [status,off]=storeStatus(a);
     const android=storeAndroid(a);
-    return `<article class="store-app-row"><button type="button" class="store-app-main" data-store-detail="${a.id}"><span class="store-app-icon" style="${storeTone(a)}">${storeAppIcon(a)}</span><span class="store-app-copy"><strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.tagline)}</small><em><i class="store-dot ${off}"></i>${escapeHtml(status)}</em></span></button><button type="button" class="store-app-action ${(a.installed&&a.onHome)||(android&&android.installed)?'installed':''}" data-store-action="${a.id}" ${android&&(!android.available||(android.installed&&!storeNeedsUpdate(a)))?'disabled':''}>${escapeHtml(storeActionLabel(a))}</button></article>`;
+    return `<article class="store-app-row"><button type="button" class="store-app-main" data-store-detail="${a.id}"><span class="store-app-icon" style="${storeTone(a)}">${storeAppIcon(a)}</span><span class="store-app-copy"><strong>${escapeHtml(a.title)}</strong><small>${escapeHtml(a.tagline)}</small><em><i class="store-dot ${off}"></i>${escapeHtml(status)}</em></span></button><button type="button" class="store-app-action ${(a.installed&&a.onHome)||(android&&android.installed)?'installed':''}" data-store-quick-action="${a.id}" ${a.external&&!storeModuleNeedsUpdate(a)&&(!android?.available||(android.installed&&!storeNeedsUpdate(a)))?'disabled':''}>${escapeHtml(storeActionLabel(a))}</button></article>`;
   }
   function storeDetailHtml(a){
     const [status,off]=storeStatus(a);
@@ -1639,6 +1640,12 @@
       if(obtained)dropFromStoreNew(storeAndroid(obtained).id);
       storeSelected=null;renderStore();closeApp();openApp(route);return;
     }
+    const quick=t.closest('[data-store-quick-action]');
+    if(quick){const a=find(quick.dataset.storeQuickAction);if(!a)return;
+      if(storeModuleNeedsUpdate(a)){storeUpdateSheet(a,()=>updateStoreModule(a,quick));return}
+      if(storeNeedsUpdate(a)){installAndroidApp(a,quick);return}
+      if(a.external){installAndroidApp(a,quick);return}
+      if(!a.installed||!a.onHome){window.ShytphoneLauncher?.install(a.id);renderStore();storeToast(a.title+' added to home screen')}else{storeSelected=null;renderStore();closeApp();openApp(a.route)}return}
     const action=t.closest('[data-store-action]');
     if(action){const a=find(action.dataset.storeAction);if(!a)return;
       if(a.external){installAndroidApp(a,action);return}
