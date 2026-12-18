@@ -91,6 +91,7 @@ jobs:
       apk-expected-label: 'Music Pro'
       apk-version-from-env: true
       verify-apk-signature: true
+      verify-music-upgrade-signing: true
       artifact-name: 'music-v2-android-apk'
 
   publish:

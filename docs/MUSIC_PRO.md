@@ -89,7 +89,8 @@ Shuffle (current track pinned, order restorable), repeat off/all/one, queue with
 ## Known limitations
 
 * Notification / lock-screen controls rely on the WebView Media Session. `SheeshMediaPlugin.kt` has no `MediaSessionCompat`/foreground service, so behaviour with the screen off depends on the Android System WebView version and must be checked on a device. A native Media3 service is the recommended follow-up. **These behaviours were not verified on a physical device in this change.**
-* The Android APK was not built or installed as part of this change (no Android SDK available); only Node tests and web checks were run.
+* CI built and tested the standalone Android debug APK, but no physical-device installation or playback test has been performed. The signed 1.0.3 release has not yet been produced or published.
+* Before publishing a signed standalone upgrade, the release workflow checks the previously cataloged APK's SHA-256, package identity and signature, then requires the new APK to have the same non-debug signer. This protects existing Music v2 installations from an incompatible signing-key change; real release signing remains to be verified.
 * WMA and MIDI are not playable, AMR/AIFF/ALAC depend on the device.
 * Metadata edits are stored in Music Pro (non-destructive); audio files are never re-tagged.
 * Custom covers sync through the backup system, not through the server playlist snapshot (which only stores `hasCover`).
