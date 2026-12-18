@@ -8,6 +8,7 @@ on:
       - 'vendor-players/**'
       - '.github/workflows/standalone-player-check.yml'
       - 'scripts/inventory-player-apk.py'
+      - 'scripts/inventory-nextlib-aars.py'
   workflow_dispatch:
 
 permissions:
@@ -85,6 +86,16 @@ jobs:
           mapfile -t apks < <(find app/build/outputs/apk -type f -name '*universal*release-unsigned.apk')
           test "${#apks[@]}" -eq 1 || { echo '::error::Expected exactly one universal unsigned release APK'; exit 1; }
           python3 "$GITHUB_WORKSPACE/scripts/inventory-player-apk.py" "${apks[0]}" "$RUNNER_TEMP/player-inventory/native-libraries.json"
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("gradle/libs.versions.toml", "rb"))["versions"]["nextlib"])')
+          aars=()
+          for module in nextlib-media3ext nextlib-mediainfo; do
+            grep -F "io.github.anilbeesetti:$module:$version" "$RUNNER_TEMP/player-inventory/release-dependencies.txt" >/dev/null || { echo "::error::Missing expected NextLib dependency $module"; exit 1; }
+            cache="$HOME/.gradle/caches/modules-2/files-2.1/io.github.anilbeesetti/$module/$version"
+            mapfile -t found < <(find "$cache" -type f -name "$module-$version.aar")
+            test "${#found[@]}" -eq 1 || { echo "::error::Expected exactly one cached AAR for $module"; exit 1; }
+            aars+=("${found[0]}")
+          done
+          python3 "$GITHUB_WORKSPACE/scripts/inventory-nextlib-aars.py" --apk-inventory "$RUNNER_TEMP/player-inventory/native-libraries.json" --output "$RUNNER_TEMP/player-inventory/nextlib-aars.json" "${aars[@]}"
       # Only public build inventory data is emitted. The compressed annotations
       # allow review in environments that cannot download Actions artifacts.
       - name: Expose dependency and native inventory for audit
@@ -92,7 +103,7 @@ jobs:
           python3 - <<'PY'
           import base64, gzip, pathlib
           root = pathlib.Path('${{ runner.temp }}/player-inventory')
-          for name in ('release-dependencies.txt', 'native-libraries.json'):
+          for name in ('release-dependencies.txt', 'native-libraries.json', 'nextlib-aars.json'):
               data = base64.b64encode(gzip.compress((root / name).read_bytes(), mtime=0)).decode('ascii')
               chunks = [data[i:i + 3000] for i in range(0, len(data), 3000)]
               if len(chunks) > 40:
