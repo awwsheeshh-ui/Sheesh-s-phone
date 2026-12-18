@@ -38,7 +38,38 @@ patches, build instructions and applicable notices for that build.
   proof that a later signed build has identical inputs. Review the evidence for
   the exact candidate, not only version catalogs or upstream README descriptions.
 
-## Before either candidate is distributed
+## Actual unsigned-build inventory (not a completed audit)
+
+CI run [50330005821](https://github.com/awwsheeshh-ui/Sheesh-s-phone/actions/runs/50330005821),
+PR head `58681f4`, built an **unsigned** universal release APK and recorded its
+release runtime classpath and native library hashes. Copies are retained in
+`docs/release-audits/next-58681f4/`. The dependency report's original SHA-256
+is `a6b4bf0c48666d10bda3d0450608de48576c1dd3e7386b7394bc5a787717c4e6`;
+the committed copy has trailing whitespace removed and SHA-256
+`a325b6d5d9105fde74f553e72ec9a85e7fcbcbf5bda62d02ae8dd7f788bab23e`.
+The native inventory SHA-256 is
+`df229a7ad65f61fd405999e3f635a3141a62a286376953925431eff876597882`.
+The unsigned APK itself had SHA-256
+`959b17784398deffe14374b424e7a6230e37da2486fb2ee9f6dcabd2e441cc83`.
+These values describe only that CI build, not an eventual signed candidate.
+
+The resolved graph identifies `nextlib-media3ext` and `nextlib-mediainfo` at
+`1.12.0-rc01-0.20.0` and AndroidX Media3 at `1.12.0-rc01`. The unsigned APK
+contains `libass`, `libavcodec`, `libavformat`, `libavutil`, `libmedia3ext`,
+`libmediainfo`, `libswresample`, `libswscale` and two AndroidX native libraries
+for each of arm64-v8a, armeabi-v7a, x86, and x86_64. The presence of an ABI
+is not a device playback test or a declaration of support.
+
+The tagged NextLib script sets FFmpeg `--enable-version3` and links several
+native dependencies statically; it also downloads named upstream source
+archives without verifying pinned archive hashes. These observations do not
+establish what source or configuration produced the actual Maven AARs, nor
+whether every notice and source obligation is satisfied. The dependency report
+contains Gradle constraints marked `(c)`, which are not themselves proof of a
+packaged component. Exact AAR contents, their build provenance, native licenses,
+corresponding source and notices are still unresolved.
+
+## Before the Next candidate is distributed
 
 1. Resolve and record each release dependency graph, AAR/JAR/native library and
    version. Collect applicable copyright notices, complete required license

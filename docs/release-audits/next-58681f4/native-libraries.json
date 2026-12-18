@@ -1,0 +1,166 @@
+{
+  "apk": "app-universal-release-unsigned.apk",
+  "apkSha256": "959b17784398deffe14374b424e7a6230e37da2486fb2ee9f6dcabd2e441cc83",
+  "nativeLibraries": [
+    {
+      "path": "lib/arm64-v8a/libandroidx.graphics.path.so",
+      "sha256": "41e9a793c43a0f4fddb19e33f346bace464f30f888ba7b9eaf96294ea115bfb6"
+    },
+    {
+      "path": "lib/arm64-v8a/libass.so",
+      "sha256": "06f9aba4af327e4f8d8dd06ec3ecd61b0325e8b5fc7f8605714eabd2d1bce2cb"
+    },
+    {
+      "path": "lib/arm64-v8a/libavcodec.so",
+      "sha256": "e537234cf151784c1230bc46dfb3b6c8573e871d68dfaea07e853d89ccc29c75"
+    },
+    {
+      "path": "lib/arm64-v8a/libavformat.so",
+      "sha256": "14d296bc67926a75064e3b4141f4a60805425e0d2c9c040d62fee3acee65a836"
+    },
+    {
+      "path": "lib/arm64-v8a/libavutil.so",
+      "sha256": "4717dc0016d358e917352b0f9365c765f3605834f010edda1e6ef1c77cb35df6"
+    },
+    {
+      "path": "lib/arm64-v8a/libdatastore_shared_counter.so",
+      "sha256": "11bd2537cc881528f7a249a74e42b87ff779ef99617b7cb93146ae9c1866a2d6"
+    },
+    {
+      "path": "lib/arm64-v8a/libmedia3ext.so",
+      "sha256": "95f78e497354b095d2e5546f7c455df554944bba401ed9b517ef0005a9ddc0c8"
+    },
+    {
+      "path": "lib/arm64-v8a/libmediainfo.so",
+      "sha256": "f24c9f624323600e933f5013b9ea8661c662b111b57bdbb3681c3884d6f983c0"
+    },
+    {
+      "path": "lib/arm64-v8a/libswresample.so",
+      "sha256": "6ea22055c332404ada33414d103560063c2626b3b7d7be1b6034e5cc62d0e4df"
+    },
+    {
+      "path": "lib/arm64-v8a/libswscale.so",
+      "sha256": "6dc0b1c3786adf67bbdf01873e753dad75616174479428d3a5cc1d1e797095cc"
+    },
+    {
+      "path": "lib/armeabi-v7a/libandroidx.graphics.path.so",
+      "sha256": "41399eba6fc2a60f6f14642375c1824f3cf25eb8fec7397d753730a3ceda3e2b"
+    },
+    {
+      "path": "lib/armeabi-v7a/libass.so",
+      "sha256": "7992e5e10cb9a6b9ca855328b43f7bbfb1034c8a21810d49c6d140f8498c1e19"
+    },
+    {
+      "path": "lib/armeabi-v7a/libavcodec.so",
+      "sha256": "7b6dc4c014cf5fe80d50331722b1cf0aa90636511b1225ee62b7e7b62eb44f3e"
+    },
+    {
+      "path": "lib/armeabi-v7a/libavformat.so",
+      "sha256": "c2af52977b2a3c153aea2dec67895aceafac6d678048d9debd5801036064152f"
+    },
+    {
+      "path": "lib/armeabi-v7a/libavutil.so",
+      "sha256": "e61b316c5b49784e5c51f83ec84f4a12ff724809105674704645f976ca76109d"
+    },
+    {
+      "path": "lib/armeabi-v7a/libdatastore_shared_counter.so",
+      "sha256": "59a012cc84a626d52786eb91d12c94fc0be3088dc3bf3ca3ef2b1f4c63e7ef46"
+    },
+    {
+      "path": "lib/armeabi-v7a/libmedia3ext.so",
+      "sha256": "b06c17fa548fc5dda84efe9a5e1f9c2b09a85a8b8fb51bbf7b6235019a36768d"
+    },
+    {
+      "path": "lib/armeabi-v7a/libmediainfo.so",
+      "sha256": "7dbe9bb36e7cff89d4ca78c833046b987df3604bbd74b571d22df3c08f587634"
+    },
+    {
+      "path": "lib/armeabi-v7a/libswresample.so",
+      "sha256": "72d6f90f14e77d06f78420c291031a8fc512f6edc8b15ac87a63208d99d99234"
+    },
+    {
+      "path": "lib/armeabi-v7a/libswscale.so",
+      "sha256": "e0e36b409d1372f18bff2caa922897f45bd535fb872847adbd3da4febd42d47b"
+    },
+    {
+      "path": "lib/x86/libandroidx.graphics.path.so",
+      "sha256": "eb0570b41fd3bff25d8204a967c03bd7550719e768b791f680cc40cbe35f29af"
+    },
+    {
+      "path": "lib/x86/libass.so",
+      "sha256": "d1e1e604c8670dccb7fec2f4a18926a9fbf42a7bf406dc3c43e5d680c90ad982"
+    },
+    {
+      "path": "lib/x86/libavcodec.so",
+      "sha256": "961a9dc8f4c00ced6afdf4736275615f5238bfbd37e2b7c5668d7ea7af17c1fb"
+    },
+    {
+      "path": "lib/x86/libavformat.so",
+      "sha256": "e31ab6333943f9a5b443c8dc326b43ff1e04e611b7827e3e1fa33398c8e0b69c"
+    },
+    {
+      "path": "lib/x86/libavutil.so",
+      "sha256": "b725e086376d73e5c0a51c4ef019a45e29d5b42a0cb08842986cdbbb10be442a"
+    },
+    {
+      "path": "lib/x86/libdatastore_shared_counter.so",
+      "sha256": "0c89f3452dc26e63d5cb0ca583857ff05a8c00584f89c3fe3ced94461f14e87e"
+    },
+    {
+      "path": "lib/x86/libmedia3ext.so",
+      "sha256": "0ee890e4007a6ea9ba321586e0348721be0dcd13e6d1f63ed8870d671f30e63f"
+    },
+    {
+      "path": "lib/x86/libmediainfo.so",
+      "sha256": "61965898e6b2ac5fae4766f8d01f257b73d9dfd96b9937718be1914f7b28920c"
+    },
+    {
+      "path": "lib/x86/libswresample.so",
+      "sha256": "ddab3c5a63da967bb99ccae9b7e19228d0a1824d28e338b1c62a99ff137aa764"
+    },
+    {
+      "path": "lib/x86/libswscale.so",
+      "sha256": "93e57cc52b433296a032120c612a36e79b05b5c874277ce33e8ee819f1712c50"
+    },
+    {
+      "path": "lib/x86_64/libandroidx.graphics.path.so",
+      "sha256": "4e56c996f13670e70082658de7880c4020eabf4f25e43387f88ed78a713fc9f0"
+    },
+    {
+      "path": "lib/x86_64/libass.so",
+      "sha256": "4b8c3621cafcf56028b7aaa0ab9afc57540f2bc19de0d52f7b3714e69f14282f"
+    },
+    {
+      "path": "lib/x86_64/libavcodec.so",
+      "sha256": "2520670f4c922d1f43e0af62a081039a5ed6eef6fc832d820e3622c99cc07887"
+    },
+    {
+      "path": "lib/x86_64/libavformat.so",
+      "sha256": "354f6bee171b0d1109ff157790a9e4b511360b7cd53b38b0bb527f43c0cfadaf"
+    },
+    {
+      "path": "lib/x86_64/libavutil.so",
+      "sha256": "43a4c9d9dd5ecc1efd9fe17fbd06190f6efa707b68a2e96ff8dadffed850a4b0"
+    },
+    {
+      "path": "lib/x86_64/libdatastore_shared_counter.so",
+      "sha256": "e52c438933dd5b7347199cedd14d4c2fb552d300e190282405d5f022dc4d73d9"
+    },
+    {
+      "path": "lib/x86_64/libmedia3ext.so",
+      "sha256": "f6a03ae825fbe0182e5b0ed1e0e82045d43f6b4e44257bea405511b285a5c0fd"
+    },
+    {
+      "path": "lib/x86_64/libmediainfo.so",
+      "sha256": "79efb09eaae37a9be226795637efc4a2197c868d4646f59915070f36ae151adb"
+    },
+    {
+      "path": "lib/x86_64/libswresample.so",
+      "sha256": "34420623cb580424e6a8a9e1d484d56d83cc54bb9ba32928e69248abd6a7c1c7"
+    },
+    {
+      "path": "lib/x86_64/libswscale.so",
+      "sha256": "e48d18b902d2f7d99d517b6fbb41f6dff0848ce4e443fb3cea5cbb05f44fd00f"
+    }
+  ]
+}
