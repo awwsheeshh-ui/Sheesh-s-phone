@@ -29,6 +29,8 @@
              Absent or refusing, the runtime falls back to the proven CPU path. -->
         <uses-native-library android:name="libOpenCL.so" android:required="false" />
 
+        <activity android:name=".VideoMasterPlayer" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
+
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
             android:name=".MainActivity"
