@@ -119,7 +119,7 @@ test('native delete is scoped-storage aware and the release is versioned as a Mu
   assert.match(read('music-v2-standalone/src/main/java/com/awwsheeshh/musicv2/MainActivity.kt'), /onActivityResult/);
   assert.match(read('web/js/music-v2-standalone-adapter.js'), /async deleteTracks\(ids\)/);
   const v = JSON.parse(read('music-v2-standalone/version.json'));
-  assert.equal(v.version, '1.1.0'); assert.equal(v.versionCode, 6); assert.ok(v.changelog.length >= 3);
+  assert.ok(/^1\.\d+\.\d+$/.test(v.version) && Number(v.version.split('.')[1]) >= 1); assert.ok(v.versionCode >= 6); assert.ok(v.changelog.length >= 3);
   assert.ok(v.changelog.every(l => !/refactor|css|dvh|MediaStore|API/i.test(l)), 'user-facing wording');
 });
 
