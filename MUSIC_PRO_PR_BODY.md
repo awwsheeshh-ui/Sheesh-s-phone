@@ -1,24 +1,17 @@
-## Complete Music Pro Transformation
+# Music Pro 1.1.0 — premium redesign, fixed bottom bars, track deletion
 
-Replaces Music and Music v2 with a single premium player, **Music Pro**.
+## What users get
+- Fixed layout: mini player + navigation always stay at the bottom (above the Android navigation area); only the page scrolls.
+- Home greeting removed; compact header with search + settings; sections only show when they have content.
+- New action-sheet system for every three-dot menu (track, album, artist, playlist, folder, library, Now Playing).
+- Delete a track or remove it from the library — single or multi-select (play, queue, playlist, favorite, remove, delete; select/deselect all).
+- Redesigned Now Playing, mini player (swipe to change track), playlists and settings; artwork-based ambient colours; animations that respect reduced motion.
 
-### What changed
-- One launcher tile (keeps the saved `app:musicV2` slot); legacy routes map to Music Pro; old UIs deleted.
-- New Home / Library / Search / Playlists / Now Playing, dark + light themes, accent colours.
-- Four switchable players: Cassette, Sound wave (real analyser when available, labelled otherwise), Vinyl, Normal.
-- Byte-level format detection + device-decoder verification; precise errors for unsupported formats; originals never modified.
-- Embedded artwork extraction, strict provider lookup, generated fallback, manual 1:1 covers for tracks/albums/playlists.
-- Playlists: rename, describe, pin, duplicate, reorder, duration, sort, cover; queue tools, crossfade, EQ, sleep timer, history + insights.
-- Single media-session owner; account-scoped storage.
+## Technical notes
+See `docs/MUSIC_PRO.md` ("1.1.0"). Native changes: `MusicLibraryPlugin.deleteTracks`, `MainActivity` insets + activity-result forwarding, manifest `WRITE_EXTERNAL_STORAGE` (maxSdk 28).
+Release: `music-v2-standalone/version.json` → 1.1.0 / versionCode 6 (Music Pro app update through Shytstore; no full Sheesh's Phone update needed).
 
-### Migration
-See `docs/MUSIC_PRO.md` -> Data migration. Old keys are never deleted; no uploads or playlists are copied (shared backend).
-
-### Testing
-- `node --test tests/*.test.js`: 651/651 pass (baseline 612/612). `npm run check`: pass.
-- Real Chromium run with real audio: no page errors; viz switching keeps position/queue; spin stops on pause.
-- PR CI passed the standalone Music Pro Android debug APK build. The Shytstore release is version 1.0.3 (versionCode 4); the signed release APK and catalog update are produced by the main-branch workflow after merge.
-- **Not run:** physical-device notification / lock-screen / Bluetooth / background tests or a 10k+ track library test.
-
-### Known limitations
-No native Android MediaSession service (WebView media session only); WMA/MIDI unsupported; see docs.
+## Testing
+- `npm run check` and `npm test`: 665 tests, all passing (8 new in `tests/music-pro-premium-ui.test.js`).
+- Chromium (Playwright) run of the real UI at 390×844 and 360×640 with a mocked Android bridge: dock bottom == viewport bottom; selection, partial delete, delete-playing-track, settings, playlist, all four visualizers.
+- NOT run: Gradle/Kotlin build and a real Android device (no Android SDK here) — CI builds the APK; MediaStore deletion on-device still needs a manual check on Android 10, 11+ and 13+.

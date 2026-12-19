@@ -1,9 +1,12 @@
 {
-  "version": "1.0.4",
-  "versionCode": 5,
+  "version": "1.1.0",
+  "versionCode": 6,
   "changelog": [
-    "Fixes a blank screen when opening the standalone Android app.",
-    "Fixes an audio focus conflict that could stop music immediately after playback starts.",
-    "Keeps your existing music, playlists and settings."
+    "A brand-new look for Music Pro: richer colors, smoother animations and artwork-based backgrounds.",
+    "The mini player and bottom navigation now always stay at the bottom of the screen.",
+    "You can now delete tracks, or remove them from your library, one at a time or many at once.",
+    "Every three-dot menu has been redesigned into a clean, organised sheet.",
+    "A simpler Home screen with quick access to your music, and a more organised Settings page.",
+    "Keeps your existing music, playlists, favorites and settings."
   ]
 }
