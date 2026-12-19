@@ -293,3 +293,12 @@ html.standalone-app .device>#musicProView.mp-app{position:fixed!important;inset:
 .mp-stage{width:min(100%,34vh);min-height:160px}
 @media (max-height:780px){.mp-stage{width:min(100%,30vh)}.mp-now-inner{gap:9px}.mp-vizpick button{height:44px}}
 @media (max-height:640px){.mp-stage{width:min(100%,26vh);min-height:130px}.mp-play{width:60px;height:60px}.mp-now-copy h2{font-size:20px}.mp-now-copy p{font-size:13px}}
+
+/* Playlist picker and responsive player layout. */
+.mp-pick-row{gap:8px}.mp-pick-row .mp-row-copy{flex:1;min-width:0}.mp-pick-row .mp-check{display:grid;place-items:center}.mp-pick-row .mp-ibtn[aria-pressed=true]{color:var(--mp-accent)}
+.mp-dock .mp-nav{order:0}.mp-dock .mp-mini{order:1}.mp-dock .mp-selbar{order:2}
+.mp-now-inner{min-height:100%;box-sizing:border-box;gap:clamp(8px,1.3vh,14px);padding-bottom:calc(var(--mp-safe-b) + 10px)}
+.mp-now-inner .mp-stage{width:min(100%,48vh);min-height:0;flex-shrink:0;margin:auto auto 0}
+.mp-now-inner .mp-extras{margin-top:auto;flex-shrink:0}.mp-now-inner .mp-ctl{flex-shrink:0}.mp-now-inner .mp-vizpick{flex-shrink:0}
+.mp-sheet .mp-crop{max-width:min(100%,32vh);margin:0 auto}.mp-sheet .mp-btnrow{flex-wrap:wrap}.mp-sheet .mp-list.pick{overflow-y:auto;min-height:0;max-height:52vh}
+@media(max-height:700px){.mp-now-inner .mp-stage{width:min(100%,37vh)}.mp-now-inner{gap:6px}}
