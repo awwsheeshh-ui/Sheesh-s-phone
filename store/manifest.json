@@ -336,6 +336,36 @@
           "sha256": "1067d1103d493327e615b73cc92936657781b7cd2d6a9343368544c6e0e536a6"
         }
       }
+    },
+    {
+      "id": "video-pro",
+      "name": "Video Pro",
+      "version": "1.0.0",
+      "category": "Video",
+      "description": "An offline video library and player for videos stored on this Android device. No ads, streaming, AI features, account, or network access.",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/video-pro.svg",
+      "screenshots": [],
+      "changelog": [
+        "Initial standalone offline video player.",
+        "Browse local videos, organize local playlists, and play with subtitles, speed controls, and playback gestures.",
+        "No ads, network access, online streaming, or AI features."
+      ],
+      "platforms": {
+        "internal": {
+          "available": false,
+          "status": "unavailable",
+          "packageUrl": null
+        },
+        "android": {
+          "available": false,
+          "status": "coming_soon",
+          "packageName": "com.awwsheeshh.videopro",
+          "versionCode": 1,
+          "minSdk": 24,
+          "apkUrl": null,
+          "sha256": null
+        }
+      }
     }
   ]
 }
