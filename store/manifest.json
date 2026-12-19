@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-19T21:05:00Z",
+  "generatedAt": "2026-12-19T21:05:24Z",
   "apps": [
     {
       "id": "re-focus",
@@ -89,7 +89,7 @@
           "versionCode": 3,
           "minSdk": 24,
           "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/neetmare-v1.0.2/neetmare-android-v1.0.2.apk",
-          "sha256": "2bcfc9820e464e2ed91a8e7d6ab564334014dfc212447b3c6dddfb34d8e57076"
+          "sha256": "9a529c56b1af36b985fade08279569ceae9f252a82e9b88a6b84532f4e2c4408"
         }
       }
     },
@@ -346,10 +346,9 @@
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/video-pro.svg",
       "screenshots": [],
       "changelog": [
-        "Browse videos already stored on your phone by folder, search, sort, list or grid.",
-        "Watch offline with speed, seek, audio and subtitle tracks, aspect-ratio controls, and playback gestures.",
-        "No ads, streaming, AI features, or network access.",
-        "Local playlists, favourites, recent videos, file information, and frame screenshots."
+        "Initial standalone offline video player.",
+        "Browse local videos, organize local playlists, and play with subtitles, speed controls, and playback gestures.",
+        "No ads, network access, online streaming, or AI features."
       ],
       "platforms": {
         "internal": {
@@ -358,13 +357,13 @@
           "packageUrl": null
         },
         "android": {
-          "available": true,
-          "status": "available",
+          "available": false,
+          "status": "coming_soon",
           "packageName": "com.awwsheeshh.videopro",
           "versionCode": 1,
           "minSdk": 24,
-          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/video-pro-v1.0.0/video-pro-android-v1.0.0.apk",
-          "sha256": "af9097a7dbb4cfd7670287aacbf918a8c4cb25548b7c3545e77cc2d3c4733c21"
+          "apkUrl": null,
+          "sha256": null
         }
       }
     }
