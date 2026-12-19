@@ -1,0 +1,39 @@
+.vm-app{position:absolute;inset:0;background:#101114;color:#f4f5f7;display:flex;flex-direction:column;z-index:20;font-family:system-ui,sans-serif}.vm-app.hidden{display:none!important}.vm-app button{font:inherit;color:inherit;border:0;background:transparent;cursor:pointer}.vm-head{display:flex;align-items:center;gap:8px;padding:12px 14px;min-height:58px}.vm-head strong,.vm-controls header strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:20px}.vm-head button,.vm-controls button,.vm-nav button{min-width:42px;min-height:42px;font-size:23px}.vm-tabs,.vm-nav,.vm-actions,.vm-options{display:flex;gap:8px;align-items:center;padding:8px 12px}.vm-tabs button,.vm-options button,.vm-sheet>button{padding:9px 14px;border-radius:8px;background:#292b30}.vm-tabs .on,.vm-options .on{color:#70b7ff;background:#23364c}.vm-body{flex:1;overflow:auto;min-height:0;padding:12px;align-content:start}.vm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.vm-list{display:flex;flex-direction:column;gap:8px}.vm-tile{display:flex;flex-direction:column;text-align:left;min-width:0;gap:4px;padding:0}.vm-tile b,.vm-tile small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vm-tile small{color:#a8abb2}.vm-folder,.vm-thumb{display:block;position:relative;width:100%;aspect-ratio:16/10;background:#22252a;border-radius:6px;overflow:hidden}.vm-folder{font-size:42px;text-align:center;color:#83b6e8}.vm-thumb video{width:100%;height:100%;object-fit:cover;pointer-events:none}.vm-thumb i{position:absolute;bottom:4px;right:4px;background:#000a;padding:3px;border-radius:3px;font-size:12px}.vm-list .vm-tile{display:grid;grid-template-columns:110px 1fr;align-items:center}.vm-list .vm-tile small{grid-column:2}.vm-nav{justify-content:space-around;border-top:1px solid #303238;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}.vm-empty{grid-column:1/-1;color:#aaa;text-align:center;padding:32px}.vm-app input#vmQuery{margin:8px 14px;padding:12px;background:#25272c;color:white;border:0;border-radius:8px}.vm-overlay{position:absolute;inset:0;z-index:5;background:#0009;display:grid;place-items:center}.vm-sheet{background:#292a2e;color:#fff;width:min(90%,420px);max-height:85%;overflow:auto;padding:20px;border-radius:8px}.vm-sheet h3{margin:12px 0}.vm-options{flex-wrap:wrap;padding:6px 0}.vm-player{position:absolute;inset:0;background:black}.vm-player>video{width:100%;height:100%;object-fit:contain}.vm-controls{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(#0009,transparent 25%,transparent 65%,#000b);pointer-events:none}.vm-controls.off{opacity:0}.vm-controls.off *{pointer-events:none!important}.vm-controls header,.vm-controls footer,.vm-middle{display:flex;align-items:center;pointer-events:auto}.vm-controls header{padding:8px 12px}.vm-middle{justify-content:center;gap:30px;align-self:center}.vm-controls footer{display:block;padding:8px 14px calc(8px + env(safe-area-inset-bottom,0px))}.vm-time,.vm-actions{display:flex;align-items:center;gap:8px}.vm-time input{flex:1;min-width:0;accent-color:#69adff}.vm-actions{justify-content:space-between}.vm-toast{position:absolute;bottom:18%;left:50%;transform:translateX(-50%);background:#303238;color:white;padding:8px 16px;border-radius:20px;z-index:9;pointer-events:none}
+
+/* Offline player: compact controls and touch-friendly settings. */
+.vm-app{--vm-accent:#4296ef;--vm-panel:#202124;--vm-muted:#aeb3bb;--vm-line:#34363a;overflow:hidden}
+.vm-app button{display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+.vm-head{background:#191a1d;border-bottom:1px solid var(--vm-line);flex-shrink:0}
+.vm-head button,.vm-controls button,.vm-nav button{border-radius:50%;padding:8px}
+.vm-app button:focus-visible{outline:2px solid var(--vm-accent);outline-offset:2px}
+.vm-tabs{overflow-x:auto;flex-shrink:0;gap:6px}
+.vm-tabs button,.vm-options button{white-space:nowrap;border-radius:20px}
+.vm-tabs .on,.vm-options .on{background:var(--vm-accent);color:#fff}
+.vm-body{overscroll-behavior:contain}
+.vm-tile{border-radius:8px;overflow:hidden;align-items:stretch}
+.vm-thumb,.vm-folder{border-radius:8px;aspect-ratio:16/9}
+.vm-tile b{font-size:14px;font-weight:600;padding:2px 3px}
+.vm-list .vm-tile{display:grid;grid-template-columns:112px minmax(0,1fr);column-gap:12px}
+.vm-nav{background:#191a1d;flex-shrink:0}
+.vm-player{overflow:hidden}
+.vm-player>video{touch-action:none;display:block}
+.vm-controls{transition:opacity .18s ease;z-index:1}
+.vm-controls.off{visibility:hidden}
+.vm-controls header{gap:8px;background:linear-gradient(#000a,transparent)}
+.vm-controls header strong{font-size:16px;text-shadow:0 1px 3px #000}
+.vm-controls footer{background:linear-gradient(transparent,#000b);padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.vm-middle button{background:#0005;width:52px;height:52px}
+.vm-middle button:nth-child(2){width:64px;height:64px}
+.vm-time{font-variant-numeric:tabular-nums;font-size:13px}
+.vm-actions{padding:4px 0}
+.vm-overlay{z-index:8;align-items:end;background:#0009}
+.vm-sheet{box-sizing:border-box;width:100%;max-width:520px;max-height:85%;border-radius:18px 18px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0px));background:var(--vm-panel);box-shadow:0 -8px 32px #0005}
+.vm-settings{display:flex;flex-direction:column;gap:4px}
+.vm-settings label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;border-bottom:1px solid var(--vm-line)}
+.vm-settings input,.vm-settings select{accent-color:var(--vm-accent)}
+.vm-settings input[type=range]{width:42%}
+.vm-settings input[type=checkbox]{width:22px;height:22px}
+.vm-settings select{background:#303238;color:white;border:0;border-radius:8px;padding:8px}
+.vm-locked .vm-middle,.vm-locked .vm-actions button:not([data-vm=lock]),.vm-locked .vm-time,.vm-locked .vm-controls header{visibility:hidden}
+@media(min-width:600px){.vm-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:360px){.vm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
