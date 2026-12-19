@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-18T20:21:39Z",
+  "generatedAt": "2026-12-19T13:50:51Z",
   "apps": [
     {
       "id": "re-focus",
@@ -96,15 +96,18 @@
     {
       "id": "music-v2",
       "name": "Music Pro",
-      "version": "1.0.4",
+      "version": "1.1.0",
       "category": "Music",
       "description": "Music Pro — premium offline-first player (formerly Music v2). Cassette, sound-wave, vinyl and classic player styles, automatic artwork, playlists with custom covers, listening insights; scans audio on your Android device after you grant media access.",
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/music-v2.png",
       "screenshots": [],
       "changelog": [
-        "Fixes a blank screen when opening the standalone Android app.",
-        "Fixes an audio focus conflict that could stop music immediately after playback starts.",
-        "Keeps your existing music, playlists and settings."
+        "A brand-new look for Music Pro: richer colors, smoother animations and artwork-based backgrounds.",
+        "The mini player and bottom navigation now always stay at the bottom of the screen.",
+        "You can now delete tracks, or remove them from your library, one at a time or many at once.",
+        "Every three-dot menu has been redesigned into a clean, organised sheet.",
+        "A simpler Home screen with quick access to your music, and a more organised Settings page.",
+        "Keeps your existing music, playlists, favorites and settings."
       ],
       "platforms": {
         "internal": {
@@ -116,10 +119,10 @@
           "available": true,
           "status": "available",
           "packageName": "com.awwsheeshh.musicv2",
-          "versionCode": 5,
+          "versionCode": 6,
           "minSdk": 24,
-          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/music-v2-v1.0.4/music-pro-android-v1.0.4.apk",
-          "sha256": "7fec50868a963ddedff395b319df5ebd3f40b6604a8858eec4880b56c6dc9de5"
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/music-v2-v1.1.0/music-pro-android-v1.1.0.apk",
+          "sha256": "13b7484915aeae4e33827b30cd84de4906a5c35a61110f41a836964aca607106"
         }
       }
     },
