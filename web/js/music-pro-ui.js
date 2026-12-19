@@ -134,7 +134,7 @@
     el.style.backgroundImage = 'url("' + u + '")'; el.classList.add('has-art'); el.firstElementChild && (el.firstElementChild.style.opacity = 0); if (el.classList.contains('xl')) setTint(el.closest('.mp-herowrap'), u);
   }
   function observeArt(scope) { (scope || root).querySelectorAll('[data-art]:not([data-h])').forEach(el => { el.dataset.h = '1'; artIO ? artIO.observe(el) : hydrate(el); }); }
-  MP.on('art', () => { root.querySelectorAll('[data-art][data-h]').forEach(el => { if (!el.classList.contains('has-art') || el.dataset.art.startsWith('pl:') || el.dataset.art.startsWith('al:')) { delete el.dataset.h; } }); observeArt(); if (page === 'now') nowRender(true); renderMini(); });
+  MP.on('art', () => { root.querySelectorAll('[data-art][data-h]').forEach(el => { if (!el.classList.contains('has-art') || el.dataset.art.startsWith('pl:') || el.dataset.art.startsWith('al:')) { delete el.dataset.h; } }); observeArt(); if (page === 'now') { const t = MP.byId(MP.cur); if (t) { const v = MP.V(t); MP.getArt(v).then(a => a.kind === 'generated' ? MP.nativeArt(t) : a.url).then(u => { if (u && page === 'now' && MP.cur === t.id) { mountViz(v, u); tint(u); } }); } } renderMini(); });
 
   /* ───────────── list helpers ───────────── */
   const badge = v => { const e = MP.verified[v.id]; if (e && e !== 'ok') return '<i class="mp-warn" title="' + esc(e) + '">' + svg('warn', 14) + '</i>'; const m = MP.meta[v.id]; if (m && m.f) { const p = C.playability(m.f, s => MP.curEl().canPlayType(s)); if (p.status === 'unsupported') return '<i class="mp-warn" title="' + esc(p.reason) + '">' + svg('warn', 14) + '</i>'; } return ''; };
@@ -167,7 +167,7 @@
       el.innerHTML = vl.items.slice(from, to).map((it, i) => '<div class="mp-vl-r" style="top:' + (from + i) * vl.h + 'px;height:' + vl.h + 'px">' + vl.rowFn(it) + '</div>').join(''); observeArt(el);
     }
   }
-  let scrollRaf = 0; scroller.addEventListener('scroll', () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; paintVL(); }); }, { passive: true });
+  let scrollRaf = 0, scrollBusy = false, scrollIdle = 0, pendingScrollRender = false; scroller.addEventListener('scroll', () => { scrollBusy = true; clearTimeout(scrollIdle); scrollIdle = setTimeout(() => { scrollBusy = false; if (pendingScrollRender) { pendingScrollRender = false; scheduleRender(); } }, 180); if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; paintVL(); }); }, { passive: true });
 
   /* ───────────── track sets / contexts ───────────── */
   let curStats = null; // computed once per sort, not once per comparison
@@ -278,8 +278,9 @@
     return '<div class="mp-searchbar">' + svg('search', 20) + '<input id="mpSearch" type="search" placeholder="Songs, artists, albums, playlists, folders" value="' + esc(search) + '" autocomplete="off" aria-label="Search music"></div>' +
       chips('search-scope', [['all', 'All'], ['tracks', 'Songs'], ['albums', 'Albums'], ['artists', 'Artists'], ['playlists', 'Playlists'], ['folders', 'Folders']], searchScope, 's') + '<div id="mpResults">' + searchResults() + '</div>';
   }
+  function libSearchSuggestions() { return MP.lib().views.slice(0, 8).map(v => row(v, 'songs')).join('') || empty('search', 'No music yet', 'Import songs to search your library.'); }
   function searchResults() {
-    vls.length = 0; const q = C.norm(search); if (!q) return empty('search', 'Search your music', 'Find any track, artist, album, playlist or folder.');
+    vls.length = 0; const q = C.norm(search); if (!q) { const recent = MP.stats().recent || []; const tracks = recent.map(id => MP.byId(id)).filter(Boolean).slice(0, 8).map(t => MP.V(t)); return '<h4 class="mp-sec">Browse your library</h4>' + (tracks.length ? '<div class="mp-list">' + tracks.map(v => row(v, 'list:recent')).join('') + '</div>' : '<div class="mp-list">' + libSearchSuggestions() + '</div>'); }
     const w = q.split(' ').filter(Boolean), has = s => { const n = C.norm(s); return w.every(x => n.includes(x)); }, lib = MP.lib(), sc = searchScope; let h = '', any = false;
     const tr = sc === 'all' || sc === 'tracks' ? searchTracks() : []; const al = sc === 'all' || sc === 'albums' ? [...lib.albums.values()].filter(a => has(a.name + ' ' + a.artist)) : [];
     const ar = sc === 'all' || sc === 'artists' ? [...lib.artists.values()].filter(a => has(a.name)) : [], pl = sc === 'all' || sc === 'playlists' ? MP.playlists.filter(p => has(p.name + ' ' + (p.description || ''))) : [], fo = sc === 'all' || sc === 'folders' ? [...lib.folders.values()].filter(f => has(f.name)) : [];
@@ -387,14 +388,14 @@
       html = top.type === 'album' ? pageAlbum(top.key) : top.type === 'artist' ? pageArtist(top.key) : top.type === 'folder' ? pageFolder(top.key) : top.type === 'playlist' ? pagePlaylist(top.key) : top.type === 'history' ? pageHistory() : top.type === 'stats' ? pageStats() : top.type === 'settings' ? pageSettings() : pageDuplicates();
     } else html = { home: pageHome, library: pageLibrary, search: pageSearch, playlists: pagePlaylists }[page === 'now' ? 'home' : page]();
     main.innerHTML = html; $('mpTitle').textContent = title;
-    $('mpBack').classList.toggle('hidden', !top); $('mpClose').classList.toggle('hidden', !!top);
+    $('mpBack').classList.toggle('hidden', !top); $('mpClose').classList.toggle('hidden', !!top || page === 'home');
     $('mpActions').innerHTML = top ? '' : (page === 'home' ? btn('tab', 'search', 'Search', 'data-page="search"') : '') + (page === 'library' ? btn('lib-menu', 'more', 'Library options') : '') + btn('open-settings', 'gear', 'Music Pro settings');
     main.classList.remove('mp-in', 'mp-back'); if (!keepScroll || anim) { void main.offsetWidth; main.classList.add(anim === 'back' ? 'mp-back' : 'mp-in'); }
     observeArt(main); paintVL(true); scroller.scrollTop = saved;
     root.querySelectorAll('.mp-nav [data-page]').forEach(b => b.classList.toggle('on', b.dataset.page === page));
     root.classList.toggle('is-now', page === 'now'); $('mpNow').classList.toggle('open', page === 'now'); syncSel();
   }
-  function scheduleRender() { if (renderQueued) return; renderQueued = requestAnimationFrame(() => { renderQueued = 0; if (page === 'now' || sheetOpen && ['pick'].includes(sheetOpen)) { renderMini(); return; } if (document.activeElement && document.activeElement.id === 'mpSearch') { const r = $('mpResults'); if (r) { r.innerHTML = searchResults(); observeArt(r); paintVL(true); } return; } scrollPos[page + '|' + (stack.length ? stack[stack.length - 1].type + ':' + stack[stack.length - 1].key : '')] = scroller.scrollTop; renderPage(true); renderMini(); }); }
+  function scheduleRender() { if (scrollBusy) { pendingScrollRender = true; return; } if (renderQueued) return; renderQueued = requestAnimationFrame(() => { renderQueued = 0; if (page === 'now' || sheetOpen && ['pick'].includes(sheetOpen)) { renderMini(); return; } if (document.activeElement && document.activeElement.id === 'mpSearch') { const r = $('mpResults'); if (r) { r.innerHTML = searchResults(); observeArt(r); paintVL(true); } return; } scrollPos[page + '|' + (stack.length ? stack[stack.length - 1].type + ':' + stack[stack.length - 1].key : '')] = scroller.scrollTop; renderPage(true); renderMini(); }); }
   const go = (p, keep) => { if (page === p && !stack.length && !keep) { scroller.scrollTo?.({ top: 0 }); return; } scrollPos[page + '|' + (stack.length ? stack[stack.length - 1].type + ':' + stack[stack.length - 1].key : '')] = scroller.scrollTop; if (page !== 'now') lastPage = page; page = p; if (!keep) stack = []; if (p === 'now') nowRender(true); renderPage(keep); renderMini(); };
   let lastPage = 'home';
   const push = (type, key, extra) => { scrollPos[page + '|' + (stack.length ? stack[stack.length - 1].type + ':' + stack[stack.length - 1].key : '')] = scroller.scrollTop; stack.push(Object.assign({ type, key }, extra || {})); if (page === 'now') page = lastPage; renderPage(false); };
@@ -411,6 +412,7 @@
     m.innerHTML = '<span class="mp-mini-in' + (had && !reduced() ? ' swap-' + (swipeDir || 'next') : '') + '">' + coverEl('t', v.id, 'xs', v.title, v.albumKey) + '<span class="mp-row-copy"><strong>' + esc(v.title) + '</strong><small>' + esc(sub) + '</small></span></span>' +
       '<button type="button" class="mp-ibtn plain pp" data-act="toggle-play" aria-label="' + (pl ? 'Pause' : 'Play') + '">' + ppIcon(24) + '</button>' + btn('next', 'next', 'Next track', '', 'plain') + '<span class="mp-mini-bar"><i id="mpMiniProg"></i></span>';
     swipeDir = ''; observeArt(m); nowTime();
+    const miniCover = m.querySelector('[data-art]'); if (miniCover) hydrate(miniCover);
     artUrlOf('t', v.id).then(u => { if (u && m.dataset.id === String(v.id)) setTint(m, u); });
   }
   /* Mini player gestures: swipe left → next track, right → previous. Taps still open the full player. */
@@ -622,7 +624,7 @@
   function diagSheet() { openSheet(sheetHead('Diagnostics') + '<pre class="mp-pre">' + esc(MP.diag.length ? JSON.stringify(MP.diag.slice(-12), null, 2) : 'No problems recorded.') + '</pre><div class="mp-btnrow pad"><button type="button" class="mp-btn sm" data-act="copy-diag">Copy report</button></div>'); }
   function songPicker(plId) {
     const p = MP.plById(plId), views = MP.lib().views.slice().sort(sorters.title), have = new Set(p.trackIds); pickSel = new Set();
-    openSheet(sheetHead('Add songs', p.name) + '<div class="mp-searchbar sm">' + svg('search', 18) + '<input id="mpPickSearch" type="search" placeholder="Filter songs" autocomplete="off"></div><div class="mp-list pick" id="mpPickList">' + views.filter(v => !have.has(v.id)).map(v => '<div class="mp-row" data-act="pick-toggle" data-id="' + v.id + '" data-s="' + esc(C.norm(v.title + ' ' + v.artist)) + '" role="button" tabindex="0"><span class="mp-check"></span><span class="mp-row-copy"><strong>' + esc(v.title) + '</strong><small>' + esc(v.artist) + '</small></span></div>').join('') + '</div><div class="mp-btnrow pad"><button type="button" class="mp-btn primary" data-act="pick-save" data-id="' + esc(plId) + '">Add selected</button></div>', 'pick');
+    openSheet(sheetHead('Add songs', p.name) + '<div class="mp-searchbar sm">' + svg('search', 18) + '<input id="mpPickSearch" type="search" placeholder="Filter songs" autocomplete="off"></div><div class="mp-list pick" id="mpPickList">' + views.filter(v => !have.has(v.id)).map(v => '<div class="mp-row mp-pick-row" data-s="' + esc(C.norm(v.title + ' ' + v.artist)) + '"><button type="button" class="mp-ibtn sm" data-act="pick-play" data-id="' + v.id + '" aria-label="Play ' + esc(v.title) + '">' + svg('play', 18) + '</button>' + coverEl('t', v.id, 'sm', v.title, v.albumKey) + '<span class="mp-row-copy"><strong>' + esc(v.title) + '</strong><small>' + esc(v.artist) + '</small></span><button type="button" class="mp-ibtn sm" data-act="pick-toggle" data-id="' + v.id + '" aria-label="Select song"><span class="mp-check"></span></button></div>').join('') + '</div><div class="mp-btnrow pad"><button type="button" class="mp-btn primary" data-act="pick-save" data-id="' + esc(plId) + '">Add selected</button></div>', 'pick');
   }
   let pickSel = new Set();
 
@@ -689,7 +691,7 @@
     'pl-cover'(el) { coverEditor('pl:' + el.dataset.id, 'Playlist'); }, 'pl-cover-remove'(el) { MP.setUserCover('pl:' + el.dataset.id, null); MP.updatePl(el.dataset.id, {}); closeSheet(); renderPage(true); },
     'pl-pin'(el) { MP.togglePinPl(el.dataset.id); closeSheet(); }, 'pl-dup'(el) { MP.duplicatePl(el.dataset.id).then(ok => ok && MP.toast('Playlist duplicated')); closeSheet(); },
     'pl-delete'(el) { const p = MP.plById(el.dataset.id); confirmSheet('Delete “' + p.name + '”?', 'The playlist and its custom cover are removed. Songs stay in your library.', 'Delete', async () => { if (await MP.deletePlaylist(p.id)) { stack = []; renderPage(); } }); },
-    'pl-add-songs'(el) { songPicker(el.dataset.id); }, 'pick-toggle'(el) { const id = Number(el.dataset.id); pickSel.has(id) ? pickSel.delete(id) : pickSel.add(id); el.classList.toggle('sel', pickSel.has(id)); el.querySelector('.mp-check').innerHTML = pickSel.has(id) ? svg('check', 16) : ''; },
+    'pl-add-songs'(el) { songPicker(el.dataset.id); }, 'pick-play'(el) { const id = Number(el.dataset.id); if (MP.cur === id) MP.toggle(); else MP.playContext(MP.lib().views.map(v => v.id), id, 'Playlist preview'); }, 'pick-toggle'(el) { const id = Number(el.dataset.id); pickSel.has(id) ? pickSel.delete(id) : pickSel.add(id); el.classList.toggle('sel', pickSel.has(id)); el.querySelector('.mp-check').innerHTML = pickSel.has(id) ? svg('check', 16) : ''; el.setAttribute('aria-pressed', String(pickSel.has(id))); },
     'pick-save'(el) { MP.addToPlaylist(el.dataset.id, [...pickSel]).then(ok => ok && closeSheet()); },
     'pl-reorder'() { const top = stack[stack.length - 1]; top.edit = !top.edit; renderPage(true); }, 'pl-up'(el) { MP.reorderPlaylist(el.dataset.id, Number(el.dataset.i), Number(el.dataset.i) - 1); }, 'pl-down'(el) { MP.reorderPlaylist(el.dataset.id, Number(el.dataset.i), Number(el.dataset.i) + 1); }, 'pl-remove'(el) { MP.removeFromPlaylist(el.dataset.id, el.dataset.tid); },
     'toggle-select'(el) { if (!selecting) { selecting = true; renderPage(true); return; } if (el.dataset.id) { const id = Number(el.dataset.id); selection.has(id) ? selection.delete(id) : selection.add(id); } else { selecting = false; selection.clear(); } renderPage(true); },
