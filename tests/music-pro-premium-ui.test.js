@@ -122,3 +122,14 @@ test('native delete is scoped-storage aware and the release is versioned as a Mu
   assert.equal(v.version, '1.1.0'); assert.equal(v.versionCode, 6); assert.ok(v.changelog.length >= 3);
   assert.ok(v.changelog.every(l => !/refactor|css|dvh|MediaStore|API/i.test(l)), 'user-facing wording');
 });
+
+test('Android deletion requests legacy write separately and treats failed verification as unknown', () => {
+  const source = read('music-v2-standalone/src/main/java/com/awwsheeshh/musicv2/MusicLibraryPlugin.kt');
+  assert.match(source, /Permission\(alias = "legacyAudio", strings = \[Manifest\.permission\.READ_EXTERNAL_STORAGE\]\)/);
+  assert.match(source, /Permission\(alias = "legacyWrite", strings = \[Manifest\.permission\.WRITE_EXTERNAL_STORAGE\]\)/);
+  assert.match(source, /Build\.VERSION\.SDK_INT <= Build\.VERSION_CODES\.P[\s\S]*requestPermissionForAlias\("legacyWrite"/);
+  assert.match(source, /fun legacyWritePermissionCallback\(call: PluginCall\)/);
+  assert.match(source, /fun trackExists\(uri: Uri\): Boolean\?/);
+  assert.match(source, /catch \(_: Exception\) \{ null \}/);
+  assert.match(source, /trackExists\(trackUri\(id\)\) == false\) job\.deleted\.add\(id\) else job\.failed\.add\(id\)/);
+});

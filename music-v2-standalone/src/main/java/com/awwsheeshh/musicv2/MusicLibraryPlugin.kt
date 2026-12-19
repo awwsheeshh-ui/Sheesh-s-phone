@@ -33,7 +33,8 @@ import java.util.concurrent.Executors
     name = "MusicLibrary",
     permissions = [
         Permission(alias = "audio", strings = [Manifest.permission.READ_MEDIA_AUDIO]),
-        Permission(alias = "legacyAudio", strings = [Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE])
+        Permission(alias = "legacyAudio", strings = [Manifest.permission.READ_EXTERNAL_STORAGE]),
+        Permission(alias = "legacyWrite", strings = [Manifest.permission.WRITE_EXTERNAL_STORAGE])
     ]
 )
 class MusicLibraryPlugin : Plugin() {
@@ -240,14 +241,22 @@ class MusicLibraryPlugin : Plugin() {
 
     private fun trackUri(id: Long): Uri = ContentUris.withAppendedId(audioCollection(), id)
 
-    private fun trackExists(uri: Uri): Boolean = try {
-        context.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media._ID), null, null, null)?.use { it.moveToFirst() } ?: false
-    } catch (_: Exception) { false }
+    // A failed/null query is unknown, not proof that the user's file is gone.
+    private fun trackExists(uri: Uri): Boolean? = try {
+        context.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media._ID), null, null, null)?.use { it.moveToFirst() }
+    } catch (_: Exception) { null }
 
     @PluginMethod
     fun deleteTracks(call: PluginCall) {
         if (!hasAudioPermission()) return call.reject("Allow Music and audio access before deleting audio files.")
         if (deleteJob != null) return call.reject("Another delete request is still waiting for your confirmation.")
+        // Only Android 7–9 need the legacy write permission; do not request it
+        // together with read access on newer Android where it is not declared.
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissionForAlias("legacyWrite", call, "legacyWritePermissionCallback")
+            return
+        }
         val raw = call.getArray("ids")
         val ids = ArrayList<Long>()
         if (raw != null) for (i in 0 until raw.length()) {
@@ -272,6 +281,15 @@ class MusicLibraryPlugin : Plugin() {
         }
     }
 
+    @PermissionCallback
+    private fun legacyWritePermissionCallback(call: PluginCall) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+            deleteTracks(call)
+        } else {
+            call.reject("Allow storage access to delete audio files on this Android version.")
+        }
+    }
+
     /** Android 7–10: delete one file at a time; on Android 10 ask the user to approve a file when required. */
     private fun stepLegacyDelete(job: DeleteJob) {
         while (job.index < job.ids.size) {
@@ -279,7 +297,7 @@ class MusicLibraryPlugin : Plugin() {
             val uri = trackUri(id)
             try {
                 val rows = context.contentResolver.delete(uri, null, null)
-                if (rows > 0 || !trackExists(uri)) job.deleted.add(id) else job.failed.add(id)
+                if (rows > 0 || trackExists(uri) == false) job.deleted.add(id) else job.failed.add(id)
                 job.index++
             } catch (error: SecurityException) {
                 if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && error is RecoverableSecurityException) {
@@ -306,7 +324,7 @@ class MusicLibraryPlugin : Plugin() {
         val job = deleteJob ?: return true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (resultCode == Activity.RESULT_OK) {
-                for (id in job.ids) if (trackExists(trackUri(id))) job.failed.add(id) else job.deleted.add(id)
+                for (id in job.ids) if (trackExists(trackUri(id)) == false) job.deleted.add(id) else job.failed.add(id)
             } else {
                 job.cancelled = true
                 job.failed.addAll(job.ids)
