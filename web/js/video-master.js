@@ -26,7 +26,7 @@
     } else body = '<div class="vm-grid '+(!grid?'vm-list':'')+'">'+matches.map(tile).join('')+'</div>';
     if (!videos.length) body = '<div class="vm-empty">'+icon('video',48)+'<h3>Your video library</h3><p>Add videos from your device to watch offline.</p><button class="vm-primary" data-vm="add">Add videos</button></div>';
     else if (!matches.length) body = '<div class="vm-empty">No videos found.</div>';
-    root.innerHTML = '<header class="vm-head">'+(folder||searching?button('back','Back','back'):'')+'<strong>'+esc(folder?folder.split('/').pop():tab)+'</strong><span class="vm-spacer"></span>'+button('search','Search','search')+button('layout','View and sort','layout')+'</header>'+
+    root.innerHTML = '<header class="vm-head">'+button('back','Back','back')+'<strong>'+esc(folder?folder.split('/').pop():tab)+'</strong><span class="vm-spacer"></span>'+button('search','Search','search')+button('layout','View and sort','layout')+'</header>'+
       (searching?'<input class="vm-search" placeholder="Search videos" value="'+esc(query)+'">':'')+
       '<div class="vm-shortcuts"><button data-vm="add">'+icon('plus')+'<small>Add videos</small></button><button data-vm="layout">'+icon('sort')+'<small>View / sort</small></button></div>'+
       '<main class="vm-body">'+body+'</main><button class="vm-fab" data-vm="add" aria-label="Add videos">'+icon('plus',26)+'</button>'+
@@ -43,7 +43,7 @@
     if(a==='folder') { folder=b.dataset.folder; render(); return; }
     if(a==='tab') { tab=b.dataset.tab; folder=''; query=''; searching=false; render(); return; }
     if(a==='search') { searching=true; render(); root.querySelector('.vm-search')?.focus(); return; }
-    if(a==='back') { back(); return; }
+    if(a==='back') { if(!back()) window.SheeshCloseApp?.(); return; }
     if(a==='layout') { panel='<h3>View mode</h3><button data-vm="mode" data-mode="folders">Folders</button><button data-vm="mode" data-mode="videos">Videos</button><h3>Layout</h3><button data-vm="grid">Grid</button><button data-vm="list">List</button><h3>Sort</h3>'+['Title','Added','Size'].map(s=>'<button data-vm="sort" data-sort="'+s+'">'+s+(sort===s?' ✓':'')+'</button>').join('')+'<button data-vm="reverse">'+(desc?'Descending':'Ascending')+'</button><button data-vm="dismiss">Done</button>'; render(); return; }
     if(a==='item') { panel='<h3>Video options</h3><button data-vm="remove" data-uri="'+esc(b.dataset.uri)+'">Remove from library</button><button data-vm="dismiss">Cancel</button>'; render(); return; }
     if(a==='remove') { try { const r=await native().remove({uri:b.dataset.uri}); videos=r.videos||[]; } catch(err) { error=err.message; } }
