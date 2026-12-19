@@ -80,10 +80,10 @@ class VideoMasterActivity : Activity() {
         top.addView(button("Speed") { speed() })
         controls.addView(top)
         val middle = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        middle.addView(button("−10") { player?.let { it.time = (it.time - 10000).coerceAtLeast(0) } })
+        middle.addView(button("−10") { player?.let { it.setTime((it.time - 10000).coerceAtLeast(0)) } })
         toggle = button("Ⅱ") { player?.let { if (it.isPlaying) it.pause() else it.play() } }
         middle.addView(toggle)
-        middle.addView(button("+10") { player?.let { it.time = (it.time + 10000).coerceAtMost(it.length) } })
+        middle.addView(button("+10") { player?.let { it.setTime((it.time + 10000).coerceAtMost(it.length)) } })
         controls.addView(middle, LinearLayout.LayoutParams(-1,0,1f))
         clock = TextView(this).apply { setTextColor(-1); gravity = Gravity.CENTER }
         controls.addView(clock)
@@ -93,7 +93,7 @@ class VideoMasterActivity : Activity() {
                 override fun onStartTrackingTouch(s: SeekBar) { seeking = true }
                 override fun onProgressChanged(s: SeekBar, progress: Int, fromUser: Boolean) {}
                 override fun onStopTrackingTouch(s: SeekBar) {
-                    player?.let { if (it.length > 0) it.time = it.length * s.progress / 1000 }
+                    player?.let { if (it.length > 0) it.setTime(it.length * s.progress / 1000) }
                     seeking = false
                 }
             })
@@ -101,7 +101,7 @@ class VideoMasterActivity : Activity() {
         controls.addView(seek)
         val bottom = LinearLayout(this).apply { gravity = Gravity.CENTER }
         bottom.addView(button("Lock") { locked = true; controls.visibility = View.GONE; Toast.makeText(this,"Tap to unlock",Toast.LENGTH_SHORT).show() })
-        bottom.addView(button("Fit") { player?.let { it.scale = if (it.scale == 0f) 1.3f else 0f } })
+        bottom.addView(button("Fit") { player?.let { it.setScale(if (it.scale == 0f) 1.3f else 0f) } })
         controls.addView(bottom)
         root.addView(controls, FrameLayout.LayoutParams(-1,-1))
         setContentView(root)
@@ -117,7 +117,7 @@ class VideoMasterActivity : Activity() {
             p.setEventListener { event ->
                 if (event.type == MediaPlayer.Event.Playing) {
                     val resume = prefs.getLong(id, 0)
-                    if (resume > 0 && p.time < 1000) p.time = resume
+                    if (resume > 0 && p.time < 1000) p.setTime(resume)
                 }
                 if (event.type == MediaPlayer.Event.EncounteredError)
                     runOnUiThread { Toast.makeText(this,"Unable to decode this media",Toast.LENGTH_LONG).show() }
@@ -140,17 +140,17 @@ class VideoMasterActivity : Activity() {
                     val dx = e.x - downX; val dy = e.y - downY
                     if (locked) { locked = false; controls.visibility = View.VISIBLE; visibleControls = true }
                     else if (kotlin.math.abs(dx) > 40 && kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
-                        p.time = (startTime + dx / video.width.coerceAtLeast(1) * 120000).toLong().coerceIn(0,p.length.coerceAtLeast(0))
+                        p.setTime((startTime + dx / video.width.coerceAtLeast(1) * 120000).toLong().coerceIn(0,p.length.coerceAtLeast(0)))
                     } else if (kotlin.math.abs(dy) > 40) {
                         val delta = -dy / video.height.coerceAtLeast(1)
                         if (downX < video.width / 2) {
                             val a = window.attributes; a.screenBrightness = (startBrightness + delta).coerceIn(0.05f,1f); window.attributes = a
-                        } else p.volume = (startVolume + delta * 100).toInt().coerceIn(0,100)
+                        } else p.setVolume((startVolume + delta * 100).toInt().coerceIn(0,100))
                     } else {
                         val now = System.currentTimeMillis()
                         if (now - lastTap < 300) {
                             val offset = if (e.x < video.width / 2) -10000 else 10000
-                            p.time = (p.time + offset).coerceIn(0,p.length.coerceAtLeast(0)); lastTap = 0
+                            p.setTime((p.time + offset).coerceIn(0,p.length.coerceAtLeast(0))); lastTap = 0
                         } else {
                             visibleControls = !visibleControls
                             controls.visibility = if (visibleControls) View.VISIBLE else View.GONE
@@ -171,14 +171,14 @@ class VideoMasterActivity : Activity() {
         val selected = tracks.indexOfFirst { it.id == if (audio) p.audioTrack else p.spuTrack }
         AlertDialog.Builder(this).setTitle(if (audio) "Audio track" else "Subtitle track")
             .setSingleChoiceItems(names, selected) { dialog, which ->
-                if (audio) p.audioTrack = tracks[which].id else p.spuTrack = tracks[which].id
+                if (audio) p.setAudioTrack(tracks[which].id) else p.setSpuTrack(tracks[which].id)
                 dialog.dismiss()
             }.setNegativeButton("Cancel", null).show()
     }
     private fun speed() {
         val rates = floatArrayOf(0.5f,0.75f,1f,1.25f,1.5f,2f)
         AlertDialog.Builder(this).setTitle("Playback speed")
-            .setItems(rates.map { "${it}×" }.toTypedArray()) { _, i -> player?.rate = rates[i] }.show()
+            .setItems(rates.map { "${it}×" }.toTypedArray()) { _, i -> player?.setRate(rates[i]) }.show()
     }
     override fun onStop() { player?.pause(); super.onStop() }
     override fun onDestroy() {
