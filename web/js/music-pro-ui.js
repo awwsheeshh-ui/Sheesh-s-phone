@@ -134,7 +134,7 @@
     el.style.backgroundImage = 'url("' + u + '")'; el.classList.add('has-art'); el.firstElementChild && (el.firstElementChild.style.opacity = 0); if (el.classList.contains('xl')) setTint(el.closest('.mp-herowrap'), u);
   }
   function observeArt(scope) { (scope || root).querySelectorAll('[data-art]:not([data-h])').forEach(el => { el.dataset.h = '1'; artIO ? artIO.observe(el) : hydrate(el); }); }
-  MP.on('art', () => { root.querySelectorAll('[data-art][data-h]').forEach(el => { if (!el.classList.contains('has-art') || el.dataset.art.startsWith('pl:') || el.dataset.art.startsWith('al:')) { delete el.dataset.h; } }); observeArt(); if (page === 'now') nowRender(true); renderMini(); });
+  MP.on('art', () => { root.querySelectorAll('[data-art][data-h]').forEach(el => { if (!el.classList.contains('has-art') || el.dataset.art.startsWith('pl:') || el.dataset.art.startsWith('al:')) { delete el.dataset.h; } }); observeArt(); if (page === 'now') { const t = MP.byId(MP.cur); if (t) { const v = MP.V(t); MP.getArt(v).then(a => a.kind === 'generated' ? MP.nativeArt(t) : a.url).then(u => { if (u && page === 'now' && MP.cur === t.id) { mountViz(v, u); tint(u); } }); } } renderMini(); });
 
   /* ───────────── list helpers ───────────── */
   const badge = v => { const e = MP.verified[v.id]; if (e && e !== 'ok') return '<i class="mp-warn" title="' + esc(e) + '">' + svg('warn', 14) + '</i>'; const m = MP.meta[v.id]; if (m && m.f) { const p = C.playability(m.f, s => MP.curEl().canPlayType(s)); if (p.status === 'unsupported') return '<i class="mp-warn" title="' + esc(p.reason) + '">' + svg('warn', 14) + '</i>'; } return ''; };
@@ -167,7 +167,7 @@
       el.innerHTML = vl.items.slice(from, to).map((it, i) => '<div class="mp-vl-r" style="top:' + (from + i) * vl.h + 'px;height:' + vl.h + 'px">' + vl.rowFn(it) + '</div>').join(''); observeArt(el);
     }
   }
-  let scrollRaf = 0; scroller.addEventListener('scroll', () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; paintVL(); }); }, { passive: true });
+  let scrollRaf = 0, scrollBusy = false, scrollIdle = 0, pendingScrollRender = false; scroller.addEventListener('scroll', () => { scrollBusy = true; clearTimeout(scrollIdle); scrollIdle = setTimeout(() => { scrollBusy = false; if (pendingScrollRender) { pendingScrollRender = false; scheduleRender(); } }, 180); if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; paintVL(); }); }, { passive: true });
 
   /* ───────────── track sets / contexts ───────────── */
   let curStats = null; // computed once per sort, not once per comparison
@@ -395,7 +395,7 @@
     root.querySelectorAll('.mp-nav [data-page]').forEach(b => b.classList.toggle('on', b.dataset.page === page));
     root.classList.toggle('is-now', page === 'now'); $('mpNow').classList.toggle('open', page === 'now'); syncSel();
   }
-  function scheduleRender() { if (renderQueued) return; renderQueued = requestAnimationFrame(() => { renderQueued = 0; if (page === 'now' || sheetOpen && ['pick'].includes(sheetOpen)) { renderMini(); return; } if (document.activeElement && document.activeElement.id === 'mpSearch') { const r = $('mpResults'); if (r) { r.innerHTML = searchResults(); observeArt(r); paintVL(true); } return; } scrollPos[page + '|' + (stack.length ? stack[stack.length - 1].type + ':' + stack[stack.length - 1].key : '')] = scroller.scrollTop; renderPage(true); renderMini(); }); }
+  function scheduleRender() { if (scrollBusy) { pendingScrollRender = true; return; } if (renderQueued) return; renderQueued = requestAnimationFrame(() => { renderQueued = 0; if (page === 'now' || sheetOpen && ['pick'].includes(sheetOpen)) { renderMini(); return; } if (document.activeElement && document.activeElement.id === 'mpSearch') { const r = $('mpResults'); if (r) { r.innerHTML = searchResults(); observeArt(r); paintVL(true); } return; } scrollPos[page + '|' + (stack.length ? stack[stack.length - 1].type + ':' + stack[stack.length - 1].key : '')] = scroller.scrollTop; renderPage(true); renderMini(); }); }
   const go = (p, keep) => { if (page === p && !stack.length && !keep) { scroller.scrollTo?.({ top: 0 }); return; } scrollPos[page + '|' + (stack.length ? stack[stack.length - 1].type + ':' + stack[stack.length - 1].key : '')] = scroller.scrollTop; if (page !== 'now') lastPage = page; page = p; if (!keep) stack = []; if (p === 'now') nowRender(true); renderPage(keep); renderMini(); };
   let lastPage = 'home';
   const push = (type, key, extra) => { scrollPos[page + '|' + (stack.length ? stack[stack.length - 1].type + ':' + stack[stack.length - 1].key : '')] = scroller.scrollTop; stack.push(Object.assign({ type, key }, extra || {})); if (page === 'now') page = lastPage; renderPage(false); };
