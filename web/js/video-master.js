@@ -11,7 +11,7 @@
     return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(paths[name]||paths.video)+'"/></svg>';
   };
   const button = (act, label, glyph) => '<button class="vm-icon" data-vm="'+act+'" aria-label="'+label+'">'+icon(glyph)+'</button>';
-  const folderOf = v => { const s = String(v.uri || ''); try { const id = decodeURIComponent(s.split('/').pop()); const path = id.split(':').pop().split('/'); path.pop(); return path.join('/') || 'Videos'; } catch (_) { return 'Videos'; } };
+  const folderOf = v => { if (v.folder) return String(v.folder).replace(/\/$/, ''); const s = String(v.uri || ''); try { const id = decodeURIComponent(s.split('/').pop()); const path = id.split(':').pop().split('/'); path.pop(); return path.join('/') || 'Videos'; } catch (_) { return 'Videos'; } };
   const nameOf = v => String(v.name || 'Video');
   const bytes = n => n >= 1048576 ? (n/1048576).toFixed(1)+' MB' : Math.max(1,Math.round(n/1024))+' KB';
   const sorted = arr => arr.slice().sort((a,b) => (desc?-1:1)*(sort==='Size' ? a.size-b.size : sort==='Added' ? a.added-b.added : nameOf(a).localeCompare(nameOf(b))));
