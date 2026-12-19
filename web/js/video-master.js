@@ -24,9 +24,9 @@
     if (tab==='Folders' && !folder && !query) {
       body = '<div class="vm-grid '+(!grid?'vm-list':'')+'">'+groups.map(f => '<button class="vm-folder" data-vm="folder" data-folder="'+esc(f)+'">'+icon('folder',46)+'<span>'+esc(f.split('/').pop())+'</span><small>'+videos.filter(v=>folderOf(v)===f).length+' videos</small></button>').join('')+'</div>';
     } else body = '<div class="vm-grid '+(!grid?'vm-list':'')+'">'+matches.map(tile).join('')+'</div>';
-    if (!videos.length) body = '<div class="vm-empty">'+icon('video',48)+'<h3>Your video library</h3><p>Add videos from your device to watch offline.</p><button class="vm-primary" data-vm="add">Add videos</button></div>';
+    if (!videos.length) body = '<div class="vm-empty">'+icon('video',48)+'<h3>Your video library</h3><p>Scan device videos or add files to watch offline.</p><button class="vm-primary" data-vm="add">Add videos</button></div>';
     else if (!matches.length) body = '<div class="vm-empty">No videos found.</div>';
-    root.innerHTML = '<header class="vm-head">'+button('back','Back','back')+'<strong>'+esc(folder?folder.split('/').pop():tab)+'</strong><span class="vm-spacer"></span>'+button('search','Search','search')+button('layout','View and sort','layout')+'</header>'+
+    root.innerHTML = '<header class="vm-head">'+button('back','Back','back')+'<strong>'+esc(folder?folder.split('/').pop():tab)+'</strong><span class="vm-spacer"></span>'+button('search','Search','search')+button('layout','View and sort','layout')+button('scan','Scan device videos','video')+'</header>'+
       (searching?'<input class="vm-search" placeholder="Search videos" value="'+esc(query)+'">':'')+
       '<div class="vm-shortcuts"><button data-vm="add">'+icon('plus')+'<small>Add videos</small></button><button data-vm="layout">'+icon('sort')+'<small>View / sort</small></button></div>'+
       '<main class="vm-body">'+body+'</main><button class="vm-fab" data-vm="add" aria-label="Add videos">'+icon('plus',26)+'</button>'+
@@ -39,6 +39,7 @@
     const b=e.target.closest('[data-vm]'); if(!b) return;
     const a=b.dataset.vm;
     if(a==='add') { await get('add'); return; }
+    if(a==='scan') { await get('scan'); return; }
     if(a==='play') { try { await native().play({uri:b.dataset.uri}); } catch(err) { error=err.message; render(); } return; }
     if(a==='folder') { folder=b.dataset.folder; render(); return; }
     if(a==='tab') { tab=b.dataset.tab; folder=''; query=''; searching=false; render(); return; }
