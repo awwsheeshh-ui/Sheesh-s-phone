@@ -52,6 +52,10 @@ on:
         description: Attach <apk-name>.sha256 next to the APK.
         type: boolean
         default: true
+      publish-internal:
+        description: Mark the app as available inside Sheesh's Phone as well as on Android.
+        type: boolean
+        default: true
       changelog:
         description: JSON array of changelog lines. Empty keeps the existing catalog changelog.
         type: string
@@ -235,6 +239,7 @@ jobs:
           CHANGELOG: ${{ inputs.changelog }}
           CATALOG_NAME: ${{ inputs.catalog-name }}
           CATALOG_DESCRIPTION: ${{ inputs.catalog-description }}
+          PUBLISH_INTERNAL: ${{ inputs.publish-internal }}
           MESSAGE: ${{ inputs.catalog-message }}
         run: |
           set -euo pipefail
@@ -255,6 +260,7 @@ jobs:
             jq --arg id "$APP_ID" --arg url "$APK_URL" --arg sha "$SHA256" \
                --arg version "$VERSION" --argjson code "$VERSION_CODE" \
                --arg catalogName "$CATALOG_NAME" --arg catalogDescription "$CATALOG_DESCRIPTION" \
+               --arg publishInternal "$PUBLISH_INTERNAL" \
                "${CHANGELOG_ARGS[@]}" --arg generated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
               .generatedAt=$generated |
               .apps |= map(if .id==$id then
@@ -262,8 +268,10 @@ jobs:
                 (if $catalogName == "" then . else .name=$catalogName end) |
                 (if $catalogDescription == "" then . else .description=$catalogDescription end) |
                 (if $changelog == null then . else .changelog=$changelog end) |
-                .platforms.internal.available=true |
-                .platforms.internal.status="available" |
+                (if $publishInternal == "true" then
+                  .platforms.internal.available=true |
+                  .platforms.internal.status="available"
+                 else . end) |
                 .platforms.android.versionCode=$code |
                 .platforms.android.available=true |
                 .platforms.android.status="available" |

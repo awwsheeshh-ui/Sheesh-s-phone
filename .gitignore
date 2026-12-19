@@ -7,3 +7,6 @@ node_modules/
 
 # Local scratch/cache (never committed)
 .cache/
+
+# Video Pro build outputs
+video-pro-standalone/build/
