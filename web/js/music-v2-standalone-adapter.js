@@ -33,6 +33,12 @@
       if (!native?.shareTrack) throw new Error('Sharing is not available in this build.');
       return native.shareTrack({ trackId: Number(trackId) });
     },
+    async deleteTracks(ids) {
+      const native = plugin();
+      if (!native?.deleteTracks) throw new Error('Deleting audio files is not available in this build.');
+      const list = (Array.isArray(ids) ? ids : []).map(Number).filter(n => Number.isFinite(n));
+      return native.deleteTracks({ ids: list });
+    },
     async call(input = {}) {
       if (input.action === 'playlists') return { playlists: readPlaylists(), revision: readRevision() };
       if (input.action === 'savePlaylists') {

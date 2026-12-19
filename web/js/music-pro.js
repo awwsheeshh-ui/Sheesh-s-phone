@@ -48,6 +48,7 @@
   let meta = ls.get('meta', {}) || {};            // id -> { f, fl, alb, yr, gen, ti, ar, art, ts }
   let edits = ls.get('edits', {}) || {};          // id -> { title, artist, album, year } (non-destructive metadata edits)
   let favs = new Set((ls.get('favs', []) || []).map(Number));
+  let removed = new Set((ls.get('removed', []) || []).map(Number)); // tracks hidden from the Music Pro library (the audio files are untouched)
   let favArtists = new Set(ls.get('favArtists', []) || []);
   let pinAlbums = new Set(ls.get('pinAlbums', []) || []);
   let history = ls.get('history', []) || [];
@@ -192,7 +193,7 @@
     } catch (error) { libError = { code: error.code || 'MUSIC_LIBRARY_LOAD_FAILED', message: error.message || String(error) }; logDiag(libError.code, libError.message, { stage: error.stage || 'library' }); }
     finally { loadingLib = false; emit('lib-state'); }
   }
-  function rebuildIndex() { byIdMap = new Map(tracks.map(t => [Number(t.id), t])); }
+  function rebuildIndex() { if (removed.size) tracks = tracks.filter(t => !removed.has(Number(t.id))); byIdMap = new Map(tracks.map(t => [Number(t.id), t])); }
 
   /* ───────────── artwork ───────────── */
   const IDB_NAME = 'music-pro-art';
@@ -731,6 +732,70 @@
   els.forEach(applyRate);
   window.addEventListener('online', () => queueNetArt());
 
+
+  /* ───────────── removing & deleting tracks ─────────────
+     Two clearly separate operations:
+       removeFromLibrary(ids) – hides the tracks inside Music Pro only. The audio files are never touched and can be restored.
+       deleteFiles(ids)       – permanently deletes the audio files through Android (MediaStore) or the phone's own storage bridge.
+     Both then clean up every place that referenced the tracks (playlists, favourites, history, queue, covers). */
+  const deleteMode = () => (window.MusicV2Standalone?.deleteTracks ? 'standalone' : window.SheeshPlatform?.deleteMusicTrack ? 'platform' : '');
+  const canDeleteFiles = () => !!deleteMode();
+  const cleanIds = ids => [...new Set((ids || []).map(Number).filter(n => Number.isFinite(n) && byIdMap.has(n)))];
+  function dropFromQueue(set) {
+    if (!q.order.some(id => set.has(Number(id)))) return;
+    const curDeleted = cur != null && set.has(Number(cur)), wasPlaying = playing();
+    for (let i = q.order.length - 1; i >= 0; i--) { if (set.has(Number(q.order[i])) && !(curDeleted && i === q.cursor)) C.queueRemove(q, i); }
+    prebuf = null;
+    if (curDeleted) {
+      const i = q.order.findIndex((id, k) => k === q.cursor && set.has(Number(id)));
+      if (i >= 0) {
+        if (wasPlaying) { queueRemoveItem(i); return; }                       // playing: continue with the next track
+        C.queueRemove(q, i); A().pause(); A().removeAttribute('src'); cur = null; emit('track'); // paused: just clear the player
+      } else { A().pause(); A().removeAttribute('src'); cur = null; emit('track'); }
+    }
+    emit('queue'); scheduleNextPrep(); saveSession(true);
+  }
+  async function purgeTracks(ids, forever) {
+    const set = new Set(ids.map(Number));
+    dropFromQueue(set);
+    let favChanged = false; for (const id of set) if (favs.delete(id)) favChanged = true;
+    if (favChanged) { ls.set('favs', [...favs]); emit('favs'); }
+    history = history.filter(e => !set.has(Number(e.id))); ls.set('history', history);
+    recentSeed = recentSeed.filter(id => !set.has(Number(id))); ls.set('recentSeed', recentSeed);
+    for (const id of set) { delete legacyPlays[id]; delete covers['tr:' + id]; if (forever) { delete meta[id]; delete edits[id]; } }
+    ls.set('legacyPlays', legacyPlays); ls.set('covers', covers); if (forever) { ls.set('meta', meta); ls.set('edits', edits); }
+    const touched = playlists.filter(p => p.trackIds.some(id => set.has(Number(id))));
+    if (touched.length) await savePlaylists(playlists.map(p => touched.includes(p) ? Object.assign({}, p, { trackIds: p.trackIds.filter(id => !set.has(Number(id))), updatedAt: Date.now() }) : p));
+    tracks = tracks.filter(t => !set.has(Number(t.id))); rebuildIndex(); bump(); emit('history'); updateSession();
+  }
+  /** Hide tracks from Music Pro. Files stay on the device. */
+  async function removeFromLibrary(ids) {
+    ids = cleanIds(ids); if (!ids.length) return { removed: [] };
+    ids.forEach(id => removed.add(id)); ls.set('removed', [...removed]);
+    await purgeTracks(ids, false); return { removed: ids };
+  }
+  const removedCount = () => removed.size;
+  async function restoreRemoved() { const n = removed.size; removed = new Set(); ls.set('removed', []); await loadLibrary({ quiet: true }); return n; }
+  /** Permanently delete audio files. Reports exactly what succeeded; nothing is claimed that Android did not confirm. */
+  async function deleteFiles(ids) {
+    ids = cleanIds(ids); const res = { requested: ids.length, deleted: [], failed: [], cancelled: false, unsupported: false, error: '' };
+    if (!ids.length) return res;
+    const mode = deleteMode(); if (!mode) { res.unsupported = true; res.failed = ids.slice(); return res; }
+    try {
+      if (mode === 'standalone') {
+        const r = await window.MusicV2Standalone.deleteTracks(ids);
+        res.deleted = (r?.deleted || []).map(Number).filter(id => ids.includes(id)); res.cancelled = !!r?.cancelled; res.error = r?.error || '';
+      } else {
+        for (const id of ids) {
+          try { const r = await window.SheeshPlatform.deleteMusicTrack(id); const gone = Array.isArray(r?.deleted) ? r.deleted.map(Number).includes(id) : r?.ok !== false; if (gone) res.deleted.push(id); } catch (e) { res.error = e?.message || String(e); }
+        }
+      }
+    } catch (e) { res.error = e?.message || String(e); logDiag('TRACK_DELETE_FAILED', res.error); }
+    res.failed = ids.filter(id => !res.deleted.includes(id));
+    if (res.deleted.length) await purgeTracks(res.deleted, true);
+    return res;
+  }
+
   window.__MusicPro = {
     C, root, ls, settings, setSetting, on, emit, toast, logDiag, diag,
     get tracks() { return tracks; }, get q() { return q; }, get cur() { return cur; }, get loadingId() { return loadingId; }, get lastError() { return lastError; }, get queueCtx() { return queueCtx; },
@@ -743,6 +808,7 @@
     ensureGraph, setEq, setEqOn, levels, hasAnalyser, audioSupported, EQ_BANDS, ctxResume,
     toggleFav, toggleFavArtist, togglePinAlbum, clearHistory, stats, resumeCandidates, resumeNow: () => { const c = resumeCandidates(); if (c) { restored = true; return toggle(); } },
     createPlaylist, addToPlaylist, removeFromPlaylist, reorderPlaylist, renamePlaylist, updatePl, deletePlaylist, duplicatePl, togglePinPl, queueToPlaylist, plById, savePlaylists,
+    removeFromLibrary, deleteFiles, restoreRemoved, removedCount, canDeleteFiles,
     editTrack, editAlbum, importFiles, importPlatform, formatReport, updateSession, saveSession, flushMeta,
     duplicates: () => C.findDuplicates(lib().views), sessionOwner: SESSION_OWNER
   };

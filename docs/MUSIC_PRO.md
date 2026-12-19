@@ -94,3 +94,21 @@ Shuffle (current track pinned, order restorable), repeat off/all/one, queue with
 * WMA and MIDI are not playable, AMR/AIFF/ALAC depend on the device.
 * Metadata edits are stored in Music Pro (non-destructive); audio files are never re-tagged.
 * Custom covers sync through the backup system, not through the server playlist snapshot (which only stores `hasCover`).
+
+
+## 1.1.0 — premium redesign, fixed bottom bars, deleting tracks
+
+**Layout contract.** The shell is a flex column: header · scrollable body · dock (mini player + navigation). The dock is a normal
+flex child, not an absolutely positioned overlay, so it always sits on the real bottom edge plus the safe-area inset, never moves
+when a page is short or long, and never hides the last list item. In the standalone Android app `#musicProView` is `position:fixed; inset:0`
+(the shared standalone stylesheet pinned it to `100dvh`, which can stay at the "keyboard open" height). `MainActivity` also applies one
+explicit inset policy (system bars + keyboard) so the WebView always matches the visible area.
+
+**Action sheets.** Every three-dot menu uses `actionSheet()` (contextual header, quick actions, grouped rows, danger zone, drag-to-dismiss,
+Android back closes it). Confirmations use a centered dialog (`openDialog`).
+
+**Remove vs delete.** `removeFromLibrary(ids)` hides tracks inside Music Pro only (restorable in Settings → Library). `deleteFiles(ids)` deletes the audio
+files through `MusicV2Standalone.deleteTracks` → `MusicLibraryPlugin.deleteTracks` (Android 11+: one system confirmation via
+`MediaStore.createDeleteRequest`; Android 10: per-file `RecoverableSecurityException`; Android 7–9: direct delete with `WRITE_EXTERNAL_STORAGE`) or the main app's
+`SheeshPlatform.deleteMusicTrack`. MediaStore is re-queried afterwards, so only files that are really gone are reported. Both paths clean playlists, favorites,
+history, queue (a deleted playing track skips to the next one) and covers. Removing a track from a playlist never touches the file.

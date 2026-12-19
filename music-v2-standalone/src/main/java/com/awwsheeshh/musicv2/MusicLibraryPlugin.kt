@@ -1,6 +1,8 @@
 package com.awwsheeshh.musicv2
 
 import android.Manifest
+import android.app.Activity
+import android.app.RecoverableSecurityException
 import android.content.ContentUris
 import android.content.Intent
 import android.content.ClipData
@@ -14,6 +16,7 @@ import android.os.Build
 import android.provider.MediaStore
 import android.util.Base64
 import androidx.core.content.ContextCompat
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -25,12 +28,13 @@ import java.io.ByteArrayOutputStream
 import java.io.FileInputStream
 import java.util.concurrent.Executors
 
-/** Read-only MediaStore access for the user's existing audio files. */
+/** MediaStore access for the user's existing audio files: read, share and (only after the user confirms) delete. */
 @CapacitorPlugin(
     name = "MusicLibrary",
     permissions = [
         Permission(alias = "audio", strings = [Manifest.permission.READ_MEDIA_AUDIO]),
-        Permission(alias = "legacyAudio", strings = [Manifest.permission.READ_EXTERNAL_STORAGE])
+        Permission(alias = "legacyAudio", strings = [Manifest.permission.READ_EXTERNAL_STORAGE]),
+        Permission(alias = "legacyWrite", strings = [Manifest.permission.WRITE_EXTERNAL_STORAGE])
     ]
 )
 class MusicLibraryPlugin : Plugin() {
@@ -217,6 +221,139 @@ class MusicLibraryPlugin : Plugin() {
         }
         return 0L
     }
+
+    /* ───────────── Deleting audio files ─────────────
+       Scoped storage (Android 10+) does not let an app delete another app's media silently. Android 11+ shows one
+       system confirmation for the whole batch (MediaStore.createDeleteRequest). Android 10 asks per file through
+       RecoverableSecurityException. Android 7–9 deletes directly with WRITE_EXTERNAL_STORAGE. After every path we
+       re-query MediaStore, so JavaScript only ever hears about files that are really gone. */
+    private class DeleteJob(
+        val callId: String,
+        val ids: List<Long>,
+        val deleted: MutableList<Long> = mutableListOf(),
+        val failed: MutableList<Long> = mutableListOf(),
+        var index: Int = 0,
+        var cancelled: Boolean = false,
+        var error: String = ""
+    )
+
+    @Volatile private var deleteJob: DeleteJob? = null
+
+    private fun trackUri(id: Long): Uri = ContentUris.withAppendedId(audioCollection(), id)
+
+    // A failed/null query is unknown, not proof that the user's file is gone.
+    private fun trackExists(uri: Uri): Boolean? = try {
+        context.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media._ID), null, null, null)?.use { it.moveToFirst() }
+    } catch (_: Exception) { null }
+
+    @PluginMethod
+    fun deleteTracks(call: PluginCall) {
+        if (!hasAudioPermission()) return call.reject("Allow Music and audio access before deleting audio files.")
+        if (deleteJob != null) return call.reject("Another delete request is still waiting for your confirmation.")
+        // Only Android 7–9 need the legacy write permission; do not request it
+        // together with read access on newer Android where it is not declared.
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissionForAlias("legacyWrite", call, "legacyWritePermissionCallback")
+            return
+        }
+        val raw = call.getArray("ids")
+        val ids = ArrayList<Long>()
+        if (raw != null) for (i in 0 until raw.length()) {
+            val v = raw.optLong(i, -1L)
+            if (v >= 0 && !ids.contains(v)) ids.add(v)
+        }
+        if (ids.isEmpty()) return call.reject("No audio tracks were selected.")
+        bridge.saveCall(call)
+        val job = DeleteJob(call.callbackId, ids)
+        deleteJob = job
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val sender = MediaStore.createDeleteRequest(context.contentResolver, ids.map { trackUri(it) }).intentSender
+                getActivity().startIntentSenderForResult(sender, REQUEST_DELETE, null, 0, 0, 0)
+            } catch (error: Exception) {
+                job.error = error.message ?: "Android could not open the delete confirmation."
+                job.failed.addAll(ids)
+                finishDelete(job)
+            }
+        } else {
+            stepLegacyDelete(job)
+        }
+    }
+
+    @PermissionCallback
+    private fun legacyWritePermissionCallback(call: PluginCall) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+            deleteTracks(call)
+        } else {
+            call.reject("Allow storage access to delete audio files on this Android version.")
+        }
+    }
+
+    /** Android 7–10: delete one file at a time; on Android 10 ask the user to approve a file when required. */
+    private fun stepLegacyDelete(job: DeleteJob) {
+        while (job.index < job.ids.size) {
+            val id = job.ids[job.index]
+            val uri = trackUri(id)
+            try {
+                val rows = context.contentResolver.delete(uri, null, null)
+                if (rows > 0 || trackExists(uri) == false) job.deleted.add(id) else job.failed.add(id)
+                job.index++
+            } catch (error: SecurityException) {
+                if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && error is RecoverableSecurityException) {
+                    try {
+                        getActivity().startIntentSenderForResult(error.userAction.actionIntent.intentSender, REQUEST_DELETE, null, 0, 0, 0)
+                        return // continue in onDeleteResult
+                    } catch (_: Exception) { /* fall through to failure */ }
+                }
+                job.error = "Android did not allow Music Pro to delete some files."
+                job.failed.add(id)
+                job.index++
+            } catch (error: Exception) {
+                job.error = error.message ?: "Could not delete a file."
+                job.failed.add(id)
+                job.index++
+            }
+        }
+        finishDelete(job)
+    }
+
+    /** Called by MainActivity.onActivityResult. Returns true when the result belonged to a delete request. */
+    fun onDeleteResult(requestCode: Int, resultCode: Int): Boolean {
+        if (requestCode != REQUEST_DELETE) return false
+        val job = deleteJob ?: return true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (resultCode == Activity.RESULT_OK) {
+                for (id in job.ids) if (trackExists(trackUri(id)) == false) job.deleted.add(id) else job.failed.add(id)
+            } else {
+                job.cancelled = true
+                job.failed.addAll(job.ids)
+            }
+            finishDelete(job)
+        } else if (resultCode == Activity.RESULT_OK) {
+            stepLegacyDelete(job) // retry the same file now that the user approved it
+        } else {
+            job.cancelled = true
+            job.failed.addAll(job.ids.drop(job.index))
+            finishDelete(job)
+        }
+        return true
+    }
+
+    private fun finishDelete(job: DeleteJob) {
+        deleteJob = null
+        val saved = bridge.getSavedCall(job.callId) ?: return
+        saved.resolve(
+            JSObject()
+                .put("deleted", JSArray(job.deleted))
+                .put("failed", JSArray(job.failed))
+                .put("cancelled", job.cancelled)
+                .put("error", job.error)
+        )
+        bridge.releaseCall(saved)
+    }
+
+    companion object { const val REQUEST_DELETE = 7311 }
 
     @PluginMethod
     fun shareTrack(call: PluginCall) {
