@@ -10,10 +10,37 @@ import androidx.activity.result.ActivityResult
 import org.json.JSONArray
 import org.json.JSONObject
 
-@CapacitorPlugin(name = "VideoMaster")
+@CapacitorPlugin(name = "VideoMaster", permissions = [
+    Permission(alias = "videos", strings = ["android.permission.READ_MEDIA_VIDEO"]),
+    Permission(alias = "legacy", strings = ["android.permission.READ_EXTERNAL_STORAGE"])
+])
 class VideoMasterPlugin : Plugin() {
     private val prefs get() = context.getSharedPreferences("video-master", 0)
     private fun entries(): JSONArray = try { JSONArray(prefs.getString("videos", "[]")) } catch (_: Exception) { JSONArray() }
+    private fun permission() = if (android.os.Build.VERSION.SDK_INT >= 33) "videos" else "legacy"
+    @PluginMethod fun scan(call: PluginCall) {
+        if (getPermissionState(permission()) != PermissionState.GRANTED) {
+            requestPermissionForAlias(permission(), call, "scanGranted"); return
+        }
+        scanGranted(call)
+    }
+    @PermissionCallback private fun scanGranted(call: PluginCall) {
+        if (getPermissionState(permission()) != PermissionState.GRANTED) { call.reject("Video access permission was denied"); return }
+        val arr = entries()
+        val base = android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        val projection = arrayOf("_id", "_display_name", "_size", "date_added")
+        try {
+            context.contentResolver.query(base, projection, null, null, null)?.use { c ->
+                while (c.moveToNext()) {
+                    val uri = android.content.ContentUris.withAppendedId(base, c.getLong(0)).toString()
+                    if ((0 until arr.length()).any { arr.optJSONObject(it)?.optString("uri") == uri }) continue
+                    arr.put(JSONObject().put("uri", uri).put("name", c.getString(1) ?: "Video").put("size", c.getLong(2)).put("added", c.getLong(3) * 1000))
+                }
+            }
+            prefs.edit().putString("videos", arr.toString()).apply()
+            list(call)
+        } catch (e: Exception) { call.reject("Unable to scan videos", e) }
+    }
     @PluginMethod fun list(call: PluginCall) { call.resolve(JSObject().put("videos", entries())) }
     @PluginMethod fun add(call: PluginCall) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
