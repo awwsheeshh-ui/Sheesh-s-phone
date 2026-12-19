@@ -110,6 +110,7 @@ repositories {
 }
 
 dependencies {
+    implementation 'org.videolan.android:libvlc-all:3.6.5'
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
