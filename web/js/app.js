@@ -1717,7 +1717,7 @@
     window.ShytphoneActiveApp = name;
     unmountLyfTodo();window.ShytphoneGoals?.unmountEmbedded?.();window.ShytphoneRecords?.close?.();window.ShytphoneRefocus?.close?.();window.SheeshLyfPro?.close?.();
     if(name!=='notes')closeSecretNotes();
-    [galleryView, galleryProView, griplyView, refocusProView, musicProView, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
+    [document.getElementById('videoMasterView'), galleryView, galleryProView, griplyView, refocusProView, musicProView, appStoreView, toolboxView, notesView, claudeJournalView, journal2View, lyfProView, todoView, widgetGalleryView, calculatorView, clockView, shytLyfView, settingsView, rumiHomeView, goalsView, refocusView, recordsView, manifestItView, nightmareView, browserView, rumiDailyView].forEach(v => v && v.classList.add('hidden'));    // The diagnostics screen keeps a native event subscription while open. Left
     // subscribed behind another view it became a second executor for tool calls
     // the chat was already answering, and two tool-result turns desynced the
     // conversation. Leaving any view drops it; the hub re-opens it per page.
@@ -1727,6 +1727,7 @@
     if (name === 'gallery') { galleryView?.classList.remove('hidden'); loadGallery(); }
     if (name === 'galleryPro') { galleryProView?.classList.remove('hidden'); window.GalleryProApp?.open?.(); }
     if (name === 'griply') { griplyView?.classList.remove('hidden'); window.GriplyApp?.open?.(); }
+    if (name === 'videoMaster') { document.getElementById('videoMasterView')?.classList.remove('hidden'); window.VideoMasterApp?.open(); }
     if (name === 'musicPro') { musicProView?.classList.remove('hidden'); window.ShytphoneMusicPro?.open(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
     if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
@@ -1805,6 +1806,7 @@
     const storeDet=document.getElementById('storeDetail');
     if(storeDet&&!storeDet.classList.contains('hidden')){storeDet.classList.add('hidden');return true}
     if (lyfProView && !lyfProView.classList.contains('hidden') && window.SheeshLyfPro?.back?.()) return true;
+    if (!document.getElementById('videoMasterView')?.classList.contains('hidden') && window.VideoMasterApp?.back?.()) return true;
     if (musicProView && !musicProView.classList.contains('hidden') && window.ShytphoneMusicPro?.back?.()) return true;
     if (griplyView && !griplyView.classList.contains('hidden') && window.GriplyApp?.back?.()) return true;
     if (claudeJournalView && !claudeJournalView.classList.contains('hidden') && window.ShytphoneClaudeJournal?.back?.()) return true;
