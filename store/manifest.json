@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-19T17:40:52Z",
+  "generatedAt": "2026-12-19T21:05:00Z",
   "apps": [
     {
       "id": "re-focus",
@@ -346,9 +346,10 @@
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/video-pro.svg",
       "screenshots": [],
       "changelog": [
-        "Initial standalone offline video player.",
-        "Browse local videos, organize local playlists, and play with subtitles, speed controls, and playback gestures.",
-        "No ads, network access, online streaming, or AI features."
+        "Browse videos already stored on your phone by folder, search, sort, list or grid.",
+        "Watch offline with speed, seek, audio and subtitle tracks, aspect-ratio controls, and playback gestures.",
+        "No ads, streaming, AI features, or network access.",
+        "Local playlists, favourites, recent videos, file information, and frame screenshots."
       ],
       "platforms": {
         "internal": {
@@ -357,13 +358,13 @@
           "packageUrl": null
         },
         "android": {
-          "available": false,
-          "status": "coming_soon",
+          "available": true,
+          "status": "available",
           "packageName": "com.awwsheeshh.videopro",
           "versionCode": 1,
           "minSdk": 24,
-          "apkUrl": null,
-          "sha256": null
+          "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/video-pro-v1.0.0/video-pro-android-v1.0.0.apk",
+          "sha256": "af9097a7dbb4cfd7670287aacbf918a8c4cb25548b7c3545e77cc2d3c4733c21"
         }
       }
     }
