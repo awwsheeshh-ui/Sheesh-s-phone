@@ -28,13 +28,13 @@ class VideoMasterPlugin : Plugin() {
         if (getPermissionState(permission()) != PermissionState.GRANTED) { call.reject("Video access permission was denied"); return }
         val arr = entries()
         val base = android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-        val projection = arrayOf("_id", "_display_name", "_size", "date_added")
+        val projection = if (android.os.Build.VERSION.SDK_INT >= 29) arrayOf("_id", "_display_name", "_size", "date_added", "relative_path") else arrayOf("_id", "_display_name", "_size", "date_added")
         try {
             context.contentResolver.query(base, projection, null, null, null)?.use { c ->
                 while (c.moveToNext()) {
                     val uri = android.content.ContentUris.withAppendedId(base, c.getLong(0)).toString()
                     if ((0 until arr.length()).any { arr.optJSONObject(it)?.optString("uri") == uri }) continue
-                    arr.put(JSONObject().put("uri", uri).put("name", c.getString(1) ?: "Video").put("size", c.getLong(2)).put("added", c.getLong(3) * 1000))
+                    arr.put(JSONObject().put("uri", uri).put("name", c.getString(1) ?: "Video").put("size", c.getLong(2)).put("added", c.getLong(3) * 1000).put("folder", if (c.columnCount > 4) c.getString(4) ?: "Videos" else "Videos"))
                 }
             }
             prefs.edit().putString("videos", arr.toString()).apply()
