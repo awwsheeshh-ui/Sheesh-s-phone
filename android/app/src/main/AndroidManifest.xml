@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
     <queries>
         <package android:name="com.shytphone.app" />
@@ -28,6 +30,8 @@
              it belongs inside <application>: AAPT rejects it at manifest level.
              Absent or refusing, the runtime falls back to the proven CPU path. -->
         <uses-native-library android:name="libOpenCL.so" android:required="false" />
+
+        <activity android:name=".VideoMasterPlayer" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
