@@ -1,12 +1,10 @@
 {
-  "version": "1.1.0",
-  "versionCode": 6,
+  "version": "1.1.1",
+  "versionCode": 7,
   "changelog": [
-    "A brand-new look for Music Pro: richer colors, smoother animations and artwork-based backgrounds.",
-    "The mini player and bottom navigation now always stay at the bottom of the screen.",
-    "You can now delete tracks, or remove them from your library, one at a time or many at once.",
-    "Every three-dot menu has been redesigned into a clean, organised sheet.",
-    "A simpler Home screen with quick access to your music, and a more organised Settings page.",
-    "Keeps your existing music, playlists, favorites and settings."
+    "Play and select songs directly while adding them to a playlist.",
+    "Improved player layout, navigation and artwork loading.",
+    "Search now offers library suggestions before typing.",
+    "Reduced scrolling redraws and removed the Home back button."
   ]
 }
