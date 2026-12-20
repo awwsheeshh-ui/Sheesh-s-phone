@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
         addButton(bar, "Folders", () -> { folder = null; render(); });
         addButton(bar, "All videos", () -> { folder = "*"; render(); });
         addButton(bar, "Continue", () -> { folder = "@resume"; render(); });
+        addButton(bar, "Favourites", () -> { folder = "@favourites"; render(); });
         addButton(bar, "Sort", this::chooseSort);
         addButton(bar, "Refresh", this::requestOrScan);
         if (Build.VERSION.SDK_INT >= 34) addButton(bar, "Access", this::requestSelectedAccess);
@@ -78,6 +79,12 @@ public class MainActivity extends Activity {
             else {
                 Video item = shown.get(index);
                 Intent intent = new Intent(this, PlayerActivity.class).setData(item.uri);
+                ArrayList<String> queue = new ArrayList<>();
+                int start = Math.max(0, Math.min(index - 200, shown.size() - 400));
+                int end = Math.min(shown.size(), start + 400);
+                for (int i = start; i < end; i++) queue.add(shown.get(i).uri.toString());
+                intent.putStringArrayListExtra("queue", queue);
+                intent.putExtra("queueIndex", index - start);
                 startActivity(intent);
             }
         });
@@ -181,9 +188,11 @@ public class MainActivity extends Activity {
             for (Video v : videos) if (v.name.toLowerCase(Locale.ROOT).contains(term) || v.folder.toLowerCase(Locale.ROOT).contains(term)) counts.put(v.folder, counts.getOrDefault(v.folder, 0) + 1);
             for (String name : counts.keySet()) { shownFolders.add(name); labels.add(name + "  ·  " + counts.get(name) + " videos"); }
         } else {
+            java.util.Set<String> savedFavourites = folder.equals("@favourites") ? favourites() : java.util.Collections.emptySet();
             for (Video v : videos) {
                 boolean inFolder = folder.equals("*") || folder.equals(v.folder)
-                        || (folder.equals("@resume") && getSharedPreferences("video_master", MODE_PRIVATE).getLong("position:" + v.uri, 0) > 0);
+                        || (folder.equals("@resume") && getSharedPreferences("video_master", MODE_PRIVATE).getLong("position:" + v.uri, 0) > 0)
+                        || (folder.equals("@favourites") && savedFavourites.contains(v.uri.toString()));
                 if (inFolder && v.name.toLowerCase(Locale.ROOT).contains(term)) shown.add(v);
             }
             int sort = getPreferences(MODE_PRIVATE).getInt("sort", 1);
@@ -195,21 +204,31 @@ public class MainActivity extends Activity {
             for (Video v : shown) labels.add(v.name + "\n" + duration(v.duration));
         }
         adapter.clear(); adapter.addAll(labels); adapter.notifyDataSetChanged();
-        status.setText((folder == null ? "Folders" : folder.equals("*") ? "All videos" : folder.equals("@resume") ? "Continue watching" : folder) + " · " + labels.size() + (Build.VERSION.SDK_INT >= 34 && !granted(Manifest.permission.READ_MEDIA_VIDEO) && hasAccess() ? " · selected access" : ""));
+        status.setText((folder == null ? "Folders" : folder.equals("*") ? "All videos" : folder.equals("@resume") ? "Continue watching" : folder.equals("@favourites") ? "Favourites" : folder) + " · " + labels.size() + (Build.VERSION.SDK_INT >= 34 && !granted(Manifest.permission.READ_MEDIA_VIDEO) && hasAccess() ? " · selected access" : ""));
+    }
+    private java.util.Set<String> favourites() {
+        return new java.util.HashSet<>(getSharedPreferences("video_master", MODE_PRIVATE)
+            .getStringSet("favourites", java.util.Collections.emptySet()));
     }
     private void showVideoActions(Video item) {
-        String[] actions = {"Details", "Share"};
+        boolean favourite = favourites().contains(item.uri.toString());
+        String[] actions = {"Details", "Share", favourite ? "Remove from favourites" : "Add to favourites"};
         new AlertDialog.Builder(this).setTitle(item.name).setItems(actions, (dialog, which) -> {
             if (which == 0) {
                 new AlertDialog.Builder(this).setTitle("Video details")
                     .setMessage("Name: " + item.name + "\nFolder: " + item.folder + "\nDuration: " + duration(item.duration)
                         + "\nSize: " + android.text.format.Formatter.formatFileSize(this, Math.max(0, item.size)))
                     .setPositiveButton("OK", null).show();
-            } else {
+            } else if (which == 1) {
                 Intent send = new Intent(Intent.ACTION_SEND).setType("video/*")
                     .putExtra(Intent.EXTRA_STREAM, item.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 try { startActivity(Intent.createChooser(send, "Share video")); }
                 catch (android.content.ActivityNotFoundException e) { status.setText("No app is available for sharing."); }
+            } else {
+                java.util.Set<String> saved = favourites();
+                if (favourite) saved.remove(item.uri.toString()); else saved.add(item.uri.toString());
+                getSharedPreferences("video_master", MODE_PRIVATE).edit().putStringSet("favourites", saved).apply();
+                render();
             }
         }).show();
     }

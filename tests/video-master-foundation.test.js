@@ -32,3 +32,14 @@ test('player releases on stop and persists supported settings and positions', ()
   assert.match(player, /ACTION_OPEN_DOCUMENT/);
   assert.match(player, /clearOverridesOfType\(type\)/);
 });
+
+test('development source retains offline gesture, queue and favourite paths', () => {
+  assert.match(library, /putStringSet\("favourites"/);
+  assert.match(library, /putStringArrayListExtra\("queue"/);
+  assert.match(player, /changeVideo\(-1\)/);
+  assert.match(player, /changeVideo\(1\)/);
+  assert.match(player, /getBoolean\("gestures", true\)/);
+  assert.match(player, /setStreamVolume\(AudioManager\.STREAM_MUSIC/);
+  assert.match(player, /attrs\.screenBrightness/);
+  assert.match(player, /setUseController\(!locked\)/);
+});

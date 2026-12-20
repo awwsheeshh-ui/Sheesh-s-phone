@@ -40,6 +40,26 @@ jobs:
             echo "::error title=Repository tests::npm test exited with status $test_status"
           fi
           [ "$check_status" -eq 0 ] && [ "$test_status" -eq 0 ]
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Prepare Android project
+        run: npx cap sync android
+      - name: Compile Video Master with diagnostics
+        shell: bash
+        run: |
+          set +e
+          (cd android && ./gradlew :video-master-standalone:assembleDebug --console=plain) > /tmp/video-master-gradle.log 2>&1
+          build_status=$?
+          if [ "$build_status" -ne 0 ]; then
+            while IFS= read -r line; do
+              line=${line//'%'/'%25'}; line=${line//$'\r'/'%0D'}; line=${line//$'\n'/'%0A'}
+              echo "::error title=Android build::$line"
+            done < <(tail -60 /tmp/video-master-gradle.log)
+          fi
+          exit "$build_status"
   build:
     uses: ./.github/workflows/reusable-android-build.yml
     permissions:
