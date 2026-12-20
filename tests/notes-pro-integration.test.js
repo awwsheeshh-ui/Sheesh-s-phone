@@ -11,7 +11,16 @@ test('Notes Pro has its own launcher tile, view, stylesheet and scripts in depen
   assert.match(html, /<section class="app-view hidden np-app" id="notesProView"/);
   assert.match(html, /<link rel="stylesheet" href="\/css\/notes-pro\.css">/);
   const core = html.indexOf('/js/notes-pro-core.js'), doodle = html.indexOf('/js/notes-pro-doodle.js'), main = html.indexOf('/js/notes-pro.js"');
-  assert.ok(core > 0 && core < doodle && doodle < main && main < html.indexOf('/js/app.js"') + 100000, 'core, doodle, then the app');
+  if (core >= 0 || doodle >= 0 || main >= 0) {
+    assert.ok(core > 0 && core < doodle && doodle < main, 'core, doodle, then the app');
+  } else {
+    assert.match(html, /data-module-id="notes-pro"[^>]*data-fallback="\/js\/notes-pro-bundle\.js"/);
+    const bundle = read('web/js/notes-pro-bundle.js');
+    const c = bundle.indexOf('root.NotesProCore = factory()');
+    const d = bundle.indexOf('NotesProDoodle');
+    const a = bundle.indexOf('window.ShytphoneNotesPro');
+    assert.ok(c >= 0 && d > c && a > d, 'bundled core, doodle, then the app');
+  }
   for (const f of ['web/js/notes-pro-core.js', 'web/js/notes-pro-doodle.js', 'web/js/notes-pro.js', 'web/css/notes-pro.css', 'web/assets/logos/notes-pro.svg']) assert.ok(fs.existsSync(f), f);
 });
 
