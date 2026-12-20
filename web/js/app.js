@@ -1218,7 +1218,7 @@
   const storeAppIcon=a=>{const logo=storeIconSrc(a);return logo?'<img class="store-app-logo" src="'+escapeHtml(logo)+'" alt="" loading="lazy">':a?.iconUrl?'<img class="store-app-logo" src="'+escapeHtml(a.iconUrl)+'" alt="" loading="lazy">':storeIcon(a.route)};
   /* Catalog id -> in-phone route. An app that exists in both places is listed
      once: the in-phone app carries its Android edition. */
-  const StoreRoutes={'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare','music-v2':'musicPro','toolbox':'toolbox','notes':'notes','refocus-pro':'refocusPro','griply':'griply'};
+  const StoreRoutes={'notes-pro':'notesPro','re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare','music-v2':'musicPro','toolbox':'toolbox','notes':'notes','refocus-pro':'refocusPro','griply':'griply'};
   const storeCatalog={
     gallery:{category:'Personal',tone:['#70d7c0','#278c91'],tagline:'A private home for your photos.',description:'Keep your personal photos together, browse them in a calm grid, and sync your gallery with your Shytphone bot.',highlights:['Calm, browsable photo grid','Syncs with your Shytphone bot','All your photos in one place']},
     journal2:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'New',tagline:'A journal you flip through day by day.',description:'Covers with your own text, a default page for every journal, and pages that open on this week\'s Monday with a real page turn.',highlights:['Cover designs with custom text','One default page for every new day','Page number and day on every page']},
@@ -1271,6 +1271,9 @@
   function storeModuleNeedsUpdate(a){
     const spec=a?.moduleUpdate;if(!spec?.id||!spec.version||!spec.url||!spec.sha256)return false;
     let cached=false;try{const value=JSON.parse(localStorage.getItem('shytphone:shytstore:module:'+spec.id+':v1')||'null');cached=value?.schemaVersion===1&&value?.appId===spec.id&&value?.version===spec.version&&typeof value?.assets?.js==='string'&&typeof value?.assets?.css==='string'}catch(_){}
+    // A bundled module at the catalog version is already available; do not
+    // mislabel its first install as an update merely because no cache exists.
+    if(!cached && storeModuleVersion(spec.id)===spec.version)return false;
     if(!cached)return true;
     const parts=v=>String(v||'0').split(/[.+-]/).slice(0,3).map(x=>Number.parseInt(x,10)||0),current=parts(storeModuleVersion(spec.id)),remote=parts(spec.version);
     for(let i=0;i<3;i++){if(remote[i]!==current[i])return remote[i]>current[i]}return false;
