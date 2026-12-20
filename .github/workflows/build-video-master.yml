@@ -1,0 +1,28 @@
+name: Build Video Master development APK
+on:
+  pull_request:
+    paths:
+      - 'video-master-standalone/**'
+      - 'android/settings.gradle'
+      - 'android/build.gradle'
+      - 'android/variables.gradle'
+      - '.github/workflows/build-video-master.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: ./.github/workflows/reusable-android-build.yml
+    permissions:
+      contents: read
+    with:
+      release: false
+      sign: false
+      gradle-tasks: ':video-master-standalone:assembleDebug'
+      fallback-gradle-tasks: ':video-master-standalone:assembleDebug'
+      run-repo-checks: true
+      cap-sync: true
+      apk-glob: 'video-master-standalone/build/outputs/apk'
+      apk-package-name: 'com.awwsheeshh.videomaster'
+      apk-expected-label: 'Video Master (development)'
+      artifact-name: 'video-master-development-apk'

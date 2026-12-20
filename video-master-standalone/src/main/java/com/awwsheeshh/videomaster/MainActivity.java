@@ -2,6 +2,7 @@ package com.awwsheeshh.videomaster;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ContentUris;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -10,106 +11,187 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.View;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
+import android.widget.ListView;
 import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.ArrayList;
 
-/** Small offline library foundation; the reference UI and settings are not yet implemented. */
+/** Offline MediaStore browser. No network or external storage write permission is required. */
 public class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private LinearLayout list;
+    private final ArrayList<Video> videos = new ArrayList<>();
+    private final ArrayList<Video> shown = new ArrayList<>();
+    private final ArrayList<String> shownFolders = new ArrayList<>();
+    private ArrayAdapter<String> adapter;
     private TextView status;
+    private EditText search;
+    private String folder;
     private int scanGeneration;
+    private boolean firstStart = true;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state != null) folder = state.getString("folder");
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(24, 24, 24, 24);
+        root.setPadding(dp(12), dp(12), dp(12), 0);
+        root.setBackgroundColor(0xff080a0e);
         TextView title = new TextView(this);
-        title.setText("Video Master · development");
-        title.setTextSize(22);
+        title.setText("Video Master · development"); title.setTextSize(22); title.setTextColor(-1);
         root.addView(title);
-        status = new TextView(this);
-        root.addView(status);
-        Button refresh = new Button(this);
-        refresh.setText("Grant access / refresh");
-        refresh.setOnClickListener(v -> requestOrScan());
-        root.addView(refresh);
-        ScrollView scroll = new ScrollView(this);
-        list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(list);
-        root.addView(scroll);
+        LinearLayout bar = new LinearLayout(this);
+        addButton(bar, "Folders", () -> { folder = null; render(); });
+        addButton(bar, "All videos", () -> { folder = "*"; render(); });
+        addButton(bar, "Sort", this::chooseSort);
+        addButton(bar, "Refresh", this::requestOrScan);
+        if (Build.VERSION.SDK_INT >= 34) addButton(bar, "Access", this::requestSelectedAccess);
+        android.widget.HorizontalScrollView barScroll = new android.widget.HorizontalScrollView(this);
+        barScroll.addView(bar); root.addView(barScroll);
+        search = new EditText(this);
+        search.setSingleLine(true); search.setHint("Search local videos"); search.setTextColor(-1); search.setHintTextColor(0xff9a9a9a);
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            public void onTextChanged(CharSequence s, int start, int before, int count) { render(); }
+            public void afterTextChanged(Editable s) { }
+        });
+        root.addView(search);
+        status = new TextView(this); status.setTextColor(0xffbbbbbb); root.addView(status);
+        ListView list = new ListView(this);
+        adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>());
+        list.setAdapter(adapter);
+        list.setOnItemClickListener((parent, view, index, id) -> {
+            if (folder == null) { folder = shownFolders.get(index); render(); }
+            else {
+                Video item = shown.get(index);
+                Intent intent = new Intent(this, PlayerActivity.class).setData(item.uri);
+                startActivity(intent);
+            }
+        });
+        root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         requestOrScan();
     }
-
-    private String permission() {
-        return Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_VIDEO : Manifest.permission.READ_EXTERNAL_STORAGE;
+    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+    private void addButton(LinearLayout bar, String text, Runnable action) {
+        Button b = new Button(this); b.setText(text); b.setOnClickListener(v -> action.run()); bar.addView(b);
     }
-
+    @Override protected void onStart() {
+        super.onStart();
+        if (firstStart) firstStart = false;
+        else if (hasAccess()) scan();
+        else { scanGeneration++; videos.clear(); render(); status.setText("Video access is needed. Use Refresh to grant it."); }
+    }
+    @Override protected void onSaveInstanceState(Bundle state) { state.putString("folder", folder); super.onSaveInstanceState(state); }
+    @Override public void onBackPressed() { if (folder != null) { folder = null; render(); } else super.onBackPressed(); }
+    private boolean granted(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+    private boolean hasAccess() {
+        if (Build.VERSION.SDK_INT >= 34) return granted(Manifest.permission.READ_MEDIA_VIDEO) || granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED);
+        if (Build.VERSION.SDK_INT >= 33) return granted(Manifest.permission.READ_MEDIA_VIDEO);
+        return granted(Manifest.permission.READ_EXTERNAL_STORAGE);
+    }
+    private void requestSelectedAccess() {
+        if (Build.VERSION.SDK_INT >= 34) requestPermissions(new String[]{Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED}, 1);
+    }
     private void requestOrScan() {
-        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(permission()) != PackageManager.PERMISSION_GRANTED) {
-            list.removeAllViews();
-            status.setText("Video access is needed to show the local library.");
-            requestPermissions(new String[]{permission()}, 1);
-        } else scan();
+        if (hasAccess()) { scan(); return; }
+        scanGeneration++; videos.clear(); render();
+        status.setText("Video access is needed to show the local library.");
+        if (Build.VERSION.SDK_INT >= 34) requestPermissions(new String[]{Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED}, 1);
+        else if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.READ_MEDIA_VIDEO}, 1);
+        else requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, 1);
     }
-
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
         if (request != 1) return;
-        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) scan();
+        if (hasAccess()) scan();
         else status.setText("Video access denied. Grant it in system settings to browse the library.");
     }
-
     private void scan() {
         final int generation = ++scanGeneration;
-        list.removeAllViews();
         status.setText("Scanning local videos…");
         worker.execute(() -> {
-            ArrayList<Video> videos = new ArrayList<>();
+            ArrayList<Video> found = new ArrayList<>();
             String error = null;
             try {
-                Uri collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
-                String[] columns = {MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME};
-                try (Cursor cursor = getContentResolver().query(collection, columns, null, null, MediaStore.Video.Media.DATE_ADDED + " DESC")) {
-                    if (cursor == null) throw new IllegalStateException("MediaStore returned no result");
-                    int id = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID);
-                    int name = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME);
-                    while (cursor.moveToNext()) videos.add(new Video(ContentUris.withAppendedId(collection, cursor.getLong(id)), cursor.getString(name)));
-                }
+                if (Build.VERSION.SDK_INT >= 29) {
+                    Set<String> volumes = MediaStore.getExternalVolumeNames(this);
+                    for (String volume : volumes) scanVolume(MediaStore.Video.Media.getContentUri(volume), found);
+                } else scanVolume(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, found);
             } catch (Exception e) { error = "Could not read the local library. Check permissions and refresh."; }
             final String message = error;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || generation != scanGeneration) return;
-                list.removeAllViews();
-                if (message != null) { status.setText(message); return; }
-                status.setText(videos.isEmpty() ? "No local videos found." : videos.size() + " local videos");
-                for (Video video : videos) {
-                    Button item = new Button(this);
-                    item.setText(video.name == null ? "Untitled video" : video.name);
-                    item.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                    item.setOnClickListener(v -> {
-                        Intent intent = new Intent(this, PlayerActivity.class);
-                        intent.setData(video.uri);
-                        startActivity(intent);
-                    });
-                    list.addView(item);
-                }
+                videos.clear();
+                if (message != null) { render(); status.setText(message); return; }
+                videos.addAll(found); render();
             });
         });
     }
-
+    private void scanVolume(Uri collection, List<Video> out) {
+        ArrayList<String> cols = new ArrayList<>();
+        cols.add(MediaStore.Video.Media._ID); cols.add(MediaStore.Video.Media.DISPLAY_NAME);
+        cols.add(MediaStore.Video.Media.DATE_ADDED); cols.add(MediaStore.Video.Media.DURATION); cols.add(MediaStore.Video.Media.SIZE);
+        if (Build.VERSION.SDK_INT >= 29) cols.add(MediaStore.Video.Media.RELATIVE_PATH);
+        String selection = Build.VERSION.SDK_INT >= 29 ? MediaStore.MediaColumns.IS_PENDING + "=0" : null;
+        try (Cursor c = getContentResolver().query(collection, cols.toArray(new String[0]), selection, null, null)) {
+            if (c == null) throw new IllegalStateException("MediaStore returned no cursor");
+            while (c.moveToNext()) {
+                String path = Build.VERSION.SDK_INT >= 29 ? c.getString(5) : "";
+                String name = c.getString(1);
+                out.add(new Video(ContentUris.withAppendedId(collection, c.getLong(0)), name == null ? "Untitled video" : name,
+                        path == null || path.isEmpty() ? "Internal storage" : path, c.getLong(2), c.getLong(3), c.getLong(4)));
+            }
+        }
+    }
+    private void chooseSort() {
+        String[] choices = {"Name", "Newest", "Duration", "Size"};
+        int selected = getPreferences(MODE_PRIVATE).getInt("sort", 1);
+        new AlertDialog.Builder(this).setTitle("Sort videos").setSingleChoiceItems(choices, selected, (dialog, which) -> {
+            getPreferences(MODE_PRIVATE).edit().putInt("sort", which).apply(); dialog.dismiss(); render();
+        }).setNegativeButton("Cancel", null).show();
+    }
+    private void render() {
+        if (adapter == null) return;
+        String term = search.getText().toString().trim().toLowerCase(Locale.ROOT);
+        ArrayList<String> labels = new ArrayList<>(); shown.clear(); shownFolders.clear();
+        if (folder == null) {
+            java.util.TreeMap<String, Integer> counts = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            for (Video v : videos) if (v.name.toLowerCase(Locale.ROOT).contains(term) || v.folder.toLowerCase(Locale.ROOT).contains(term)) counts.put(v.folder, counts.getOrDefault(v.folder, 0) + 1);
+            for (String name : counts.keySet()) { shownFolders.add(name); labels.add(name + "  ·  " + counts.get(name) + " videos"); }
+        } else {
+            for (Video v : videos) if ((folder.equals("*") || folder.equals(v.folder)) && v.name.toLowerCase(Locale.ROOT).contains(term)) shown.add(v);
+            int sort = getPreferences(MODE_PRIVATE).getInt("sort", 1);
+            Comparator<Video> byName = (a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.name, b.name);
+            if (sort == 0) shown.sort(byName);
+            else if (sort == 2) shown.sort((a, b) -> Long.compare(b.duration, a.duration));
+            else if (sort == 3) shown.sort((a, b) -> Long.compare(b.size, a.size));
+            else shown.sort((a, b) -> Long.compare(b.date, a.date));
+            for (Video v : shown) labels.add(v.name + "\n" + duration(v.duration));
+        }
+        adapter.clear(); adapter.addAll(labels); adapter.notifyDataSetChanged();
+        status.setText((folder == null ? "Folders" : folder.equals("*") ? "All videos" : folder) + " · " + labels.size() + (Build.VERSION.SDK_INT >= 34 && !granted(Manifest.permission.READ_MEDIA_VIDEO) && hasAccess() ? " · selected access" : ""));
+    }
+    private static String duration(long ms) {
+        long sec = Math.max(ms, 0) / 1000; return String.format(Locale.ROOT, "%d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60);
+    }
     @Override protected void onDestroy() { scanGeneration++; worker.shutdownNow(); super.onDestroy(); }
     private static final class Video {
-        final Uri uri; final String name;
-        Video(Uri uri, String name) { this.uri = uri; this.name = name; }
+        final Uri uri; final String name, folder; final long date, duration, size;
+        Video(Uri uri, String name, String folder, long date, long duration, long size) {
+            this.uri = uri; this.name = name; this.folder = folder; this.date = date; this.duration = duration; this.size = size;
+        }
     }
 }
