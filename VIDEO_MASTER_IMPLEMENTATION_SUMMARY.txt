@@ -1,11 +1,11 @@
-VIDEO MASTER — DEVELOPMENT FOUNDATION / NOT RELEASE READY
+VIDEO MASTER — DEVELOPMENT BUILD / NOT RELEASE READY
 
 Reference location confirmed by user: Omnitrix- main at d9300bf7626325a1010e16c7f12b4b493cff20b5. All 46 PDF pages were visually inspected. Both silent recordings were visually sampled at one frame per second throughout their full durations; continuous visual review was not performed and short interactions may have been missed. See docs/VIDEO_MASTER_REFERENCE_CHECKLIST.md for the inventory and unfinished checklist.
 
-A separate development-only Android package has been started under video-master-standalone/. Its source requests video access, lists local MediaStore videos, and opens content URIs in a basic platform VideoView. This is not the MX Player reference interface and has not been built or tested on a device. It has no launcher or Shytstore integration, published APK, or release. Existing Video Pro is separate and was not replaced.
+The separate development-only video-master-standalone/ package implements a MediaStore browser (folders, search, sorting, continue watching, details and sharing) and a Media3 local player with basic controls, speed, aspect, track selection and external subtitle selection. It saves playback positions and some player settings. These are source implementations, not claims of device-verified functionality or reference parity. Existing Video Pro is separate and was not replaced.
 
-Outstanding: reference parity, robust scoped-storage permissions including Android 14 selected access, library and editing features, durable preferences/history/resume, audio and subtitle controls, gestures, player lifecycle, launcher and verified standalone store integration, tests and physical-device QA. Do not distribute this foundation as the completed product.
+Outstanding: full reference UI and interactions, library management and thumbnails, gestures and lock, full audio/subtitle features and settings, launcher and Shytstore integration, verified signed APK, comprehensive Android build and device QA. Do not distribute this development build as the completed product. No release or automatic merge has occurred.
 
-Verification: npm run check passed; npm test did not finish in the command window and has no final result. Android build failed before starting because Java is missing; adb and device testing are unavailable. Earlier PR CI passed only on the inventory commit. No automatic merge or release was performed.
+Verification: npm run check and three source-level safeguards passed locally. These do not test Android behavior. The full test run and dedicated Android CI status should be checked in PR #156. The local Android build could not start because Java is missing; adb and device testing are unavailable.
 
 Build when an Android SDK and JDK 17 are available: cd android && ./gradlew :video-master-standalone:assembleDebug

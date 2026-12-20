@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         addButton(bar, "Folders", () -> { folder = null; render(); });
         addButton(bar, "All videos", () -> { folder = "*"; render(); });
+        addButton(bar, "Continue", () -> { folder = "@resume"; render(); });
         addButton(bar, "Sort", this::chooseSort);
         addButton(bar, "Refresh", this::requestOrScan);
         if (Build.VERSION.SDK_INT >= 34) addButton(bar, "Access", this::requestSelectedAccess);
@@ -79,6 +80,10 @@ public class MainActivity extends Activity {
                 Intent intent = new Intent(this, PlayerActivity.class).setData(item.uri);
                 startActivity(intent);
             }
+        });
+        list.setOnItemLongClickListener((parent, view, index, id) -> {
+            if (folder == null || index >= shown.size()) return false;
+            showVideoActions(shown.get(index)); return true;
         });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
@@ -145,11 +150,15 @@ public class MainActivity extends Activity {
         cols.add(MediaStore.Video.Media._ID); cols.add(MediaStore.Video.Media.DISPLAY_NAME);
         cols.add(MediaStore.Video.Media.DATE_ADDED); cols.add(MediaStore.Video.Media.DURATION); cols.add(MediaStore.Video.Media.SIZE);
         if (Build.VERSION.SDK_INT >= 29) cols.add(MediaStore.Video.Media.RELATIVE_PATH);
+        else cols.add(MediaStore.Video.Media.DATA);
         String selection = Build.VERSION.SDK_INT >= 29 ? MediaStore.MediaColumns.IS_PENDING + "=0" : null;
         try (Cursor c = getContentResolver().query(collection, cols.toArray(new String[0]), selection, null, null)) {
             if (c == null) throw new IllegalStateException("MediaStore returned no cursor");
             while (c.moveToNext()) {
-                String path = Build.VERSION.SDK_INT >= 29 ? c.getString(5) : "";
+                String path = c.getString(5);
+                if (Build.VERSION.SDK_INT < 29 && path != null) {
+                    int slash = path.lastIndexOf('/'); path = slash < 0 ? "" : path.substring(0, slash + 1);
+                }
                 String name = c.getString(1);
                 out.add(new Video(ContentUris.withAppendedId(collection, c.getLong(0)), name == null ? "Untitled video" : name,
                         path == null || path.isEmpty() ? "Internal storage" : path, c.getLong(2), c.getLong(3), c.getLong(4)));
@@ -172,7 +181,11 @@ public class MainActivity extends Activity {
             for (Video v : videos) if (v.name.toLowerCase(Locale.ROOT).contains(term) || v.folder.toLowerCase(Locale.ROOT).contains(term)) counts.put(v.folder, counts.getOrDefault(v.folder, 0) + 1);
             for (String name : counts.keySet()) { shownFolders.add(name); labels.add(name + "  ·  " + counts.get(name) + " videos"); }
         } else {
-            for (Video v : videos) if ((folder.equals("*") || folder.equals(v.folder)) && v.name.toLowerCase(Locale.ROOT).contains(term)) shown.add(v);
+            for (Video v : videos) {
+                boolean inFolder = folder.equals("*") || folder.equals(v.folder)
+                        || (folder.equals("@resume") && getSharedPreferences("video_master", MODE_PRIVATE).getLong("position:" + v.uri, 0) > 0);
+                if (inFolder && v.name.toLowerCase(Locale.ROOT).contains(term)) shown.add(v);
+            }
             int sort = getPreferences(MODE_PRIVATE).getInt("sort", 1);
             Comparator<Video> byName = (a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.name, b.name);
             if (sort == 0) shown.sort(byName);
@@ -182,7 +195,23 @@ public class MainActivity extends Activity {
             for (Video v : shown) labels.add(v.name + "\n" + duration(v.duration));
         }
         adapter.clear(); adapter.addAll(labels); adapter.notifyDataSetChanged();
-        status.setText((folder == null ? "Folders" : folder.equals("*") ? "All videos" : folder) + " · " + labels.size() + (Build.VERSION.SDK_INT >= 34 && !granted(Manifest.permission.READ_MEDIA_VIDEO) && hasAccess() ? " · selected access" : ""));
+        status.setText((folder == null ? "Folders" : folder.equals("*") ? "All videos" : folder.equals("@resume") ? "Continue watching" : folder) + " · " + labels.size() + (Build.VERSION.SDK_INT >= 34 && !granted(Manifest.permission.READ_MEDIA_VIDEO) && hasAccess() ? " · selected access" : ""));
+    }
+    private void showVideoActions(Video item) {
+        String[] actions = {"Details", "Share"};
+        new AlertDialog.Builder(this).setTitle(item.name).setItems(actions, (dialog, which) -> {
+            if (which == 0) {
+                new AlertDialog.Builder(this).setTitle("Video details")
+                    .setMessage("Name: " + item.name + "\nFolder: " + item.folder + "\nDuration: " + duration(item.duration)
+                        + "\nSize: " + android.text.format.Formatter.formatFileSize(this, Math.max(0, item.size)))
+                    .setPositiveButton("OK", null).show();
+            } else {
+                Intent send = new Intent(Intent.ACTION_SEND).setType("video/*")
+                    .putExtra(Intent.EXTRA_STREAM, item.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try { startActivity(Intent.createChooser(send, "Share video")); }
+                catch (android.content.ActivityNotFoundException e) { status.setText("No app is available for sharing."); }
+            }
+        }).show();
     }
     private static String duration(long ms) {
         long sec = Math.max(ms, 0) / 1000; return String.format(Locale.ROOT, "%d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60);

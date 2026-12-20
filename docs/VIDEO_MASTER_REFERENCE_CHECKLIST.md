@@ -30,7 +30,7 @@
 
 ## Reference-to-implementation checklist
 
-A separate development-only standalone foundation has been added: a MediaStore video list and a platform VideoView player. It is not reference parity or a finished app, and has not been built or tested on a device. A check mark requires functional implementation and verification, not merely a control in a screenshot.
+A separate development-only standalone foundation has been added with a MediaStore browser and Media3 player. It is not reference parity or a finished app, and has not been verified on a device. A check mark requires functional implementation and verification, not merely a control in a screenshot.
 
 - [ ] Continuous visual recording review including timing, gestures and transitions; reconcile against all 46 PDF pages. The user confirmed there is no audio.
 - [ ] Local library: discovery, permission/revocation, folders, thumbnails, durations, progress, list/grid, search, refresh, sort, selection, information, rename, confirmed deletion, sharing, history and durable resume.
@@ -47,6 +47,7 @@ At `Sheesh-s-phone` main `2033a32b63d7a6b011537df15c78836005b19e1b`, a separate 
 
 ## Foundation scope and known gaps
 
-- `video-master-standalone/` is a separate development package (`com.awwsheeshh.videomaster`); no existing app is changed. It requests local video permission, queries MediaStore on a worker and opens content URIs in a basic platform VideoView with system controls. This is source code only; playback, permissions, rotation and error handling have not been verified on Android.
-- The foundation lacks the reference appearance, folders, search, sort, thumbnails, durable resume and settings, advanced playback/gestures, track and external subtitle controls, robust lifecycle, Android 14 selected-media support, launcher and Shytstore integration. It is not ready for users or a release.
-- Local `npm run check` passed. `npm test` did not finish within the 180-second command window; the output reached test 559 without a final summary. The Android debug build could not start because Java is unavailable; adb/device testing is also unavailable. The earlier PR CI passed for the inventory-only commit, not this new code.
+- `video-master-standalone/` is a separate development package (`com.awwsheeshh.videomaster`); existing Video Pro is not modified. The source implements MediaStore scans by volume, local folder/all/continue views, search, sorting, information and sharing, plus Android 14 selected-media permission handling. Android behavior has not been verified on a device.
+- The Media3 player source implements local content URI playback, built-in playback controls, audio focus and noisy-headphone handling, speed, aspect, embedded audio/subtitle selection, SRT/VTT/SSA/ASS document selection, and durable speed/aspect/resume preferences and positions. Actual format support depends on the device and Media3; these paths have not been exercised on Android.
+- Missing: full reference appearance and interactions; thumbnails and complete library management; playlists/favourites; gesture and lock controls; full track/subtitle styling and timing; all reference settings; detailed lifecycle validation; launcher and Shytstore integration; signed release and device QA. The foundation is not ready for users or a release.
+- `tests/video-master-foundation.test.js` contains source-level safeguards only, not Android functional tests. A separate PR workflow builds the debug module. Local JDK and adb are unavailable. Check the PR for the latest CI result; no device tests have been performed.
