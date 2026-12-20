@@ -26,6 +26,15 @@
         "web/js/griply-app.js"
       ],
       "stylesheet": "web/css/griply.css"
+    },
+    "notes-pro": {
+      "route": "notesPro",
+      "javascript": [
+        "web/js/notes-pro-core.js",
+        "web/js/notes-pro-doodle.js",
+        "web/js/notes-pro.js"
+      ],
+      "stylesheet": "web/css/notes-pro.css"
     }
   }
 }
