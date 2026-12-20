@@ -14,6 +14,32 @@ concurrency:
   group: video-master-development-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  test-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Run repository tests and report failures
+        shell: bash
+        run: |
+          set +e
+          npm run check > /tmp/video-master-check.log 2>&1
+          check_status=$?
+          npm test > /tmp/video-master-test.log 2>&1
+          test_status=$?
+          if [ "$check_status" -ne 0 ]; then
+            while IFS= read -r line; do echo "::error title=Repository check::$line"; done < <(tail -15 /tmp/video-master-check.log)
+          fi
+          if [ "$test_status" -ne 0 ]; then
+            while IFS= read -r line; do echo "::error title=Repository test::$line"; done < <(grep -A 10 '^not ok ' /tmp/video-master-test.log | head -50)
+            echo "::error title=Repository tests::npm test exited with status $test_status"
+          fi
+          [ "$check_status" -eq 0 ] && [ "$test_status" -eq 0 ]
   build:
     uses: ./.github/workflows/reusable-android-build.yml
     permissions:
