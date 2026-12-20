@@ -1,0 +1,7 @@
+VIDEO MASTER — REFERENCE INVENTORY / NOT AN IMPLEMENTATION
+
+The requested reference branch video-master-reference returned 404. All three named reference files were found on Omnitrix- main at d9300bf7626325a1010e16c7f12b4b493cff20b5. The 46 PDF pages were visually inspected and inventoried in docs/VIDEO_MASTER_REFERENCE_CHECKLIST.md. Both MP4s were obtained and their durations and hashes checked, but continuous playback and audio were not inspected here; the screenshot sequence alone does not establish every interaction.
+
+No Video Master application code, standalone APK, installation listing, or release is included in this change. The implementation and real-device testing remain outstanding. Main already contains a separate Video Pro standalone app and has removed earlier Video Master integration; the old Video Master PR #153 conflicts with current main. Do not treat either as this completed request.
+
+Next: review both videos continuously with audio and record interaction timings, resolve the missing branch discrepancy, decide the safe integration path without disrupting Video Pro, implement only real offline features, and perform the full reference/device comparison. A signed and verified package and Shytstore listing require a separate release process. The current branch name is fixed by the workspace; no new branch was created. No automatic merge or release was performed.
