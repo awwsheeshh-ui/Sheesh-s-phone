@@ -30,10 +30,16 @@ test('Video Pro is registered in Gradle, the logo registry, and the pending stan
   const app = catalog.apps.find(item => item.id === 'video-pro');
   assert.ok(app, 'Video Pro has a catalog entry');
   assert.equal(app.name, 'Video Pro');
-  assert.equal(app.platforms.android.available, false, 'install stays disabled until a signed APK is published');
+  const android = app.platforms.android;
+  assert.equal(typeof android.available, 'boolean');
+  if (android.available) {
+    assert.match(android.apkUrl, /^https:\/\/github\.com\/awwsheeshh-ui\/Sheesh-s-phone\/releases\/download\//);
+    assert.match(android.sha256, /^[a-f0-9]{64}$/);
+  } else {
+    assert.equal(android.apkUrl, null);
+    assert.equal(android.sha256, null);
+  }
   assert.equal(app.platforms.android.packageName, 'com.awwsheeshh.videopro');
-  assert.equal(app.platforms.android.apkUrl, null);
-  assert.equal(app.platforms.android.sha256, null);
   assert.match(read('.github/workflows/build-video-pro.yml'), /app-id: 'video-pro'/);
 });
 
