@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-19T21:05:24Z",
+  "generatedAt": "2026-12-20T15:29:19.738Z",
   "apps": [
     {
       "id": "re-focus",
@@ -334,6 +334,36 @@
           "minSdk": 24,
           "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/griply-v1.0.0/griply-android-v1.0.0.apk",
           "sha256": "1067d1103d493327e615b73cc92936657781b7cd2d6a9343368544c6e0e536a6"
+        }
+      }
+    },
+    {
+      "id": "notes-pro",
+      "name": "Notes Pro",
+      "version": "1.0.0",
+      "category": "Productivity",
+      "description": "A powerful block-based notes workspace with rich formatting, tables, doodles, voice notes, skins and locked notes.",
+      "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/notes-pro.svg",
+      "screenshots": [],
+      "changelog": [
+        "Block editor and slash commands",
+        "Tables, doodles and voice notes",
+        "Custom skins and locked notes"
+      ],
+      "platforms": {
+        "internal": {
+          "available": true,
+          "status": "available",
+          "module": {
+            "id": "notes-pro",
+            "version": "1.0.0",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/notes-pro-v1.0.0.json",
+            "sha256": "e336881cec8e07e4d11b4792fb628f13a39778c4c590fb6c98e03a0a1bf63edd"
+          }
+        },
+        "android": {
+          "available": false,
+          "status": "unavailable"
         }
       }
     }

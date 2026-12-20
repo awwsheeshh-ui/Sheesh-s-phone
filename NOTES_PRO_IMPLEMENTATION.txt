@@ -1,0 +1,77 @@
+NOTES PRO — IMPLEMENTATION NOTES / PR TEXT
+==========================================
+
+PR title
+--------
+Add Notes Pro app (block editor, slash menu, tables, doodle, skins, locked notes)
+
+PR description
+--------------
+See NOTES_PRO_PR_BODY.md (same content). Short version:
+
+  Adds a new "Notes Pro" app to the home screen, rebuilt from the reference screen
+  recording. The classic Notes app is untouched. Notes Pro keeps its own data under
+  shytphone-notes-pro.* keys, which the existing NotesBackupModule already exports
+  (prefix "shytphone-notes"), so backup/restore works with no new module.
+
+How to apply the patch
+----------------------
+  git checkout -b feature/notes-pro
+  git apply --index notes-pro.patch        # or: git am is NOT needed, this is a plain diff
+  node scripts/check.mjs
+  node --test tests/notes-pro-core.test.js tests/notes-pro-integration.test.js
+  git commit -m "Add Notes Pro app"
+  git push -u origin feature/notes-pro     # then open the PR with NOTES_PRO_PR_BODY.md as the body
+
+Files added
+-----------
+  web/js/notes-pro-core.js        pure logic, unit tested
+  web/js/notes-pro.js             list, editor, menus, sheets, settings, trash
+  web/js/notes-pro-doodle.js      doodle editor
+  web/css/notes-pro.css           styles (np- / nd- prefixes)
+  web/assets/logos/notes-pro.svg  logo
+  docs/NOTES_PRO.md               feature + data + backup documentation
+  tests/notes-pro-core.test.js
+  tests/notes-pro-integration.test.js
+  NOTES_PRO_PR_BODY.md, NOTES_PRO_IMPLEMENTATION.txt
+
+Files changed
+-------------
+  web/index.html                  tile after Notes, #notesProView, stylesheet + 3 scripts
+  web/js/app.js                   notesProView; open/close; Android back button; view lists
+  web/js/logos.js                 'notes-pro' logo + notesPro alias
+  web/js/notification-shade.js    "Notes Pro" notifications route to the app
+  android/app/src/main/AndroidManifest.xml
+                                  RECORD_AUDIO + MODIFY_AUDIO_SETTINGS (voice notes)
+
+Reference video -> feature map
+------------------------------
+  0:00-0:08   Home screen -> Notes list (chips, sync banner, Pin/Other, FAB) -> new note
+  0:08-1:50   Title/body typing, double-tap word -> quick bar (Bold/Background/Underline/
+              Wavy/Text colour), "/" menu (Recently used + full list), Note/Title/Subtitle/
+              Heading/Body, bulleted, numbered, to-dos, nested to-dos, indent, divider
+  2:30-4:40   Doodle: ballpoint/pen/pencil/highlighter/eraser popups, width/opacity,
+              Grid+Ring colour picker, erase-all dialog, text box, capture (rect/freehand/
+              oval + Insert), object menu (Copy/Cut/Delete/Save), + Photos/Take photo, Save
+  4:55-5:40   Add sheet (Photos, Camera, Doodle, Spreadsheet, Files, Scan documents),
+              table with row/column handles and B/I/U/S bar
+  5:43-6:10   Mic -> microphone permission, notification permission flows
+  6:10-6:20   List: long-press, lift, drag to reorder
+  6:28-7:45   Format panel: styles, B/I/S, highlight + text colour menus, lists, indent,
+              alignment, 4 divider styles, font, size list (30..12), colour ring
+  7:45-8:00   Skins: 6 colours, lines/grid/dots
+  8:00-8:22   Find, Pin, Set reminder, Move, Lock, Add to Home screen, Settings
+              (Cloud sync, notifications, Slash commands, version, About, Privacy), Delete
+
+Intentional differences
+-----------------------
+  * No AI (repo policy, tests/ai-removal.test.js). The wand = offline quick tools.
+  * Cloud sync = flag meaning "covered by Sheesh Backup"; no cloud service exists.
+  * "Add to Home screen" for one note shows a message (launcher support needed).
+  * System permission dialogs come from Android, not the app.
+
+Follow-ups (not in this PR)
+---------------------------
+  * Standalone Android build / Shytstore package for Notes Pro (like Music Pro).
+  * Per-note home-screen shortcuts.
+  * Run the jsdom test suites in CI (they could not be run in the authoring sandbox).

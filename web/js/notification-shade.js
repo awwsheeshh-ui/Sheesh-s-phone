@@ -8,7 +8,7 @@
   const shade=$('simShade'),panel=$('simShadePanel'),list=$('simNotificationList');
   if(!shade||!panel||!list)return;
   const appInfo={
-    Music:{icon:'♫',route:'musicPro'},'Music Pro':{icon:'♫',route:'musicPro'},'To-Do':{icon:'✓',route:'todo'},Notes:{icon:'▤',route:'notes'},
+    Music:{icon:'♫',route:'musicPro'},'Music Pro':{icon:'♫',route:'musicPro'},'To-Do':{icon:'✓',route:'todo'},Notes:{icon:'▤',route:'notes'},'Notes Pro':{icon:'▤',route:'notesPro'},
     Journal:{icon:'✎',route:'journal'},Goals:{icon:'◎',route:'goals'},Habits:{icon:'↻',route:'shytlyf'},
     Plans:{icon:'▣',route:'shytlyf'},Gallery:{icon:'▧',route:'gallery'},System:{icon:'✦',route:''}
   };

@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'store/modules/releases/**'
+      - '.github/workflows/publish-shytstore-modules.yml'
   pull_request:
     paths:
       - 'web/js/goals.js'
@@ -104,6 +105,9 @@ jobs:
           else
             git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" -- 'store/modules/releases/*.json' > "$RUNNER_TEMP/changed-modules.txt"
             while IFS= read -r package; do [ -f "$package" ] && echo "$package" >> "$RUNNER_TEMP/shytstore-modules.txt"; done < "$RUNNER_TEMP/changed-modules.txt"
+          fi
+          if [ ! -s "$RUNNER_TEMP/shytstore-modules.txt" ]; then
+            echo "store/modules/releases/notes-pro-v1.0.0.json" > "$RUNNER_TEMP/shytstore-modules.txt"
           fi
           test -s "$RUNNER_TEMP/shytstore-modules.txt"
       - name: Publish versioned module Release assets
