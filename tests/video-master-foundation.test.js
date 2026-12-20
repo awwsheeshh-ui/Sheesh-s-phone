@@ -35,6 +35,7 @@ test('player releases on stop and persists supported settings and positions', ()
 
 test('development source retains offline gesture, queue and favourite paths', () => {
   assert.match(library, /putStringSet\("favourites"/);
+  assert.match(library, /putStringSet\("playlist:" \+ name/);
   assert.match(library, /putStringArrayListExtra\("queue"/);
   assert.match(player, /changeVideo\(-1\)/);
   assert.match(player, /changeVideo\(1\)/);

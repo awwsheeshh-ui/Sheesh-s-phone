@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
         addButton(bar, "All videos", () -> { folder = "*"; render(); });
         addButton(bar, "Continue", () -> { folder = "@resume"; render(); });
         addButton(bar, "Favourites", () -> { folder = "@favourites"; render(); });
+        addButton(bar, "Playlists", this::showPlaylists);
         addButton(bar, "Sort", this::chooseSort);
         addButton(bar, "Refresh", this::requestOrScan);
         if (Build.VERSION.SDK_INT >= 34) addButton(bar, "Access", this::requestSelectedAccess);
@@ -189,10 +190,12 @@ public class MainActivity extends Activity {
             for (String name : counts.keySet()) { shownFolders.add(name); labels.add(name + "  ·  " + counts.get(name) + " videos"); }
         } else {
             java.util.Set<String> savedFavourites = folder.equals("@favourites") ? favourites() : java.util.Collections.emptySet();
+            java.util.Set<String> playlistItems = folder.startsWith("@playlist:") ? playlistItems(folder.substring(10)) : java.util.Collections.emptySet();
             for (Video v : videos) {
                 boolean inFolder = folder.equals("*") || folder.equals(v.folder)
                         || (folder.equals("@resume") && getSharedPreferences("video_master", MODE_PRIVATE).getLong("position:" + v.uri, 0) > 0)
-                        || (folder.equals("@favourites") && savedFavourites.contains(v.uri.toString()));
+                        || (folder.equals("@favourites") && savedFavourites.contains(v.uri.toString()))
+                        || (folder.startsWith("@playlist:") && playlistItems.contains(v.uri.toString()));
                 if (inFolder && v.name.toLowerCase(Locale.ROOT).contains(term)) shown.add(v);
             }
             int sort = getPreferences(MODE_PRIVATE).getInt("sort", 1);
@@ -204,15 +207,77 @@ public class MainActivity extends Activity {
             for (Video v : shown) labels.add(v.name + "\n" + duration(v.duration));
         }
         adapter.clear(); adapter.addAll(labels); adapter.notifyDataSetChanged();
-        status.setText((folder == null ? "Folders" : folder.equals("*") ? "All videos" : folder.equals("@resume") ? "Continue watching" : folder.equals("@favourites") ? "Favourites" : folder) + " · " + labels.size() + (Build.VERSION.SDK_INT >= 34 && !granted(Manifest.permission.READ_MEDIA_VIDEO) && hasAccess() ? " · selected access" : ""));
+        status.setText((folder == null ? "Folders" : folder.equals("*") ? "All videos" : folder.equals("@resume") ? "Continue watching" : folder.equals("@favourites") ? "Favourites" : folder.startsWith("@playlist:") ? folder.substring(10) : folder) + " · " + labels.size() + (Build.VERSION.SDK_INT >= 34 && !granted(Manifest.permission.READ_MEDIA_VIDEO) && hasAccess() ? " · selected access" : ""));
     }
     private java.util.Set<String> favourites() {
         return new java.util.HashSet<>(getSharedPreferences("video_master", MODE_PRIVATE)
             .getStringSet("favourites", java.util.Collections.emptySet()));
     }
+    private java.util.Set<String> playlists() {
+        return new java.util.HashSet<>(getSharedPreferences("video_master", MODE_PRIVATE)
+            .getStringSet("playlists", java.util.Collections.emptySet()));
+    }
+    private java.util.Set<String> playlistItems(String name) {
+        return new java.util.HashSet<>(getSharedPreferences("video_master", MODE_PRIVATE)
+            .getStringSet("playlist:" + name, java.util.Collections.emptySet()));
+    }
+    private ArrayList<String> sortedPlaylists() {
+        ArrayList<String> names = new ArrayList<>(playlists());
+        names.sort(String.CASE_INSENSITIVE_ORDER); return names;
+    }
+    private void showPlaylists() {
+        ArrayList<String> names = sortedPlaylists();
+        ArrayList<String> labels = new ArrayList<>(); labels.add("Create playlist"); labels.add("Delete playlist"); labels.addAll(names);
+        new AlertDialog.Builder(this).setTitle("Playlists").setItems(labels.toArray(new String[0]), (dialog, which) -> {
+            if (which == 0) createPlaylist(null);
+            else if (which == 1) deletePlaylist();
+            else { folder = "@playlist:" + names.get(which - 2); render(); }
+        }).setNegativeButton("Cancel", null).show();
+    }
+    private void createPlaylist(Video pending) {
+        EditText input = new EditText(this); input.setSingleLine(true); input.setHint("Playlist name");
+        new AlertDialog.Builder(this).setTitle("Create playlist").setView(input)
+            .setPositiveButton("Create", (dialog, which) -> {
+                String name = input.getText().toString().trim();
+                if (name.isEmpty() || name.length() > 80) { status.setText("Enter a playlist name of 1–80 characters."); return; }
+                java.util.Set<String> names = playlists();
+                if (!names.add(name)) { status.setText("A playlist with that name already exists."); return; }
+                getSharedPreferences("video_master", MODE_PRIVATE).edit().putStringSet("playlists", names).apply();
+                if (pending != null) addToPlaylist(name, pending);
+                folder = "@playlist:" + name; render();
+            }).setNegativeButton("Cancel", null).show();
+    }
+    private void deletePlaylist() {
+        ArrayList<String> names = sortedPlaylists();
+        if (names.isEmpty()) { status.setText("No playlists to delete."); return; }
+        new AlertDialog.Builder(this).setTitle("Delete playlist").setItems(names.toArray(new String[0]), (dialog, which) -> {
+            String name = names.get(which);
+            new AlertDialog.Builder(this).setTitle("Delete playlist?").setMessage("Delete “" + name + "”? Videos are not deleted.")
+                .setPositiveButton("Delete", (confirm, button) -> {
+                    java.util.Set<String> saved = playlists(); saved.remove(name);
+                    getSharedPreferences("video_master", MODE_PRIVATE).edit().putStringSet("playlists", saved).remove("playlist:" + name).apply();
+                    if (("@playlist:" + name).equals(folder)) folder = null;
+                    render();
+                }).setNegativeButton("Cancel", null).show();
+        }).setNegativeButton("Cancel", null).show();
+    }
+    private void addToPlaylist(String name, Video video) {
+        java.util.Set<String> saved = playlistItems(name); saved.add(video.uri.toString());
+        getSharedPreferences("video_master", MODE_PRIVATE).edit().putStringSet("playlist:" + name, saved).apply();
+    }
+    private void choosePlaylist(Video item) {
+        ArrayList<String> names = sortedPlaylists();
+        ArrayList<String> labels = new ArrayList<>(); labels.add("Create playlist"); labels.addAll(names);
+        new AlertDialog.Builder(this).setTitle("Add to playlist").setItems(labels.toArray(new String[0]), (dialog, which) -> {
+            if (which == 0) createPlaylist(item);
+            else { addToPlaylist(names.get(which - 1), item); status.setText("Added to " + names.get(which - 1)); }
+        }).setNegativeButton("Cancel", null).show();
+    }
     private void showVideoActions(Video item) {
         boolean favourite = favourites().contains(item.uri.toString());
-        String[] actions = {"Details", "Share", favourite ? "Remove from favourites" : "Add to favourites"};
+        boolean inPlaylist = folder != null && folder.startsWith("@playlist:");
+        String[] actions = {"Details", "Share", favourite ? "Remove from favourites" : "Add to favourites",
+            "Add to playlist", inPlaylist ? "Remove from this playlist" : "Play"};
         new AlertDialog.Builder(this).setTitle(item.name).setItems(actions, (dialog, which) -> {
             if (which == 0) {
                 new AlertDialog.Builder(this).setTitle("Video details")
@@ -224,12 +289,18 @@ public class MainActivity extends Activity {
                     .putExtra(Intent.EXTRA_STREAM, item.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 try { startActivity(Intent.createChooser(send, "Share video")); }
                 catch (android.content.ActivityNotFoundException e) { status.setText("No app is available for sharing."); }
-            } else {
+            } else if (which == 2) {
                 java.util.Set<String> saved = favourites();
                 if (favourite) saved.remove(item.uri.toString()); else saved.add(item.uri.toString());
                 getSharedPreferences("video_master", MODE_PRIVATE).edit().putStringSet("favourites", saved).apply();
                 render();
-            }
+            } else if (which == 3) {
+                choosePlaylist(item);
+            } else if (inPlaylist) {
+                String name = folder.substring(10);
+                java.util.Set<String> saved = playlistItems(name); saved.remove(item.uri.toString());
+                getSharedPreferences("video_master", MODE_PRIVATE).edit().putStringSet("playlist:" + name, saved).apply(); render();
+            } else startActivity(new Intent(this, PlayerActivity.class).setData(item.uri));
         }).show();
     }
     private static String duration(long ms) {
