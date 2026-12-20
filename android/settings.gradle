@@ -23,3 +23,6 @@ project(':griply-standalone').projectDir = new File('../griply-standalone')
 
 include ':video-pro-standalone'
 project(':video-pro-standalone').projectDir = new File('../video-pro-standalone')
+
+include ':video-master-standalone'
+project(':video-master-standalone').projectDir = new File('../video-master-standalone')

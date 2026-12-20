@@ -2,11 +2,11 @@
 
 ## Provenance and inspection limits
 
-- The requested `awwsheeshh-ui/Omnitrix-` branch `video-master-reference` returned GitHub 404. The repository's `main`, commit `d9300bf7626325a1010e16c7f12b4b493cff20b5`, contains all three files. It is **not established** that this is identical to the missing branch.
+- The user confirmed `awwsheeshh-ui/Omnitrix-` `main` as the reference location. Commit `d9300bf7626325a1010e16c7f12b4b493cff20b5` contains all three files.
 - `Video_Player_Reference.pdf`: 46 pages; SHA-256 `949cf5a8fbca0cb2bf0967db155a49995b0cabb11fe81716a74f26fcc812c57f`. All pages were rendered and visually inspected. The PDF is a sequence of screenshots from the two videos, not a written feature specification.
 - `75755.mp4`: 77.06 s, 480×1050; SHA-256 `c6675b6888f50c81b176bd075b655e46312d4ca1d38b171f87cecc32ba926452`.
 - `75756.mp4`: 175.23 s, 480×1050; SHA-256 `a7cf55874ea880973f9615a8fe0233ae4faaed55f619e58883bd1e41b3d1ff29`.
-- Both recordings were downloaded and decoded for metadata. **Continuous playback and audio were not inspected in this environment.** The PDF's timestamped stills were inspected; they cannot prove every tap, timing, gesture, default, or intermediate screen. This inventory is therefore partial, not the requested complete interaction inventory.
+- Both recordings were visually sampled at one frame per second throughout their full durations. The user confirmed that they contain no audio. Sampling and PDF stills can miss short transitions, taps, timing, gestures, defaults, or intermediate screens; continuous visual playback was not reviewed, so the interaction inventory remains incomplete.
 - The recordings show advertising and online features; the user's explicit offline/no-ads scope excludes those, even where visible in the screenshots.
 
 ## Screenshot inventory by PDF page
@@ -30,9 +30,9 @@
 
 ## Reference-to-implementation checklist
 
-No Video Master implementation has been added by this reference-inventory change. Existing projects must be evaluated independently; a check mark requires functional implementation and verification, not merely a control in a screenshot.
+A separate development-only standalone foundation has been added: a MediaStore video list and a platform VideoView player. It is not reference parity or a finished app, and has not been built or tested on a device. A check mark requires functional implementation and verification, not merely a control in a screenshot.
 
-- [ ] Continuous recording review including timing, gestures, transitions and audio; reconcile against all 46 PDF pages.
+- [ ] Continuous visual recording review including timing, gestures and transitions; reconcile against all 46 PDF pages. The user confirmed there is no audio.
 - [ ] Local library: discovery, permission/revocation, folders, thumbnails, durations, progress, list/grid, search, refresh, sort, selection, information, rename, confirmed deletion, sharing, history and durable resume.
 - [ ] Player: actual local playback, rotation, recreation, error handling, audio focus, headphone disconnection, previous/next, seek, time, lock, aspect, speed, zoom, gestures and supported background behavior.
 - [ ] Actual audio track selection and supported output, volume, speed and synchronization; do not surface unavailable decoder controls as functional.
@@ -44,3 +44,9 @@ No Video Master implementation has been added by this reference-inventory change
 ## Existing repository state
 
 At `Sheesh-s-phone` main `2033a32b63d7a6b011537df15c78836005b19e1b`, a separate `video-pro-standalone/` exists and is cataloged. Its own documentation states that history, settings, favourites and playlists are process-memory only; it is not a substitute for the requested durable Video Master. Main also removed earlier Video Master integration. The open [PR #153](https://github.com/awwsheeshh-ui/Sheesh-s-phone/pull/153) is a conflicting earlier foundation and describes itself as incomplete. Neither project has been merged into this work or independently validated by this inventory. Preserve existing data and unrelated apps when choosing an integration.
+
+## Foundation scope and known gaps
+
+- `video-master-standalone/` is a separate development package (`com.awwsheeshh.videomaster`); no existing app is changed. It requests local video permission, queries MediaStore on a worker and opens content URIs in a basic platform VideoView with system controls. This is source code only; playback, permissions, rotation and error handling have not been verified on Android.
+- The foundation lacks the reference appearance, folders, search, sort, thumbnails, durable resume and settings, advanced playback/gestures, track and external subtitle controls, robust lifecycle, Android 14 selected-media support, launcher and Shytstore integration. It is not ready for users or a release.
+- Local `npm run check` passed. `npm test` did not finish within the 180-second command window; the output reached test 559 without a final summary. The Android debug build could not start because Java is unavailable; adb/device testing is also unavailable. The earlier PR CI passed for the inventory-only commit, not this new code.

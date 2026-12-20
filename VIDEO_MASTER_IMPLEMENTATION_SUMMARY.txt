@@ -1,7 +1,11 @@
-VIDEO MASTER — REFERENCE INVENTORY / NOT AN IMPLEMENTATION
+VIDEO MASTER — DEVELOPMENT FOUNDATION / NOT RELEASE READY
 
-The requested reference branch video-master-reference returned 404. All three named reference files were found on Omnitrix- main at d9300bf7626325a1010e16c7f12b4b493cff20b5. The 46 PDF pages were visually inspected and inventoried in docs/VIDEO_MASTER_REFERENCE_CHECKLIST.md. Both MP4s were obtained and their durations and hashes checked, but continuous playback and audio were not inspected here; the screenshot sequence alone does not establish every interaction.
+Reference location confirmed by user: Omnitrix- main at d9300bf7626325a1010e16c7f12b4b493cff20b5. All 46 PDF pages were visually inspected. Both silent recordings were visually sampled at one frame per second throughout their full durations; continuous visual review was not performed and short interactions may have been missed. See docs/VIDEO_MASTER_REFERENCE_CHECKLIST.md for the inventory and unfinished checklist.
 
-No Video Master application code, standalone APK, installation listing, or release is included in this change. The implementation and real-device testing remain outstanding. Main already contains a separate Video Pro standalone app and has removed earlier Video Master integration; the old Video Master PR #153 conflicts with current main. Do not treat either as this completed request.
+A separate development-only Android package has been started under video-master-standalone/. Its source requests video access, lists local MediaStore videos, and opens content URIs in a basic platform VideoView. This is not the MX Player reference interface and has not been built or tested on a device. It has no launcher or Shytstore integration, published APK, or release. Existing Video Pro is separate and was not replaced.
 
-Next: review both videos continuously with audio and record interaction timings, resolve the missing branch discrepancy, decide the safe integration path without disrupting Video Pro, implement only real offline features, and perform the full reference/device comparison. A signed and verified package and Shytstore listing require a separate release process. The current branch name is fixed by the workspace; no new branch was created. No automatic merge or release was performed.
+Outstanding: reference parity, robust scoped-storage permissions including Android 14 selected access, library and editing features, durable preferences/history/resume, audio and subtitle controls, gestures, player lifecycle, launcher and verified standalone store integration, tests and physical-device QA. Do not distribute this foundation as the completed product.
+
+Verification: npm run check passed; npm test did not finish in the command window and has no final result. Android build failed before starting because Java is missing; adb and device testing are unavailable. Earlier PR CI passed only on the inventory commit. No automatic merge or release was performed.
+
+Build when an Android SDK and JDK 17 are available: cd android && ./gradlew :video-master-standalone:assembleDebug
