@@ -27,3 +27,10 @@ Complete the manual audit and parity mapping before implementation, then establi
 - `npm test`: 686 passed; this exercises the existing repository tests, not a native 2.0 migration.
 - `cd android && ./gradlew :app:assembleDebug :app:testDebugUnitTest`: could not start because no Java executable or `JAVA_HOME` is available locally. No Android SDK/device or adb verification was performed here.
 - Performance and migration/restore comparisons: not run. The source inventory and checklist are not substitutes for device, upgrade or backup tests.
+
+## Continued static audit
+
+- [Data, backup and package boundaries](NATIVE_V2_DATA_COMPATIBILITY.md) traces the 17 registered backup modules, separate WebView/SQLite/IndexedDB and standalone ownership, and open compatibility/privacy test gates. Registration does not establish coverage of every store.
+- [Re-Focus reference trace](NATIVE_V2_REFOCUS_TRACE.md) records the host/standalone native differences, storage and a proposed shared-module validation sequence. This is not an implementation or runtime parity result.
+- Review identified a possible old SQLite upgrade ordering issue: `onUpgrade` invokes `onCreate` before adding a missing `media_items.content_hash`, while `onCreate` creates an index using that column. Reproduce with real historical schema fixtures before calling it a confirmed defect; do not alter existing user databases speculatively.
+- The audit and the native implementation gates remain open. No device upgrade, archive compatibility, signing or performance test was performed in this continuation.
