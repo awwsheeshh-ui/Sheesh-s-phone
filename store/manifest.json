@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-20T15:29:19.738Z",
+  "generatedAt": "2026-12-21T04:10:51Z",
   "apps": [
     {
       "id": "re-focus",
@@ -89,7 +89,7 @@
           "versionCode": 3,
           "minSdk": 24,
           "apkUrl": "https://github.com/awwsheeshh-ui/Sheesh-s-phone/releases/download/neetmare-v1.0.2/neetmare-android-v1.0.2.apk",
-          "sha256": "9a529c56b1af36b985fade08279569ceae9f252a82e9b88a6b84532f4e2c4408"
+          "sha256": "fe6ca07a02bbe3bea04ba6f020e6ee4ee06b567b84c46341d0660cc7a40c4db1"
         }
       }
     },
