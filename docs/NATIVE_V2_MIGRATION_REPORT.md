@@ -34,3 +34,7 @@ Complete the manual audit and parity mapping before implementation, then establi
 - [Re-Focus reference trace](NATIVE_V2_REFOCUS_TRACE.md) records the host/standalone native differences, storage and a proposed shared-module validation sequence. This is not an implementation or runtime parity result.
 - Review identified a possible old SQLite upgrade ordering issue: `onUpgrade` invokes `onCreate` before adding a missing `media_items.content_hash`, while `onCreate` creates an index using that column. Reproduce with real historical schema fixtures before calling it a confirmed defect; do not alter existing user databases speculatively.
 - The audit and the native implementation gates remain open. No device upgrade, archive compatibility, signing or performance test was performed in this continuation.
+
+### Lyf Pro and Music Pro trace
+
+[Lyf Pro and Music Pro](NATIVE_V2_LYF_MUSIC_TRACE.md) records navigation, domain logic, existing migration behavior, media and standalone data boundaries, and outstanding evidence. A targeted run of nine existing Lyf/Music Node test files passed **113 tests**; these are legacy tests, not proof of native functionality or Android device behavior. No production code changed.
