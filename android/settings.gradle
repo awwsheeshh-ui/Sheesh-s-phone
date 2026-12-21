@@ -20,6 +20,3 @@ include ':notes-standalone'
 project(':notes-standalone').projectDir = new File('../notes-standalone')
 include ':griply-standalone'
 project(':griply-standalone').projectDir = new File('../griply-standalone')
-
-include ':video-pro-standalone'
-project(':video-pro-standalone').projectDir = new File('../video-pro-standalone')
