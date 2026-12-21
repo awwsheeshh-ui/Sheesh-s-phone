@@ -1,0 +1,29 @@
+# Sheesh’s Phone 2.0 — initial audit report
+
+## Scope and status
+
+This is an initial, non-destructive source inventory and migration plan, **not a completed audit or native implementation**. The index covers tracked paths at main commit `aca81ab0dbca5efdbbb2d5d66a6b44ef9eb9743b`, with mechanically extracted candidate routes, plugins, Android manifest components and possible storage/backup/background/gesture sources. See [source inventory](NATIVE_V2_SOURCE_INVENTORY.md) and [parity checklist](NATIVE_V2_PARITY_CHECKLIST.md). Every candidate still needs human/functional classification; dynamic behavior, transitive dependency manifests, running device state and untracked data cannot be fully determined by static pattern matching.
+
+No production source, Gradle configuration, database, archive, dependency, release signing or existing UI has been changed by this audit. Existing web/Capacitor behavior remains the active product. No native Compose shell, migration adapter or compatibility claim is implied.
+
+## Key findings
+
+1. The host uses Capacitor `BridgeActivity`, registered Kotlin plugins and a web UI, not a Compose launcher. Gradle is Groovy; the host retains `com.awwsheeshh.sheeshsphone`, min SDK 24 and target/compile SDK 34. A migration must preserve package/signing/upgrade compatibility, not replace the existing package with a different app.
+2. Persistence is distributed across SQLite (`sheesh_phone.db`, version 4), app preferences, WebView storage, native preference stores, files, media and cloud services. Exact ownership, all versions, authentication scopes, secrets and backup coverage require deeper analysis and real-device fixtures. Premature WebView removal would risk loss of data and behavior.
+3. Backup/restore has its own registry, migrations, modules, media handling and provider integrations. New persistent data must comply with `AGENTS.md`; existing archives and credentials need tested compatibility, not a guessed converter.
+4. Independent standalone apps have their own IDs and storage. Native module sharing does not automatically share private data. The older Notes app still exists; it cannot be removed safely until Notes Pro data and access are verified.
+5. Existing Shytstore content modules ship web assets, while standalone APK installations and host updates are separate mechanisms. A native rewrite needs an honest, supported update design, with verified package/signature/version behavior and no promise of arbitrary Kotlin hot-swapping.
+6. Rumi/Blue/Grey overlay services, widgets, reminders, accessibility and native plugins contain substantial functionality outside the web UI. Actual Android platform restrictions, permissions and consent remain part of parity.
+7. The proposed `video-master/` module is not in the baseline: the owner previously directed removal of Video Master and Video Pro. Treat a fresh video app as a separate scope decision; do not recreate the deleted implementation simply from a suggested directory name.
+8. The workspace mandates its current branch name and does not permit creating or switching to `native-migration-v2`. This audit stays on the assigned branch. No automatic merge, stable release or signed APK has been performed.
+
+## Next gates
+
+Complete the manual audit and parity mapping before implementation, then establish prior-version upgrade/restore fixtures, signing verification, a measured performance baseline and a compatibility architecture with non-destructive rollback. Only then should the first small native module and its tests be introduced behind the still-working legacy experience. User-visible system capabilities must be bounded by Android APIs and permission policies.
+
+## Validation performed in the audit workspace
+
+- `npm run check`: passed on the baseline plus these documentation files.
+- `npm test`: 686 passed; this exercises the existing repository tests, not a native 2.0 migration.
+- `cd android && ./gradlew :app:assembleDebug :app:testDebugUnitTest`: could not start because no Java executable or `JAVA_HOME` is available locally. No Android SDK/device or adb verification was performed here.
+- Performance and migration/restore comparisons: not run. The source inventory and checklist are not substitutes for device, upgrade or backup tests.
