@@ -38,3 +38,7 @@ Complete the manual audit and parity mapping before implementation, then establi
 ### Lyf Pro and Music Pro trace
 
 [Lyf Pro and Music Pro](NATIVE_V2_LYF_MUSIC_TRACE.md) records navigation, domain logic, existing migration behavior, media and standalone data boundaries, and outstanding evidence. A targeted run of nine existing Lyf/Music Node test files passed **113 tests**; these are legacy tests, not proof of native functionality or Android device behavior. No production code changed.
+
+### Notes and journals trace
+
+[Notes and journals](NATIVE_V2_NOTES_JOURNAL_TRACE.md) records distinct scoped stores, attachment and conflict-copy risks, automatic-journal source dependencies, and open validation gates. A targeted run of nine existing Notes/journal Node test files passed **79 tests**; this is legacy-code evidence only. The required comprehensive source audit remains incomplete, so no native implementation or user-data migration has been introduced.
