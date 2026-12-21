@@ -54,3 +54,7 @@ Complete the manual audit and parity mapping before implementation, then establi
 ### Additional application trace
 
 [Additional apps](NATIVE_V2_ADDITIONAL_APPS_TRACE.md) covers Griply, NEETMARE, Manifest It, Gallery and Toolbox. It flags Manifest It and NEETMARE native-state backup coverage for end-to-end investigation rather than assuming module registration covers them. Nine legacy Node test files passed **57 tests**; no production behavior, native migration or device verification was introduced.
+
+### Launcher and Shytstore trace
+
+[Launcher and Shytstore](NATIVE_V2_LAUNCHER_STORE_TRACE.md) maps layout/folder data, old routes, intent paths and update boundaries. Eleven existing legacy Node test files passed **58 tests**. An Android CI debug build passed for the existing hybrid app on the prior revision; it is not a native-v2 build or a verified signed upgrade.
