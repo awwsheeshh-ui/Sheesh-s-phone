@@ -62,3 +62,9 @@ IDs and runtime are established from build files and activity source, not a clai
 - [ ] Verify secret/private notes and lock access with test credentials, plus intentional device-only Rumi data boundaries. Never collect real secrets in fixtures, logs or reports.
 - [ ] Test concurrent background work, app kill, external file/URI revocation, low disk, failure/corruption and user cancellation; assert original data remains accessible until verified cutover.
 - [ ] Run host and standalone cases separately and preserve their IDs, version monotonicity and established signing identities; record original archive provenance and supported compatibility range.
+
+## Historical SQLite v1 SQL reproduction
+
+Repository commit `2b446fd` defines database version 1 with a `media_items` table lacking `content_hash`. At the audit baseline, `onUpgrade` invokes `onCreate` before its conditional `ALTER TABLE`, and `onCreate` attempts the `idx_media_kind_hash` index. Run `python3 scripts/audit-native-v2-sqlite-upgrade.py` to extract the old and current table definitions and current index from the repository and execute this ordering against a synthetic in-memory SQLite database. The run produced `no such column: content_hash`; the synthetic pre-existing row remained after rollback.
+
+This confirms the isolated SQL-ordering failure for the checked-in historical schema, **not** its prevalence in installed releases or Android runtime behavior. It does not modify production code or real data. Before migration, reproduce an actual v1 → current signed upgrade on Android using a synthetic fixture and test a non-destructive correction for all supported old schemas; preserve media records and files, PIN metadata, existing indexes and transaction recovery. Do not rely on a destructive reset. The initial commit's version code was 1, but release provenance and actual installed versions remain to be established.

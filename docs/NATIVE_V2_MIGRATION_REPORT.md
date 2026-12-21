@@ -46,3 +46,7 @@ Complete the manual audit and parity mapping before implementation, then establi
 ### Widget and Orbie trace
 
 [Widget and Orbie trace](NATIVE_V2_WIDGET_ORBIE_TRACE.md) documents the current 3-row × 2-column main action panel, native widget binding/action-queue surfaces and open data/permission/device gates. Nine existing legacy Node test files passed **108 tests**. The comprehensive audit, implementation and an installable native-v2 build remain outstanding.
+
+### Historical SQLite upgrade reproduction
+
+`python3 scripts/audit-native-v2-sqlite-upgrade.py` reproduces the v1 media table/current-index ordering failure with synthetic data on local SQLite: `no such column: content_hash`. The synthetic original row survives the test transaction rollback. This narrows the prior source-only concern but is not an Android upgrade test, a fix, or evidence about prevalence. See [data compatibility](NATIVE_V2_DATA_COMPATIBILITY.md#historical-sqlite-v1-sql-reproduction).
