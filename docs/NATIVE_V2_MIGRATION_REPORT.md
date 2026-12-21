@@ -42,3 +42,7 @@ Complete the manual audit and parity mapping before implementation, then establi
 ### Notes and journals trace
 
 [Notes and journals](NATIVE_V2_NOTES_JOURNAL_TRACE.md) records distinct scoped stores, attachment and conflict-copy risks, automatic-journal source dependencies, and open validation gates. A targeted run of nine existing Notes/journal Node test files passed **79 tests**; this is legacy-code evidence only. The required comprehensive source audit remains incomplete, so no native implementation or user-data migration has been introduced.
+
+### Widget and Orbie trace
+
+[Widget and Orbie trace](NATIVE_V2_WIDGET_ORBIE_TRACE.md) documents the current 3-row × 2-column main action panel, native widget binding/action-queue surfaces and open data/permission/device gates. Nine existing legacy Node test files passed **108 tests**. The comprehensive audit, implementation and an installable native-v2 build remain outstanding.
