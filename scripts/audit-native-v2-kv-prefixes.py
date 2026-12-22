@@ -40,6 +40,15 @@ samples = {
     'Journal 2 local (native local scope)': scope + 'shytphone-journal2-local-v1',
     'Launcher layout (native local scope)': scope + 'shytphone-launcher-layout-v3',
     'Autonomous Journal real settings (native local scope)': scope + 'shytphone-autojournal-v1:settings',
+    'Launcher folders (native local scope)': scope + 'shytphone-launcher-folders-v1',
+    'Launcher sizes (native local scope)': scope + 'shytphone-launcher-sizes-v1',
+    'Re-Focus Pro (native local scope)': scope + 'shytphone-refocus-pro-v1',
+    'Lyf Pro settings (native local scope)': scope + 'sheesh-lyf-pro-v1',
+    'Rumi Daily (native local scope)': scope + 'shytphone-rumi-daily-v1',
+    'Rumi Home profile (native local scope)': scope + 'shytphone-rumi-home-profile-v1',
+    'NEETMARE fallback (native local scope)': scope + 'shytphone-nightmare-v1',
+    'Griply local fallback (native local scope)': scope + 'griply:data:v1',
+    'Gallery Pro favourites (unscoped)': 'sheesh-gallery-pro-favs',
 }
 if 'const STORAGE_KEY = \'shytphone:manifest-it:data:v1\'' not in (ROOT / 'web/js/manifest-it.js').read_text():
     sys.exit('Manifest It key changed; re-audit this script before using it.')

@@ -78,3 +78,7 @@ Added `tests/native-v2-storage-audit.test.js` with two synthetic legacy-bridge c
 Added an Android unit fixture that directly exports/imports synthetic scoped Notes Pro and Journal 2 KV records and checks unrelated target data remains unchanged. GitHub Actions Android debug build and its configured `testDebugUnitTest assembleDebug` tasks passed for commit `29fa998`; this exercises the legacy module with an in-memory gateway, not an actual archive or device. The previous full Node suite eventually completed: **688 passed, 0 failed**.
 
 The sampled KV diagnostic also identifies a source-level Autonomous Journal issue: export matches scope-stripped real keys while import's prefix check tests the raw key. A scoped sample would be skipped by that check. This requires real backup reproduction and a non-destructive, privacy-preserving correction before relying on restore; no production behavior was changed here.
+
+### Media fixture and expanded sampled KV trace
+
+The synthetic full-archive test now checks restored Gallery and journal-media **file bytes**, not just file existence. The source-only KV diagnostic was expanded with launcher folders/sizes, Rumi, Re-Focus Pro, Lyf Pro, NEETMARE, Griply and Gallery Pro samples. Some have no literal builtin KV-prefix match. Other snapshot/provider paths may capture equivalent state; investigate actual archives and ownership before concluding data is missing. The new Android test change needs CI; no Android device or native migration was exercised.
