@@ -304,6 +304,36 @@ class SheeshBackupEngineUnitTest {
     }
 
     @Test
+    fun notesAndJournalModulesRoundTripScopedSyntheticKvAndKeepUnrelatedData() {
+        val source = buildHarness()
+        val target = buildHarness()
+        val scope = "shytphone:user:1:"
+        val notesKey = "${scope}shytphone-notes-pro.store"
+        val mediaKey = "${scope}shytphone-notes-pro.media.fixture"
+        val journalKey = "${scope}shytphone-journal2-local-v1"
+        val unrelatedKey = "${scope}shytphone-todos-v1"
+        val notesValue = """{"notes":[{"id":"synthetic-note","blocks":[{"t":"img","mid":"fixture"}]}],"trash":[]}"""
+        val mediaValue = """{"src":"data:image/png;base64,c3ludGhldGlj"}"""
+        val journalValue = """[{"id":"synthetic-page","title":"Fixture"}]"""
+        source.gateway.putKvEntry(scope, notesKey, notesValue)
+        source.gateway.putKvEntry(scope, mediaKey, mediaValue)
+        source.gateway.putKvEntry(scope, journalKey, journalValue)
+        source.gateway.putKvEntry(scope, unrelatedKey, "source task")
+        target.gateway.putKvEntry(scope, unrelatedKey, "keep target task")
+
+        val exportContext = BackupExportContext(scope, "test", false, tempFolder.newFolder())
+        val importContext = BackupImportContext(scope, "test", false, tempFolder.newFolder(), tempFolder.newFolder(), true)
+        for (moduleId in listOf("notes", "journals")) {
+            val payload = source.registry.get(moduleId)!!.exportData(exportContext)
+            assertTrue(target.registry.get(moduleId)!!.importData(importContext, payload).success)
+        }
+        assertEquals(notesValue, target.gateway.kv[notesKey])
+        assertEquals(mediaValue, target.gateway.kv[mediaKey])
+        assertEquals(journalValue, target.gateway.kv[journalKey])
+        assertEquals("keep target task", target.gateway.kv[unrelatedKey])
+    }
+
+    @Test
     fun allDiscoveredSqliteSnapshotFeaturesAreRegisteredInBackupRegistry() {
         val h = buildHarness()
         val uncovered = h.registry.findUncoveredStores(
