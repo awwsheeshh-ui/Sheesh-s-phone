@@ -62,3 +62,7 @@ Complete the manual audit and parity mapping before implementation, then establi
 ### Sampled backup KV-filter check
 
 Added `scripts/audit-native-v2-kv-prefixes.py`, a source-derived diagnostic using synthetic keys only. Its current output identifies no literal builtin KV-prefix match for Manifest It's data key; five selected other keys match. Strict mode deliberately exits 1 while that sample is unmatched. This is a narrow static check, not proof of archive contents or a substitute for end-to-end restore tests; no app data or backup implementation was changed.
+
+### Cloud, companion and AI trace
+
+[Cloud and AI trace](NATIVE_V2_CLOUD_AI_TRACE.md) corrects the earlier suggestion that a working local-model stack exists in the baseline: explicit existing tests protect the previous AI-stack removal. Companion/memory code remains; the newly requested AI features require fresh implementation and review of those removal tests. Eight existing Node test files passed **35 tests**; no remote-service, AI inference, device or native migration was exercised.

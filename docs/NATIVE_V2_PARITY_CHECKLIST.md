@@ -22,7 +22,7 @@
 - **Distribution:** Shytstore has cataloged standalone packages and internal JS/CSS module delivery. Registry modules include Goals, Manifest It, Lyf Pro, Griply and Notes Pro. Native Kotlin cannot be replaced arbitrarily inside an installed APK; distinguish host upgrades, supported content modules and separately signed/installable APK updates. Preserve current verified-update trust behavior and history.
 - **Existing standalone projects:** Re-Focus, Syllabus Tracker, NEETMARE, Music Pro, Toolbox, legacy Notes and Griply each have an Android module. Inspect their build/signing, data and integration separately; standalone and host do not automatically share private app data.
 - **Cloud:** `tgcloud/endpoints/`, `tgcloud/schema.js`, `supabase/migrations/` and native backup providers are active integration surfaces, not disposable web assets. Inventory authentication, ownership, compatibility, conflict handling and offline retry behavior without exporting credentials.
-- **AI:** there are existing Rumi/local-model and companion sources and tests, but the requested Orbi AI and Claude Orbi capability must be reconciled against actual code and permissions. Do not claim planned models, context tools or nudges already function.
+- **AI:** companion, memory and nudge sources remain, but `tests/ai-removal.test.js` explicitly checks that the AI chat, provider, local-model and associated Gradle/plugin surfaces were removed from this baseline. Residual version constants/comments are not an implementation. The requested AI capabilities are new work that must be reconciled with that removal, existing private data and permissions; do not claim they already function.
 
 ## Phase 1 — foundation, identity and safety
 
