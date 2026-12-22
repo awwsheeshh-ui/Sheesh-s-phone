@@ -334,6 +334,32 @@ class SheeshBackupEngineUnitTest {
     }
 
     @Test
+    fun scopedNotesProAndJournalCopiesSurviveFullArchiveStreamAndRepeatedRestore() {
+        val h = buildHarness()
+        val scope = "shytphone:user:1:"
+        val expected = linkedMapOf(
+            "${scope}shytphone-notes-pro.store" to """{"notes":[{"id":"fixture-note","blocks":[{"t":"img","mid":"fixture-media"}]}],"trash":[]}""",
+            "${scope}shytphone-notes-pro.media.fixture-media" to """{"src":"data:image/png;base64,c3ludGhldGlj"}""",
+            "${scope}shytphone-journal2-local-v1" to """[{"id":"fixture-page","title":"Local edit"}]""",
+            "${scope}shytphone-journal2-conflict-backup-v1" to """[{"id":"fixture-page","title":"Conflict copy"}]"""
+        )
+        expected.forEach { (key, value) -> h.gateway.putKvEntry(scope, key, value) }
+        val created = h.engine.createBackup(BackupCreateOptions(forceFull = true))
+        assertTrue(created.error ?: "", created.success)
+        val id = created.manifest!!.backupId
+        val stream = ByteArrayOutputStream()
+        h.localProvider.exportToStream(id, stream)
+        h.gateway.kv.clear()
+        val imported = h.localProvider.importFromStream(ByteArrayInputStream(stream.toByteArray()), "synthetic.sheeshbackup")
+        assertEquals(id, imported.backupId)
+        repeat(2) {
+            val restored = h.engine.restoreBackup(id, BackupRestoreOptions(confirmFullOverwrite = true))
+            assertTrue(restored.error ?: "", restored.success)
+            expected.forEach { (key, value) -> assertEquals("Restore $key", value, h.gateway.kv[key]) }
+        }
+    }
+
+    @Test
     fun allDiscoveredSqliteSnapshotFeaturesAreRegisteredInBackupRegistry() {
         val h = buildHarness()
         val uncovered = h.registry.findUncoveredStores(
