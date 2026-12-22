@@ -58,3 +58,7 @@ Complete the manual audit and parity mapping before implementation, then establi
 ### Launcher and Shytstore trace
 
 [Launcher and Shytstore](NATIVE_V2_LAUNCHER_STORE_TRACE.md) maps layout/folder data, old routes, intent paths and update boundaries. Eleven existing legacy Node test files passed **58 tests**. An Android CI debug build passed for the existing hybrid app on the prior revision; it is not a native-v2 build or a verified signed upgrade.
+
+### Sampled backup KV-filter check
+
+Added `scripts/audit-native-v2-kv-prefixes.py`, a source-derived diagnostic using synthetic keys only. Its current output identifies no literal builtin KV-prefix match for Manifest It's data key; five selected other keys match. Strict mode deliberately exits 1 while that sample is unmatched. This is a narrow static check, not proof of archive contents or a substitute for end-to-end restore tests; no app data or backup implementation was changed.
