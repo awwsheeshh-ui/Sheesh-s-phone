@@ -56,6 +56,16 @@ for name, key in samples.items():
     else:
         missing += 1
         print(f'NO MATCH {name}: {key}')
+# The Autonomous Journal importer applies a raw-key prefix check. Unlike the
+# exporter gateway, that helper does not strip the local scope before matching.
+restore_check = 'if (allowedKeyPrefix != null && !k.startsWith(allowedKeyPrefix)) continue'
+module_check = 'restoreKvMap(obj, gateway, context.scope, "shytphone-autojournal-v1:")'
+if restore_check not in source or module_check not in source:
+    sys.exit('Autonomous Journal restore filter changed; re-audit this script before using it.')
+scoped_real = scope + 'shytphone-autojournal-v1:settings'
+if not scoped_real.startswith('shytphone-autojournal-v1:'):
+    missing += 1
+    print('RESTORE FILTER MISMATCH: sampled scoped Autonomous Journal key matches export but not raw restore prefix')
 print('Static literal KV filters only: separate snapshots, files, preferences and other backup paths are not checked.')
 print('A prefix match does not prove a key was mirrored, exported, retained, or restored.')
 if args.strict and missing:

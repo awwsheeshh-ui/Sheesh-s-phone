@@ -72,3 +72,9 @@ Added `scripts/audit-native-v2-kv-prefixes.py`, a source-derived diagnostic usin
 Added `tests/native-v2-storage-audit.test.js` with two synthetic legacy-bridge cases: existing WebView data is not overwritten by synchronous hydration, and data created before plugin injection is adopted after the fake plugin appears. Both pass in the Node/JSDOM harness. They do not test a real Android WebView, SQLite, backup export or native-v2 migration. An attempted immediate-write mirroring test did not pass in JSDOM and was not retained: the harness's `Storage` property behavior must be distinguished from actual Android/WebView behavior before interpreting that result.
 
 `npm run check` passed; the subsequent full `npm test` exceeded this workspace command's 180-second limit and had not produced a final summary at the time of writing. No complete full-suite result is claimed for this revision.
+
+### Backup fixture continuation
+
+Added an Android unit fixture that directly exports/imports synthetic scoped Notes Pro and Journal 2 KV records and checks unrelated target data remains unchanged. GitHub Actions Android debug build and its configured `testDebugUnitTest assembleDebug` tasks passed for commit `29fa998`; this exercises the legacy module with an in-memory gateway, not an actual archive or device. The previous full Node suite eventually completed: **688 passed, 0 failed**.
+
+The sampled KV diagnostic also identifies a source-level Autonomous Journal issue: export matches scope-stripped real keys while import's prefix check tests the raw key. A scoped sample would be skipped by that check. This requires real backup reproduction and a non-destructive, privacy-preserving correction before relying on restore; no production behavior was changed here.
