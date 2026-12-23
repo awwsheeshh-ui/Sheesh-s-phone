@@ -2343,8 +2343,44 @@
     });
   }
   editorContent?.addEventListener('blur', () => linkifyNote(editorContent));
-  editorContent?.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') || ''); });
-  editorTitle?.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') || ''); });
+  function insertNoteTransfer(target, data, allowImages) {
+    if (!data) return false;
+    const files = Array.from(data.files || []).filter(f => /^image\//.test(f.type));
+    if (!files.length) Array.from(data.items || []).forEach(item => { if (item.kind === 'file' && /^image\//.test(item.type)) { const f = item.getAsFile(); if (f) files.push(f); } });
+    const selection = document.getSelection();
+    if (!selection?.rangeCount || !target.contains(selection.anchorNode)) return false;
+    if (allowImages && files.length) {
+      const range = selection.getRangeAt(0).cloneRange(), noteId = currentNoteId;
+      (async () => {
+        for (const file of files) {
+          try {
+            const src = await compressNoteImage(file);
+            if (currentNoteId !== noteId || !editorContent?.contains(range.startContainer)) return;
+            const sel = document.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+            insertNoteImage(src); if (sel.rangeCount) { const next = sel.getRangeAt(0); range.setStart(next.endContainer, next.endOffset); range.collapse(true); }
+            saveCurrentNote(); pushNoteHistory();
+          } catch (error) { alert(error.message || 'Could not attach image.'); }
+        }
+      })();
+      return true;
+    }
+    const text = data.getData('text/plain'); if (!text) return false;
+    const range = selection.getRangeAt(0); range.deleteContents();
+    const node = document.createTextNode(text.replace(/\r\n?/g, '\n'));
+    range.insertNode(node); range.setStartAfter(node); range.collapse(true);
+    selection.removeAllRanges(); selection.addRange(range);
+    target.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+  for (const target of [editorContent, editorTitle]) {
+    target?.addEventListener('paste', e => { if (insertNoteTransfer(target, e.clipboardData, target === editorContent)) e.preventDefault(); });
+    target?.addEventListener('dragover', e => { if (e.dataTransfer) e.preventDefault(); });
+    target?.addEventListener('drop', e => {
+      const range = document.caretRangeFromPoint?.(e.clientX, e.clientY);
+      if (range && target.contains(range.startContainer)) { const selection = document.getSelection(); selection.removeAllRanges(); selection.addRange(range); }
+      if (insertNoteTransfer(target, e.dataTransfer, target === editorContent)) e.preventDefault();
+    });
+  }
   editorContent?.addEventListener('click', e => {
     const a = e.target.closest('a');
     if (a) {

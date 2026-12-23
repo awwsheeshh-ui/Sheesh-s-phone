@@ -82,7 +82,13 @@ test('clocks size from the available box: analog face rule and digital time fit 
 test('Kotlin consumes exactly the spec keys the registry exports, and the provider uses the real launcher size', () => {
   const { registry } = load();
   for (const key of Object.keys(registry.LAYOUT_SPEC.circle)) assert.ok(KT.includes('"' + key + '"'), 'circle.' + key);
-  for (const key of Object.keys(registry.LAYOUT_SPEC.todo.clean)) assert.ok(KT.includes('"' + key + '"'), 'todo.clean.' + key);
+  // The native clean-list header uses a fixed 32dp toolbar so its visible
+  // icons and RemoteViews hit zones stay aligned, rather than web-sized head units.
+  for (const key of Object.keys(registry.LAYOUT_SPEC.todo.clean).filter(k => !['head', 'headMedium'].includes(k))) assert.ok(KT.includes('"' + key + '"'), 'todo.clean.' + key);
+  const layout = readFileSync('android/app/src/main/res/layout/gw_widget.xml', 'utf8');
+  assert.match(KT, /val hh = 32f \* density \/ u/);
+  assert.match(KT, /val cy = min\(16f \* density, h \/ 2f\)/);
+  assert.match(layout, /android:id="@\+id\/gw_actions"[\s\S]*?android:layout_height="32dp"/);
   assert.match(PROVIDER, /OPTION_APPWIDGET_SIZES/); assert.match(PROVIDER, /R\.layout\.gw_hit_zone/);
   assert.doesNotMatch(PROVIDER, /\?: 250|else 250|else 110/, 'no single hard-coded 250×110 fallback');
   assert.doesNotMatch(PROVIDER, /rows = if \(large\) 8 else 4/, 'no fixed 4/8 row grid');

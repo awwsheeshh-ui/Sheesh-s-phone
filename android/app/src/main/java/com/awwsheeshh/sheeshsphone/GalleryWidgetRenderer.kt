@@ -228,7 +228,7 @@ class GalleryWidgetRenderer(private val context: Context) {
             txt("Widget error", pad, h / 2, 5 * u, tc)
         }
         // The provider binds three real buttons over this strip; draw them so the bitmap agrees.
-        if (type == "todo" || type == "habit") drawWidgetActions()
+        if (type == "todo" || type == "habit") drawWidgetActions(design)
         if (zones.isEmpty() && (type == "todo" || type == "habit")) {
             zones.add(Zone(legacyY0.toInt(), null))
             for (i in 0 until rowIds.size) zones.add(Zone(legacyRowH.toInt(), rowIds[i]))
@@ -246,13 +246,11 @@ class GalleryWidgetRenderer(private val context: Context) {
      * (gw_hit_settings, gw_hit_refresh, gw_hit_plus) so the icon under a finger is
      * the action that runs.
      */
-    private fun drawWidgetActions() {
+    private fun drawWidgetActions(design: String) {
         val right = w - 4f * density
         val slot = min(ACTION_SLOT_DP * density, (right - 2f * density) / 3f)
-        val bandTop = 4f * density
-        val bandH = min(44f * density, h * .34f)
-        val cy = bandTop + bandH / 2f
-        val ink = alpha(tc, .92f)
+        val cy = min(16f * density, h / 2f)
+        val ink = alpha(if (design == "todo.clean") onPrimary else tc, .92f)
         val sc = min(15f * density, slot * .52f) / 24f
         iconGear(right - slot * 2.5f, cy, sc, ink)
         iconRefresh(right - slot * 1.5f, cy, sc, ink)
@@ -373,7 +371,7 @@ class GalleryWidgetRenderer(private val context: Context) {
      */
     private fun todoClean(list: List<Row>, remaining: Int) {
         fun t(k: String, d: Double) = (spec?.optJSONObject("todo")?.optJSONObject("clean")?.optDouble(k, d) ?: d).toFloat()
-        val hh = if (size == "medium") t("headMedium", 17.0) else t("head", 16.0)
+        val hh = 32f * density / u
         val rowM = if (size == "small") t("rowSmall", 11.0) else t("row", 11.4)
         val headM = t("group", 8.2); val moreH = t("moreH", 6.0); val pitch = rowM - 1f
         val checks = opts.bool("checks", true); val showDue = opts.bool("due", true)
@@ -382,7 +380,7 @@ class GalleryWidgetRenderer(private val context: Context) {
         // header band, clipped to the rounded widget shape
         c.save(); val clip = Path(); clip.addRoundRect(RectF(0f, 0f, w, h), rad, rad, Path.Direction.CW); c.clipPath(clip)
         p.reset(); p.isAntiAlias = true; p.style = Paint.Style.FILL; p.color = primaryC; c.drawRect(0f, 0f, w, hh * u, p); c.restore()
-        val hf = (if (size == "small") t("headFSmall", 7.6) else t("headF", 8.4)) * u
+        val preferredHf = (if (size == "small") t("headFSmall", 7.6) else t("headF", 8.4)) * u
         val onP = onPrimary
         val actW = 3 * min(ACTION_SLOT_DP * density, (w - 6f * density) / 3f)
         val actLeft = w - 4f * density - actW
@@ -390,7 +388,8 @@ class GalleryWidgetRenderer(private val context: Context) {
         val chipText = "$remaining"; val chipF = 5.4f * u
         val chipW = if (showChip) measure(chipText, chipF, 700) + chipF * 1.2f else 0f
         val titleMax = actLeft - pad - 1.6f * u - (if (showChip) chipW + 2f * u else 0f)
-        val tw = txt(title, pad, base(0f, hh * u, hf), hf, onP, 700, maxW = max(1f, titleMax), spacing = -.01f)
+        val hf = min(preferredHf, preferredHf * max(1f, titleMax) / max(1f, measure(title, preferredHf, 700)))
+        val tw = txt(title, pad, base(0f, hh * u, hf), hf, onP, 700, maxW = max(1f, titleMax))
         if (showChip) {
             val cx0 = pad + tw + 2f * u; val chH = chipF * 1.3f
             rr(cx0, hh * u / 2 - chH / 2, cx0 + chipW, hh * u / 2 + chH / 2, chH / 2, alpha(Color.WHITE, .22f))

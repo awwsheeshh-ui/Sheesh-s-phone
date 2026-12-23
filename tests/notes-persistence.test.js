@@ -215,6 +215,13 @@ test('the Save button stores the note and acknowledges it for Notes and Secret N
   content.textContent = 'Milk and oats';
   title.dispatchEvent(new window.Event('input', { bubbles: true }));
   content.dispatchEvent(new window.Event('input', { bubbles: true }));
+  const range = d.createRange(); range.selectNodeContents(content); range.collapse(false);
+  const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+  const paste = new window.Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(paste, 'clipboardData', { value: { files: [], items: [], getData: () => ' 🌱' } });
+  content.dispatchEvent(paste);
+  assert.equal(paste.defaultPrevented, true);
+  assert.equal(content.textContent, 'Milk and oats 🌱');
 
   const save = d.getElementById('editorSave');
   assert.ok(save, 'Save button exists in the editor');

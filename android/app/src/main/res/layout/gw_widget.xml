@@ -28,10 +28,10 @@
     <LinearLayout
         android:id="@+id/gw_actions"
         android:layout_width="wrap_content"
-        android:layout_height="44dp"
+        android:layout_height="32dp"
         android:layout_gravity="top|end"
-        android:layout_marginTop="3dp"
-        android:layout_marginEnd="3dp"
+        android:layout_marginTop="0dp"
+        android:layout_marginEnd="4dp"
         android:baselineAligned="false"
         android:orientation="horizontal"
         android:visibility="gone">

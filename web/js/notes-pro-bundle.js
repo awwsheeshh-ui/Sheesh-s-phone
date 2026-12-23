@@ -1390,19 +1390,28 @@
     }
     if (t === 'deleteContentBackward') { if (backspaceAtStart(e)) return; }
     if (t === 'deleteContentForward') { if (deleteAtEnd(e)) return; }
-    if (t === 'insertFromDrop') { e.preventDefault(); return; }
-    if (t === 'insertFromPaste' || t === 'insertFromPasteAsQuotation') { e.preventDefault(); const dt = e.dataTransfer; if (dt) handlePaste(dt); }
+    // A paste/drop event normally handles the data first. Some WebViews only
+    // expose it on beforeinput; never cancel when no readable data is available.
+    if ((t === 'insertFromPaste' || t === 'insertFromPasteAsQuotation' || t === 'insertFromDrop') && e.dataTransfer && handlePaste(e.dataTransfer)) e.preventDefault();
   });
-  doc.addEventListener('paste', e => { e.preventDefault(); if (e.clipboardData) handlePaste(e.clipboardData); });
+  doc.addEventListener('paste', e => { if (e.clipboardData && handlePaste(e.clipboardData)) e.preventDefault(); });
+  doc.addEventListener('dragover', e => { if (e.dataTransfer) e.preventDefault(); });
+  doc.addEventListener('drop', e => {
+    if (!e.dataTransfer) return;
+    const r = doc0.caretRangeFromPoint?.(e.clientX, e.clientY);
+    if (r && doc.contains(r.startContainer)) { const s = sel(); s.removeAllRanges(); s.addRange(r); }
+    if (handlePaste(e.dataTransfer)) e.preventDefault();
+  });
   function handlePaste(dt) {
-    const files = Array.from(dt.files || []).filter(f => /^image\//.test(f.type)); if (files.length) { addImages(files); return; }
-    const text = (dt.getData('text/plain') || '').replace(/\r/g, ''); if (!text) return;
-    const s = sel(); if (!s.rangeCount) return; if (!s.isCollapsed) s.getRangeAt(0).deleteContents();
-    const lines = text.split('\n'); const cell = cellOf(s.anchorNode);
-    if (cell || lines.length === 1) { doc0.execCommand('insertText', false, cell ? lines.join(' ') : lines[0]); afterInput(); return; }
-    histPush(); doc0.execCommand('insertText', false, lines[0]);
-    for (let i = 1; i < lines.length; i++) { splitBlock(); if (lines[i]) doc0.execCommand('insertText', false, lines[i]); }
-    afterInput();
+    const files = Array.from(dt.files || []).filter(f => /^image\//.test(f.type));
+    if (!files.length) Array.from(dt.items || []).forEach(item => { if (item.kind === 'file' && /^image\//.test(item.type)) { const f = item.getAsFile(); if (f) files.push(f); } });
+    if (files.length) { addImages(files); return true; }
+    const text = (dt.getData('text/plain') || '').replace(/\r\n?/g, '\n');
+    const s = sel(); if (!text || !s || !s.rangeCount || !doc.contains(s.anchorNode)) return false;
+    const r = s.getRangeAt(0); r.deleteContents();
+    const node = doc0.createTextNode(cellOf(r.startContainer) ? text.replace(/\n/g, ' ') : text);
+    r.insertNode(node); r.setStartAfter(node); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+    afterInput(); return true;
   }
   doc.addEventListener('keydown', e => {
     if (e.key === 'Tab') { e.preventDefault(); const c = cellOf(sel().anchorNode); if (c) { const tds = Array.from(c.closest('table').querySelectorAll('td:not(.np-gut)')); const n = tds[tds.indexOf(c) + (e.shiftKey ? -1 : 1)]; if (n) { n.focus(); caretAt(n, 0); } else tableEnter(c); } else setIndent(e.shiftKey ? -1 : 1); }
@@ -1627,10 +1636,11 @@
   }
   function loadImage(file) { return new Promise((res, rej) => { const u = URL.createObjectURL(file); const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('bad image')); }; im.src = u; }); }
   async function addImages(files, scan) {
+    const note = st.cur; if (!note) return;
     let last = curBlock() || blocksEls().slice(-1)[0];
     for (const f of files.slice(0, 8)) {
       try {
-        const im = await loadImage(f); const max = 1280; const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)); const w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+        const im = await loadImage(f); if (st.cur !== note) return; const max = 1280; const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)); const w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
         const cv = doc0.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d'); if (scan) cx.filter = 'grayscale(1) contrast(1.55) brightness(1.12)'; cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(im, 0, 0, w, h);
         const mid = mediaPut({ src: cv.toDataURL('image/jpeg', 0.76), w, h }); if (!mid) continue;
         last = insertBlockAfter(last, { t: 'img', mid, w, h }, false);
