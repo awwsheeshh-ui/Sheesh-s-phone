@@ -800,6 +800,7 @@
   const raf = f => requestAnimationFrame(f);
   const ICON = {
     back: '<path d="M19 12H5M12 19l-7-7 7-7"/>', undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    paste: '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M8 10h8M8 14h8"/>',
     more: '<circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/>',
     share: '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.8 7.4-4.3M8.3 13.2l7.4 4.3"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>', check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16.3 9.4"/>', tick: '<path d="m5 12.5 4.5 4.5L19 7"/>',
@@ -1106,7 +1107,7 @@
     '<div class="np-escroll" id="npEScroll"><div class="np-epage" id="npPage" data-skin="black" data-lines=""><div class="np-meta" id="npMeta"></div><div class="np-doc" id="npDoc" contenteditable="true" spellcheck="true" autocapitalize="sentences" role="textbox" aria-multiline="true" aria-label="Note"></div></div></div>' +
     '<div class="np-pill" id="npPill"><button class="np-ib np-ai" data-k="ai" aria-label="Quick tools">' + ic('wand') + '</button><button class="np-ib" data-k="todo" aria-label="To-do">' + ic('check') + '</button><button class="np-ib" data-k="mic" aria-label="Voice note">' + ic('mic') + '</button><button class="np-ib" data-k="add" aria-label="Add">' + ic('plus') + '</button></div>' +
     '<div class="np-sheet np-inline np-fmt" id="npFmt"></div>' +
-    '<div class="np-kbar" id="npKbar"><button class="np-ib np-ai" data-k="ai" aria-label="Quick tools">' + ic('wand') + '</button><button class="np-ib" data-k="clear" aria-label="Clear formatting">' + ic('clear') + '</button><button class="np-ib" data-k="todo" aria-label="To-do">' + ic('check') + '</button><button class="np-ib" data-k="aa" aria-label="Format"><span class="np-aa">Aa</span></button><button class="np-ib" data-k="mic" aria-label="Voice note">' + ic('mic') + '</button><button class="np-ib" data-k="add" aria-label="Add">' + ic('plus') + '</button></div>' +
+    '<div class="np-kbar" id="npKbar"><button class="np-ib np-ai" data-k="ai" aria-label="Quick tools">' + ic('wand') + '</button><button class="np-ib" data-k="paste" aria-label="Paste">' + ic('paste') + '</button><button class="np-ib" data-k="clear" aria-label="Clear formatting">' + ic('clear') + '</button><button class="np-ib" data-k="todo" aria-label="To-do">' + ic('check') + '</button><button class="np-ib" data-k="aa" aria-label="Format"><span class="np-aa">Aa</span></button><button class="np-ib" data-k="mic" aria-label="Voice note">' + ic('mic') + '</button><button class="np-ib" data-k="add" aria-label="Add">' + ic('plus') + '</button></div>' +
     '<div class="np-kbar np-tbar" id="npTbar"><button class="np-ib" data-k="fill" aria-label="Cell colour">' + ic('bucket') + '</button><button class="np-ib" data-k="b" aria-label="Bold"><b>B</b></button><button class="np-ib" data-k="i" aria-label="Italic"><i>I</i></button><button class="np-ib" data-k="u" aria-label="Underline"><u style="font-size:18px">U</u></button><button class="np-ib" data-k="s" aria-label="Strikethrough"><s style="font-size:18px">S</s></button></div>';
   const doc = $('#npDoc'), page = $('#npPage'), escroll = $('#npEScroll'), fmt = $('#npFmt');
   const P = C.PLACEHOLDERS;
@@ -1543,7 +1544,25 @@
   }
 
   /* ---- keyboard bar ---- */
-  function onTool(k) {
+  async function onTool(k) {
+    if (k === 'paste') {
+      const note = st.cur; saveRange();
+      try {
+        let data;
+        if (window.SheeshNotesClipboard?.read) data = await window.SheeshNotesClipboard.read();
+        else {
+          const clipboard = window.Capacitor?.Plugins?.Clipboard;
+          const text = clipboard?.read ? (await clipboard.read()).value : await navigator.clipboard.readText();
+          data = { files: [], items: [], getData: type => type === 'text/plain' ? String(text || '') : '' };
+        }
+        if (!note || st.cur !== note) return;
+        doc.focus({ preventScroll: true });
+        if (saved && doc.contains(saved.startContainer) && doc.contains(saved.endContainer)) { const selection = sel(); selection.removeAllRanges(); selection.addRange(saved); }
+        else { const last = blocksEls().filter(el => C.isText(el.dataset.t)).slice(-1)[0]; if (last) caretAt(last); }
+        if (!handlePaste(data)) toast('Clipboard is empty or unavailable');
+      } catch (_) { toast('Could not read clipboard'); }
+      return;
+    }
     if (k === 'ai') return quickTools();
     if (k === 'clear') { histPush(); const bs = targetBlocks(); bs.forEach(b => { setType(b, 'p'); delete b.dataset.align; delete b.dataset.indent; b.style.removeProperty('--ind'); }); exec('removeFormat'); afterStructural(); return toast('Formatting cleared'); }
     if (k === 'todo') { if (!curBlock()) { const l = blocksEls().slice(-1)[0]; if (l) { doc.focus(); caretAt(l); } } return toggleType('todo'); }

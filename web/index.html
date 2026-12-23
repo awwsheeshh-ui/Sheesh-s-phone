@@ -667,6 +667,7 @@
       <div class="editor-content" id="editorContent" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" autocorrect="on" autocapitalize="sentences" inputmode="text" data-placeholder="Note"></div>
     </div>
     <div class="note-history-controls" aria-label="Undo and redo">
+      <button type="button" id="notePaste" aria-label="Paste" title="Paste">Paste</button>
       <button type="button" id="noteUndo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-2"/></svg></button>
       <button type="button" id="noteRedo" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9h-9a7 7 0 0 0 0 14h2"/></svg></button>
     </div>
@@ -852,6 +853,7 @@
 <section class="app-view hidden" id="lyfProView" aria-label="Sheesh's Lyf Pro"></section>
 </main>
 <script src="/js/keyboard-shell.js"></script>
+<script src="/js/notes-clipboard.js"></script>
 <script src="/js/widget-gallery/registry.js"></script>
 <script src="/js/widget-gallery/data.js"></script>
 <script src="/js/widget-gallery/render.js"></script>
@@ -870,7 +872,7 @@
 <script src="/js/music-pro-visualizers.js"></script>
 <script src="/js/music-pro.js"></script>
 <script src="/js/music-pro-ui.js"></script>
-<script src="/js/shytstore-module-loader.js" data-module-id="notes-pro" data-bundled-version="1.0.1" data-fallback="/js/notes-pro-bundle.js"></script>
+<script src="/js/shytstore-module-loader.js" data-module-id="notes-pro" data-bundled-version="1.0.2" data-fallback="/js/notes-pro-bundle.js"></script>
 <script src="/js/claude-journal-assets.js"></script>
 <script src="/js/claude-journal.js"></script>
 <script src="/js/claude-journal-editor.js"></script>

@@ -55,3 +55,16 @@ test('Notes Pro imports clipboard images into its existing media store', async (
   assert.ok(image && w.localStorage.getItem('shytphone:guest:shytphone-notes-pro.media.' + image.mid));
   dom.window.close();
 });
+test('Notes Pro paste button reads only on activation and saves the inserted text', async () => {
+  const { dom, w, doc } = setup();
+  let reads = 0;
+  w.SheeshNotesClipboard = { read: async () => { reads++; return { files: [], items: [], getData: () => 'Button paste 🎉' }; } };
+  assert.equal(reads, 0);
+  w.document.querySelector('#npKbar [data-k="paste"]').click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(reads, 1); assert.equal(doc.textContent, 'Button paste 🎉');
+  w.ShytphoneNotesPro.close();
+  const store = JSON.parse(w.localStorage.getItem('shytphone:guest:shytphone-notes-pro.store'));
+  assert.equal(store.notes[0].blocks[0].html, 'Button paste 🎉');
+  dom.window.close();
+});
