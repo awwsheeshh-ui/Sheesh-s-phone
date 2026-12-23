@@ -2372,6 +2372,25 @@
     target.dispatchEvent(new Event('input', { bubbles: true }));
     return true;
   }
+  let lastNoteRange = null, lastNoteTarget = null;
+  document.addEventListener('selectionchange', () => {
+    const selection = document.getSelection();
+    const target = [editorContent, editorTitle].find(el => el && selection?.rangeCount && el.contains(selection.anchorNode));
+    if (target) { lastNoteRange = selection.getRangeAt(0).cloneRange(); lastNoteTarget = target; }
+  });
+  document.getElementById('notePaste')?.addEventListener('pointerdown', e => e.preventDefault());
+  document.getElementById('notePaste')?.addEventListener('click', async () => {
+    const noteId = currentNoteId;
+    try {
+      const data = await window.SheeshNotesClipboard.read();
+      if (!noteId || currentNoteId !== noteId) return;
+      const target = lastNoteTarget && lastNoteRange && lastNoteTarget.contains(lastNoteRange.startContainer) ? lastNoteTarget : editorContent;
+      target.focus(); const selection = document.getSelection();
+      if (target === lastNoteTarget && lastNoteRange && target.contains(lastNoteRange.startContainer)) { selection.removeAllRanges(); selection.addRange(lastNoteRange); }
+      else { const r = document.createRange(); r.selectNodeContents(target); r.collapse(false); selection.removeAllRanges(); selection.addRange(r); }
+      if (!insertNoteTransfer(target, data, target === editorContent)) alert('Clipboard is empty or unavailable.');
+    } catch (_) { alert('Could not read clipboard.'); }
+  });
   for (const target of [editorContent, editorTitle]) {
     target?.addEventListener('paste', e => { if (insertNoteTransfer(target, e.clipboardData, target === editorContent)) e.preventDefault(); });
     target?.addEventListener('dragover', e => { if (e.dataTransfer) e.preventDefault(); });
