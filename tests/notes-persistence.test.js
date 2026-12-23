@@ -222,6 +222,12 @@ test('the Save button stores the note and acknowledges it for Notes and Secret N
   content.dispatchEvent(paste);
   assert.equal(paste.defaultPrevented, true);
   assert.equal(content.textContent, 'Milk and oats 🌱');
+  const pasteLink = new window.Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(pasteLink, 'clipboardData', { value: { files: [], items: [], getData: () => ' https://example.org/path?q=1&b=2.' } });
+  content.dispatchEvent(pasteLink);
+  assert.equal(content.querySelector('a')?.getAttribute('href'), 'https://example.org/path?q=1&b=2');
+  assert.ok(content.textContent.endsWith('.'));
+
 
   const save = d.getElementById('editorSave');
   assert.ok(save, 'Save button exists in the editor');
@@ -231,6 +237,8 @@ test('the Save button stores the note and acknowledges it for Notes and Secret N
 
   d.getElementById('editorBack').click();
   assert.match(d.getElementById('notesGrid').textContent, /Grocery run/, 'the note is in the list');
+  d.querySelector('#notesGrid .note-card').click();
+  assert.equal(content.querySelector('a')?.getAttribute('href'), 'https://example.org/path?q=1&b=2', 'link survives saving and reopening');
   assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
   dom.window.close();
 });

@@ -119,3 +119,9 @@ test('doodle maths: widths, colours, stroke erasing, polygons, straight highligh
   assert.deepEqual(J(C.straighten([0, 0], [100, 4])), [[0, 0], [100, 0]]);
   assert.deepEqual(J(C.bounds([[1, 2], [5, 9]])), { x: 1, y: 2, w: 4, h: 7 });
 });
+test('note sanitizer keeps safe hyperlinks and never restores dangerous schemes or attributes', () => {
+  assert.equal(C.sanitizeInline('<a href="https://example.org/?a=1&amp;b=2" onclick="steal()">Link</a>'), '<a href="https://example.org/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">Link</a>');
+  const unsafe = C.sanitizeInline('<a href="javascript:alert(1)" onclick="steal()">No</a>');
+  assert.doesNotMatch(unsafe, /javascript:|onclick|href=/);
+  assert.match(unsafe, /No/);
+});

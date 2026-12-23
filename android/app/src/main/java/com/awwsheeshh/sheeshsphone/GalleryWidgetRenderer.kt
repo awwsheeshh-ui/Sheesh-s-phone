@@ -251,7 +251,7 @@ class GalleryWidgetRenderer(private val context: Context) {
         val slot = min(ACTION_SLOT_DP * density, (right - 2f * density) / 3f)
         val cy = min(16f * density, h / 2f)
         val ink = alpha(if (design == "todo.clean") onPrimary else tc, .92f)
-        val sc = min(15f * density, slot * .52f) / 24f
+        val sc = min(19f * density, slot * .68f) / 24f
         iconGear(right - slot * 2.5f, cy, sc, ink)
         iconRefresh(right - slot * 1.5f, cy, sc, ink)
         iconPlus(right - slot * .5f, cy, sc, ink)

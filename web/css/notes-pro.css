@@ -417,3 +417,6 @@
 .nd-cap-modes svg{width:20px;height:20px}
 .nd-cap-path{position:absolute;inset:0;pointer-events:none}
 .nd-eraser-ring{position:absolute;border-radius:50%;background:rgba(255,255,255,.7);border:1.5px solid #9b9ba0;pointer-events:none;z-index:5;transform:translate(-50%,-50%)}
+
+/* Web addresses pasted into notes remain easy to recognize and open. */
+.np-doc a[href]{color:#82b7ff;text-decoration:underline;overflow-wrap:anywhere}
