@@ -1,0 +1,1876 @@
+# Sheesh’s Phone 2.0: mechanical repository inventory
+
+Baseline commit: `aca81ab0dbca5efdbbb2d5d66a6b44ef9eb9743b`.
+
+This is a source-location index, not proof of functional behavior or a completed audit. Candidate routes and declarations are extracted mechanically and can miss dynamic registrations, nested screens, indirect stores, gestures, assets or variants. Check source and exercise each flow before declaring parity.
+
+## Android host Kotlin and Java sources
+
+133 entries.
+
+- `android/app/src/androidTest/java/com/getcapacitor/myapp/ExampleInstrumentedTest.java`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/CountdownMath.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/GalleryWidgetConfigActivity.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/GalleryWidgetProvider.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/GalleryWidgetRenderer.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/GalleryWidgetStore.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/MainActivity.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/Mascot.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ProNudge.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusAccessibilityService.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusBlockActivity.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusDeviceAdminReceiver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusEngine.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusReminderActivity.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusUsage.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiAnimationController.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiAppActivityMonitor.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiBehaviourController.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiBootReceiver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiCharacterView.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiCompanionPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiCompanionStore.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiContextEngine.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiDailyPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiDailyReportScheduler.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiDeviceAdminReceiver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiExactAlarms.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiFloatingService.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiMediaMonitor.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNotificationListenerService.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNudgePolicy.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNudgeWorker.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiOverlayLifecycle.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiOverlayView.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiPreferences.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiPrefs.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiRadialLayout.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiReminderActionReceiver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiReminderScheduler.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiScreenshotConsentActivity.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiSharedOverlayView.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiShortcut.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitActions.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitAnimationController.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitController.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitPreferences.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiTypingAccessibilityService.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiTypingMonitor.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ScreenSpaceBounce.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshDatabaseHelper.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshMediaPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshNativePlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshStoragePlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshWidgetPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstoreInstallReceiver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstoreInstallState.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstorePlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ToolboxPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/UpdateManager.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/UpdateNotifications.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/UpdatePlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/UpdatePreferences.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/WidgetPinReceiver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/AndroidBackupGateway.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupEncryptionManager.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupEngine.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupManifest.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupMigrationManager.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModels.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModule.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModulesBuiltin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupRegistry.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupRestoreManager.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupScheduler.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupSerializer.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupStorageProvider.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupValidator.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/GoogleDriveBackupProvider.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/GriplyBackupModule.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/LocalBackupProvider.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/SheeshBackupPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/SupabaseBackupConfig.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/SupabaseBackupProvider.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/blue/BlueExpressions.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/blue/BlueJellyModel.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/blue/BlueJellyView.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/blue/BlueTheme.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyAnimationPresets.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyBubbleStyle.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyColorController.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyExpression.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyEyeController.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyEyePose.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyEyeRenderer.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyIcons.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyInteractionPanel.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyInteractionTarget.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyJellyBody.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyOverlayView.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyThrowDriver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyThrowSimulator.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyVoice.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareBank.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareEngine.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareGateActivity.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmarePackUpdater.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmarePlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmarePrefs.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareService.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareStore.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/BlueMascotUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/NightmareUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiAppearanceUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiCompanionUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiContextEngineUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiDailyReportSchedulerUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiNudgePolicyTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiOverlayInteractionUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiOverlayLifecycleUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiReminderSchedulerUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiShortcutUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiToolkitUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/ScreenSpaceBounceUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/SheeshBackupEngineUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/SheeshSecurityUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/UpdatePolicyUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/grey/GreyBodyAndPhysicsTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/grey/GreyColorTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/grey/GreyEyeControllerTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/grey/GreyMascotAndExpressionTest.kt`
+- `android/app/src/test/java/com/getcapacitor/myapp/ExampleUnitTest.java`
+
+## Re-Focus standalone tracked files
+
+23 entries.
+
+- `refocus-standalone/README.md`
+- `refocus-standalone/build.gradle`
+- `refocus-standalone/src/main/AndroidManifest.xml`
+- `refocus-standalone/src/main/assets/capacitor.config.json`
+- `refocus-standalone/src/main/assets/public/css/refocus.css`
+- `refocus-standalone/src/main/assets/public/index.html`
+- `refocus-standalone/src/main/assets/public/js/refocus-fx.js`
+- `refocus-standalone/src/main/assets/public/js/refocus.js`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/MainActivity.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusAccessibilityService.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusBlockActivity.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusDeviceAdminReceiver.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusEngine.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusNotificationListenerService.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusPlugin.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusReminderActivity.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusUsage.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusUsageAccess.kt`
+- `refocus-standalone/src/main/res/drawable/ic_refocus.xml`
+- `refocus-standalone/src/main/res/values/strings.xml`
+- `refocus-standalone/src/main/res/values/styles.xml`
+- `refocus-standalone/src/main/res/xml/refocus_accessibility_config.xml`
+- `refocus-standalone/src/main/res/xml/refocus_device_admin.xml`
+
+## Syllabus Tracker standalone tracked files
+
+16 entries.
+
+- `syllabus-tracker-standalone/build.gradle`
+- `syllabus-tracker-standalone/src/main/AndroidManifest.xml`
+- `syllabus-tracker-standalone/src/main/assets/public/assets/syllabus-tracker-logo.png`
+- `syllabus-tracker-standalone/src/main/assets/public/css/app.css`
+- `syllabus-tracker-standalone/src/main/assets/public/index.html`
+- `syllabus-tracker-standalone/src/main/assets/public/js/records-model.js`
+- `syllabus-tracker-standalone/src/main/assets/public/js/records.js`
+- `syllabus-tracker-standalone/src/main/java/com/awwsheeshh/syllabustracker/MainActivity.kt`
+- `syllabus-tracker-standalone/src/main/res/mipmap-hdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/mipmap-mdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/mipmap-xhdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/mipmap-xxhdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/mipmap-xxxhdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/values/strings.xml`
+- `syllabus-tracker-standalone/src/main/res/values/styles.xml`
+- `syllabus-tracker-standalone/version.json`
+
+## NEETMARE standalone tracked files
+
+36 entries.
+
+- `neetmare-standalone/README.md`
+- `neetmare-standalone/build.gradle`
+- `neetmare-standalone/src/main/AndroidManifest.xml`
+- `neetmare-standalone/src/main/assets/capacitor.config.json`
+- `neetmare-standalone/src/main/assets/public/assets/neetmare-logo.png`
+- `neetmare-standalone/src/main/assets/public/css/companion.css`
+- `neetmare-standalone/src/main/assets/public/css/nightmare.css`
+- `neetmare-standalone/src/main/assets/public/index.html`
+- `neetmare-standalone/src/main/assets/public/js/blue-art.js`
+- `neetmare-standalone/src/main/assets/public/js/companion-art.js`
+- `neetmare-standalone/src/main/assets/public/js/nightmare-core.js`
+- `neetmare-standalone/src/main/assets/public/js/nightmare-gate-page.js`
+- `neetmare-standalone/src/main/assets/public/js/nightmare-gate.js`
+- `neetmare-standalone/src/main/assets/public/js/nightmare.js`
+- `neetmare-standalone/src/main/assets/public/js/question-format.js`
+- `neetmare-standalone/src/main/assets/public/nightmare-gate.html`
+- `neetmare-standalone/src/main/assets/question-packs/neet-biology-pyq-2005-2026.json`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/MainActivity.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/NightmareDeviceAdminReceiver.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmareBank.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmareBundledPacks.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmareEngine.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmareGateActivity.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmarePackUpdater.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmarePlugin.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmarePrefs.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmareService.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmareStore.kt`
+- `neetmare-standalone/src/main/res/drawable-nodpi/neetmare_logo.png`
+- `neetmare-standalone/src/main/res/values/nightmare_gate.xml`
+- `neetmare-standalone/src/main/res/values/strings.xml`
+- `neetmare-standalone/src/main/res/values/styles.xml`
+- `neetmare-standalone/src/main/res/xml/neetmare_accessibility_config.xml`
+- `neetmare-standalone/src/main/res/xml/neetmare_device_admin.xml`
+- `neetmare-standalone/src/test/java/com/awwsheeshh/neetmare/NightmareUnitTest.kt`
+- `neetmare-standalone/version.json`
+
+## Music Pro standalone tracked files
+
+14 entries.
+
+- `music-v2-standalone/.gitignore`
+- `music-v2-standalone/build.gradle`
+- `music-v2-standalone/src/main/AndroidManifest.xml`
+- `music-v2-standalone/src/main/assets/capacitor.config.json`
+- `music-v2-standalone/src/main/java/com/awwsheeshh/musicv2/MainActivity.kt`
+- `music-v2-standalone/src/main/java/com/awwsheeshh/musicv2/MusicLibraryPlugin.kt`
+- `music-v2-standalone/src/main/res/drawable-hdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/drawable-mdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/drawable-xhdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/drawable-xxhdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/drawable-xxxhdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/values/strings.xml`
+- `music-v2-standalone/src/main/res/values/styles.xml`
+- `music-v2-standalone/version.json`
+
+## Toolbox standalone tracked files
+
+10 entries.
+
+- `toolbox-standalone/.gitignore`
+- `toolbox-standalone/build.gradle`
+- `toolbox-standalone/src/main/AndroidManifest.xml`
+- `toolbox-standalone/src/main/assets/capacitor.config.json`
+- `toolbox-standalone/src/main/java/com/awwsheeshh/toolbox/MainActivity.kt`
+- `toolbox-standalone/src/main/java/com/awwsheeshh/toolbox/ToolboxPlugin.kt`
+- `toolbox-standalone/src/main/res/drawable/ic_toolbox.xml`
+- `toolbox-standalone/src/main/res/values/strings.xml`
+- `toolbox-standalone/src/main/res/values/styles.xml`
+- `toolbox-standalone/version.json`
+
+## legacy Notes standalone tracked files
+
+9 entries.
+
+- `notes-standalone/.gitignore`
+- `notes-standalone/build.gradle`
+- `notes-standalone/src/main/AndroidManifest.xml`
+- `notes-standalone/src/main/assets/capacitor.config.json`
+- `notes-standalone/src/main/java/com/awwsheeshh/notes/MainActivity.kt`
+- `notes-standalone/src/main/res/drawable/ic_notes.xml`
+- `notes-standalone/src/main/res/values/strings.xml`
+- `notes-standalone/src/main/res/values/styles.xml`
+- `notes-standalone/version.json`
+
+## Griply standalone tracked files
+
+10 entries.
+
+- `griply-standalone/build.gradle`
+- `griply-standalone/src/main/AndroidManifest.xml`
+- `griply-standalone/src/main/assets/index.html`
+- `griply-standalone/src/main/java/com/awwsheeshh/griply/GriplyReminderReceiver.kt`
+- `griply-standalone/src/main/java/com/awwsheeshh/griply/MainActivity.kt`
+- `griply-standalone/src/main/res/drawable/ic_griply.xml`
+- `griply-standalone/src/main/res/drawable/ic_griply_notification.xml`
+- `griply-standalone/src/main/res/values/strings.xml`
+- `griply-standalone/src/main/res/values/styles.xml`
+- `griply-standalone/version.json`
+
+## Web HTML, scripts and styles
+
+95 entries.
+
+- `web/css/app.css`
+- `web/css/autojournal.css`
+- `web/css/blue.css`
+- `web/css/companion.css`
+- `web/css/fonts.css`
+- `web/css/gallery-pro-app.css`
+- `web/css/goals.css`
+- `web/css/griply.css`
+- `web/css/journal.css`
+- `web/css/journal2.css`
+- `web/css/launcher-edit.css`
+- `web/css/lyf-pro.css`
+- `web/css/manifest-it.css`
+- `web/css/music-pro.css`
+- `web/css/nightmare.css`
+- `web/css/notes-pro.css`
+- `web/css/refocus-pro.css`
+- `web/css/refocus.css`
+- `web/css/rumi-daily.css`
+- `web/css/rumi-home.css`
+- `web/css/settings.css`
+- `web/css/shyt-lyf-redesign.css`
+- `web/css/standalone-apps.css`
+- `web/css/toolbox.css`
+- `web/css/widget-gallery.css`
+- `web/index.html`
+- `web/js/access.js`
+- `web/js/app.js`
+- `web/js/autojournal-art.js`
+- `web/js/autojournal-core.js`
+- `web/js/autojournal-engine.js`
+- `web/js/autojournal-pages.js`
+- `web/js/autojournal.js`
+- `web/js/blue-art.js`
+- `web/js/claude-journal-assets.js`
+- `web/js/claude-journal-editor.js`
+- `web/js/claude-journal.js`
+- `web/js/cloud-backup-ui.js`
+- `web/js/companion-art.js`
+- `web/js/companion-brain.js`
+- `web/js/companion.js`
+- `web/js/gallery-pro-app.js`
+- `web/js/gallery-pro.js`
+- `web/js/goals.js`
+- `web/js/griply-app.js`
+- `web/js/griply-core.js`
+- `web/js/journal2-assets.js`
+- `web/js/journal2-editor.js`
+- `web/js/journal2.js`
+- `web/js/keyboard-shell.js`
+- `web/js/launcher-edit.js`
+- `web/js/launcher.js`
+- `web/js/logos.js`
+- `web/js/lyf-pro-core.js`
+- `web/js/lyf-pro.js`
+- `web/js/manifest-it.js`
+- `web/js/mascot.js`
+- `web/js/music-pro-core.js`
+- `web/js/music-pro-ui.js`
+- `web/js/music-pro-visualizers.js`
+- `web/js/music-pro.js`
+- `web/js/music-v2-standalone-adapter.js`
+- `web/js/nightmare-core.js`
+- `web/js/nightmare-gate-page.js`
+- `web/js/nightmare-gate.js`
+- `web/js/nightmare.js`
+- `web/js/notes-pro-bundle.js`
+- `web/js/notes-pro-core.js`
+- `web/js/notes-pro-doodle.js`
+- `web/js/notes-pro.js`
+- `web/js/notification-shade.js`
+- `web/js/platform-bridge.js`
+- `web/js/preferences.js`
+- `web/js/question-format.js`
+- `web/js/records-model.js`
+- `web/js/records.js`
+- `web/js/refocus-fx.js`
+- `web/js/refocus-pro.js`
+- `web/js/refocus.js`
+- `web/js/rumi-daily-core.js`
+- `web/js/rumi-daily.js`
+- `web/js/rumi-home.js`
+- `web/js/rumi-wardrobe-art.js`
+- `web/js/shytstore-module-loader.js`
+- `web/js/toolbox.js`
+- `web/js/widget-gallery/data.js`
+- `web/js/widget-gallery/home.js`
+- `web/js/widget-gallery/registry.js`
+- `web/js/widget-gallery/render-connected.js`
+- `web/js/widget-gallery/render.js`
+- `web/js/widget-gallery/runtime.js`
+- `web/js/widget-gallery/ui.js`
+- `web/nightmare-gate.html`
+- `web/omnitrix-lockscreen.html`
+- `web/rumi-overlay.html`
+
+## Server endpoints, libraries, schemas and migrations
+
+34 entries.
+
+- `supabase/migrations/202612140001_sheesh_cloud_backup.sql`
+- `tgcloud/endpoints/access.js`
+- `tgcloud/endpoints/autonomous_journal.js`
+- `tgcloud/endpoints/claude_journal.js`
+- `tgcloud/endpoints/claude_journal2.js`
+- `tgcloud/endpoints/gallery.js`
+- `tgcloud/endpoints/gallery_delete.js`
+- `tgcloud/endpoints/goals.js`
+- `tgcloud/endpoints/journal_media.js`
+- `tgcloud/endpoints/music.js`
+- `tgcloud/endpoints/note_settings.js`
+- `tgcloud/endpoints/notes.js`
+- `tgcloud/endpoints/preferences.js`
+- `tgcloud/endpoints/sheeshlyf.js`
+- `tgcloud/endpoints/sheeshlyf2.js`
+- `tgcloud/endpoints/shytlyf.js`
+- `tgcloud/endpoints/todos.js`
+- `tgcloud/handlers/channel_post.js`
+- `tgcloud/handlers/message.js`
+- `tgcloud/lib/access.js`
+- `tgcloud/lib/auth.js`
+- `tgcloud/lib/config.js`
+- `tgcloud/lib/gallery.js`
+- `tgcloud/lib/journal-media.js`
+- `tgcloud/lib/legacy-sync.js`
+- `tgcloud/lib/pbkdf2.js`
+- `tgcloud/lib/pin.js`
+- `tgcloud/lib/preferences.js`
+- `tgcloud/lib/projection-data.js`
+- `tgcloud/lib/projections.js`
+- `tgcloud/lib/sanitize.js`
+- `tgcloud/lib/validation.js`
+- `tgcloud/lib/versioned.js`
+- `tgcloud/schema.js`
+
+## Shytstore catalog, registry and release module files
+
+17 entries.
+
+- `store/manifest.json`
+- `store/manifest.schema.json`
+- `store/modules/registry.json`
+- `store/modules/releases/goals-v2.0.3.json`
+- `store/modules/releases/griply-v1.0.0.json`
+- `store/modules/releases/lyf-pro-v1.1.1.json`
+- `store/modules/releases/lyf-pro-v1.2.0.json`
+- `store/modules/releases/lyf-pro-v1.3.0.json`
+- `store/modules/releases/lyf-pro-v1.3.1.json`
+- `store/modules/releases/lyf-pro-v1.3.2.json`
+- `store/modules/releases/manifest-it-v1.0.0.json`
+- `store/modules/releases/manifest-it-v1.0.1.json`
+- `store/modules/releases/notes-pro-v1.0.0.json`
+- `store/question-packs/example-pack.json`
+- `store/question-packs/manifest.json`
+- `store/question-packs/neet-biology-pyq-2005-2026.json`
+- `store/question-packs/neet-biology-starter.json`
+
+## Repository, Android and standalone tests
+
+114 entries.
+
+- `android/app/src/androidTest/java/com/getcapacitor/myapp/ExampleInstrumentedTest.java`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/BlueMascotUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/NightmareUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiAppearanceUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiCompanionUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiContextEngineUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiDailyReportSchedulerUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiNudgePolicyTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiOverlayInteractionUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiOverlayLifecycleUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiReminderSchedulerUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiShortcutUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiToolkitUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/ScreenSpaceBounceUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/SheeshBackupEngineUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/SheeshSecurityUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/UpdatePolicyUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/grey/GreyBodyAndPhysicsTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/grey/GreyColorTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/grey/GreyEyeControllerTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/grey/GreyMascotAndExpressionTest.kt`
+- `android/app/src/test/java/com/getcapacitor/myapp/ExampleUnitTest.java`
+- `neetmare-standalone/src/test/java/com/awwsheeshh/neetmare/NightmareUnitTest.kt`
+- `tests/access-control.test.js`
+- `tests/access-endpoint.test.js`
+- `tests/ai-removal.test.js`
+- `tests/app-boot.test.js`
+- `tests/autojournal-core.test.js`
+- `tests/autojournal-endpoint.test.js`
+- `tests/autojournal-engine.test.js`
+- `tests/autojournal-integration.test.js`
+- `tests/blue-mascot.test.js`
+- `tests/browser-smoke.test.js`
+- `tests/ci-workflows.test.js`
+- `tests/claude-journal.test.js`
+- `tests/companion.test.js`
+- `tests/concurrency.test.js`
+- `tests/display-fixes.test.js`
+- `tests/endpoints.test.js`
+- `tests/fixtures/nightmare-cases.json`
+- `tests/gallery-media.test.js`
+- `tests/goals-detail.test.js`
+- `tests/goals.test.js`
+- `tests/griply.test.js`
+- `tests/helpers.test.js`
+- `tests/helpers/autojournal-app.js`
+- `tests/helpers/autojournal-load.js`
+- `tests/helpers/autojournal-server.js`
+- `tests/journal-media-endpoint.test.js`
+- `tests/journal-media.test.js`
+- `tests/journal2-css.test.js`
+- `tests/journal2-endpoint.test.js`
+- `tests/journal2-logic.test.js`
+- `tests/launcher-edit.test.js`
+- `tests/launcher-integrity.test.js`
+- `tests/launcher-regression-repair.test.js`
+- `tests/logo-registry.test.js`
+- `tests/lyf-pro-consolidation.test.js`
+- `tests/lyf-pro-insights.test.js`
+- `tests/lyf-pro-round31.test.js`
+- `tests/lyf-pro-store.test.js`
+- `tests/lyf-pro-swipe.test.js`
+- `tests/manifest-it.test.js`
+- `tests/music-pro-core.test.js`
+- `tests/music-pro-integration.test.js`
+- `tests/music-pro-player-fix.test.js`
+- `tests/music-pro-premium-ui.test.js`
+- `tests/music-pro-release-catalog.test.js`
+- `tests/music-upgrade-signing.test.js`
+- `tests/music-v2-library-fix.test.js`
+- `tests/native-updater.test.js`
+- `tests/neetmare-standalone.test.js`
+- `tests/nightmare-core.test.js`
+- `tests/nightmare-gate.test.js`
+- `tests/nightmare-packs.test.js`
+- `tests/nightmare-ui.test.js`
+- `tests/notes-persistence.test.js`
+- `tests/notes-pro-core.test.js`
+- `tests/notes-pro-integration.test.js`
+- `tests/offline-standalone.test.js`
+- `tests/pin-store.test.js`
+- `tests/pin.test.js`
+- `tests/preferences.test.js`
+- `tests/projections.test.js`
+- `tests/question-format.test.js`
+- `tests/refocus-landscape.test.js`
+- `tests/refocus-pro.test.js`
+- `tests/refocus.test.js`
+- `tests/release-signing-versioning.test.js`
+- `tests/round32-notes-store.test.js`
+- `tests/rumi-daily-routing.test.js`
+- `tests/rumi-daily.test.js`
+- `tests/rumi-home.test.js`
+- `tests/rumi-load.mjs`
+- `tests/rumi-unification.test.js`
+- `tests/sanitizer.test.js`
+- `tests/schema.test.js`
+- `tests/settings-layout.test.js`
+- `tests/shytstore-install.test.js`
+- `tests/shytstore-module-update.test.js`
+- `tests/shytstore-new-section.test.js`
+- `tests/shytstore-phone-update.test.js`
+- `tests/shytstore-responsive.test.js`
+- `tests/shytstore-shelves.test.js`
+- `tests/standalone-mobile-apps.test.js`
+- `tests/startup-sync-prompt.test.js`
+- `tests/syllabus-tracker-app.test.js`
+- `tests/syllabus-tracker-model.test.js`
+- `tests/syllabus-tracker-standalone-dom.test.js`
+- `tests/toolbox.test.js`
+- `tests/update-sheet.test.js`
+- `tests/widget-gallery.test.js`
+- `tests/widget-native-parity.test.js`
+- `tests/widget-system-v2.test.js`
+
+## Build, CI, configuration, and automation
+
+47 entries.
+
+- `.github/workflows/auto-merge.yml`
+- `.github/workflows/build-android.yml`
+- `.github/workflows/build-artifacts.yml`
+- `.github/workflows/build-griply.yml`
+- `.github/workflows/build-music-v2.yml`
+- `.github/workflows/build-neetmare.yml`
+- `.github/workflows/build-notes.yml`
+- `.github/workflows/build-refocus.yml`
+- `.github/workflows/build-syllabus-tracker.yml`
+- `.github/workflows/build-toolbox.yml`
+- `.github/workflows/ci-gate.yml`
+- `.github/workflows/deploy.yml`
+- `.github/workflows/publish-shytstore-modules.yml`
+- `.github/workflows/reusable-android-build.yml`
+- `.github/workflows/reusable-node-checks.yml`
+- `.github/workflows/reusable-shytstore-publish.yml`
+- `.github/workflows/validate.yml`
+- `android/app/build.gradle`
+- `android/app/capacitor.build.gradle`
+- `android/build.gradle`
+- `android/capacitor.settings.gradle`
+- `android/gradle.properties`
+- `android/gradle/wrapper/gradle-wrapper.jar`
+- `android/gradle/wrapper/gradle-wrapper.properties`
+- `android/gradlew.bat`
+- `android/settings.gradle`
+- `android/variables.gradle`
+- `android/version.properties`
+- `capacitor.config.json`
+- `package-lock.json`
+- `package.json`
+- `scripts/build-brand-assets.py`
+- `scripts/build-sanitizer.mjs`
+- `scripts/build-store-icons.py`
+- `scripts/check.mjs`
+- `scripts/create-release-metadata.mjs`
+- `scripts/make-phone-icons.sh`
+- `scripts/package-shytstore-module.mjs`
+- `scripts/pr-gate.sh`
+- `scripts/report-android-failures.mjs`
+- `scripts/resolve-android-version.mjs`
+- `scripts/sanitizer-source.mjs`
+- `scripts/sync-standalone-neetmare.mjs`
+- `scripts/sync-standalone-tracker.mjs`
+- `scripts/verify-music-upgrade-signing.sh`
+- `scripts/verify-release-signing.sh`
+- `tgcloud.jsonc`
+
+## Documentation
+
+42 entries.
+
+- `AGENTS.md`
+- `GOALS_2_IMPLEMENTATION_TESTING.txt`
+- `LYF_PRO_CONSOLIDATION_SUMMARY.txt`
+- `MUSIC_PRO_IMPLEMENTATION.txt`
+- `MUSIC_PRO_PR_BODY.md`
+- `NIGHTMARE_IMPLEMENTATION.txt`
+- `NOTES_PRO_IMPLEMENTATION.txt`
+- `NOTES_PRO_PR_BODY.md`
+- `README.md`
+- `WIDGET_PARITY_AND_SWIPE_REPORT.txt`
+- `docs/ANDROID_BUILD.md`
+- `docs/ANDROID_UPDATER.md`
+- `docs/AUTONOMOUS_JOURNAL.md`
+- `docs/BACKUP_ARCHITECTURE.md`
+- `docs/BACKUP_MIGRATIONS.md`
+- `docs/BACKUP_MODULE_DEVELOPMENT.md`
+- `docs/BACKUP_RESTORE_GUIDE.md`
+- `docs/BLUE_MASCOT.md`
+- `docs/CI_CD.md`
+- `docs/GOOGLE_DRIVE_SETUP.md`
+- `docs/LYF_PRO_INSIGHTS_METRICS.md`
+- `docs/MIGRATION_AUDIT.md`
+- `docs/MUSIC_PRO.md`
+- `docs/NIGHTMARE.md`
+- `docs/NIGHTMARE_QUESTION_AUTHORING.md`
+- `docs/NOTES_PRO.md`
+- `docs/REFOCUS.md`
+- `docs/RUMI_HOME.md`
+- `docs/RUMI_MEMORY.md`
+- `docs/SHYTSTORE_DISTRIBUTION.md`
+- `docs/SYLLABUS_TRACKER.md`
+- `docs/WIDGET_GALLERY.md`
+- `docs/access-and-revocation.md`
+- `docs/claude-journal-storage.md`
+- `docs/journal2.md`
+- `docs/nightmare-question-packs/README.md`
+- `docs/owner-workspace-access.md`
+- `docs/question-format-preview.html`
+- `docs/release-notes/sheeshs-phone-latest.md`
+- `docs/schemas/nightmare-pack.schema.json`
+- `docs/tgcloud-sdk.md`
+- `docs/vendor-licenses.md`
+
+## Web and Android visual, audio, font and XML resources
+
+121 entries.
+
+- `android/app/src/main/res/drawable-land-hdpi/splash.png`
+- `android/app/src/main/res/drawable-land-mdpi/splash.png`
+- `android/app/src/main/res/drawable-land-xhdpi/splash.png`
+- `android/app/src/main/res/drawable-land-xxhdpi/splash.png`
+- `android/app/src/main/res/drawable-land-xxxhdpi/splash.png`
+- `android/app/src/main/res/drawable-port-hdpi/splash.png`
+- `android/app/src/main/res/drawable-port-mdpi/splash.png`
+- `android/app/src/main/res/drawable-port-xhdpi/splash.png`
+- `android/app/src/main/res/drawable-port-xxhdpi/splash.png`
+- `android/app/src/main/res/drawable-port-xxxhdpi/splash.png`
+- `android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml`
+- `android/app/src/main/res/drawable/gw_preview.xml`
+- `android/app/src/main/res/drawable/ic_launcher_background.xml`
+- `android/app/src/main/res/drawable/splash.png`
+- `android/app/src/main/res/layout/activity_main.xml`
+- `android/app/src/main/res/layout/gw_hit_zone.xml`
+- `android/app/src/main/res/layout/gw_widget.xml`
+- `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
+- `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml`
+- `android/app/src/main/res/mipmap-hdpi/ic_launcher.png`
+- `android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png`
+- `android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png`
+- `android/app/src/main/res/mipmap-mdpi/ic_launcher.png`
+- `android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png`
+- `android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png`
+- `android/app/src/main/res/mipmap-xhdpi/ic_launcher.png`
+- `android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png`
+- `android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png`
+- `android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png`
+- `android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png`
+- `android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png`
+- `android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png`
+- `android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png`
+- `android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png`
+- `android/app/src/main/res/values/colors.xml`
+- `android/app/src/main/res/values/ic_launcher_background.xml`
+- `android/app/src/main/res/values/nightmare_gate.xml`
+- `android/app/src/main/res/values/strings.xml`
+- `android/app/src/main/res/values/styles.xml`
+- `android/app/src/main/res/xml/file_paths.xml`
+- `android/app/src/main/res/xml/gw_widget_large_info.xml`
+- `android/app/src/main/res/xml/gw_widget_medium_info.xml`
+- `android/app/src/main/res/xml/gw_widget_small_info.xml`
+- `android/app/src/main/res/xml/nightmare_accessibility_config.xml`
+- `android/app/src/main/res/xml/refocus_accessibility_config.xml`
+- `android/app/src/main/res/xml/refocus_device_admin.xml`
+- `android/app/src/main/res/xml/rumi_accessibility_config.xml`
+- `android/app/src/main/res/xml/rumi_ai_backup_rules.xml`
+- `android/app/src/main/res/xml/rumi_ai_full_backup.xml`
+- `android/app/src/main/res/xml/rumi_device_admin.xml`
+- `android/app/src/main/res/xml/shytstore_file_paths.xml`
+- `android/app/src/main/res/xml/update_file_paths.xml`
+- `android/app/src/main/res/xml/widget_countdown_info.xml`
+- `android/app/src/main/res/xml/widget_todo_info.xml`
+- `assets/brand/sheesh-logo-source.png`
+- `assets/brand/sheesh-phone-icon-512.png`
+- `griply-standalone/src/main/res/drawable/ic_griply.xml`
+- `griply-standalone/src/main/res/drawable/ic_griply_notification.xml`
+- `griply-standalone/src/main/res/values/strings.xml`
+- `griply-standalone/src/main/res/values/styles.xml`
+- `music-v2-standalone/src/main/res/drawable-hdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/drawable-mdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/drawable-xhdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/drawable-xxhdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/drawable-xxxhdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/values/strings.xml`
+- `music-v2-standalone/src/main/res/values/styles.xml`
+- `neetmare-standalone/src/main/res/drawable-nodpi/neetmare_logo.png`
+- `neetmare-standalone/src/main/res/values/nightmare_gate.xml`
+- `neetmare-standalone/src/main/res/values/strings.xml`
+- `neetmare-standalone/src/main/res/values/styles.xml`
+- `neetmare-standalone/src/main/res/xml/neetmare_accessibility_config.xml`
+- `neetmare-standalone/src/main/res/xml/neetmare_device_admin.xml`
+- `notes-standalone/src/main/res/drawable/ic_notes.xml`
+- `notes-standalone/src/main/res/values/strings.xml`
+- `notes-standalone/src/main/res/values/styles.xml`
+- `refocus-standalone/src/main/res/drawable/ic_refocus.xml`
+- `refocus-standalone/src/main/res/values/strings.xml`
+- `refocus-standalone/src/main/res/values/styles.xml`
+- `refocus-standalone/src/main/res/xml/refocus_accessibility_config.xml`
+- `refocus-standalone/src/main/res/xml/refocus_device_admin.xml`
+- `syllabus-tracker-standalone/src/main/res/mipmap-hdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/mipmap-mdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/mipmap-xhdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/mipmap-xxhdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/mipmap-xxxhdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/values/strings.xml`
+- `syllabus-tracker-standalone/src/main/res/values/styles.xml`
+- `toolbox-standalone/src/main/res/drawable/ic_toolbox.xml`
+- `toolbox-standalone/src/main/res/values/strings.xml`
+- `toolbox-standalone/src/main/res/values/styles.xml`
+- `web/assets/goals-logo.png`
+- `web/assets/goals-logo.svg`
+- `web/assets/logos/goals.png`
+- `web/assets/logos/griply.png`
+- `web/assets/logos/lyf-pro.png`
+- `web/assets/logos/manifest-it.svg`
+- `web/assets/logos/music-v2.png`
+- `web/assets/logos/neetmare.png`
+- `web/assets/logos/notes-pro.svg`
+- `web/assets/logos/notes.svg`
+- `web/assets/logos/re-focus.png`
+- `web/assets/logos/sheesh-phone.png`
+- `web/assets/logos/syllabus-tracker.png`
+- `web/assets/logos/toolbox.svg`
+- `web/assets/manifest-it-logo.svg`
+- `web/assets/music-v2-logo.png`
+- `web/assets/music-v2-logo.svg`
+- `web/assets/neetmare-logo.png`
+- `web/assets/notes-logo.svg`
+- `web/assets/sheesh-phone-logo.png`
+- `web/assets/store/goals.png`
+- `web/assets/store/griply.png`
+- `web/assets/store/lyf-pro.png`
+- `web/assets/store/music-v2.png`
+- `web/assets/store/nightmare.png`
+- `web/assets/store/re-focus.png`
+- `web/assets/store/syllabus-tracker.png`
+- `web/assets/syllabus-tracker-logo.png`
+- `web/assets/syllabus-tracker-logo.svg`
+- `web/assets/toolbox-logo.svg`
+
+## Candidate app routes and launcher references
+
+Static string matches only; some are internal state comparisons rather than routes, and dynamically generated routes can be missing.
+
+- `AbortError` — `web/js/claude-journal-editor.js`, `web/js/journal2-editor.js`, `web/js/notes-pro-bundle.js`, `web/js/notes-pro.js`
+- `NotAllowedError` — `web/js/music-pro.js`
+- `NotSupportedError` — `web/js/music-pro.js`
+- `about` — `web/index.html`, `web/js/app.js`
+- `added` — `web/js/music-pro-ui.js`
+- `appstore` — `web/index.html`, `web/js/app.js`
+- `browser` — `web/index.html`, `web/js/app.js`
+- `calculator` — `web/index.html`, `web/js/app.js`
+- `clock` — `web/index.html`, `web/js/app.js`
+- `discovered` — `web/js/music-pro-ui.js`
+- `favs` — `web/js/music-pro-ui.js`
+- `gallery` — `web/index.html`, `web/js/app.js`
+- `galleryPro` — `web/index.html`, `web/js/app.js`
+- `goals` — `web/index.html`, `web/js/app.js`
+- `griply` — `web/index.html`, `web/js/app.js`
+- `happy` — `web/js/nightmare-gate.js`
+- `journal` — `web/index.html`, `web/js/app.js`, `web/js/claude-journal.js`
+- `journal2` — `web/index.html`, `web/js/app.js`, `web/js/journal2.js`
+- `manifest-it` — `web/index.html`, `web/js/app.js`
+- `musicPro` — `web/index.html`, `web/js/app.js`
+- `nightmare` — `web/index.html`, `web/js/app.js`
+- `notes` — `web/index.html`, `web/js/app.js`
+- `notesPro` — `web/index.html`, `web/js/app.js`
+- `recent` — `web/js/music-pro-ui.js`
+- `records` — `web/index.html`, `web/js/app.js`
+- `refocus` — `web/index.html`, `web/js/app.js`
+- `refocusPro` — `web/index.html`, `web/js/app.js`
+- `rumiDaily` — `web/js/app.js`
+- `rumiHome` — `web/index.html`, `web/js/app.js`
+- `sad` — `web/js/nightmare-gate.js`
+- `schedule` — `web/js/griply-app.js`
+- `settings` — `web/index.html`, `web/js/app.js`
+- `sheeshLyfPro` — `web/index.html`, `web/js/app.js`
+- `shytlyf` — `web/index.html`, `web/js/app.js`
+- `string` — `web/js/notes-pro-bundle.js`, `web/js/notes-pro-core.js`, `web/js/rumi-home.js`
+- `suggest` — `web/js/music-pro-ui.js`
+- `surprised` — `web/js/nightmare-gate.js`
+- `todo` — `web/index.html`, `web/js/app.js`
+- `toolbox` — `web/index.html`, `web/js/app.js`
+- `widget-pro` — `web/js/app.js`
+- `widgetGallery` — `web/index.html`, `web/js/app.js`
+- `widgetPro` — `web/js/app.js`
+- `widgets` — `web/js/app.js`
+
+## Declared Capacitor plugins and annotated methods
+
+Static annotation extraction; inherited/indirect methods and third-party plugins require separate review.
+
+- `Refocus` — `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusPlugin.kt`; methods: `getStatus`, `openUsageAccessSettings`, `openAccessibilitySettings`, `openNotificationListenerSettings`, `requestDeviceAdmin`, `removeDeviceAdmin`, `openAppSettings`, `launchApp`, `setConfig`, `getUsage`, `getApps`
+- `RumiCompanion` — `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiCompanionPlugin.kt`; methods: `loadCollection`, `saveCollection`, `wipeAll`, `getUsageSample`, `getReminderCapability`, `openExactAlarmSettings`, `getBackupBoundary`
+- `RumiDaily` — `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiDailyPlugin.kt`; methods: `syncReminders`, `syncDailyReport`, `getPendingDailyReports`, `acknowledgeDailyReport`, `cancelAll`, `getStatus`, `requestNotificationPermission`
+- `RumiOverlay` — `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiPlugin.kt`; methods: `getStatus`, `getMascot`, `setMascot`, `openOverlaySettings`, `openNotificationListenerSettings`, `openUsageAccessSettings`, `openAccessibilitySettings`, `getHomeProfile`, `saveHomeProfile`, `getContextSettings`, `updateContextSettings`, `getAppProfiles`, `saveAppProfile`, `removeAppProfile`, `getContextState`, `reportInAppTyping`, `openAppInfo`, `syncState`, `requestNotificationPermission`, `startFloating`, `stopFloating`, `setHidden`, `resetPosition`, `updateConfig`, `performAction`, `react`, `createHomeShortcut`, `getShortcutSupport`, `getToolkitConfig`, `saveToolkitSlots`, `getQuickActionApps`, `saveQuickActionSettings`, `restoreToolkitDefaults`, `openDeviceAdminSettings`, `consumeQuickNoteDirty`
+- `SheeshMedia` — `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshMediaPlugin.kt`; methods: `importGalleryPhotos`, `importSharedMedia`, `listGallery`, `importMusicFiles`, `importMusicFolder`, `listMusic`, `readMusicChunk`, `requestAudioFocus`, `abandonAudioFocus`, `saveJournalMedia`, `getJournalMedia`, `deleteMedia`
+- `SheeshNative` — `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshNativePlugin.kt`; methods: `setSystemBarsTheme`
+- `SheeshStorage` — `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshStoragePlugin.kt`; methods: `getAllKv`, `setKv`, `removeKv`, `loadSnapshot`, `saveSnapshot`, `getSecurityState`, `savePin`, `setLockEnabled`, `verifyPin`, `getNotePinState`, `createNotePin`, `verifyNotePin`, `changeNotePin`, `resetNotePin`, `getNotePin`, `saveNotePin`, `restoreNotePin`, `exportFile`, `pickJsonFile`
+- `SheeshWidgets` — `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshWidgetPlugin.kt`; methods: `syncInstances`, `pinWidget`, `getBindings`, `drainActions`, `refresh`
+- `Shytstore` — `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstorePlugin.kt`; methods: `refreshCatalog`, `getInstalledState`, `installApk`, `getInstallStatus`
+- `Toolbox` — `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ToolboxPlugin.kt`; methods: `saveFile`, `compressPdf`
+- `SheeshUpdater` — `android/app/src/main/java/com/awwsheeshh/sheeshsphone/UpdatePlugin.kt`; methods: `getState`, `checkForUpdates`, `downloadUpdate`, `cancelDownload`, `installUpdate`, `setPreferences`, `getPreferences`, `openInstallPermissionSettings`, `requestNotificationPermission`
+- `SheeshBackup` — `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/SheeshBackupPlugin.kt`; methods: `getStatus`, `createBackup`, `listBackups`, `inspectBackup`, `restoreBackup`, `deleteBackup`, `exportBackupSaf`, `importBackupSaf`, `setScheduleConfig`, `signInCloud`, `signUpCloud`, `signOutCloud`, `getCloudStatus`, `connectGoogleDrive`, `disconnectGoogleDrive`, `uploadBackupToDrive`
+- `Nightmare` — `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmarePlugin.kt`; methods: `getStatus`, `saveSettings`, `revokeAll`, `listInstalledApps`, `importPack`, `removePack`, `setPackEnabled`, `checkPackUpdates`, `openAccessibilitySettings`
+- `MusicLibrary` — `music-v2-standalone/src/main/java/com/awwsheeshh/musicv2/MusicLibraryPlugin.kt`; methods: `requestAudioPermission`, `listMusic`, `readAudioChunk`, `deleteTracks`, `shareTrack`, `albumArt`
+- `Nightmare` — `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmarePlugin.kt`; methods: `getStatus`, `saveSettings`, `revokeAll`, `listInstalledApps`, `importPack`, `removePack`, `setPackEnabled`, `checkPackUpdates`, `requestDeviceAdmin`, `removeDeviceAdmin`, `openAccessibilitySettings`
+- `Refocus` — `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusPlugin.kt`; methods: `getStatus`, `openUsageAccessSettings`, `openAccessibilitySettings`, `openNotificationListenerSettings`, `requestDeviceAdmin`, `removeDeviceAdmin`, `launchApp`, `setConfig`, `getUsage`, `getApps`
+- `Toolbox` — `toolbox-standalone/src/main/java/com/awwsheeshh/toolbox/ToolboxPlugin.kt`; methods: `saveFile`, `compressPdf`
+
+## Android manifest declarations
+
+Exact source manifests; merger output and runtime/dynamic registrations require separate review.
+
+### `android/app/src/main/AndroidManifest.xml`
+
+- `uses-permission: android.permission.CAMERA`
+- `uses-permission: android.permission.RECORD_AUDIO`
+- `uses-permission: android.permission.MODIFY_AUDIO_SETTINGS`
+- `activity: .MainActivity`
+- `provider: androidx.core.content.FileProvider`
+- `provider: androidx.core.content.FileProvider`
+- `service: .RumiFloatingService`
+- `activity: .RumiScreenshotConsentActivity`
+- `receiver: .RumiReminderActionReceiver`
+- `receiver: .RumiDeviceAdminReceiver`
+- `service: .RumiNotificationListenerService`
+- `service: .RumiTypingAccessibilityService`
+- `service: .nightmare.NightmareService`
+- `activity: .nightmare.NightmareGateActivity`
+- `service: .RefocusAccessibilityService`
+- `activity: .RefocusBlockActivity`
+- `activity: .RefocusReminderActivity`
+- `receiver: .RefocusDeviceAdminReceiver`
+- `receiver: .RumiAlarmReceiver`
+- `receiver: .RumiBootReceiver`
+- `receiver: .GalleryWidgetSmall`
+- `receiver: .GalleryWidgetMedium`
+- `receiver: .GalleryWidgetLarge`
+- `receiver: .TodoWidgetProvider`
+- `receiver: .CountdownWidgetProvider`
+- `activity: .GalleryWidgetConfigActivity`
+- `receiver: .WidgetPinReceiver`
+- `receiver: .ShytstoreInstallReceiver`
+- `provider: androidx.core.content.FileProvider`
+- `uses-permission: android.permission.INTERNET`
+- `uses-permission: android.permission.REQUEST_INSTALL_PACKAGES`
+- `uses-permission: android.permission.POST_NOTIFICATIONS`
+- `uses-permission: android.permission.SCHEDULE_EXACT_ALARM`
+- `uses-permission: android.permission.SYSTEM_ALERT_WINDOW`
+- `uses-permission: android.permission.FOREGROUND_SERVICE`
+- `uses-permission: android.permission.FOREGROUND_SERVICE_SPECIAL_USE`
+- `uses-permission: android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION`
+- `uses-permission: android.permission.RECEIVE_BOOT_COMPLETED`
+- `uses-permission: android.permission.PACKAGE_USAGE_STATS`
+
+### `griply-standalone/src/main/AndroidManifest.xml`
+
+- `uses-permission: android.permission.POST_NOTIFICATIONS`
+- `activity: .MainActivity`
+- `receiver: .GriplyReminderReceiver`
+
+### `music-v2-standalone/src/main/AndroidManifest.xml`
+
+- `uses-permission: android.permission.READ_MEDIA_AUDIO`
+- `uses-permission: android.permission.READ_EXTERNAL_STORAGE`
+- `uses-permission: android.permission.WRITE_EXTERNAL_STORAGE`
+- `activity: .MainActivity`
+
+### `neetmare-standalone/src/main/AndroidManifest.xml`
+
+- `uses-permission: android.permission.INTERNET`
+- `activity: .MainActivity`
+- `service: .nightmare.NightmareService`
+- `activity: .nightmare.NightmareGateActivity`
+- `receiver: .NightmareDeviceAdminReceiver`
+
+### `notes-standalone/src/main/AndroidManifest.xml`
+
+- `activity: .MainActivity`
+
+### `refocus-standalone/src/main/AndroidManifest.xml`
+
+- `uses-permission: android.permission.INTERNET`
+- `uses-permission: android.permission.CAMERA`
+- `uses-permission: android.permission.PACKAGE_USAGE_STATS`
+- `uses-permission: android.permission.RECEIVE_BOOT_COMPLETED`
+- `activity: .MainActivity`
+- `service: .RefocusAccessibilityService`
+- `service: .RefocusNotificationListenerService`
+- `activity: .RefocusBlockActivity`
+- `activity: .RefocusReminderActivity`
+- `receiver: .RefocusDeviceAdminReceiver`
+
+### `syllabus-tracker-standalone/src/main/AndroidManifest.xml`
+
+- `activity: .MainActivity`
+
+### `toolbox-standalone/src/main/AndroidManifest.xml`
+
+- `activity: .MainActivity`
+
+## Browser local storage: candidate source files
+
+67 entries.
+
+- `neetmare-standalone/src/main/assets/public/js/nightmare.js`
+- `refocus-standalone/src/main/assets/public/js/refocus.js`
+- `syllabus-tracker-standalone/src/main/assets/public/js/records.js`
+- `tests/autojournal-engine.test.js`
+- `tests/autojournal-integration.test.js`
+- `tests/blue-mascot.test.js`
+- `tests/browser-smoke.test.js`
+- `tests/companion.test.js`
+- `tests/display-fixes.test.js`
+- `tests/gallery-media.test.js`
+- `tests/goals-detail.test.js`
+- `tests/goals.test.js`
+- `tests/helpers/autojournal-app.js`
+- `tests/journal2-logic.test.js`
+- `tests/launcher-integrity.test.js`
+- `tests/launcher-regression-repair.test.js`
+- `tests/lyf-pro-consolidation.test.js`
+- `tests/lyf-pro-insights.test.js`
+- `tests/lyf-pro-round31.test.js`
+- `tests/lyf-pro-swipe.test.js`
+- `tests/manifest-it.test.js`
+- `tests/music-pro-integration.test.js`
+- `tests/music-pro-player-fix.test.js`
+- `tests/notes-persistence.test.js`
+- `tests/offline-standalone.test.js`
+- `tests/preferences.test.js`
+- `tests/refocus-landscape.test.js`
+- `tests/refocus-pro.test.js`
+- `tests/refocus.test.js`
+- `tests/round32-notes-store.test.js`
+- `tests/rumi-home.test.js`
+- `tests/shytstore-module-update.test.js`
+- `tests/shytstore-new-section.test.js`
+- `tests/standalone-mobile-apps.test.js`
+- `tests/startup-sync-prompt.test.js`
+- `tests/syllabus-tracker-standalone-dom.test.js`
+- `tests/widget-gallery.test.js`
+- `web/js/app.js`
+- `web/js/autojournal-engine.js`
+- `web/js/claude-journal.js`
+- `web/js/companion.js`
+- `web/js/gallery-pro-app.js`
+- `web/js/gallery-pro.js`
+- `web/js/goals.js`
+- `web/js/griply-app.js`
+- `web/js/journal2.js`
+- `web/js/launcher.js`
+- `web/js/lyf-pro.js`
+- `web/js/manifest-it.js`
+- `web/js/mascot.js`
+- `web/js/music-pro.js`
+- `web/js/music-v2-standalone-adapter.js`
+- `web/js/nightmare.js`
+- `web/js/notes-pro-bundle.js`
+- `web/js/notes-pro.js`
+- `web/js/notification-shade.js`
+- `web/js/platform-bridge.js`
+- `web/js/preferences.js`
+- `web/js/records.js`
+- `web/js/refocus-pro.js`
+- `web/js/refocus.js`
+- `web/js/rumi-daily.js`
+- `web/js/rumi-home.js`
+- `web/js/shytstore-module-loader.js`
+- `web/js/widget-gallery/data.js`
+- `web/js/widget-gallery/runtime.js`
+- `web/omnitrix-lockscreen.html`
+
+## IndexedDB: candidate source files
+
+5 entries.
+
+- `tests/music-pro-core.test.js`
+- `tests/music-pro-integration.test.js`
+- `web/js/music-pro-core.js`
+- `web/js/music-pro.js`
+- `web/js/platform-bridge.js`
+
+## Native preferences/DataStore: candidate source files
+
+20 entries.
+
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/GalleryWidgetStore.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusEngine.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiDailyReportScheduler.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiExactAlarms.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNudgeWorker.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiPreferences.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiReminderScheduler.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitPreferences.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/UpdatePreferences.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/AndroidBackupGateway.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModulesBuiltin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupScheduler.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/SupabaseBackupProvider.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmarePrefs.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareStore.kt`
+- `griply-standalone/src/main/java/com/awwsheeshh/griply/GriplyReminderReceiver.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmarePrefs.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmareStore.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusEngine.kt`
+- `web/js/platform-bridge.js`
+
+## SQLite/Room references: candidate source files
+
+4 entries.
+
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiCompanionStore.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshDatabaseHelper.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiCompanionUnitTest.kt`
+- `supabase/migrations/202612140001_sheesh_cloud_backup.sql`
+
+## Backup/restore integration: candidate source files
+
+21 entries.
+
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/AndroidBackupGateway.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupEngine.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupMigrationManager.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModels.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModule.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModulesBuiltin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupRegistry.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupRestoreManager.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupSerializer.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupValidator.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/GriplyBackupModule.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/LocalBackupProvider.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/SheeshBackupPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/SupabaseBackupProvider.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/SheeshBackupEngineUnitTest.kt`
+- `syllabus-tracker-standalone/src/main/assets/public/js/records-model.js`
+- `tests/offline-standalone.test.js`
+- `tests/syllabus-tracker-app.test.js`
+- `web/js/platform-bridge.js`
+- `web/js/records-model.js`
+- `web/js/widget-gallery/runtime.js`
+
+## WorkManager/background tasks: candidate source files
+
+9 entries.
+
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiDailyReportScheduler.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiExactAlarms.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNudgeWorker.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiReminderScheduler.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/UpdateNotifications.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/UpdatePlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/AndroidBackupGateway.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupScheduler.kt`
+- `web/index.html`
+
+## Interaction/animation references: candidate source files
+
+52 entries.
+
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiFloatingService.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitController.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiOverlayInteractionUnitTest.kt`
+- `neetmare-standalone/src/main/assets/public/css/companion.css`
+- `neetmare-standalone/src/main/assets/public/css/nightmare.css`
+- `neetmare-standalone/src/main/assets/public/js/blue-art.js`
+- `neetmare-standalone/src/main/assets/public/js/nightmare-gate.js`
+- `refocus-standalone/src/main/assets/public/css/refocus.css`
+- `refocus-standalone/src/main/assets/public/js/refocus.js`
+- `syllabus-tracker-standalone/src/main/assets/public/css/app.css`
+- `tests/access-control.test.js`
+- `tests/blue-mascot.test.js`
+- `tests/browser-smoke.test.js`
+- `tests/lyf-pro-round31.test.js`
+- `tests/lyf-pro-swipe.test.js`
+- `web/css/app.css`
+- `web/css/autojournal.css`
+- `web/css/blue.css`
+- `web/css/companion.css`
+- `web/css/goals.css`
+- `web/css/journal.css`
+- `web/css/launcher-edit.css`
+- `web/css/lyf-pro.css`
+- `web/css/music-pro.css`
+- `web/css/nightmare.css`
+- `web/css/notes-pro.css`
+- `web/css/refocus.css`
+- `web/css/rumi-home.css`
+- `web/css/widget-gallery.css`
+- `web/js/app.js`
+- `web/js/autojournal.js`
+- `web/js/blue-art.js`
+- `web/js/claude-journal-editor.js`
+- `web/js/companion.js`
+- `web/js/gallery-pro-app.js`
+- `web/js/journal2-editor.js`
+- `web/js/keyboard-shell.js`
+- `web/js/launcher-edit.js`
+- `web/js/launcher.js`
+- `web/js/lyf-pro.js`
+- `web/js/mascot.js`
+- `web/js/music-pro-ui.js`
+- `web/js/music-pro-visualizers.js`
+- `web/js/nightmare-gate.js`
+- `web/js/notes-pro-bundle.js`
+- `web/js/notes-pro-doodle.js`
+- `web/js/notes-pro.js`
+- `web/js/notification-shade.js`
+- `web/js/refocus.js`
+- `web/js/rumi-home.js`
+- `web/omnitrix-lockscreen.html`
+- `web/rumi-overlay.html`
+
+## Tracked file index
+
+All tracked paths at the audit baseline, including assets and generated files. Absence from a previous section does not mean a file is irrelevant.
+
+- `.github/rulesets/main-protection.json`
+- `.github/scripts/report-gradle-failure.sh`
+- `.github/workflows/auto-merge.yml`
+- `.github/workflows/build-android.yml`
+- `.github/workflows/build-artifacts.yml`
+- `.github/workflows/build-griply.yml`
+- `.github/workflows/build-music-v2.yml`
+- `.github/workflows/build-neetmare.yml`
+- `.github/workflows/build-notes.yml`
+- `.github/workflows/build-refocus.yml`
+- `.github/workflows/build-syllabus-tracker.yml`
+- `.github/workflows/build-toolbox.yml`
+- `.github/workflows/ci-gate.yml`
+- `.github/workflows/deploy.yml`
+- `.github/workflows/publish-shytstore-modules.yml`
+- `.github/workflows/reusable-android-build.yml`
+- `.github/workflows/reusable-node-checks.yml`
+- `.github/workflows/reusable-shytstore-publish.yml`
+- `.github/workflows/validate.yml`
+- `.gitignore`
+- `AGENTS.md`
+- `GOALS_2_IMPLEMENTATION_TESTING.txt`
+- `LYF_PRO_CONSOLIDATION_SUMMARY.txt`
+- `MUSIC_PRO_IMPLEMENTATION.txt`
+- `MUSIC_PRO_PR_BODY.md`
+- `NIGHTMARE_IMPLEMENTATION.patch`
+- `NIGHTMARE_IMPLEMENTATION.txt`
+- `NOTES_PRO_IMPLEMENTATION.txt`
+- `NOTES_PRO_PR_BODY.md`
+- `README.md`
+- `WIDGET_PARITY_AND_SWIPE_REPORT.txt`
+- `android/.gitignore`
+- `android/app/.gitignore`
+- `android/app/build.gradle`
+- `android/app/capacitor.build.gradle`
+- `android/app/proguard-rules.pro`
+- `android/app/src/androidTest/java/com/getcapacitor/myapp/ExampleInstrumentedTest.java`
+- `android/app/src/main/AndroidManifest.xml`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/CountdownMath.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/GalleryWidgetConfigActivity.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/GalleryWidgetProvider.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/GalleryWidgetRenderer.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/GalleryWidgetStore.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/MainActivity.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/Mascot.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ProNudge.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusAccessibilityService.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusBlockActivity.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusDeviceAdminReceiver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusEngine.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusReminderActivity.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RefocusUsage.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiAnimationController.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiAppActivityMonitor.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiBehaviourController.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiBootReceiver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiCharacterView.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiCompanionPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiCompanionStore.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiContextEngine.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiDailyPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiDailyReportScheduler.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiDeviceAdminReceiver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiExactAlarms.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiFloatingService.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiMediaMonitor.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNotificationListenerService.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNudgePolicy.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiNudgeWorker.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiOverlayLifecycle.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiOverlayView.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiPreferences.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiPrefs.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiRadialLayout.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiReminderActionReceiver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiReminderScheduler.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiScreenshotConsentActivity.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiSharedOverlayView.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiShortcut.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitActions.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitAnimationController.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitController.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiToolkitPreferences.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiTypingAccessibilityService.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/RumiTypingMonitor.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ScreenSpaceBounce.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshDatabaseHelper.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshMediaPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshNativePlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshStoragePlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/SheeshWidgetPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstoreInstallReceiver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstoreInstallState.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ShytstorePlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/ToolboxPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/UpdateManager.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/UpdateNotifications.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/UpdatePlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/UpdatePreferences.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/WidgetPinReceiver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/AndroidBackupGateway.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupEncryptionManager.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupEngine.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupManifest.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupMigrationManager.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModels.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModule.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupModulesBuiltin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupRegistry.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupRestoreManager.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupScheduler.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupSerializer.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupStorageProvider.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/BackupValidator.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/GoogleDriveBackupProvider.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/GriplyBackupModule.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/LocalBackupProvider.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/SheeshBackupPlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/SupabaseBackupConfig.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/backup/SupabaseBackupProvider.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/blue/BlueExpressions.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/blue/BlueJellyModel.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/blue/BlueJellyView.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/blue/BlueTheme.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyAnimationPresets.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyBubbleStyle.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyColorController.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyExpression.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyEyeController.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyEyePose.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyEyeRenderer.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyIcons.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyInteractionPanel.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyInteractionTarget.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyJellyBody.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyOverlayView.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyThrowDriver.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyThrowSimulator.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/grey/GreyVoice.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareBank.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareEngine.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareGateActivity.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmarePackUpdater.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmarePlugin.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmarePrefs.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareService.kt`
+- `android/app/src/main/java/com/awwsheeshh/sheeshsphone/nightmare/NightmareStore.kt`
+- `android/app/src/main/res/drawable-land-hdpi/splash.png`
+- `android/app/src/main/res/drawable-land-mdpi/splash.png`
+- `android/app/src/main/res/drawable-land-xhdpi/splash.png`
+- `android/app/src/main/res/drawable-land-xxhdpi/splash.png`
+- `android/app/src/main/res/drawable-land-xxxhdpi/splash.png`
+- `android/app/src/main/res/drawable-port-hdpi/splash.png`
+- `android/app/src/main/res/drawable-port-mdpi/splash.png`
+- `android/app/src/main/res/drawable-port-xhdpi/splash.png`
+- `android/app/src/main/res/drawable-port-xxhdpi/splash.png`
+- `android/app/src/main/res/drawable-port-xxxhdpi/splash.png`
+- `android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml`
+- `android/app/src/main/res/drawable/gw_preview.xml`
+- `android/app/src/main/res/drawable/ic_launcher_background.xml`
+- `android/app/src/main/res/drawable/splash.png`
+- `android/app/src/main/res/layout/activity_main.xml`
+- `android/app/src/main/res/layout/gw_hit_zone.xml`
+- `android/app/src/main/res/layout/gw_widget.xml`
+- `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
+- `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml`
+- `android/app/src/main/res/mipmap-hdpi/ic_launcher.png`
+- `android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png`
+- `android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png`
+- `android/app/src/main/res/mipmap-mdpi/ic_launcher.png`
+- `android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png`
+- `android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png`
+- `android/app/src/main/res/mipmap-xhdpi/ic_launcher.png`
+- `android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png`
+- `android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png`
+- `android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png`
+- `android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png`
+- `android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png`
+- `android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png`
+- `android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png`
+- `android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png`
+- `android/app/src/main/res/values/colors.xml`
+- `android/app/src/main/res/values/ic_launcher_background.xml`
+- `android/app/src/main/res/values/nightmare_gate.xml`
+- `android/app/src/main/res/values/strings.xml`
+- `android/app/src/main/res/values/styles.xml`
+- `android/app/src/main/res/xml/file_paths.xml`
+- `android/app/src/main/res/xml/gw_widget_large_info.xml`
+- `android/app/src/main/res/xml/gw_widget_medium_info.xml`
+- `android/app/src/main/res/xml/gw_widget_small_info.xml`
+- `android/app/src/main/res/xml/nightmare_accessibility_config.xml`
+- `android/app/src/main/res/xml/refocus_accessibility_config.xml`
+- `android/app/src/main/res/xml/refocus_device_admin.xml`
+- `android/app/src/main/res/xml/rumi_accessibility_config.xml`
+- `android/app/src/main/res/xml/rumi_ai_backup_rules.xml`
+- `android/app/src/main/res/xml/rumi_ai_full_backup.xml`
+- `android/app/src/main/res/xml/rumi_device_admin.xml`
+- `android/app/src/main/res/xml/shytstore_file_paths.xml`
+- `android/app/src/main/res/xml/update_file_paths.xml`
+- `android/app/src/main/res/xml/widget_countdown_info.xml`
+- `android/app/src/main/res/xml/widget_todo_info.xml`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/BlueMascotUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/NightmareUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiAppearanceUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiCompanionUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiContextEngineUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiDailyReportSchedulerUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiNudgePolicyTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiOverlayInteractionUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiOverlayLifecycleUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiReminderSchedulerUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiShortcutUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/RumiToolkitUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/ScreenSpaceBounceUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/SheeshBackupEngineUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/SheeshSecurityUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/UpdatePolicyUnitTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/grey/GreyBodyAndPhysicsTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/grey/GreyColorTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/grey/GreyEyeControllerTest.kt`
+- `android/app/src/test/java/com/awwsheeshh/sheeshsphone/grey/GreyMascotAndExpressionTest.kt`
+- `android/app/src/test/java/com/getcapacitor/myapp/ExampleUnitTest.java`
+- `android/build.gradle`
+- `android/capacitor.settings.gradle`
+- `android/gradle.properties`
+- `android/gradle/wrapper/gradle-wrapper.jar`
+- `android/gradle/wrapper/gradle-wrapper.properties`
+- `android/gradlew`
+- `android/gradlew.bat`
+- `android/settings.gradle`
+- `android/variables.gradle`
+- `android/version.properties`
+- `assets/brand/sheesh-logo-source.png`
+- `assets/brand/sheesh-phone-icon-512.png`
+- `capacitor.config.json`
+- `docs/ANDROID_BUILD.md`
+- `docs/ANDROID_UPDATER.md`
+- `docs/AUTONOMOUS_JOURNAL.md`
+- `docs/BACKUP_ARCHITECTURE.md`
+- `docs/BACKUP_MIGRATIONS.md`
+- `docs/BACKUP_MODULE_DEVELOPMENT.md`
+- `docs/BACKUP_RESTORE_GUIDE.md`
+- `docs/BLUE_MASCOT.md`
+- `docs/CI_CD.md`
+- `docs/GOOGLE_DRIVE_SETUP.md`
+- `docs/LYF_PRO_INSIGHTS_METRICS.md`
+- `docs/MIGRATION_AUDIT.md`
+- `docs/MUSIC_PRO.md`
+- `docs/NIGHTMARE.md`
+- `docs/NIGHTMARE_QUESTION_AUTHORING.md`
+- `docs/NOTES_PRO.md`
+- `docs/REFOCUS.md`
+- `docs/RUMI_HOME.md`
+- `docs/RUMI_MEMORY.md`
+- `docs/SHYTSTORE_DISTRIBUTION.md`
+- `docs/SYLLABUS_TRACKER.md`
+- `docs/WIDGET_GALLERY.md`
+- `docs/access-and-revocation.md`
+- `docs/claude-journal-storage.md`
+- `docs/journal2.md`
+- `docs/nightmare-question-packs/README.md`
+- `docs/owner-workspace-access.md`
+- `docs/question-format-preview.html`
+- `docs/release-notes/sheeshs-phone-latest.md`
+- `docs/schemas/nightmare-pack.schema.json`
+- `docs/tgcloud-sdk.md`
+- `docs/vendor-licenses.md`
+- `griply-standalone/build.gradle`
+- `griply-standalone/src/main/AndroidManifest.xml`
+- `griply-standalone/src/main/assets/index.html`
+- `griply-standalone/src/main/java/com/awwsheeshh/griply/GriplyReminderReceiver.kt`
+- `griply-standalone/src/main/java/com/awwsheeshh/griply/MainActivity.kt`
+- `griply-standalone/src/main/res/drawable/ic_griply.xml`
+- `griply-standalone/src/main/res/drawable/ic_griply_notification.xml`
+- `griply-standalone/src/main/res/values/strings.xml`
+- `griply-standalone/src/main/res/values/styles.xml`
+- `griply-standalone/version.json`
+- `music-v2-standalone/.gitignore`
+- `music-v2-standalone/build.gradle`
+- `music-v2-standalone/src/main/AndroidManifest.xml`
+- `music-v2-standalone/src/main/assets/capacitor.config.json`
+- `music-v2-standalone/src/main/java/com/awwsheeshh/musicv2/MainActivity.kt`
+- `music-v2-standalone/src/main/java/com/awwsheeshh/musicv2/MusicLibraryPlugin.kt`
+- `music-v2-standalone/src/main/res/drawable-hdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/drawable-mdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/drawable-xhdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/drawable-xxhdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/drawable-xxxhdpi/ic_music.png`
+- `music-v2-standalone/src/main/res/values/strings.xml`
+- `music-v2-standalone/src/main/res/values/styles.xml`
+- `music-v2-standalone/version.json`
+- `neetmare-standalone/README.md`
+- `neetmare-standalone/build.gradle`
+- `neetmare-standalone/src/main/AndroidManifest.xml`
+- `neetmare-standalone/src/main/assets/capacitor.config.json`
+- `neetmare-standalone/src/main/assets/public/assets/neetmare-logo.png`
+- `neetmare-standalone/src/main/assets/public/css/companion.css`
+- `neetmare-standalone/src/main/assets/public/css/nightmare.css`
+- `neetmare-standalone/src/main/assets/public/index.html`
+- `neetmare-standalone/src/main/assets/public/js/blue-art.js`
+- `neetmare-standalone/src/main/assets/public/js/companion-art.js`
+- `neetmare-standalone/src/main/assets/public/js/nightmare-core.js`
+- `neetmare-standalone/src/main/assets/public/js/nightmare-gate-page.js`
+- `neetmare-standalone/src/main/assets/public/js/nightmare-gate.js`
+- `neetmare-standalone/src/main/assets/public/js/nightmare.js`
+- `neetmare-standalone/src/main/assets/public/js/question-format.js`
+- `neetmare-standalone/src/main/assets/public/nightmare-gate.html`
+- `neetmare-standalone/src/main/assets/question-packs/neet-biology-pyq-2005-2026.json`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/MainActivity.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/NightmareDeviceAdminReceiver.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmareBank.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmareBundledPacks.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmareEngine.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmareGateActivity.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmarePackUpdater.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmarePlugin.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmarePrefs.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmareService.kt`
+- `neetmare-standalone/src/main/java/com/awwsheeshh/neetmare/nightmare/NightmareStore.kt`
+- `neetmare-standalone/src/main/res/drawable-nodpi/neetmare_logo.png`
+- `neetmare-standalone/src/main/res/values/nightmare_gate.xml`
+- `neetmare-standalone/src/main/res/values/strings.xml`
+- `neetmare-standalone/src/main/res/values/styles.xml`
+- `neetmare-standalone/src/main/res/xml/neetmare_accessibility_config.xml`
+- `neetmare-standalone/src/main/res/xml/neetmare_device_admin.xml`
+- `neetmare-standalone/src/test/java/com/awwsheeshh/neetmare/NightmareUnitTest.kt`
+- `neetmare-standalone/version.json`
+- `notes-standalone/.gitignore`
+- `notes-standalone/build.gradle`
+- `notes-standalone/src/main/AndroidManifest.xml`
+- `notes-standalone/src/main/assets/capacitor.config.json`
+- `notes-standalone/src/main/java/com/awwsheeshh/notes/MainActivity.kt`
+- `notes-standalone/src/main/res/drawable/ic_notes.xml`
+- `notes-standalone/src/main/res/values/strings.xml`
+- `notes-standalone/src/main/res/values/styles.xml`
+- `notes-standalone/version.json`
+- `omnitrix-fix/AGENT-INSTRUCTIONS.md`
+- `omnitrix-fix/FIX-NOTES.md`
+- `omnitrix-fix/PR_BODY.md`
+- `omnitrix-fix/access.js.fixed`
+- `omnitrix-fix/message.js.fixed`
+- `omnitrix-fix/omnitrix-pin-fix.diff`
+- `omnitrix-fix/omnitrix-pin-fix.patch`
+- `omnitrix-fix/pbkdf2.js`
+- `omnitrix-fix/pin.js`
+- `outputs/griply-v1.0.0/GRIPLY_1.0.0.patch`
+- `outputs/griply-v1.0.0/GRIPLY_AGENT_INSTRUCTIONS.txt`
+- `outputs/griply-v1.0.0/GRIPLY_ANDROID_BUILD_INFO.txt`
+- `package-lock.json`
+- `package.json`
+- `refocus-standalone/README.md`
+- `refocus-standalone/build.gradle`
+- `refocus-standalone/src/main/AndroidManifest.xml`
+- `refocus-standalone/src/main/assets/capacitor.config.json`
+- `refocus-standalone/src/main/assets/public/css/refocus.css`
+- `refocus-standalone/src/main/assets/public/index.html`
+- `refocus-standalone/src/main/assets/public/js/refocus-fx.js`
+- `refocus-standalone/src/main/assets/public/js/refocus.js`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/MainActivity.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusAccessibilityService.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusBlockActivity.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusDeviceAdminReceiver.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusEngine.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusNotificationListenerService.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusPlugin.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusReminderActivity.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusUsage.kt`
+- `refocus-standalone/src/main/java/com/awwsheeshh/refocus/RefocusUsageAccess.kt`
+- `refocus-standalone/src/main/res/drawable/ic_refocus.xml`
+- `refocus-standalone/src/main/res/values/strings.xml`
+- `refocus-standalone/src/main/res/values/styles.xml`
+- `refocus-standalone/src/main/res/xml/refocus_accessibility_config.xml`
+- `refocus-standalone/src/main/res/xml/refocus_device_admin.xml`
+- `scripts/build-brand-assets.py`
+- `scripts/build-sanitizer.mjs`
+- `scripts/build-store-icons.py`
+- `scripts/check.mjs`
+- `scripts/create-release-metadata.mjs`
+- `scripts/make-phone-icons.sh`
+- `scripts/package-shytstore-module.mjs`
+- `scripts/pr-gate.sh`
+- `scripts/report-android-failures.mjs`
+- `scripts/resolve-android-version.mjs`
+- `scripts/sanitizer-source.mjs`
+- `scripts/sync-standalone-neetmare.mjs`
+- `scripts/sync-standalone-tracker.mjs`
+- `scripts/verify-music-upgrade-signing.sh`
+- `scripts/verify-release-signing.sh`
+- `store/manifest.json`
+- `store/manifest.schema.json`
+- `store/modules/registry.json`
+- `store/modules/releases/goals-v2.0.3.json`
+- `store/modules/releases/griply-v1.0.0.json`
+- `store/modules/releases/lyf-pro-v1.1.1.json`
+- `store/modules/releases/lyf-pro-v1.2.0.json`
+- `store/modules/releases/lyf-pro-v1.3.0.json`
+- `store/modules/releases/lyf-pro-v1.3.1.json`
+- `store/modules/releases/lyf-pro-v1.3.2.json`
+- `store/modules/releases/manifest-it-v1.0.0.json`
+- `store/modules/releases/manifest-it-v1.0.1.json`
+- `store/modules/releases/notes-pro-v1.0.0.json`
+- `store/question-packs/example-pack.json`
+- `store/question-packs/manifest.json`
+- `store/question-packs/neet-biology-pyq-2005-2026.json`
+- `store/question-packs/neet-biology-starter.json`
+- `supabase/migrations/202612140001_sheesh_cloud_backup.sql`
+- `syllabus-tracker-standalone/build.gradle`
+- `syllabus-tracker-standalone/src/main/AndroidManifest.xml`
+- `syllabus-tracker-standalone/src/main/assets/public/assets/syllabus-tracker-logo.png`
+- `syllabus-tracker-standalone/src/main/assets/public/css/app.css`
+- `syllabus-tracker-standalone/src/main/assets/public/index.html`
+- `syllabus-tracker-standalone/src/main/assets/public/js/records-model.js`
+- `syllabus-tracker-standalone/src/main/assets/public/js/records.js`
+- `syllabus-tracker-standalone/src/main/java/com/awwsheeshh/syllabustracker/MainActivity.kt`
+- `syllabus-tracker-standalone/src/main/res/mipmap-hdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/mipmap-mdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/mipmap-xhdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/mipmap-xxhdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/mipmap-xxxhdpi/ic_launcher.png`
+- `syllabus-tracker-standalone/src/main/res/values/strings.xml`
+- `syllabus-tracker-standalone/src/main/res/values/styles.xml`
+- `syllabus-tracker-standalone/version.json`
+- `tests/access-control.test.js`
+- `tests/access-endpoint.test.js`
+- `tests/ai-removal.test.js`
+- `tests/app-boot.test.js`
+- `tests/autojournal-core.test.js`
+- `tests/autojournal-endpoint.test.js`
+- `tests/autojournal-engine.test.js`
+- `tests/autojournal-integration.test.js`
+- `tests/blue-mascot.test.js`
+- `tests/browser-smoke.test.js`
+- `tests/ci-workflows.test.js`
+- `tests/claude-journal.test.js`
+- `tests/companion.test.js`
+- `tests/concurrency.test.js`
+- `tests/display-fixes.test.js`
+- `tests/endpoints.test.js`
+- `tests/fixtures/nightmare-cases.json`
+- `tests/gallery-media.test.js`
+- `tests/goals-detail.test.js`
+- `tests/goals.test.js`
+- `tests/griply.test.js`
+- `tests/helpers.test.js`
+- `tests/helpers/autojournal-app.js`
+- `tests/helpers/autojournal-load.js`
+- `tests/helpers/autojournal-server.js`
+- `tests/journal-media-endpoint.test.js`
+- `tests/journal-media.test.js`
+- `tests/journal2-css.test.js`
+- `tests/journal2-endpoint.test.js`
+- `tests/journal2-logic.test.js`
+- `tests/launcher-edit.test.js`
+- `tests/launcher-integrity.test.js`
+- `tests/launcher-regression-repair.test.js`
+- `tests/logo-registry.test.js`
+- `tests/lyf-pro-consolidation.test.js`
+- `tests/lyf-pro-insights.test.js`
+- `tests/lyf-pro-round31.test.js`
+- `tests/lyf-pro-store.test.js`
+- `tests/lyf-pro-swipe.test.js`
+- `tests/manifest-it.test.js`
+- `tests/music-pro-core.test.js`
+- `tests/music-pro-integration.test.js`
+- `tests/music-pro-player-fix.test.js`
+- `tests/music-pro-premium-ui.test.js`
+- `tests/music-pro-release-catalog.test.js`
+- `tests/music-upgrade-signing.test.js`
+- `tests/music-v2-library-fix.test.js`
+- `tests/native-updater.test.js`
+- `tests/neetmare-standalone.test.js`
+- `tests/nightmare-core.test.js`
+- `tests/nightmare-gate.test.js`
+- `tests/nightmare-packs.test.js`
+- `tests/nightmare-ui.test.js`
+- `tests/notes-persistence.test.js`
+- `tests/notes-pro-core.test.js`
+- `tests/notes-pro-integration.test.js`
+- `tests/offline-standalone.test.js`
+- `tests/pin-store.test.js`
+- `tests/pin.test.js`
+- `tests/preferences.test.js`
+- `tests/projections.test.js`
+- `tests/question-format.test.js`
+- `tests/refocus-landscape.test.js`
+- `tests/refocus-pro.test.js`
+- `tests/refocus.test.js`
+- `tests/release-signing-versioning.test.js`
+- `tests/round32-notes-store.test.js`
+- `tests/rumi-daily-routing.test.js`
+- `tests/rumi-daily.test.js`
+- `tests/rumi-home.test.js`
+- `tests/rumi-load.mjs`
+- `tests/rumi-unification.test.js`
+- `tests/sanitizer.test.js`
+- `tests/schema.test.js`
+- `tests/settings-layout.test.js`
+- `tests/shytstore-install.test.js`
+- `tests/shytstore-module-update.test.js`
+- `tests/shytstore-new-section.test.js`
+- `tests/shytstore-phone-update.test.js`
+- `tests/shytstore-responsive.test.js`
+- `tests/shytstore-shelves.test.js`
+- `tests/standalone-mobile-apps.test.js`
+- `tests/startup-sync-prompt.test.js`
+- `tests/syllabus-tracker-app.test.js`
+- `tests/syllabus-tracker-model.test.js`
+- `tests/syllabus-tracker-standalone-dom.test.js`
+- `tests/toolbox.test.js`
+- `tests/update-sheet.test.js`
+- `tests/widget-gallery.test.js`
+- `tests/widget-native-parity.test.js`
+- `tests/widget-system-v2.test.js`
+- `tgcloud.jsonc`
+- `tgcloud/endpoints/access.js`
+- `tgcloud/endpoints/autonomous_journal.js`
+- `tgcloud/endpoints/claude_journal.js`
+- `tgcloud/endpoints/claude_journal2.js`
+- `tgcloud/endpoints/gallery.js`
+- `tgcloud/endpoints/gallery_delete.js`
+- `tgcloud/endpoints/goals.js`
+- `tgcloud/endpoints/journal_media.js`
+- `tgcloud/endpoints/music.js`
+- `tgcloud/endpoints/note_settings.js`
+- `tgcloud/endpoints/notes.js`
+- `tgcloud/endpoints/preferences.js`
+- `tgcloud/endpoints/sheeshlyf.js`
+- `tgcloud/endpoints/sheeshlyf2.js`
+- `tgcloud/endpoints/shytlyf.js`
+- `tgcloud/endpoints/todos.js`
+- `tgcloud/handlers/channel_post.js`
+- `tgcloud/handlers/message.js`
+- `tgcloud/lib/access.js`
+- `tgcloud/lib/auth.js`
+- `tgcloud/lib/config.js`
+- `tgcloud/lib/gallery.js`
+- `tgcloud/lib/journal-media.js`
+- `tgcloud/lib/legacy-sync.js`
+- `tgcloud/lib/pbkdf2.js`
+- `tgcloud/lib/pin.js`
+- `tgcloud/lib/preferences.js`
+- `tgcloud/lib/projection-data.js`
+- `tgcloud/lib/projections.js`
+- `tgcloud/lib/sanitize.js`
+- `tgcloud/lib/validation.js`
+- `tgcloud/lib/versioned.js`
+- `tgcloud/schema.js`
+- `toolbox-standalone/.gitignore`
+- `toolbox-standalone/build.gradle`
+- `toolbox-standalone/src/main/AndroidManifest.xml`
+- `toolbox-standalone/src/main/assets/capacitor.config.json`
+- `toolbox-standalone/src/main/java/com/awwsheeshh/toolbox/MainActivity.kt`
+- `toolbox-standalone/src/main/java/com/awwsheeshh/toolbox/ToolboxPlugin.kt`
+- `toolbox-standalone/src/main/res/drawable/ic_toolbox.xml`
+- `toolbox-standalone/src/main/res/values/strings.xml`
+- `toolbox-standalone/src/main/res/values/styles.xml`
+- `toolbox-standalone/version.json`
+- `web/assets/goals-logo.png`
+- `web/assets/goals-logo.svg`
+- `web/assets/logos/goals.png`
+- `web/assets/logos/griply.png`
+- `web/assets/logos/lyf-pro.png`
+- `web/assets/logos/manifest-it.svg`
+- `web/assets/logos/music-v2.png`
+- `web/assets/logos/neetmare.png`
+- `web/assets/logos/notes-pro.svg`
+- `web/assets/logos/notes.svg`
+- `web/assets/logos/re-focus.png`
+- `web/assets/logos/sheesh-phone.png`
+- `web/assets/logos/syllabus-tracker.png`
+- `web/assets/logos/toolbox.svg`
+- `web/assets/manifest-it-logo.svg`
+- `web/assets/music-v2-logo.png`
+- `web/assets/music-v2-logo.svg`
+- `web/assets/neetmare-logo.png`
+- `web/assets/notes-logo.svg`
+- `web/assets/sheesh-phone-logo.png`
+- `web/assets/store/goals.png`
+- `web/assets/store/griply.png`
+- `web/assets/store/lyf-pro.png`
+- `web/assets/store/music-v2.png`
+- `web/assets/store/nightmare.png`
+- `web/assets/store/re-focus.png`
+- `web/assets/store/syllabus-tracker.png`
+- `web/assets/syllabus-tracker-logo.png`
+- `web/assets/syllabus-tracker-logo.svg`
+- `web/assets/toolbox-logo.svg`
+- `web/css/app.css`
+- `web/css/autojournal.css`
+- `web/css/blue.css`
+- `web/css/companion.css`
+- `web/css/fonts.css`
+- `web/css/gallery-pro-app.css`
+- `web/css/goals.css`
+- `web/css/griply.css`
+- `web/css/journal.css`
+- `web/css/journal2.css`
+- `web/css/launcher-edit.css`
+- `web/css/lyf-pro.css`
+- `web/css/manifest-it.css`
+- `web/css/music-pro.css`
+- `web/css/nightmare.css`
+- `web/css/notes-pro.css`
+- `web/css/refocus-pro.css`
+- `web/css/refocus.css`
+- `web/css/rumi-daily.css`
+- `web/css/rumi-home.css`
+- `web/css/settings.css`
+- `web/css/shyt-lyf-redesign.css`
+- `web/css/standalone-apps.css`
+- `web/css/toolbox.css`
+- `web/css/widget-gallery.css`
+- `web/fonts/bricolage-grotesque-latin-500-normal.woff2`
+- `web/fonts/bricolage-grotesque-latin-700-normal.woff2`
+- `web/fonts/bricolage-grotesque-latin-800-normal.woff2`
+- `web/fonts/caveat-latin-500-normal.woff2`
+- `web/fonts/caveat-latin-700-normal.woff2`
+- `web/fonts/chakra-petch-latin-400-normal.woff2`
+- `web/fonts/chakra-petch-latin-500-normal.woff2`
+- `web/fonts/chakra-petch-latin-600-normal.woff2`
+- `web/fonts/chakra-petch-latin-700-normal.woff2`
+- `web/fonts/patrick-hand-latin-400-normal.woff2`
+- `web/fonts/rubik-glitch-latin-400-normal.woff2`
+- `web/index.html`
+- `web/js/access.js`
+- `web/js/app.js`
+- `web/js/autojournal-art.js`
+- `web/js/autojournal-core.js`
+- `web/js/autojournal-engine.js`
+- `web/js/autojournal-pages.js`
+- `web/js/autojournal.js`
+- `web/js/blue-art.js`
+- `web/js/claude-journal-assets.js`
+- `web/js/claude-journal-editor.js`
+- `web/js/claude-journal.js`
+- `web/js/cloud-backup-ui.js`
+- `web/js/companion-art.js`
+- `web/js/companion-brain.js`
+- `web/js/companion.js`
+- `web/js/gallery-pro-app.js`
+- `web/js/gallery-pro.js`
+- `web/js/goals.js`
+- `web/js/griply-app.js`
+- `web/js/griply-core.js`
+- `web/js/journal2-assets.js`
+- `web/js/journal2-editor.js`
+- `web/js/journal2.js`
+- `web/js/keyboard-shell.js`
+- `web/js/launcher-edit.js`
+- `web/js/launcher.js`
+- `web/js/logos.js`
+- `web/js/lyf-pro-core.js`
+- `web/js/lyf-pro.js`
+- `web/js/manifest-it.js`
+- `web/js/mascot.js`
+- `web/js/music-pro-core.js`
+- `web/js/music-pro-ui.js`
+- `web/js/music-pro-visualizers.js`
+- `web/js/music-pro.js`
+- `web/js/music-v2-standalone-adapter.js`
+- `web/js/nightmare-core.js`
+- `web/js/nightmare-gate-page.js`
+- `web/js/nightmare-gate.js`
+- `web/js/nightmare.js`
+- `web/js/notes-pro-bundle.js`
+- `web/js/notes-pro-core.js`
+- `web/js/notes-pro-doodle.js`
+- `web/js/notes-pro.js`
+- `web/js/notification-shade.js`
+- `web/js/platform-bridge.js`
+- `web/js/preferences.js`
+- `web/js/question-format.js`
+- `web/js/records-model.js`
+- `web/js/records.js`
+- `web/js/refocus-fx.js`
+- `web/js/refocus-pro.js`
+- `web/js/refocus.js`
+- `web/js/rumi-daily-core.js`
+- `web/js/rumi-daily.js`
+- `web/js/rumi-home.js`
+- `web/js/rumi-wardrobe-art.js`
+- `web/js/shytstore-module-loader.js`
+- `web/js/toolbox.js`
+- `web/js/widget-gallery/data.js`
+- `web/js/widget-gallery/home.js`
+- `web/js/widget-gallery/registry.js`
+- `web/js/widget-gallery/render-connected.js`
+- `web/js/widget-gallery/render.js`
+- `web/js/widget-gallery/runtime.js`
+- `web/js/widget-gallery/ui.js`
+- `web/nightmare-gate.html`
+- `web/omnitrix-lockscreen.html`
+- `web/rumi-overlay.html`

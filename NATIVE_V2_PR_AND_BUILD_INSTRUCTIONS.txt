@@ -1,0 +1,22 @@
+SHEESH'S PHONE 2.0 — AUDIT / NOT A NATIVE RELEASE
+
+Documents:
+- docs/NATIVE_V2_SOURCE_INVENTORY.md: baseline tracked source inventory and mechanically identified candidates.
+- docs/NATIVE_V2_PARITY_CHECKLIST.md: open audit, feature and release gates.
+- docs/NATIVE_V2_MIGRATION_REPORT.md: preliminary findings and limitations.
+- docs/NATIVE_V2_BENCHMARK_REPORT.md: required protocol; no measurements yet.
+
+The current workspace branch is fixed by Arena. It cannot be renamed to native-migration-v2 or replaced by another branch. The prior PR from this branch was merged; any new PR must be opened from this same assigned branch after changes are committed and pushed. Do not merge to main without approval.
+
+PR title: Audit and plan Sheesh's Phone native migration
+PR description: Explain that this is an incomplete, non-destructive audit and plan, not implementation or parity. Link all four documents, baseline commit, checks actually run and their results, and unresolved gaps. Do not claim a signed build, benchmarks or data migration.
+
+Current existing-hybrid validation with JDK 17 and an installed Android SDK:
+  npm ci
+  npm run check
+  npm test
+  npx cap sync android
+  cd android
+  ./gradlew :app:assembleDebug :app:testDebugUnitTest
+
+These commands build/test the current hybrid application, not a native 2.0 build. Release builds use the established signing configuration and must never use a debug key as a replacement for the existing release signer. Keep the current app and data intact.

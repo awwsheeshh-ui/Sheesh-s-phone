@@ -304,6 +304,62 @@ class SheeshBackupEngineUnitTest {
     }
 
     @Test
+    fun notesAndJournalModulesRoundTripScopedSyntheticKvAndKeepUnrelatedData() {
+        val source = buildHarness()
+        val target = buildHarness()
+        val scope = "shytphone:user:1:"
+        val notesKey = "${scope}shytphone-notes-pro.store"
+        val mediaKey = "${scope}shytphone-notes-pro.media.fixture"
+        val journalKey = "${scope}shytphone-journal2-local-v1"
+        val unrelatedKey = "${scope}shytphone-todos-v1"
+        val notesValue = """{"notes":[{"id":"synthetic-note","blocks":[{"t":"img","mid":"fixture"}]}],"trash":[]}"""
+        val mediaValue = """{"src":"data:image/png;base64,c3ludGhldGlj"}"""
+        val journalValue = """[{"id":"synthetic-page","title":"Fixture"}]"""
+        source.gateway.putKvEntry(scope, notesKey, notesValue)
+        source.gateway.putKvEntry(scope, mediaKey, mediaValue)
+        source.gateway.putKvEntry(scope, journalKey, journalValue)
+        source.gateway.putKvEntry(scope, unrelatedKey, "source task")
+        target.gateway.putKvEntry(scope, unrelatedKey, "keep target task")
+
+        val exportContext = BackupExportContext(scope, "test", false, tempFolder.newFolder())
+        val importContext = BackupImportContext(scope, "test", false, tempFolder.newFolder(), tempFolder.newFolder(), true)
+        for (moduleId in listOf("notes", "journals")) {
+            val payload = source.registry.get(moduleId)!!.exportData(exportContext)
+            assertTrue(target.registry.get(moduleId)!!.importData(importContext, payload).success)
+        }
+        assertEquals(notesValue, target.gateway.kv[notesKey])
+        assertEquals(mediaValue, target.gateway.kv[mediaKey])
+        assertEquals(journalValue, target.gateway.kv[journalKey])
+        assertEquals("keep target task", target.gateway.kv[unrelatedKey])
+    }
+
+    @Test
+    fun scopedNotesProAndJournalCopiesSurviveFullArchiveStreamAndRepeatedRestore() {
+        val h = buildHarness()
+        val scope = "shytphone:user:1:"
+        val expected = linkedMapOf(
+            "${scope}shytphone-notes-pro.store" to """{"notes":[{"id":"fixture-note","blocks":[{"t":"img","mid":"fixture-media"}]}],"trash":[]}""",
+            "${scope}shytphone-notes-pro.media.fixture-media" to """{"src":"data:image/png;base64,c3ludGhldGlj"}""",
+            "${scope}shytphone-journal2-local-v1" to """[{"id":"fixture-page","title":"Local edit"}]""",
+            "${scope}shytphone-journal2-conflict-backup-v1" to """[{"id":"fixture-page","title":"Conflict copy"}]"""
+        )
+        expected.forEach { (key, value) -> h.gateway.putKvEntry(scope, key, value) }
+        val created = h.engine.createBackup(BackupCreateOptions(forceFull = true))
+        assertTrue(created.error ?: "", created.success)
+        val id = created.manifest!!.backupId
+        val stream = ByteArrayOutputStream()
+        h.localProvider.exportToStream(id, stream)
+        h.gateway.kv.clear()
+        val imported = h.localProvider.importFromStream(ByteArrayInputStream(stream.toByteArray()), "synthetic.sheeshbackup")
+        assertEquals(id, imported.backupId)
+        repeat(2) {
+            val restored = h.engine.restoreBackup(id, BackupRestoreOptions(confirmFullOverwrite = true))
+            assertTrue(restored.error ?: "", restored.success)
+            expected.forEach { (key, value) -> assertEquals("Restore $key", value, h.gateway.kv[key]) }
+        }
+    }
+
+    @Test
     fun allDiscoveredSqliteSnapshotFeaturesAreRegisteredInBackupRegistry() {
         val h = buildHarness()
         val uncovered = h.registry.findUncoveredStores(
@@ -508,7 +564,13 @@ class SheeshBackupEngineUnitTest {
         assertEquals(1, h.gateway.rumiDailyReports.optJSONObject("snapshots")?.length())
         assertEquals("""{"theme":"light"}""", h.gateway.kv["shytphone:user:1:shytphone-phone-ui-v1"])
         assertEquals(1, h.gateway.listMedia("gallery").size)
-        assertTrue(File(h.gateway.listMedia("gallery").first().filePath).exists())
+        val restoredPhoto = File(h.gateway.listMedia("gallery").first().filePath)
+        assertTrue(restoredPhoto.exists())
+        assertEquals("JPEGDATA_1234", restoredPhoto.readText())
+        assertEquals(1, h.gateway.listJournalMedia().size)
+        val restoredJournalImage = File(h.gateway.listJournalMedia().first().filePath)
+        assertTrue(restoredJournalImage.exists())
+        assertEquals("PNGDATA_999", restoredJournalImage.readText())
         assertEquals("nhash", h.gateway.notePin?.second)
         assertEquals("hash1", h.gateway.omnitrixSec?.pinHash)
     }

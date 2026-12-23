@@ -1,7 +1,7 @@
 /* Shytphone app styles - restored */
 :root{--bg:#11131b;--card:#1a1e28;--surface:#1b1f2a;--text:#e8e6f0;--muted:#a09eb2;--accent:#c7b8f3;--pink:#e889b0}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;background:#0a0b10;font-family:system-ui,-apple-system,sans-serif;color:var(--text);-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0a0b10;font-family:system-ui,-apple-system,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif;color:var(--text);-webkit-tap-highlight-color:transparent}
 button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .device{max-width:390px;height:100%;margin:0 auto;display:flex;flex-direction:column;position:relative;background:linear-gradient(165deg,#14171f,#0e1016);overflow:hidden}
 .statusbar{display:flex;justify-content:space-between;padding:8px 18px 0;font-size:12px;font-weight:600;opacity:.85}
@@ -2663,7 +2663,7 @@ body[data-theme="light"] #appStoreView{--st-bg:#101010;--st-surface:#1b1b1b;--st
    family. */
 .editor-content,.editor-title,.note-card-title,.note-card-body,
 #notesGrid,.note-check-text{
-  font-family:inherit,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji","Twemoji Mozilla",sans-serif;
+  font-family:system-ui,-apple-system,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif;
 }
 .note-editor .editor-content .note-check{
   display:flex;align-items:flex-start;gap:9px;margin:4px 0;line-height:1.45;

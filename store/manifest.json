@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-21T04:10:51Z",
+  "generatedAt": "2026-12-23T13:58:15.735Z",
   "apps": [
     {
       "id": "re-focus",
@@ -340,7 +340,7 @@
     {
       "id": "notes-pro",
       "name": "Notes Pro",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "Productivity",
       "description": "A powerful block-based notes workspace with rich formatting, tables, doodles, voice notes, skins and locked notes.",
       "iconUrl": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/web/assets/logos/notes-pro.svg",
@@ -356,9 +356,9 @@
           "status": "available",
           "module": {
             "id": "notes-pro",
-            "version": "1.0.0",
-            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/notes-pro-v1.0.0.json",
-            "sha256": "e336881cec8e07e4d11b4792fb628f13a39778c4c590fb6c98e03a0a1bf63edd"
+            "version": "1.0.1",
+            "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/notes-pro-v1.0.1.json",
+            "sha256": "bcfa4f25b728ee019812a833f0774fe3bc309cc552ff813c3be8b77aae6f69f0"
           }
         },
         "android": {
