@@ -1218,7 +1218,7 @@
   const storeAppIcon=a=>{const logo=storeIconSrc(a);return logo?'<img class="store-app-logo" src="'+escapeHtml(logo)+'" alt="" loading="lazy">':a?.iconUrl?'<img class="store-app-logo" src="'+escapeHtml(a.iconUrl)+'" alt="" loading="lazy">':storeIcon(a.route)};
   /* Catalog id -> in-phone route. An app that exists in both places is listed
      once: the in-phone app carries its Android edition. */
-  const StoreRoutes={'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare','music-v2':'musicPro','toolbox':'toolbox','notes':'notes','refocus-pro':'refocusPro','griply':'griply','notes-pro':'notesPro'};
+  const StoreRoutes={'re-focus':'refocus','syllabus-tracker':'records','nightmare':'nightmare','music-v2':'musicPro','toolbox':'toolbox','notes':'notesPro','refocus-pro':'refocusPro','griply':'griply','notes-pro':'notesPro'};
   const storeCatalog={
     gallery:{category:'Personal',tone:['#70d7c0','#278c91'],tagline:'A private home for your photos.',description:'Keep your personal photos together, browse them in a calm grid, and sync your gallery with your Shytphone bot.',highlights:['Calm, browsable photo grid','Syncs with your Shytphone bot','All your photos in one place']},
     journal2:{category:'Personal',tone:['#f7cdb8','#c9764f'],badge:'New',tagline:'A journal you flip through day by day.',description:'Covers with your own text, a default page for every journal, and pages that open on this week\'s Monday with a real page turn.',highlights:['Cover designs with custom text','One default page for every new day','Page number and day on every page']},
@@ -1254,7 +1254,7 @@
   function storeApps(){
     /* Every listing carries its own artwork: the app's published logo if it has one, otherwise
        a glyph. One resolver below decides how that is drawn. */
-    const locals=(window.ShytphoneLauncher?.apps?.()||[]).filter(a=>a.route!=='appstore')
+    const locals=(window.ShytphoneLauncher?.apps?.()||[]).filter(a=>a.route!=='appstore' && a.route!=='notes')
       .map(a=>{const entry={...storeFallback,...a,...(storeCatalog[a.route]||{})};if(!entry.iconUrl)entry.iconUrl=storeIconSrc(entry)||'';return entry});
     const byRoute=new Map(locals.map(a=>[a.route,a]));
     const extras=[];
@@ -1713,7 +1713,7 @@
   }
 
   // Music Pro replaced both Music and Music v2; saved shortcuts / recents that still carry the old routes resolve here.
-  const LEGACY_ROUTES = { music: 'musicPro', musicV2: 'musicPro' };
+  const LEGACY_ROUTES = { music: 'musicPro', musicV2: 'musicPro', notes: 'notesPro' };
   function openApp(name) {
     name = LEGACY_ROUTES[name] || name;
     if (name !== 'manifest-it') window.ManifestIt?.close?.();
@@ -1733,9 +1733,8 @@
     if (name === 'galleryPro') { galleryProView?.classList.remove('hidden'); window.GalleryProApp?.open?.(); }
     if (name === 'griply') { griplyView?.classList.remove('hidden'); window.GriplyApp?.open?.(); }
     if (name === 'musicPro') { musicProView?.classList.remove('hidden'); window.ShytphoneMusicPro?.open(); }
-    if (name === 'notesPro') { notesProView?.classList.remove('hidden'); window.ShytphoneNotesPro?.open(); }
+    if (name === 'notesPro') { notesProView?.classList.remove('hidden'); window.ShytphoneNotesPro?.open(); if (notesLoaded) window.ShytphoneNotesPro?.migrateLegacy?.(notes); else loadNotesFromCloud(); }
     if (name === 'about') aboutView?.classList.remove('hidden');
-    if (name === 'notes') { notesView?.classList.remove('hidden'); if(!notesLoaded)loadNotesFromCloud(); else try { renderNotes(); } catch(_){} }
     if (name !== 'journal2') { try { window.ShytphoneJournal2?.close(); } catch (_) {} }
     if (name === 'journal') { claudeJournalView?.classList.remove('hidden'); window.ShytphoneClaudeJournal?.open(); }
     if (name === 'journal2') { journal2View?.classList.remove('hidden'); window.ShytphoneJournal2?.open(); }
@@ -2041,6 +2040,7 @@
   });
   document.getElementById('notesArchiveToggle')?.addEventListener('click',e=>{notesArchiveMode=!notesArchiveMode;clearNoteSelection();e.currentTarget.setAttribute('aria-label',notesArchiveMode?'Show active notes':'Show archived notes');e.currentTarget.title=notesArchiveMode?'Back to Notes':'Archive';renderNotes()});
   function renderNotes() {
+    if (notesLoaded && window.ShytphoneNotesPro) window.ShytphoneNotesPro.migrateLegacy?.(notes);
     const grid = document.getElementById('notesGrid');
     const empty = document.getElementById('notesEmpty');
     if (!grid) return;
