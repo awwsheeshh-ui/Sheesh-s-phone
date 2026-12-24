@@ -125,7 +125,7 @@
 
   /* A small whitelist sanitizer for the inline HTML a block keeps (bold, colours, wavy underline …).
      It re-emits its own markup, so nothing the page stored can smuggle a tag, handler or url() through. */
-  const INLINE_TAGS = { b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', s: 's', strike: 's', del: 's', br: 'br', span: 'span', font: 'span', mark: 'span' };
+  const INLINE_TAGS = { b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', s: 's', strike: 's', del: 's', br: 'br', span: 'span', font: 'span', mark: 'span', a: 'a' };
   const STYLE_OK = { color: 1, 'background-color': 1, 'font-size': 1, 'font-family': 1, 'font-weight': 1, 'font-style': 1, 'text-decoration': 1, 'text-decoration-line': 1, 'text-decoration-style': 1, 'text-decoration-color': 1 };
   const VALUE_OK = /^[#a-z0-9(),.%\s"'\-]+$/i;
   function cleanStyle(raw) {
@@ -153,6 +153,11 @@
       }
       if (tag === 'br') { out.push('<br>'); continue; }
       let attrs = '';
+      if (tag === 'a') {
+        const found = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(String(m[3] || ''));
+        const href = found ? decode(found[1] != null ? found[1] : found[2]) : '';
+        if (/^https?:\/\/[^\s<>"'`]+$/i.test(href)) attrs = ' href="' + esc(href) + '" target="_blank" rel="noopener noreferrer"';
+      }
       if (tag === 'span') {
         const attr = String(m[3] || '');
         const st = /style\s*=\s*"([^"]*)"|style\s*=\s*'([^']*)'/i.exec(attr);
@@ -266,7 +271,7 @@
     return n;
   }
   function defaultSettings() {
-    return { secretLock: false, slash: true, sync: false, bannerDismissed: false, view: 'list', sort: 'updated', recents: [], pinOpen: true, pin: null, imported: [] };
+    return { secretLock: false, legacySecretGuard: false, slash: true, sync: false, bannerDismissed: false, view: 'list', sort: 'updated', recents: [], pinOpen: true, pin: null, imported: [], richLegacyDone: [] };
   }
   function normalizeStore(raw) {
     const out = { v: STORE_VERSION, notes: [], trash: [], notebooks: [{ id: DEFAULT_NOTEBOOK, name: 'Default notebook' }], settings: defaultSettings() };
@@ -284,11 +289,12 @@
     const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
     const d = defaultSettings();
     out.settings = {
-      secretLock: !!s.secretLock, slash: s.slash !== false, sync: !!s.sync, bannerDismissed: !!s.bannerDismissed,
+      secretLock: !!s.secretLock, legacySecretGuard: !!s.legacySecretGuard, slash: s.slash !== false, sync: !!s.sync, bannerDismissed: !!s.bannerDismissed,
       view: s.view === 'grid' ? 'grid' : 'list', sort: ['updated', 'created', 'title'].indexOf(s.sort) >= 0 ? s.sort : d.sort,
       recents: (Array.isArray(s.recents) ? s.recents : []).filter(cmdById).slice(0, 3), pinOpen: s.pinOpen !== false,
       pin: s.pin && typeof s.pin.salt === 'string' && typeof s.pin.hash === 'string' ? { salt: s.pin.salt, hash: s.pin.hash, iter: Number(s.pin.iter) || 100000 } : null,
-      imported: (Array.isArray(s.imported) ? s.imported : []).filter(x => typeof x === 'string').slice(-5000)
+      imported: (Array.isArray(s.imported) ? s.imported : []).filter(x => typeof x === 'string').slice(-5000),
+      richLegacyDone: (Array.isArray(s.richLegacyDone) ? s.richLegacyDone : []).filter(x => typeof x === 'string')
     };
     return out;
   }

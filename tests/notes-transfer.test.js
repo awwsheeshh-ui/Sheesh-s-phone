@@ -68,3 +68,20 @@ test('Notes Pro paste button reads only on activation and saves the inserted tex
   assert.equal(store.notes[0].blocks[0].html, 'Button paste 🎉');
   dom.window.close();
 });
+test('Notes Pro pasted links remain clickable after saving and reopening', () => {
+  const { dom, w, doc } = setup();
+  const event = transfer(w, 'paste', 'See https://example.org/a?q=one&b=2, then http://example.com!');
+  doc.dispatchEvent(event);
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(doc.querySelectorAll('a').length, 2);
+  assert.equal(doc.textContent, 'See https://example.org/a?q=one&b=2, then http://example.com!');
+  w.ShytphoneNotesPro.close();
+  const store = JSON.parse(w.localStorage.getItem('shytphone:guest:shytphone-notes-pro.store'));
+  assert.match(store.notes[0].blocks[0].html, /href="https:\/\/example\.org\/a\?q=one&amp;b=2"/);
+  w.ShytphoneNotesPro.open(); const id = w.ShytphoneNotesPro.list()[0].id;
+  w.ShytphoneNotesPro.openNote(id);
+  const anchor = doc.querySelector('a'); assert.ok(anchor);
+  let opened; w.open = url => { opened = url; };
+  anchor.click(); assert.equal(opened, 'https://example.org/a?q=one&b=2');
+  dom.window.close();
+});

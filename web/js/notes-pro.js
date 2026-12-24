@@ -23,6 +23,15 @@
     const go = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { toast('Storage is full. Free some space to keep saving.'); } };
     if (now) go(); else saveTimer = setTimeout(go, 220);
   }
+  // Older Notes Pro migrations could import protected classic notes without a gate.
+  // Apply this once to existing imports; an explicit later opt-out is respected.
+  function guardExistingLegacySecrets() {
+    if (!S.settings.legacySecretGuard && S.notes.concat(S.trash).some(n => n.secret && n.id.startsWith('legacy-'))) {
+      S.settings.secretLock = true;
+      S.settings.legacySecretGuard = true;
+      save(true);
+    }
+  }
   const media = new Map();
   const mediaGet = mid => {
     if (!mid) return null;
@@ -520,9 +529,9 @@
     if (isNew) setTimeout(() => { const f = blocksEls()[0]; if (f) { doc.focus(); caretAt(f, 0); } }, 280);
   }
   function openNote(id) {
-    const n = S.notes.find(x => x.id === id); if (!n) return;
+    const n = S.notes.find(x => x.id === id); if (!n || !!n.secret !== st.secret) return false;
     if (n.locked) return askPin('Enter PIN to open this note', () => enterEditor(n, false));
-    enterEditor(n, false);
+    enterEditor(n, false); return true;
   }
   function newNote() {
     const n = C.makeNote({ secret: st.secret, notebook: st.notebook !== 'all' ? st.notebook : C.DEFAULT_NOTEBOOK }); hap(); enterEditor(n, true);
@@ -686,6 +695,19 @@
     if (r && doc.contains(r.startContainer)) { const s = sel(); s.removeAllRanges(); s.addRange(r); }
     if (handlePaste(e.dataTransfer)) e.preventDefault();
   });
+  function noteTextFragment(text, allowLinks) {
+    const fragment = document.createDocumentFragment();
+    const regex = /https?:\/\/[^\s<>"']+/gi; let offset = 0, match;
+    while (allowLinks && (match = regex.exec(text))) {
+      let url = match[0]; while (/[.,!?;:)\]}>]$/.test(url)) url = url.slice(0, -1);
+      if (!url || !/^https?:\/\/[^\s<>"'`]+$/i.test(url)) continue;
+      fragment.appendChild(document.createTextNode(text.slice(offset, match.index)));
+      const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = url; fragment.appendChild(a);
+      offset = match.index + url.length;
+    }
+    const tail = document.createTextNode(text.slice(offset)); fragment.appendChild(tail);
+    return { fragment, tail };
+  }
   function handlePaste(dt) {
     const files = Array.from(dt.files || []).filter(f => /^image\//.test(f.type));
     if (!files.length) Array.from(dt.items || []).forEach(item => { if (item.kind === 'file' && /^image\//.test(item.type)) { const f = item.getAsFile(); if (f) files.push(f); } });
@@ -693,10 +715,17 @@
     const text = (dt.getData('text/plain') || '').replace(/\r\n?/g, '\n');
     const s = sel(); if (!text || !s || !s.rangeCount || !doc.contains(s.anchorNode)) return false;
     const r = s.getRangeAt(0); r.deleteContents();
-    const node = doc0.createTextNode(cellOf(r.startContainer) ? text.replace(/\n/g, ' ') : text);
-    r.insertNode(node); r.setStartAfter(node); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+    const parent = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+    const { fragment, tail } = noteTextFragment(cellOf(r.startContainer) ? text.replace(/\n/g, ' ') : text, !parent?.closest('a'));
+    r.insertNode(fragment); r.setStartAfter(tail); r.collapse(true); s.removeAllRanges(); s.addRange(r);
     afterInput(); return true;
   }
+  doc.addEventListener('click', e => {
+    const a = e.target.closest?.('a[href]'); if (!a || !doc.contains(a)) return;
+    let href; try { const url = new URL(a.getAttribute('href')); if (!['http:', 'https:'].includes(url.protocol)) return; href = url.href; } catch (_) { return; }
+    e.preventDefault(); e.stopPropagation();
+    try { if (tg?.openLink) tg.openLink(href); else window.open(href, '_blank', 'noopener'); } catch (_) { toast('Could not open link'); }
+  });
   doc.addEventListener('keydown', e => {
     if (e.key === 'Tab') { e.preventDefault(); const c = cellOf(sel().anchorNode); if (c) { const tds = Array.from(c.closest('table').querySelectorAll('td:not(.np-gut)')); const n = tds[tds.indexOf(c) + (e.shiftKey ? -1 : 1)]; if (n) { n.focus(); caretAt(n, 0); } else tableEnter(c); } else setIndent(e.shiftKey ? -1 : 1); }
     if (e.key === 'Escape' && slashEl) closeSlash();
@@ -1145,7 +1174,13 @@
     const b = e.target.closest('[data-s]'); if (!b) return; const k = b.dataset.s;
     if (k === 'slash') { S.settings.slash = !S.settings.slash; save(); renderSettings(); }
     if (k === 'secretLock') {
-      if (S.settings.secretLock) { S.settings.secretLock = false; save(true); renderSettings(); }
+      if (S.settings.secretLock) (async () => {
+        try {
+          if (!window.ShytphoneOmnitrix?.unlock) throw new Error('Omnitrix is unavailable.');
+          await window.ShytphoneOmnitrix.unlock();
+          S.settings.secretLock = false; save(true); renderSettings();
+        } catch (err) { toast(err.message || 'Could not disable lock'); }
+      })();
       else (async () => {
         try {
           const status = await window.ShytphoneOmnitrix?.status?.();
@@ -1181,12 +1216,84 @@
       setTimeout(() => askPin('Enter your current PIN', () => { if (b.dataset.p === 'change') setupPin(() => toast('PIN changed')); else { S.settings.pin = null; S.notes.forEach(n => n.locked = false); save(); renderSettings(); toast('PIN removed. All notes are unlocked.'); } }), 250);
     } });
   }
+  // Convert classic editor DOM into native blocks; never insert the legacy HTML
+  // itself into the page. The core sanitizer re-emits safe inline markup.
+  function legacyRichNote(old) {
+    const note = C.fromLegacy(old); if (!note) return null;
+    const template = doc0.createElement('template'); template.innerHTML = String(old.content || '');
+    const blocks = [note.blocks[0]], allocated = []; let buffer = '', type = 'p', done = false;
+    const flush = () => { if (buffer) { blocks.push(C.makeBlock(type, { html: buffer, done })); buffer = ''; } };
+    const inline = [];
+    const add = html => { buffer += inline.map(x => x.open).join('') + html + inline.slice().reverse().map(x => x.close).join(''); };
+    function visit(node, listType) {
+      if (node.nodeType === 3) { add(C.esc(node.nodeValue)); return; }
+      if (node.nodeType !== 1) return;
+      const tag = node.tagName;
+      if (['SCRIPT','STYLE','IFRAME','OBJECT','SVG','MATH'].includes(tag)) return;
+      if (tag === 'IMG') {
+        flush(); const src = node.getAttribute('src') || '';
+        if (!/^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(src)) throw new Error('Unsupported legacy image');
+        const mid = mediaPut({ src }); if (!mid) throw new Error('Storage is full');
+        allocated.push(mid); blocks.push(C.makeBlock('img', { mid })); return;
+      }
+      if (tag === 'BR') { add('<br>'); return; }
+      if (node.classList.contains('note-check-box')) return;
+      const isCheck = node.classList.contains('note-check');
+      const isBlock = isCheck || ['DIV','P','LI','BLOCKQUOTE','H1','H2','H3'].includes(tag);
+      const previousType = type, previousDone = done;
+      if (isBlock) {
+        flush(); type = isCheck ? 'todo' : tag === 'LI' ? (listType || 'ul') : /^H[1-3]$/.test(tag) ? tag.toLowerCase() : 'p';
+        done = isCheck && (node.classList.contains('done') || !!node.querySelector('.note-check-box.done'));
+      }
+      const inlineTag = { B:'b', STRONG:'b', I:'i', EM:'i', U:'u', S:'s', STRIKE:'s', A:'a', SPAN:'span', FONT:'font' }[tag] || (isBlock && node.hasAttribute('style') ? 'span' : null);
+      if (inlineTag) {
+        const tmp = doc0.createElement(inlineTag);
+        for (const key of ['href','style','color']) if (node.hasAttribute(key)) tmp.setAttribute(key, node.getAttribute(key));
+        const opening = tmp.outerHTML.slice(0, tmp.outerHTML.indexOf('>') + 1);
+        inline.push({ open: opening, close: '</' + inlineTag + '>' });
+      }
+      for (const child of node.childNodes) visit(child, tag === 'UL' ? 'ul' : tag === 'OL' ? 'ol' : listType);
+      if (inlineTag) inline.pop();
+      if (isBlock) { flush(); type = previousType; done = previousDone; }
+    }
+    try { for (const child of template.content.childNodes) visit(child, null); flush(); }
+    catch (error) { allocated.forEach(mid => { media.delete(mid); try { localStorage.removeItem(MKEY + mid); } catch (_) {} }); throw error; }
+    note.blocks = blocks; return note;
+  }
   function importLegacy(source, silent) {
     let old = Array.isArray(source) ? source : null; for (const k of (old ? [] : ['shytphone-notes-unsynced-v1', 'shytphone-notes-v1'])) { const v = readJSON(SCOPE + k); if (Array.isArray(v) && v.length) { old = v; break; } }
     if (!old) return silent ? undefined : toast('No notes found in the classic Notes app');
-    const have = new Set(S.settings.imported); let added = 0;
-    old.forEach(o => { const id = 'legacy-' + String(o && o.id); if (!o || have.has(id)) return; const n = C.fromLegacy(o); if (n) { S.notes.push(n); have.add(id); added++; } });
-    S.settings.imported = Array.from(have); if (added) save(true); if (!silent) toast(added ? 'Imported ' + plural(added, 'note') : 'Everything was already imported'); renderList();
+    const have = new Set(S.settings.imported), richDone = new Set(S.settings.richLegacyDone);
+    let added = 0, addedSecret = false, failed = false, changed = false;
+    old.forEach(o => {
+      if (!o || !o.id) return;
+      const id = 'legacy-' + String(o.id), existing = S.notes.find(n => n.id === id);
+      const rich = /<(?:img|b|strong|i|em|u|s|strike|a|ul|ol|li|blockquote|font)\b|class\s*=\s*["'][^"']*note-check|style\s*=/i.test(String(o.content || ''));
+      if (richDone.has(id) || ((have.has(id) || existing) && (!(rich || o.archived) || !existing))) return;
+      try {
+        const recoveryId = 'legacy-recovered-' + String(o.id);
+        if ((have.has(id) || existing) && S.notes.concat(S.trash).some(x => x.id === recoveryId)) { richDone.add(id); changed = true; return; }
+        const n = legacyRichNote(o); if (!n) return;
+        if (have.has(id) || existing) {
+          // Earlier imports may have been edited. Preserve them and put the
+          // original rich content in a separately labelled recovery copy.
+          n.id = recoveryId;
+          n.blocks[0].html = C.sanitizeInline(n.blocks[0].html + ' (recovered original)');
+        }
+        if (o.archived) {
+          const archive = 'legacy-archive';
+          if (!S.notebooks.some(nb => nb.id === archive)) S.notebooks.push({ id: archive, name: 'Imported archive' });
+          n.notebook = archive;
+        }
+        S.notes.push(n); have.add(id); richDone.add(id); changed = true; added++; if (n.secret) addedSecret = true;
+      } catch (_) { failed = true; }
+    });
+    if (addedSecret) { S.settings.secretLock = true; S.settings.legacySecretGuard = true; leaveSecret(); }
+    S.settings.imported = Array.from(have); S.settings.richLegacyDone = Array.from(richDone);
+    if (changed) save(true);
+    if (failed) toast('Some notes could not be imported. Originals are unchanged; free storage and try again.');
+    else if (!silent) toast(added ? 'Imported ' + plural(added, 'note') : 'Everything was already imported');
+    renderList();
   }
   const trEl = $('#npTrash');
   function renderTrash() {
@@ -1242,7 +1349,7 @@
     return false;
   }
   function open() {
-    S = C.normalizeStore(readJSON(KEY)); resetTransient(); st.secret = false; st.filter = 'all'; st.notebook = 'all';
+    S = C.normalizeStore(readJSON(KEY)); guardExistingLegacySecrets(); resetTransient(); st.secret = false; st.filter = 'all'; st.notebook = 'all';
     if (st.screen !== 'list') { if (st.cur) { try { commit(); } catch (_) {} } st.cur = null; go('list'); }
     st.selecting = false; st.picked.clear(); updateSelUi(); if (st.searching) closeSearch(); renderList(); checkReminders(); mediaGc();
     const gone = Date.now() - 30 * 86400000; const before = S.trash.length; S.trash = S.trash.filter(n => (n.deleted || 0) > gone); if (S.trash.length !== before) { save(); mediaGc(); }
@@ -1252,7 +1359,7 @@
   window.ShytphoneNotesPro = {
     open, close, back, migrateLegacy: notes => importLegacy(notes, true), list: () => S.notes.filter(n => !n.secret).map(n => ({ id: n.id, title: C.noteTitle(n), updated: n.updated, pinned: n.pinned })),
     create: text => { const n = C.makeNote({ blocks: String(text || '').split('\n').map((l, i) => C.makeBlock(i ? 'p' : 'h1', { html: C.esc(l) })) }); S.notes.unshift(n); save(true); refreshList(); return n.id; },
-    openNote: id => { if (view.classList.contains('hidden')) return false; openNote(id); return true; },
+    openNote: id => { if (view.classList.contains('hidden')) return false; return openNote(id) !== false; },
     _state: () => st, _store: () => S
   };
   renderList(); updateSelUi(); setTimeout(checkReminders, 1500);

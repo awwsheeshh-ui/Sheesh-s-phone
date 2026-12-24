@@ -125,7 +125,7 @@
 
   /* A small whitelist sanitizer for the inline HTML a block keeps (bold, colours, wavy underline …).
      It re-emits its own markup, so nothing the page stored can smuggle a tag, handler or url() through. */
-  const INLINE_TAGS = { b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', s: 's', strike: 's', del: 's', br: 'br', span: 'span', font: 'span', mark: 'span' };
+  const INLINE_TAGS = { b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', s: 's', strike: 's', del: 's', br: 'br', span: 'span', font: 'span', mark: 'span', a: 'a' };
   const STYLE_OK = { color: 1, 'background-color': 1, 'font-size': 1, 'font-family': 1, 'font-weight': 1, 'font-style': 1, 'text-decoration': 1, 'text-decoration-line': 1, 'text-decoration-style': 1, 'text-decoration-color': 1 };
   const VALUE_OK = /^[#a-z0-9(),.%\s"'\-]+$/i;
   function cleanStyle(raw) {
@@ -153,6 +153,11 @@
       }
       if (tag === 'br') { out.push('<br>'); continue; }
       let attrs = '';
+      if (tag === 'a') {
+        const found = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(String(m[3] || ''));
+        const href = found ? decode(found[1] != null ? found[1] : found[2]) : '';
+        if (/^https?:\/\/[^\s<>"'`]+$/i.test(href)) attrs = ' href="' + esc(href) + '" target="_blank" rel="noopener noreferrer"';
+      }
       if (tag === 'span') {
         const attr = String(m[3] || '');
         const st = /style\s*=\s*"([^"]*)"|style\s*=\s*'([^']*)'/i.exec(attr);
@@ -257,7 +262,7 @@
     const n = makeNote(Object.assign({}, raw, { blocks: Array.isArray(raw.blocks) ? raw.blocks : [] }));
     n.id = raw.id;
     n.created = Number(raw.created) || n.created; n.updated = Number(raw.updated) || n.created;
-    n.pinned = !!raw.pinned; n.fav = !!raw.fav; n.locked = !!raw.locked; n.reminder = Number(raw.reminder) || 0;
+    n.secret = !!raw.secret; n.pinned = !!raw.pinned; n.fav = !!raw.fav; n.locked = !!raw.locked; n.reminder = Number(raw.reminder) || 0;
     n.ord = Number(raw.ord) || 0;
     n.notebook = typeof raw.notebook === 'string' && raw.notebook ? raw.notebook : DEFAULT_NOTEBOOK;
     const sk = raw.skin && typeof raw.skin === 'object' ? raw.skin : {};
@@ -266,7 +271,7 @@
     return n;
   }
   function defaultSettings() {
-    return { slash: true, sync: false, bannerDismissed: false, view: 'list', sort: 'updated', recents: [], pinOpen: true, pin: null, imported: [] };
+    return { secretLock: false, legacySecretGuard: false, slash: true, sync: false, bannerDismissed: false, view: 'list', sort: 'updated', recents: [], pinOpen: true, pin: null, imported: [], richLegacyDone: [] };
   }
   function normalizeStore(raw) {
     const out = { v: STORE_VERSION, notes: [], trash: [], notebooks: [{ id: DEFAULT_NOTEBOOK, name: 'Default notebook' }], settings: defaultSettings() };
@@ -284,11 +289,12 @@
     const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
     const d = defaultSettings();
     out.settings = {
-      slash: s.slash !== false, sync: !!s.sync, bannerDismissed: !!s.bannerDismissed,
+      secretLock: !!s.secretLock, legacySecretGuard: !!s.legacySecretGuard, slash: s.slash !== false, sync: !!s.sync, bannerDismissed: !!s.bannerDismissed,
       view: s.view === 'grid' ? 'grid' : 'list', sort: ['updated', 'created', 'title'].indexOf(s.sort) >= 0 ? s.sort : d.sort,
       recents: (Array.isArray(s.recents) ? s.recents : []).filter(cmdById).slice(0, 3), pinOpen: s.pinOpen !== false,
       pin: s.pin && typeof s.pin.salt === 'string' && typeof s.pin.hash === 'string' ? { salt: s.pin.salt, hash: s.pin.hash, iter: Number(s.pin.iter) || 100000 } : null,
-      imported: (Array.isArray(s.imported) ? s.imported : []).filter(x => typeof x === 'string').slice(-5000)
+      imported: (Array.isArray(s.imported) ? s.imported : []).filter(x => typeof x === 'string').slice(-5000),
+      richLegacyDone: (Array.isArray(s.richLegacyDone) ? s.richLegacyDone : []).filter(x => typeof x === 'string')
     };
     return out;
   }
@@ -343,12 +349,12 @@
     return String(html || '').replace(/<\/(div|p|li|h[1-6])>/gi, '\n').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').split('\n').map(s => decode(s)).filter((s, i, a) => s.trim() || (i > 0 && i < a.length - 1));
   }
   function fromLegacy(old) {
-    if (!old || typeof old !== 'object' || !old.id || old.secret) return null;
+    if (!old || typeof old !== 'object' || !old.id) return null;
     const blocks = [];
     const t = htmlLines(old.title).join(' ').trim();
     blocks.push(makeBlock('h1', { html: esc(t) }));
     htmlLines(old.content).forEach(line => blocks.push(makeBlock('p', { html: esc(line) })));
-    return makeNote({ id: 'legacy-' + String(old.id), blocks, created: Number(old.created) || Date.now(), updated: Number(old.updated) || Number(old.created) || Date.now(), pinned: !!old.pinned });
+    return makeNote({ id: 'legacy-' + String(old.id), blocks, created: Number(old.created) || Date.now(), updated: Number(old.updated) || Number(old.created) || Date.now(), pinned: !!old.pinned, secret: !!old.secret });
   }
 
   /* ---------- PIN (locked notes) ---------- */
@@ -770,6 +776,15 @@
     const go = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { toast('Storage is full. Free some space to keep saving.'); } };
     if (now) go(); else saveTimer = setTimeout(go, 220);
   }
+  // Older Notes Pro migrations could import protected classic notes without a gate.
+  // Apply this once to existing imports; an explicit later opt-out is respected.
+  function guardExistingLegacySecrets() {
+    if (!S.settings.legacySecretGuard && S.notes.concat(S.trash).some(n => n.secret && n.id.startsWith('legacy-'))) {
+      S.settings.secretLock = true;
+      S.settings.legacySecretGuard = true;
+      save(true);
+    }
+  }
   const media = new Map();
   const mediaGet = mid => {
     if (!mid) return null;
@@ -845,7 +860,7 @@
     '<div class="np-recbar" id="npRec"><i class="np-dot"></i><b>Recording…</b><time>00:00</time><button type="button" aria-label="Stop recording">' + ic('stop') + '</button></div>' +
     '<div class="np-toast" id="npToast" role="status"></div>';
 
-  const st = { screen: 'list', q: '', searching: false, filter: 'all', notebook: 'all', selecting: false, picked: new Set(), cur: null, isNew: false, editing: false, sheet: null };
+  const st = { secret: false, screen: 'list', q: '', searching: false, filter: 'all', notebook: 'all', selecting: false, picked: new Set(), cur: null, isNew: false, editing: false, sheet: null };
   const scrim = $('#npScrim');
   view.addEventListener('scroll', () => { if (view.scrollLeft || view.scrollTop) { view.scrollLeft = 0; view.scrollTop = 0; } });
 
@@ -911,7 +926,37 @@
     '<button class="np-fab" id="npFab" aria-label="New note">' + ic('plus') + '</button>' +
     '<div class="np-selbar" id="npSelbar"><button data-s="pin">' + ic('pin') + 'Pin</button><button data-s="fav">' + ic('star') + 'Favourite</button><button data-s="move">' + ic('move') + 'Move</button><button data-s="del" class="np-del">' + ic('trash') + 'Delete</button></div>';
 
-  const visibleNotes = () => C.filterNotes(S.notes, { q: st.q, notebook: st.notebook, fav: st.filter === 'fav', audio: st.filter === 'audio' });
+  let secretBusy = false, titleTimer = 0, titleHeld = false;
+  function leaveSecret() {
+    if (!st.secret) return;
+    if (st.screen === 'editor') closeEditor();
+    resetTransient(); st.secret = false; st.filter = 'all'; st.notebook = 'all'; st.q = ''; st.searching = false;
+    go('list'); renderList();
+  }
+  async function enterSecret() {
+    if (secretBusy || st.screen !== 'list' || st.secret) return;
+    secretBusy = true;
+    try {
+      if (S.settings.secretLock) {
+        if (!window.ShytphoneOmnitrix?.unlock) throw new Error('Omnitrix is unavailable.');
+        await window.ShytphoneOmnitrix.unlock();
+      }
+      if (view.classList.contains('hidden')) return;
+      st.secret = true; st.filter = 'all'; st.notebook = 'all'; st.q = ''; st.searching = false;
+      renderList(); hap();
+    } catch (e) { toast(e.message || 'Could not unlock Secret Notes'); }
+    finally { secretBusy = false; }
+  }
+  const title = $('#npH1');
+  title.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || st.secret || st.notebook !== 'all' || st.selecting || st.searching) return;
+    titleHeld = false; clearTimeout(titleTimer);
+    titleTimer = setTimeout(() => { titleHeld = true; enterSecret(); }, 650);
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(t => title.addEventListener(t, () => clearTimeout(titleTimer)));
+  title.addEventListener('contextmenu', e => e.preventDefault());
+  title.addEventListener('click', e => { if (titleHeld) { titleHeld = false; e.preventDefault(); } else if (st.secret) leaveSecret(); });
+  const visibleNotes = () => C.filterNotes(S.notes.filter(n => !!n.secret === st.secret), { q: st.q, notebook: st.notebook, fav: st.filter === 'fav', audio: st.filter === 'audio' });
   const nbName = id => (S.notebooks.find(n => n.id === id) || S.notebooks[0]).name;
   function rowHtml(n, i) {
     const th = C.noteThumbId(n); const m = th && !n.locked ? mediaGet(th) : null;
@@ -927,7 +972,7 @@
   function renderList() {
     const all = visibleNotes(); const body = $('#npLBody');
     $('#npCount').textContent = st.searching && st.q ? plural(all.length, 'result') : plural(all.length, 'note');
-    $('#npH1').textContent = st.notebook !== 'all' ? nbName(st.notebook) : 'Notes';
+    $('#npH1').textContent = st.secret ? 'Secret Notes' : st.notebook !== 'all' ? nbName(st.notebook) : 'Notes';
     $('#npLTitle').textContent = $('#npH1').textContent;
     const chips = '<div class="np-chips" id="npChips"><button class="np-chip np-side" id="npSide" aria-label="Notebooks">' + ic('side') + '</button>' +
       [['all', 'All notes'], ['fav', 'Favourites'], ['audio', 'Audio summaries']].map(c => '<button class="np-chip' + (st.filter === c[0] ? ' np-cur' : '') + '" data-chip="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>';
@@ -1066,10 +1111,10 @@
 
   /* notebook drawer */
   function renderDrawer() {
-    const cnt = id => S.notes.filter(n => id === 'all' || n.notebook === id).length;
+    const cnt = id => S.notes.filter(n => !!n.secret === st.secret && (id === 'all' || n.notebook === id)).length;
     $('#npDrawer').innerHTML = '<h3>Notes</h3><button class="np-di' + (st.notebook === 'all' && st.filter === 'all' ? ' np-cur' : '') + '" data-d="all">' + ic('note') + 'All notes<small>' + cnt('all') + '</small></button><button class="np-di' + (st.filter === 'fav' ? ' np-cur' : '') + '" data-d="fav">' + ic('star') + 'Favourites</button><hr>' +
       S.notebooks.map(nb => '<button class="np-di' + (st.notebook === nb.id ? ' np-cur' : '') + '" data-nb="' + nb.id + '">' + ic('nb') + esc(nb.name) + '<small>' + cnt(nb.id) + '</small></button>').join('') +
-      '<button class="np-di" data-d="newnb" style="color:var(--np-acc)">' + ic('plus') + 'New notebook</button><hr><button class="np-di" data-d="trash">' + ic('trash') + 'Recently deleted<small>' + S.trash.length + '</small></button><button class="np-di" data-d="settings">' + ic('gear') + 'Settings</button>';
+      '<button class="np-di" data-d="newnb" style="color:var(--np-acc)">' + ic('plus') + 'New notebook</button><hr><button class="np-di" data-d="trash">' + ic('trash') + 'Recently deleted<small>' + S.trash.filter(n => !!n.secret === st.secret).length + '</small></button><button class="np-di" data-d="settings">' + ic('gear') + 'Settings</button>';
   }
   function openDrawer() { renderDrawer(); drawerOpen = true; $('#npDrawer').classList.add('np-show'); scrim.classList.add('np-show'); }
   function closeDrawer() { drawerOpen = false; $('#npDrawer').classList.remove('np-show'); if (!st.sheet && !dialogOpen()) scrim.classList.remove('np-show'); }
@@ -1237,12 +1282,12 @@
     if (isNew) setTimeout(() => { const f = blocksEls()[0]; if (f) { doc.focus(); caretAt(f, 0); } }, 280);
   }
   function openNote(id) {
-    const n = S.notes.find(x => x.id === id); if (!n) return;
+    const n = S.notes.find(x => x.id === id); if (!n || !!n.secret !== st.secret) return false;
     if (n.locked) return askPin('Enter PIN to open this note', () => enterEditor(n, false));
-    enterEditor(n, false);
+    enterEditor(n, false); return true;
   }
   function newNote() {
-    const n = C.makeNote({ notebook: st.notebook !== 'all' ? st.notebook : C.DEFAULT_NOTEBOOK }); hap(); enterEditor(n, true);
+    const n = C.makeNote({ secret: st.secret, notebook: st.notebook !== 'all' ? st.notebook : C.DEFAULT_NOTEBOOK }); hap(); enterEditor(n, true);
   }
   function closeEditor() {
     clearTimeout(H.timer); stopRecording(true); stopAudio(); closeFmt(); closePop(); hideSel(); closeSlash(); closeFind();
@@ -1403,6 +1448,19 @@
     if (r && doc.contains(r.startContainer)) { const s = sel(); s.removeAllRanges(); s.addRange(r); }
     if (handlePaste(e.dataTransfer)) e.preventDefault();
   });
+  function noteTextFragment(text, allowLinks) {
+    const fragment = document.createDocumentFragment();
+    const regex = /https?:\/\/[^\s<>"']+/gi; let offset = 0, match;
+    while (allowLinks && (match = regex.exec(text))) {
+      let url = match[0]; while (/[.,!?;:)\]}>]$/.test(url)) url = url.slice(0, -1);
+      if (!url || !/^https?:\/\/[^\s<>"'`]+$/i.test(url)) continue;
+      fragment.appendChild(document.createTextNode(text.slice(offset, match.index)));
+      const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = url; fragment.appendChild(a);
+      offset = match.index + url.length;
+    }
+    const tail = document.createTextNode(text.slice(offset)); fragment.appendChild(tail);
+    return { fragment, tail };
+  }
   function handlePaste(dt) {
     const files = Array.from(dt.files || []).filter(f => /^image\//.test(f.type));
     if (!files.length) Array.from(dt.items || []).forEach(item => { if (item.kind === 'file' && /^image\//.test(item.type)) { const f = item.getAsFile(); if (f) files.push(f); } });
@@ -1410,10 +1468,17 @@
     const text = (dt.getData('text/plain') || '').replace(/\r\n?/g, '\n');
     const s = sel(); if (!text || !s || !s.rangeCount || !doc.contains(s.anchorNode)) return false;
     const r = s.getRangeAt(0); r.deleteContents();
-    const node = doc0.createTextNode(cellOf(r.startContainer) ? text.replace(/\n/g, ' ') : text);
-    r.insertNode(node); r.setStartAfter(node); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+    const parent = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+    const { fragment, tail } = noteTextFragment(cellOf(r.startContainer) ? text.replace(/\n/g, ' ') : text, !parent?.closest('a'));
+    r.insertNode(fragment); r.setStartAfter(tail); r.collapse(true); s.removeAllRanges(); s.addRange(r);
     afterInput(); return true;
   }
+  doc.addEventListener('click', e => {
+    const a = e.target.closest?.('a[href]'); if (!a || !doc.contains(a)) return;
+    let href; try { const url = new URL(a.getAttribute('href')); if (!['http:', 'https:'].includes(url.protocol)) return; href = url.href; } catch (_) { return; }
+    e.preventDefault(); e.stopPropagation();
+    try { if (tg?.openLink) tg.openLink(href); else window.open(href, '_blank', 'noopener'); } catch (_) { toast('Could not open link'); }
+  });
   doc.addEventListener('keydown', e => {
     if (e.key === 'Tab') { e.preventDefault(); const c = cellOf(sel().anchorNode); if (c) { const tds = Array.from(c.closest('table').querySelectorAll('td:not(.np-gut)')); const n = tds[tds.indexOf(c) + (e.shiftKey ? -1 : 1)]; if (n) { n.focus(); caretAt(n, 0); } else tableEnter(c); } else setIndent(e.shiftKey ? -1 : 1); }
     if (e.key === 'Escape' && slashEl) closeSlash();
@@ -1850,6 +1915,7 @@
   const setEl = $('#npSettings');
   function renderSettings() {
     setEl.innerHTML = '<div class="np-bar"><button class="np-ib" data-b aria-label="Back">' + ic('back') + '</button><b style="font-size:19px;margin-left:6px">Settings</b></div><div class="np-sbody">' +
+      '<div class="np-sgrp"><button class="np-srow" data-s="secretLock"><div><span>Omnitrix lock for Secret Notes</span><small>Turning off keeps your Omnitrix code.</small></div><i class="np-sw' + (S.settings.secretLock ? ' np-on' : '') + '"></i></button><button class="np-srow" data-s="omnitrix"><span>Set or reset Omnitrix code</span><span class="np-sv">' + ic('chev') + '</span></button></div>' +
       '<div class="np-sgrp"><button class="np-srow" data-s="sync"><span>Cloud sync for Notes</span><span class="np-sv">' + (S.settings.sync ? 'On' : 'Off') + ic('chev') + '</span></button><button class="np-srow" data-s="notif"><span>Manage notifications</span><span class="np-sv">' + ic('chev') + '</span></button></div>' +
       '<div class="np-sgrp"><button class="np-srow" data-s="slash"><div><span>Slash commands</span><small>Tap or enter “/” to change the paragraph format, insert images or tables, or use other quick features.</small></div><i class="np-sw' + (S.settings.slash ? ' np-on' : '') + '"></i></button></div>' +
       '<div class="np-sgrp"><button class="np-srow" data-s="import"><div><span>Import from Notes</span><small>Copies your notes from the classic Notes app into Notes Pro. The originals are not changed.</small></div></button><button class="np-srow" data-s="trash"><span>Recently deleted</span><span class="np-sv">' + S.trash.length + ic('chev') + '</span></button>' + (S.settings.pin ? '<button class="np-srow" data-s="pin"><span>Change or remove PIN</span><span class="np-sv">' + ic('chev') + '</span></button>' : '') + '</div>' +
@@ -1860,6 +1926,24 @@
     if (e.target.closest('[data-b]')) { go('list'); renderList(); return; }
     const b = e.target.closest('[data-s]'); if (!b) return; const k = b.dataset.s;
     if (k === 'slash') { S.settings.slash = !S.settings.slash; save(); renderSettings(); }
+    if (k === 'secretLock') {
+      if (S.settings.secretLock) (async () => {
+        try {
+          if (!window.ShytphoneOmnitrix?.unlock) throw new Error('Omnitrix is unavailable.');
+          await window.ShytphoneOmnitrix.unlock();
+          S.settings.secretLock = false; save(true); renderSettings();
+        } catch (err) { toast(err.message || 'Could not disable lock'); }
+      })();
+      else (async () => {
+        try {
+          const status = await window.ShytphoneOmnitrix?.status?.();
+          if (!status?.configured) { toast('Set your Omnitrix code first, then enable the lock.'); window.ShytphoneAccessManager?.open?.(); return; }
+          await window.ShytphoneOmnitrix.unlock();
+          S.settings.secretLock = true; save(true); renderSettings();
+        } catch (err) { toast(err.message || 'Could not enable lock'); }
+      })();
+    }
+    if (k === 'omnitrix') window.ShytphoneAccessManager?.open?.();
     if (k === 'sync') syncSheet();
     if (k === 'notif') manageNotifications();
     if (k === 'trash') openTrash();
@@ -1885,23 +1969,96 @@
       setTimeout(() => askPin('Enter your current PIN', () => { if (b.dataset.p === 'change') setupPin(() => toast('PIN changed')); else { S.settings.pin = null; S.notes.forEach(n => n.locked = false); save(); renderSettings(); toast('PIN removed. All notes are unlocked.'); } }), 250);
     } });
   }
-  function importLegacy() {
-    let old = null; for (const k of ['shytphone-notes-unsynced-v1', 'shytphone-notes-v1']) { const v = readJSON(SCOPE + k); if (Array.isArray(v) && v.length) { old = v; break; } }
-    if (!old) return toast('No notes found in the classic Notes app');
-    const have = new Set(S.settings.imported); let added = 0;
-    old.forEach(o => { const id = 'legacy-' + String(o && o.id); if (!o || have.has(id)) return; const n = C.fromLegacy(o); if (n) { S.notes.push(n); have.add(id); added++; } });
-    S.settings.imported = Array.from(have); save(); toast(added ? 'Imported ' + plural(added, 'note') : 'Everything was already imported'); renderList();
+  // Convert classic editor DOM into native blocks; never insert the legacy HTML
+  // itself into the page. The core sanitizer re-emits safe inline markup.
+  function legacyRichNote(old) {
+    const note = C.fromLegacy(old); if (!note) return null;
+    const template = doc0.createElement('template'); template.innerHTML = String(old.content || '');
+    const blocks = [note.blocks[0]], allocated = []; let buffer = '', type = 'p', done = false;
+    const flush = () => { if (buffer) { blocks.push(C.makeBlock(type, { html: buffer, done })); buffer = ''; } };
+    const inline = [];
+    const add = html => { buffer += inline.map(x => x.open).join('') + html + inline.slice().reverse().map(x => x.close).join(''); };
+    function visit(node, listType) {
+      if (node.nodeType === 3) { add(C.esc(node.nodeValue)); return; }
+      if (node.nodeType !== 1) return;
+      const tag = node.tagName;
+      if (['SCRIPT','STYLE','IFRAME','OBJECT','SVG','MATH'].includes(tag)) return;
+      if (tag === 'IMG') {
+        flush(); const src = node.getAttribute('src') || '';
+        if (!/^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(src)) throw new Error('Unsupported legacy image');
+        const mid = mediaPut({ src }); if (!mid) throw new Error('Storage is full');
+        allocated.push(mid); blocks.push(C.makeBlock('img', { mid })); return;
+      }
+      if (tag === 'BR') { add('<br>'); return; }
+      if (node.classList.contains('note-check-box')) return;
+      const isCheck = node.classList.contains('note-check');
+      const isBlock = isCheck || ['DIV','P','LI','BLOCKQUOTE','H1','H2','H3'].includes(tag);
+      const previousType = type, previousDone = done;
+      if (isBlock) {
+        flush(); type = isCheck ? 'todo' : tag === 'LI' ? (listType || 'ul') : /^H[1-3]$/.test(tag) ? tag.toLowerCase() : 'p';
+        done = isCheck && (node.classList.contains('done') || !!node.querySelector('.note-check-box.done'));
+      }
+      const inlineTag = { B:'b', STRONG:'b', I:'i', EM:'i', U:'u', S:'s', STRIKE:'s', A:'a', SPAN:'span', FONT:'font' }[tag] || (isBlock && node.hasAttribute('style') ? 'span' : null);
+      if (inlineTag) {
+        const tmp = doc0.createElement(inlineTag);
+        for (const key of ['href','style','color']) if (node.hasAttribute(key)) tmp.setAttribute(key, node.getAttribute(key));
+        const opening = tmp.outerHTML.slice(0, tmp.outerHTML.indexOf('>') + 1);
+        inline.push({ open: opening, close: '</' + inlineTag + '>' });
+      }
+      for (const child of node.childNodes) visit(child, tag === 'UL' ? 'ul' : tag === 'OL' ? 'ol' : listType);
+      if (inlineTag) inline.pop();
+      if (isBlock) { flush(); type = previousType; done = previousDone; }
+    }
+    try { for (const child of template.content.childNodes) visit(child, null); flush(); }
+    catch (error) { allocated.forEach(mid => { media.delete(mid); try { localStorage.removeItem(MKEY + mid); } catch (_) {} }); throw error; }
+    note.blocks = blocks; return note;
+  }
+  function importLegacy(source, silent) {
+    let old = Array.isArray(source) ? source : null; for (const k of (old ? [] : ['shytphone-notes-unsynced-v1', 'shytphone-notes-v1'])) { const v = readJSON(SCOPE + k); if (Array.isArray(v) && v.length) { old = v; break; } }
+    if (!old) return silent ? undefined : toast('No notes found in the classic Notes app');
+    const have = new Set(S.settings.imported), richDone = new Set(S.settings.richLegacyDone);
+    let added = 0, addedSecret = false, failed = false, changed = false;
+    old.forEach(o => {
+      if (!o || !o.id) return;
+      const id = 'legacy-' + String(o.id), existing = S.notes.find(n => n.id === id);
+      const rich = /<(?:img|b|strong|i|em|u|s|strike|a|ul|ol|li|blockquote|font)\b|class\s*=\s*["'][^"']*note-check|style\s*=/i.test(String(o.content || ''));
+      if (richDone.has(id) || ((have.has(id) || existing) && (!(rich || o.archived) || !existing))) return;
+      try {
+        const recoveryId = 'legacy-recovered-' + String(o.id);
+        if ((have.has(id) || existing) && S.notes.concat(S.trash).some(x => x.id === recoveryId)) { richDone.add(id); changed = true; return; }
+        const n = legacyRichNote(o); if (!n) return;
+        if (have.has(id) || existing) {
+          // Earlier imports may have been edited. Preserve them and put the
+          // original rich content in a separately labelled recovery copy.
+          n.id = recoveryId;
+          n.blocks[0].html = C.sanitizeInline(n.blocks[0].html + ' (recovered original)');
+        }
+        if (o.archived) {
+          const archive = 'legacy-archive';
+          if (!S.notebooks.some(nb => nb.id === archive)) S.notebooks.push({ id: archive, name: 'Imported archive' });
+          n.notebook = archive;
+        }
+        S.notes.push(n); have.add(id); richDone.add(id); changed = true; added++; if (n.secret) addedSecret = true;
+      } catch (_) { failed = true; }
+    });
+    if (addedSecret) { S.settings.secretLock = true; S.settings.legacySecretGuard = true; leaveSecret(); }
+    S.settings.imported = Array.from(have); S.settings.richLegacyDone = Array.from(richDone);
+    if (changed) save(true);
+    if (failed) toast('Some notes could not be imported. Originals are unchanged; free storage and try again.');
+    else if (!silent) toast(added ? 'Imported ' + plural(added, 'note') : 'Everything was already imported');
+    renderList();
   }
   const trEl = $('#npTrash');
   function renderTrash() {
     const old = Date.now() - 30 * 86400000; S.trash = S.trash.filter(n => (n.deleted || 0) > old);
-    trEl.innerHTML = '<div class="np-bar"><button class="np-ib" data-b aria-label="Back">' + ic('back') + '</button><b style="font-size:19px;margin-left:6px">Recently deleted</b><span class="np-sp"></span>' + (S.trash.length ? '<button class="np-text-btn np-acc" data-e>Empty</button>' : '') + '</div><div class="np-sbody">' +
-      (S.trash.length ? '<div class="np-card">' + S.trash.map(n => '<div class="np-row" data-id="' + n.id + '"><div class="np-rm"><b>' + esc(n.locked ? 'Locked note' : C.noteTitle(n)) + '</b><span class="np-rs"><em>Deleted ' + C.dmy(n.deleted) + '</em>' + (n.locked ? '' : esc(C.notePreview(n, 60))) + '</span></div><button class="np-ib" data-r aria-label="Restore">' + ic('restore') + '</button><button class="np-ib" data-d aria-label="Delete forever" style="color:var(--np-red)">' + ic('trash') + '</button></div>').join('') + '</div>' : '<div class="np-empty"><b>Nothing here</b>Deleted notes stay for 30 days.</div>') + '</div>';
+    const visibleTrash = S.trash.filter(n => !!n.secret === st.secret);
+    trEl.innerHTML = '<div class="np-bar"><button class="np-ib" data-b aria-label="Back">' + ic('back') + '</button><b style="font-size:19px;margin-left:6px">Recently deleted</b><span class="np-sp"></span>' + (visibleTrash.length ? '<button class="np-text-btn np-acc" data-e>Empty</button>' : '') + '</div><div class="np-sbody">' +
+      (visibleTrash.length ? '<div class="np-card">' + visibleTrash.map(n => '<div class="np-row" data-id="' + n.id + '"><div class="np-rm"><b>' + esc(n.locked ? 'Locked note' : C.noteTitle(n)) + '</b><span class="np-rs"><em>Deleted ' + C.dmy(n.deleted) + '</em>' + (n.locked ? '' : esc(C.notePreview(n, 60))) + '</span></div><button class="np-ib" data-r aria-label="Restore">' + ic('restore') + '</button><button class="np-ib" data-d aria-label="Delete forever" style="color:var(--np-red)">' + ic('trash') + '</button></div>').join('') + '</div>' : '<div class="np-empty"><b>Nothing here</b>Deleted notes stay for 30 days.</div>') + '</div>';
   }
   function openTrash() { renderTrash(); go('trash', { under: 'list' }); }
   trEl.addEventListener('click', e => {
     if (e.target.closest('[data-b]')) { go(st.prevScreen === 'settings' ? 'settings' : 'list'); renderList(); return; }
-    if (e.target.closest('[data-e]')) return dialog({ title: 'Delete everything in here?', text: 'This can’t be undone.', buttons: [{ label: 'Cancel', cls: 'np-acc' }, { label: 'Delete', cls: 'np-bad', fn: () => { S.trash = []; save(); mediaGc(); renderTrash(); } }] });
+    if (e.target.closest('[data-e]')) return dialog({ title: 'Delete everything in here?', text: 'This can’t be undone.', buttons: [{ label: 'Cancel', cls: 'np-acc' }, { label: 'Delete', cls: 'np-bad', fn: () => { S.trash = S.trash.filter(n => !!n.secret !== st.secret); save(); mediaGc(); renderTrash(); } }] });
     const row = e.target.closest('[data-id]'); if (!row) return; const n = S.trash.find(x => x.id === row.dataset.id); if (!n) return;
     if (e.target.closest('[data-r]')) { S.trash = S.trash.filter(x => x !== n); delete n.deleted; S.notes.push(n); save(); renderTrash(); toast('Note restored'); }
     if (e.target.closest('[data-d]')) dialog({ title: 'Delete this note forever?', buttons: [{ label: 'Cancel', cls: 'np-acc' }, { label: 'Delete', cls: 'np-bad', fn: () => { S.trash = S.trash.filter(x => x !== n); save(); mediaGc(); renderTrash(); } }] });
@@ -1926,7 +2083,7 @@
 
   /* ═════════════ lifecycle ═════════════ */
   function flush() { try { if (st.cur) commit(); save(true); } catch (_) {} }
-  window.addEventListener('pagehide', flush); doc0.addEventListener('visibilitychange', () => { if (doc0.hidden) flush(); });
+  window.addEventListener('pagehide', () => { flush(); if (st.secret) leaveSecret(); }); doc0.addEventListener('visibilitychange', () => { if (doc0.hidden) { flush(); if (st.secret) leaveSecret(); } });
 
   function resetTransient() { closePop(); closeSlash(); hideSel(); closeDialog(); if (st.sheet) closeSheet(); if (drawerOpen) closeDrawer(); }
   function back() {
@@ -1941,20 +2098,21 @@
     if (st.screen === 'settings' || st.screen === 'trash') { go('list'); renderList(); return true; }
     if (st.selecting) { exitSelect(); return true; }
     if (st.searching) { closeSearch(); return true; }
+    if (st.secret) { leaveSecret(); return true; }
     return false;
   }
   function open() {
-    S = C.normalizeStore(readJSON(KEY)); resetTransient();
+    S = C.normalizeStore(readJSON(KEY)); guardExistingLegacySecrets(); resetTransient(); st.secret = false; st.filter = 'all'; st.notebook = 'all';
     if (st.screen !== 'list') { if (st.cur) { try { commit(); } catch (_) {} } st.cur = null; go('list'); }
     st.selecting = false; st.picked.clear(); updateSelUi(); if (st.searching) closeSearch(); renderList(); checkReminders(); mediaGc();
     const gone = Date.now() - 30 * 86400000; const before = S.trash.length; S.trash = S.trash.filter(n => (n.deleted || 0) > gone); if (S.trash.length !== before) { save(); mediaGc(); }
   }
-  function close() { flush(); stopRecording(true); stopAudio(); resetTransient(); if (st.screen === 'editor') { try { closeEditor(); } catch (_) {} } }
+  function close() { if (st.secret) leaveSecret(); flush(); stopRecording(true); stopAudio(); resetTransient(); if (st.screen === 'editor') { try { closeEditor(); } catch (_) {} } }
 
   window.ShytphoneNotesPro = {
-    open, close, back, list: () => S.notes.map(n => ({ id: n.id, title: C.noteTitle(n), updated: n.updated, pinned: n.pinned })),
+    open, close, back, migrateLegacy: notes => importLegacy(notes, true), list: () => S.notes.filter(n => !n.secret).map(n => ({ id: n.id, title: C.noteTitle(n), updated: n.updated, pinned: n.pinned })),
     create: text => { const n = C.makeNote({ blocks: String(text || '').split('\n').map((l, i) => C.makeBlock(i ? 'p' : 'h1', { html: C.esc(l) })) }); S.notes.unshift(n); save(true); refreshList(); return n.id; },
-    openNote: id => { if (view.classList.contains('hidden')) return false; openNote(id); return true; },
+    openNote: id => { if (view.classList.contains('hidden')) return false; return openNote(id) !== false; },
     _state: () => st, _store: () => S
   };
   renderList(); updateSelUi(); setTimeout(checkReminders, 1500);

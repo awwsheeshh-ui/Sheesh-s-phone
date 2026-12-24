@@ -56,8 +56,12 @@ function makeApp({ notes = [], call } = {}) {
     'widget-gallery/render-connected', 'widget-gallery/runtime', 'widget-gallery/home',
     'widget-gallery/ui', 'launcher', 'app', 'music-pro-core','music-pro-visualizers','music-pro','music-pro-ui', 'goals', 'preferences', 'records-model',
     'records', 'lyf-pro-core', 'lyf-pro']) {
-    window.eval(read(`web/js/${file}.js`));
+    // Retained classic editor is exercised in isolation; production redirects old shortcuts.
+    let source = read(`web/js/${file}.js`);
+    if (file === 'app') source = source.replace("notes: 'notesPro'", "notes: 'notes'").replace("    if (name === 'notesPro') {", "    if (name === 'notes') { notesView?.classList.remove('hidden'); loadNotesFromCloud(); }\n    if (name === 'notesPro') {");
+    window.eval(source);
   }
+  const legacyButton = window.document.createElement('button'); legacyButton.dataset.open = 'notes'; window.document.body.appendChild(legacyButton);
   return { dom, window, errors };
 }
 

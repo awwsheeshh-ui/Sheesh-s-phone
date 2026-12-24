@@ -2343,6 +2343,19 @@
     });
   }
   editorContent?.addEventListener('blur', () => linkifyNote(editorContent));
+  function noteTextFragment(text, allowLinks) {
+    const fragment = document.createDocumentFragment();
+    const regex = /https?:\/\/[^\s<>"']+/gi; let offset = 0, match;
+    while (allowLinks && (match = regex.exec(text))) {
+      let url = match[0]; while (/[.,!?;:)\]}>]$/.test(url)) url = url.slice(0, -1);
+      if (!url || !/^https?:\/\/[^\s<>"'`]+$/i.test(url)) continue;
+      fragment.appendChild(document.createTextNode(text.slice(offset, match.index)));
+      const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = url; fragment.appendChild(a);
+      offset = match.index + url.length;
+    }
+    const tail = document.createTextNode(text.slice(offset)); fragment.appendChild(tail);
+    return { fragment, tail };
+  }
   function insertNoteTransfer(target, data, allowImages) {
     if (!data) return false;
     const files = Array.from(data.files || []).filter(f => /^image\//.test(f.type));
@@ -2366,8 +2379,9 @@
     }
     const text = data.getData('text/plain'); if (!text) return false;
     const range = selection.getRangeAt(0); range.deleteContents();
-    const node = document.createTextNode(text.replace(/\r\n?/g, '\n'));
-    range.insertNode(node); range.setStartAfter(node); range.collapse(true);
+    const parent = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    const { fragment, tail } = noteTextFragment(text.replace(/\r\n?/g, '\n'), target === editorContent && !parent?.closest('a'));
+    range.insertNode(fragment); range.setStartAfter(tail); range.collapse(true);
     selection.removeAllRanges(); selection.addRange(range);
     target.dispatchEvent(new Event('input', { bubbles: true }));
     return true;

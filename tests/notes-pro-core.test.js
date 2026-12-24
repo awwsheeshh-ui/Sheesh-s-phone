@@ -93,11 +93,12 @@ test('tables are normalized to a rectangular, bounded grid', () => {
   assert.equal(C.makeBlock('table').rows.length, 2);
 });
 
-test('legacy Notes convert once, skip secret notes, and keep their timestamps', () => {
+test('legacy Notes preserve secret classification and timestamps', () => {
   const n = C.fromLegacy({ id: 7, title: '<b>Trip</b>', content: '<div>pack bags</div><div>book taxi</div>', pinned: true, created: 100, updated: 200 });
   assert.equal(n.id, 'legacy-7'); assert.equal(n.pinned, true); assert.equal(n.updated, 200);
   assert.equal(C.noteTitle(n), 'Trip'); assert.equal(C.notePreview(n), 'pack bags book taxi');
-  assert.equal(C.fromLegacy({ id: 1, title: 's', secret: true }), null);
+  const secret = C.fromLegacy({ id: 1, title: 's', secret: true });
+  assert.equal(secret.secret, true); assert.equal(secret.id, 'legacy-1');
 });
 
 test('PIN hashing is salted PBKDF2 and PINs are validated', async () => {
@@ -118,4 +119,10 @@ test('doodle maths: widths, colours, stroke erasing, polygons, straight highligh
   assert.equal(C.pointInPolygon(5, 5, [[0, 0], [10, 0], [10, 10], [0, 10]]), true); assert.equal(C.pointInPolygon(15, 5, [[0, 0], [10, 0], [10, 10], [0, 10]]), false);
   assert.deepEqual(J(C.straighten([0, 0], [100, 4])), [[0, 0], [100, 0]]);
   assert.deepEqual(J(C.bounds([[1, 2], [5, 9]])), { x: 1, y: 2, w: 4, h: 7 });
+});
+test('note sanitizer keeps safe hyperlinks and never restores dangerous schemes or attributes', () => {
+  assert.equal(C.sanitizeInline('<a href="https://example.org/?a=1&amp;b=2" onclick="steal()">Link</a>'), '<a href="https://example.org/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">Link</a>');
+  const unsafe = C.sanitizeInline('<a href="javascript:alert(1)" onclick="steal()">No</a>');
+  assert.doesNotMatch(unsafe, /javascript:|onclick|href=/);
+  assert.match(unsafe, /No/);
 });

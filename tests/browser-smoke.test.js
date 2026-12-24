@@ -554,9 +554,9 @@ test('real DOM: Gallery renders imported Capacitor file URLs alongside data URLs
   assert.equal(errors.length,0);dom.window.close();
 });
 
-test('real DOM: long-pressing the Notes title delegates Secret Notes unlock to Omnitrix',async()=>{
+test('real DOM: legacy Notes title delegates Secret Notes unlock to Omnitrix',async()=>{
   const notes=[{id:'n1',title:'Hidden note',content:'Top secret',secret:true,updated:10}];
-  const {dom,window,errors}=makeApp({call(name,input,cb){
+  const {dom,window,errors}=makeApp({legacyNotes:true,call(name,input,cb){
     if(name==='notes')cb(null,{notes,updatedAt:10});
     else if(name==='preferences')cb(null,{data:null,revision:0});
     else cb(null,{});
