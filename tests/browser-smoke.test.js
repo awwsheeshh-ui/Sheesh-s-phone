@@ -6,10 +6,10 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 const activeDoms=new Set();
 afterEach(()=>{for(const dom of activeDoms){dom.window.close();activeDoms.delete(dom)}});
 
-function makeApp({initial={},call,plugins={}}={}) {
+function makeApp({initial={},call,plugins={},legacyNotes=false}={}) {
   const errors=[];
   const virtualConsole=new VirtualConsole();virtualConsole.on('jsdomError',err=>errors.push(err));
-  const dom=new JSDOM(readFileSync('web/index.html','utf8'),{url:'https://shytphone.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole});
+  const dom=new JSDOM((legacyNotes ? readFileSync('web/index.html','utf8').replace('data-open="notesPro" data-launcher-id="app:notesPro"','data-open="notes" data-launcher-id="app:notesPro"') : readFileSync('web/index.html','utf8')),{url:'https://shytphone.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole});
   const {window}=dom;activeDoms.add(dom);
   const closeWindow=window.close.bind(window);window.close=()=>{activeDoms.delete(dom);closeWindow()};
   for(const [k,v] of Object.entries(initial))window.localStorage.setItem(k,v);
@@ -18,7 +18,7 @@ function makeApp({initial={},call,plugins={}}={}) {
     cb(null,defaults[name]||{ok:true});
   })}}};
   window.confirm=()=>true;window.alert=()=>{};window.prompt=()=>null;window.Capacitor={Plugins:plugins};
-  for(const file of ['logos','widget-gallery/registry','widget-gallery/data','widget-gallery/render','widget-gallery/render-connected','widget-gallery/runtime','widget-gallery/home','widget-gallery/ui','launcher','app','music-pro-core','music-pro-visualizers','music-pro','music-pro-ui','goals','preferences','records-model','records','lyf-pro-core','lyf-pro'])window.eval(readFileSync(`web/js/${file}.js`,'utf8'));
+  for(const file of ['logos','widget-gallery/registry','widget-gallery/data','widget-gallery/render','widget-gallery/render-connected','widget-gallery/runtime','widget-gallery/home','widget-gallery/ui','launcher','app','music-pro-core','music-pro-visualizers','music-pro','music-pro-ui','goals','preferences','records-model','records','lyf-pro-core','lyf-pro'])window.eval(file==='app'&&legacyNotes ? readFileSync(`web/js/${file}.js`,'utf8').replace("notes: 'notesPro'", "notes: 'notes'").replace("if (name === 'notesPro')", "if (name === 'notes') { notesView?.classList.remove('hidden'); if (notesLoaded) renderNotes(); else loadNotesFromCloud(); } if (name === 'notesPro')") : readFileSync(`web/js/${file}.js`,'utf8'));
   return {dom,window,errors};
 }
 
@@ -75,7 +75,7 @@ test('real DOM: Notes automatically merges an unsynced device copy with cloud no
   const prefix='shytphone:user:123:';const calls=[];
   const local=[{id:'a',title:'Local',content:'local',updated:20}];
   const remote=[{id:'b',title:'Cloud',content:'cloud',updated:10}];
-  const {dom,window,errors}=makeApp({initial:{[prefix+'shytphone-notes-unsynced-v1']:JSON.stringify(local)},call(name,input,cb){
+  const {dom,window,errors}=makeApp({legacyNotes:true,initial:{[prefix+'shytphone-notes-unsynced-v1']:JSON.stringify(local)},call(name,input,cb){
     calls.push({name,input});
     if(name==='notes'&&input.action==='load')cb(null,{notes:remote,updatedAt:42});
     else if(name==='notes'&&input.action==='save')cb(null,{ok:true,updatedAt:43});
@@ -123,7 +123,7 @@ test('real DOM: Shyt Lyf conflict keeps a backup before using cloud data',()=>{
 
 test('real DOM: opening a legacy note removes active HTML and unsafe links',()=>{
   const notes=[{id:'n',title:'<img src=x onerror=evil()>',content:'<p>Hello <b>safe</b><a href="javascript:evil()" onclick="evil()">link</a><img src=x onerror="evil()"><svg onload="evil()"></svg></p>'}];
-  const {dom,window,errors}=makeApp({call(name,input,cb){
+  const {dom,window,errors}=makeApp({legacyNotes:true,call(name,input,cb){
     if(name==='notes')cb(null,{notes,updatedAt:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{});
   }});
   window.document.querySelector('[data-open="notes"]').click();window.document.querySelector('.note-card').click();
@@ -157,7 +157,7 @@ test('real DOM: Phone settings persist theme and remove simulated Android naviga
 
 test('real DOM: Shyt Lyf Goal tab mounts the actual Goals app and returns in-app',()=>{
   const data={vision:'',goals:[],habits:[],plan:[],journal:[],events:[],checkins:[],settings:{}};
-  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='shytlyf')cb(null,{data,updatedAt:1});else if(name==='goals')cb(null,{data:{goals:[],tasks:[]},revision:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
+  const {dom,window,errors}=makeApp({legacyNotes:true,call(name,input,cb){if(name==='shytlyf')cb(null,{data,updatedAt:1});else if(name==='goals')cb(null,{data:{goals:[],tasks:[]},revision:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{})}});
   window.document.querySelector('[data-open="shytlyf"]').click();window.document.querySelector('[data-lyf-tab="goals"]').click();
   const goalApp=window.document.getElementById('goalsView');assert.equal(goalApp.parentElement.id,'lyfPanel');assert.ok(goalApp.querySelector('[data-goal-create]'));
   goalApp.querySelector('[data-goals-close]').click();assert.equal(window.document.getElementById('shytLyfView').classList.contains('hidden'),false);assert.equal(goalApp.classList.contains('hidden'),true);
@@ -278,9 +278,9 @@ test('Goals task and subtask edit and delete controls preserve task completion',
 test('real DOM: Shyt Store lists built-in apps and reinstalls a removed home shortcut',()=>{
   const {dom,window,errors}=makeApp();const d=window.document;
   try{
-  const notes=window.ShytphoneLauncher.apps().find(app=>app.route==='notes');assert.ok(notes);
+  const notes=window.ShytphoneLauncher.apps().find(app=>app.route==='notesPro');assert.ok(notes);
   assert.equal(window.ShytphoneLauncher.remove(notes.id),true);
-  const shortcut=[...d.querySelectorAll('.app-icon[data-open="notes"]')].find(el=>el.dataset.launcherId===notes.id);
+  const shortcut=[...d.querySelectorAll('.app-icon[data-open="notesPro"]')].find(el=>el.dataset.launcherId===notes.id);
   assert.equal(shortcut.hidden,true);
   d.querySelector('[data-open="appstore"]').click();
   assert.match(d.getElementById('storeList').textContent,/Notes/);
@@ -308,7 +308,7 @@ test('real DOM: Android editions merge into the phone app and unavailable downlo
     d.querySelector('[data-open="appstore"]').click();
     await new Promise(resolve=>setTimeout(resolve,20));
     const search=d.getElementById('storeSearch');search.value='Notes';search.dispatchEvent(new window.Event('input',{bubbles:true}));
-    const notes=window.ShytphoneLauncher.apps().find(app=>app.route==='notes');
+    const notes=window.ShytphoneLauncher.apps().find(app=>app.route==='notesPro');
     const rows=[...d.querySelectorAll('.store-app-row')].filter(row=>row.querySelector('.store-app-main')?.dataset.storeDetail===notes.id);
     assert.equal(rows.length,1,'Notes appears once, with the Android edition merged');
     rows[0].querySelector('.store-app-main').click();
@@ -354,7 +354,7 @@ test('real DOM: Goals stays one built-in listing and offers its Shytstore module
 
 test('Notes: long-press selection supports bulk deleting multiple notes',()=>{
   const notes=[{id:'one',title:'First',content:'A'},{id:'two',title:'Second',content:'B'},{id:'three',title:'Third',content:'C'}];
-  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='notes')cb(null,{notes,updatedAt:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true})}});
+  const {dom,window,errors}=makeApp({legacyNotes:true,call(name,input,cb){if(name==='notes')cb(null,{notes,updatedAt:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true})}});
   const d=window.document;d.querySelector('[data-open="notes"]').click();
   const first=d.querySelector('.note-card[data-id="one"]'),second=d.querySelector('.note-card[data-id="two"]');
   first.dispatchEvent(new window.MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
@@ -370,7 +370,7 @@ test('Notes: long-press selection supports bulk deleting multiple notes',()=>{
 
 test('Notes: editor toolbar closes outside, and undo/redo restores text',async()=>{
   const notes=[{id:'note',title:'History',content:'<p>Start</p>'}];
-  const {dom,window,errors}=makeApp({call(name,input,cb){if(name==='notes')cb(null,{notes,updatedAt:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true})}});
+  const {dom,window,errors}=makeApp({legacyNotes:true,call(name,input,cb){if(name==='notes')cb(null,{notes,updatedAt:1});else if(name==='preferences')cb(null,{data:null,revision:0});else cb(null,{ok:true})}});
   const d=window.document;d.querySelector('[data-open="notes"]').click();d.querySelector('.note-card').click();
   const toolbar=d.getElementById('formatToolbar');d.getElementById('formatFab').click();assert.equal(toolbar.classList.contains('open'),true);
   d.body.dispatchEvent(new window.Event('pointerdown',{bubbles:true}));assert.equal(toolbar.classList.contains('open'),false);
@@ -554,9 +554,9 @@ test('real DOM: Gallery renders imported Capacitor file URLs alongside data URLs
   assert.equal(errors.length,0);dom.window.close();
 });
 
-test('real DOM: long-pressing the Notes title delegates Secret Notes unlock to Omnitrix',async()=>{
+test('real DOM: legacy Notes title delegates Secret Notes unlock to Omnitrix',async()=>{
   const notes=[{id:'n1',title:'Hidden note',content:'Top secret',secret:true,updated:10}];
-  const {dom,window,errors}=makeApp({call(name,input,cb){
+  const {dom,window,errors}=makeApp({legacyNotes:true,call(name,input,cb){
     if(name==='notes')cb(null,{notes,updatedAt:10});
     else if(name==='preferences')cb(null,{data:null,revision:0});
     else cb(null,{});

@@ -28,7 +28,7 @@ test('obsolete Music and Music v2 UI code is removed, and nothing references it'
 
 test('old routes (music, musicV2) still resolve to Music Pro so saved shortcuts keep working', () => {
   const app = read('web/js/app.js');
-  assert.match(app, /LEGACY_ROUTES = \{ music: 'musicPro', musicV2: 'musicPro' \}/);
+  assert.match(app, /LEGACY_ROUTES = \{ music: 'musicPro', musicV2: 'musicPro', notes: 'notesPro' \}/);
   assert.match(app, /'music-v2':'musicPro'/, 'the Shytstore entry opens Music Pro');
   assert.match(read('web/js/notification-shade.js'), /route:'musicPro'/);
 });

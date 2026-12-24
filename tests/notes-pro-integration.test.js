@@ -24,14 +24,15 @@ test('Notes Pro has its own launcher tile, view, stylesheet and scripts in depen
   for (const f of ['web/js/notes-pro-core.js', 'web/js/notes-pro-doodle.js', 'web/js/notes-pro.js', 'web/css/notes-pro.css', 'web/assets/logos/notes-pro.svg']) assert.ok(fs.existsSync(f), f);
 });
 
-test('the classic Notes app is untouched and still on the home grid', () => {
-  assert.match(html, /data-open="notes"/);
+test('classic Notes shortcuts redirect to Notes Pro while legacy markup remains for migration', () => {
+  assert.doesNotMatch(html, /data-open="notes"/);
   assert.match(html, /id="notesView"/);
+  assert.match(app, /notes: 'notesPro'/);
 });
 
 test('app.js opens, closes and back-navigates Notes Pro like the other apps', () => {
   assert.match(app, /const notesProView = document\.getElementById\('notesProView'\)/);
-  assert.match(app, /if \(name === 'notesPro'\) \{ notesProView\?\.classList\.remove\('hidden'\); window\.ShytphoneNotesPro\?\.open\(\); \}/);
+  assert.match(app, /if \(name === 'notesPro'\) \{ notesProView\?\.classList\.remove\('hidden'\); window\.ShytphoneNotesPro\?\.open\(\); if \(notesLoaded\)/);
   assert.match(app, /notesProView && !notesProView\.classList\.contains\('hidden'\) && window\.ShytphoneNotesPro\?\.back\?\.\(\)/);
   assert.match(app, /window\.ShytphoneNotesPro\?\.close\?\.\(\)/);
   assert.equal((app.match(/musicProView, notesProView, appStoreView/g) || []).length >= 3, true, 'hidden/anyOpen view lists include Notes Pro');

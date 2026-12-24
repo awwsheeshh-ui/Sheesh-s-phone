@@ -99,7 +99,7 @@
       try{showLock()}catch(error){secretUnlockResolve=null;reject(error)}
     });
   }
-  window.ShytphoneOmnitrix=Object.freeze({unlock:unlockForSecretNotes});
+  window.ShytphoneOmnitrix=Object.freeze({unlock:unlockForSecretNotes,status:()=>call({action:'status'})});
 
   function addOwnerWorkspaceCard() {
     const screen = document.querySelector('#settingsView .settings-screen');

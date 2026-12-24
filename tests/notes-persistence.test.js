@@ -202,10 +202,16 @@ test('the Save button stores the note and acknowledges it for Notes and Secret N
     get() { return this.textContent; },
     set(value) { this.textContent = value; }
   });
-  for (const file of ['launcher', 'app']) window.eval(read(`web/js/${file}.js`));
+  // Exercise the retained legacy editor in isolation; production shortcuts redirect to Notes Pro.
+  for (const file of ['launcher', 'app']) {
+    let source = read(`web/js/${file}.js`);
+    if (file === 'app') source = source.replace("notes: 'notesPro'", "notes: 'notes'").replace("    if (name === 'notesPro') {", "    if (name === 'notes') { notesView?.classList.remove('hidden'); loadNotesFromCloud(); }\n    if (name === 'notesPro') {");
+    window.eval(source);
+  }
 
   const d = window.document;
-  d.querySelector('[data-open="notes"]').click();
+  const legacyButton = d.createElement('button'); legacyButton.dataset.open = 'notes'; d.body.appendChild(legacyButton);
+  legacyButton.click();
   await new Promise(resolve => setImmediate(resolve));
   d.getElementById('notesFab').click();
 
@@ -278,7 +284,7 @@ test('Secret Notes opens the existing Omnitrix lock instead of a Notes PIN form'
   const html=read('web/index.html'),app=read('web/js/app.js'),access=read('web/js/access.js');
   assert.doesNotMatch(html,/secretPinForm|secretPinInput|Secret Notes Passcode/);
   assert.match(app,/window\.ShytphoneOmnitrix\?\.unlock/);
-  assert.match(access,/window\.ShytphoneOmnitrix=Object\.freeze\(\{unlock:unlockForSecretNotes\}\)/);
+  assert.match(access,/window\.ShytphoneOmnitrix=Object\.freeze\(\{unlock:unlockForSecretNotes,status:/);
   assert.match(access,/action:'status'/);
   assert.match(access,/showLock\(\)/);
 });

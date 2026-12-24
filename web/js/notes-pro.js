@@ -23,6 +23,15 @@
     const go = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { toast('Storage is full. Free some space to keep saving.'); } };
     if (now) go(); else saveTimer = setTimeout(go, 220);
   }
+  // Older Notes Pro migrations could import protected classic notes without a gate.
+  // Apply this once to existing imports; an explicit later opt-out is respected.
+  function guardExistingLegacySecrets() {
+    if (!S.settings.legacySecretGuard && S.notes.concat(S.trash).some(n => n.secret && n.id.startsWith('legacy-'))) {
+      S.settings.secretLock = true;
+      S.settings.legacySecretGuard = true;
+      save(true);
+    }
+  }
   const media = new Map();
   const mediaGet = mid => {
     if (!mid) return null;
@@ -98,7 +107,7 @@
     '<div class="np-recbar" id="npRec"><i class="np-dot"></i><b>Recording…</b><time>00:00</time><button type="button" aria-label="Stop recording">' + ic('stop') + '</button></div>' +
     '<div class="np-toast" id="npToast" role="status"></div>';
 
-  const st = { screen: 'list', q: '', searching: false, filter: 'all', notebook: 'all', selecting: false, picked: new Set(), cur: null, isNew: false, editing: false, sheet: null };
+  const st = { secret: false, screen: 'list', q: '', searching: false, filter: 'all', notebook: 'all', selecting: false, picked: new Set(), cur: null, isNew: false, editing: false, sheet: null };
   const scrim = $('#npScrim');
   view.addEventListener('scroll', () => { if (view.scrollLeft || view.scrollTop) { view.scrollLeft = 0; view.scrollTop = 0; } });
 
@@ -164,7 +173,37 @@
     '<button class="np-fab" id="npFab" aria-label="New note">' + ic('plus') + '</button>' +
     '<div class="np-selbar" id="npSelbar"><button data-s="pin">' + ic('pin') + 'Pin</button><button data-s="fav">' + ic('star') + 'Favourite</button><button data-s="move">' + ic('move') + 'Move</button><button data-s="del" class="np-del">' + ic('trash') + 'Delete</button></div>';
 
-  const visibleNotes = () => C.filterNotes(S.notes, { q: st.q, notebook: st.notebook, fav: st.filter === 'fav', audio: st.filter === 'audio' });
+  let secretBusy = false, titleTimer = 0, titleHeld = false;
+  function leaveSecret() {
+    if (!st.secret) return;
+    if (st.screen === 'editor') closeEditor();
+    resetTransient(); st.secret = false; st.filter = 'all'; st.notebook = 'all'; st.q = ''; st.searching = false;
+    go('list'); renderList();
+  }
+  async function enterSecret() {
+    if (secretBusy || st.screen !== 'list' || st.secret) return;
+    secretBusy = true;
+    try {
+      if (S.settings.secretLock) {
+        if (!window.ShytphoneOmnitrix?.unlock) throw new Error('Omnitrix is unavailable.');
+        await window.ShytphoneOmnitrix.unlock();
+      }
+      if (view.classList.contains('hidden')) return;
+      st.secret = true; st.filter = 'all'; st.notebook = 'all'; st.q = ''; st.searching = false;
+      renderList(); hap();
+    } catch (e) { toast(e.message || 'Could not unlock Secret Notes'); }
+    finally { secretBusy = false; }
+  }
+  const title = $('#npH1');
+  title.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || st.secret || st.notebook !== 'all' || st.selecting || st.searching) return;
+    titleHeld = false; clearTimeout(titleTimer);
+    titleTimer = setTimeout(() => { titleHeld = true; enterSecret(); }, 650);
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(t => title.addEventListener(t, () => clearTimeout(titleTimer)));
+  title.addEventListener('contextmenu', e => e.preventDefault());
+  title.addEventListener('click', e => { if (titleHeld) { titleHeld = false; e.preventDefault(); } else if (st.secret) leaveSecret(); });
+  const visibleNotes = () => C.filterNotes(S.notes.filter(n => !!n.secret === st.secret), { q: st.q, notebook: st.notebook, fav: st.filter === 'fav', audio: st.filter === 'audio' });
   const nbName = id => (S.notebooks.find(n => n.id === id) || S.notebooks[0]).name;
   function rowHtml(n, i) {
     const th = C.noteThumbId(n); const m = th && !n.locked ? mediaGet(th) : null;
@@ -180,7 +219,7 @@
   function renderList() {
     const all = visibleNotes(); const body = $('#npLBody');
     $('#npCount').textContent = st.searching && st.q ? plural(all.length, 'result') : plural(all.length, 'note');
-    $('#npH1').textContent = st.notebook !== 'all' ? nbName(st.notebook) : 'Notes';
+    $('#npH1').textContent = st.secret ? 'Secret Notes' : st.notebook !== 'all' ? nbName(st.notebook) : 'Notes';
     $('#npLTitle').textContent = $('#npH1').textContent;
     const chips = '<div class="np-chips" id="npChips"><button class="np-chip np-side" id="npSide" aria-label="Notebooks">' + ic('side') + '</button>' +
       [['all', 'All notes'], ['fav', 'Favourites'], ['audio', 'Audio summaries']].map(c => '<button class="np-chip' + (st.filter === c[0] ? ' np-cur' : '') + '" data-chip="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>';
@@ -319,10 +358,10 @@
 
   /* notebook drawer */
   function renderDrawer() {
-    const cnt = id => S.notes.filter(n => id === 'all' || n.notebook === id).length;
+    const cnt = id => S.notes.filter(n => !!n.secret === st.secret && (id === 'all' || n.notebook === id)).length;
     $('#npDrawer').innerHTML = '<h3>Notes</h3><button class="np-di' + (st.notebook === 'all' && st.filter === 'all' ? ' np-cur' : '') + '" data-d="all">' + ic('note') + 'All notes<small>' + cnt('all') + '</small></button><button class="np-di' + (st.filter === 'fav' ? ' np-cur' : '') + '" data-d="fav">' + ic('star') + 'Favourites</button><hr>' +
       S.notebooks.map(nb => '<button class="np-di' + (st.notebook === nb.id ? ' np-cur' : '') + '" data-nb="' + nb.id + '">' + ic('nb') + esc(nb.name) + '<small>' + cnt(nb.id) + '</small></button>').join('') +
-      '<button class="np-di" data-d="newnb" style="color:var(--np-acc)">' + ic('plus') + 'New notebook</button><hr><button class="np-di" data-d="trash">' + ic('trash') + 'Recently deleted<small>' + S.trash.length + '</small></button><button class="np-di" data-d="settings">' + ic('gear') + 'Settings</button>';
+      '<button class="np-di" data-d="newnb" style="color:var(--np-acc)">' + ic('plus') + 'New notebook</button><hr><button class="np-di" data-d="trash">' + ic('trash') + 'Recently deleted<small>' + S.trash.filter(n => !!n.secret === st.secret).length + '</small></button><button class="np-di" data-d="settings">' + ic('gear') + 'Settings</button>';
   }
   function openDrawer() { renderDrawer(); drawerOpen = true; $('#npDrawer').classList.add('np-show'); scrim.classList.add('np-show'); }
   function closeDrawer() { drawerOpen = false; $('#npDrawer').classList.remove('np-show'); if (!st.sheet && !dialogOpen()) scrim.classList.remove('np-show'); }
@@ -490,12 +529,12 @@
     if (isNew) setTimeout(() => { const f = blocksEls()[0]; if (f) { doc.focus(); caretAt(f, 0); } }, 280);
   }
   function openNote(id) {
-    const n = S.notes.find(x => x.id === id); if (!n) return;
+    const n = S.notes.find(x => x.id === id); if (!n || !!n.secret !== st.secret) return false;
     if (n.locked) return askPin('Enter PIN to open this note', () => enterEditor(n, false));
-    enterEditor(n, false);
+    enterEditor(n, false); return true;
   }
   function newNote() {
-    const n = C.makeNote({ notebook: st.notebook !== 'all' ? st.notebook : C.DEFAULT_NOTEBOOK }); hap(); enterEditor(n, true);
+    const n = C.makeNote({ secret: st.secret, notebook: st.notebook !== 'all' ? st.notebook : C.DEFAULT_NOTEBOOK }); hap(); enterEditor(n, true);
   }
   function closeEditor() {
     clearTimeout(H.timer); stopRecording(true); stopAudio(); closeFmt(); closePop(); hideSel(); closeSlash(); closeFind();
@@ -1123,6 +1162,7 @@
   const setEl = $('#npSettings');
   function renderSettings() {
     setEl.innerHTML = '<div class="np-bar"><button class="np-ib" data-b aria-label="Back">' + ic('back') + '</button><b style="font-size:19px;margin-left:6px">Settings</b></div><div class="np-sbody">' +
+      '<div class="np-sgrp"><button class="np-srow" data-s="secretLock"><div><span>Omnitrix lock for Secret Notes</span><small>Turning off keeps your Omnitrix code.</small></div><i class="np-sw' + (S.settings.secretLock ? ' np-on' : '') + '"></i></button><button class="np-srow" data-s="omnitrix"><span>Set or reset Omnitrix code</span><span class="np-sv">' + ic('chev') + '</span></button></div>' +
       '<div class="np-sgrp"><button class="np-srow" data-s="sync"><span>Cloud sync for Notes</span><span class="np-sv">' + (S.settings.sync ? 'On' : 'Off') + ic('chev') + '</span></button><button class="np-srow" data-s="notif"><span>Manage notifications</span><span class="np-sv">' + ic('chev') + '</span></button></div>' +
       '<div class="np-sgrp"><button class="np-srow" data-s="slash"><div><span>Slash commands</span><small>Tap or enter “/” to change the paragraph format, insert images or tables, or use other quick features.</small></div><i class="np-sw' + (S.settings.slash ? ' np-on' : '') + '"></i></button></div>' +
       '<div class="np-sgrp"><button class="np-srow" data-s="import"><div><span>Import from Notes</span><small>Copies your notes from the classic Notes app into Notes Pro. The originals are not changed.</small></div></button><button class="np-srow" data-s="trash"><span>Recently deleted</span><span class="np-sv">' + S.trash.length + ic('chev') + '</span></button>' + (S.settings.pin ? '<button class="np-srow" data-s="pin"><span>Change or remove PIN</span><span class="np-sv">' + ic('chev') + '</span></button>' : '') + '</div>' +
@@ -1133,6 +1173,24 @@
     if (e.target.closest('[data-b]')) { go('list'); renderList(); return; }
     const b = e.target.closest('[data-s]'); if (!b) return; const k = b.dataset.s;
     if (k === 'slash') { S.settings.slash = !S.settings.slash; save(); renderSettings(); }
+    if (k === 'secretLock') {
+      if (S.settings.secretLock) (async () => {
+        try {
+          if (!window.ShytphoneOmnitrix?.unlock) throw new Error('Omnitrix is unavailable.');
+          await window.ShytphoneOmnitrix.unlock();
+          S.settings.secretLock = false; save(true); renderSettings();
+        } catch (err) { toast(err.message || 'Could not disable lock'); }
+      })();
+      else (async () => {
+        try {
+          const status = await window.ShytphoneOmnitrix?.status?.();
+          if (!status?.configured) { toast('Set your Omnitrix code first, then enable the lock.'); window.ShytphoneAccessManager?.open?.(); return; }
+          await window.ShytphoneOmnitrix.unlock();
+          S.settings.secretLock = true; save(true); renderSettings();
+        } catch (err) { toast(err.message || 'Could not enable lock'); }
+      })();
+    }
+    if (k === 'omnitrix') window.ShytphoneAccessManager?.open?.();
     if (k === 'sync') syncSheet();
     if (k === 'notif') manageNotifications();
     if (k === 'trash') openTrash();
@@ -1158,23 +1216,25 @@
       setTimeout(() => askPin('Enter your current PIN', () => { if (b.dataset.p === 'change') setupPin(() => toast('PIN changed')); else { S.settings.pin = null; S.notes.forEach(n => n.locked = false); save(); renderSettings(); toast('PIN removed. All notes are unlocked.'); } }), 250);
     } });
   }
-  function importLegacy() {
-    let old = null; for (const k of ['shytphone-notes-unsynced-v1', 'shytphone-notes-v1']) { const v = readJSON(SCOPE + k); if (Array.isArray(v) && v.length) { old = v; break; } }
-    if (!old) return toast('No notes found in the classic Notes app');
-    const have = new Set(S.settings.imported); let added = 0;
-    old.forEach(o => { const id = 'legacy-' + String(o && o.id); if (!o || have.has(id)) return; const n = C.fromLegacy(o); if (n) { S.notes.push(n); have.add(id); added++; } });
-    S.settings.imported = Array.from(have); save(); toast(added ? 'Imported ' + plural(added, 'note') : 'Everything was already imported'); renderList();
+  function importLegacy(source, silent) {
+    let old = Array.isArray(source) ? source : null; for (const k of (old ? [] : ['shytphone-notes-unsynced-v1', 'shytphone-notes-v1'])) { const v = readJSON(SCOPE + k); if (Array.isArray(v) && v.length) { old = v; break; } }
+    if (!old) return silent ? undefined : toast('No notes found in the classic Notes app');
+    const have = new Set(S.settings.imported); let added = 0, addedSecret = false;
+    old.forEach(o => { const id = 'legacy-' + String(o && o.id); if (!o || have.has(id)) return; const n = C.fromLegacy(o); if (n) { S.notes.push(n); have.add(id); added++; if (n.secret) addedSecret = true; } });
+    if (addedSecret) { S.settings.secretLock = true; S.settings.legacySecretGuard = true; leaveSecret(); }
+    S.settings.imported = Array.from(have); if (added) save(true); if (!silent) toast(added ? 'Imported ' + plural(added, 'note') : 'Everything was already imported'); renderList();
   }
   const trEl = $('#npTrash');
   function renderTrash() {
     const old = Date.now() - 30 * 86400000; S.trash = S.trash.filter(n => (n.deleted || 0) > old);
-    trEl.innerHTML = '<div class="np-bar"><button class="np-ib" data-b aria-label="Back">' + ic('back') + '</button><b style="font-size:19px;margin-left:6px">Recently deleted</b><span class="np-sp"></span>' + (S.trash.length ? '<button class="np-text-btn np-acc" data-e>Empty</button>' : '') + '</div><div class="np-sbody">' +
-      (S.trash.length ? '<div class="np-card">' + S.trash.map(n => '<div class="np-row" data-id="' + n.id + '"><div class="np-rm"><b>' + esc(n.locked ? 'Locked note' : C.noteTitle(n)) + '</b><span class="np-rs"><em>Deleted ' + C.dmy(n.deleted) + '</em>' + (n.locked ? '' : esc(C.notePreview(n, 60))) + '</span></div><button class="np-ib" data-r aria-label="Restore">' + ic('restore') + '</button><button class="np-ib" data-d aria-label="Delete forever" style="color:var(--np-red)">' + ic('trash') + '</button></div>').join('') + '</div>' : '<div class="np-empty"><b>Nothing here</b>Deleted notes stay for 30 days.</div>') + '</div>';
+    const visibleTrash = S.trash.filter(n => !!n.secret === st.secret);
+    trEl.innerHTML = '<div class="np-bar"><button class="np-ib" data-b aria-label="Back">' + ic('back') + '</button><b style="font-size:19px;margin-left:6px">Recently deleted</b><span class="np-sp"></span>' + (visibleTrash.length ? '<button class="np-text-btn np-acc" data-e>Empty</button>' : '') + '</div><div class="np-sbody">' +
+      (visibleTrash.length ? '<div class="np-card">' + visibleTrash.map(n => '<div class="np-row" data-id="' + n.id + '"><div class="np-rm"><b>' + esc(n.locked ? 'Locked note' : C.noteTitle(n)) + '</b><span class="np-rs"><em>Deleted ' + C.dmy(n.deleted) + '</em>' + (n.locked ? '' : esc(C.notePreview(n, 60))) + '</span></div><button class="np-ib" data-r aria-label="Restore">' + ic('restore') + '</button><button class="np-ib" data-d aria-label="Delete forever" style="color:var(--np-red)">' + ic('trash') + '</button></div>').join('') + '</div>' : '<div class="np-empty"><b>Nothing here</b>Deleted notes stay for 30 days.</div>') + '</div>';
   }
   function openTrash() { renderTrash(); go('trash', { under: 'list' }); }
   trEl.addEventListener('click', e => {
     if (e.target.closest('[data-b]')) { go(st.prevScreen === 'settings' ? 'settings' : 'list'); renderList(); return; }
-    if (e.target.closest('[data-e]')) return dialog({ title: 'Delete everything in here?', text: 'This can’t be undone.', buttons: [{ label: 'Cancel', cls: 'np-acc' }, { label: 'Delete', cls: 'np-bad', fn: () => { S.trash = []; save(); mediaGc(); renderTrash(); } }] });
+    if (e.target.closest('[data-e]')) return dialog({ title: 'Delete everything in here?', text: 'This can’t be undone.', buttons: [{ label: 'Cancel', cls: 'np-acc' }, { label: 'Delete', cls: 'np-bad', fn: () => { S.trash = S.trash.filter(n => !!n.secret !== st.secret); save(); mediaGc(); renderTrash(); } }] });
     const row = e.target.closest('[data-id]'); if (!row) return; const n = S.trash.find(x => x.id === row.dataset.id); if (!n) return;
     if (e.target.closest('[data-r]')) { S.trash = S.trash.filter(x => x !== n); delete n.deleted; S.notes.push(n); save(); renderTrash(); toast('Note restored'); }
     if (e.target.closest('[data-d]')) dialog({ title: 'Delete this note forever?', buttons: [{ label: 'Cancel', cls: 'np-acc' }, { label: 'Delete', cls: 'np-bad', fn: () => { S.trash = S.trash.filter(x => x !== n); save(); mediaGc(); renderTrash(); } }] });
@@ -1199,7 +1259,7 @@
 
   /* ═════════════ lifecycle ═════════════ */
   function flush() { try { if (st.cur) commit(); save(true); } catch (_) {} }
-  window.addEventListener('pagehide', flush); doc0.addEventListener('visibilitychange', () => { if (doc0.hidden) flush(); });
+  window.addEventListener('pagehide', () => { flush(); if (st.secret) leaveSecret(); }); doc0.addEventListener('visibilitychange', () => { if (doc0.hidden) { flush(); if (st.secret) leaveSecret(); } });
 
   function resetTransient() { closePop(); closeSlash(); hideSel(); closeDialog(); if (st.sheet) closeSheet(); if (drawerOpen) closeDrawer(); }
   function back() {
@@ -1214,20 +1274,21 @@
     if (st.screen === 'settings' || st.screen === 'trash') { go('list'); renderList(); return true; }
     if (st.selecting) { exitSelect(); return true; }
     if (st.searching) { closeSearch(); return true; }
+    if (st.secret) { leaveSecret(); return true; }
     return false;
   }
   function open() {
-    S = C.normalizeStore(readJSON(KEY)); resetTransient();
+    S = C.normalizeStore(readJSON(KEY)); guardExistingLegacySecrets(); resetTransient(); st.secret = false; st.filter = 'all'; st.notebook = 'all';
     if (st.screen !== 'list') { if (st.cur) { try { commit(); } catch (_) {} } st.cur = null; go('list'); }
     st.selecting = false; st.picked.clear(); updateSelUi(); if (st.searching) closeSearch(); renderList(); checkReminders(); mediaGc();
     const gone = Date.now() - 30 * 86400000; const before = S.trash.length; S.trash = S.trash.filter(n => (n.deleted || 0) > gone); if (S.trash.length !== before) { save(); mediaGc(); }
   }
-  function close() { flush(); stopRecording(true); stopAudio(); resetTransient(); if (st.screen === 'editor') { try { closeEditor(); } catch (_) {} } }
+  function close() { if (st.secret) leaveSecret(); flush(); stopRecording(true); stopAudio(); resetTransient(); if (st.screen === 'editor') { try { closeEditor(); } catch (_) {} } }
 
   window.ShytphoneNotesPro = {
-    open, close, back, list: () => S.notes.map(n => ({ id: n.id, title: C.noteTitle(n), updated: n.updated, pinned: n.pinned })),
+    open, close, back, migrateLegacy: notes => importLegacy(notes, true), list: () => S.notes.filter(n => !n.secret).map(n => ({ id: n.id, title: C.noteTitle(n), updated: n.updated, pinned: n.pinned })),
     create: text => { const n = C.makeNote({ blocks: String(text || '').split('\n').map((l, i) => C.makeBlock(i ? 'p' : 'h1', { html: C.esc(l) })) }); S.notes.unshift(n); save(true); refreshList(); return n.id; },
-    openNote: id => { if (view.classList.contains('hidden')) return false; openNote(id); return true; },
+    openNote: id => { if (view.classList.contains('hidden')) return false; return openNote(id) !== false; },
     _state: () => st, _store: () => S
   };
   renderList(); updateSelUi(); setTimeout(checkReminders, 1500);

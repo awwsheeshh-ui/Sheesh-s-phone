@@ -93,11 +93,12 @@ test('tables are normalized to a rectangular, bounded grid', () => {
   assert.equal(C.makeBlock('table').rows.length, 2);
 });
 
-test('legacy Notes convert once, skip secret notes, and keep their timestamps', () => {
+test('legacy Notes preserve secret classification and timestamps', () => {
   const n = C.fromLegacy({ id: 7, title: '<b>Trip</b>', content: '<div>pack bags</div><div>book taxi</div>', pinned: true, created: 100, updated: 200 });
   assert.equal(n.id, 'legacy-7'); assert.equal(n.pinned, true); assert.equal(n.updated, 200);
   assert.equal(C.noteTitle(n), 'Trip'); assert.equal(C.notePreview(n), 'pack bags book taxi');
-  assert.equal(C.fromLegacy({ id: 1, title: 's', secret: true }), null);
+  const secret = C.fromLegacy({ id: 1, title: 's', secret: true });
+  assert.equal(secret.secret, true); assert.equal(secret.id, 'legacy-1');
 });
 
 test('PIN hashing is salted PBKDF2 and PINs are validated', async () => {

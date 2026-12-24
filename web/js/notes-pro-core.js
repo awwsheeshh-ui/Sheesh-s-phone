@@ -262,7 +262,7 @@
     const n = makeNote(Object.assign({}, raw, { blocks: Array.isArray(raw.blocks) ? raw.blocks : [] }));
     n.id = raw.id;
     n.created = Number(raw.created) || n.created; n.updated = Number(raw.updated) || n.created;
-    n.pinned = !!raw.pinned; n.fav = !!raw.fav; n.locked = !!raw.locked; n.reminder = Number(raw.reminder) || 0;
+    n.secret = !!raw.secret; n.pinned = !!raw.pinned; n.fav = !!raw.fav; n.locked = !!raw.locked; n.reminder = Number(raw.reminder) || 0;
     n.ord = Number(raw.ord) || 0;
     n.notebook = typeof raw.notebook === 'string' && raw.notebook ? raw.notebook : DEFAULT_NOTEBOOK;
     const sk = raw.skin && typeof raw.skin === 'object' ? raw.skin : {};
@@ -271,7 +271,7 @@
     return n;
   }
   function defaultSettings() {
-    return { slash: true, sync: false, bannerDismissed: false, view: 'list', sort: 'updated', recents: [], pinOpen: true, pin: null, imported: [] };
+    return { secretLock: false, legacySecretGuard: false, slash: true, sync: false, bannerDismissed: false, view: 'list', sort: 'updated', recents: [], pinOpen: true, pin: null, imported: [] };
   }
   function normalizeStore(raw) {
     const out = { v: STORE_VERSION, notes: [], trash: [], notebooks: [{ id: DEFAULT_NOTEBOOK, name: 'Default notebook' }], settings: defaultSettings() };
@@ -289,7 +289,7 @@
     const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
     const d = defaultSettings();
     out.settings = {
-      slash: s.slash !== false, sync: !!s.sync, bannerDismissed: !!s.bannerDismissed,
+      secretLock: !!s.secretLock, legacySecretGuard: !!s.legacySecretGuard, slash: s.slash !== false, sync: !!s.sync, bannerDismissed: !!s.bannerDismissed,
       view: s.view === 'grid' ? 'grid' : 'list', sort: ['updated', 'created', 'title'].indexOf(s.sort) >= 0 ? s.sort : d.sort,
       recents: (Array.isArray(s.recents) ? s.recents : []).filter(cmdById).slice(0, 3), pinOpen: s.pinOpen !== false,
       pin: s.pin && typeof s.pin.salt === 'string' && typeof s.pin.hash === 'string' ? { salt: s.pin.salt, hash: s.pin.hash, iter: Number(s.pin.iter) || 100000 } : null,
@@ -348,12 +348,12 @@
     return String(html || '').replace(/<\/(div|p|li|h[1-6])>/gi, '\n').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').split('\n').map(s => decode(s)).filter((s, i, a) => s.trim() || (i > 0 && i < a.length - 1));
   }
   function fromLegacy(old) {
-    if (!old || typeof old !== 'object' || !old.id || old.secret) return null;
+    if (!old || typeof old !== 'object' || !old.id) return null;
     const blocks = [];
     const t = htmlLines(old.title).join(' ').trim();
     blocks.push(makeBlock('h1', { html: esc(t) }));
     htmlLines(old.content).forEach(line => blocks.push(makeBlock('p', { html: esc(line) })));
-    return makeNote({ id: 'legacy-' + String(old.id), blocks, created: Number(old.created) || Date.now(), updated: Number(old.updated) || Number(old.created) || Date.now(), pinned: !!old.pinned });
+    return makeNote({ id: 'legacy-' + String(old.id), blocks, created: Number(old.created) || Date.now(), updated: Number(old.updated) || Number(old.created) || Date.now(), pinned: !!old.pinned, secret: !!old.secret });
   }
 
   /* ---------- PIN (locked notes) ---------- */
