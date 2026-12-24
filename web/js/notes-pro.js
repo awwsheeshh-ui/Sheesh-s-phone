@@ -1216,13 +1216,84 @@
       setTimeout(() => askPin('Enter your current PIN', () => { if (b.dataset.p === 'change') setupPin(() => toast('PIN changed')); else { S.settings.pin = null; S.notes.forEach(n => n.locked = false); save(); renderSettings(); toast('PIN removed. All notes are unlocked.'); } }), 250);
     } });
   }
+  // Convert classic editor DOM into native blocks; never insert the legacy HTML
+  // itself into the page. The core sanitizer re-emits safe inline markup.
+  function legacyRichNote(old) {
+    const note = C.fromLegacy(old); if (!note) return null;
+    const template = doc0.createElement('template'); template.innerHTML = String(old.content || '');
+    const blocks = [note.blocks[0]], allocated = []; let buffer = '', type = 'p', done = false;
+    const flush = () => { if (buffer) { blocks.push(C.makeBlock(type, { html: buffer, done })); buffer = ''; } };
+    const inline = [];
+    const add = html => { buffer += inline.map(x => x.open).join('') + html + inline.slice().reverse().map(x => x.close).join(''); };
+    function visit(node, listType) {
+      if (node.nodeType === 3) { add(C.esc(node.nodeValue)); return; }
+      if (node.nodeType !== 1) return;
+      const tag = node.tagName;
+      if (['SCRIPT','STYLE','IFRAME','OBJECT','SVG','MATH'].includes(tag)) return;
+      if (tag === 'IMG') {
+        flush(); const src = node.getAttribute('src') || '';
+        if (!/^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(src)) throw new Error('Unsupported legacy image');
+        const mid = mediaPut({ src }); if (!mid) throw new Error('Storage is full');
+        allocated.push(mid); blocks.push(C.makeBlock('img', { mid })); return;
+      }
+      if (tag === 'BR') { add('<br>'); return; }
+      if (node.classList.contains('note-check-box')) return;
+      const isCheck = node.classList.contains('note-check');
+      const isBlock = isCheck || ['DIV','P','LI','BLOCKQUOTE','H1','H2','H3'].includes(tag);
+      const previousType = type, previousDone = done;
+      if (isBlock) {
+        flush(); type = isCheck ? 'todo' : tag === 'LI' ? (listType || 'ul') : /^H[1-3]$/.test(tag) ? tag.toLowerCase() : 'p';
+        done = isCheck && (node.classList.contains('done') || !!node.querySelector('.note-check-box.done'));
+      }
+      const inlineTag = { B:'b', STRONG:'b', I:'i', EM:'i', U:'u', S:'s', STRIKE:'s', A:'a', SPAN:'span', FONT:'font' }[tag] || (isBlock && node.hasAttribute('style') ? 'span' : null);
+      if (inlineTag) {
+        const tmp = doc0.createElement(inlineTag);
+        for (const key of ['href','style','color']) if (node.hasAttribute(key)) tmp.setAttribute(key, node.getAttribute(key));
+        const opening = tmp.outerHTML.slice(0, tmp.outerHTML.indexOf('>') + 1);
+        inline.push({ open: opening, close: '</' + inlineTag + '>' });
+      }
+      for (const child of node.childNodes) visit(child, tag === 'UL' ? 'ul' : tag === 'OL' ? 'ol' : listType);
+      if (inlineTag) inline.pop();
+      if (isBlock) { flush(); type = previousType; done = previousDone; }
+    }
+    try { for (const child of template.content.childNodes) visit(child, null); flush(); }
+    catch (error) { allocated.forEach(mid => { media.delete(mid); try { localStorage.removeItem(MKEY + mid); } catch (_) {} }); throw error; }
+    note.blocks = blocks; return note;
+  }
   function importLegacy(source, silent) {
     let old = Array.isArray(source) ? source : null; for (const k of (old ? [] : ['shytphone-notes-unsynced-v1', 'shytphone-notes-v1'])) { const v = readJSON(SCOPE + k); if (Array.isArray(v) && v.length) { old = v; break; } }
     if (!old) return silent ? undefined : toast('No notes found in the classic Notes app');
-    const have = new Set(S.settings.imported); let added = 0, addedSecret = false;
-    old.forEach(o => { const id = 'legacy-' + String(o && o.id); if (!o || have.has(id)) return; const n = C.fromLegacy(o); if (n) { S.notes.push(n); have.add(id); added++; if (n.secret) addedSecret = true; } });
+    const have = new Set(S.settings.imported), richDone = new Set(S.settings.richLegacyDone);
+    let added = 0, addedSecret = false, failed = false, changed = false;
+    old.forEach(o => {
+      if (!o || !o.id) return;
+      const id = 'legacy-' + String(o.id), existing = S.notes.find(n => n.id === id);
+      const rich = /<(?:img|b|strong|i|em|u|s|strike|a|ul|ol|li|blockquote|font)\b|class\s*=\s*["'][^"']*note-check|style\s*=/i.test(String(o.content || ''));
+      if (richDone.has(id) || ((have.has(id) || existing) && (!(rich || o.archived) || !existing))) return;
+      try {
+        const recoveryId = 'legacy-recovered-' + String(o.id);
+        if ((have.has(id) || existing) && S.notes.concat(S.trash).some(x => x.id === recoveryId)) { richDone.add(id); changed = true; return; }
+        const n = legacyRichNote(o); if (!n) return;
+        if (have.has(id) || existing) {
+          // Earlier imports may have been edited. Preserve them and put the
+          // original rich content in a separately labelled recovery copy.
+          n.id = recoveryId;
+          n.blocks[0].html = C.sanitizeInline(n.blocks[0].html + ' (recovered original)');
+        }
+        if (o.archived) {
+          const archive = 'legacy-archive';
+          if (!S.notebooks.some(nb => nb.id === archive)) S.notebooks.push({ id: archive, name: 'Imported archive' });
+          n.notebook = archive;
+        }
+        S.notes.push(n); have.add(id); richDone.add(id); changed = true; added++; if (n.secret) addedSecret = true;
+      } catch (_) { failed = true; }
+    });
     if (addedSecret) { S.settings.secretLock = true; S.settings.legacySecretGuard = true; leaveSecret(); }
-    S.settings.imported = Array.from(have); if (added) save(true); if (!silent) toast(added ? 'Imported ' + plural(added, 'note') : 'Everything was already imported'); renderList();
+    S.settings.imported = Array.from(have); S.settings.richLegacyDone = Array.from(richDone);
+    if (changed) save(true);
+    if (failed) toast('Some notes could not be imported. Originals are unchanged; free storage and try again.');
+    else if (!silent) toast(added ? 'Imported ' + plural(added, 'note') : 'Everything was already imported');
+    renderList();
   }
   const trEl = $('#npTrash');
   function renderTrash() {

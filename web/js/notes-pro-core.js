@@ -271,7 +271,7 @@
     return n;
   }
   function defaultSettings() {
-    return { secretLock: false, legacySecretGuard: false, slash: true, sync: false, bannerDismissed: false, view: 'list', sort: 'updated', recents: [], pinOpen: true, pin: null, imported: [] };
+    return { secretLock: false, legacySecretGuard: false, slash: true, sync: false, bannerDismissed: false, view: 'list', sort: 'updated', recents: [], pinOpen: true, pin: null, imported: [], richLegacyDone: [] };
   }
   function normalizeStore(raw) {
     const out = { v: STORE_VERSION, notes: [], trash: [], notebooks: [{ id: DEFAULT_NOTEBOOK, name: 'Default notebook' }], settings: defaultSettings() };
@@ -293,7 +293,8 @@
       view: s.view === 'grid' ? 'grid' : 'list', sort: ['updated', 'created', 'title'].indexOf(s.sort) >= 0 ? s.sort : d.sort,
       recents: (Array.isArray(s.recents) ? s.recents : []).filter(cmdById).slice(0, 3), pinOpen: s.pinOpen !== false,
       pin: s.pin && typeof s.pin.salt === 'string' && typeof s.pin.hash === 'string' ? { salt: s.pin.salt, hash: s.pin.hash, iter: Number(s.pin.iter) || 100000 } : null,
-      imported: (Array.isArray(s.imported) ? s.imported : []).filter(x => typeof x === 'string').slice(-5000)
+      imported: (Array.isArray(s.imported) ? s.imported : []).filter(x => typeof x === 'string').slice(-5000),
+      richLegacyDone: (Array.isArray(s.richLegacyDone) ? s.richLegacyDone : []).filter(x => typeof x === 'string')
     };
     return out;
   }
