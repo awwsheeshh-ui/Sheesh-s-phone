@@ -35,6 +35,15 @@
         "web/js/notes-pro.js"
       ],
       "stylesheet": "web/css/notes-pro.css"
+    },
+    "mx-pro": {
+      "route": "mxPro",
+      "javascript": [
+        "web/js/mx-pro-core.js",
+        "web/js/mx-pro-player.js",
+        "web/js/mx-pro.js"
+      ],
+      "stylesheet": "web/css/mx-pro.css"
     }
   }
 }
