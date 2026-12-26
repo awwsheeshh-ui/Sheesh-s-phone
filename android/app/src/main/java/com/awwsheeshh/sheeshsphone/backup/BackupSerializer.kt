@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -198,8 +199,18 @@ class BackupSerializer(
             checksums.forEach { (entryPath, expectedHash) ->
                 val entry = zip.getEntry(entryPath)
                     ?: throw BackupSerializationException("Archive integrity check failed: missing entry '$entryPath'")
-                val bytes = zip.getInputStream(entry).use { it.readBytes() }
-                val actualHash = BackupEncryptionManager.sha256Hex(bytes)
+                // ZIP entries may be large videos. Verify their stored bytes without
+                // allocating an array proportional to the entry size.
+                val digest = MessageDigest.getInstance("SHA-256")
+                zip.getInputStream(entry).use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        if (n > 0) digest.update(buffer, 0, n)
+                    }
+                }
+                val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
                 if (!actualHash.equals(expectedHash, ignoreCase = true)) {
                     throw BackupSerializationException("Checksum mismatch for '$entryPath' (archive may be corrupted or modified).")
                 }
