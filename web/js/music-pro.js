@@ -446,6 +446,7 @@
   }
   function onPlaying(el) {
     if (el !== A()) return;
+    if (externalSession) { const previous = externalSession; externalSession = null; metaFor = null; previous.onInterrupted?.(); }
     lastTick = performance.now();
     if (needEntry && cur != null) {
       needEntry = false; const t = byId(cur), v = V(t);
@@ -573,13 +574,25 @@
   /* ───────────── media session — single owner ───────────── */
   const SESSION_OWNER = 'music-pro';
   window.__MusicSessionOwner = SESSION_OWNER;
-  let sessionBound = false, metaFor = null, artReqId = 0;
+  let sessionBound = false, metaFor = null, artReqId = 0, externalSession = null;
+  const sessionAction = (name, fallback) => detail => externalSession ? externalSession.actions?.[name]?.(detail) : fallback(detail);
+  function claimExternalSession(owner) {
+    if (!owner || !owner.actions) return false;
+    pause(); externalSession = owner; artReqId++; bindSession(); return true;
+  }
+  function releaseExternalSession(owner) {
+    if (externalSession !== owner) return; externalSession = null; metaFor = null; updateSession();
+  }
+  function updateExternalSession(owner, metadata, state) {
+    if (externalSession !== owner) return; const ms = navigator.mediaSession; if (!ms) return;
+    try { if (metadata && window.MediaMetadata) ms.metadata = new window.MediaMetadata(metadata); else if (!metadata) ms.metadata = null; ms.playbackState = state; } catch (_) {}
+  }
   function bindSession() {
     const ms = navigator.mediaSession; if (!ms || sessionBound) return; sessionBound = true;
     const h = {
-      play: () => resume(), pause: () => pause(), previoustrack: () => previous(), nexttrack: () => next(false), stop: () => { pause(); },
-      seekbackward: d => seek(A().currentTime - (d?.seekOffset || 10)), seekforward: d => seek(A().currentTime + (d?.seekOffset || 10)),
-      seekto: d => { if (Number.isFinite(d?.seekTime)) seek(d.seekTime); }
+      play: sessionAction('play', () => resume()), pause: sessionAction('pause', () => pause()), previoustrack: sessionAction('previoustrack', () => previous()), nexttrack: sessionAction('nexttrack', () => next(false)), stop: sessionAction('stop', () => { pause(); }),
+      seekbackward: sessionAction('seekbackward', d => seek(A().currentTime - (d?.seekOffset || 10))), seekforward: sessionAction('seekforward', d => seek(A().currentTime + (d?.seekOffset || 10))),
+      seekto: sessionAction('seekto', d => { if (Number.isFinite(d?.seekTime)) seek(d.seekTime); })
     };
     for (const k of Object.keys(h)) { try { ms.setActionHandler(k, h[k]); } catch (_) {} }
   }
@@ -593,7 +606,7 @@
   }
   const sessArt = new Map();
   async function updateSession() {
-    const ms = navigator.mediaSession; if (!ms) return; bindSession();
+    const ms = navigator.mediaSession; if (!ms || externalSession) return; bindSession();
     if (!settings.mediaControls) { try { ms.playbackState = 'none'; ms.metadata = null; metaFor = null; } catch (_) {} return; }
     const t = byId(cur); const v = V(t);
     try {
@@ -602,7 +615,7 @@
           metaFor = v.id + '|' + v.title; const rid = ++artReqId;
           ms.metadata = new window.MediaMetadata({ title: v.title, artist: v.artist || 'Unknown artist', album: v.album || queueCtx || 'Music Pro', artwork: [] });
           const art = await getArt(v); let u = sessArt.get(art.url); if (!u) { u = await rasterize(art.url); sessArt.set(art.url, u); if (sessArt.size > 12) { const [k, val] = sessArt.entries().next().value; sessArt.delete(k); if (val.startsWith('blob:')) URL.revokeObjectURL(val); } }
-          if (rid === artReqId && cur === v.id) ms.metadata = new window.MediaMetadata({ title: v.title, artist: v.artist || 'Unknown artist', album: v.album || queueCtx || 'Music Pro', artwork: [{ src: u, sizes: '512x512', type: u.startsWith('data:image/svg') ? 'image/svg+xml' : 'image/png' }] });
+          if (rid === artReqId && !externalSession && cur === v.id) ms.metadata = new window.MediaMetadata({ title: v.title, artist: v.artist || 'Unknown artist', album: v.album || queueCtx || 'Music Pro', artwork: [{ src: u, sizes: '512x512', type: u.startsWith('data:image/svg') ? 'image/svg+xml' : 'image/png' }] });
         }
       } else if (!v) { ms.metadata = null; metaFor = null; }
       ms.playbackState = v ? (A().paused ? 'paused' : 'playing') : 'none';
@@ -809,7 +822,7 @@
     toggleFav, toggleFavArtist, togglePinAlbum, clearHistory, stats, resumeCandidates, resumeNow: () => { const c = resumeCandidates(); if (c) { restored = true; return toggle(); } },
     createPlaylist, addToPlaylist, removeFromPlaylist, reorderPlaylist, renamePlaylist, updatePl, deletePlaylist, duplicatePl, togglePinPl, queueToPlaylist, plById, savePlaylists,
     removeFromLibrary, deleteFiles, restoreRemoved, removedCount, canDeleteFiles,
-    editTrack, editAlbum, importFiles, importPlatform, formatReport, updateSession, saveSession, flushMeta,
+    editTrack, editAlbum, importFiles, importPlatform, formatReport, updateSession, saveSession, flushMeta, claimExternalSession, releaseExternalSession, updateExternalSession,
     duplicates: () => C.findDuplicates(lib().views), sessionOwner: SESSION_OWNER
   };
 })();

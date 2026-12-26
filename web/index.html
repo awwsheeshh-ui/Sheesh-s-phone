@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="/css/refocus-pro.css">
 <link rel="stylesheet" href="/css/lyf-pro.css">
 <link rel="stylesheet" href="/css/music-pro.css">
+<link rel="stylesheet" href="/css/mx-pro.css">
 <link rel="stylesheet" href="/css/notes-pro.css">
 <link rel="stylesheet" href="/css/companion.css">
 <link rel="stylesheet" href="/css/rumi-home.css">
@@ -61,6 +62,7 @@
           <button class="app-icon" data-open="sheeshLyfPro" data-launcher-id="app:sheeshLyfPro" aria-label="Open Sheesh's Lyf Pro"><span class="app-art lyf-pro-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="17"/><path d="M13 29c5-8 13-11 22-11M15 34c4-5 10-8 18-9M16 15c4 2 8 5 11 9"/><circle cx="33" cy="14" r="3" fill="currentColor" stroke="none"/></svg></span><b>Sheesh's Lyf Pro</b></button>
 
           <button class="app-icon" data-open="notesPro" data-launcher-id="app:notesPro" aria-label="Open Notes Pro"><span class="app-art notespro-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M11 6h19l8 8v26a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill="#fff"/><path d="M30 6v8h8z" fill="#00000030"/><path d="M15 22h18M15 28h18M15 34h11" stroke="#f0a21b" stroke-width="2.6" stroke-linecap="round"/><circle cx="36" cy="36" r="8" fill="#2b2005"/><path d="M36 32v8M32 36h8" stroke="#ffd65a" stroke-width="2.4" stroke-linecap="round"/></svg></span><b>Notes Pro</b></button>
+          <button class="app-icon" data-open="mxPro" data-launcher-id="app:mxPro" aria-label="Open MX Pro"><span class="app-art mxpro-art"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M14 9v30l26-15z" fill="#fff"/><path d="M6 13v22M10 11v26" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".75"/></svg></span><b>MX Pro</b></button>
           <button class="app-icon" data-open="appstore" data-launcher-id="appstore"><span class="app-art store-art"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 18h32l-3 23H11L8 18Z"/><path d="M17 18a7 7 0 0 1 14 0M18 27h12M24 22v10"/></svg></span><b>Shyt Store</b></button>
           <button class="app-icon rumi-home-app-icon" data-open="rumiHome" aria-label="Open Orbies"><span class="app-art rumi-home-art"><svg viewBox="0 0 48 48" width="34" height="34" fill="none" aria-hidden="true"><path d="M9 19 11 8q.5-3 3-1l8 6q2-.7 4 0l8-6q2.5-2 3 1l2 11q3 4 2 10-2 12-17 12T7 29q-1-6 2-10Z" fill="#ffd9e8" stroke="#a65e82" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10 14 19l6-5M36 10l-2 9-6-5" fill="#f4a9c8" stroke="#a65e82" stroke-width="1.2" stroke-linejoin="round"/><ellipse cx="18" cy="25" rx="2" ry="2.8" fill="#493247"/><ellipse cx="30" cy="25" rx="2" ry="2.8" fill="#493247"/><path d="M22 30q2 2 4 0" stroke="#a65e82" stroke-width="1.5" stroke-linecap="round"/><circle cx="13" cy="29" r="2.5" fill="#f39ab9" opacity=".8"/><circle cx="35" cy="29" r="2.5" fill="#f39ab9" opacity=".8"/><path d="m7 14-3-2m37 2 3-2" stroke="#f4c1d6" stroke-width="2" stroke-linecap="round"/></svg></span><b>Orbies</b></button>
           <button class="app-icon" data-open="toolbox" aria-label="Open Toolbox">
@@ -171,6 +173,7 @@
   </section>
 
   <section class="app-view hidden mp-app" id="musicProView" aria-label="Music Pro"></section>
+  <section class="app-view hidden mx-app" id="mxProView" aria-label="MX Pro"></section>
   <section class="app-view hidden np-app" id="notesProView" aria-label="Notes Pro"></section>
 
   <section class="app-view hidden" id="galleryProView" aria-label="Gallery Pro">
@@ -870,6 +873,7 @@
 <script src="/js/music-pro-visualizers.js"></script>
 <script src="/js/music-pro.js"></script>
 <script src="/js/music-pro-ui.js"></script>
+<script src="/js/shytstore-module-loader.js" data-module-id="mx-pro" data-bundled-version="1.0.0" data-fallback="/js/mx-pro-bundle.js"></script>
 <script src="/js/shytstore-module-loader.js" data-module-id="notes-pro" data-bundled-version="1.0.4" data-fallback="/js/notes-pro-bundle.js"></script>
 <script src="/js/claude-journal-assets.js"></script>
 <script src="/js/claude-journal.js"></script>

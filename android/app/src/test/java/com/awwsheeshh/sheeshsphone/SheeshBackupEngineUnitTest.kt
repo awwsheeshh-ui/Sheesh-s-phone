@@ -38,6 +38,7 @@ import com.awwsheeshh.sheeshsphone.backup.LocalBackupProvider
 import com.awwsheeshh.sheeshsphone.backup.ModuleSchemaStateStore
 import com.awwsheeshh.sheeshsphone.backup.OmnitrixSecurityBackupRecord
 import com.awwsheeshh.sheeshsphone.backup.PreservedUnknownModuleEntry
+import com.awwsheeshh.sheeshsphone.backup.MxProBackupModule
 import com.awwsheeshh.sheeshsphone.backup.RecordsBackupModule
 import com.awwsheeshh.sheeshsphone.backup.UnknownModuleStore
 import org.json.JSONArray
@@ -513,6 +514,29 @@ class SheeshBackupEngineUnitTest {
         assertEquals(1, first.restoredCount)
         assertEquals(1, h.gateway.kv.keys.count { it.endsWith("progress-records-v1") })
         assertEquals(trackerJson, h.gateway.kv[scope + "progress-records-v1"])
+    }
+
+    @Test
+    fun mxProStateIsBackedUpAndRestoredIdempotently() {
+        val h = buildHarness()
+        val scope = "shytphone:user:1:"
+        val module = MxProBackupModule(h.gateway)
+        val stateJson = """{"v":1,"settings":{"theme":"dark"},"history":{"m1":{"pos":42.5}},"playlists":[{"id":"p1","name":"Faves","ids":["m1"]}],"favourites":["m1"],"bookmarks":{"m1":[12,30]}}"""
+        h.gateway.putKvEntry(scope, scope + "shytphone-mxpro.state", stateJson)
+
+        val payload = module.exportData(BackupExportContext(scope, "test", false, tempFolder.newFolder()))
+        assertEquals("mxpro", payload.moduleId)
+        assertTrue(payload.dataJson.contains("Faves"))
+        assertTrue(payload.dataJson.contains("bookmarks"))
+
+        h.gateway.kv.clear()
+        val importContext = BackupImportContext(scope, "test", true, tempFolder.newFolder(), tempFolder.newFolder(), true)
+        val first = module.importData(importContext, payload)
+        val second = module.importData(importContext, payload)
+        assertTrue(first.success)
+        assertTrue(second.success)
+        assertEquals(1, h.gateway.kv.keys.count { it.endsWith("shytphone-mxpro.state") })
+        assertEquals(stateJson, h.gateway.kv[scope + "shytphone-mxpro.state"])
     }
 
     @Test

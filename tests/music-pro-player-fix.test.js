@@ -312,3 +312,28 @@ test('playing and resuming do not request a second native audio focus owner', as
   assert.equal(subscriptions, 0);
   ctx.dom.window.close();
 });
+
+test('Music Pro delegates media controls to an external player and regains them safely', async () => {
+  const handlers = {}, regs = {}; let metadata = null, state = null;
+  const ctx = makeMusic({ playable: true, preload: w => {
+    w.MediaMetadata = function (o) { Object.assign(this, o); };
+    Object.defineProperty(w.navigator, 'mediaSession', { configurable: true, value: {
+      setActionHandler(n, f) { regs[n] = (regs[n] || 0) + 1; handlers[n] = f; },
+      set metadata(v) { metadata = v; }, get metadata() { return metadata; },
+      set playbackState(v) { state = v; }, get playbackState() { return state; }, setPositionState() {}
+    } });
+  } });
+  const { MP } = await startPlaying(ctx); const actions = [];
+  const external = { actions: { play: () => actions.push('play'), pause: () => actions.push('pause'), nexttrack: () => actions.push('next') }, onInterrupted: () => actions.push('interrupted') };
+  MP.claimExternalSession(external);
+  assert.equal(MP.playing(), false, 'starting the other player pauses Music Pro');
+  MP.updateExternalSession(external, { title: 'Video' }, 'playing');
+  assert.equal(metadata.title, 'Video'); assert.equal(state, 'playing');
+  handlers.pause(); handlers.nexttrack(); assert.deepEqual(actions, ['pause', 'next']);
+  MP.resume(); await settle(10);
+  assert.deepEqual(actions, ['pause', 'next', 'interrupted']);
+  assert.equal(metadata.title, 'Burey Din'); assert.equal(state, 'playing');
+  handlers.pause(); assert.equal(MP.playing(), false, 'controls return to Music Pro');
+  assert.equal(regs.pause, 1, 'handlers are not replaced');
+  ctx.dom.window.close();
+});

@@ -46,6 +46,7 @@ Sheesh Backup Engine is the permanent, modular, offline-first backup and restore
 | `life_trackers` | 40 | `shytlyf`, `sheeshlyf`, `sheeshlyf2` snapshots + Lyf Pro preferences (`sheesh-lyf-pro-v1`) and related Lyf KV keys |
 | `autonomous_journal` | 46 | Autonomous Journal key/value store (`shytphone-autojournal-v1:*`: settings, source facts per month, page index, manual edits). The Demo Studio sandbox (`shytphone-autojdemo-v1:*`) is intentionally excluded. |
 | `records` | 45 | `progress-records-v1` Syllabus Tracker (syllabus, templates, subject defaults, Goal/To-do links) + legacy `shytphone-records-v1` custom trackers |
+| `mxpro` | 47 | `shytphone-mxpro.state` MX Pro player settings, playback positions, playlists, favourites, bookmarks, equalizer, privacy PIN hash (video files stay in IndexedDB and are not backed up) |
 | `music_library` | 50 | `media_items(kind="music")`, playback prefs + audio files |
 | `playlists` | 55 | `music_playlists` snapshot (depends on `music_library`) |
 | `gallery` | 60 | `media_items(kind="gallery")` + photo files |

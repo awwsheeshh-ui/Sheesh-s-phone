@@ -76,6 +76,7 @@ object BackupBuiltinRegistrar {
         "journals",
         "life_trackers",
         "records",
+        "mxpro",
         "autonomous_journal",
         "music_library",
         "playlists",
@@ -100,6 +101,7 @@ object BackupBuiltinRegistrar {
         registry.register(JournalsBackupModule(gateway))
         registry.register(LifeTrackersBackupModule(gateway))
         registry.register(RecordsBackupModule(gateway))
+        registry.register(MxProBackupModule(gateway))
         registry.register(AutonomousJournalBackupModule(gateway))
         registry.register(MusicLibraryBackupModule(gateway))
         registry.register(PlaylistsBackupModule(gateway))
@@ -607,6 +609,33 @@ class RecordsBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(gat
         // exported verbatim; the legacy `shytphone-records` prefix is kept for
         // older installs. Both match the raw or scope-stripped key.
         val kv = gateway.listKvEntries(listOf("shytphone-records", "progress-records-v1"))
+        root.putKvMap(kv)
+        val count = kv.values.sumOf { countJsonItems(it) }
+        return BackupModulePayload(moduleId, moduleVersion, schemaVersion, root.toString(), count)
+    }
+
+    override fun importData(context: BackupImportContext, payload: BackupModulePayload): BackupModuleImportResult {
+        val obj = JSONObject(payload.dataJson)
+        val count = restoreKvMap(obj, gateway, context.scope)
+        return BackupModuleImportResult(moduleId, true, count)
+    }
+}
+
+// ---- 7c. MX Pro ----------------------------------------------------------
+// MX Pro (the local video player) keeps its settings, playback positions, playlists, favourites,
+// bookmarks, equalizer and privacy PIN hash in one account-scoped key, `shytphone-mxpro.state`.
+// The video files themselves live in the WebView's IndexedDB and are deliberately not part of this
+// JSON backup (they are the user's own media and can be very large).
+class MxProBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(gateway) {
+    override val moduleId = "mxpro"
+    override val displayName = "MX Pro Player"
+    override val moduleVersion = 1
+    override val schemaVersion = 1
+    override val priority = 47
+
+    override fun exportData(context: BackupExportContext): BackupModulePayload {
+        val root = JSONObject()
+        val kv = gateway.listKvEntries(listOf("shytphone-mxpro"))
         root.putKvMap(kv)
         val count = kv.values.sumOf { countJsonItems(it) }
         return BackupModulePayload(moduleId, moduleVersion, schemaVersion, root.toString(), count)

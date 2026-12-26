@@ -1,0 +1,75 @@
+MX PRO — IMPLEMENTATION NOTES / PR TEXT
+=======================================
+
+PR title
+--------
+Add MX Pro app (local video player modelled on MX Player, offline only)
+
+PR description
+--------------
+See MX_PRO_PR_BODY.md (same content).
+
+Which patch to use
+------------------
+  mx-pro.patch   applies to your current repo (the one that already contains Notes Pro).
+                 It touches no Notes Pro file.
+
+How to apply
+------------
+  git checkout -b feature/mx-pro
+  git apply --index mx-pro.patch
+  node scripts/check.mjs
+  node --test tests/mx-pro-core.test.js tests/mx-pro-integration.test.js
+  git commit -m "Add MX Pro app"
+  git push -u origin feature/mx-pro       # open the PR with MX_PRO_PR_BODY.md as the body
+  (let CI run the Android unit tests: SheeshBackupEngineUnitTest has a new mxpro round-trip test)
+
+Files added
+-----------
+  web/js/mx-pro-core.js           pure logic, unit tested
+  web/js/mx-pro.js                library, home, folders, sheets, tools, settings
+  web/js/mx-pro-player.js         player engine and panels
+  web/css/mx-pro.css              styles (mx- prefix)
+  web/assets/logos/mx-pro.svg     logo
+  docs/MX_PRO.md                  features, limits, data/backup
+  tests/mx-pro-core.test.js, tests/mx-pro-integration.test.js
+  MX_PRO_PR_BODY.md, MX_PRO_IMPLEMENTATION.txt
+
+Files changed
+-------------
+  web/index.html                  tile before App Store, #mxProView, css + 3 scripts
+  web/js/app.js                   mxProView; open/close; Android back; view lists
+  web/js/logos.js                 'mx-pro' logo + mxPro alias
+  android/.../backup/BackupModulesBuiltin.kt   MxProBackupModule (mxpro, priority 47) + registry + id list
+  android/.../test/.../SheeshBackupEngineUnitTest.kt   mxpro round-trip test
+  docs/BACKUP_ARCHITECTURE.md     module table row
+
+Reference recording -> feature map
+----------------------------------
+  0:00-0:10   Local tab: Folders, quick-access chips, Local History, folder grid, FAB, bottom tabs
+  0:05-0:20   Discover More Features sheet (offline items only)
+  0:23-0:50   View mode / Layout / Sort / Fields / Advanced sheet
+  0:51-1:05   Folder detail grid with NEW tags and per-file menu
+  1:04-1:30   Player: resume snackbar, controls, brightness/volume/seek gestures
+  1:30-1:50   Long-press speed ruler 0.25x-4.0x; speed panel (- 1.00x + slider reset)
+  2:00-2:25   Tool row, screenshot toast, Night Mode / Customise / Shuffle / Loop / Mute / Sleep / A-B
+  2:09-2:15   Equalizer (on, presets, 5 bands, Reverb, Bass Boost)
+  2:18-3:00   More grid: Audio Track, Subtitle, Queue, Aspect, Display Settings, Bookmark, Cut, ...
+  2:42-2:50   Audio Track page: Stereo mode, Synchronization, AV sync
+  2:41-3:03   Subtitles Customization
+  2:55-3:12   Display Settings: Style / Screen / Controls / Navigation
+  3:09-3:35   Information page
+  3:16-3:50   Settings: List, Player, Decoder, Audio, Subtitle, General, App Language
+  3:57-4:12   Select decoder, Fit to screen / 100% with on-screen label, lock mode
+
+Excluded (online / ads)
+-----------------------
+  Ads, Google Gemini ad card, Play Store hand-off, premium, Fatafat, Downloads tab,
+  Network Stream / URL Stream, Local Net, Cloud Drive, File Transfer, Status Saver,
+  My Downloads, promotional lips icon, sign-in. A test asserts none of these exist.
+
+Known limits
+------------
+  Decoder choice is cosmetic in a web view; only the default audio track is exposed;
+  audio delay is positive only; MKV/AC3 etc. depend on the device engine; the Rubik font
+  falls back to Google Sans / Roboto / system when not installed.
