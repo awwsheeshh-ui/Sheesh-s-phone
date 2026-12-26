@@ -42,7 +42,7 @@ Ads, premium prompts, Fatafat short videos, Downloads, URL / Network Stream, Loc
 
 ## Data and backup
 
-All keys are account-scoped (`shytphone:user:<id>:` or `shytphone:guest:`). `shytphone-mxpro.state` holds settings, playback positions, playlists, favourites, bookmarks, equalizer and the Privacy PIN hash (salted PBKDF2). It is exported by `MxProBackupModule` (id `mxpro`, priority 47, documented in `docs/BACKUP_ARCHITECTURE.md`, covered by a Kotlin round-trip test). The video files stay in IndexedDB and are not part of the JSON backup.
+All keys are account-scoped (`shytphone:user:<id>:` or `shytphone:guest:`). `shytphone-mxpro.state` holds settings, playback positions, playlists, favourites, bookmarks, equalizer and the Privacy PIN hash (salted PBKDF2). It is exported by `MxProBackupModule` (id `mxpro`, priority 47, documented in `docs/BACKUP_ARCHITECTURE.md`, covered by a Kotlin round-trip test). Imported video and audio files, including private and recycled items, stay in local IndexedDB and are **not included in backups**. Clearing app data, uninstalling, or losing the device can remove these copies. Keep the original files separately. Restoring settings does not restore media.
 
 ## Tests
 

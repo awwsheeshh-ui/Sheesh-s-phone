@@ -29,8 +29,10 @@ test('MX Pro boots its empty library and navigates settings without errors', asy
   for (const f of ['web/js/mx-pro-core.js', 'web/js/mx-pro-player.js', 'web/js/mx-pro.js']) w.eval(read(f));
   await w.ShytphoneMxPro.open();
   assert.match(w.document.getElementById('mxHome').textContent, /No videos yet/);
+  assert.match(w.document.getElementById('mxHome').textContent, /not included in backups/);
   w.ShytphoneMxPro.openSettings();
   assert.match(w.document.getElementById('mxSettings').textContent, /Settings/);
+  assert.match(w.document.getElementById('mxSettings').textContent, /not included in backups/);
   assert.equal(w.ShytphoneMxPro.back(), true);
   w.ShytphoneMxPro.close(); assert.equal(errors.length, 0, errors.map(e => e.message).join('; '));
 });

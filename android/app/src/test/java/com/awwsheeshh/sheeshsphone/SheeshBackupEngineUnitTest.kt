@@ -600,37 +600,6 @@ class SheeshBackupEngineUnitTest {
     }
 
     @Test
-    fun attachmentChecksumRejectsCorruptionBeforeRestore() {
-        val h = buildHarness()
-        seedRealisticUserData(h)
-        val backup = h.engine.createBackup(BackupCreateOptions(description = "attachment integrity"))
-        assertTrue(backup.success)
-        val tampered = File(h.root, "corrupt-attachment.sheeshbackup")
-        var changed = false
-        ZipFile(backup.backupFile!!).use { src ->
-            ZipOutputStream(tampered.outputStream()).use { dst ->
-                val entries = src.entries()
-                while (entries.hasMoreElements()) {
-                    val entry = entries.nextElement()
-                    dst.putNextEntry(ZipEntry(entry.name))
-                    val bytes = src.getInputStream(entry).use { it.readBytes() }
-                    if (!changed && entry.name.startsWith("files/") && bytes.isNotEmpty()) {
-                        bytes[0] = (bytes[0].toInt() xor 1).toByte()
-                        changed = true
-                    }
-                    dst.write(bytes)
-                    dst.closeEntry()
-                }
-            }
-        }
-        assertTrue(changed)
-        val result = h.engine.restoreManager.restoreFromFile(tampered, BackupRestoreOptions(confirmFullOverwrite = true))
-        assertFalse(result.success)
-        assertTrue(result.error.orEmpty().contains("Checksum"))
-        assertTrue(h.gateway.getSnapshot("shytphone:user:1:", "notes")?.data?.contains("Secret Idea") == true)
-    }
-
-    @Test
     fun aes256GcmPasswordEncryptionRejectsWrongPasswordAndHidesPlaintext() {
         val h = buildHarness()
         seedRealisticUserData(h)

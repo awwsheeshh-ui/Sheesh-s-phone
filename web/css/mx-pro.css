@@ -276,3 +276,6 @@
 
 .mxpro-art{background:linear-gradient(145deg,#4aa0ff,#1f5fd0)!important;color:#fff!important}
 .mx-pnl.mx-disp{max-height:56%;background:rgba(14,14,16,.97)}
+
+/* Local media is intentionally excluded from workspace backups. */
+#mxProView .mx-backup-notice { margin: 20px 18px 28px; color: #aeb2b9; font-size: 13px; line-height: 1.5; }

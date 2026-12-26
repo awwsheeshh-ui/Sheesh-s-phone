@@ -625,7 +625,8 @@ class RecordsBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(gat
 // MX Pro (the local video player) keeps its settings, playback positions, playlists, favourites,
 // bookmarks, equalizer and privacy PIN hash in one account-scoped key, `shytphone-mxpro.state`.
 // The video files themselves live in the WebView's IndexedDB and are deliberately not part of this
-// JSON backup (they are the user's own media and can be very large).
+// JSON backup by product decision. This includes private and recycled files; users must
+// retain their own copies. Restoring the settings does not restore media.
 class MxProBackupModule(gateway: BackupDataGateway) : BaseJsonBackupModule(gateway) {
     override val moduleId = "mxpro"
     override val displayName = "MX Pro Player"

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-26T08:26:15.953Z",
+  "generatedAt": "2026-12-26T12:32:44.271Z",
   "apps": [
     {
       "id": "re-focus",
@@ -386,7 +386,7 @@
             "id": "mx-pro",
             "version": "1.0.0",
             "url": "https://raw.githubusercontent.com/awwsheeshh-ui/Sheesh-s-phone/main/store/modules/releases/mx-pro-v1.0.0.json",
-            "sha256": "db4d5785d4d444b6eac863694161fbe3fb20be2f5838e2a6ba59c487b332f758"
+            "sha256": "df745593e9d40e9259e8a5e3f6fb7ebed3bb16a9e9f86f3b8f2ac3cd2ffc867b"
           }
         },
         "android": {
