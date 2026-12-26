@@ -768,13 +768,13 @@
   }
   async function importFiles(files) {
     files = files.filter(f => /^(video|audio)\//.test(f.type) || /\.(mp4|mkv|webm|mov|avi|3gp|m4v|ogv|mp3|m4a|aac|wav|ogg|flac|opus|wma)$/i.test(f.name)); if (!files.length) return toast('No media files found');
-    let added = 0, n = 0; for (const f of files) {
+    let added = 0, failed = 0, n = 0; for (const f of files) {
       n++; toast('Adding ' + n + ' of ' + files.length + '…', { ms: 60000 }); const folder = M.folderOf(f);
       if (LIB.some(i => !i.deleted && i.name === f.name && i.size === f.size && i.folder === folder)) continue;
       const meta = await probe(f); const rec = { id: M.uid('m'), name: f.name, folder, size: f.size, mtime: f.lastModified || Date.now(), added: Date.now(), type: f.type, blob: f, ...meta };
-      try { await dbPut(rec); LIB.push(rec); added++; } catch (_) { toast('Not enough storage for ' + f.name); }
+      try { await dbPut(rec); LIB.push(rec); added++; } catch (_) { failed++; }
     }
-    toast(added ? 'Added ' + M.plural(added, 'file') : 'Already in your library'); refresh();
+    toast(failed ? (added ? 'Added ' + M.plural(added, 'file') + '; ' : '') + failed + ' could not be saved. Check storage and try again.' : added ? 'Added ' + M.plural(added, 'file') : 'Already in your library'); refresh();
   }
   const addMenu = anchor => popover(anchor, [{ label: 'Add videos', fn: () => pick('video/*,audio/*,.mkv,.avi,.flac', true, false, importFiles) }, { label: 'Add a folder', fn: () => pick('', true, true, importFiles) }]);
 
@@ -872,8 +872,15 @@
     popover(anchor, [{ label: 'Play', fn: () => playList(currentList().length ? currentList() : [i], i.id, { resume: true }) }, { label: S.favourites.includes(i.id) ? 'Remove from favourites' : 'Add to favourites', fn: () => { toggleFav(i.id); refresh(); } }, { label: 'Add to playlist', fn: () => addToPlaylist([i]) }, { label: 'Move to Privacy', fn: () => toPrivate([i]) }, { label: 'Share', fn: () => shareItem(i) }, { label: 'Information', fn: () => window.MxProPlayer?.info(i) }].concat(edit ? [{ label: 'Rename', fn: () => renameItem(i) }, { label: 'Delete', cls: 'mx-red', fn: () => confirmDialog('Delete “' + i.name + '”?', 'It stays in the Recycle Bin for 30 days.', 'Delete', () => trash([i])) }] : []));
   }
   const toggleFav = id => { const k = S.favourites.indexOf(id); k >= 0 ? S.favourites.splice(k, 1) : S.favourites.push(id); save(); };
-  function renameItem(i) { inputDialog('Rename', M.stripExt(i.name), v => { v = v.trim().replace(/[\\/]/g, ''); if (!v) return false; i.name = v + (i.name.match(/\.[a-z0-9]{2,4}$/i) || [''])[0]; dbPut(i).then(() => { refresh(); toast('Renamed'); }); }); }
-  function trash(items) { const now = Date.now(); items.forEach(i => { i.deleted = now; dbPut(i); }); refresh(); toast(M.plural(items.length, 'file') + ' moved to Recycle Bin'); }
+  function renameItem(i) { inputDialog('Rename', M.stripExt(i.name), v => { v = v.trim().replace(/[\\/]/g, ''); if (!v) return false; const previous = i.name; i.name = v + (previous.match(/\.[a-z0-9]{2,4}$/i) || [''])[0]; dbPut(i).then(() => { refresh(); toast('Renamed'); }).catch(() => { i.name = previous; refresh(); toast('Could not rename file'); }); }); }
+  async function trash(items) {
+    const now = Date.now(); let moved = 0, failed = 0;
+    for (const i of items.filter(Boolean)) {
+      const previous = i.deleted; i.deleted = now;
+      try { await dbPut(i); moved++; } catch (_) { if (previous === undefined) delete i.deleted; else i.deleted = previous; failed++; }
+    }
+    refresh(); toast(failed ? failed + ' could not be moved to Recycle Bin' : M.plural(moved, 'file') + ' moved to Recycle Bin');
+  }
   async function shareItem(i) { try { const f = new File([i.blob], i.name, { type: i.type || 'video/mp4' }); if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e?.name === 'AbortError') return; } const a = doc0.createElement('a'); a.href = blobUrl(i); a.download = i.name; doc0.body.appendChild(a); a.click(); a.remove(); toast('Saved a copy'); }
   function addToPlaylist(items, done) {
     const pls = S.playlists; openSheet('<h3>Add to playlist</h3>' + pls.map(p => '<button class="mx-radio" data-pl="' + p.id + '"><i></i><span>' + esc(p.name) + ' · ' + p.ids.length + '</span></button>').join('') + '<button class="mx-radio" data-pl="*" style="color:var(--mx-link)"><i style="border-style:dashed"></i><span>New playlist</span></button>', { onclick: e => { const b = e.target.closest('[data-pl]'); if (!b) return; closeSheet(); const put = pl => { items.forEach(i => { if (!pl.ids.includes(i.id)) pl.ids.push(i.id); }); save(); toast('Added to ' + pl.name); done?.(); }; if (b.dataset.pl === '*') setTimeout(() => inputDialog('New playlist', '', v => { v = v.trim(); if (!v) return false; const pl = { id: M.uid('p'), name: v.slice(0, 60), ids: [] }; S.playlists.push(pl); put(pl); }), 260); else put(pls.find(p => p.id === b.dataset.pl)); } });
@@ -900,14 +907,24 @@
     const t = e.target; const b = t.closest('[data-b]');
     if (b) { const k = b.dataset.b; if (k === 'back') return backBrowse(); if (k === 'add') return addMenu(b); if (k === 'view') return viewSheet(); if (k === 'me') return meMenu(b); if (k === 'search') { st.tab = 'search'; backBrowse(); renderHome(); setTimeout(() => $('#mxQ')?.focus(), 120); return; }
       if (k === 'playall') return playList(st.browse.items, st.browse.items[0].id, {});
-      if (k === 'restore') { const i = byId(b.dataset.id); delete i.deleted; dbPut(i); renderBrowse(); toast('Restored'); return; }
+      if (k === 'restore') { const i = byId(b.dataset.id); if (!i) return; const previous = i.deleted; delete i.deleted; dbPut(i).then(() => { renderBrowse(); toast('Restored'); }).catch(() => { i.deleted = previous; renderBrowse(); toast('Could not restore file'); }); return; }
       if (k === 'purge') return confirmDialog('Delete forever?', 'This cannot be undone.', 'Delete', () => purge([byId(b.dataset.id)]));
       if (k === 'empty') return confirmDialog('Empty Recycle Bin?', 'All files in it will be deleted forever.', 'Delete', () => purge(st.browse.items)); }
     const m = t.closest('[data-menu]'); if (m) return itemMenu(m, byId(m.dataset.menu));
     const v = t.closest('[data-vid]'); if (v) vidTap(v.dataset.vid, st.browseList);
     if (t.closest('[data-mini]')) window.MxProPlayer?.miniAction(t.closest('[data-mini]').dataset.mini);
   });
-  async function purge(items) { for (const i of items) { try { await dbDel(i.id); } catch (_) {} const u = urlCache.get(i.id); if (u) { URL.revokeObjectURL(u); urlCache.delete(i.id); } LIB = LIB.filter(x => x !== i); delete S.history[i.id]; S.recents = S.recents.filter(x => x !== i.id); S.favourites = S.favourites.filter(x => x !== i.id); S.playlists.forEach(p => { p.ids = p.ids.filter(x => x !== i.id); }); } save(); refresh(); renderBrowse(); toast('Deleted'); }
+  async function purge(items) {
+    let removed = 0, failed = 0;
+    for (const i of items.filter(Boolean)) {
+      try { await dbDel(i.id); } catch (_) { failed++; continue; }
+      const u = urlCache.get(i.id); if (u) { URL.revokeObjectURL(u); urlCache.delete(i.id); }
+      LIB = LIB.filter(x => x !== i); delete S.history[i.id]; S.recents = S.recents.filter(x => x !== i.id);
+      S.favourites = S.favourites.filter(x => x !== i.id); S.playlists.forEach(p => { p.ids = p.ids.filter(x => x !== i.id); }); removed++;
+    }
+    if (removed) save(); refresh(); renderBrowse();
+    toast(failed ? failed + ' could not be deleted; the files remain in the library' : 'Deleted');
+  }
   function backBrowse() { if (st.selecting) exitSel(); go('home'); renderHome(); }
 
   /* ───────── quick access ───────── */
